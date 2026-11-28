@@ -113,6 +113,7 @@ func main() {
 		log.Fatal(err)
 	}
 	srv := newServer(conn, key, cfg.appID, log.Printf)
+	srv.logPings = os.Getenv("VOICE_RELAY_LOG_PINGS") == "1"
 	log.Printf("voice relay listening on udp %s", conn.LocalAddr())
 
 	go func() {

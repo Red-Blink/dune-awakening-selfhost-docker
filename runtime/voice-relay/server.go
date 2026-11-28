@@ -56,6 +56,7 @@ type server struct {
 	pendingTimeout time.Duration
 	peersEvery     time.Duration
 	ratePerSec     float64
+	logPings       bool // VOICE_RELAY_LOG_PINGS=1: log every PING's source (reachability checks)
 
 	sessions map[uint64]*session
 	byVoice  map[string]*session
@@ -91,7 +92,10 @@ func (s *server) handle(p []byte, addr *net.UDPAddr) {
 		if len(p) == 13 {
 			out := slices.Clone(p)
 			out[4] = tPong
-			_, _ = s.conn.WriteToUDP(out, addr)
+			_, err := s.conn.WriteToUDP(out, addr)
+			if s.logPings {
+				s.logf("ping from %s (reply error: %v)", addr, err)
+			}
 		}
 	case tHello:
 		s.handleHello(p, addr)
