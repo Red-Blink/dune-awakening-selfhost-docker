@@ -3693,7 +3693,8 @@
     "BattlEye warning",
     "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
     "The Voice Relay was stopped because BattlEye was turned on.",
-    "BattlEye is not compatible with the Voice Relay. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to use it."
+    "BattlEye is not compatible with the Voice Relay. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to use it.",
+    "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped."
   ],
   "translations": {
     "FR": {

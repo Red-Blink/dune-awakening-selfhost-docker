@@ -3116,6 +3116,7 @@
     "The player must be offline.",
     "The player must be online to change skills or restore starter skills.",
     "The player must be online to teleport to another player or base.",
+    "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
     "The reseed schedule is enabled: the next scheduled run will repopulate this market. Disable the schedule to keep it unseeded.",
     "The review service returned an invalid receipt.",
     "The row was not updated. Refresh the table and try again.",
@@ -15057,7 +15058,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 291,
+        "line": 292,
         "nearby": [
           "Relay Identity",
           "Copy relay identity",
@@ -15099,7 +15100,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 291,
+        "line": 292,
         "nearby": [
           "Copy relay identity",
           "Copied",
@@ -15155,7 +15156,7 @@
     "Copy relay identity": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 290,
+        "line": 291,
         "nearby": [
           "Range 1000-50000 cm (10-500 m). 10000 is the game's own default.",
           "Relay Identity",
@@ -15330,10 +15331,10 @@
     "Could not refresh voice relay status:": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 259,
+        "line": 260,
         "nearby": [
-          "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
           "The Voice Relay was stopped because BattlEye was turned on.",
+          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
           "Retrying automatically.",
           "This installation does not include the voice relay. Update Dune Docker to get it."
         ]
@@ -38545,7 +38546,7 @@
     "Range 1000-50000 cm (10-500 m). 10000 is the game's own default.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 283,
+        "line": 284,
         "nearby": [
           "Saving...",
           "Save",
@@ -40132,7 +40133,7 @@
     "Relay Identity": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 289,
+        "line": 290,
         "nearby": [
           "Save",
           "Range 1000-50000 cm (10-500 m). 10000 is the game's own default.",
@@ -40936,7 +40937,7 @@
     "Replace the voice key. Every player's current voice login stops working until the Director restarts.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 308,
+        "line": 309,
         "nearby": [
           "Restart Director",
           "Restart it from Server Control.",
@@ -41551,7 +41552,7 @@
     "Restart Director": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 303,
+        "line": 304,
         "nearby": [
           "Restart the Director to apply the change. This restarts Survival_1.",
           "Restarting...",
@@ -41619,7 +41620,7 @@
     "Restart it from Server Control.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 304,
+        "line": 305,
         "nearby": [
           "Restarting...",
           "Restart Director",
@@ -41951,7 +41952,7 @@
     "Restart the Director to apply the change. This restarts Survival_1.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 301,
+        "line": 302,
         "nearby": [
           "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
           "Shown while the relay is running.",
@@ -42201,7 +42202,7 @@
     "Restarting...": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 303,
+        "line": 304,
         "nearby": [
           "Shown while the relay is running.",
           "Restart the Director to apply the change. This restarts Survival_1.",
@@ -43082,9 +43083,9 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 259,
+        "line": 260,
         "nearby": [
-          "The Voice Relay was stopped because BattlEye was turned on.",
+          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
           "Could not refresh voice relay status:",
           "This installation does not include the voice relay. Update Dune Docker to get it.",
           "Status"
@@ -43319,7 +43320,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 309,
+        "line": 310,
         "nearby": [
           "Replace the voice key. Every player's current voice login stops working until the Director restarts.",
           "Rotating..."
@@ -43341,7 +43342,7 @@
     "Rotating...": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 309,
+        "line": 310,
         "nearby": [
           "Restart it from Server Control.",
           "Replace the voice key. Every player's current voice login stops working until the Director restarts.",
@@ -45172,7 +45173,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 281,
+        "line": 282,
         "nearby": [
           "UDP Port",
           "Voice Range (cm)",
@@ -47990,7 +47991,7 @@
     "Shown while the relay is running.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 297,
+        "line": 298,
         "nearby": [
           "Copy",
           "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
@@ -49332,7 +49333,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 264,
+        "line": 265,
         "nearby": [
           "Retrying automatically.",
           "This installation does not include the voice relay. Update Dune Docker to get it.",
@@ -51178,7 +51179,7 @@
     "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 296,
+        "line": 297,
         "nearby": [
           "Copied",
           "Copy",
@@ -51861,6 +51862,18 @@
         ]
       }
     ],
+    "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 259,
+        "nearby": [
+          "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
+          "The Voice Relay was stopped because BattlEye was turned on.",
+          "Could not refresh voice relay status:",
+          "Retrying automatically."
+        ]
+      }
+    ],
     "The reseed schedule is enabled: the next scheduled run will repopulate this market. Disable the schedule to keep it unseeded.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
@@ -52053,7 +52066,7 @@
           "BattlEye is not compatible with the Voice Relay.",
           "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.",
           "The Voice Relay was stopped because BattlEye was turned on.",
-          "Could not refresh voice relay status:"
+          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped."
         ]
       }
     ],
@@ -52064,8 +52077,8 @@
         "nearby": [
           "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.",
           "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
-          "Could not refresh voice relay status:",
-          "Retrying automatically."
+          "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
+          "Could not refresh voice relay status:"
         ]
       }
     ],
@@ -52517,7 +52530,7 @@
     "This installation does not include the voice relay. Update Dune Docker to get it.": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 260,
+        "line": 261,
         "nearby": [
           "Could not refresh voice relay status:",
           "Retrying automatically.",
@@ -53810,7 +53823,7 @@
     "UDP Port": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 265,
+        "line": 266,
         "nearby": [
           "This installation does not include the voice relay. Update Dune Docker to get it.",
           "Status",
@@ -53820,7 +53833,7 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 272,
+        "line": 273,
         "nearby": [
           "Voice Range",
           "Voice Tokens",
@@ -56050,7 +56063,7 @@
     "Voice Range": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 266,
+        "line": 267,
         "nearby": [
           "Status",
           "UDP Port",
@@ -56061,7 +56074,7 @@
     "Voice Range (cm)": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 277,
+        "line": 278,
         "nearby": [
           "Voice Tokens",
           "UDP Port",
@@ -56127,7 +56140,7 @@
     "Voice Tokens": [
       {
         "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
-        "line": 267,
+        "line": 268,
         "nearby": [
           "UDP Port",
           "Voice Range",

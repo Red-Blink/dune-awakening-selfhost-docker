@@ -33,6 +33,9 @@ your own network don't need the forward if they connect to the server's LAN addr
   fingerprint, and whether the Director issues tokens.
 - While it is enabled, `dune status` and the Console's Readiness & Health checklist list the
   `dune-voice-relay` container and its UDP listener next to the other services.
+- It runs with the battlegroup: `dune stop` (and Stop in the Console) stops the relay too, and
+  `dune start` or a battlegroup restart starts it again. It stays enabled, and the key and
+  identity don't change.
 - `dune voice-relay disable`: stops and removes the container and image. Restart the Director
   to stop issuing tokens.
 - `dune voice-relay rotate-key`: replaces the GME AppKey and restarts the relay. Every token

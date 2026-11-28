@@ -37,6 +37,7 @@ test("shows status, settings and the identity fingerprint, and copies it", async
   expect(screen.getByText("100 m")).toBeVisible();
   expect(screen.getByText("Issued")).toBeVisible();
   expect(screen.getByText(/Forward UDP 19790 on your router/)).toBeVisible();
+  expect(screen.getByText(/starts and stops with the battlegroup/)).toBeVisible();
   expect(screen.getByLabelText("UDP Port")).toHaveValue(19790);
   fireEvent.click(screen.getByRole("button", { name: /copy relay identity/i }));
   await waitFor(() => expect(copyText).toHaveBeenCalledWith(FP));

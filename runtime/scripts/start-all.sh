@@ -271,6 +271,16 @@ echo
 echo "=== Required UDP listeners ==="
 ss -lnup | grep -E ":(${client_port_base}|$((client_port_base + 1))|${igw_port_base}|$((igw_port_base + 1)))" || true
 
+# The optional voice relay starts with the battlegroup when it is enabled. reconcile also
+# refuses to run it while BattlEye is on.
+if [ -x runtime/scripts/voice-relay.sh ]; then
+  echo
+  echo "=== Voice relay ==="
+  if ! runtime/scripts/voice-relay.sh reconcile >/dev/null 2>&1; then
+    echo "Warning: the voice relay did not start. Check it with: dune voice-relay status" >&2
+  fi
+fi
+
 rm -f runtime/generated/landsraad-restart-required
 rm -f runtime/generated/settings-restart-pending.json
 

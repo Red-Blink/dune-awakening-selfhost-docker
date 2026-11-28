@@ -256,6 +256,7 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
       The Voice Relay was stopped because BattlEye was turned on.
     </p>}
     {status.available && <p className="muted voice-relay-note">{portForwardNote(status.port)}</p>}
+    {status.available && <p className="muted voice-relay-note">The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.</p>}
     {statusError && <p className="attention-text" role="alert">Could not refresh voice relay status: {statusError} Retrying automatically.</p>}
     {!status.available && <p className="attention-text">This installation does not include the voice relay. Update Dune Docker to get it.</p>}
 

@@ -28,6 +28,8 @@ Usage:
   voice-relay.sh disable            stop it and remove the container and image
   voice-relay.sh rotate-key         replace the GME AppKey (every issued voice token stops working)
   voice-relay.sh reconcile          start or stop it according to runtime/generated/voice-relay.env
+                                    (run by start-all.sh: it starts with the battlegroup)
+  voice-relay.sh stop               stop the container but keep it enabled (run by stop-all.sh)
   voice-relay.sh guard              stop it if BattlEye is on (run at every Director start)
   voice-relay.sh battleye           print "on" or "off": the server's BattlEye setting
   voice-relay.sh status             state, health and the relay's identity fingerprint
@@ -335,6 +337,9 @@ case "${1:-status}" in
     else
       stop_relay
     fi
+    ;;
+  stop)
+    stop_relay
     ;;
   guard)
     if battleye_on; then stop_for_battleye; fi
