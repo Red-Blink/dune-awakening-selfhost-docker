@@ -8016,6 +8016,12 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .voice-relay-restart { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 10px 14px; border: 1px solid var(--warning); border-radius: 10px; color: var(--title); }
 .voice-relay-rotate { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border-strong); }
 .voice-relay-rotate .muted, .voice-relay-restart span { min-width: 0; flex: 1 1 260px; font-size: 13px; }
+.voice-relay-logs { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border-strong); }
+.voice-relay-logs-body { display: grid; gap: 10px; min-width: 0; }
+.voice-relay-logs-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.voice-relay-logs-actions .muted { min-width: 0; flex: 1 1 260px; font-size: 13px; }
+.voice-relay-logs-actions button, .voice-relay-logs-actions .button-link { display: inline-flex; align-items: center; gap: 6px; }
+.log-box.compact { min-height: 160px; max-height: 320px; }
 .combat-panel { min-width: 0; }
 .players-view-segments .segmented-control-segment { white-space: normal; text-align: center; line-height: 1.3; }
 .combat-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 22px 0; }

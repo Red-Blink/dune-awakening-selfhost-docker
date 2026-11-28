@@ -78,7 +78,10 @@ BattlEye blocks the voice client file. "On" means `BattlEye Anti-Cheat` (User Se
 - turn the relay on or off;
 - set the UDP port and the voice range;
 - copy the relay identity fingerprint;
-- rotate the key.
+- rotate the key;
+- read the relay's log in the collapsible **Relay Log** row (shown while the relay is on; it refreshes
+  every 10 seconds while open and can be downloaded). It reads `GET /api/logs/voice-relay` (`logs:read`),
+  which the Logs page also offers while the relay's container exists.
 
 The section also explains to the owner that players need the client file and BattlEye off.
 

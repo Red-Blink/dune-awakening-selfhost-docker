@@ -88,6 +88,7 @@ export function validateServiceName(value) {
 export function validateLogServiceName(value) {
   const raw = String(value || "").trim();
   if (raw === "console" || raw === "redblink-dune-docker-console") return "console";
+  if (raw === "voice-relay" || raw === "dune-voice-relay") return "voice-relay";
   return validateServiceName(raw);
 }
 
@@ -644,7 +645,8 @@ export function dockerContainerForLogService(service) {
     ["orchestrator", "dune-orchestrator"],
     ["autoscaler", "dune-autoscaler"],
     ["coriolis", "dune-coriolis-coordinator"],
-    ["console", "redblink-dune-docker-console"]
+    ["console", "redblink-dune-docker-console"],
+    ["voice-relay", "dune-voice-relay"]
   ]);
   if (containers.has(normalized)) return containers.get(normalized);
   if (/^dune-server-[a-z0-9-]+$/i.test(normalized)) return normalized;

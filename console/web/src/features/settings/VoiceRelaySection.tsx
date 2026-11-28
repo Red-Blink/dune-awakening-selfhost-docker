@@ -6,6 +6,7 @@ import { StatusPill } from "../../components/common/DisplayPrimitives";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { copyText } from "../../lib/clipboard";
 import { runGatedRestart, serviceRestartTarget, type RestartGate } from "../server/restartQueueGuard";
+import { VoiceRelayLogs } from "./VoiceRelayLogs";
 
 type ConfirmAction = (
   message: string,
@@ -331,6 +332,8 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
         <span className="muted">Replace the voice key. Every player's current voice login stops working until the Director restarts.</span>
         <button type="button" className="danger" disabled={locked || !status.enabled} onClick={() => { void rotate(); }}>{busy === "rotate" ? "Rotating..." : "Rotate Key"}</button>
       </div>
+
+      {status.enabled && <VoiceRelayLogs />}
     </>}
   </div>;
 }

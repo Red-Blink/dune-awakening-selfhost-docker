@@ -1099,6 +1099,10 @@ semantics.
 | GET | `/api/logs/{service}/stream` | Stream service logs (SSE) | `service` |
 | GET | `/api/logs/{service}/download` | Download service logs | `service` |
 
+`service` is a service name from the list, or `console` / `voice-relay`, which are readable here
+without being accepted by service stop/restart. `voice-relay` is listed while the relay's container
+exists.
+
 ---
 
 ## Settings & Public Directory

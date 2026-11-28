@@ -250,3 +250,25 @@ test("the Voice Tokens tile says when tokens are unsigned or voice is paused", a
   render(<VoiceRelaySection confirmAction={confirmYes()} />);
   await waitFor(() => expect(switchState()).toHaveTextContent("Paused"));
 });
+
+test("the relay log row is collapsed until opened, then loads the relay's log", async () => {
+  mockedApi.mockImplementation(async (path: string) =>
+    (path.startsWith("/api/logs/") ? { stdout: "joined voiceId=\"10005\" room=\"bg_0_Survival_1\"\n" } : status()) as never);
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  const toggle = await screen.findByRole("button", { name: "Expand Relay Log" });
+  expect(toggle).toHaveAttribute("aria-expanded", "false");
+  expect(mockedApi.mock.calls.some(([path]) => String(path).startsWith("/api/logs/"))).toBe(false);
+  fireEvent.click(toggle);
+  await waitFor(() => expect(screen.getByText(/joined voiceId="10005"/)).toBeVisible());
+  expect(mockedApi).toHaveBeenCalledWith("/api/logs/voice-relay");
+  expect(screen.getByRole("link", { name: /download/i })).toHaveAttribute("href", "/api/logs/voice-relay/download");
+  fireEvent.click(screen.getByRole("button", { name: "Collapse Relay Log" }));
+  expect(screen.queryByText(/joined voiceId/)).toBeNull();
+});
+
+test("the relay log row is hidden while the relay is off", async () => {
+  mockedApi.mockResolvedValue(status({ enabled: false, running: false, fingerprint: "" }));
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await waitFor(() => expect(switchState()).toHaveTextContent("Disabled"));
+  expect(screen.queryByRole("button", { name: /Relay Log/ })).toBeNull();
+});
