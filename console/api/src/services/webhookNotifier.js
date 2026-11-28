@@ -42,6 +42,10 @@ const RESTART_RETRY_MS = 60_000;
 const DELIVERY_TIMEOUT_MS = 10_000;
 const MAX_RETRY_AFTER_MS = 30_000;
 const COLORS = { ok: 0x2e9d5b, fail: 0xd64545, update: 0xe0a526, info: 0x4f7fd9 };
+// Discord fetches this for the webhook avatar and the card thumbnail. It is the
+// Console's own logo (console/web/public), served from the public repository.
+const DISCORD_LOGO_URL = "https://raw.githubusercontent.com/Red-Blink/dune-awakening-selfhost-docker/main/console/web/public/dune-docker-logo.png";
+const IS_COMPONENTS_V2 = 1 << 15;
 
 function badRequest(message) {
   return Object.assign(new Error(message), { statusCode: 400 });
@@ -212,13 +216,14 @@ export function restartEvent(row) {
   return {
     type: "serverRestart",
     title: ok ? "Server restarted" : "Server restart failed",
+    icon: ok ? "🔄" : "⚠️",
     message: `${row.target}: ${row.reason}`,
     color: ok ? COLORS.ok : COLORS.fail,
     fields: [
-      { name: "Trigger", value: RESTART_TRIGGERS[row.source] || row.source || "Unknown" },
-      { name: "Scope", value: row.scope === "battlegroup" ? "Battlegroup" : row.scope === "map" ? "Map" : "Service" },
-      { name: "Result", value: row.result },
-      { name: "Duration", value: formatDuration(row.durationSeconds) }
+      { name: "Trigger", value: RESTART_TRIGGERS[row.source] || row.source || "Unknown", icon: "🧭" },
+      { name: "Scope", value: row.scope === "battlegroup" ? "Battlegroup" : row.scope === "map" ? "Map" : "Service", icon: "🗺️" },
+      { name: "Result", value: row.result, icon: ok ? "✅" : "❌" },
+      { name: "Duration", value: formatDuration(row.durationSeconds), icon: "⏱️" }
     ],
     timestamp: row.finishedAt || new Date().toISOString(),
     data: { ...row }
@@ -248,11 +253,20 @@ export function parseConsoleUpdate(stdout) {
   };
 }
 
+// "`v1.4.69` ➜ `v1.4.70`": backticks are stripped from the values so they
+// cannot break out of the code span.
+function versionChange(installed, latest) {
+  const code = (value) => `\`${String(value || "Unknown").replace(/`/g, "").slice(0, 60)}\``;
+  return `${code(installed)} ➜ ${code(latest)}`;
+}
+
 function gameUpdateEvent({ installed, latest }) {
   return {
     type: "gameUpdate",
     title: "Game update available",
+    icon: "🎮",
     message: "A new Dune: Awakening server build is available on Steam.",
+    highlight: versionChange(installed, latest),
     color: COLORS.update,
     fields: [
       { name: "Installed build", value: installed || "Unknown" },
@@ -268,7 +282,9 @@ function consoleUpdateEvent({ installed, latest, repository }) {
   return {
     type: "consoleUpdate",
     title: "Console update available",
+    icon: "🚀",
     message: "A new Dune Docker release is available.",
+    highlight: versionChange(installed, latest),
     color: COLORS.update,
     url: releaseUrl,
     links: releaseUrl ? [{ label: "View release", url: releaseUrl }] : [],
@@ -285,6 +301,7 @@ function testEvent() {
   return {
     type: "test",
     title: "Webhook test",
+    icon: "🔔",
     message: "Dune Docker can reach this webhook.",
     color: COLORS.info,
     fields: [],
@@ -293,30 +310,51 @@ function testEvent() {
   };
 }
 
-export function buildPayload(type, event, footer) {
-  if (type === "discord") {
-    const embed = {
-      title: event.title.slice(0, 256),
-      description: event.message.slice(0, 2000),
-      color: event.color,
-      fields: event.fields.map((field) => ({ name: field.name.slice(0, 256), value: String(field.value).slice(0, 1024) || "-", inline: true })),
-      timestamp: event.timestamp,
-      footer: { text: footer.slice(0, 2048) }
-    };
-    if (event.url) embed.url = event.url;
-    // Mentions are disabled: a map name or reason must never ping @everyone.
-    const payload = { username: "Dune Docker", embeds: [embed], allowed_mentions: { parse: [] } };
-    // Link buttons are the only components a plain (not application-owned)
-    // webhook may send. They use a classic action row, not the
-    // IS_COMPONENTS_V2 flag, because that flag would disable the embed.
-    // Discord ignores them unless the URL carries ?with_components=true
-    // (see discordUrl).
-    const links = (event.links || []).filter((link) => /^https:\/\//.test(link.url)).slice(0, 5);
-    if (links.length) {
-      payload.components = [{ type: 1, components: links.map((link) => ({ type: 2, style: 5, label: link.label.slice(0, 80), url: link.url })) }];
-    }
-    return payload;
+// Values from the journal (map names, reasons) are shown as text, never as
+// Discord formatting.
+function escapeMarkdown(value) {
+  return String(value ?? "").replace(/[\\*_`~|>[\]<]/g, "\\$&");
+}
+
+// A Discord "Components V2" card: a container with the event's accent color,
+// a section with the heading, text and the logo as thumbnail, the details,
+// and a small footer with a Discord timestamp (shown in each reader's own
+// time zone). Plain (not application-owned) webhooks may send these
+// non-interactive components and link buttons, but only with
+// ?with_components=true (see discordUrl). IS_COMPONENTS_V2 replaces
+// content/embeds entirely, so everything is a component.
+function discordPayload(event, footer) {
+  const header = [
+    { type: 10, content: `## ${event.icon ? `${event.icon} ` : ""}${escapeMarkdown(event.title)}`.slice(0, 300) },
+    { type: 10, content: escapeMarkdown(event.message).slice(0, 1500) }
+  ];
+  if (event.highlight) header.push({ type: 10, content: `### ${event.highlight}` });
+  const card = [{ type: 9, components: header, accessory: { type: 11, media: { url: DISCORD_LOGO_URL }, description: "Dune Docker" } }];
+  // Update messages show the version change as their highlight; listing the
+  // same two versions again as fields would only repeat it.
+  if (event.fields.length && !event.highlight) {
+    card.push({ type: 14, divider: true, spacing: 1 });
+    card.push({ type: 10, content: event.fields.map((field) => `${field.icon || "▸"} **${escapeMarkdown(field.name)}:** ${escapeMarkdown(field.value) || "-"}`).join("\n").slice(0, 1500) });
   }
+  const seconds = Math.floor(Date.parse(event.timestamp) / 1000);
+  card.push({ type: 14, divider: false, spacing: 1 });
+  card.push({ type: 10, content: `-# ${escapeMarkdown(footer).slice(0, 200)}${Number.isFinite(seconds) ? ` · <t:${seconds}:f>` : ""}` });
+  const links = (event.links || []).filter((link) => /^https:\/\//.test(link.url)).slice(0, 5);
+  if (links.length) {
+    card.push({ type: 1, components: links.map((link) => ({ type: 2, style: 5, label: link.label.slice(0, 80), url: link.url })) });
+  }
+  return {
+    username: "Dune Docker",
+    avatar_url: DISCORD_LOGO_URL,
+    flags: IS_COMPONENTS_V2,
+    // Mentions are disabled: a map name or reason must never ping @everyone.
+    allowed_mentions: { parse: [] },
+    components: [{ type: 17, accent_color: event.color, components: card }]
+  };
+}
+
+export function buildPayload(type, event, footer) {
+  if (type === "discord") return discordPayload(event, footer);
   return {
     source: "dune-docker",
     event: event.type,

@@ -27,9 +27,11 @@ Es lassen sich bis zu 5 Webhooks anlegen, zum Beispiel ein Kanal für Neustarts 
 
 ### Discord-Details
 
+- Nachrichten sind Discord-Karten ("Components V2"): ein farbiger Akzentbalken (grün für einen erfolgreichen Neustart, rot für einen fehlgeschlagenen, gold für Updates, blau für den Test), eine Überschrift mit Icon, das Dune-Docker-Logo, die Details und eine kleine Fußzeile mit Version und Zeitangabe in der Ortszeit des jeweiligen Lesers. Als Absender erscheint "Dune Docker" mit dem Logo als Avatar. Discord lädt das Logo aus dem öffentlichen GitHub-Repository.
 - **Forum- und Medienkanäle** brauchen einen Thread: `?thread_id=<Thread-ID>` an die Webhook-URL anhängen. Ohne lehnt Discord die Nachricht ab (HTTP 400), und die Console zeigt den Fehler unter dem Webhook.
 - Die Console sendet mit `wait=true`, damit Discord bestätigt, dass die Nachricht wirklich gespeichert wurde. Eine Nachricht, die Discord ablehnt, erscheint als Fehler statt als "zugestellt".
-- **Console-Update**-Nachrichten haben einen Button **View release**, der das Release auf GitHub öffnet. Das ist ein Discord-Link-Button; die Console hängt dafür den von Discord verlangten Parameter `with_components=true` an. In einem Kanal angelegte Webhooks können nur Link-Buttons senden, keine interaktiven Buttons. Die Nachricht behält ihr normales Embed.
+- **Console-Update**-Nachrichten haben einen Button **View release**, der das Release auf GitHub öffnet. Das ist ein Discord-Link-Button. Update-Nachrichten zeigen den Versionssprung, zum Beispiel `v1.4.69 ➜ v1.4.70`.
+- Kartenlayout und Button brauchen den Parameter `with_components=true`, den die Console selbst anhängt. In einem Kanal angelegte Webhooks können diese Karten und Link-Buttons senden, aber keine interaktiven Buttons.
 
 ## Einstellungen
 

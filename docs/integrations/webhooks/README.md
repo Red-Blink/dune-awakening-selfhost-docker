@@ -27,9 +27,11 @@ You can add up to 5 webhooks, for example one channel for restarts and another f
 
 ### Discord details
 
+- Messages are Discord cards ("Components V2"): a colored accent bar (green for a successful restart, red for a failed one, gold for updates, blue for the test), a heading with an icon, the Dune Docker logo, the details, and a small footer with the version and a timestamp shown in each reader's own time zone. The sender name is "Dune Docker" with the logo as avatar. Discord loads the logo from the public GitHub repository.
 - **Forum and media channels** need a thread: append `?thread_id=<thread id>` to the webhook URL. Without it, Discord rejects the message (HTTP 400), and the Console shows the error under the webhook.
 - The Console sends with `wait=true`, so Discord confirms that the message was actually saved. A message Discord refuses shows up as an error instead of "delivered".
-- **Console update** messages have a **View release** button that opens the release on GitHub. It is a Discord link button; the Console adds the `with_components=true` parameter Discord requires for it. Webhooks created in a channel can only send link buttons, not interactive buttons. The message keeps its normal embed.
+- **Console update** messages have a **View release** button that opens the release on GitHub. It is a Discord link button. Update messages show the version change, for example `v1.4.69 ➜ v1.4.70`.
+- The card layout and the button need the `with_components=true` parameter, which the Console adds itself. Webhooks created in a channel can send these cards and link buttons, but no interactive buttons.
 
 ## Settings
 

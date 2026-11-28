@@ -21,8 +21,9 @@ import {
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 const DISCORD_URL = "https://discord.com/api/webhooks/123456/abcDEF-token_xyz";
-// What is actually requested: Discord only reports a failed save with wait=true.
-const DISCORD_SEND_URL = `${DISCORD_URL}?wait=true`;
+// What is actually requested: Discord only reports a failed save with wait=true,
+// and only honours the components of the message card with with_components=true.
+const DISCORD_SEND_URL = `${DISCORD_URL}?wait=true&with_components=true`;
 
 function repo() {
   const root = mkdtempSync(join(tmpdir(), "webhooks-"));
@@ -33,6 +34,17 @@ function repo() {
 
 function restartRow(id, over = {}) {
   return { id, startedAt: "2026-11-01T00:00:00Z", finishedAt: `2026-11-01T00:01:${String(id).padStart(2, "0").slice(-2)}Z`, durationSeconds: 75, scope: "battlegroup", target: "Battlegroup", source: "Scheduled", reason: "Scheduled restart", result: "Succeeded", ...over };
+}
+
+// All Text Display contents of a Discord Components V2 payload, in order.
+function discordTexts(payload) {
+  const texts = [];
+  const walk = (components = []) => components.forEach((component) => {
+    if (component.type === 10) texts.push(component.content);
+    walk(component.components);
+  });
+  walk(payload.components);
+  return texts;
 }
 
 function notifierFor(root, history, over = {}) {
@@ -131,10 +143,17 @@ test("update check output is parsed into installed and latest versions", () => {
 });
 
 test("Discord payloads disable mentions and generic payloads carry structured data", () => {
-  const event = restartEvent({ ...restartRow("p"), target: "@everyone" });
+  const event = restartEvent({ ...restartRow("p"), target: "@everyone", finishedAt: "2026-11-01T00:01:15Z" });
   const discord = buildPayload("discord", event, "Dune Docker v1");
   assert.deepEqual(discord.allowed_mentions, { parse: [] });
-  assert.equal(discord.embeds[0].footer.text, "Dune Docker v1");
+  assert.equal(discord.flags, 1 << 15, "Components V2 card");
+  assert.equal(discord.embeds, undefined, "V2 messages cannot carry embeds");
+  assert.equal(discord.content, undefined);
+  const text = discordTexts(discord).join("\n");
+  assert.match(text, /-# Dune Docker v1 · <t:\d+:f>/);
+  // Mentions stay text (allowed_mentions above); formatting characters are escaped.
+  const formatted = buildPayload("discord", restartEvent(restartRow("q", { target: "Hagga_Basin *test*" })), "x");
+  assert.match(discordTexts(formatted).join("\n"), /Hagga\\_Basin \\\*test\\\*/);
   const generic = buildPayload("generic", event, "Dune Docker v1");
   assert.equal(generic.event, "serverRestart");
   assert.equal(generic.fields.Trigger, "Automatic (scheduled restart)");
@@ -212,7 +231,7 @@ test("test messages go only to a saved webhook", async () => {
   const view = notifier.save({ webhooks: [{ name: "Ops", type: "discord", url: DISCORD_URL }] });
   const result = await notifier.sendTest(view.webhooks[0].id);
   assert.equal(result.ok, true);
-  assert.equal(calls[0].body.embeds[0].title, "Webhook test");
+  assert.match(discordTexts(calls[0].body)[0], /^## 🔔 Webhook test$/);
   await assert.rejects(notifier.sendTest("missing"), /Save it before/);
 });
 
@@ -464,7 +483,8 @@ test("a permanent error on an update message is not retried every interval", asy
 });
 
 test("Discord requests ask Discord to confirm the save and keep a thread_id", () => {
-  assert.equal(discordUrl(DISCORD_URL, {}), DISCORD_SEND_URL);
+  assert.equal(discordUrl(DISCORD_URL, { components: [{ type: 17 }] }), DISCORD_SEND_URL);
+  assert.equal(discordUrl(DISCORD_URL, {}), `${DISCORD_URL}?wait=true`);
   const thread = discordUrl(`${DISCORD_URL}?thread_id=42`, { components: [] });
   const params = new URL(thread).searchParams;
   assert.equal(params.get("thread_id"), "42");
@@ -488,15 +508,36 @@ test("the Console update message carries a release link button for Discord", asy
   const discord = calls.find((call) => call.url.startsWith(DISCORD_URL));
   const generic = calls.find((call) => call.url.startsWith("https://hooks.example.com/"));
   const releaseUrl = "https://github.com/Red-Blink/dune-awakening-selfhost-docker/releases/tag/v1.4.70";
-  // Classic action row with a link button, alongside the embed (no IS_COMPONENTS_V2 flag).
-  assert.deepEqual(discord.body.components, [{ type: 1, components: [{ type: 2, style: 5, label: "View release", url: releaseUrl }] }]);
-  assert.equal(discord.body.flags, undefined);
-  assert.equal(discord.body.embeds.length, 1);
+  // Link button inside the card, the version change as highlight instead of
+  // repeating both versions as fields.
+  const card = discord.body.components[0];
+  assert.equal(card.type, 17);
+  assert.deepEqual(card.components.at(-1), { type: 1, components: [{ type: 2, style: 5, label: "View release", url: releaseUrl }] });
+  const text = discordTexts(discord.body).join("\n");
+  assert.match(text, /## 🚀 Console update available/);
+  assert.match(text, /### `v1\.4\.69` ➜ `v1\.4\.70`/);
+  assert.doesNotMatch(text, /Installed version/);
   assert.equal(new URL(discord.url).searchParams.get("with_components"), "true");
   assert.equal(generic.body.components, undefined);
   assert.equal(generic.body.data.releaseUrl, releaseUrl);
+  assert.equal(generic.body.fields["New version"], "v1.4.70", "generic JSON keeps its fields");
+});
 
-  // Messages without links send no components and no with_components flag.
-  const restart = buildPayload("discord", restartEvent(restartRow("x")), "Dune Docker");
-  assert.equal(restart.components, undefined);
+test("the Discord card uses the accent color, logo and field icons", () => {
+  const payload = buildPayload("discord", restartEvent(restartRow("ok", { source: "Console" })), "Dune Docker v1.4.69");
+  const card = payload.components[0];
+  assert.equal(card.accent_color, 0x2e9d5b);
+  assert.match(payload.avatar_url, /dune-docker-logo\.png$/);
+  const section = card.components[0];
+  assert.equal(section.type, 9);
+  assert.equal(section.accessory.type, 11);
+  assert.equal(section.accessory.media.url, payload.avatar_url);
+  const text = discordTexts(payload).join("\n");
+  assert.match(text, /## 🔄 Server restarted/);
+  assert.match(text, /🧭 \*\*Trigger:\*\* Manual \(Console\)/);
+  assert.match(text, /✅ \*\*Result:\*\* Succeeded/);
+
+  const failed = buildPayload("discord", restartEvent(restartRow("bad", { result: "Failed" })), "x");
+  assert.equal(failed.components[0].accent_color, 0xd64545);
+  assert.match(discordTexts(failed).join("\n"), /## ⚠️ Server restart failed[\s\S]*❌ \*\*Result:\*\* Failed/);
 });
