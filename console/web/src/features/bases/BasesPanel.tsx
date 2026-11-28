@@ -37,7 +37,7 @@ type BasesPanelProps = {
 type SharedWithEntry = { name: string; rank: number; label: string };
 
 type GeneratorEntry = {
-  type: "fuel" | "spice" | "windTurbineOmni" | "windTurbineDirectional" | "windtrap" | "largeWindtrap";
+  type: "fuel" | "spice" | "isotope" | "windTurbineOmni" | "windTurbineDirectional" | "windtrap" | "largeWindtrap";
   name: string;
   fuelName: string;
   fuelCells: number;
@@ -244,9 +244,11 @@ function isWindtrapType(type: string) {
   return type === "windtrap" || type === "largeWindtrap";
 }
 
-// Every device a generator refill writes to: generators plus windtraps.
+// Every device a generator refill writes to: generators plus windtraps, less
+// Isotope Generators, which the API does not refill yet.
 function refillDeviceCount(base: BaseRow) {
-  return (Number(base.generatorCount) || 0) + (Number(base.windtrapCount) || 0);
+  const isotope = (base.generators ?? []).find((generator) => generator.type === "isotope");
+  return (Number(base.generatorCount) || 0) + (Number(base.windtrapCount) || 0) - (Number(isotope?.generatorCount) || 0);
 }
 
 // Report what actually changed per device rather than a generic "Action
@@ -1542,6 +1544,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
           const autoRefillStalled = Boolean(autoRefillEntryForRow?.stalledAt);
           const refillTitle = !canRefill ? "Refill is unsupported on this database"
             : !base.generatorDataAvailable ? "Generator data is unavailable for this base"
+            : !refillable && (Number(base.generatorCount) || 0) > 0 ? "Isotope Generators cannot be refilled yet"
             : !refillable ? "No generators or windtraps at this base"
             : autoRefillStalled ? `Auto-refill has stalled after ${autoRefillEntryForRow?.consecutiveQueues || 3} refills that did not raise the fuel. Click to refill now.`
             : autoRefillOn ? `Auto-refill is on — checked every ${autoRefillIntervalHours}h below ${autoRefillThreshold}%. Click to refill now.`
