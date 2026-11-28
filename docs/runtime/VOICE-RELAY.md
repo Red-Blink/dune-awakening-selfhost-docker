@@ -24,7 +24,8 @@ dune restart director                       # restarts Survival_1 too
 and waits for its health check. It refuses a port inside the game servers' UDP ranges (client
 and server-to-server ports, base to base+33) or one already in use. The Director restart makes
 it issue signed voice tokens (see [Voice tokens](#voice-tokens)); until then the relay rejects
-every client. `--app-id N` changes the GME AppID written there (default 1000000001).
+every client. `--app-id N` changes the GME AppID the Director writes into its tokens and the relay
+expects (default 1000000001).
 
 Other `enable` options, saved for later runs:
 - `--token-ttl H`: hours a voice token stays valid (1-168, default 24). Needs a Director restart.
@@ -46,7 +47,8 @@ your own network don't need the forward if they connect to the server's LAN addr
   identity fingerprint, and whether the Director issues signed tokens.
 - `dune voice-relay pause` / `resume`: turns voice off or back on without a Director restart.
   Pause stops the relay, and new tokens tell clients that voice is off, so they stop trying.
-  Players get voice back with their next token (a map change or relog) after `resume`.
+  Players get voice back with their next token (a map change or relog) after `resume`. These two
+  are command-line only; the Console shows Paused but has no button for them yet.
 - While it is enabled, `dune status` and the Console's Readiness & Health checklist list the
   `dune-voice-relay` container and its UDP listener next to the other services.
 - It runs with the battlegroup: `dune stop` (and Stop in the Console) stops the relay too, and
@@ -93,7 +95,7 @@ touches that file only when something the Director loads at start changes: on/of
 lifetime, or the token library itself. A port or range change applies without restarting the Director.
 
 The Voice Tokens tile reads Signed, Paused, Off, or Restart Needed (also shown when the running Director doesn't
-load the signed-token library yet). Pause and resume are command-line only for now.
+load the signed-token library yet).
 
 | Route | Action |
 |---|---|
@@ -101,9 +103,7 @@ load the signed-token library yet). Pause and resume are command-line only for n
 | `POST /api/settings/voice-relay` | `settings:write` |
 | `POST /api/settings/voice-relay/rotate-key` | `settings:write` |
 
-The settings are stored in `runtime/generated/voice-relay.env`. Setting
-`VOICE_RELAY_LOG_PINGS=1` there (then `dune voice-relay reconcile`) logs every PING's source
-address, for checking a port forward.
+The settings are stored in `runtime/generated/voice-relay.env` (see [Files](#files)).
 
 ## How clients find it
 
@@ -149,16 +149,68 @@ instead:
   are signed but readable by the client; they only steer the client, and the relay enforces range on
   its own.
 - If the library is missing when the Director starts, it logs a warning and issues stock tokens,
-  which the relay refuses with `stock Director token` in its log (`docker logs dune-voice-relay`);
-  `dune voice-relay reconcile` then a Director restart fixes it.
-- The relay logs each join with the token's expiry (`token valid until ...`), and logs when an
-  address is blocked after 5 failed logins. While anyone is connected, or when something was
-  rate-limited, it logs a summary once a minute: players and rooms, packets and KB in and out,
-  audio frames received and forwarded, packets dropped by each rate limit, and reject lines not
-  logged. The container's CPU and memory show up in the optional metrics stack (cAdvisor). The client file logs what each new token asks for
-  (`voice token: port 19790, range 10000 cm, ..., valid 24 h`).
+  which the relay refuses (see [Troubleshooting](#troubleshooting)).
 - A game update could change how the Director calls the library. The symptom would be the relay
   rejecting every token after an update; disable the relay and report it.
+
+## Logs and monitoring
+
+**Relay.** Read it in the Console (Settings > Voice Relay > Relay Log, or the Logs page's
+`voice-relay` entry) or with `docker logs dune-voice-relay`. It logs:
+- startup: port, identity fingerprint, range and room prefix;
+- each join (voice ID, room, address, and when the token expires) and each leave;
+- each rejection with the reason, at most one line per address every 10 seconds;
+- an address blocked after 5 failed logins;
+- once a minute while anyone is connected, or when something was rate-limited: players and rooms,
+  packets and KB in and out, audio frames received and forwarded, packets dropped by each rate
+  limit, and rejection lines not logged.
+
+`VOICE_RELAY_LOG_PINGS=1` in `voice-relay.env` (then `dune voice-relay reconcile`) also logs every
+PING's source address, for checking a port forward. The container's CPU and memory appear in the
+optional metrics stack (cAdvisor, `docker-compose.metrics.yml`).
+
+**Client.** Each player's log is in `%LOCALAPPDATA%\GmeProxy\` (`gmeproxy-*.log`). It logs the
+client version, how it found the relay, identity pinning, joins and rejections, what each new token
+asks for (`voice token: port 19790, range 10000 cm, ..., valid 24 h`), and once a minute while
+connected: frames sent, received, concealed, lost (with %) and late, how often playback ran dry, and
+the round trip to the relay. It never logs the token itself.
+
+## Troubleshooting
+
+| Seen where | Message or sign | Cause | Fix |
+|---|---|---|---|
+| Client log | `no voice relay answering at <host>:<port>` | The UDP port isn't reachable | Forward the port to this host; check with `VOICE_RELAY_LOG_PINGS=1` that PINGs arrive |
+| Relay log | `stock Director token: ...` | The Director started without the signed-token library | `dune voice-relay reconcile`, then `dune restart director` |
+| Console | Voice Tokens: Restart Needed | A change the Director loads at start isn't live yet | Restart the Director (the button in the section) |
+| Relay and client logs | `token expired` / `voice token expired; change map or relog` | The player's token outlived `--token-ttl` | The player changes map or relogs; raise `--token-ttl` if it happens often |
+| Client log | `relay identity changed for <address>` | The relay's identity file was replaced, or someone is in the path | If you replaced it, players delete that line in `relay-pins.ini`; otherwise investigate |
+| Client log | `this server needs voice shim version N or newer` | The player's client file is older than `--min-shim` | The player installs the current client file |
+| Client log | `voice is turned off on this server` | The relay is paused, disabled, or stopped for BattlEye | `dune voice-relay resume`, or see [BattlEye](#battleye) |
+| Relay log | `blocking new handshakes from <address>` | 5 failed logins in a minute from that address | Wait a minute; check that player's client log for why the logins fail |
+| `dune voice-relay enable` | exit status 3 | BattlEye is on | See [BattlEye](#battleye) |
+| Relay log | Every login rejected after a game update | The Director now calls the token library differently | `dune voice-relay disable` and report it |
+
+## Files
+
+| Path | What it holds | Notes |
+|---|---|---|
+| `runtime/generated/voice-relay.env` | Settings: on/off, port, AppID, range, bitrate, token lifetime, public host, minimum client version, paused, why it stopped | Read as data, never sourced; 0600 |
+| `runtime/secrets/gme-appkey.txt` | The GME AppKey that signs and checks tokens | Secret, 0600; **back it up** when moving the server |
+| `runtime/secrets/voice-relay-identity.txt` | The relay's long-term identity key | Secret, 0600; **back it up**, or every player's pin breaks |
+| `runtime/generated/voice-auth/libAuthbuffer.so` | The signed-token library the Director mounts | Rebuilt by `enable` / `reconcile` |
+| `runtime/generated/voice-auth/conf/token.conf` | The hints put in each token | No secret; rewritten at each change and Director start |
+| `runtime/generated/voice-relay.director-stamp` | When a Director-loaded setting last changed | Compared with the Director's start time |
+| `runtime/generated/voice-relay.lock` | Serialises changes from the CLI, Console and Director start | |
+
+## Removing it
+
+`dune voice-relay disable` stops and removes the container and image, and a Director restart then
+issues stock tokens again (`start-director.sh` mounts the library only while the relay is
+enabled). The key, identity and token library stay, so turning it back on keeps every player's
+pin. To remove everything, disable it, restart the Director, then delete
+`runtime/generated/voice-relay.env`, `runtime/generated/voice-auth/`,
+`runtime/generated/voice-relay.director-stamp`, `runtime/generated/voice-relay.lock`,
+`runtime/secrets/gme-appkey.txt` and `runtime/secrets/voice-relay-identity.txt`.
 
 ## Security
 
@@ -206,3 +258,11 @@ The wire protocol is documented in `runtime/voice-relay/protocol.go`.
   that the client's AppID is fixed in `Audio.pak` and started this work.
 - **Kenny**: in-game testing as the second player, including the first two-player session where
   both players heard each other through the relay.
+
+## Change log
+
+Feature-level changes to the voice relay, newest first.
+
+| Release | Date | Change |
+|---|---|---|
+| Unreleased | 2026-11 | The voice relay: the `dune voice-relay` command, Settings > Voice Relay with a Relay Log row, Readiness & Health rows, signed expiring voice tokens with client hints, pause/resume, BattlEye refusal, per-minute logging, and CI tests. |
