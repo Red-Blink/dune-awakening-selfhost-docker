@@ -424,6 +424,45 @@ func TestFailedAuthsBlockIP(t *testing.T) {
 	newClientAt(t, s, fc, a) // unblocked
 }
 
+func TestStatsSummary(t *testing.T) {
+	s, fc, clk := newTestServer(t)
+	var lines []string
+	s.logf = func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
+	stats := func() []string {
+		var out []string
+		for _, l := range lines {
+			if strings.HasPrefix(l, "last ") {
+				out = append(out, l)
+			}
+		}
+		return out
+	}
+	s.tick() // starts the period
+	clk.t = clk.t.Add(statsEvery)
+	s.tick()
+	if len(stats()) != 0 {
+		t.Fatalf("idle relay logged a summary: %v", stats())
+	}
+	a := join(t, s, fc, "10005", "bg_0_Survival_1", 0, 0)
+	b := join(t, s, fc, "13628", "bg_0_Survival_1", 100, 0)
+	for i := 0; i < 3; i++ {
+		a.sendInner(audioMsg(uint32(i+1), "abc"))
+	}
+	_ = b
+	clk.t = clk.t.Add(statsEvery)
+	s.tick()
+	got := stats()
+	if len(got) != 1 || !strings.Contains(got[0], "2 in relay, 1 room(s)") || !strings.Contains(got[0], "audio 3 frames in, 3 forwarded") {
+		t.Fatalf("summary: %v", got)
+	}
+	lines = nil
+	clk.t = clk.t.Add(30 * time.Second) // not a full period yet
+	s.tick()
+	if len(stats()) != 0 {
+		t.Fatalf("summary before the period ended: %v", stats())
+	}
+}
+
 func TestLogsBlockStockTokenAndExpiry(t *testing.T) {
 	s, fc, _ := newTestServer(t)
 	var lines []string

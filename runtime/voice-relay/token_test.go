@@ -16,7 +16,7 @@ import (
 // Dockerfile's authbuffer stage, so these tests check the C issuer against the Go verifier.
 type cVector struct {
 	name, openID, room, hex, hints string
-	appID, issued, expires           uint32 // issued/expires 0: made with the real clock
+	appID, issued, expires         uint32 // issued/expires 0: made with the real clock
 }
 
 func loadCVectors(t *testing.T) ([]cVector, [][3]string) {

@@ -149,7 +149,10 @@ instead:
   which the relay refuses with `stock Director token` in its log (`docker logs dune-voice-relay`);
   `dune voice-relay reconcile` then a Director restart fixes it.
 - The relay logs each join with the token's expiry (`token valid until ...`), and logs when an
-  address is blocked after 5 failed logins. The client file logs what each new token asks for
+  address is blocked after 5 failed logins. While anyone is connected, or when something was
+  rate-limited, it logs a summary once a minute: players and rooms, packets and KB in and out,
+  audio frames received and forwarded, packets dropped by each rate limit, and reject lines not
+  logged. The container's CPU and memory show up in the optional metrics stack (cAdvisor). The client file logs what each new token asks for
   (`voice token: port 19790, range 10000 cm, ..., valid 24 h`).
 - A game update could change how the Director calls the library. The symptom would be the relay
   rejecting every token after an update; disable the relay and report it.

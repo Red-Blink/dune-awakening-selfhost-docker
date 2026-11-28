@@ -25,6 +25,7 @@ const (
 	authFailLimit   = 5               // failed AUTHs per address key per authFailWindow before new handshakes are refused
 	authFailWindow  = time.Minute
 	rejectLogPeriod = 10 * time.Second
+	statsEvery      = time.Minute // summary line period
 
 	// Replies to addresses that haven't completed a handshake (PONG, RETRY, CHALLENGE), per
 	// address key and in total, so the relay can't be used to reflect traffic at volume.
@@ -127,6 +128,49 @@ type server struct {
 
 	plainReplies, handshakes       map[string]*bucket
 	plainRepliesAll, handshakesAll bucket
+
+	stats relayStats
+}
+
+// relayStats counts one summary period (statsEvery); tick logs and resets it.
+type relayStats struct {
+	since                                 time.Time
+	pktsIn, bytesIn, pktsOut, bytesOut    uint64
+	framesIn, framesOut                   uint64 // audio frames received, and copies forwarded
+	dropPlain, dropHandshake, dropSession uint64 // rate-limited: PONG/RETRY, handshakes, session packets
+	rejectsUnlogged                       uint64
+}
+
+func (s *server) write(b []byte, addr *net.UDPAddr) error {
+	s.stats.pktsOut++
+	s.stats.bytesOut += uint64(len(b))
+	_, err := s.conn.WriteToUDP(b, addr)
+	return err
+}
+
+// logStats writes the summary line when anyone is connected or something was dropped, so an
+// idle relay stays quiet.
+func (s *server) logStats(now time.Time) {
+	st := &s.stats
+	if st.since.IsZero() {
+		st.since = now
+		return
+	}
+	if now.Sub(st.since) < statsEvery {
+		return
+	}
+	rooms := map[string]bool{}
+	for _, x := range s.byVoice {
+		rooms[x.roomID] = true
+	}
+	if len(s.byVoice) > 0 || st.dropPlain+st.dropHandshake+st.dropSession+st.rejectsUnlogged > 0 {
+		s.logf("last %s: %d in relay, %d room(s); in %d pkts %d KB, out %d pkts %d KB; audio %d frames in, %d forwarded; "+
+			"rate-limited: %d replies, %d handshakes, %d session pkts; %d reject line(s) not logged",
+			now.Sub(st.since).Round(time.Second), len(s.byVoice), len(rooms), st.pktsIn, st.bytesIn/1024,
+			st.pktsOut, st.bytesOut/1024, st.framesIn, st.framesOut, st.dropPlain, st.dropHandshake,
+			st.dropSession, st.rejectsUnlogged)
+	}
+	*st = relayStats{since: now}
 }
 
 func (s *server) allow(m map[string]*bucket, all *bucket, key string, rate, burst, totalRate, totalBurst float64) bool {
@@ -141,7 +185,11 @@ func (s *server) allow(m map[string]*bucket, all *bucket, key string, rate, burs
 }
 
 func (s *server) allowPlainReply(key string) bool {
-	return s.allow(s.plainReplies, &s.plainRepliesAll, key, plainReplyRate, plainReplyBurst, plainReplyTotal, plainReplyTotalB)
+	ok := s.allow(s.plainReplies, &s.plainRepliesAll, key, plainReplyRate, plainReplyBurst, plainReplyTotal, plainReplyTotalB)
+	if !ok {
+		s.stats.dropPlain++
+	}
+	return ok
 }
 
 func newServer(conn packetConn, appKey []byte, appID uint32, identity *ecdh.PrivateKey, logf func(string, ...any)) *server {
@@ -175,6 +223,8 @@ func newServer(conn packetConn, appKey []byte, appID uint32, identity *ecdh.Priv
 
 // handle processes one datagram. Callers serialise calls (the UDP loop holds s.mu).
 func (s *server) handle(p []byte, addr *net.UDPAddr) {
+	s.stats.pktsIn++
+	s.stats.bytesIn += uint64(len(p))
 	if len(p) < 5 || len(p) > maxPacket || string(p[:4]) != magic {
 		return
 	}
@@ -183,7 +233,7 @@ func (s *server) handle(p []byte, addr *net.UDPAddr) {
 		if len(p) == 13 && s.allowPlainReply(addrKey(addr.IP)) {
 			out := slices.Clone(p)
 			out[4] = tPong
-			_, err := s.conn.WriteToUDP(out, addr)
+			err := s.write(out, addr)
 			if s.logPings {
 				s.logf("ping from %s (reply error: %v)", addr, err)
 			}
@@ -230,7 +280,7 @@ func (s *server) handleHello(p []byte, addr *net.UDPAddr) {
 		}
 		out := make([]byte, 0, retryLen)
 		out = append(append(append(out, magic...), tRetry), s.cookie(addr, clientPubB, now.UnixNano()/int64(cookieEpoch))...)
-		_, _ = s.conn.WriteToUDP(out, addr)
+		_ = s.write(out, addr)
 		return
 	}
 	pending, pendingKey := 0, 0
@@ -243,7 +293,7 @@ func (s *server) handleHello(p []byte, addr *net.UDPAddr) {
 			// agreements; a new key from this address replaces the pending session.
 			if bytes.Equal(x.clientPub, clientPubB) {
 				if s.allowPlainReply(key) {
-					_, _ = s.conn.WriteToUDP(x.challenge, addr)
+					_ = s.write(x.challenge, addr)
 				}
 				return
 			}
@@ -258,8 +308,11 @@ func (s *server) handleHello(p []byte, addr *net.UDPAddr) {
 	if pending >= s.maxPending || pendingKey >= s.maxPendingIP {
 		return
 	}
-	if !s.allow(s.handshakes, &s.handshakesAll, key, handshakeRate, handshakeBurst, handshakeTotal, handshakeTotalB) ||
-		!s.allowPlainReply(key) {
+	if !s.allow(s.handshakes, &s.handshakesAll, key, handshakeRate, handshakeBurst, handshakeTotal, handshakeTotalB) {
+		s.stats.dropHandshake++
+		return
+	}
+	if !s.allowPlainReply(key) {
 		return
 	}
 	clientPub, err := ecdh.X25519().NewPublicKey(clientPubB)
@@ -299,7 +352,7 @@ func (s *server) handleHello(p []byte, addr *net.UDPAddr) {
 	out = append(out, salt...)
 	s.sessions[id] = &session{id: id, addr: addr, ip: ip, key: key, keys: keys, created: now, lastSeen: now,
 		bucket: s.ratePerSec, bucketAt: now, clientPub: bytes.Clone(clientPubB), challenge: out}
-	_, _ = s.conn.WriteToUDP(out, addr)
+	_ = s.write(out, addr)
 }
 
 func (s *server) handleSealed(p []byte, addr *net.UDPAddr) {
@@ -324,6 +377,7 @@ func (s *server) handleSealed(p []byte, addr *net.UDPAddr) {
 	}
 	x.bucketAt = now
 	if x.bucket < 1 {
+		s.stats.dropSession++
 		return
 	}
 	x.bucket--
@@ -357,6 +411,7 @@ func (s *server) handleInner(x *session, inner []byte) {
 		if r.bad || len(r.b) == 0 || len(r.b) > maxAudioPayload {
 			return
 		}
+		s.stats.framesIn++
 		s.route(x, frameSeq, codec, r.b)
 	case mBye:
 		s.remove(x, "bye")
@@ -368,6 +423,7 @@ func (s *server) handleInner(x *session, inner []byte) {
 func (s *server) logReject(x *session, voice, room, why string) {
 	now := s.now()
 	if last, ok := s.rejectLog[x.key]; ok && now.Sub(last) < rejectLogPeriod {
+		s.stats.rejectsUnlogged++
 		return
 	}
 	s.rejectLog[x.key] = now
@@ -495,6 +551,7 @@ func (s *server) route(speaker *session, frameSeq uint32, codec byte, payload []
 			fwd = append(fwd, payload...)
 		}
 		s.send(l, fwd)
+		s.stats.framesOut++
 	}
 }
 
@@ -537,6 +594,7 @@ func (s *server) peersOf(l *session) []string {
 
 // tick drops idle sessions and sends PEERS on change (and every peersEvery).
 func (s *server) tick() {
+	s.logStats(s.now())
 	now := s.now()
 	for _, x := range s.sessions {
 		if (x.authed && now.Sub(x.lastSeen) > s.idleTimeout) || (!x.authed && now.Sub(x.created) > s.pendingTimeout) {
@@ -578,7 +636,7 @@ func (s *server) tick() {
 
 func (s *server) send(x *session, inner []byte) {
 	x.sendSeq++
-	_, _ = s.conn.WriteToUDP(sealPacket(x.keys.s2c, x.id, x.sendSeq, inner), x.addr)
+	_ = s.write(sealPacket(x.keys.s2c, x.id, x.sendSeq, inner), x.addr)
 }
 
 func (s *server) remove(x *session, why string) {
