@@ -122,6 +122,7 @@ export const DEFAULT_PAGE_WIDGET_LAYOUTS: Record<string, PageWidgetLayoutConfig>
       { id: "settings.password", title: String("Login Password"), span: 6, hidden: false },
       { id: "settings.encryptedApi", title: String("Encrypted API Access"), span: 6, hidden: false },
       { id: "settings.apiKeys", title: String("API Keys"), span: 6, hidden: false },
+      { id: "settings.voiceRelay", title: String("Voice Relay"), span: 12, hidden: false },
     ],
   },
   "Admin Tools": {
