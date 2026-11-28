@@ -128,6 +128,8 @@ jobs:
           python3 runtime/scripts/test_tls_front_config.py
       - name: Test the Realtime Data agent script
         run: bash tests/realtime-agent-script-test.sh
+      - name: Test the voice relay script
+        run: bash tests/voice-relay-script-test.sh
       - name: Test stable farm readiness gating
         run: bash tests/farm-readiness-test.sh
       - name: Test current-start readiness and login queue safety
@@ -326,6 +328,8 @@ jobs:
         run: docker build -t dune-tls-front:ci runtime/tls-front
       - name: Build the public connectivity probe (its tests run in the build)
         run: docker build -t dune-public-probe:ci runtime/public-probe
+      - name: Build the voice relay (the signed-token library, its export check, and the Go tests against tokens it made run in the build)
+        run: docker build -t dune-voice-relay:ci runtime/voice-relay
       - name: Check the runtime it actually ships
         run: |
           set -euo pipefail

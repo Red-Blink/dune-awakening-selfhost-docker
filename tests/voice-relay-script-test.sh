@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# voice-relay.sh against a Docker mock: settings, the signed-token library and its hints file,
+# pause/resume, BattlEye, the Director restart stamp, and the start-director mount block.
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "$0")/.." && pwd)"
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+mode() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }
+mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"; }
+
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/runtime" "$work/bin" "$work/runtime/director/config" "$work/runtime/generated"
+cp -R "$repo_root/runtime/scripts" "$work/runtime/"
+cp -R "$repo_root/runtime/voice-relay" "$work/runtime/"
+cp "$repo_root/docker-compose.voice-relay.yml" "$work/"
+
+calls="$work/docker-calls"
+: >"$calls"
+cat >"$work/bin/docker" <<'MOCK'
+#!/bin/sh
+echo "docker $*" >>"$MOCK_CALLS"
+case "$1" in
+  ps)
+    if [ -e "$MOCK_DIR/running" ]; then echo dune-voice-relay; fi ;;
+  inspect)
+    case " $* " in
+      *" dune-director "*) cat "$MOCK_DIR/director-mounts" 2>/dev/null ;;
+      *Container:*) echo "Container: running (healthy)" ;;
+      *) echo healthy ;;
+    esac ;;
+  exec)
+    case " $* " in
+      *" -fingerprint "*) echo 0123456789abcdef0123456789abcdef ;;
+    esac ;;
+  compose)
+    case " $* " in
+      *" up "*) : >"$MOCK_DIR/running" ;;
+      *" down "*) rm -f "$MOCK_DIR/running" ;;
+    esac ;;
+  create) echo mockcid ;;
+  cp) printf 'LIB-%s' "$(cat "$MOCK_DIR/lib-version")" >"$3" ;;
+esac
+exit 0
+MOCK
+chmod +x "$work/bin/docker"
+echo 1 >"$work/lib-version"
+export MOCK_CALLS="$calls" MOCK_DIR="$work" PATH="$work/bin:$PATH"
+
+vr() { (cd "$work" && bash runtime/scripts/voice-relay.sh "$@"); }
+conf="$work/runtime/generated/voice-auth/conf/token.conf"
+lib="$work/runtime/generated/voice-auth/libAuthbuffer.so"
+env_file="$work/runtime/generated/voice-relay.env"
+stamp="$work/runtime/generated/voice-relay.director-stamp"
+age_stamp() { touch -t 200001010000 "$stamp"; }
+stamp_touched() { [ "$(mtime "$stamp")" -gt 1000000000 ]; }
+
+# Fresh install: disabled.
+# (Status is captured first: with pipefail, grep -q closing the pipe early fails the pipeline.)
+grep -Fq 'Enabled: false' <<<"$(vr status)" || fail "fresh status is not disabled"
+
+# Enable: builds, installs the library, writes the hints, and asks for a Director restart.
+out="$(vr enable)"
+grep -Fq 'DUNE_VOICE_RELAY_ENABLED=true' "$env_file" || fail "enable did not persist the choice"
+[ "$(mode "$env_file")" = 600 ] || fail "env file is not private"
+grep -Fq 'compose -f docker-compose.voice-relay.yml build dune-voice-relay' "$calls" || fail "image was not built"
+grep -Fq 'up -d --force-recreate' "$calls" || fail "relay was not started"
+[ "$(cat "$lib")" = LIB-1 ] || fail "library not copied out of the image"
+[ "$(mode "$lib")" = 644 ] && [ "$(mode "$conf")" = 644 ] || fail "library or hints file not world-readable"
+[ "$(cat "$conf")" = "$(printf 'port=19790\nmax_range=10000\nbitrate=24000\nenabled=1')" ] || fail "token.conf: $(cat "$conf")"
+grep -Fq 'Next: restart the Director so it issues signed voice tokens' <<<"$out" || fail "enable did not ask for a Director restart"
+[ -e "$stamp" ] || fail "no Director restart stamp"
+
+# Bitrate reaches the hints live; the token lifetime needs a Director restart.
+age_stamp
+vr enable --bitrate 32000 >/dev/null
+grep -qx 'bitrate=32000' "$conf" || fail "bitrate not in token.conf"
+if stamp_touched; then fail "a bitrate change asked for a Director restart"; fi
+vr enable --token-ttl 12 >/dev/null
+stamp_touched || fail "a token lifetime change did not ask for a Director restart"
+grep -qx 'VOICE_TOKEN_TTL_HOURS=12' "$env_file" || fail "token lifetime not saved"
+
+# A changed library asks for a restart; an unchanged one doesn't.
+age_stamp
+vr reconcile >/dev/null
+if stamp_touched; then fail "the same library asked for a Director restart"; fi
+echo 2 >"$work/lib-version"
+vr reconcile >/dev/null
+stamp_touched || fail "a new library did not ask for a Director restart"
+[ "$(cat "$lib")" = LIB-2 ] || fail "new library not installed"
+
+# Host and minimum version hints; auto/none clear them.
+vr enable --public-host voice.example.net --min-shim 3 >/dev/null
+grep -qx 'host=voice.example.net' "$conf" && grep -qx 'min_shim=3' "$conf" || fail "host/min_shim not written"
+vr enable --public-host auto --min-shim none >/dev/null
+if grep -q '^host=\|^min_shim=' "$conf"; then fail "auto/none did not clear the hints"; fi
+
+# Bad values are refused (exit 2) and leave the settings alone.
+for args in "--public-host bad_host!" "--token-ttl 200" "--bitrate 8000" "--min-shim 0" "--max-range 999"; do
+  set +e
+  # shellcheck disable=SC2086
+  vr enable $args >/dev/null 2>&1
+  rc=$?
+  set -e
+  [ "$rc" = 2 ] || fail "enable $args: exit $rc, want 2"
+done
+grep -qx 'VOICE_TOKEN_TTL_HOURS=12' "$env_file" || fail "a refused change rewrote the settings"
+
+# Pause and resume: no Director restart, the hints say voice is off.
+age_stamp
+vr pause >/dev/null
+grep -qx 'enabled=0' "$conf" || fail "pause did not turn the hint off"
+[ ! -e "$work/running" ] || fail "pause left the relay running"
+grep -Fq 'Paused: yes' <<<"$(vr status)" || fail "status does not show Paused"
+: >"$calls"
+vr reconcile >/dev/null
+if grep -Fq ' up -d' "$calls"; then fail "reconcile started a paused relay"; fi
+vr resume >/dev/null
+grep -qx 'enabled=1' "$conf" || fail "resume did not turn the hint on"
+[ -e "$work/running" ] || fail "resume did not start the relay"
+if stamp_touched; then fail "pause/resume asked for a Director restart"; fi
+
+# Status reports whether the running Director loads the library.
+printf '[GmeSettings]\nGmeAppId=1\n' >"$work/runtime/director/config/director_config.ini"
+: >"$work/director-mounts"
+grep -Fq 'issues unsigned voice tokens' <<<"$(vr status)" || fail "status missed an unsigned Director"
+printf '/run/dune-voice\n/Tools/Battlegroups/Director/BattlegroupDirector/libAuthbuffer.so\n' >"$work/director-mounts"
+grep -Fq 'issues signed voice tokens (valid 12 h)' <<<"$(vr status)" || fail "status missed a signed Director"
+
+# BattlEye: enable is refused (exit 3); guard stops the relay and turns the hint off.
+printf '[Engine:ConsoleVariables]\nBattlEye.Enabled=True ; set by admin\n' >"$work/runtime/generated/gameplay-profile.ini"
+set +e
+vr enable >/dev/null 2>&1
+rc=$?
+set -e
+[ "$rc" = 3 ] || fail "enable with BattlEye on: exit $rc, want 3"
+vr guard 2>/dev/null
+grep -qx 'enabled=0' "$conf" || fail "BattlEye stop left the hint on"
+grep -qx 'VOICE_RELAY_STOPPED_REASON=battleye' "$env_file" || fail "BattlEye stop not recorded"
+rm "$work/runtime/generated/gameplay-profile.ini"
+vr enable >/dev/null
+
+# The env file is read as data, never run.
+printf 'DUNE_VOICE_RELAY_ENABLED=true\nVOICE_RELAY_PORT=19790;touch %s/pwned1\nVOICE_RELAY_PUBLIC_HOST=$(touch %s/pwned2)\n' \
+  "$work" "$work" >"$env_file"
+vr status >/dev/null 2>&1 || true
+vr token-conf >/dev/null 2>&1 || true
+if ls "$work"/pwned* >/dev/null 2>&1; then fail "env file content was executed"; fi
+vr enable >/dev/null
+
+# A symlinked hints directory is refused.
+mv "$work/runtime/generated/voice-auth/conf" "$work/conf.bak"
+mkdir "$work/elsewhere"
+ln -s "$work/elsewhere" "$work/runtime/generated/voice-auth/conf"
+if vr token-conf >/dev/null 2>&1; then fail "token-conf followed a symlinked directory"; fi
+[ ! -e "$work/elsewhere/token.conf" ] || fail "token.conf written through a symlink"
+rm "$work/runtime/generated/voice-auth/conf"
+mv "$work/conf.bak" "$work/runtime/generated/voice-auth/conf"
+
+# start-director.sh mounts the library and the hints directory (read-only) when enabled.
+block="$work/mounts.sh"
+{
+  echo 'host_path() { printf "%s" "$1"; }'
+  echo 'voice_relay_enabled=true'
+  sed -n '/^voice_auth_args=()$/,/^fi$/p' "$repo_root/runtime/scripts/start-director.sh"
+  echo 'printf "%s\n" "${voice_auth_args[@]}"'
+} >"$block"
+[ "$(wc -l <"$block")" -gt 10 ] || fail "could not extract the start-director mount block"
+mounts="$(cd "$work" && bash "$block")"
+grep -Fq "voice-auth/libAuthbuffer.so:/Tools/Battlegroups/Director/BattlegroupDirector/libAuthbuffer.so:ro" <<<"$mounts" ||
+  fail "library not mounted: $mounts"
+grep -Fq "voice-auth/conf:/run/dune-voice:ro" <<<"$mounts" || fail "hints directory not mounted: $mounts"
+grep -Fq "VOICE_TOKEN_TTL_HOURS=" <<<"$mounts" || fail "token lifetime not passed: $mounts"
+mv "$lib" "$work/lib.bak"
+out="$(cd "$work" && bash "$block" 2>&1)"
+grep -Fq 'voice token library is missing' <<<"$out" || fail "missing library: no warning"
+if grep -Fq '/run/dune-voice' <<<"$out"; then fail "missing library: mounts were still added"; fi
+mv "$work/lib.bak" "$lib"
+
+# Disable: stops, removes the image, turns the hint off.
+: >"$calls"
+vr disable >/dev/null
+grep -qx 'enabled=0' "$conf" || fail "disable left the hint on"
+grep -Fq ' down ' "$calls" || fail "disable did not stop the relay"
+grep -Fq 'image rm dune-voice-relay:dev' "$calls" || fail "disable did not remove the image"
+if ls "$work/runtime/generated/voice-auth/conf" | grep -q 'token.conf\.'; then fail "temporary hints files left behind"; fi
+
+echo "voice-relay.sh tests passed"
