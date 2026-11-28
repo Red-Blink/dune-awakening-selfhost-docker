@@ -31,7 +31,8 @@ COPY --from=build /out/dune-voice-relay /usr/local/bin/dune-voice-relay
 # Not used by the relay: voice-relay.sh copies it out for the Director (install_authbuffer).
 COPY --from=authbuffer /out/libAuthbuffer.so /usr/local/lib/dune-voice/libAuthbuffer.so
 
-# Runs as the host user's UID (compose `user:`), so it can read the 0600 AppKey secret
-# without making it world-readable.
+# Never root. Compose replaces this with the host user's UID (`user:`), so the relay can read the
+# 0600 AppKey secret without making it world-readable.
+USER 1000:1000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 CMD ["/usr/local/bin/dune-voice-relay", "-healthcheck"]
 ENTRYPOINT ["/usr/local/bin/dune-voice-relay"]
