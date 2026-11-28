@@ -8,8 +8,10 @@ package main
 //	u8 version(1) | u16 openIdLen | openId | u32 appId | u32 0 | u32 expiry | u32 privileges | u32 0 |
 //	u16 roomIdLen | roomId
 //
-// The Director's expiry is a fixed 2100000000, so a token never expires in practice; the
-// relay checks the voice ID and room it names.
+// The Director's expiry is a fixed 2100000000, so a token never expires in practice. The
+// format has no MAC: flipping ciphertext bits rewrites the next plaintext block (CBC) at the
+// cost of garbling the current one. So every fixed field is checked exactly, and the length
+// must match, which catches most such edits; the relay also checks the voice ID and room.
 
 import (
 	"encoding/binary"
@@ -17,7 +19,13 @@ import (
 	"errors"
 )
 
-const teaDelta = 0x9E3779B9
+const (
+	teaDelta = 0x9E3779B9
+
+	// What libAuthbuffer.so always writes (GMESDK_GenAuthBufferRaw).
+	directorExpiry     = 2100000000
+	directorPrivileges = 0xFFFFFFFF
+)
 
 type authBuffer struct {
 	Version    byte
@@ -149,14 +157,21 @@ func parseAuthPlain(p []byte) (authBuffer, error) {
 		return a, errors.New("truncated token")
 	}
 	a.AppID = binary.BigEndian.Uint32(p)
+	zero1 := binary.BigEndian.Uint32(p[4:])
 	a.Expiry = binary.BigEndian.Uint32(p[8:])
 	a.Privileges = binary.BigEndian.Uint32(p[12:])
+	zero2 := binary.BigEndian.Uint32(p[16:])
 	p = p[20:]
 	if a.RoomID, ok = str(); !ok {
 		return a, errors.New("truncated token")
 	}
-	if a.Version != 1 {
+	switch {
+	case a.Version != 1:
 		return a, errors.New("unknown token version")
+	case len(p) != 0:
+		return a, errors.New("token has trailing bytes")
+	case zero1 != 0 || zero2 != 0 || a.Expiry != directorExpiry || a.Privileges != directorPrivileges:
+		return a, errors.New("token fields differ from what the Director writes")
 	}
 	return a, nil
 }

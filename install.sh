@@ -663,13 +663,17 @@ start_voice_relay() {
   step "Starting the voice relay."
   export DUNE_HOST_UID="${DUNE_HOST_UID:-$(default_host_uid)}"
   export DUNE_HOST_GID="${DUNE_HOST_GID:-$(default_host_gid)}"
+  local ok=0
   if [ "$DOCKER_NEEDS_SUDO" = "1" ]; then
     need_sudo env \
       "DUNE_HOST_UID=$DUNE_HOST_UID" \
       "DUNE_HOST_GID=$DUNE_HOST_GID" \
-      runtime/scripts/voice-relay.sh reconcile >/dev/null 2>&1 || true
+      runtime/scripts/voice-relay.sh reconcile >/dev/null 2>&1 || ok=1
   else
-    runtime/scripts/voice-relay.sh reconcile >/dev/null 2>&1 || true
+    runtime/scripts/voice-relay.sh reconcile >/dev/null 2>&1 || ok=1
+  fi
+  if [ "$ok" -ne 0 ]; then
+    echo "Warning: the voice relay did not start. Check it with: dune voice-relay status" >&2
   fi
 }
 

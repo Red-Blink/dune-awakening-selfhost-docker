@@ -5,9 +5,12 @@
 package main
 
 import (
+	"crypto/ecdh"
 	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"flag"
+	"fmt"
 	"log"
 	"net"
 	"os"
@@ -20,15 +23,21 @@ import (
 )
 
 type config struct {
-	listen     string
-	appKeyFile string
-	appID      uint32
+	listen       string
+	appKeyFile   string
+	identityFile string
+	appID        uint32
+	maxRange     int32
+	roomPrefix   string
 }
 
 func loadConfig() (config, error) {
 	c := config{
-		listen:     envOr("VOICE_RELAY_LISTEN", ":19790"),
-		appKeyFile: envOr("VOICE_RELAY_APPKEY_FILE", "/run/secrets/gme-appkey"),
+		listen:       envOr("VOICE_RELAY_LISTEN", ":19790"),
+		appKeyFile:   envOr("VOICE_RELAY_APPKEY_FILE", "/run/secrets/gme-appkey"),
+		identityFile: envOr("VOICE_RELAY_IDENTITY_FILE", "/run/secrets/voice-relay-identity"),
+		maxRange:     int32(clampInt(os.Getenv("VOICE_RELAY_MAX_RANGE"), defaultMaxRange, 1000, 50000)),
+		roomPrefix:   strings.TrimSpace(os.Getenv("VOICE_RELAY_ROOM_PREFIX")),
 	}
 	if v := os.Getenv("VOICE_RELAY_APPID"); v != "" {
 		n, err := strconv.ParseUint(v, 10, 32)
@@ -38,6 +47,29 @@ func loadConfig() (config, error) {
 		c.appID = uint32(n)
 	}
 	return c, nil
+}
+
+// clampInt parses v, falling back to def when it's empty or not a number.
+func clampInt(v string, def, lo, hi int) int {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil {
+		return def
+	}
+	return min(max(n, lo), hi)
+}
+
+// readIdentity loads the relay's static X25519 key: 64 hex characters (voice-relay.sh writes
+// it with openssl rand -hex 32).
+func readIdentity(path string) (*ecdh.PrivateKey, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	raw, err := hex.DecodeString(strings.TrimSpace(string(b)))
+	if err != nil || len(raw) != 32 {
+		return nil, errors.New("the relay identity must be 64 hex characters")
+	}
+	return ecdh.X25519().NewPrivateKey(raw)
 }
 
 func envOr(k, def string) string {
@@ -92,6 +124,7 @@ func healthcheck(listen string) int {
 
 func main() {
 	check := flag.Bool("healthcheck", false, "ping the local relay and exit 0 if it answers")
+	printFP := flag.Bool("fingerprint", false, "print the relay identity's fingerprint and exit")
 	flag.Parse()
 	cfg, err := loadConfig()
 	if err != nil {
@@ -99,6 +132,15 @@ func main() {
 	}
 	if *check {
 		os.Exit(healthcheck(cfg.listen))
+	}
+	identity, err := readIdentity(cfg.identityFile)
+	if err != nil {
+		log.Fatalf("relay identity %s: %v", cfg.identityFile, err)
+	}
+	fp := fingerprint(identity.PublicKey().Bytes())
+	if *printFP {
+		fmt.Println(fp)
+		return
 	}
 	key, err := readAppKey(cfg.appKeyFile)
 	if err != nil {
@@ -112,9 +154,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	srv := newServer(conn, key, cfg.appID, log.Printf)
+	srv := newServer(conn, key, cfg.appID, identity, log.Printf)
 	srv.logPings = os.Getenv("VOICE_RELAY_LOG_PINGS") == "1"
-	log.Printf("voice relay listening on udp %s", conn.LocalAddr())
+	srv.maxRange = cfg.maxRange
+	srv.roomPrefix = cfg.roomPrefix
+	log.Printf("voice relay listening on udp %s (identity %s, range %d cm, room prefix %q)",
+		conn.LocalAddr(), fp, cfg.maxRange, cfg.roomPrefix)
 
 	go func() {
 		t := time.NewTicker(500 * time.Millisecond)

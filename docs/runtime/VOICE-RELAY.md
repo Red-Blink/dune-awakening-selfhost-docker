@@ -14,27 +14,34 @@ Players without the client file are unaffected: they hear nothing and send nothi
 ## Turning it on
 
 ```bash
-dune voice-relay enable            # UDP 19790
-dune voice-relay enable --port N   # another port
-dune restart director              # restarts Survival_1 too
+dune voice-relay enable                     # UDP 19790, 100 m voice range
+dune voice-relay enable --port N            # another port
+dune voice-relay enable --max-range 15000   # voice range cap in cm (1000-50000)
+dune restart director                       # restarts Survival_1 too
 ```
 
 `enable` builds the relay image (`runtime/voice-relay`), starts the `dune-voice-relay` container
 and waits for its health check. It refuses a port inside the game servers' UDP ranges (client
 and server-to-server ports, base to base+33) or one already in use. The Director restart makes
 it issue voice tokens (`[GmeSettings]` in `director_config.ini`); until then the relay rejects
-every client.
+every client. `--app-id N` changes the GME AppID written there (default 1000000001).
 
 Forward the UDP port on your router to this host, the same way as the game ports. Players on
 your own network don't need the forward if they connect to the server's LAN address.
 
-- `dune voice-relay status`: whether it is enabled, the container's health, and whether the
-  Director issues tokens.
+- `dune voice-relay status`: whether it is enabled, the container's health, the relay's identity
+  fingerprint, and whether the Director issues tokens.
 - `dune voice-relay disable`: stops and removes the container and image. Restart the Director
   to stop issuing tokens.
-- A reinstall (`install.sh`) rebuilds and restarts the relay when it was enabled.
+- `dune voice-relay rotate-key`: replaces the GME AppKey and restarts the relay. Every token
+  issued so far stops working; restart the Director so players get new ones. Use it if a token
+  or the key may have leaked.
+- A reinstall (`install.sh`) rebuilds and restarts the relay when it was enabled, and warns if
+  it doesn't come up.
 
-The choice is stored in `runtime/generated/voice-relay.env`.
+The settings are stored in `runtime/generated/voice-relay.env`. Setting
+`VOICE_RELAY_LOG_PINGS=1` there (then `dune voice-relay reconcile`) logs every PING's source
+address, for checking a port forward.
 
 ## How clients find it
 
@@ -44,20 +51,49 @@ the game is logged into (its connection to the battlegroup RabbitMQ, TCP 31982) 
 enabled the relay on another one; `relay=host:port` sets both. The client logs
 `no voice relay answering at ...` when the port isn't reachable.
 
+### Relay identity
+
+The relay has its own long-term key (`runtime/secrets/voice-relay-identity.txt`, created on the
+first `enable`). The client file remembers that key the first time it connects to an address
+(`%LOCALAPPDATA%\GmeProxy\relay-pins.ini`) and refuses a different one later, logging
+`relay identity changed for <address>`. Someone who intercepts a player's traffic can't then
+pose as the relay to collect their token. To protect the first connection too, give players the
+fingerprint from `dune voice-relay status` and have them set `relay_pin=<fingerprint>` in
+`gmeshim.ini`.
+
+Keep the identity file when you move or rebuild the server. If it is lost or replaced, each
+player has to delete that address's line in `relay-pins.ini` (or update `relay_pin`).
+
 ## Security
 
 - Each client must present the voice token the Director issues at login. The relay decrypts it
-  with the GME AppKey (`runtime/secrets/gme-appkey.txt`, 16 characters, created on the first
-  `enable` and kept across disable/enable) and checks that its voice ID and room match what the
-  client claims. Without a valid token a client gets nothing.
-- The token is only sent after an X25519 key exchange. All later traffic is AES-128-GCM with
+  with the GME AppKey (`runtime/secrets/gme-appkey.txt`: 16 letters and digits, created on the
+  first `enable` and kept across disable/enable). It checks that the token's voice ID and room
+  match what the client claims, that the room belongs to this battlegroup, and that every fixed
+  field is exactly what the Director writes. Without a valid token a client gets nothing.
+- An address that fails to log in 5 times within a minute is refused new handshakes for a minute.
+- A voice ID that is already connected can only be taken over from the same IP address, or after
+  the live session has been silent for 3 seconds, so a copied token can't keep kicking its owner.
+- A client only starts a session after proving it receives at its address (a cookie the relay
+  sends back), and the relay then only talks to that address. No reply the relay sends to an
+  unproven address is larger than the packet that caused it, so it can't be used to flood
+  someone else.
+- The token is only sent after the X25519 key exchange. All later traffic is AES-128-GCM with
   per-direction keys, sequence numbers and a replay window.
-- Before authentication the relay never answers with more bytes than it received, so it can't be
-  used to amplify traffic.
-- Clients only receive audio from players in the same room (map instance) and within their
-  receive range.
+- Clients only receive audio from players in the same room (map instance) within range. The
+  range a client asks for is capped at `--max-range` (default 10000 cm, 100 m, the game's own).
 - The container runs as the host user with a read-only filesystem, no capabilities, and CPU,
   memory and process limits (`docker-compose.voice-relay.yml`).
+
+### Known limits
+
+- **Positions come from the client.** The relay has no live view of where characters are, so a
+  modified client can claim to stand anywhere in its room and hear the players near that spot.
+- **Funcom's token format has no signature.** The Director's `libAuthbuffer.so` makes the tokens,
+  and a player who holds one can edit it without the key. Most edits garble a field the relay
+  checks and are rejected, but a careful edit to part of the voice ID or room can get through,
+  letting that player speak as someone else on the same battlegroup. Tokens also never expire on
+  their own; `rotate-key` is the way to invalidate them. Signed tokens that close this are planned.
 
 ## The client file
 

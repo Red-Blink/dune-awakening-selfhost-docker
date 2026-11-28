@@ -6,18 +6,23 @@ cd "$(dirname "$0")/../.."
 COMPOSE_FILE="docker-compose.voice-relay.yml"
 ENV_FILE="runtime/generated/voice-relay.env"
 APPKEY_FILE="runtime/secrets/gme-appkey.txt"
+IDENTITY_FILE="runtime/secrets/voice-relay-identity.txt"
 CONTAINER="dune-voice-relay"
 PROJECT="dune-voice-relay"
 IMAGE="dune-voice-relay:dev"
 DEFAULT_PORT=19790
+DEFAULT_APPID=1000000001
+DEFAULT_RANGE=10000
 
 usage() {
   cat <<'EOF2'
 Usage:
-  voice-relay.sh enable [--port N]  build the voice relay and start it (UDP, default 19790)
+  voice-relay.sh enable [--port N] [--app-id N] [--max-range CM]
+                                    build the voice relay and start it (UDP, default 19790)
   voice-relay.sh disable            stop it and remove the container and image
+  voice-relay.sh rotate-key         replace the GME AppKey (every issued voice token stops working)
   voice-relay.sh reconcile          start or stop it according to runtime/generated/voice-relay.env
-  voice-relay.sh status
+  voice-relay.sh status             state, health and the relay's identity fingerprint
 
 The relay forwards proximity voice between players who run the gme-voice-shim client
 file. Enabling it also turns on GME voice tokens in the Director ([GmeSettings]); restart
@@ -29,6 +34,9 @@ EOF2
 load_env() {
   DUNE_VOICE_RELAY_ENABLED=false
   VOICE_RELAY_PORT="$DEFAULT_PORT"
+  VOICE_RELAY_APPID="$DEFAULT_APPID"
+  VOICE_RELAY_MAX_RANGE="$DEFAULT_RANGE"
+  VOICE_RELAY_LOG_PINGS=0
   if [ -r "$ENV_FILE" ]; then
     # shellcheck disable=SC1090
     . "$ENV_FILE"
@@ -45,26 +53,45 @@ host_ids() {
 
 preserve_host_owner() {
   if [ "$(id -u)" = "0" ] && [[ "${DUNE_HOST_UID:-}" =~ ^[0-9]+$ ]] && [[ "${DUNE_HOST_GID:-}" =~ ^[0-9]+$ ]]; then
-    chown "$DUNE_HOST_UID:$DUNE_HOST_GID" "$1"
+    chown -h "$DUNE_HOST_UID:$DUNE_HOST_GID" "$1"
   fi
 }
 
 write_env() {
-  local enabled="$1" port="$2" tmp
+  local enabled="$1" tmp
   mkdir -p runtime/generated
   tmp="${ENV_FILE}.tmp-$$"
-  printf 'DUNE_VOICE_RELAY_ENABLED=%s\nVOICE_RELAY_PORT=%s\n' "$enabled" "$port" >"$tmp"
+  printf 'DUNE_VOICE_RELAY_ENABLED=%s\nVOICE_RELAY_PORT=%s\nVOICE_RELAY_APPID=%s\nVOICE_RELAY_MAX_RANGE=%s\nVOICE_RELAY_LOG_PINGS=%s\n' \
+    "$enabled" "$VOICE_RELAY_PORT" "$VOICE_RELAY_APPID" "$VOICE_RELAY_MAX_RANGE" "$VOICE_RELAY_LOG_PINGS" >"$tmp"
   chmod 600 "$tmp" 2>/dev/null || true
   mv "$tmp" "$ENV_FILE"
   preserve_host_owner "$ENV_FILE"
 }
 
-# The GME AppKey: exactly 16 characters, shared by the Director (signs voice tokens) and the
-# relay (checks them). Created once; kept across disable/enable so issued tokens stay valid.
+# A secret file must be a plain file: as root, chmod/chown would follow a planted symlink.
+refuse_symlink() {
+  if [ -L "$1" ]; then
+    echo "$1 is a symbolic link; refusing to use it as a secret." >&2
+    exit 1
+  fi
+}
+
+# 16 characters from [A-Za-z0-9] (about 95 bits), the length GME requires.
+new_appkey() {
+  local key=""
+  while [ "${#key}" -lt 16 ]; do
+    key="$key$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9')"
+  done
+  printf '%s' "${key:0:16}"
+}
+
+# The GME AppKey, shared by the Director (signs voice tokens) and the relay (checks them).
+# Created once; kept across disable/enable so issued tokens stay valid.
 ensure_appkey() {
+  refuse_symlink "$APPKEY_FILE"
   if [ ! -s "$APPKEY_FILE" ]; then
     mkdir -p "$(dirname "$APPKEY_FILE")"
-    (umask 077 && openssl rand -hex 8 >"$APPKEY_FILE")
+    (umask 077 && new_appkey >"$APPKEY_FILE")
   fi
   chmod 600 "$APPKEY_FILE"
   preserve_host_owner "$APPKEY_FILE"
@@ -74,15 +101,31 @@ ensure_appkey() {
   fi
 }
 
+# The relay's long-term X25519 key. Clients pin it, so it is never rotated automatically.
+ensure_identity() {
+  refuse_symlink "$IDENTITY_FILE"
+  if [ ! -s "$IDENTITY_FILE" ]; then
+    mkdir -p "$(dirname "$IDENTITY_FILE")"
+    (umask 077 && openssl rand -hex 32 >"$IDENTITY_FILE")
+  fi
+  chmod 600 "$IDENTITY_FILE"
+  preserve_host_owner "$IDENTITY_FILE"
+}
+
+check_number() {
+  local name="$1" value="$2" lo="$3" hi="$4"
+  case "$value" in ''|*[!0-9]*) echo "$name must be a number." >&2; exit 2 ;; esac
+  if [ "${#value}" -gt 10 ] || [ "$value" -lt "$lo" ] || [ "$value" -gt "$hi" ]; then
+    echo "$name must be between $lo and $hi." >&2
+    exit 2
+  fi
+}
+
 # Refuse a port the game servers use (client and server-to-server ranges: base..base+33)
 # or that something else already listens on.
 check_port() {
   local port="$1" client igw
-  case "$port" in ''|*[!0-9]*) echo "Port must be a number." >&2; exit 2 ;; esac
-  if [ "$port" -lt 1024 ] || [ "$port" -gt 65535 ]; then
-    echo "Port must be between 1024 and 65535." >&2
-    exit 2
-  fi
+  check_number "Port" "$port" 1024 65535
   # shellcheck disable=SC1091
   [ -f .env ] && . ./.env
   # shellcheck disable=SC1091
@@ -103,14 +146,28 @@ check_port() {
   fi
 }
 
+# Voice rooms are "<battlegroup ID without hyphens>_<n>_<map>"; the relay only accepts those.
+room_prefix() {
+  local bg=""
+  if [ -r runtime/generated/battlegroup.env ]; then
+    bg="$(sed -n 's/^BATTLEGROUP_ID=//p' runtime/generated/battlegroup.env | head -n 1 | tr -d "\"'\r-")"
+  fi
+  [ -n "$bg" ] && printf '%s_' "$bg"
+  return 0
+}
+
 compose() {
   host_ids
   load_env
   COMPOSE_PROJECT_NAME="$PROJECT" DUNE_HOST_UID="$DUNE_HOST_UID" DUNE_HOST_GID="$DUNE_HOST_GID" \
-    VOICE_RELAY_PORT="$VOICE_RELAY_PORT" docker compose -f "$COMPOSE_FILE" "$@"
+    VOICE_RELAY_PORT="$VOICE_RELAY_PORT" VOICE_RELAY_APPID="$VOICE_RELAY_APPID" \
+    VOICE_RELAY_MAX_RANGE="$VOICE_RELAY_MAX_RANGE" VOICE_RELAY_LOG_PINGS="$VOICE_RELAY_LOG_PINGS" \
+    VOICE_RELAY_ROOM_PREFIX="$(room_prefix)" docker compose -f "$COMPOSE_FILE" "$@"
 }
 
 start_relay() {
+  ensure_appkey
+  ensure_identity
   compose build dune-voice-relay
   compose up -d --force-recreate
 }
@@ -141,9 +198,11 @@ director_has_gme() {
 
 status_relay() {
   load_env
-  echo "Enabled: $DUNE_VOICE_RELAY_ENABLED (UDP $VOICE_RELAY_PORT)"
+  echo "Enabled: $DUNE_VOICE_RELAY_ENABLED (UDP $VOICE_RELAY_PORT, range $VOICE_RELAY_MAX_RANGE cm)"
   if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER"; then
     docker inspect "$CONTAINER" --format 'Container: {{.State.Status}}{{if .State.Health}} ({{.State.Health.Status}}){{end}}'
+    fp="$(docker exec "$CONTAINER" /usr/local/bin/dune-voice-relay -fingerprint 2>/dev/null || true)"
+    [ -n "$fp" ] && echo "Identity: $fp (players can set relay_pin=$fp)"
   else
     echo "Container: not created"
   fi
@@ -163,12 +222,18 @@ case "${1:-status}" in
       case "$1" in
         --port) port="${2:-}"; shift 2 ;;
         --port=*) port="${1#--port=}"; shift ;;
+        --app-id) VOICE_RELAY_APPID="${2:-}"; shift 2 ;;
+        --app-id=*) VOICE_RELAY_APPID="${1#--app-id=}"; shift ;;
+        --max-range) VOICE_RELAY_MAX_RANGE="${2:-}"; shift 2 ;;
+        --max-range=*) VOICE_RELAY_MAX_RANGE="${1#--max-range=}"; shift ;;
         *) usage >&2; exit 2 ;;
       esac
     done
     check_port "$port"
-    ensure_appkey
-    write_env true "$port"
+    check_number "App ID" "$VOICE_RELAY_APPID" 1 4294967295
+    check_number "Max range" "$VOICE_RELAY_MAX_RANGE" 1000 50000
+    VOICE_RELAY_PORT="$port"
+    write_env true
     start_relay
     if ! wait_for_relay; then
       echo "The voice relay did not answer on UDP $port in time. $(status_relay)" >&2
@@ -183,13 +248,28 @@ case "${1:-status}" in
     ;;
   disable)
     load_env
-    write_env false "$VOICE_RELAY_PORT"
+    write_env false
     stop_relay
     docker image rm "$IMAGE" >/dev/null 2>&1 || true
     echo "State: disabled"
     if director_has_gme; then
       echo "Restart the Director to stop issuing voice tokens (dune restart director)."
     fi
+    ;;
+  rotate-key)
+    load_env
+    refuse_symlink "$APPKEY_FILE"
+    mkdir -p "$(dirname "$APPKEY_FILE")"
+    tmp="${APPKEY_FILE}.tmp-$$"
+    (umask 077 && new_appkey >"$tmp")
+    mv "$tmp" "$APPKEY_FILE"
+    ensure_appkey
+    echo "New GME AppKey written. Every voice token issued so far stops working."
+    if [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ]; then
+      start_relay >/dev/null
+      wait_for_relay || { echo "The voice relay did not come back; see docker logs $CONTAINER" >&2; exit 1; }
+    fi
+    echo "Next: dune restart director (restarts Survival_1), so players get tokens for the new key."
     ;;
   reconcile)
     load_env

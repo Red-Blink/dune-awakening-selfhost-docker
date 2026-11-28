@@ -7,7 +7,8 @@ name: dune-voice-relay
 # It listens on UDP ${VOICE_RELAY_PORT:-19790} on every interface (host networking), so
 # players can reach it once that port is forwarded like the game ports. Clients must
 # present the voice token the Director issues, checked with the same GME AppKey
-# (runtime/secrets/gme-appkey.txt); the session is encrypted after an X25519 handshake.
+# (runtime/secrets/gme-appkey.txt). The session is encrypted after an X25519 handshake that
+# includes the relay's own key (runtime/secrets/voice-relay-identity.txt), which clients pin.
 services:
   dune-voice-relay:
     build:
@@ -21,9 +22,14 @@ services:
     environment:
       VOICE_RELAY_LISTEN: "0.0.0.0:${VOICE_RELAY_PORT:-19790}"
       VOICE_RELAY_APPKEY_FILE: /run/secrets/gme-appkey
+      VOICE_RELAY_IDENTITY_FILE: /run/secrets/voice-relay-identity
       VOICE_RELAY_APPID: "${VOICE_RELAY_APPID:-1000000001}"
+      VOICE_RELAY_MAX_RANGE: "${VOICE_RELAY_MAX_RANGE:-10000}"
+      VOICE_RELAY_ROOM_PREFIX: "${VOICE_RELAY_ROOM_PREFIX:-}"
+      VOICE_RELAY_LOG_PINGS: "${VOICE_RELAY_LOG_PINGS:-0}"
     volumes:
       - ./runtime/secrets/gme-appkey.txt:/run/secrets/gme-appkey:ro
+      - ./runtime/secrets/voice-relay-identity.txt:/run/secrets/voice-relay-identity:ro
     read_only: true
     security_opt:
       - no-new-privileges:true

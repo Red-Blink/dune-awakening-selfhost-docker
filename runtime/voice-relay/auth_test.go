@@ -51,6 +51,51 @@ func TestDecodeRejectsWrongKey(t *testing.T) {
 	}
 }
 
+// Fields the Director always writes the same way must match exactly, and nothing may follow the
+// room: a bit-flip edit garbles a whole plaintext block, which these checks catch.
+func TestStrictTokenFields(t *testing.T) {
+	good := authBuffer{Version: 1, OpenID: "10005", AppID: 1000000001, Expiry: directorExpiry,
+		Privileges: directorPrivileges, RoomID: "bg_0_Survival_1"}
+	enc := func(plain []byte) string {
+		b, err := symmetryEncrypt(plain, []byte(testAppKey), func(n int) []byte { return make([]byte, n) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hex.EncodeToString(b)
+	}
+	if _, err := decodeToken(enc(encodeAuthPlain(good)), []byte(testAppKey)); err != nil {
+		t.Fatalf("good token: %v", err)
+	}
+	for name, edit := range map[string]func(*authBuffer){
+		"expiry":     func(a *authBuffer) { a.Expiry = 1 },
+		"privileges": func(a *authBuffer) { a.Privileges = 0 },
+		"version":    func(a *authBuffer) { a.Version = 2 },
+	} {
+		a := good
+		edit(&a)
+		if _, err := decodeToken(enc(encodeAuthPlain(a)), []byte(testAppKey)); err == nil {
+			t.Fatalf("%s: accepted", name)
+		}
+	}
+	p := encodeAuthPlain(good)
+	p[3+len(good.OpenID)+4] = 1 // first zero word
+	if _, err := decodeToken(enc(p), []byte(testAppKey)); err == nil {
+		t.Fatal("non-zero reserved word accepted")
+	}
+	if _, err := decodeToken(enc(append(encodeAuthPlain(good), 'x')), []byte(testAppKey)); err == nil {
+		t.Fatal("trailing byte accepted")
+	}
+}
+
+func FuzzDecodeToken(f *testing.F) {
+	for _, v := range directorVectors {
+		f.Add(v.token)
+	}
+	f.Fuzz(func(t *testing.T, tok string) {
+		_, _ = decodeToken(tok, []byte(testAppKey))
+	})
+}
+
 func TestEncryptRoundTrip(t *testing.T) {
 	a := authBuffer{Version: 1, OpenID: "10042", AppID: 1000000001, Expiry: 2100000000, Privileges: 0xFFFFFFFF, RoomID: "bg_0_Overmap"}
 	for plainExtra := 0; plainExtra < 9; plainExtra++ {

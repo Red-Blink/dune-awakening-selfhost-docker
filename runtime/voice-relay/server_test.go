@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net"
+	"strings"
 	"testing"
 	"time"
 )
@@ -46,7 +47,11 @@ func newTestServer(t *testing.T) (*server, *fakeConn, *testClock) {
 	t.Helper()
 	fc := &fakeConn{}
 	clk := &testClock{t: time.Unix(1_800_000_000, 0)}
-	s := newServer(fc, []byte(testAppKey), 0, t.Logf)
+	id, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := newServer(fc, []byte(testAppKey), 0, id, t.Logf)
 	s.now = clk.now
 	return s, fc, clk
 }
@@ -61,31 +66,59 @@ type testClient struct {
 	keys    sessionKeys
 	seq     uint64
 	recv    replayWindow
+	static  []byte
 }
 
 var nextPort = 40000
 
-func newClient(t *testing.T, s *server, fc *fakeConn) *testClient {
+func nextAddr() *net.UDPAddr {
 	nextPort++
-	c := &testClient{t: t, s: s, fc: fc, addr: &net.UDPAddr{IP: net.IPv4(10, 0, byte(nextPort>>8), byte(nextPort)), Port: nextPort}}
+	return &net.UDPAddr{IP: net.IPv4(10, 0, byte(nextPort>>8), byte(nextPort)), Port: nextPort}
+}
+
+func helloPkt(pub, cookie []byte) []byte {
+	h := make([]byte, helloMinLen)
+	copy(h, magic)
+	h[4], h[5] = tHello, protoVer
+	copy(h[6:], pub)
+	copy(h[38:], cookie)
+	return h
+}
+
+func newClient(t *testing.T, s *server, fc *fakeConn) *testClient {
+	return newClientAt(t, s, fc, nextAddr())
+}
+
+// newClientAt runs the full handshake: HELLO, RETRY, HELLO with the cookie, CHALLENGE.
+func newClientAt(t *testing.T, s *server, fc *fakeConn, addr *net.UDPAddr) *testClient {
+	t.Helper()
+	c := &testClient{t: t, s: s, fc: fc, addr: addr}
 	priv, _ := ecdh.X25519().GenerateKey(rand.Reader)
-	hello := make([]byte, helloMinLen)
-	copy(hello, magic)
-	hello[4], hello[5] = tHello, protoVer
-	copy(hello[6:], priv.PublicKey().Bytes())
-	s.handle(hello, c.addr)
+	pub := priv.PublicKey().Bytes()
+	s.handle(helloPkt(pub, nil), c.addr)
 	got := fc.take(c.addr)
-	if len(got) != 1 || len(got[0]) != 61 || got[0][4] != tChallenge {
-		t.Fatalf("expected one 61-byte CHALLENGE, got %d packets", len(got))
+	if len(got) != 1 || len(got[0]) != retryLen || got[0][4] != tRetry {
+		t.Fatalf("expected one RETRY, got %d packets", len(got))
+	}
+	s.handle(helloPkt(pub, got[0][5:]), c.addr)
+	got = fc.take(c.addr)
+	if len(got) != 1 || len(got[0]) != challengeLen || got[0][4] != tChallenge {
+		t.Fatalf("expected one %d-byte CHALLENGE, got %d packets", challengeLen, len(got))
 	}
 	ch := got[0]
 	c.session = binary.BigEndian.Uint64(ch[5:])
-	serverPub, err := ecdh.X25519().NewPublicKey(ch[13:45])
+	eph, err := ecdh.X25519().NewPublicKey(ch[13:45])
 	if err != nil {
 		t.Fatal(err)
 	}
-	shared, _ := priv.ECDH(serverPub)
-	if c.keys, err = deriveKeys(shared, ch[45:61]); err != nil {
+	static, err := ecdh.X25519().NewPublicKey(ch[45:77])
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.static = ch[45:77]
+	dh1, _ := priv.ECDH(eph)
+	dh2, _ := priv.ECDH(static)
+	if c.keys, err = deriveKeys(append(dh1, dh2...), handshakeSalt(ch[77:93], pub, ch[13:45], ch[45:77])); err != nil {
 		t.Fatal(err)
 	}
 	return c
@@ -115,7 +148,7 @@ func (c *testClient) inbox() [][]byte {
 
 func token(t *testing.T, openID, room string) string {
 	enc, err := symmetryEncrypt(encodeAuthPlain(authBuffer{Version: 1, OpenID: openID, AppID: 1000000001,
-		Expiry: 2100000000, Privileges: 0xFFFFFFFF, RoomID: room}), []byte(testAppKey), func(n int) []byte {
+		Expiry: directorExpiry, Privileges: directorPrivileges, RoomID: room}), []byte(testAppKey), func(n int) []byte {
 		b := make([]byte, n)
 		_, _ = rand.Read(b)
 		return b
@@ -146,14 +179,19 @@ func audioMsg(seq uint32, payload string) []byte {
 	return append(append(b, 0), payload...)
 }
 
-func join(t *testing.T, s *server, fc *fakeConn, voice, room string, x, y int32) *testClient {
-	c := newClient(t, s, fc)
+func joinAt(t *testing.T, s *server, fc *fakeConn, addr *net.UDPAddr, voice, room string, x, y int32) *testClient {
+	t.Helper()
+	c := newClientAt(t, s, fc, addr)
 	c.sendInner(authMsg(voice, room, token(t, voice, room)))
 	if m := c.inbox(); len(m) != 1 || m[0][0] != mWelcome {
 		t.Fatalf("%s: expected WELCOME, got %v", voice, m)
 	}
 	c.sendInner(stateMsg(x, y, 0, 10000))
 	return c
+}
+
+func join(t *testing.T, s *server, fc *fakeConn, voice, room string, x, y int32) *testClient {
+	return joinAt(t, s, fc, nextAddr(), voice, room, x, y)
 }
 
 func peersIn(msgs [][]byte) (ids []string, found bool) {
@@ -198,15 +236,111 @@ func TestPingPong(t *testing.T) {
 	}
 }
 
-func TestShortHelloIgnored(t *testing.T) {
+func TestShortOrOldHelloIgnored(t *testing.T) {
 	s, fc, _ := newTestServer(t)
 	a := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 6}
-	hello := make([]byte, helloMinLen-1) // a reply must never be larger than its request
-	copy(hello, magic)
-	hello[4], hello[5] = tHello, protoVer
+	hello := helloPkt(make([]byte, 32), nil)[:helloMinLen-1] // a reply must never be larger than its request
 	s.handle(hello, a)
+	v1 := helloPkt(make([]byte, 32), nil)
+	v1[5] = 1
+	s.handle(v1, a)
+	old := append([]byte("DVR1"), helloPkt(make([]byte, 32), nil)[4:]...)
+	s.handle(old, a)
 	if len(fc.out) != 0 {
-		t.Fatal("answered a short HELLO")
+		t.Fatal("answered a short, version-1 or DVR1 HELLO")
+	}
+}
+
+// No plain reply is larger than the packet that caused it.
+func TestNoAmplification(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	a := nextAddr()
+	priv, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	h := helloPkt(priv.PublicKey().Bytes(), nil)
+	s.handle(h, a)
+	r := fc.take(a)
+	if len(r) != 1 || len(r[0]) > len(h) {
+		t.Fatalf("RETRY %d bytes for a %d-byte HELLO", len(r[0]), len(h))
+	}
+	h = helloPkt(priv.PublicKey().Bytes(), r[0][5:])
+	s.handle(h, a)
+	if r = fc.take(a); len(r) != 1 || len(r[0]) > len(h) {
+		t.Fatalf("CHALLENGE larger than HELLO")
+	}
+}
+
+// The reviewer's PoC: HELLOs from many forged sources used to fill the pending slots. Without
+// cookies they now get only RETRYs (sent to the forged addresses) and no state.
+func TestCookieStopsForgedHelloFlood(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	for i := 0; i < 1000; i++ {
+		priv, _ := ecdh.X25519().GenerateKey(rand.Reader)
+		forged := &net.UDPAddr{IP: net.IPv4(198, 51, byte(i>>8), byte(i)), Port: 1000 + i}
+		s.handle(helloPkt(priv.PublicKey().Bytes(), nil), forged)
+		// A guessed cookie is no better than none.
+		s.handle(helloPkt(priv.PublicKey().Bytes(), bytes.Repeat([]byte{byte(i)}, cookieLen)), forged)
+	}
+	if len(s.sessions) != 0 {
+		t.Fatalf("%d sessions created without a valid cookie", len(s.sessions))
+	}
+	fc.out = nil
+	join(t, s, fc, "10005", "bg_0_Survival_1", 0, 0)
+}
+
+func TestCookieBoundToAddressKeyAndTime(t *testing.T) {
+	s, fc, clk := newTestServer(t)
+	a := nextAddr()
+	priv, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	pub := priv.PublicKey().Bytes()
+	s.handle(helloPkt(pub, nil), a)
+	cookie := fc.take(a)[0][5:]
+
+	other := &net.UDPAddr{IP: a.IP, Port: a.Port + 1}
+	s.handle(helloPkt(pub, cookie), other)
+	other2, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	s.handle(helloPkt(other2.PublicKey().Bytes(), cookie), a)
+	if len(s.sessions) != 0 {
+		t.Fatal("cookie accepted from another port or for another key")
+	}
+	clk.t = clk.t.Add(cookieEpoch) // the previous epoch is still accepted
+	s.handle(helloPkt(pub, cookie), a)
+	if len(s.sessions) != 1 {
+		t.Fatal("cookie from the previous epoch rejected")
+	}
+	clk.t = clk.t.Add(2 * cookieEpoch)
+	b := nextAddr()
+	s.handle(helloPkt(pub, nil), b)
+	stale := fc.take(b)[0][5:]
+	clk.t = clk.t.Add(3 * cookieEpoch)
+	s.handle(helloPkt(pub, stale), b)
+	if len(s.sessions) != 1 {
+		t.Fatal("stale cookie accepted")
+	}
+}
+
+// Keys depend on the relay's static key, so a man in the middle who substitutes its own can't
+// read the session.
+func TestKeysNeedRelayStaticKey(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	c := newClient(t, s, fc)
+	if !bytes.Equal(c.static, s.identity.PublicKey().Bytes()) {
+		t.Fatal("CHALLENGE doesn't carry the relay's static key")
+	}
+	if fingerprint(c.static) != fingerprint(s.identity.PublicKey().Bytes()) || len(fingerprint(c.static)) != 32 {
+		t.Fatal("fingerprint")
+	}
+	// The same handshake without the static half of the key agreement gives other keys.
+	c.sendInner(authMsg("10005", "bg_0_Survival_1", token(t, "10005", "bg_0_Survival_1")))
+	pkts := fc.take(c.addr)
+	if len(pkts) != 1 {
+		t.Fatalf("expected WELCOME, got %d packets", len(pkts))
+	}
+	if _, err := openPacket(c.keys.s2c, pkts[0]); err != nil {
+		t.Fatal(err)
+	}
+	wrong, _ := deriveKeys(make([]byte, 64), handshakeSalt(make([]byte, 16), nil, nil, nil))
+	if _, err := openPacket(wrong.s2c, pkts[0]); err == nil {
+		t.Fatal("opened with keys that don't include the static key agreement")
 	}
 }
 
@@ -237,6 +371,56 @@ func TestAuthRejects(t *testing.T) {
 	c.sendInner(audioMsg(1, "x"))
 	if m := c.inbox(); len(m) != 1 || m[0][1] != rejectNotAuthed {
 		t.Fatalf("expected REJECT not-authed, got %v", m)
+	}
+}
+
+func TestRoomPrefix(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	s.roomPrefix = "sh-abc_"
+	c := newClient(t, s, fc)
+	c.sendInner(authMsg("10005", "Survival", token(t, "10005", "Survival")))
+	if m := c.inbox(); len(m) != 1 || m[0][0] != mReject || m[0][1] != rejectMismatch {
+		t.Fatalf("room outside the prefix accepted: %v", m)
+	}
+	join(t, s, fc, "10005", "sh-abc_0_Survival_1", 0, 0)
+}
+
+func TestFailedAuthsBlockIP(t *testing.T) {
+	s, fc, clk := newTestServer(t)
+	ip := net.IPv4(203, 0, 113, 9)
+	for i := 0; i < authFailLimit; i++ {
+		c := newClientAt(t, s, fc, &net.UDPAddr{IP: ip, Port: 5000 + i})
+		c.sendInner(authMsg("10005", "bg_0_Survival_1", "00112233445566778899aabbccddeeff"))
+		c.inbox()
+	}
+	a := &net.UDPAddr{IP: ip, Port: 6000}
+	priv, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	s.handle(helloPkt(priv.PublicKey().Bytes(), nil), a)
+	if got := fc.take(a); len(got) != 0 {
+		t.Fatal("blocked IP still gets handshake replies")
+	}
+	clk.t = clk.t.Add(authFailWindow + time.Second)
+	s.tick()
+	newClientAt(t, s, fc, a) // unblocked
+}
+
+func TestRejectLogsQuotedAndLimited(t *testing.T) {
+	fc := &fakeConn{}
+	id, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	var logs []string
+	s := newServer(fc, []byte(testAppKey), 0, id, func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) })
+	clk := &testClock{t: time.Unix(1_800_000_000, 0)}
+	s.now = clk.now
+	ip := net.IPv4(203, 0, 113, 10)
+	for i := 0; i < 3; i++ {
+		c := newClientAt(t, s, fc, &net.UDPAddr{IP: ip, Port: 7000 + i})
+		c.sendInner(authMsg("1\nforged line", "r", "00112233445566778899aabbccddeeff"))
+	}
+	if len(logs) != 1 {
+		t.Fatalf("expected one rate-limited reject line, got %d", len(logs))
+	}
+	if strings.Contains(logs[0], "\n") || !strings.Contains(logs[0], `"1\nforged line"`) {
+		t.Fatalf("voice ID not quoted: %s", logs[0])
 	}
 }
 
@@ -287,7 +471,66 @@ func TestRangeRoomAndForwarding(t *testing.T) {
 	}
 }
 
-func TestReplayAndTimeoutAndReplace(t *testing.T) {
+// A client can't widen its receive range past the relay's cap, and extreme coordinates
+// can't overflow the distance check.
+func TestRangeClampAndOverflow(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	a := join(t, s, fc, "10005", "bg_0_Survival_1", 0, 0)
+	b := join(t, s, fc, "13628", "bg_0_Survival_1", 50000, 0) // 500 m
+	a.sendInner(stateMsg(0, 0, 0, 1<<31-1))
+	s.tick()
+	if ids, _ := peersIn(a.inbox()); len(ids) != 0 {
+		t.Fatalf("huge recvRange heard %v", ids)
+	}
+	b.sendInner(stateMsg(-1<<31, -1<<31, -1<<31, 10000))
+	a.sendInner(stateMsg(1<<31-1, 1<<31-1, 1<<31-1, 10000))
+	s.tick()
+	if ids, _ := peersIn(a.inbox()); len(ids) != 0 {
+		t.Fatalf("overflowed distance: %v", ids)
+	}
+}
+
+func TestPeersCappedNearestFirst(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	l := join(t, s, fc, "1", "bg_0_Survival_1", 0, 0)
+	for i := 0; i < 300; i++ {
+		join(t, s, fc, fmt.Sprintf("%040d", i), "bg_0_Survival_1", int32(i), 0) // nearer = smaller i
+	}
+	s.tick()
+	var msg []byte
+	for _, m := range l.inbox() {
+		if m[0] == mPeers {
+			msg = m
+		}
+	}
+	if len(msg) == 0 || len(msg) > maxPeersBytes {
+		t.Fatalf("PEERS is %d bytes", len(msg))
+	}
+	ids, _ := peersIn([][]byte{msg})
+	if len(ids) == 0 || ids[0] != fmt.Sprintf("%040d", 0) || ids[len(ids)-1] != fmt.Sprintf("%040d", len(ids)-1) {
+		t.Fatalf("not the nearest %d: first %s last %s", len(ids), ids[0], ids[len(ids)-1])
+	}
+}
+
+// Packets for a session are only accepted from the address that completed the handshake, so a
+// session holder can't redirect the relay's traffic to someone else.
+func TestNoRoaming(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	a := join(t, s, fc, "10005", "bg_0_Survival_1", 0, 0)
+	join(t, s, fc, "13628", "bg_0_Survival_1", 100, 0)
+	victim := &net.UDPAddr{IP: net.IPv4(192, 0, 2, 77), Port: 9}
+	a.seq++
+	s.handle(sealPacket(a.keys.c2s, a.session, a.seq, stateMsg(0, 0, 0, 10000)), victim)
+	s.tick()
+	if got := fc.take(victim); len(got) != 0 {
+		t.Fatalf("relay sent %d packets to the spoofed address", len(got))
+	}
+	if !s.sessions[a.session].addr.IP.Equal(a.addr.IP) {
+		t.Fatal("session address changed")
+	}
+}
+
+func TestReplayTimeoutAndReplaceRule(t *testing.T) {
 	s, fc, clk := newTestServer(t)
 	a := join(t, s, fc, "10005", "bg_0_Survival_1", 0, 0)
 	b := join(t, s, fc, "13628", "bg_0_Survival_1", 100, 0)
@@ -301,15 +544,30 @@ func TestReplayAndTimeoutAndReplace(t *testing.T) {
 		t.Fatalf("replay forwarded: %v", got)
 	}
 
-	// A new session for the same voice ID replaces the old one.
-	a2 := join(t, s, fc, "10005", "bg_0_Survival_1", 0, 0)
+	// The same voice ID from another IP is refused while the first session is live.
+	thief := newClient(t, s, fc)
+	thief.sendInner(authMsg("10005", "bg_0_Survival_1", token(t, "10005", "bg_0_Survival_1")))
+	if m := thief.inbox(); len(m) != 1 || m[0][0] != mReject || m[0][1] != rejectBusy {
+		t.Fatalf("expected REJECT busy, got %v", m)
+	}
+	if s.byVoice["10005"] != s.sessions[a.session] {
+		t.Fatal("live session was kicked")
+	}
+	// From the same IP (a new local port after a router rebind) it replaces at once.
+	a2 := joinAt(t, s, fc, &net.UDPAddr{IP: a.addr.IP, Port: a.addr.Port + 1000}, "10005", "bg_0_Survival_1", 0, 0)
 	if s.sessions[a.session] != nil || s.byVoice["10005"] != s.sessions[a2.session] {
-		t.Fatal("old session for 10005 not replaced")
+		t.Fatal("same-IP session not replaced")
+	}
+	// From another IP after the old session went quiet, it replaces too.
+	clk.t = clk.t.Add(replaceSilence + time.Second)
+	a3 := join(t, s, fc, "10005", "bg_0_Survival_1", 0, 0)
+	if s.byVoice["10005"] != s.sessions[a3.session] {
+		t.Fatal("quiet session not replaced from a new IP")
 	}
 
 	// Idle sessions time out.
 	clk.t = clk.t.Add(11 * time.Second)
-	a2.sendInner(stateMsg(0, 0, 0, 10000))
+	a3.sendInner(stateMsg(0, 0, 0, 10000))
 	s.tick()
 	if s.byVoice["13628"] != nil || s.byVoice["10005"] == nil {
 		t.Fatalf("timeout: 13628 should be gone, 10005 kept (have %d)", len(s.byVoice))
@@ -318,20 +576,16 @@ func TestReplayAndTimeoutAndReplace(t *testing.T) {
 
 func TestPendingLimitPerIP(t *testing.T) {
 	s, fc, _ := newTestServer(t)
-	addr := &net.UDPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 1}
 	for i := 0; i < 10; i++ {
+		a := &net.UDPAddr{IP: net.IPv4(192, 0, 2, 1), Port: 1000 + i}
 		priv, _ := ecdh.X25519().GenerateKey(rand.Reader)
-		hello := make([]byte, helloMinLen)
-		copy(hello, magic)
-		hello[4], hello[5] = tHello, protoVer
-		copy(hello[6:], priv.PublicKey().Bytes())
-		addr.Port = 1000 + i
-		s.handle(hello, addr)
+		pub := priv.PublicKey().Bytes()
+		s.handle(helloPkt(pub, nil), a)
+		s.handle(helloPkt(pub, fc.take(a)[0][5:]), a)
 	}
 	if len(s.sessions) != s.maxPendingIP {
 		t.Fatalf("pending sessions from one IP = %d, want %d", len(s.sessions), s.maxPendingIP)
 	}
-	_ = fc
 }
 
 func TestReplayWindow(t *testing.T) {
@@ -344,4 +598,23 @@ func TestReplayWindow(t *testing.T) {
 			t.Fatalf("seq %d: got %v want %v", c.seq, got, c.ok)
 		}
 	}
+}
+
+func FuzzHandle(f *testing.F) {
+	f.Add(append([]byte(magic), tPing, 1, 2, 3, 4, 5, 6, 7, 8))
+	f.Add(helloPkt(make([]byte, 32), nil))
+	f.Add(append(append([]byte(magic), tSealed), make([]byte, 40)...))
+	f.Fuzz(func(t *testing.T, p []byte) {
+		fc := &fakeConn{}
+		id, _ := ecdh.X25519().GenerateKey(rand.Reader)
+		s := newServer(fc, []byte(testAppKey), 0, id, func(string, ...any) {})
+		a := &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 9}
+		s.handle(p, a)
+		for _, o := range fc.out {
+			if len(o.pkt) > len(p) {
+				t.Fatalf("%d-byte reply to a %d-byte packet", len(o.pkt), len(p))
+			}
+		}
+		s.tick()
+	})
 }

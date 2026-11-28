@@ -1,22 +1,30 @@
 package main
 
-// Wire protocol, version 1. One UDP port; integers big-endian; every packet starts with the
-// 4-byte magic "DVR1" and a type byte.
+// Wire protocol, version 2. One UDP port; integers big-endian; every packet starts with the
+// 4-byte magic "DVR2" and a type byte. No plain reply is larger than the request it answers.
 //
 // Before a session exists (plain):
 //
 //	PING      0x01  magic|type|nonce[8]                         -> PONG 0x02, same bytes back
-//	HELLO     0x10  magic|type|ver(1)|clientPub[32]|zero pad      (at least helloMinLen bytes, so
-//	                                                              no reply is larger than its request)
-//	CHALLENGE 0x11  magic|type|session u64|serverPub[32]|salt[16]
+//	HELLO     0x10  magic|type|ver(2)|clientPub[32]|cookie[16]|zero pad   (at least helloMinLen)
+//	RETRY     0x12  magic|type|cookie[16]                       the HELLO had no valid cookie
+//	CHALLENGE 0x11  magic|type|session u64|serverEph[32]|serverStatic[32]|salt[16]
 //
-// Both sides then derive two AES-128-GCM keys from X25519(clientPub, serverPub):
-// HKDF-SHA256(shared, salt, "dvr1 c2s") and (..., "dvr1 s2c"). Every later packet is
+// The first HELLO carries a zero cookie and gets a RETRY: the cookie is an HMAC of the
+// sender's address, clientPub and a 30 s epoch, so only a client that receives at its source
+// address can start a session and the relay keeps no state until then. serverStatic is the
+// relay's long-term X25519 key; clients pin it (fingerprint: SHA-256, first 16 bytes, in hex).
+//
+// Both sides then derive two AES-128-GCM keys with HKDF-SHA256 from
+// X25519(clientPub, serverEph) || X25519(clientPub, serverStatic), salt = salt|clientPub|
+// serverEph|serverStatic, info "dvr2 c2s" and "dvr2 s2c". Only the holder of the static key
+// can derive them. Every later packet is
 //
 //	SEALED    0x20  magic|type|session u64|seq u64|GCM(inner)
 //
 // with nonce = 4 zero bytes | seq, AAD = the 21 header bytes, seq strictly new per direction
-// (64-packet replay window). Inner messages start with their own type byte:
+// (64-packet replay window). The relay only accepts a session's packets from the address that
+// completed its handshake. Inner messages start with their own type byte:
 //
 //	client -> relay
 //	  AUTH   0x30  u16 len|voiceId  u16 len|roomId  u16 len|token(hex)   first message; again on room change
@@ -26,7 +34,8 @@ package main
 //	relay -> client
 //	  WELCOME   0x50
 //	  REJECT    0x51  u8 reason
-//	  PEERS     0x52  u16 n, then n x (u8 len|voiceId)                  in-range speakers, on change and every 3 s
+//	  PEERS     0x52  u16 n, then n x (u8 len|voiceId)    the nearest in-range speakers (at most
+//	                                                       maxPeersBytes), on change and every 3 s
 //	  AUDIO_FWD 0x53  u8 len|voiceId|u32 frameSeq|u8 codec|payload
 //
 // Codecs: 0 = 16 kHz mono s16le PCM (debug), 1 = Opus, 48 kHz mono.
@@ -37,20 +46,25 @@ import (
 	"crypto/hkdf"
 	"crypto/sha256"
 	"encoding/binary"
+	"encoding/hex"
 	"errors"
 )
 
 const (
-	magic       = "DVR1"
-	protoVer    = 1
-	maxPacket   = 1400
-	helloMinLen = 96
-	headerLen   = 4 + 1 + 8 + 8
+	magic        = "DVR2"
+	protoVer     = 2
+	maxPacket    = 1400
+	helloMinLen  = 96
+	cookieLen    = 16
+	challengeLen = 4 + 1 + 8 + 32 + 32 + 16
+	retryLen     = 4 + 1 + cookieLen
+	headerLen    = 4 + 1 + 8 + 8
 
 	tPing      = 0x01
 	tPong      = 0x02
 	tHello     = 0x10
 	tChallenge = 0x11
+	tRetry     = 0x12
 	tSealed    = 0x20
 
 	mAuth  = 0x30
@@ -68,15 +82,29 @@ const (
 	rejectAppID     = 3
 	rejectFull      = 4
 	rejectNotAuthed = 5
+	rejectBusy      = 6 // the voice ID is live from another address
 )
 
 type sessionKeys struct {
 	c2s, s2c cipher.AEAD
 }
 
-func deriveKeys(shared, salt []byte) (sessionKeys, error) {
+// fingerprint identifies a relay's static key for pinning.
+func fingerprint(staticPub []byte) string {
+	sum := sha256.Sum256(staticPub)
+	return hex.EncodeToString(sum[:16])
+}
+
+// handshakeSalt binds the derived keys to every public value of the handshake.
+func handshakeSalt(salt, clientPub, serverEph, serverStatic []byte) []byte {
+	b := make([]byte, 0, len(salt)+96)
+	return append(append(append(append(b, salt...), clientPub...), serverEph...), serverStatic...)
+}
+
+// deriveKeys: ikm = X25519(client, serverEph) || X25519(client, serverStatic).
+func deriveKeys(ikm, salt []byte) (sessionKeys, error) {
 	mk := func(info string) (cipher.AEAD, error) {
-		k, err := hkdf.Key(sha256.New, shared, salt, info, 16)
+		k, err := hkdf.Key(sha256.New, ikm, salt, info, 16)
 		if err != nil {
 			return nil, err
 		}
@@ -86,11 +114,11 @@ func deriveKeys(shared, salt []byte) (sessionKeys, error) {
 		}
 		return cipher.NewGCM(b)
 	}
-	c2s, err := mk("dvr1 c2s")
+	c2s, err := mk("dvr2 c2s")
 	if err != nil {
 		return sessionKeys{}, err
 	}
-	s2c, err := mk("dvr1 s2c")
+	s2c, err := mk("dvr2 s2c")
 	if err != nil {
 		return sessionKeys{}, err
 	}
