@@ -73,3 +73,42 @@ test("edits made while a test message is sending are kept", async () => {
   expect(screen.getAllByLabelText("Webhook URL")[1]).toHaveValue("https://discord.com/api/webhooks/2/typed");
   expect(screen.getByRole("button", { name: "Save Webhooks" })).toBeEnabled();
 });
+
+test("the Save button does not read Saving... while a test message is sending", async () => {
+  mockedApi.mockResolvedValue(settings([saved]));
+  let finishTest: (value: unknown) => void = () => {};
+  mockedPost.mockReturnValue(new Promise((done) => { finishTest = done; }));
+  render(<WebhooksSection />);
+  fireEvent.click(await screen.findByRole("button", { name: "Send Test" }));
+  expect(screen.getByRole("button", { name: "Save Webhooks" })).toBeDisabled();
+  expect(screen.queryByRole("button", { name: "Saving..." })).toBeNull();
+  finishTest({ ok: true, status: 204, error: "" });
+  expect(await screen.findByText("Test message sent.")).toBeVisible();
+});
+
+test("generic webhooks can set, keep and remove a signing secret", async () => {
+  const generic = { ...saved, type: "generic", hasSigningSecret: false };
+  mockedApi.mockResolvedValue(settings([generic]));
+  mockedPost.mockResolvedValue(settings([{ ...generic, hasSigningSecret: true }]));
+  render(<WebhooksSection />);
+  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: "  a-long-signing-secret-1234  " } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  await waitFor(() => expect(mockedPost).toHaveBeenLastCalledWith("/api/settings/webhooks", expect.objectContaining({
+    webhooks: [expect.objectContaining({ id: "hook-1", signingSecret: "a-long-signing-secret-1234" })]
+  })));
+  expect(await screen.findByLabelText("Signing secret (optional)")).toHaveAttribute("placeholder", "Saved. Leave empty to keep it.");
+
+  mockedPost.mockResolvedValue(settings([{ ...generic, hasSigningSecret: false }]));
+  fireEvent.click(screen.getByRole("checkbox", { name: "Remove signing secret" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  await waitFor(() => expect(mockedPost).toHaveBeenLastCalledWith("/api/settings/webhooks", expect.objectContaining({
+    webhooks: [expect.objectContaining({ id: "hook-1", signingSecret: "" })]
+  })));
+});
+
+test("Discord webhooks show no signing secret field", async () => {
+  mockedApi.mockResolvedValue(settings([saved]));
+  render(<WebhooksSection />);
+  await screen.findByRole("button", { name: "Send Test" });
+  expect(screen.queryByLabelText("Signing secret (optional)")).toBeNull();
+});

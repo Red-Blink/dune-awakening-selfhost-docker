@@ -32,6 +32,7 @@ You can add up to 5 webhooks, for example one channel for restarts and another f
 | **Name** | Your label for the webhook, shown in the Console and in log lines. |
 | **Type** | **Discord** sends a Discord embed. **Generic JSON** sends the JSON body described below. |
 | **Webhook URL** | Must start with `https://`. Discord URLs must look like `https://discord.com/api/webhooks/<id>/<token>`; a version segment such as `/api/v10/` is also accepted. After saving, the URL is never shown again. Leave the field empty to keep the saved URL, or type a new one to replace it. |
+| **Signing secret (optional)** | Generic JSON only. Signs every message so the receiver can verify it; see [Verifying Messages](#verifying-messages-signing-secret). Never shown again after saving. |
 | **Enabled** | Turn the webhook off without deleting it. |
 | **Server restart / Game update available / Console update available** | The events this webhook receives. |
 | **Include map and service restarts** | By default only Battlegroup restarts are announced. Turn this on to also announce single map, Sietch and service restarts. |
@@ -59,7 +60,8 @@ Notes:
 
 - When webhooks are set up for the first time, older journal entries are **not** sent. Only restarts that finish from then on are announced.
 - If the Console itself is down while a restart finishes (for example, during a Console update), the message is sent when the Console is back.
-- Each webhook gets its messages in the order the restarts finished. At most 20 new entries are sent per 15-second pass.
+- Each webhook gets its messages in the order the restarts finished.
+- If a message cannot be delivered (for example, Discord times out or answers with an error), it waits in a queue for that webhook and is retried once a minute, still in order, until it goes through. Up to 20 messages are kept per webhook; beyond that the oldest are dropped. The queue is discarded when the webhook is disabled, removed or no longer subscribed to restarts.
 
 ### Updates
 
@@ -69,6 +71,7 @@ Each new version is announced once per webhook:
 
 - A webhook added while an update is already pending still receives it at the next check.
 - If a delivery fails, it is retried at the next check until it succeeds.
+- A webhook whose URL or type you change counts as a new destination: a pending update is sent to it right away.
 - When the update is installed and the check reports "no update", the record is cleared, so the next new version is announced again.
 
 Update messages only say that an update is **available**. Installing it, and the restart that follows, is still done by you or by automatic updates. That restart then appears as a separate **Server restart** message with the trigger **Game update**.
@@ -114,23 +117,45 @@ Webhooks of type **Generic JSON** receive a `POST` with `content-type: applicati
 | `consoleUpdate` | Installed version, New version | `installed`, `latest`, `releaseUrl` |
 | `test` | none | `{}` |
 
-A `2xx` answer counts as delivered. Redirects are not followed. The request times out after 10 seconds. On HTTP `429` the Console waits for `Retry-After` (up to 30 seconds) and tries once more.
+A `2xx` answer counts as delivered. Redirects are not followed. The request times out after 10 seconds. On HTTP `429` the Console waits for `Retry-After` (up to 30 seconds; 2 seconds if the header is missing) and tries once more.
+
+## Verifying Messages (Signing Secret)
+
+A **Generic JSON** webhook can have an optional **Signing secret** (16 to 256 characters). The Console then adds this header to every message:
+
+```
+X-DuneDocker-Signature: sha256=<hex HMAC-SHA256 of the raw request body, keyed with the secret>
+```
+
+The receiver computes the same HMAC over the **raw** body (before parsing the JSON) and compares it in constant time. To reject old, replayed messages, also check that the body's `timestamp` is recent. Example in Node.js:
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+function isGenuine(rawBody, header, secret) {
+  const expected = Buffer.from(`sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`);
+  const received = Buffer.from(String(header || ""));
+  return received.length === expected.length && timingSafeEqual(received, expected);
+}
+```
+
+Like the URL, the secret is never shown again after saving. Leave the field empty to keep it, or tick **Remove signing secret** to stop signing. Discord webhooks do not use a secret, because Discord ignores custom headers.
 
 ## Security and Data
 
 - Webhook settings can only be read and changed with the `settings:read` and `settings:write` permissions. API keys cannot reach them.
-- A webhook URL contains its own credential (for Discord, the token at the end). It is stored with file mode `0600` in `runtime/generated/webhook-settings.json` and is never sent back to the browser. The Console only shows a short hint such as `discord.com/…abcd`.
+- A webhook URL contains its own credential (for Discord, the token at the end). It is stored with file mode `0600` in `runtime/generated/webhook-settings.json` and is never sent back to the browser. The Console only shows a short hint such as `discord.com/…abcd`. Signing secrets are stored the same way and are never sent back either.
 - Only `https://` URLs to public host names are accepted. Addresses such as `localhost`, `127.0.0.1` or `192.168.x.x` are rejected. The name is not resolved when saving, so the admin-only permission is the actual protection.
 - Discord messages have mentions turned off, so a map name or restart reason can never ping `@everyone`.
-- Delivery progress is stored in `runtime/generated/webhook-state.json`. Both files are part of system backups. After a restore, the Console picks up the restored settings within 15 seconds.
+- Delivery progress, including restart messages waiting for a retry, is stored in `runtime/generated/webhook-state.json`. Both files are part of system backups. After a restore, the Console picks up the restored settings within 15 seconds.
 - Saving settings and sending a test are written to the Console audit log (`settings.webhooks-updated`, `settings.webhook-test`), without the URLs.
 
 ## API
 
 | Method and path | Permission | Purpose |
 |---|---|---|
-| `GET /api/settings/webhooks` | `settings:read` | Settings, limits and the last delivery per webhook. URLs are never included. |
-| `POST /api/settings/webhooks` | `settings:write` | Replace all webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "enabled", "events", "includeMapRestarts" }] }`. Omit `url` for an existing `id` to keep the saved URL. |
+| `GET /api/settings/webhooks` | `settings:read` | Settings, limits and the last delivery per webhook. URLs and signing secrets are never included (`hasUrl`, `urlHint`, `hasSigningSecret` instead). |
+| `POST /api/settings/webhooks` | `settings:write` | Replace all webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "signingSecret"?, "enabled", "events", "includeMapRestarts" }] }`. Omit `url` or `signingSecret` for an existing `id` to keep the saved value; `"signingSecret": ""` removes the secret. |
 | `POST /api/settings/webhooks/test` | `settings:write` | Send a test message to a saved webhook. Body: `{ "id": "<webhook id>" }`. |
 
 ## Troubleshooting
@@ -140,6 +165,7 @@ A `2xx` answer counts as delivered. Redirects are not followed. The request time
 | "Discord webhook URL must look like …" | Copy the URL again with **Copy Webhook URL** in Discord. It must contain `/api/webhooks/<id>/<token>`. |
 | Last delivery shows HTTP 401 or 404 | The Discord webhook was deleted or its token was reset. Create a new one and paste the new URL. |
 | Last delivery shows HTTP 429 | Discord rate-limited the webhook. Messages resume on their own; avoid sharing one webhook between many tools. |
+| Generic receiver rejects the signature | Compute the HMAC over the raw body exactly as received, not over re-serialized JSON, and compare the full header value including the `sha256=` prefix. |
 | No restart messages | Check that the webhook is **Enabled** and has **Server restart** ticked. Map or service restarts need **Include map and service restarts**. Restarts that finished before the webhook was set up are not sent. |
 | No update messages | Wait for the first check (about two minutes after the Console starts, then every interval). Check the Updates page: if its check fails, no update message can be sent. The Console log contains `Webhook gameUpdate check failed` or `Webhook consoleUpdate check failed` with the reason. |
 | Messages in the wrong language | Messages are in English, like the rest of the Console. |

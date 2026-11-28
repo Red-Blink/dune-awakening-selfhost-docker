@@ -32,6 +32,7 @@ Es lassen sich bis zu 5 Webhooks anlegen, zum Beispiel ein Kanal für Neustarts 
 | **Name** | Deine Bezeichnung für den Webhook, angezeigt in der Console und in Log-Zeilen. |
 | **Type** | **Discord** sendet ein Discord-Embed. **Generic JSON** sendet den unten beschriebenen JSON-Body. |
 | **Webhook URL** | Muss mit `https://` beginnen. Discord-URLs müssen die Form `https://discord.com/api/webhooks/<id>/<token>` haben; ein Versionsteil wie `/api/v10/` wird ebenfalls akzeptiert. Nach dem Speichern wird die URL nie wieder angezeigt. Feld leer lassen, um die gespeicherte URL zu behalten, oder eine neue eintragen, um sie zu ersetzen. |
+| **Signing secret (optional)** | Nur für Generic JSON. Signiert jede Nachricht, damit der Empfänger sie prüfen kann; siehe [Nachrichten prüfen](#nachrichten-prüfen-signaturschlüssel). Wird nach dem Speichern nie wieder angezeigt. |
 | **Enabled** | Schaltet den Webhook ab, ohne ihn zu löschen. |
 | **Server restart / Game update available / Console update available** | Die Ereignisse, die dieser Webhook erhält. |
 | **Include map and service restarts** | Standardmäßig werden nur Neustarts der Battlegroup gemeldet. Mit dieser Option kommen auch Neustarts einzelner Maps, Sietches und Dienste dazu. |
@@ -59,7 +60,8 @@ Hinweise:
 
 - Beim ersten Einrichten werden ältere Journal-Einträge **nicht** gesendet. Gemeldet werden nur Neustarts, die ab dann abgeschlossen werden.
 - Ist die Console selbst nicht erreichbar, während ein Neustart endet (zum Beispiel bei einem Console-Update), wird die Nachricht gesendet, sobald sie wieder läuft.
-- Jeder Webhook erhält seine Nachrichten in der Reihenfolge, in der die Neustarts endeten. Pro 15-Sekunden-Durchlauf werden höchstens 20 neue Einträge gesendet.
+- Jeder Webhook erhält seine Nachrichten in der Reihenfolge, in der die Neustarts endeten.
+- Kann eine Nachricht nicht zugestellt werden (zum Beispiel weil Discord nicht antwortet oder einen Fehler meldet), wartet sie in einer Warteschlange dieses Webhooks und wird einmal pro Minute erneut versucht, weiterhin in der richtigen Reihenfolge, bis sie durchgeht. Pro Webhook werden bis zu 20 Nachrichten aufbewahrt; darüber hinaus fallen die ältesten weg. Die Warteschlange wird verworfen, wenn der Webhook deaktiviert, entfernt oder nicht mehr für Neustarts abonniert ist.
 
 ### Updates
 
@@ -69,6 +71,7 @@ Jede neue Version wird pro Webhook einmal gemeldet:
 
 - Ein Webhook, der hinzukommt, während schon ein Update aussteht, bekommt es bei der nächsten Prüfung trotzdem.
 - Schlägt eine Zustellung fehl, wird sie bei der nächsten Prüfung wiederholt, bis sie klappt.
+- Ändert sich bei einem Webhook die URL oder der Typ, gilt er als neues Ziel: Ein ausstehendes Update wird sofort dorthin gesendet.
 - Ist das Update installiert und meldet die Prüfung "kein Update", wird der Vermerk gelöscht, sodass die nächste neue Version wieder gemeldet wird.
 
 Update-Nachrichten sagen nur, dass ein Update **verfügbar** ist. Installieren und den anschließenden Neustart erledigst weiterhin du oder die automatischen Updates. Dieser Neustart erscheint dann als eigene Nachricht **Server-Neustart** mit dem Trigger **Game update**.
@@ -114,25 +117,47 @@ Webhooks vom Typ **Generic JSON** erhalten einen `POST` mit `content-type: appli
 | `consoleUpdate` | Installed version, New version | `installed`, `latest`, `releaseUrl` |
 | `test` | keine | `{}` |
 
-Eine Antwort mit `2xx` gilt als zugestellt. Weiterleitungen werden nicht verfolgt. Die Anfrage bricht nach 10 Sekunden ab. Bei HTTP `429` wartet die Console die Zeit aus `Retry-After` ab (höchstens 30 Sekunden) und versucht es noch einmal.
+Eine Antwort mit `2xx` gilt als zugestellt. Weiterleitungen werden nicht verfolgt. Die Anfrage bricht nach 10 Sekunden ab. Bei HTTP `429` wartet die Console die Zeit aus `Retry-After` ab (höchstens 30 Sekunden; 2 Sekunden, wenn der Header fehlt) und versucht es noch einmal.
 
 Titel und Feldnamen sind auf Englisch, wie die restliche Console.
+
+## Nachrichten prüfen (Signaturschlüssel)
+
+Ein **Generic JSON**-Webhook kann einen optionalen **Signing secret** haben (16 bis 256 Zeichen). Die Console schickt dann bei jeder Nachricht diesen Header mit:
+
+```
+X-DuneDocker-Signature: sha256=<Hex-HMAC-SHA256 über den unveränderten Request-Body, mit dem Schlüssel>
+```
+
+Der Empfänger berechnet denselben HMAC über den **unveränderten** Body (vor dem Parsen des JSON) und vergleicht ihn in konstanter Zeit. Um alte, wiederholt eingespielte Nachrichten abzulehnen, sollte er zusätzlich prüfen, ob der `timestamp` im Body aktuell ist. Beispiel in Node.js:
+
+```js
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+function isGenuine(rawBody, header, secret) {
+  const expected = Buffer.from(`sha256=${createHmac("sha256", secret).update(rawBody).digest("hex")}`);
+  const received = Buffer.from(String(header || ""));
+  return received.length === expected.length && timingSafeEqual(received, expected);
+}
+```
+
+Wie die URL wird auch der Schlüssel nach dem Speichern nie wieder angezeigt. Feld leer lassen, um ihn zu behalten, oder **Remove signing secret** anhaken, um nicht mehr zu signieren. Discord-Webhooks nutzen keinen Schlüssel, weil Discord eigene Header ignoriert.
 
 ## Sicherheit und Daten
 
 - Webhook-Einstellungen lassen sich nur mit den Berechtigungen `settings:read` und `settings:write` lesen und ändern. API-Keys haben darauf keinen Zugriff.
-- Eine Webhook-URL enthält ihre eigene Zugangsberechtigung (bei Discord das Token am Ende). Sie wird mit Dateirechten `0600` in `runtime/generated/webhook-settings.json` gespeichert und nie an den Browser zurückgegeben. Die Console zeigt nur einen kurzen Hinweis wie `discord.com/…abcd`.
+- Eine Webhook-URL enthält ihre eigene Zugangsberechtigung (bei Discord das Token am Ende). Sie wird mit Dateirechten `0600` in `runtime/generated/webhook-settings.json` gespeichert und nie an den Browser zurückgegeben. Die Console zeigt nur einen kurzen Hinweis wie `discord.com/…abcd`. Signaturschlüssel werden genauso gespeichert und ebenfalls nie zurückgegeben.
 - Akzeptiert werden nur `https://`-URLs zu öffentlichen Hostnamen. Adressen wie `localhost`, `127.0.0.1` oder `192.168.x.x` werden abgelehnt. Der Name wird beim Speichern nicht aufgelöst; der eigentliche Schutz ist, dass nur Admins Webhooks ändern dürfen.
 - In Discord-Nachrichten sind Erwähnungen abgeschaltet, ein Map-Name oder Neustartgrund kann also nie `@everyone` anpingen.
-- Der Zustellstand liegt in `runtime/generated/webhook-state.json`. Beide Dateien sind Teil der System-Backups. Nach einer Wiederherstellung übernimmt die Console die wiederhergestellten Einstellungen innerhalb von 15 Sekunden.
+- Der Zustellstand, einschließlich Neustart-Nachrichten, die auf einen erneuten Versuch warten, liegt in `runtime/generated/webhook-state.json`. Beide Dateien sind Teil der System-Backups. Nach einer Wiederherstellung übernimmt die Console die wiederhergestellten Einstellungen innerhalb von 15 Sekunden.
 - Speichern und Test-Versand werden im Audit-Log der Console vermerkt (`settings.webhooks-updated`, `settings.webhook-test`), ohne die URLs.
 
 ## API
 
 | Methode und Pfad | Berechtigung | Zweck |
 |---|---|---|
-| `GET /api/settings/webhooks` | `settings:read` | Einstellungen, Grenzen und letzte Zustellung pro Webhook. URLs sind nie enthalten. |
-| `POST /api/settings/webhooks` | `settings:write` | Ersetzt alle Webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "enabled", "events", "includeMapRestarts" }] }`. `url` bei einer bestehenden `id` weglassen, um die gespeicherte URL zu behalten. |
+| `GET /api/settings/webhooks` | `settings:read` | Einstellungen, Grenzen und letzte Zustellung pro Webhook. URLs und Signaturschlüssel sind nie enthalten (stattdessen `hasUrl`, `urlHint`, `hasSigningSecret`). |
+| `POST /api/settings/webhooks` | `settings:write` | Ersetzt alle Webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "signingSecret"?, "enabled", "events", "includeMapRestarts" }] }`. `url` oder `signingSecret` bei einer bestehenden `id` weglassen, um den gespeicherten Wert zu behalten; `"signingSecret": ""` entfernt den Schlüssel. |
 | `POST /api/settings/webhooks/test` | `settings:write` | Sendet eine Testnachricht an einen gespeicherten Webhook. Body: `{ "id": "<webhook id>" }`. |
 
 ## Fehlersuche
@@ -142,6 +167,7 @@ Titel und Feldnamen sind auf Englisch, wie die restliche Console.
 | "Discord webhook URL must look like …" | Die URL in Discord erneut über **Webhook-URL kopieren** holen. Sie muss `/api/webhooks/<id>/<token>` enthalten. |
 | Letzte Zustellung zeigt HTTP 401 oder 404 | Der Discord-Webhook wurde gelöscht oder sein Token zurückgesetzt. Einen neuen anlegen und die neue URL eintragen. |
 | Letzte Zustellung zeigt HTTP 429 | Discord hat den Webhook gedrosselt. Die Nachrichten gehen von selbst weiter; einen Webhook möglichst nicht mit vielen Tools teilen. |
+| Generischer Empfänger lehnt die Signatur ab | Den HMAC über den unveränderten Body berechnen, genau wie empfangen, nicht über neu serialisiertes JSON, und den kompletten Header-Wert samt Präfix `sha256=` vergleichen. |
 | Keine Neustart-Nachrichten | Prüfen, ob der Webhook **Enabled** ist und **Server restart** angehakt hat. Map- oder Dienst-Neustarts brauchen **Include map and service restarts**. Neustarts, die vor dem Einrichten endeten, werden nicht gesendet. |
 | Keine Update-Nachrichten | Die erste Prüfung abwarten (etwa zwei Minuten nach dem Start der Console, danach pro Intervall). Die Seite Updates prüfen: Schlägt dort die Prüfung fehl, kann keine Update-Nachricht gesendet werden. Im Console-Log steht dann `Webhook gameUpdate check failed` oder `Webhook consoleUpdate check failed` mit dem Grund. |
 | Nachrichten in der falschen Sprache | Nachrichten sind auf Englisch, wie die restliche Console. |

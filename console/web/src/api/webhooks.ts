@@ -1,8 +1,9 @@
 import { api, post } from "./client";
 
 // Outgoing webhooks (console/api/src/services/webhookNotifier.js). Stored URLs
-// are secrets: the API returns only `hasUrl` and a short `urlHint`. Saving a
-// webhook without `url` keeps the stored one.
+// and signing secrets are secrets: the API returns only `hasUrl` / `urlHint`
+// and `hasSigningSecret`. Saving a webhook without `url` or `signingSecret`
+// keeps the stored value; `signingSecret: ""` removes it.
 export type WebhookEvent = "serverRestart" | "gameUpdate" | "consoleUpdate";
 export type WebhookType = "discord" | "generic";
 
@@ -17,6 +18,7 @@ export type Webhook = {
   includeMapRestarts: boolean;
   hasUrl: boolean;
   urlHint: string;
+  hasSigningSecret: boolean;
   lastDelivery: WebhookDelivery | null;
 };
 
@@ -26,7 +28,7 @@ export type WebhookSettings = {
   limits: { maxWebhooks: number; updateCheckMinutes: { min: number; max: number } };
 };
 
-export type WebhookDraft = Omit<Webhook, "id" | "hasUrl" | "urlHint" | "lastDelivery"> & { id?: string; url?: string };
+export type WebhookDraft = Omit<Webhook, "id" | "hasUrl" | "urlHint" | "hasSigningSecret" | "lastDelivery"> & { id?: string; url?: string; signingSecret?: string };
 
 export const webhooksApi = {
   settings: () => api<WebhookSettings>("/api/settings/webhooks", { cache: "no-store" }),

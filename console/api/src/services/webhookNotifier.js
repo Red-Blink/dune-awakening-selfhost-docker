@@ -11,7 +11,7 @@
 // Webhook URLs carry their own credential (a Discord webhook token), so they
 // are stored 0600 and never returned to the browser; the view exposes a hint.
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { isIP } from "node:net";
 import { resolve } from "node:path";
 import { redact } from "../redact.js";
@@ -33,6 +33,12 @@ const UPDATE_CHECK_MINUTES_MAX = 1440;
 const FIRST_UPDATE_CHECK_DELAY_MS = 2 * 60_000;
 
 const MAX_URL_LENGTH = 2048;
+const SIGNING_SECRET_MIN = 16;
+const SIGNING_SECRET_MAX = 256;
+// Restart messages that could not be delivered wait in a per-webhook queue
+// (oldest dropped beyond the cap) and are retried at most once a minute.
+const MAX_QUEUED_RESTARTS = 20;
+const RESTART_RETRY_MS = 60_000;
 const DELIVERY_TIMEOUT_MS = 10_000;
 const MAX_RETRY_AFTER_MS = 30_000;
 const COLORS = { ok: 0x2e9d5b, fail: 0xd64545, update: 0xe0a526, info: 0x4f7fd9 };
@@ -59,7 +65,8 @@ function readJsonObject(file) {
 // ---- URL validation ----
 
 function isPrivateAddress(host) {
-  const bare = host.replace(/^\[|\]$/g, "").toLowerCase();
+  // WHATWG URL keeps a trailing dot ("localhost."), which still resolves.
+  const bare = host.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
   const version = isIP(bare);
   if (version === 4) {
     const [a, b] = bare.split(".").map(Number);
@@ -114,7 +121,8 @@ function normalizeWebhook(raw) {
     url: typeof raw.url === "string" ? raw.url : "",
     enabled: raw.enabled !== false,
     events: Array.isArray(raw.events) ? WEBHOOK_EVENTS.filter((event) => raw.events.includes(event)) : [...WEBHOOK_EVENTS],
-    includeMapRestarts: raw.includeMapRestarts === true
+    includeMapRestarts: raw.includeMapRestarts === true,
+    signingSecret: typeof raw.signingSecret === "string" ? raw.signingSecret : ""
   };
 }
 
@@ -128,9 +136,10 @@ function normalizeSettings(stored) {
 function settingsView(settings, deliveries) {
   return {
     updateCheckMinutes: settings.updateCheckMinutes,
-    webhooks: settings.webhooks.map(({ url, ...hook }) => ({
+    webhooks: settings.webhooks.map(({ url, signingSecret, ...hook }) => ({
       ...hook,
       hasUrl: Boolean(url),
+      hasSigningSecret: Boolean(signingSecret),
       urlHint: urlHint(url),
       lastDelivery: deliveries[hook.id] || null
     })),
@@ -141,8 +150,9 @@ function settingsView(settings, deliveries) {
   };
 }
 
-// The browser never sees stored URLs, so an existing webhook saved without a
-// `url` keeps the current one. A non-empty `url` replaces it.
+// The browser never sees stored URLs or signing secrets, so an existing webhook
+// saved without `url` / `signingSecret` keeps the stored value. A non-empty
+// value replaces it; `signingSecret: ""` removes the secret.
 function validateSettings(payload, current) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) throw badRequest("Webhook settings must be an object.");
   if (!Array.isArray(payload.webhooks)) throw badRequest("webhooks must be a list.");
@@ -167,6 +177,12 @@ function validateSettings(payload, current) {
     if (!newUrl && !previous?.url) throw badRequest(`Webhook "${hook.name}" needs a URL.`);
     // Re-validated even when kept: a type change must satisfy the Discord check.
     hook.url = validateWebhookUrl(newUrl || previous.url, hook.type);
+    if (raw.signingSecret !== undefined && typeof raw.signingSecret !== "string") throw badRequest("signingSecret must be a string.");
+    const secret = raw.signingSecret === undefined ? previous?.signingSecret || "" : raw.signingSecret.trim();
+    if (secret && (secret.length < SIGNING_SECRET_MIN || secret.length > SIGNING_SECRET_MAX)) {
+      throw badRequest(`Signing secret must be ${SIGNING_SECRET_MIN} to ${SIGNING_SECRET_MAX} characters.`);
+    }
+    hook.signingSecret = secret;
     return hook;
   });
   return { updateCheckMinutes: minutes, webhooks };
@@ -303,14 +319,23 @@ export function buildPayload(type, event, footer) {
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
-export async function deliverWebhook(hook, event, { fetchImpl = fetch, footer = "Dune Docker" } = {}) {
+// Generic JSON receivers can verify a message with the webhook's optional
+// signing secret: HMAC-SHA256 over the exact raw body. The body carries a
+// `timestamp`, so a receiver can also reject old (replayed) messages.
+export function signatureHeader(secret, body) {
+  return `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
+}
+
+export async function deliverWebhook(hook, event, { fetchImpl = fetch, footer = "Dune Docker", wait = sleep } = {}) {
   const body = JSON.stringify(buildPayload(hook.type, event, footer));
+  const headers = { "content-type": "application/json", "user-agent": "DuneDocker-Webhook" };
+  if (hook.type === "generic" && hook.signingSecret) headers["x-dunedocker-signature"] = signatureHeader(hook.signingSecret, body);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     let response;
     try {
       response = await fetchImpl(hook.url, {
         method: "POST",
-        headers: { "content-type": "application/json", "user-agent": "DuneDocker-Webhook" },
+        headers,
         body,
         redirect: "manual",
         signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS)
@@ -322,9 +347,11 @@ export async function deliverWebhook(hook, event, { fetchImpl = fetch, footer = 
     // to the pool instead of waiting for garbage collection.
     try { await response.body?.cancel(); } catch {}
     if (response.status === 429 && attempt === 0) {
-      const retryAfter = Number(response.headers?.get?.("retry-after"));
-      const waitMs = Number.isFinite(retryAfter) ? retryAfter * 1000 : 2000;
-      if (waitMs <= MAX_RETRY_AFTER_MS) { await sleep(waitMs); continue; }
+      // A missing header is null, and Number(null) would be 0 (retry at once).
+      const header = response.headers?.get?.("retry-after");
+      const retryAfter = header ? Number(header) : NaN;
+      const waitMs = Number.isFinite(retryAfter) && retryAfter >= 0 ? retryAfter * 1000 : 2000;
+      if (waitMs <= MAX_RETRY_AFTER_MS) { await wait(waitMs); continue; }
     }
     if (response.status >= 200 && response.status < 300) return { ok: true, status: response.status, error: "" };
     return { ok: false, status: response.status, error: `Webhook answered with HTTP ${response.status}.` };
@@ -410,14 +437,31 @@ export function createWebhookNotifier(options) {
   }
 
   // Hooks run in parallel so one slow endpoint cannot hold up the others;
-  // each hook still receives its events in journal order.
+  // each hook still receives its events in journal order. Rows a hook could
+  // not take stay in state.restartQueue[hook.id] and are retried first, so a
+  // Discord outage during a restart delays the message instead of losing it.
+  // Queues of removed, disabled or unsubscribed hooks are dropped.
   async function deliverRestarts(hooks, rows) {
+    const queues = state.restartQueue || {};
+    const next = {};
     await Promise.all(hooks.map(async (hook) => {
       if (!hook.events.includes("serverRestart")) return;
-      for (const row of rows) {
-        if (row.scope === "battlegroup" || hook.includeMapRestarts) await send(hook, restartEvent(row));
+      const queued = queues[hook.id] || { rows: [], retryAt: 0 };
+      const wanted = rows.filter((row) => row.scope === "battlegroup" || hook.includeMapRestarts);
+      const pending = [...queued.rows, ...wanted].slice(-MAX_QUEUED_RESTARTS);
+      let retryAt = queued.retryAt || 0;
+      if (pending.length && now() >= retryAt) {
+        while (pending.length) {
+          if (!(await send(hook, restartEvent(pending[0]))).ok) {
+            retryAt = now() + RESTART_RETRY_MS;
+            break;
+          }
+          pending.shift();
+        }
       }
+      if (pending.length) next[hook.id] = { rows: pending, retryAt };
     }));
+    state.restartQueue = next;
   }
 
   // Deduplicated per webhook: a webhook added while an update is pending
@@ -457,7 +501,7 @@ export function createWebhookNotifier(options) {
       // later announces only restarts that happen from then on.
       const { rows, cursor } = readRestartRowsSince(restartHistoryFile, state.restart);
       state.restart = cursor;
-      if (rows.length && hooks.length) await deliverRestarts(hooks, rows);
+      await deliverRestarts(hooks, rows);
       persistState();
     } finally {
       restartPassRunning = false;
@@ -491,7 +535,18 @@ export function createWebhookNotifier(options) {
     reloadChangedFiles();
     const next = validateSettings(payload, settings);
     writeJsonAtomic(settingsFile, next, 0o600);
-    if (updateScheduleKey(next) !== updateScheduleKey(settings)) nextUpdateCheckAt = 0;
+    // A webhook pointed at a new URL or type is a new destination: forget
+    // which updates it was told about, so a pending update reaches it.
+    const previous = new Map(settings.webhooks.map((hook) => [hook.id, hook]));
+    let newDestination = false;
+    for (const hook of next.webhooks) {
+      const before = previous.get(hook.id);
+      if (!before || (before.url === hook.url && before.type === hook.type)) continue;
+      for (const kind of UPDATE_EVENTS) delete state[kind]?.notified?.[hook.id];
+      newDestination = true;
+    }
+    persistState();
+    if (newDestination || updateScheduleKey(next) !== updateScheduleKey(settings)) nextUpdateCheckAt = 0;
     settings = next;
     settingsMtime = fileMtime(settingsFile);
     return view();

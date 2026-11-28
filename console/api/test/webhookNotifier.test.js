@@ -4,6 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, statSync, writeFileSync } from "n
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { createHmac } from "node:crypto";
 import { appendRestartHistory, readRestartRowsSince } from "../src/services/restartHistory.js";
 import {
   buildPayload,
@@ -286,4 +287,128 @@ test("settings replaced on disk (backup restore) are picked up on the next tick"
   await notifier.tick();
   assert.deepEqual(calls.map((call) => call.url), ["https://new.example.com/x"]);
   assert.deepEqual(notifier.view().webhooks.map((hook) => hook.name), ["Restored"]);
+});
+
+// ---- Review follow-ups (PR #310) ----
+
+test("a 429 without Retry-After waits the 2 s fallback instead of retrying at once", async () => {
+  const waits = [];
+  let attempts = 0;
+  const result = await deliverWebhook({ type: "generic", url: "https://hooks.example.com/x" }, restartEvent(restartRow("r")), {
+    fetchImpl: async () => (++attempts === 1 ? { status: 429, headers: new Headers() } : { status: 204, headers: new Headers() }),
+    wait: async (ms) => { waits.push(ms); }
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(waits, [2000]);
+});
+
+test("host names with a trailing dot are still treated as private", () => {
+  for (const bad of ["https://localhost./x", "https://printer.local./x", "https://db.internal./x"]) {
+    assert.throws(() => validateWebhookUrl(bad, "generic"), /public host/, bad);
+  }
+});
+
+test("restart messages that fail are queued and retried in order", async () => {
+  const { root, history } = repo();
+  let down = true;
+  let clock = 1_000_000;
+  const calls = [];
+  const fetchImpl = async (url, init) => { calls.push(JSON.parse(init.body).data.id); return { status: down ? 503 : 204, headers: new Headers() }; };
+  const notifier = notifierFor(root, history, { fetchImpl, now: () => clock });
+  notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://hooks.example.com/ops", events: ["serverRestart"] }] });
+  await notifier.tick();
+  appendRestartHistory(history, restartRow("first"));
+  appendRestartHistory(history, restartRow("second"));
+  await notifier.tick();
+  assert.deepEqual(calls, ["first"], "stops at the first failure to keep the order");
+
+  // Within the retry delay nothing is sent, a new restart is only queued.
+  calls.length = 0;
+  appendRestartHistory(history, restartRow("third"));
+  clock += 30_000;
+  await notifier.tick();
+  assert.deepEqual(calls, []);
+
+  // The endpoint is back after the delay: everything goes out in order, once.
+  down = false;
+  clock += 31_000;
+  await notifier.tick();
+  assert.deepEqual(calls, ["first", "second", "third"]);
+  calls.length = 0;
+  clock += 61_000;
+  await notifier.tick();
+  assert.deepEqual(calls, []);
+});
+
+test("the restart retry queue is capped and dropped for disabled webhooks", async () => {
+  const { root, history } = repo();
+  const { calls, fetchImpl } = recordingFetch(500);
+  let clock = 1_000_000;
+  const notifier = notifierFor(root, history, { fetchImpl, now: () => clock });
+  const view = notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://hooks.example.com/ops", events: ["serverRestart"] }] });
+  await notifier.tick();
+  for (let index = 0; index < 25; index += 1) appendRestartHistory(history, restartRow(`row-${index}`));
+  await notifier.tick();
+  const state = () => JSON.parse(readFileSync(join(root, "runtime/generated/webhook-state.json"), "utf8"));
+  const queued = state().restartQueue[view.webhooks[0].id].rows;
+  assert.equal(queued.length, 20);
+  assert.equal(queued[0].id, "row-5", "oldest rows are dropped first");
+
+  notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Ops", type: "generic", enabled: false, events: ["serverRestart"] }] });
+  clock += 61_000;
+  calls.length = 0;
+  await notifier.tick();
+  assert.deepEqual(calls, []);
+  assert.deepEqual(state().restartQueue, {});
+});
+
+test("pointing a webhook at a new URL announces a pending update there", async () => {
+  const { root, history } = repo();
+  const { calls, fetchImpl } = recordingFetch();
+  let clock = 1_000_000;
+  const notifier = notifierFor(root, history, { readGameUpdate: async () => ({ code: 100, stdout: "Local build:  1\nRemote build: 2\n" }), fetchImpl, now: () => clock });
+  const view = notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://old.example.com/x", events: ["gameUpdate"] }] });
+  await notifier.tick();
+  assert.deepEqual(calls.map((call) => call.url), ["https://old.example.com/x"]);
+
+  calls.length = 0;
+  notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Ops", type: "generic", url: "https://new.example.com/x", events: ["gameUpdate"] }] });
+  await notifier.tick();
+  assert.deepEqual(calls.map((call) => call.url), ["https://new.example.com/x"]);
+
+  // A rename alone is not a new destination.
+  calls.length = 0;
+  notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Renamed", type: "generic", events: ["gameUpdate"] }] });
+  clock += 31 * 60_000;
+  await notifier.tick();
+  assert.deepEqual(calls, []);
+});
+
+test("generic webhooks with a signing secret carry a verifiable HMAC signature", async () => {
+  const { root, history } = repo();
+  const calls = [];
+  const fetchImpl = async (url, init) => { calls.push({ url, init }); return { status: 204, headers: new Headers() }; };
+  const notifier = notifierFor(root, history, { fetchImpl });
+  const secret = "s3cret-signing-key-0123456789";
+  const view = notifier.save({ webhooks: [
+    { name: "Signed", type: "generic", url: "https://hooks.example.com/signed", signingSecret: secret },
+    { name: "Unsigned", type: "generic", url: "https://hooks.example.com/plain" },
+    { name: "Discord", type: "discord", url: DISCORD_URL, signingSecret: secret }
+  ] });
+  assert.deepEqual(view.webhooks.map((hook) => hook.hasSigningSecret), [true, false, true]);
+  assert.ok(!JSON.stringify(view).includes(secret), "the secret never reaches the browser");
+
+  for (const hook of view.webhooks) await notifier.sendTest(hook.id);
+  const [signed, plain, discord] = calls;
+  const expected = `sha256=${createHmac("sha256", secret).update(signed.init.body).digest("hex")}`;
+  assert.equal(signed.init.headers["x-dunedocker-signature"], expected);
+  assert.equal(plain.init.headers["x-dunedocker-signature"], undefined);
+  assert.equal(discord.init.headers["x-dunedocker-signature"], undefined, "Discord ignores custom headers");
+
+  // Saving without the field keeps the secret, "" removes it, short ones are rejected.
+  const kept = notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic" }] });
+  assert.equal(kept.webhooks[0].hasSigningSecret, true);
+  const removed = notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic", signingSecret: "" }] });
+  assert.equal(removed.webhooks[0].hasSigningSecret, false);
+  assert.throws(() => notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic", signingSecret: "short" }] }), /Signing secret/);
 });

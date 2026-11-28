@@ -143,6 +143,7 @@
     "Addon unavailable.",
     "Addons",
     "Addons Unavailable",
+    "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
     "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
     "Admin",
     "Admin Grant Items",
@@ -248,6 +249,7 @@
     "Associate",
     "At Least 13 Characters",
     "At least 12 characters and 5 different characters.",
+    "At least 16 characters",
     "Attention Needed",
     "Attention Required",
     "Audit Log",
@@ -2363,6 +2365,7 @@
     "Remove Shutdown Protection",
     "Remove Terminals",
     "Remove from guild",
+    "Remove signing secret",
     "Removing",
     "Removing Passphrase",
     "Removing Shutdown Protection",
@@ -2622,6 +2625,7 @@
     "Saved Privately on Server",
     "Saved Translations",
     "Saved translations are included with project updates. An optional DeepL API key makes DeepL the preferred provider for missing translations, with Google Translate as a fallback. Peer sharing requires explicit opt-in and trust enrollment.",
+    "Saved. Leave empty to keep it.",
     "Saved/Config/LinuxServer/ServerCustomSettings.ini",
     "Saving",
     "Saving Auto Grant...",
@@ -2846,6 +2850,7 @@
     "Sign in with the console password configured during setup.",
     "Sign out",
     "Signing in...",
+    "Signing secret (optional)",
     "Signing you out so you can log back in with the new password.",
     "Single",
     "Six Tier 6 Presets · Hagga Basin",
@@ -6089,7 +6094,7 @@
     "Add Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 181,
+        "line": 200,
         "nearby": [
           "Remove",
           "Update check interval (minutes)",
@@ -6351,6 +6356,18 @@
         "nearby": [
           "Install Blocked",
           "Addon Installed"
+        ]
+      }
+    ],
+    "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 160,
+        "nearby": [
+          "Generic JSON",
+          "Webhook URL",
+          "Signing secret (optional)",
+          "Saved. Leave empty to keep it."
         ]
       }
     ],
@@ -7835,6 +7852,18 @@
           "API Keys",
           "Lowercase Letter",
           "Uppercase Letter"
+        ]
+      }
+    ],
+    "At least 16 characters": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 162,
+        "nearby": [
+          "Signing secret (optional)",
+          "Saved. Leave empty to keep it.",
+          "Enabled",
+          "By default only Battlegroup restarts are announced."
         ]
       }
     ],
@@ -10759,12 +10788,12 @@
     "By default only Battlegroup restarts are announced.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 158,
+        "line": 173,
         "nearby": [
-          "Webhook URL",
+          "At least 16 characters",
           "Enabled",
           "Include map and service restarts",
-          "Save your changes first."
+          "Remove signing secret"
         ]
       }
     ],
@@ -15213,7 +15242,7 @@
     "Could not load webhook settings:": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 123,
+        "line": 133,
         "nearby": [
           "Game update available",
           "Console update available",
@@ -18487,7 +18516,7 @@
     "Discord": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 141,
+        "line": 151,
         "nearby": [
           "Name",
           "Type",
@@ -23515,12 +23544,12 @@
     "Generic JSON": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 142,
+        "line": 152,
         "nearby": [
           "Type",
           "Discord",
           "Webhook URL",
-          "Enabled"
+          "Adds an X-DuneDocker-Signature header so the receiver can verify each message."
         ]
       }
     ],
@@ -25654,12 +25683,12 @@
     "Include map and service restarts": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 160,
+        "line": 175,
         "nearby": [
           "Enabled",
           "By default only Battlegroup restarts are announced.",
-          "Save your changes first.",
-          "Send Test"
+          "Remove signing secret",
+          "Save your changes first."
         ]
       }
     ],
@@ -29080,7 +29109,7 @@
     "Loading webhooks...": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 124,
+        "line": 134,
         "nearby": [
           "Console update available",
           "Could not load webhook settings:",
@@ -31093,7 +31122,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 136,
+        "line": 146,
         "nearby": [
           "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
           "No webhooks configured yet.",
@@ -33164,7 +33193,7 @@
     "No webhooks configured yet.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 132,
+        "line": 142,
         "nearby": [
           "Loading webhooks...",
           "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
@@ -36938,7 +36967,7 @@
     "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 129,
+        "line": 139,
         "nearby": [
           "Could not load webhook settings:",
           "Loading webhooks...",
@@ -40210,7 +40239,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 168,
+        "line": 187,
         "nearby": [
           "Save your changes first.",
           "Send Test",
@@ -40391,6 +40420,18 @@
           "Shutdown Protection Save Failed",
           "Remove",
           "Removing Shutdown Protection"
+        ]
+      }
+    ],
+    "Remove signing secret": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 179,
+        "nearby": [
+          "By default only Battlegroup restarts are announced.",
+          "Include map and service restarts",
+          "Save your changes first.",
+          "Send Test"
         ]
       }
     ],
@@ -44402,7 +44443,7 @@
     "Save Webhooks": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 182,
+        "line": 201,
         "nearby": [
           "Add Webhook",
           "Saving..."
@@ -44412,10 +44453,10 @@
     "Save your changes first.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 165,
+        "line": 184,
         "nearby": [
-          "By default only Battlegroup restarts are announced.",
           "Include map and service restarts",
+          "Remove signing secret",
           "Send Test",
           "Remove"
         ]
@@ -44484,6 +44525,18 @@
           "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.",
           "Saved",
           "Not Saved"
+        ]
+      }
+    ],
+    "Saved. Leave empty to keep it.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 162,
+        "nearby": [
+          "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
+          "Signing secret (optional)",
+          "At least 16 characters",
+          "Enabled"
         ]
       }
     ],
@@ -44909,7 +44962,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 182,
+        "line": 201,
         "nearby": [
           "Update check interval (minutes)",
           "Add Webhook",
@@ -46415,9 +46468,9 @@
     "Send Test": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 166,
+        "line": 185,
         "nearby": [
-          "Include map and service restarts",
+          "Remove signing secret",
           "Save your changes first.",
           "Remove",
           "Update check interval (minutes)"
@@ -47998,6 +48051,18 @@
           "Your browser login session expired.",
           "Dune Docker Console",
           "Loading Console"
+        ]
+      }
+    ],
+    "Signing secret (optional)": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 160,
+        "nearby": [
+          "Webhook URL",
+          "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
+          "Saved. Leave empty to keep it.",
+          "At least 16 characters"
         ]
       }
     ],
@@ -53287,7 +53352,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 139,
+        "line": 149,
         "nearby": [
           "No webhooks configured yet.",
           "Name",
@@ -54318,7 +54383,7 @@
     "Update check interval (minutes)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 174,
+        "line": 193,
         "nearby": [
           "Send Test",
           "Remove",
@@ -56059,12 +56124,12 @@
     "Webhook URL": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 145,
+        "line": 155,
         "nearby": [
           "Discord",
           "Generic JSON",
-          "Enabled",
-          "By default only Battlegroup restarts are announced."
+          "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
+          "Signing secret (optional)"
         ]
       }
     ],

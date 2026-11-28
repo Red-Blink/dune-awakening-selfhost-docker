@@ -3656,7 +3656,12 @@
     "Send Test",
     "Server restart",
     "Update check interval (minutes)",
-    "Webhook URL"
+    "Webhook URL",
+    "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
+    "At least 16 characters",
+    "Remove signing secret",
+    "Saved. Leave empty to keep it.",
+    "Signing secret (optional)"
   ],
   "translations": {
     "FR": {
@@ -20620,7 +20625,12 @@
       "Send Test": "Test senden",
       "Server restart": "Server-Neustart",
       "Update check interval (minutes)": "Intervall der Update-Prüfung (Minuten)",
-      "Webhook URL": "Webhook-URL"
+      "Webhook URL": "Webhook-URL",
+      "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": "Fügt einen X-DuneDocker-Signature-Header hinzu, damit der Empfänger jede Nachricht prüfen kann.",
+      "At least 16 characters": "Mindestens 16 Zeichen",
+      "Remove signing secret": "Signaturschlüssel entfernen",
+      "Saved. Leave empty to keep it.": "Gespeichert. Leer lassen, um ihn zu behalten.",
+      "Signing secret (optional)": "Signaturschlüssel (optional)"
     },
     "PL": {
       "Game Server Connections": "Połączenia Serwerów Gry",
