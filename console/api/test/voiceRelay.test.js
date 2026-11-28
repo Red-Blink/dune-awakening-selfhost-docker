@@ -35,7 +35,7 @@ function installation({ env = "", compose = true, script = true, stampAt = null 
 
 // A fake `run`: answers docker inspect/exec for the relay and the Director, records every call.
 function fakeRun({ relay = "running", health = "healthy", started = "2026-11-28T01:00:00Z", director = "2026-11-28T02:00:00Z",
-  fingerprint = FP, scriptFails = false, battleye = "off", enableExit = 0, signed = true } = {}) {
+  fingerprint = FP, scriptFails = false, battleye = "off", enableExit = 0, signed = true, directorUp = "true" } = {}) {
   const calls = [];
   const run = async (file, args, options) => {
     calls.push({ file, args, cwd: options?.cwd });
@@ -46,7 +46,7 @@ function fakeRun({ relay = "running", health = "healthy", started = "2026-11-28T
     if (file === "docker" && args[0] === "inspect" && args.at(-1) === "dune-director") {
       if (!director) throw new Error("No such container");
       const lib = signed ? "/Tools/Battlegroups/Director/BattlegroupDirector/libAuthbuffer.so " : "";
-      return `true\t${director}\t/opt/dune-director-bundle ${lib}\n`;
+      return `${directorUp}\t${director}\t/opt/dune-director-bundle ${lib}\n`;
     }
     if (file === "docker" && args[0] === "exec") return `${fingerprint}\n`;
     if (file.endsWith("voice-relay.sh")) {
@@ -75,7 +75,7 @@ test("status shows state, settings and the fingerprint while running", async () 
   const { run } = fakeRun();
   const status = await createVoiceRelay({ repoRoot: root, run }).status();
   assert.deepEqual(status, { available: true, enabled: true, running: true, state: "running", health: "healthy", port: 19790,
-    maxRange: 15000, fingerprint: FP, restartNeeded: false, signedTokens: true, paused: false, tokenTtlHours: 24,
+    maxRange: 15000, fingerprint: FP, directorRunning: true, restartNeeded: false, signedTokens: true, paused: false, tokenTtlHours: 24,
     battleye: false, stoppedReason: "", busy: "" });
 });
 
@@ -136,6 +136,24 @@ test("signedTokens and paused: the Director mount and the env file", async () =>
   assert.equal((await createVoiceRelay({ repoRoot: root, run: fakeRun({ signed: false }).run }).status()).signedTokens, false);
   assert.equal((await createVoiceRelay({ repoRoot: root, run: fakeRun({ director: null }).run }).status()).signedTokens, false);
   assert.equal(parseVoiceRelayEnv("VOICE_TOKEN_TTL_HOURS=500\n").tokenTtlHours, 24);
+});
+
+test("restartNeeded: a running Director without the token library needs one; a stopped one doesn't", async () => {
+  const root = installation({ env: ENV_ON });
+  const unsigned = await createVoiceRelay({ repoRoot: root, run: fakeRun({ signed: false }).run }).status();
+  assert.equal(unsigned.directorRunning, true);
+  assert.equal(unsigned.restartNeeded, true);
+  const stopped = await createVoiceRelay({ repoRoot: root, run: fakeRun({ directorUp: "false", signed: false }).run }).status();
+  assert.equal(stopped.directorRunning, false);
+  assert.equal(stopped.restartNeeded, false);
+  const missing = await createVoiceRelay({ repoRoot: root, run: fakeRun({ director: null }).run }).status();
+  assert.equal(missing.directorRunning, false);
+  assert.equal(missing.restartNeeded, false);
+  // Paused or off: tokens don't matter, so no restart is asked for.
+  const paused = installation({ env: ENV_ON + "VOICE_RELAY_PAUSED=true\n" });
+  assert.equal((await createVoiceRelay({ repoRoot: paused, run: fakeRun({ signed: false }).run }).status()).restartNeeded, false);
+  const off = installation({ env: "DUNE_VOICE_RELAY_ENABLED=false\n" });
+  assert.equal((await createVoiceRelay({ repoRoot: off, run: fakeRun({ signed: false }).run }).status()).restartNeeded, false);
 });
 
 test("nothing secret is ever read or returned", async () => {

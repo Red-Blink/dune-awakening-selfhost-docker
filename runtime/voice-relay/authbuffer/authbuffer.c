@@ -312,7 +312,7 @@ EXPORT int GMESDK_GenAuthBuffer(unsigned int appId, const char* roomId, const ch
     if (n <= 0) return 0;
     GMESDK_Str2Hex(raw, n, (unsigned char*)hex, &hexLen);
     memset(raw, 0, sizeof raw);
-    if ((unsigned int)hexLen > outLen) return 0;
+    if ((unsigned int)hexLen >= outLen) return 0; /* leave room for the NUL terminator */
     memset(out, 0, outLen);
     memcpy(out, hex, (size_t)hexLen);
     return hexLen;

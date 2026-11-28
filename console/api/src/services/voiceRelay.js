@@ -108,22 +108,24 @@ export function createVoiceRelay({ repoRoot, run = execFileOutput, exists = exis
     }
   }
 
-  // restartNeeded: the Director started before the last change it has to pick up (see
-  // STAMP_PATH). signedTokens: it runs with the signed-token library mounted.
+  // directorRunning: the Director container is up. restartNeeded: it started before the last
+  // change it has to pick up (see STAMP_PATH). signedTokens: it runs with the signed-token
+  // library mounted.
   async function director() {
     const out = await inspect(DIRECTOR_CONTAINER,
       "{{.State.Running}}\t{{.State.StartedAt}}\t{{range .Mounts}}{{.Destination}} {{end}}");
-    if (out === null) return { restartNeeded: false, signedTokens: false };
+    if (out === null) return { directorRunning: false, restartNeeded: false, signedTokens: false };
     const [running, startedAt, mounts = ""] = out.split("\t");
-    const signedTokens = running === "true" && mounts.split(" ").includes(DIRECTOR_AUTH_LIB);
+    const directorRunning = running === "true";
+    const signedTokens = directorRunning && mounts.split(" ").includes(DIRECTOR_AUTH_LIB);
     let changed;
     try {
       changed = stat(resolve(repoRoot, ...STAMP_PATH)).mtimeMs;
     } catch {
-      return { restartNeeded: false, signedTokens };
+      return { directorRunning, restartNeeded: false, signedTokens };
     }
     const started = Date.parse(startedAt || "");
-    return { restartNeeded: running === "true" && Number.isFinite(started) && started < changed, signedTokens };
+    return { directorRunning, restartNeeded: directorRunning && Number.isFinite(started) && started < changed, signedTokens };
   }
 
   // The server's BattlEye setting, as the script reads it (the Console never opens the
@@ -175,10 +177,14 @@ export function createVoiceRelay({ repoRoot, run = execFileOutput, exists = exis
     async status() {
       const s = settings();
       const base = { available: false, enabled: s.enabled, running: false, state: "", health: "", port: s.port,
-        maxRange: s.maxRange, fingerprint: "", restartNeeded: false, signedTokens: false, paused: s.paused,
+        maxRange: s.maxRange, fingerprint: "", directorRunning: false, restartNeeded: false, signedTokens: false, paused: s.paused,
         tokenTtlHours: s.tokenTtlHours, battleye: false, stoppedReason: s.stoppedReason, busy };
       if (!available()) return { ...base, enabled: false, paused: false, stoppedReason: "" };
       const c = await relayContainer();
+      const d = await director();
+      // A running Director without the token library (started before the relay was enabled, or
+      // the library went missing) issues tokens the relay refuses: a restart fixes it.
+      const unsigned = s.enabled && !s.paused && d.directorRunning && !d.signedTokens;
       return {
         ...base,
         available: true,
@@ -186,7 +192,8 @@ export function createVoiceRelay({ repoRoot, run = execFileOutput, exists = exis
         state: c.state,
         health: c.health,
         fingerprint: await fingerprint(c),
-        ...(await director()),
+        ...d,
+        restartNeeded: d.restartNeeded || unsigned,
         battleye: await battleye()
       };
     },

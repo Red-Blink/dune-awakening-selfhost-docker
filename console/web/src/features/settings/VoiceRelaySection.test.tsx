@@ -16,7 +16,7 @@ const FP = "fbb29dc3035064821920a4f3fe0fe7a4";
 
 function status(over: Record<string, unknown> = {}) {
   return { available: true, enabled: true, running: true, state: "running", health: "healthy", port: 19790, maxRange: 10000,
-    fingerprint: FP, restartNeeded: false, signedTokens: true, paused: false, tokenTtlHours: 24, battleye: false,
+    fingerprint: FP, directorRunning: true, restartNeeded: false, signedTokens: true, paused: false, tokenTtlHours: 24, battleye: false,
     stoppedReason: "", busy: "", ...over };
 }
 
@@ -135,6 +135,17 @@ test("rotating the key needs a confirm", async () => {
   expect(confirm.mock.calls[0][1]).toMatchObject({ danger: true });
 });
 
+test("rotating the key keeps unsaved port and range edits", async () => {
+  mockedPost.mockResolvedValue(status({ restartNeeded: true }));
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  const range = await screen.findByLabelText("Voice Range (cm)");
+  fireEvent.change(range, { target: { value: "20000" } });
+  fireEvent.click(screen.getByRole("button", { name: /rotate key/i }));
+  await waitFor(() => expect(mockedPost).toHaveBeenCalledWith("/api/settings/voice-relay/rotate-key", { confirmed: true }));
+  await act(async () => {});
+  expect(screen.getByLabelText("Voice Range (cm)")).toHaveValue(20000);
+});
+
 test("the restart notice only shows when the Director needs a restart, and restarts it through the gate", async () => {
   const gate = vi.fn();
   vi.mocked(runGatedRestart).mockResolvedValue({ outcome: "dispatched", task: undefined });
@@ -249,6 +260,14 @@ test("the Voice Tokens tile says when tokens are unsigned or voice is paused", a
   mockedApi.mockResolvedValue(status({ paused: true, running: false }));
   render(<VoiceRelaySection confirmAction={confirmYes()} />);
   await waitFor(() => expect(switchState()).toHaveTextContent("Paused"));
+});
+
+test("a stopped Director shows Director Stopped, not a restart the section can't offer", async () => {
+  mockedApi.mockResolvedValue(status({ running: false, directorRunning: false, signedTokens: false, fingerprint: "" }));
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await waitFor(() => expect(screen.getByText("Director Stopped")).toBeVisible());
+  expect(screen.queryByText("Restart Needed")).toBeNull();
+  expect(screen.queryByText(/Restart the Director to apply/)).toBeNull();
 });
 
 test("the relay log row is collapsed until opened, then loads the relay's log", async () => {

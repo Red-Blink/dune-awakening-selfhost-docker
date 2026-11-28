@@ -808,3 +808,66 @@ func FuzzHandle(f *testing.F) {
 		s.tick()
 	})
 }
+
+func TestSpoofedSourcesCannotGrowBuckets(t *testing.T) {
+	s, fc, clk := newTestServer(t)
+	ping := append([]byte(magic), tPing, 1, 2, 3, 4, 5, 6, 7, 8)
+	// Far more distinct sources than the cap, spread over time so the total budget refills.
+	for i := 0; i < maxBuckets+5000; i++ {
+		ip := net.IPv4(10, byte(i>>16), byte(i>>8), byte(i))
+		s.handle(ping, &net.UDPAddr{IP: ip, Port: 9})
+		if i%1000 == 999 {
+			clk.t = clk.t.Add(time.Second)
+		}
+	}
+	if len(s.plainReplies) > maxBuckets {
+		t.Fatalf("%d per-address buckets kept, cap is %d", len(s.plainReplies), maxBuckets)
+	}
+	// A new address still gets an answer from the shared budget while the map is full.
+	clk.t = clk.t.Add(time.Second)
+	a := &net.UDPAddr{IP: net.IPv4(203, 0, 113, 77), Port: 9}
+	fc.take(a)
+	s.handle(ping, a)
+	if got := len(fc.take(a)); got != 1 {
+		t.Fatalf("new address while full got %d PONGs, want 1", got)
+	}
+	// Entries age out, and the map shrinks back.
+	clk.t = clk.t.Add(2 * time.Minute)
+	s.tick()
+	if len(s.plainReplies) != 0 {
+		t.Fatalf("%d buckets left after they aged out", len(s.plainReplies))
+	}
+}
+
+func TestPendingHandshakesLimitedPerIPv6Net48(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	challenges := func(prefix string, n int) int {
+		count := 0
+		for i := 0; i < n; i++ {
+			// A different /64 inside the same /48 each time.
+			ip := net.ParseIP(fmt.Sprintf("%s:%x::1", prefix, i))
+			got := helloWithCookie(s, fc, &net.UDPAddr{IP: ip, Port: 5000}, newPub())
+			if len(got) == 1 && got[0][4] == tChallenge {
+				count++
+			}
+		}
+		return count
+	}
+	if got := challenges("2001:db8:1", 40); got != s.maxPendingNet {
+		t.Fatalf("pending handshakes from one /48 = %d, want %d", got, s.maxPendingNet)
+	}
+	if got := challenges("2001:db8:2", 1); got != 1 {
+		t.Fatal("another /48 was refused too")
+	}
+	// IPv4 has no /48 limit: separate addresses each get their own handshake.
+	ipv4 := 0
+	for i := 0; i < 20; i++ {
+		got := helloWithCookie(s, fc, &net.UDPAddr{IP: net.IPv4(198, 51, 100, byte(i+1)), Port: 5000}, newPub())
+		if len(got) == 1 && got[0][4] == tChallenge {
+			ipv4++
+		}
+	}
+	if ipv4 != 20 {
+		t.Fatalf("IPv4 handshakes = %d, want 20", ipv4)
+	}
+}

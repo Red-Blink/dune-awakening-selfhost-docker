@@ -3654,6 +3654,7 @@
     "Enable Voice Relay",
     "Paused",
     "Signed",
+    "Director Stopped",
     "Loading Voice Relay...",
     "Players need a client file",
     "Players without the file can still play normally; they just won't hear or be heard.",

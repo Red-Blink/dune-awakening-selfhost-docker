@@ -25,12 +25,12 @@ int main(int argc, char** argv) {
     }
     gen_fn gen = (gen_fn)dlsym(h, "GMESDK_GenAuthBuffer");
     unsigned char out[1024];
-    int n = gen(1000000001u, "sh372e084875362ee5krlquy_0_Survival_1", "10005", "0123456789abcdef", out, sizeof out);
+    int n = gen(1000000001u, "bgtest0000000000example_0_Survival_1", "10005", "0123456789abcdef", out, sizeof out);
     if (n <= 0) {
         fprintf(stderr, "dlopen_check: GMESDK_GenAuthBuffer returned %d\n", n);
         return 1;
     }
-    printf("token\tdlopen\t1000000001\t10005\tsh372e084875362ee5krlquy_0_Survival_1\t-\t-\t%.*s\t"
+    printf("token\tdlopen\t1000000001\t10005\tbgtest0000000000example_0_Survival_1\t-\t-\t%.*s\t"
            "2=19790,3=10000,4=24000,5=1\n",
            n, (const char*)out);
     return 0;

@@ -11,6 +11,9 @@ export type VoiceRelayStatus = {
   port: number;
   maxRange: number;
   fingerprint: string;
+  // The Director container is up (false while the battlegroup is stopped).
+  directorRunning: boolean;
+  // A Director restart would apply a pending change, or load the signed-token library.
   restartNeeded: boolean;
   // The running Director loads the signed-token library; without it the relay refuses its tokens.
   signedTokens: boolean;

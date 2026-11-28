@@ -57,11 +57,11 @@ int main(void) {
     const char* conf = "/tmp/gen-vectors-token.conf";
 
     unsetenv("VOICE_TOKEN_TTL_HOURS");
-    emit("no-conf", 1000000001u, "10005", "sh372e084875362ee5krlquy_0_Survival_1", "-");
+    emit("no-conf", 1000000001u, "10005", "bgtest0000000000example_0_Survival_1", "-");
 
     g_conf_path = conf;
     write_conf(conf, "port=19790\nmax_range=10000\nbitrate=24000\nenabled=1\n");
-    emit("default-hints", 1000000001u, "10005", "sh372e084875362ee5krlquy_0_Survival_1",
+    emit("default-hints", 1000000001u, "10005", "bgtest0000000000example_0_Survival_1",
          "2=19790,3=10000,4=24000,5=1");
 
     write_conf(conf, "# comment\nhost=voice.example.net\nport=20000\nmax_range=50000\nbitrate=64000\n"
@@ -91,6 +91,11 @@ int main(void) {
     check(GMESDK_GenAuthBuffer(7u, "r", id128, kKey, out, sizeof out) == 0, "128-byte openId refused");
     check(GMESDK_GenAuthBuffer(7u, id128, "1", kKey, out, sizeof out) == 0, "128-byte room refused");
     check(GMESDK_GenAuthBuffer(7u, "r", "1", kKey, out, 20) == 0, "small outLen refused");
+    /* The hex must leave room for a NUL terminator: an exact fit is refused, one byte more works. */
+    int full = GMESDK_GenAuthBuffer(7u, "r", "1", kKey, out, sizeof out);
+    check(full > 0 && GMESDK_GenAuthBuffer(7u, "r", "1", kKey, out, (unsigned)full) == 0, "exact-fit outLen refused");
+    check(GMESDK_GenAuthBuffer(7u, "r", "1", kKey, out, (unsigned)full + 1) == full && out[full] == 0,
+          "outLen one past the hex is NUL-terminated");
     check(GMESDK_GenAuthBuffer(7u, NULL, "1", kKey, out, sizeof out) == 0, "NULL room refused");
 
     /* Str2Hex and TEA match the stock behaviour. */

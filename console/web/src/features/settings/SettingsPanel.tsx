@@ -396,7 +396,7 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
       </LayoutWidget>
       <LayoutWidget id="settings.voiceRelay" widgetTitle="Voice Relay">
         <div className={`playerAdmin_toggle settings-voice-relay-toggle ${voiceRelayOpen ? "open" : ""}`}>
-          <button className="playerAdmin_toggleHeader" aria-label={voiceRelayOpen ? "Collapse Voice Relay" : "Expand Voice Relay"} onClick={() => setVoiceRelayOpen(!voiceRelayOpen)}>{voiceRelayOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Voice Relay</span></button>
+          <button className="playerAdmin_toggleHeader" aria-expanded={voiceRelayOpen} aria-label={voiceRelayOpen ? "Collapse Voice Relay" : "Expand Voice Relay"} onClick={() => setVoiceRelayOpen(!voiceRelayOpen)}>{voiceRelayOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Voice Relay</span></button>
           {voiceRelayOpen && <div className="playerAdmin_toggleBody"><VoiceRelaySection confirmAction={confirmAction} restartGate={restartGate} /></div>}
         </div>
       </LayoutWidget>

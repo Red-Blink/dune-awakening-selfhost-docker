@@ -35,6 +35,8 @@ function statusLabel(status: VoiceRelayStatus) {
 function tokensLabel(status: VoiceRelayStatus) {
   if (!status.enabled) return "Off";
   if (status.paused) return "Paused";
+  // Stopped with the battlegroup: nothing to restart yet; it issues tokens when it starts.
+  if (!status.directorRunning) return "Director Stopped";
   if (status.restartNeeded || !status.signedTokens) return "Restart Needed";
   return "Signed";
 }
@@ -133,7 +135,8 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
     try {
       const next = await call();
       if (!mounted.current) return;
-      edited.current = false;
+      // Toggle and Save send the fields; Rotate Key doesn't, so unsaved edits stay.
+      if (kind !== "rotate") edited.current = false;
       applyStatus(next);
       if (done) setResult({ key, tone: "success", text: done });
     } catch (error) {

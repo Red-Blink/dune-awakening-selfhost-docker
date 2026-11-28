@@ -94,8 +94,8 @@ comparing the Director's start time with `runtime/generated/voice-relay.director
 touches that file only when something the Director loads at start changes: on/off, the AppID, the key, the token
 lifetime, or the token library itself. A port or range change applies without restarting the Director.
 
-The Voice Tokens tile reads Signed, Paused, Off, or Restart Needed (also shown when the running Director doesn't
-load the signed-token library yet).
+The Voice Tokens tile reads Signed, Paused, Off, Director Stopped (while the battlegroup is stopped), or Restart
+Needed (also when the running Director doesn't load the signed-token library yet, which shows the restart notice too).
 
 | Route | Action |
 |---|---|
@@ -232,7 +232,12 @@ pin. To remove everything, disable it, restart the Director, then delete
 - Clients only receive audio from players in the same room (map instance) within range. The
   range a client asks for is capped at `--max-range` (default 10000 cm, 100 m, the game's own).
 - The container runs as the host user with a read-only filesystem, no capabilities, and CPU,
-  memory and process limits (`docker-compose.voice-relay.yml`).
+  memory and process limits (`docker-compose.voice-relay.yml`). The image defaults to UID 1000;
+  run `dune voice-relay` as the install's user (as `install.sh` sets up) rather than with plain
+  `sudo`, or the relay runs as root (still without capabilities).
+- Pending handshakes are limited per address, per IPv6 /48, and in total, and the per-address
+  rate-limit tables have a fixed size, so forged source addresses can't exhaust memory or every
+  pending slot.
 
 ### Known limits
 
@@ -241,6 +246,9 @@ pin. To remove everything, disable it, restart the Director, then delete
 - **A leaked token works until it expires** (up to `--token-ttl` hours), though only from the
   owner's IP while the owner is connected. `rotate-key` plus a Director restart ends every token
   at once.
+- **Players behind one address share its limits.** Five failed logins block new handshakes from
+  that IPv4 address or IPv6 /64 for a minute, so one misbehaving client behind a shared address
+  (a household, carrier-grade NAT) can hold up the others' joins for that minute.
 
 ## The client file
 

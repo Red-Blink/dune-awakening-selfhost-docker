@@ -34,6 +34,9 @@ const (
 	// New handshakes (each costs three X25519 operations), per address key and in total.
 	handshakeRate, handshakeBurst   = 2.0, 5.0
 	handshakeTotal, handshakeTotalB = 500.0, 1000.0
+	// Per-address buckets kept at most (each map). Spoofed sources can't grow memory past this;
+	// addresses seen while it is full share only the total budget until entries age out.
+	maxBuckets = 16384
 )
 
 // addrKey groups addresses for the per-address limits: one IPv4 address, or one IPv6 /64 (a
@@ -43,6 +46,15 @@ func addrKey(ip net.IP) string {
 		return v4.String()
 	}
 	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+}
+
+// ipv6Net48 is the /48 an IPv6 address is in ("" for IPv4). A site is usually given a /48, so
+// one attacker can hold many /64s but few /48s; pending handshakes are also limited per /48.
+func ipv6Net48(ip net.IP) string {
+	if ip.To4() != nil {
+		return ""
+	}
+	return ip.Mask(net.CIDRMask(48, 128)).String()
 }
 
 // bucket is a token bucket: rate tokens per second, up to burst.
@@ -113,6 +125,7 @@ type server struct {
 	maxSessions    int
 	maxPending     int
 	maxPendingIP   int
+	maxPendingNet  int // per IPv6 /48
 	idleTimeout    time.Duration
 	pendingTimeout time.Duration
 	peersEvery     time.Duration
@@ -177,6 +190,9 @@ func (s *server) allow(m map[string]*bucket, all *bucket, key string, rate, burs
 	now := s.now()
 	b := m[key]
 	if b == nil {
+		if len(m) >= maxBuckets {
+			return all.take(now, totalRate, totalBurst)
+		}
 		b = &bucket{}
 		m[key] = b
 	}
@@ -207,6 +223,7 @@ func newServer(conn packetConn, appKey []byte, appID uint32, identity *ecdh.Priv
 		maxSessions:    512,
 		maxPending:     128,
 		maxPendingIP:   4,
+		maxPendingNet:  16,
 		idleTimeout:    10 * time.Second,
 		pendingTimeout: 5 * time.Second,
 		peersEvery:     3 * time.Second,
@@ -283,7 +300,8 @@ func (s *server) handleHello(p []byte, addr *net.UDPAddr) {
 		_ = s.write(out, addr)
 		return
 	}
-	pending, pendingKey := 0, 0
+	pending, pendingKey, pendingNet := 0, 0, 0
+	net48 := ipv6Net48(addr.IP)
 	for _, x := range s.sessions {
 		if x.authed {
 			continue
@@ -304,8 +322,11 @@ func (s *server) handleHello(p []byte, addr *net.UDPAddr) {
 		if x.key == key {
 			pendingKey++
 		}
+		if net48 != "" && ipv6Net48(x.addr.IP) == net48 {
+			pendingNet++
+		}
 	}
-	if pending >= s.maxPending || pendingKey >= s.maxPendingIP {
+	if pending >= s.maxPending || pendingKey >= s.maxPendingIP || pendingNet >= s.maxPendingNet {
 		return
 	}
 	if !s.allow(s.handshakes, &s.handshakesAll, key, handshakeRate, handshakeBurst, handshakeTotal, handshakeTotalB) {
