@@ -344,6 +344,22 @@ GmeAppKey=$GME_APPKEY
 EOF
   unset GME_APPKEY
 fi
+# Signed voice tokens: the Director loads our libAuthbuffer.so instead of its own, and reads
+# per-token hints from conf/token.conf (a directory mount, so later rewrites reach it).
+voice_auth_args=()
+if [ "$voice_relay_enabled" = "true" ]; then
+  voice_relay_ttl="$(sed -n 's/^VOICE_TOKEN_TTL_HOURS=\([0-9]\{1,3\}\)$/\1/p' runtime/generated/voice-relay.env | head -n 1)"
+  if [ -s runtime/generated/voice-auth/libAuthbuffer.so ] && [ ! -L runtime/generated/voice-auth/libAuthbuffer.so ] &&
+     runtime/scripts/voice-relay.sh token-conf; then
+    voice_auth_args=(
+      -v "$(host_path "$PWD/runtime/generated/voice-auth/libAuthbuffer.so"):/Tools/Battlegroups/Director/BattlegroupDirector/libAuthbuffer.so:ro"
+      -v "$(host_path "$PWD/runtime/generated/voice-auth/conf"):/run/dune-voice:ro"
+      -e "VOICE_TOKEN_TTL_HOURS=${voice_relay_ttl:-24}"
+    )
+  else
+    echo "Warning: the voice token library is missing (run: dune voice-relay reconcile). The Director will issue stock voice tokens, which the voice relay refuses." >&2
+  fi
+fi
 
 prepare_fake_k8s_serviceaccount "$FAKE_K8S_SERVICEACCOUNT_DIR" funcom-seabass-dune-docker
 chmod 755 runtime/director/config
@@ -423,6 +439,7 @@ docker run -d \
   -e "Database_name=dune" \
   -e "Database_user=dune" \
   -e "Database_password=$DUNE_DB_PASSWORD" \
+  ${voice_auth_args[@]+"${voice_auth_args[@]}"} \
   "$IMAGE" \
   --RMQGameHostname=dune-rmq-game \
   --RMQGamePort=5672 \

@@ -176,8 +176,9 @@ func parseAuthPlain(p []byte) (authBuffer, error) {
 	return a, nil
 }
 
-// decodeToken turns a Director token (hex) into its fields.
-func decodeToken(tokenHex string, appKey []byte) (authBuffer, error) {
+// decodeStockToken turns a stock Director token (hex) into its fields. The relay no longer
+// accepts these (token.go); it stays for the tests that document the stock format.
+func decodeStockToken(tokenHex string, appKey []byte) (authBuffer, error) {
 	raw, err := hex.DecodeString(tokenHex)
 	if err != nil {
 		return authBuffer{}, errors.New("token is not hex")

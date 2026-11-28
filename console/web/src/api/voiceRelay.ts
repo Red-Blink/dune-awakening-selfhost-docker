@@ -12,6 +12,11 @@ export type VoiceRelayStatus = {
   maxRange: number;
   fingerprint: string;
   restartNeeded: boolean;
+  // The running Director loads the signed-token library; without it the relay refuses its tokens.
+  signedTokens: boolean;
+  // Paused with `dune voice-relay pause`: voice is off for players, no Director restart needed.
+  paused: boolean;
+  tokenTtlHours: number;
   // The server's BattlEye setting is on (globally or for a map/partition): the relay can't run.
   battleye: boolean;
   // "battleye" when the relay was stopped because BattlEye was turned on.

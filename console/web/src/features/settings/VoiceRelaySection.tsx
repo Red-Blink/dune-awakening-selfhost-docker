@@ -24,6 +24,7 @@ const RANGE_LIMITS = [1000, 50000] as const;
 function statusLabel(status: VoiceRelayStatus) {
   if (!status.available) return "Not Available";
   if (!status.enabled) return "Disabled";
+  if (status.paused) return "Paused";
   if (!status.running) return "Stopped";
   if (status.health === "starting") return "Starting";
   if (status.health === "unhealthy") return "Unhealthy";
@@ -31,8 +32,10 @@ function statusLabel(status: VoiceRelayStatus) {
 }
 
 function tokensLabel(status: VoiceRelayStatus) {
-  if (status.restartNeeded) return "Restart Needed";
-  return status.enabled ? "Issued" : "Off";
+  if (!status.enabled) return "Off";
+  if (status.paused) return "Paused";
+  if (status.restartNeeded || !status.signedTokens) return "Restart Needed";
+  return "Signed";
 }
 
 function portForwardNote(port: number) {
@@ -281,7 +284,7 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
         <div><dt>Status</dt><dd>{label}</dd></div>
         <div><dt>UDP Port</dt><dd>{status.port}</dd></div>
         <div><dt>Voice Range</dt><dd>{Math.round(status.maxRange / 100)} m</dd></div>
-        <div><dt>Voice Tokens</dt><dd className={status.restartNeeded ? "voice-relay-warn" : undefined}>{tokensLabel(status)}</dd></div>
+        <div><dt>Voice Tokens</dt><dd className={tokensLabel(status) === "Restart Needed" ? "voice-relay-warn" : undefined}>{tokensLabel(status)}</dd></div>
       </dl>
 
       <div className="voice-relay-fields">

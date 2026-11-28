@@ -23,7 +23,7 @@ var directorVectors = []struct {
 
 func TestDecodeDirectorTokens(t *testing.T) {
 	for _, v := range directorVectors {
-		a, err := decodeToken(v.token, []byte(testAppKey))
+		a, err := decodeStockToken(v.token, []byte(testAppKey))
 		if err != nil {
 			t.Fatalf("%s: %v", v.openID, err)
 		}
@@ -37,16 +37,16 @@ func TestDecodeDirectorTokens(t *testing.T) {
 }
 
 func TestDecodeRejectsWrongKey(t *testing.T) {
-	if _, err := decodeToken(directorVectors[0].token, []byte("fedcba9876543210")); err == nil {
+	if _, err := decodeStockToken(directorVectors[0].token, []byte("fedcba9876543210")); err == nil {
 		t.Fatal("decoded with the wrong key")
 	}
-	if _, err := decodeToken(directorVectors[0].token, []byte("short")); err == nil {
+	if _, err := decodeStockToken(directorVectors[0].token, []byte("short")); err == nil {
 		t.Fatal("accepted a key that isn't 16 characters")
 	}
-	if _, err := decodeToken("not-hex", []byte(testAppKey)); err == nil {
+	if _, err := decodeStockToken("not-hex", []byte(testAppKey)); err == nil {
 		t.Fatal("accepted non-hex")
 	}
-	if _, err := decodeToken(directorVectors[0].token[:16], []byte(testAppKey)); err == nil {
+	if _, err := decodeStockToken(directorVectors[0].token[:16], []byte(testAppKey)); err == nil {
 		t.Fatal("accepted a truncated token")
 	}
 }
@@ -63,7 +63,7 @@ func TestStrictTokenFields(t *testing.T) {
 		}
 		return hex.EncodeToString(b)
 	}
-	if _, err := decodeToken(enc(encodeAuthPlain(good)), []byte(testAppKey)); err != nil {
+	if _, err := decodeStockToken(enc(encodeAuthPlain(good)), []byte(testAppKey)); err != nil {
 		t.Fatalf("good token: %v", err)
 	}
 	for name, edit := range map[string]func(*authBuffer){
@@ -73,26 +73,26 @@ func TestStrictTokenFields(t *testing.T) {
 	} {
 		a := good
 		edit(&a)
-		if _, err := decodeToken(enc(encodeAuthPlain(a)), []byte(testAppKey)); err == nil {
+		if _, err := decodeStockToken(enc(encodeAuthPlain(a)), []byte(testAppKey)); err == nil {
 			t.Fatalf("%s: accepted", name)
 		}
 	}
 	p := encodeAuthPlain(good)
 	p[3+len(good.OpenID)+4] = 1 // first zero word
-	if _, err := decodeToken(enc(p), []byte(testAppKey)); err == nil {
+	if _, err := decodeStockToken(enc(p), []byte(testAppKey)); err == nil {
 		t.Fatal("non-zero reserved word accepted")
 	}
-	if _, err := decodeToken(enc(append(encodeAuthPlain(good), 'x')), []byte(testAppKey)); err == nil {
+	if _, err := decodeStockToken(enc(append(encodeAuthPlain(good), 'x')), []byte(testAppKey)); err == nil {
 		t.Fatal("trailing byte accepted")
 	}
 }
 
-func FuzzDecodeToken(f *testing.F) {
+func FuzzDecodeStockToken(f *testing.F) {
 	for _, v := range directorVectors {
 		f.Add(v.token)
 	}
 	f.Fuzz(func(t *testing.T, tok string) {
-		_, _ = decodeToken(tok, []byte(testAppKey))
+		_, _ = decodeStockToken(tok, []byte(testAppKey))
 	})
 }
 
@@ -104,7 +104,7 @@ func TestEncryptRoundTrip(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := decodeToken(hex.EncodeToString(enc), []byte(testAppKey))
+		got, err := decodeStockToken(hex.EncodeToString(enc), []byte(testAppKey))
 		if err != nil {
 			t.Fatal(err)
 		}

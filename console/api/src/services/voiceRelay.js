@@ -16,6 +16,7 @@ export const VOICE_RELAY_DEFAULT_RANGE = 10000;
 export const VOICE_RELAY_PORT_RANGE = [1024, 65535];
 export const VOICE_RELAY_RANGE_LIMITS = [1000, 50000];
 const DIRECTOR_CONTAINER = "dune-director";
+const DIRECTOR_AUTH_LIB = "/Tools/Battlegroups/Director/BattlegroupDirector/libAuthbuffer.so";
 const ENV_PATH = ["runtime", "generated", "voice-relay.env"];
 const STAMP_PATH = ["runtime", "generated", "voice-relay.director-stamp"];
 const SCRIPT_PATH = ["runtime", "scripts", "voice-relay.sh"];
@@ -41,7 +42,7 @@ function intInRange(value, [lo, hi], fallback) {
 export function parseVoiceRelayEnv(text) {
   const out = {};
   for (const line of String(text || "").split(/\r?\n/)) {
-    const match = /^(DUNE_VOICE_RELAY_[A-Z_]+|VOICE_RELAY_[A-Z_]+)=(.*)$/.exec(line.trim());
+    const match = /^(DUNE_VOICE_RELAY_[A-Z_]+|VOICE_RELAY_[A-Z_]+|VOICE_TOKEN_[A-Z_]+)=(.*)$/.exec(line.trim());
     if (match) out[match[1]] = match[2].trim();
   }
   return {
@@ -49,7 +50,9 @@ export function parseVoiceRelayEnv(text) {
     enabled: out.DUNE_VOICE_RELAY_ENABLED === "true",
     port: intInRange(out.VOICE_RELAY_PORT, VOICE_RELAY_PORT_RANGE, VOICE_RELAY_DEFAULT_PORT),
     maxRange: intInRange(out.VOICE_RELAY_MAX_RANGE, VOICE_RELAY_RANGE_LIMITS, VOICE_RELAY_DEFAULT_RANGE),
-    stoppedReason: out.VOICE_RELAY_STOPPED_REASON === "battleye" ? "battleye" : ""
+    stoppedReason: out.VOICE_RELAY_STOPPED_REASON === "battleye" ? "battleye" : "",
+    paused: out.VOICE_RELAY_PAUSED === "true",
+    tokenTtlHours: intInRange(out.VOICE_TOKEN_TTL_HOURS, [1, 168], 24)
   };
 }
 
@@ -105,19 +108,22 @@ export function createVoiceRelay({ repoRoot, run = execFileOutput, exists = exis
     }
   }
 
-  // True when the Director started before the last change it has to pick up (see STAMP_PATH).
-  async function restartNeeded() {
+  // restartNeeded: the Director started before the last change it has to pick up (see
+  // STAMP_PATH). signedTokens: it runs with the signed-token library mounted.
+  async function director() {
+    const out = await inspect(DIRECTOR_CONTAINER,
+      "{{.State.Running}}\t{{.State.StartedAt}}\t{{range .Mounts}}{{.Destination}} {{end}}");
+    if (out === null) return { restartNeeded: false, signedTokens: false };
+    const [running, startedAt, mounts = ""] = out.split("\t");
+    const signedTokens = running === "true" && mounts.split(" ").includes(DIRECTOR_AUTH_LIB);
     let changed;
     try {
       changed = stat(resolve(repoRoot, ...STAMP_PATH)).mtimeMs;
     } catch {
-      return false;
+      return { restartNeeded: false, signedTokens };
     }
-    const out = await inspect(DIRECTOR_CONTAINER, "{{.State.Running}}\t{{.State.StartedAt}}");
-    if (out === null) return false;
-    const [running, startedAt] = out.split("\t");
     const started = Date.parse(startedAt || "");
-    return running === "true" && Number.isFinite(started) && started < changed;
+    return { restartNeeded: running === "true" && Number.isFinite(started) && started < changed, signedTokens };
   }
 
   // The server's BattlEye setting, as the script reads it (the Console never opens the
@@ -169,8 +175,9 @@ export function createVoiceRelay({ repoRoot, run = execFileOutput, exists = exis
     async status() {
       const s = settings();
       const base = { available: false, enabled: s.enabled, running: false, state: "", health: "", port: s.port,
-        maxRange: s.maxRange, fingerprint: "", restartNeeded: false, battleye: false, stoppedReason: s.stoppedReason, busy };
-      if (!available()) return { ...base, enabled: false, stoppedReason: "" };
+        maxRange: s.maxRange, fingerprint: "", restartNeeded: false, signedTokens: false, paused: s.paused,
+        tokenTtlHours: s.tokenTtlHours, battleye: false, stoppedReason: s.stoppedReason, busy };
+      if (!available()) return { ...base, enabled: false, paused: false, stoppedReason: "" };
       const c = await relayContainer();
       return {
         ...base,
@@ -179,7 +186,7 @@ export function createVoiceRelay({ repoRoot, run = execFileOutput, exists = exis
         state: c.state,
         health: c.health,
         fingerprint: await fingerprint(c),
-        restartNeeded: await restartNeeded(),
+        ...(await director()),
         battleye: await battleye()
       };
     },

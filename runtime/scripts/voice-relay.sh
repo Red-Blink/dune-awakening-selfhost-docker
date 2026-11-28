@@ -16,6 +16,14 @@ IMAGE="dune-voice-relay:dev"
 DEFAULT_PORT=19790
 DEFAULT_APPID=1000000001
 DEFAULT_RANGE=10000
+DEFAULT_BITRATE=24000
+DEFAULT_TTL=24
+# The signed voice-token library the Director loads instead of its own libAuthbuffer.so
+# (runtime/voice-relay/authbuffer), and the hints it puts in each token (conf/token.conf, a
+# directory mount so an atomic replace reaches the running Director).
+AUTH_DIR="runtime/generated/voice-auth"
+AUTH_LIB="$AUTH_DIR/libAuthbuffer.so"
+AUTH_CONF_DIR="$AUTH_DIR/conf"
 PROFILE_FILE="${DUNE_GAMEPLAY_PROFILE:-runtime/generated/gameplay-profile.ini}"
 BATTLEYE_MESSAGE="BattlEye is not compatible with the Voice Relay: the voice client file can't load while BattlEye is on. Disable BattlEye (User Settings > Server Security, then restart the battlegroup) to use the Voice Relay."
 EXIT_BATTLEYE=3
@@ -23,9 +31,12 @@ EXIT_BATTLEYE=3
 usage() {
   cat <<'EOF2'
 Usage:
-  voice-relay.sh enable [--port N] [--app-id N] [--max-range CM]
+  voice-relay.sh enable [--port N] [--app-id N] [--max-range CM] [--bitrate BPS]
+                        [--public-host HOST|auto] [--min-shim N|none] [--token-ttl HOURS]
                                     build the voice relay and start it (UDP, default 19790)
   voice-relay.sh disable            stop it and remove the container and image
+  voice-relay.sh pause              turn voice off for players without a Director restart
+  voice-relay.sh resume             turn it back on
   voice-relay.sh rotate-key         replace the GME AppKey (every issued voice token stops working)
   voice-relay.sh reconcile          start or stop it according to runtime/generated/voice-relay.env
                                     (run by start-all.sh: it starts with the battlegroup)
@@ -33,15 +44,19 @@ Usage:
   voice-relay.sh guard              stop it if BattlEye is on (run at every Director start)
   voice-relay.sh battleye           print "on" or "off": the server's BattlEye setting
   voice-relay.sh status             state, health and the relay's identity fingerprint
+  voice-relay.sh token-conf         rewrite the token hints file (run at every Director start)
 
 The relay can't run while BattlEye is on (globally, or for any map or partition): players
 would need BattlEye, and BattlEye blocks the voice client file. "enable" refuses (exit 3),
 and "guard"/"reconcile" stop a running relay with a warning.
 
 The relay forwards proximity voice between players who run the gme-voice-shim client
-file. Enabling it also turns on GME voice tokens in the Director ([GmeSettings]); restart
-the Director afterwards ("dune restart director", which restarts Survival_1) so it starts
-issuing them, and forward the UDP port to this host. See docs/runtime/VOICE-RELAY.md.
+file. Enabling it also turns on signed GME voice tokens in the Director ([GmeSettings] and a
+replacement libAuthbuffer.so); restart the Director afterwards ("dune restart director",
+which restarts Survival_1) so it starts issuing them, and forward the UDP port to this host.
+Port, range, bitrate, public host, minimum shim version and pause/resume reach players in
+their next token without a Director restart; the token lifetime and AppID need one.
+See docs/runtime/VOICE-RELAY.md.
 EOF2
 }
 
@@ -52,18 +67,30 @@ load_env() {
   VOICE_RELAY_MAX_RANGE="$DEFAULT_RANGE"
   VOICE_RELAY_LOG_PINGS=0
   VOICE_RELAY_STOPPED_REASON=""
+  VOICE_RELAY_BITRATE="$DEFAULT_BITRATE"
+  VOICE_RELAY_PUBLIC_HOST=""
+  VOICE_MIN_SHIM_VERSION=""
+  VOICE_TOKEN_TTL_HOURS="$DEFAULT_TTL"
+  VOICE_RELAY_PAUSED=false
   [ -r "$ENV_FILE" ] || return 0
   # Read as data, not sourced: only known keys, and only values of the expected shape.
   local key value
   while IFS='=' read -r key value || [ -n "$key" ]; do
     case "$key" in
       DUNE_VOICE_RELAY_ENABLED) [ "$value" = "true" ] && DUNE_VOICE_RELAY_ENABLED=true ;;
-      VOICE_RELAY_PORT|VOICE_RELAY_APPID|VOICE_RELAY_MAX_RANGE|VOICE_RELAY_LOG_PINGS)
+      VOICE_RELAY_PAUSED) [ "$value" = "true" ] && VOICE_RELAY_PAUSED=true ;;
+      VOICE_RELAY_PORT|VOICE_RELAY_APPID|VOICE_RELAY_MAX_RANGE|VOICE_RELAY_LOG_PINGS|VOICE_RELAY_BITRATE|VOICE_MIN_SHIM_VERSION|VOICE_TOKEN_TTL_HOURS)
         case "$value" in ''|*[!0-9]*) ;; *) [ "${#value}" -le 10 ] && printf -v "$key" '%s' "$value" ;; esac ;;
+      VOICE_RELAY_PUBLIC_HOST) valid_host "$value" && VOICE_RELAY_PUBLIC_HOST="$value" ;;
       VOICE_RELAY_STOPPED_REASON) [ "$value" = "battleye" ] && VOICE_RELAY_STOPPED_REASON=battleye ;;
     esac
   done <"$ENV_FILE"
   return 0
+}
+
+# A hostname or IPv4 address for the token's relay-host hint (authbuffer.c accepts the same).
+valid_host() {
+  [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$ ]]
 }
 
 # Serialises changes between the CLI, the Console, install.sh and the Director start, so two of
@@ -106,16 +133,81 @@ write_env() {
   local enabled="$1" tmp old=""
   mkdir -p runtime/generated
   if [ -r "$ENV_FILE" ]; then
-    old="$(sed -n 's/^DUNE_VOICE_RELAY_ENABLED=//p;s/^VOICE_RELAY_APPID=//p' "$ENV_FILE" | tr '\n' ' ')"
+    old="$(sed -n 's/^DUNE_VOICE_RELAY_ENABLED=//p;s/^VOICE_RELAY_APPID=//p;s/^VOICE_TOKEN_TTL_HOURS=//p' "$ENV_FILE" | tr '\n' ' ')"
   fi
   # mktemp: a new 0600 file with an unpredictable name, never a planted link.
   tmp="$(mktemp "${ENV_FILE}.XXXXXX")"
-  printf 'DUNE_VOICE_RELAY_ENABLED=%s\nVOICE_RELAY_PORT=%s\nVOICE_RELAY_APPID=%s\nVOICE_RELAY_MAX_RANGE=%s\nVOICE_RELAY_LOG_PINGS=%s\nVOICE_RELAY_STOPPED_REASON=%s\n' \
-    "$enabled" "$VOICE_RELAY_PORT" "$VOICE_RELAY_APPID" "$VOICE_RELAY_MAX_RANGE" "$VOICE_RELAY_LOG_PINGS" "$VOICE_RELAY_STOPPED_REASON" >"$tmp"
+  {
+    printf 'DUNE_VOICE_RELAY_ENABLED=%s\nVOICE_RELAY_PORT=%s\nVOICE_RELAY_APPID=%s\n' \
+      "$enabled" "$VOICE_RELAY_PORT" "$VOICE_RELAY_APPID"
+    printf 'VOICE_TOKEN_TTL_HOURS=%s\nVOICE_RELAY_MAX_RANGE=%s\nVOICE_RELAY_LOG_PINGS=%s\n' \
+      "$VOICE_TOKEN_TTL_HOURS" "$VOICE_RELAY_MAX_RANGE" "$VOICE_RELAY_LOG_PINGS"
+    printf 'VOICE_RELAY_STOPPED_REASON=%s\nVOICE_RELAY_BITRATE=%s\nVOICE_RELAY_PUBLIC_HOST=%s\n' \
+      "$VOICE_RELAY_STOPPED_REASON" "$VOICE_RELAY_BITRATE" "$VOICE_RELAY_PUBLIC_HOST"
+    printf 'VOICE_MIN_SHIM_VERSION=%s\nVOICE_RELAY_PAUSED=%s\n' "$VOICE_MIN_SHIM_VERSION" "$VOICE_RELAY_PAUSED"
+  } >"$tmp"
   chmod 600 "$tmp" 2>/dev/null || true
   mv -f "$tmp" "$ENV_FILE"
   preserve_host_owner "$ENV_FILE"
-  if [ "$old" != "$enabled $VOICE_RELAY_APPID " ]; then touch_director_stamp; fi
+  # The Director reads the AppID and token lifetime at start; the rest reaches it through token.conf.
+  if [ "$old" != "$enabled $VOICE_RELAY_APPID $VOICE_TOKEN_TTL_HOURS " ]; then touch_director_stamp; fi
+  write_token_conf "$enabled"
+}
+
+# The per-token hints authbuffer.c reads on every token it issues: no secret, so 0644.
+write_token_conf() {
+  local enabled="${1:-$DUNE_VOICE_RELAY_ENABLED}" on=1 tmp
+  if [ "$enabled" != "true" ] || [ "$VOICE_RELAY_PAUSED" = "true" ]; then on=0; fi
+  refuse_symlink "$AUTH_DIR"
+  refuse_symlink "$AUTH_CONF_DIR"
+  mkdir -p "$AUTH_CONF_DIR"
+  refuse_symlink "$AUTH_CONF_DIR/token.conf"
+  tmp="$(mktemp "$AUTH_CONF_DIR/token.conf.XXXXXX")"
+  {
+    printf 'port=%s\nmax_range=%s\nbitrate=%s\nenabled=%s\n' \
+      "$VOICE_RELAY_PORT" "$VOICE_RELAY_MAX_RANGE" "$VOICE_RELAY_BITRATE" "$on"
+    if [ -n "$VOICE_RELAY_PUBLIC_HOST" ]; then printf 'host=%s\n' "$VOICE_RELAY_PUBLIC_HOST"; fi
+    if [ -n "$VOICE_MIN_SHIM_VERSION" ]; then printf 'min_shim=%s\n' "$VOICE_MIN_SHIM_VERSION"; fi
+  } >"$tmp"
+  chmod 644 "$tmp"
+  mv -f "$tmp" "$AUTH_CONF_DIR/token.conf"
+  chmod 755 "$AUTH_DIR" "$AUTH_CONF_DIR"
+  preserve_host_owner "$AUTH_DIR"
+  preserve_host_owner "$AUTH_CONF_DIR"
+  preserve_host_owner "$AUTH_CONF_DIR/token.conf"
+}
+
+# Copies the library out of the freshly built relay image (no buildx needed). A changed
+# library only reaches the Director when it restarts, so the stamp asks for one.
+install_authbuffer() {
+  local cid tmp
+  refuse_symlink "$AUTH_DIR"
+  refuse_symlink "$AUTH_LIB"
+  mkdir -p "$AUTH_DIR"
+  tmp="$(mktemp "$AUTH_LIB.XXXXXX")"
+  cid="$(docker create "$IMAGE" -healthcheck)"
+  if ! docker cp "$cid:/usr/local/lib/dune-voice/libAuthbuffer.so" "$tmp" >/dev/null; then
+    docker rm "$cid" >/dev/null 2>&1 || true
+    rm -f "$tmp"
+    echo "Could not copy the voice token library out of $IMAGE." >&2
+    exit 1
+  fi
+  docker rm "$cid" >/dev/null 2>&1 || true
+  if [ ! -s "$tmp" ]; then
+    rm -f "$tmp"
+    echo "The voice token library in $IMAGE is empty." >&2
+    exit 1
+  fi
+  chmod 644 "$tmp"
+  if [ -f "$AUTH_LIB" ] && cmp -s "$tmp" "$AUTH_LIB"; then
+    rm -f "$tmp"
+  else
+    mv -f "$tmp" "$AUTH_LIB"
+    touch_director_stamp
+  fi
+  chmod 755 "$AUTH_DIR"
+  preserve_host_owner "$AUTH_DIR"
+  preserve_host_owner "$AUTH_LIB"
 }
 
 # BattlEye on anywhere (global, a map or a partition override) in the gameplay profile. The
@@ -238,6 +330,7 @@ start_relay() {
   ensure_appkey
   ensure_identity
   compose build dune-voice-relay
+  install_authbuffer
   compose up -d --force-recreate
 }
 
@@ -265,9 +358,16 @@ director_has_gme() {
   grep -q '^\[GmeSettings\]' runtime/director/config/director_config.ini 2>/dev/null
 }
 
+# The running Director loads the signed-token library (start-director.sh mounts it).
+director_signs_tokens() {
+  docker inspect dune-director --format '{{range .Mounts}}{{println .Destination}}{{end}}' 2>/dev/null |
+    grep -qx '/Tools/Battlegroups/Director/BattlegroupDirector/libAuthbuffer.so'
+}
+
 status_relay() {
   load_env
-  echo "Enabled: $DUNE_VOICE_RELAY_ENABLED (UDP $VOICE_RELAY_PORT, range $VOICE_RELAY_MAX_RANGE cm)"
+  echo "Enabled: $DUNE_VOICE_RELAY_ENABLED (UDP $VOICE_RELAY_PORT, range $VOICE_RELAY_MAX_RANGE cm, bitrate $VOICE_RELAY_BITRATE)"
+  if [ "$VOICE_RELAY_PAUSED" = "true" ]; then echo "Paused: yes (dune voice-relay resume)"; fi
   if docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER"; then
     docker inspect "$CONTAINER" --format 'Container: {{.State.Status}}{{if .State.Health}} ({{.State.Health.Status}}){{end}}'
     fp="$(docker exec "$CONTAINER" /usr/local/bin/dune-voice-relay -fingerprint 2>/dev/null || true)"
@@ -275,8 +375,10 @@ status_relay() {
   else
     echo "Container: not created"
   fi
-  if director_has_gme; then
-    echo "Director: issues voice tokens"
+  if director_has_gme && director_signs_tokens; then
+    echo "Director: issues signed voice tokens (valid ${VOICE_TOKEN_TTL_HOURS} h)"
+  elif director_has_gme; then
+    echo "Director: issues unsigned voice tokens, which the relay refuses (restart it: dune restart director)"
   else
     echo "Director: voice tokens off$([ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && echo " (restart it: dune restart director)")"
   fi
@@ -289,7 +391,7 @@ status_relay() {
 }
 
 case "${1:-status}" in
-  enable|disable|rotate-key|reconcile|stop|guard) take_lock ;;
+  enable|disable|pause|resume|rotate-key|reconcile|stop|guard|token-conf) take_lock ;;
 esac
 
 case "${1:-status}" in
@@ -305,6 +407,14 @@ case "${1:-status}" in
         --app-id=*) VOICE_RELAY_APPID="${1#--app-id=}"; shift ;;
         --max-range) VOICE_RELAY_MAX_RANGE="${2:-}"; shift 2 ;;
         --max-range=*) VOICE_RELAY_MAX_RANGE="${1#--max-range=}"; shift ;;
+        --bitrate) VOICE_RELAY_BITRATE="${2:-}"; shift 2 ;;
+        --bitrate=*) VOICE_RELAY_BITRATE="${1#--bitrate=}"; shift ;;
+        --public-host) public_host="${2:-}"; shift 2 ;;
+        --public-host=*) public_host="${1#--public-host=}"; shift ;;
+        --min-shim) min_shim="${2:-}"; shift 2 ;;
+        --min-shim=*) min_shim="${1#--min-shim=}"; shift ;;
+        --token-ttl) VOICE_TOKEN_TTL_HOURS="${2:-}"; shift 2 ;;
+        --token-ttl=*) VOICE_TOKEN_TTL_HOURS="${1#--token-ttl=}"; shift ;;
         *) usage >&2; exit 2 ;;
       esac
     done
@@ -315,8 +425,22 @@ case "${1:-status}" in
     check_port "$port"
     check_number "App ID" "$VOICE_RELAY_APPID" 1 4294967295
     check_number "Max range" "$VOICE_RELAY_MAX_RANGE" 1000 50000
+    check_number "Bitrate" "$VOICE_RELAY_BITRATE" 12000 64000
+    check_number "Token lifetime (hours)" "$VOICE_TOKEN_TTL_HOURS" 1 168
+    case "${public_host-unset}" in
+      unset) ;;
+      auto|'') VOICE_RELAY_PUBLIC_HOST="" ;;
+      *) valid_host "$public_host" || { echo "Public host must be a hostname or IPv4 address." >&2; exit 2; }
+         VOICE_RELAY_PUBLIC_HOST="$public_host" ;;
+    esac
+    case "${min_shim-unset}" in
+      unset) ;;
+      none|'') VOICE_MIN_SHIM_VERSION="" ;;
+      *) check_number "Minimum shim version" "$min_shim" 1 65535; VOICE_MIN_SHIM_VERSION="$min_shim" ;;
+    esac
     VOICE_RELAY_PORT="$port"
     VOICE_RELAY_STOPPED_REASON=""
+    VOICE_RELAY_PAUSED=false
     write_env true
     start_relay
     if ! wait_for_relay; then
@@ -325,14 +449,40 @@ case "${1:-status}" in
       exit 1
     fi
     status_relay
-    if ! director_has_gme; then
-      echo "Next: restart the Director so it issues voice tokens (dune restart director; restarts Survival_1)."
+    if ! director_has_gme || ! director_signs_tokens; then
+      echo "Next: restart the Director so it issues signed voice tokens (dune restart director; restarts Survival_1)."
     fi
     echo "Forward UDP $port to this host for players outside your network."
+    ;;
+  pause)
+    load_env
+    if [ "$DUNE_VOICE_RELAY_ENABLED" != "true" ]; then echo "The voice relay is not enabled." >&2; exit 1; fi
+    VOICE_RELAY_PAUSED=true
+    write_env true
+    stop_relay
+    echo "State: paused. New voice tokens tell players voice is off; no Director restart needed."
+    ;;
+  resume)
+    load_env
+    if [ "$DUNE_VOICE_RELAY_ENABLED" != "true" ]; then echo "The voice relay is not enabled." >&2; exit 1; fi
+    if battleye_on; then
+      echo "$BATTLEYE_MESSAGE" >&2
+      exit "$EXIT_BATTLEYE"
+    fi
+    VOICE_RELAY_PAUSED=false
+    write_env true
+    start_relay
+    wait_for_relay || { echo "The voice relay did not answer in time; see docker logs $CONTAINER" >&2; exit 1; }
+    echo "State: running. Players get voice again with their next token (map change or relog)."
+    ;;
+  token-conf)
+    load_env
+    write_token_conf
     ;;
   disable)
     load_env
     VOICE_RELAY_STOPPED_REASON=""
+    VOICE_RELAY_PAUSED=false
     write_env false
     stop_relay
     docker image rm "$IMAGE" >/dev/null 2>&1 || true
@@ -362,7 +512,11 @@ case "${1:-status}" in
     load_env
     if [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && battleye_on; then
       stop_for_battleye
+    elif [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && [ "$VOICE_RELAY_PAUSED" = "true" ]; then
+      write_token_conf
+      stop_relay
     elif [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ]; then
+      write_token_conf
       start_relay
     else
       stop_relay

@@ -7,6 +7,7 @@ package main
 import (
 	"crypto/ecdh"
 	"crypto/rand"
+	"encoding/binary"
 	"encoding/hex"
 	"errors"
 	"flag"
@@ -122,9 +123,78 @@ func healthcheck(listen string) int {
 	return 0
 }
 
+// parseHints reads "tag=value,..." (as gen_vectors.c prints them): 1 is a host, 2 and 6 are
+// u16, 3 and 4 u32, 5 a byte.
+func parseHints(s string) ([]tokenHint, error) {
+	var hs []tokenHint
+	if s == "" {
+		return nil, nil
+	}
+	for _, part := range strings.Split(s, ",") {
+		k, v, ok := strings.Cut(part, "=")
+		tag, err := strconv.Atoi(k)
+		if !ok || err != nil || tag < 1 || tag > 6 {
+			return nil, fmt.Errorf("bad hint %q", part)
+		}
+		if tag == hintHost {
+			hs = append(hs, tokenHint{byte(tag), []byte(v)})
+			continue
+		}
+		n, err := strconv.ParseUint(v, 10, 32)
+		if err != nil {
+			return nil, fmt.Errorf("bad hint %q", part)
+		}
+		switch tag {
+		case hintPort, hintMinShim:
+			hs = append(hs, tokenHint{byte(tag), binary.BigEndian.AppendUint16(nil, uint16(n))})
+		case hintRange, hintBitrate:
+			hs = append(hs, tokenHint{byte(tag), binary.BigEndian.AppendUint32(nil, uint32(n))})
+		case hintEnabled:
+			hs = append(hs, tokenHint{byte(tag), []byte{byte(n)}})
+		}
+	}
+	return hs, nil
+}
+
+// mintTokenCmd reads only the AppKey file and prints only the token. -expired makes one that
+// ran out an hour ago (for the shim's end-to-end test).
+func mintTokenCmd(cfg config, voice, room string, ttlHours int, hintSpec string, expired bool) int {
+	if voice == "" || room == "" || ttlHours < 1 || ttlHours > 168 {
+		fmt.Fprintln(os.Stderr, "-mint-token needs -voice, -room and -ttl 1-168")
+		return 2
+	}
+	hints, err := parseHints(hintSpec)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 2
+	}
+	key, err := readAppKey(cfg.appKeyFile)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "app key", cfg.appKeyFile+":", err)
+		return 1
+	}
+	issued := time.Now()
+	if expired {
+		issued = issued.Add(-time.Duration(ttlHours)*time.Hour - time.Hour)
+	}
+	tok, err := mintToken(key, cfg.appID, voice, room, issued, time.Duration(ttlHours)*time.Hour, hints)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	fmt.Println(strings.ToUpper(hex.EncodeToString(tok)))
+	return 0
+}
+
 func main() {
 	check := flag.Bool("healthcheck", false, "ping the local relay and exit 0 if it answers")
 	printFP := flag.Bool("fingerprint", false, "print the relay identity's fingerprint and exit")
+	mint := flag.Bool("mint-token", false, "print a signed voice token for -voice and -room (tests), then exit")
+	mintVoice := flag.String("voice", "", "with -mint-token: the voice ID")
+	mintRoom := flag.String("room", "", "with -mint-token: the room")
+	mintTTL := flag.Int("ttl", 24, "with -mint-token: hours the token is valid (1-168)")
+	mintHints := flag.String("hints", "", `with -mint-token: hints as "tag=value,...", e.g. "2=19790,5=0"`)
+	mintExpired := flag.Bool("expired", false, "with -mint-token: a token that has already expired")
 	flag.Parse()
 	cfg, err := loadConfig()
 	if err != nil {
@@ -132,6 +202,9 @@ func main() {
 	}
 	if *check {
 		os.Exit(healthcheck(cfg.listen))
+	}
+	if *mint {
+		os.Exit(mintTokenCmd(cfg, *mintVoice, *mintRoom, *mintTTL, *mintHints, *mintExpired))
 	}
 	identity, err := readIdentity(cfg.identityFile)
 	if err != nil {

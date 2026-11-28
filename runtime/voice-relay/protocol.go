@@ -28,12 +28,13 @@ package main
 //
 //	client -> relay
 //	  AUTH   0x30  u16 len|voiceId  u16 len|roomId  u16 len|token(hex)   first message; again on room change
+//	                 token: a signed v2 voice token (token.go), at most 852 hex digits
 //	  STATE  0x31  i32 x|i32 y|i32 z|i32 recvRange|i32 teamMode|i32 teamId   on change, and every 2 s
 //	  AUDIO  0x32  u32 frameSeq|u8 codec|payload                       one 20 ms frame
 //	  BYE    0x33
 //	relay -> client
 //	  WELCOME   0x50
-//	  REJECT    0x51  u8 reason
+//	  REJECT    0x51  u8 reason (7 = token expired: get a new one by changing map or relogging)
 //	  PEERS     0x52  u16 n, then n x (u8 len|voiceId)    the nearest in-range speakers (at most
 //	                                                       maxPeersBytes), on change and every 3 s
 //	  AUDIO_FWD 0x53  u8 len|voiceId|u32 frameSeq|u8 codec|payload
@@ -83,6 +84,7 @@ const (
 	rejectFull      = 4
 	rejectNotAuthed = 5
 	rejectBusy      = 6 // the voice ID is live from another address
+	rejectExpired   = 7 // the signed token is past its expiry
 )
 
 type sessionKeys struct {

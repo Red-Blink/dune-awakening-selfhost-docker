@@ -147,6 +147,24 @@ func (c *testClient) inbox() [][]byte {
 }
 
 func token(t *testing.T, openID, room string) string {
+	b, err := mintToken([]byte(testAppKey), 1000000001, openID, room, time.Unix(1_800_000_000, 0), 24*time.Hour, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+// expiredToken ran out one second before the test clock.
+func expiredToken(t *testing.T, openID, room string) string {
+	b, err := mintToken([]byte(testAppKey), 1000000001, openID, room, time.Unix(1_800_000_000-3600, 0), time.Hour, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return hex.EncodeToString(b)
+}
+
+// stockToken is a well-formed Director TEA token, which the relay no longer accepts.
+func stockToken(t *testing.T, openID, room string) string {
 	enc, err := symmetryEncrypt(encodeAuthPlain(authBuffer{Version: 1, OpenID: openID, AppID: 1000000001,
 		Expiry: directorExpiry, Privileges: directorPrivileges, RoomID: room}), []byte(testAppKey), func(n int) []byte {
 		b := make([]byte, n)
@@ -354,6 +372,8 @@ func TestAuthRejects(t *testing.T) {
 		{"other voice ID", "10005", "bg_0_Survival_1", token(t, "13628", "bg_0_Survival_1"), rejectMismatch},
 		{"other room", "10005", "bg_0_Survival_1", token(t, "10005", "bg_0_Overmap"), rejectMismatch},
 		{"garbage", "10005", "bg_0_Survival_1", "00112233445566778899aabbccddeeff", rejectBadToken},
+		{"stock TEA token", "10005", "bg_0_Survival_1", stockToken(t, "10005", "bg_0_Survival_1"), rejectBadToken},
+		{"expired", "10005", "bg_0_Survival_1", expiredToken(t, "10005", "bg_0_Survival_1"), rejectExpired},
 	}
 	for _, tc := range cases {
 		c := newClient(t, s, fc)

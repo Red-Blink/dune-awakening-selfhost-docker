@@ -400,7 +400,11 @@ func (s *server) handleAuth(x *session, r *reader) {
 		}
 		s.remove(x, "")
 	}
-	a, err := decodeToken(tok, s.appKey)
+	a, err := decodeToken(tok, s.appKey, s.now())
+	if err == errTokenExpired {
+		reject(rejectExpired, err.Error())
+		return
+	}
 	if err != nil {
 		reject(rejectBadToken, err.Error())
 		return

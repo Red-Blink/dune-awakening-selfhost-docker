@@ -35,7 +35,7 @@ function installation({ env = "", compose = true, script = true, stampAt = null 
 
 // A fake `run`: answers docker inspect/exec for the relay and the Director, records every call.
 function fakeRun({ relay = "running", health = "healthy", started = "2026-11-28T01:00:00Z", director = "2026-11-28T02:00:00Z",
-  fingerprint = FP, scriptFails = false, battleye = "off", enableExit = 0 } = {}) {
+  fingerprint = FP, scriptFails = false, battleye = "off", enableExit = 0, signed = true } = {}) {
   const calls = [];
   const run = async (file, args, options) => {
     calls.push({ file, args, cwd: options?.cwd });
@@ -45,7 +45,8 @@ function fakeRun({ relay = "running", health = "healthy", started = "2026-11-28T
     }
     if (file === "docker" && args[0] === "inspect" && args.at(-1) === "dune-director") {
       if (!director) throw new Error("No such container");
-      return `true\t${director}\n`;
+      const lib = signed ? "/Tools/Battlegroups/Director/BattlegroupDirector/libAuthbuffer.so " : "";
+      return `true\t${director}\t/opt/dune-director-bundle ${lib}\n`;
     }
     if (file === "docker" && args[0] === "exec") return `${fingerprint}\n`;
     if (file.endsWith("voice-relay.sh")) {
@@ -62,11 +63,11 @@ function fakeRun({ relay = "running", health = "healthy", started = "2026-11-28T
 const ENV_ON = "DUNE_VOICE_RELAY_ENABLED=true\nVOICE_RELAY_PORT=19790\nVOICE_RELAY_APPID=1000000001\nVOICE_RELAY_MAX_RANGE=15000\nVOICE_RELAY_LOG_PINGS=0\n";
 
 test("env parsing falls back to safe defaults", () => {
-  assert.deepEqual(parseVoiceRelayEnv(ENV_ON), { configured: true, enabled: true, port: 19790, maxRange: 15000, stoppedReason: "" });
+  assert.deepEqual(parseVoiceRelayEnv(ENV_ON), { configured: true, enabled: true, port: 19790, maxRange: 15000, stoppedReason: "", paused: false, tokenTtlHours: 24 });
   assert.deepEqual(parseVoiceRelayEnv("DUNE_VOICE_RELAY_ENABLED=yes\nVOICE_RELAY_PORT=80\nVOICE_RELAY_MAX_RANGE=999999\nVOICE_RELAY_STOPPED_REASON=weird\n"),
-    { configured: true, enabled: false, port: 19790, maxRange: 10000, stoppedReason: "" });
+    { configured: true, enabled: false, port: 19790, maxRange: 10000, stoppedReason: "", paused: false, tokenTtlHours: 24 });
   assert.deepEqual(parseVoiceRelayEnv("DUNE_VOICE_RELAY_ENABLED=false\nVOICE_RELAY_STOPPED_REASON=battleye\n").stoppedReason, "battleye");
-  assert.deepEqual(parseVoiceRelayEnv("garbage; rm -rf /\n"), { configured: false, enabled: false, port: 19790, maxRange: 10000, stoppedReason: "" });
+  assert.deepEqual(parseVoiceRelayEnv("garbage; rm -rf /\n"), { configured: false, enabled: false, port: 19790, maxRange: 10000, stoppedReason: "", paused: false, tokenTtlHours: 24 });
 });
 
 test("status shows state, settings and the fingerprint while running", async () => {
@@ -74,7 +75,8 @@ test("status shows state, settings and the fingerprint while running", async () 
   const { run } = fakeRun();
   const status = await createVoiceRelay({ repoRoot: root, run }).status();
   assert.deepEqual(status, { available: true, enabled: true, running: true, state: "running", health: "healthy", port: 19790,
-    maxRange: 15000, fingerprint: FP, restartNeeded: false, battleye: false, stoppedReason: "", busy: "" });
+    maxRange: 15000, fingerprint: FP, restartNeeded: false, signedTokens: true, paused: false, tokenTtlHours: 24,
+    battleye: false, stoppedReason: "", busy: "" });
 });
 
 test("BattlEye: status reports it, enabling is refused with a clear message, a BattlEye stop is reported", async () => {
@@ -123,6 +125,17 @@ test("restartNeeded: the Director started before the last change it must pick up
   assert.equal((await createVoiceRelay({ repoRoot: before, run: fakeRun({ director: null }).run }).status()).restartNeeded, false);
   const noStamp = installation({ env: ENV_ON });
   assert.equal((await createVoiceRelay({ repoRoot: noStamp, run: fakeRun().run }).status()).restartNeeded, false);
+});
+
+test("signedTokens and paused: the Director mount and the env file", async () => {
+  const root = installation({ env: ENV_ON + "VOICE_RELAY_PAUSED=true\nVOICE_TOKEN_TTL_HOURS=12\n" });
+  const signed = await createVoiceRelay({ repoRoot: root, run: fakeRun().run }).status();
+  assert.equal(signed.signedTokens, true);
+  assert.equal(signed.paused, true);
+  assert.equal(signed.tokenTtlHours, 12);
+  assert.equal((await createVoiceRelay({ repoRoot: root, run: fakeRun({ signed: false }).run }).status()).signedTokens, false);
+  assert.equal((await createVoiceRelay({ repoRoot: root, run: fakeRun({ director: null }).run }).status()).signedTokens, false);
+  assert.equal(parseVoiceRelayEnv("VOICE_TOKEN_TTL_HOURS=500\n").tokenTtlHours, 24);
 });
 
 test("nothing secret is ever read or returned", async () => {

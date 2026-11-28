@@ -16,7 +16,8 @@ const FP = "fbb29dc3035064821920a4f3fe0fe7a4";
 
 function status(over: Record<string, unknown> = {}) {
   return { available: true, enabled: true, running: true, state: "running", health: "healthy", port: 19790, maxRange: 10000,
-    fingerprint: FP, restartNeeded: false, battleye: false, stoppedReason: "", busy: "", ...over };
+    fingerprint: FP, restartNeeded: false, signedTokens: true, paused: false, tokenTtlHours: 24, battleye: false,
+    stoppedReason: "", busy: "", ...over };
 }
 
 const confirmYes = () => vi.fn().mockResolvedValue(true);
@@ -35,7 +36,7 @@ test("shows status, settings and the identity fingerprint, and copies it", async
   expect(screen.getByRole("checkbox", { name: /enable voice relay/i })).toBeChecked();
   expect(screen.getByText(FP)).toBeVisible();
   expect(screen.getByText("100 m")).toBeVisible();
-  expect(screen.getByText("Issued")).toBeVisible();
+  expect(screen.getByText("Signed")).toBeVisible();
   expect(screen.getByText(/Forward UDP 19790 on your router/)).toBeVisible();
   expect(screen.getByText(/starts and stops with the battlegroup/)).toBeVisible();
   expect(screen.getByLabelText("UDP Port")).toHaveValue(19790);
@@ -238,4 +239,14 @@ test("a temporary status error retries", async () => {
   expect(screen.getByRole("alert")).toHaveTextContent("Retrying automatically");
   await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
   expect(switchState()).toHaveTextContent("Running");
+});
+
+test("the Voice Tokens tile says when tokens are unsigned or voice is paused", async () => {
+  mockedApi.mockResolvedValue(status({ signedTokens: false }));
+  const { unmount } = render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await waitFor(() => expect(screen.getByText("Restart Needed")).toBeVisible());
+  unmount();
+  mockedApi.mockResolvedValue(status({ paused: true, running: false }));
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await waitFor(() => expect(switchState()).toHaveTextContent("Paused"));
 });
