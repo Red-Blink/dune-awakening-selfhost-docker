@@ -52,9 +52,34 @@ load_env() {
   VOICE_RELAY_MAX_RANGE="$DEFAULT_RANGE"
   VOICE_RELAY_LOG_PINGS=0
   VOICE_RELAY_STOPPED_REASON=""
-  if [ -r "$ENV_FILE" ]; then
-    # shellcheck disable=SC1090
-    . "$ENV_FILE"
+  [ -r "$ENV_FILE" ] || return 0
+  # Read as data, not sourced: only known keys, and only values of the expected shape.
+  local key value
+  while IFS='=' read -r key value || [ -n "$key" ]; do
+    case "$key" in
+      DUNE_VOICE_RELAY_ENABLED) [ "$value" = "true" ] && DUNE_VOICE_RELAY_ENABLED=true ;;
+      VOICE_RELAY_PORT|VOICE_RELAY_APPID|VOICE_RELAY_MAX_RANGE|VOICE_RELAY_LOG_PINGS)
+        case "$value" in ''|*[!0-9]*) ;; *) [ "${#value}" -le 10 ] && printf -v "$key" '%s' "$value" ;; esac ;;
+      VOICE_RELAY_STOPPED_REASON) [ "$value" = "battleye" ] && VOICE_RELAY_STOPPED_REASON=battleye ;;
+    esac
+  done <"$ENV_FILE"
+  return 0
+}
+
+# Serialises changes between the CLI, the Console, install.sh and the Director start, so two of
+# them never rewrite the env file or run compose at the same time. Skipped where flock is absent.
+take_lock() {
+  command -v flock >/dev/null 2>&1 || return 0
+  mkdir -p runtime/generated
+  exec 9>>runtime/generated/voice-relay.lock
+  # util-linux flock has a timeout; busybox's has no -w, so it waits without one.
+  if flock --help 2>&1 | grep -q -- '-w'; then
+    if ! flock -w 900 9; then
+      echo "Another voice relay change is still running." >&2
+      exit 1
+    fi
+  else
+    flock 9
   fi
 }
 
@@ -83,11 +108,12 @@ write_env() {
   if [ -r "$ENV_FILE" ]; then
     old="$(sed -n 's/^DUNE_VOICE_RELAY_ENABLED=//p;s/^VOICE_RELAY_APPID=//p' "$ENV_FILE" | tr '\n' ' ')"
   fi
-  tmp="${ENV_FILE}.tmp-$$"
+  # mktemp: a new 0600 file with an unpredictable name, never a planted link.
+  tmp="$(mktemp "${ENV_FILE}.XXXXXX")"
   printf 'DUNE_VOICE_RELAY_ENABLED=%s\nVOICE_RELAY_PORT=%s\nVOICE_RELAY_APPID=%s\nVOICE_RELAY_MAX_RANGE=%s\nVOICE_RELAY_LOG_PINGS=%s\nVOICE_RELAY_STOPPED_REASON=%s\n' \
     "$enabled" "$VOICE_RELAY_PORT" "$VOICE_RELAY_APPID" "$VOICE_RELAY_MAX_RANGE" "$VOICE_RELAY_LOG_PINGS" "$VOICE_RELAY_STOPPED_REASON" >"$tmp"
   chmod 600 "$tmp" 2>/dev/null || true
-  mv "$tmp" "$ENV_FILE"
+  mv -f "$tmp" "$ENV_FILE"
   preserve_host_owner "$ENV_FILE"
   if [ "$old" != "$enabled $VOICE_RELAY_APPID " ]; then touch_director_stamp; fi
 }
@@ -96,7 +122,7 @@ write_env() {
 # stack passes no BattlEye launch argument, so this setting is the only switch.
 battleye_on() {
   [ -r "$PROFILE_FILE" ] &&
-    grep -Eiq '^[[:space:]]*BattlEye\.Enabled[[:space:]]*=[[:space:]]*"?(true|1)"?[[:space:]]*$' "$PROFILE_FILE"
+    grep -Eiq '^[[:space:]]*BattlEye\.Enabled[[:space:]]*=[[:space:]]*"?(true|1)"?[[:space:]]*([;#].*)?$' "$PROFILE_FILE"
 }
 
 # Stops a running relay because BattlEye is on, and records why, so status and the Console can
@@ -263,6 +289,10 @@ status_relay() {
 }
 
 case "${1:-status}" in
+  enable|disable|rotate-key|reconcile|stop|guard) take_lock ;;
+esac
+
+case "${1:-status}" in
   enable)
     shift
     load_env
@@ -315,9 +345,9 @@ case "${1:-status}" in
     load_env
     refuse_symlink "$APPKEY_FILE"
     mkdir -p "$(dirname "$APPKEY_FILE")"
-    tmp="${APPKEY_FILE}.tmp-$$"
-    (umask 077 && new_appkey >"$tmp")
-    mv "$tmp" "$APPKEY_FILE"
+    tmp="$(mktemp "${APPKEY_FILE}.XXXXXX")"
+    new_appkey >"$tmp"
+    mv -f "$tmp" "$APPKEY_FILE"
     ensure_appkey
     mkdir -p runtime/generated
     touch_director_stamp

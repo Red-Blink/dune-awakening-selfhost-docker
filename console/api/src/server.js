@@ -3169,24 +3169,34 @@ async function voiceRelayRoute(res, action) {
   }
 }
 
+// Refused and failed changes are audited too, with the HTTP status, so attempts are traceable.
+async function auditedVoiceRelayChange(req, action, run, detailOf) {
+  try {
+    const status = await run();
+    audit(config, req, action, detailOf(status));
+    return status;
+  } catch (error) {
+    if (error instanceof VoiceRelayError) audit(config, req, `${action}-failed`, { status: error.status });
+    throw error;
+  }
+}
+
 async function voiceRelayConfigureRoute(req, res) {
   const body = await readJson(req);
-  return voiceRelayRoute(res, async () => {
+  return voiceRelayRoute(res, () => {
     const wasEnabled = voiceRelay.settings().enabled;
-    const status = await voiceRelay.configure({ enabled: body?.enabled, port: body?.port, maxRange: body?.maxRange });
-    const action = !status.enabled ? "settings.voice-relay-disable" : wasEnabled ? "settings.voice-relay-update" : "settings.voice-relay-enable";
-    audit(config, req, action, { port: status.port, maxRange: status.maxRange });
-    return status;
+    const action = body?.enabled === false ? "settings.voice-relay-disable" : wasEnabled ? "settings.voice-relay-update" : "settings.voice-relay-enable";
+    return auditedVoiceRelayChange(req, action,
+      () => voiceRelay.configure({ enabled: body?.enabled, port: body?.port, maxRange: body?.maxRange }),
+      (status) => ({ port: status.port, maxRange: status.maxRange }));
   });
 }
 
 async function voiceRelayRotateKeyRoute(req, res) {
   const body = await readJson(req);
-  return voiceRelayRoute(res, async () => {
-    const status = await voiceRelay.rotateKey({ confirmed: body?.confirmed });
-    audit(config, req, "settings.voice-relay-rotate-key", { running: status.running });
-    return status;
-  });
+  return voiceRelayRoute(res, () => auditedVoiceRelayChange(req, "settings.voice-relay-rotate-key",
+    () => voiceRelay.rotateKey({ confirmed: body?.confirmed }),
+    (status) => ({ running: status.running })));
 }
 
 async function apiKeyCreateRoute(req, res) {

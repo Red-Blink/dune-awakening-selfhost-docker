@@ -61,6 +61,8 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
   const [copied, setCopied] = useState(false);
   const [statusError, setStatusError] = useState("");
   const [result, setResult] = useState<InlineActionResultState | null>(null);
+  // A Director restart already sent or queued: the button stays off until the notice clears.
+  const [restartSent, setRestartSent] = useState<"" | "queued" | "dispatched">("");
   const mounted = useRef(false);
   const busyRef = useRef(false);
   const revision = useRef(0);
@@ -71,6 +73,10 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
     if (!edited.current) {
       setPort(String(next.port));
       setRange(String(next.maxRange));
+    }
+    if (!next.restartNeeded) {
+      setRestartSent("");
+      setResult((current) => current?.key === "restart" ? null : current);
     }
   }
 
@@ -118,15 +124,17 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
     setBusy(kind);
     setStatusError("");
     setResult(null);
+    // Toggle results show beside the switch; the others under the fields.
+    const key = kind === "toggle" ? "toggle" : "action";
     try {
       const next = await call();
       if (!mounted.current) return;
       edited.current = false;
       applyStatus(next);
-      if (done) setResult({ key: "action", tone: "success", text: done });
+      if (done) setResult({ key, tone: "success", text: done });
     } catch (error) {
       if (!mounted.current) return;
-      setResult({ key: "action", tone: "danger", text: error instanceof Error ? error.message : String(error) });
+      setResult({ key, tone: "danger", text: error instanceof Error ? error.message : String(error) });
     } finally {
       busyRef.current = false;
       if (mounted.current) setBusy("");
@@ -165,7 +173,8 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
     const values = fields();
     if (!values || !status) return;
     if (!status.enabled) {
-      setResult({ key: "action", tone: "success", text: "These values apply when you turn the relay on." });
+      // Nothing is stored while the relay is off: the values are sent when it is turned on.
+      setResult({ key: "action", tone: "neutral", text: "Not saved yet: these values are used when you turn the relay on." });
       return;
     }
     await act("save", () => voiceRelayApi.configure({ enabled: true, ...values }), "Voice relay settings saved.");
@@ -189,10 +198,16 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
         dispatch: (opts) => serverApi.restartService("director", opts)
       });
       if (!mounted.current) return;
-      if (gated.outcome === "queued") setResult({ key: "action", tone: "success", text: "Restart queued. See the Restart Queue panel in Admin Tools." });
-      if (gated.outcome === "dispatched") setResult({ key: "action", tone: "success", text: "Restarting the Director. This notice clears once it is back." });
+      if (gated.outcome === "queued") {
+        setRestartSent("queued");
+        setResult({ key: "restart", tone: "success", text: "Restart queued. See the Restart Queue panel in Admin Tools." });
+      }
+      if (gated.outcome === "dispatched") {
+        setRestartSent("dispatched");
+        setResult({ key: "restart", tone: "success", text: "Restarting the Director. This notice clears once it is back." });
+      }
     } catch (error) {
-      if (mounted.current) setResult({ key: "action", tone: "danger", text: error instanceof Error ? error.message : String(error) });
+      if (mounted.current) setResult({ key: "restart", tone: "danger", text: error instanceof Error ? error.message : String(error) });
     } finally {
       if (mounted.current) setBusy("");
     }
@@ -236,6 +251,7 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
         </label> : <StatusPill value={label} />}
       </div>
     </div>
+    {result?.key === "toggle" && <div role={result.tone === "danger" ? "alert" : "status"}><InlineActionResult result={result} resultKey="toggle" /></div>}
 
     <div className="voice-relay-requirements" role="note" aria-label="Client requirement">
       <strong><Info size={16} aria-hidden="true" />Players need a client file</strong>
@@ -283,12 +299,12 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
       </div>
       <p className="muted voice-relay-help">Range 1000-50000 cm (10-500 m). 10000 is the game's own default.</p>
 
-      {result && <div role="alert"><InlineActionResult result={result} resultKey="action" /></div>}
+      {result?.key === "action" && <div role={result.tone === "danger" ? "alert" : "status"}><InlineActionResult result={result} resultKey="action" /></div>}
 
       <div className="encrypted-api-field">
         <div className="encrypted-api-field-heading">
           <span className="encrypted-api-field-label">Relay Identity</span>
-          {status.fingerprint && <button type="button" aria-label="Copy relay identity" onClick={() => { void copyFingerprint(status.fingerprint); }}>
+          {status.fingerprint && <button type="button" aria-label={copied ? "Relay identity copied" : "Copy relay identity"} onClick={() => { void copyFingerprint(status.fingerprint); }}>
             <Copy size={16} aria-hidden="true" />{copied ? "Copied" : "Copy"}
           </button>}
         </div>
@@ -301,9 +317,12 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
       {status.restartNeeded && <div className="voice-relay-restart" role="status">
         <span>Restart the Director to apply the change. This restarts Survival_1.</span>
         {restartGate
-          ? <button type="button" disabled={locked} onClick={() => { void restartDirector(); }}>{busy === "restart" ? "Restarting..." : "Restart Director"}</button>
+          ? <button type="button" disabled={locked || Boolean(restartSent)} onClick={() => { void restartDirector(); }}>
+            {busy === "restart" || restartSent === "dispatched" ? "Restarting..." : restartSent === "queued" ? "Restart Queued" : "Restart Director"}
+          </button>
           : <span className="muted">Restart it from Server Control.</span>}
       </div>}
+      {result?.key === "restart" && <div role={result.tone === "danger" ? "alert" : "status"}><InlineActionResult result={result} resultKey="restart" /></div>}
 
       <div className="voice-relay-rotate">
         <span className="muted">Replace the voice key. Every player's current voice login stops working until the Director restarts.</span>

@@ -112,6 +112,10 @@ player has to delete that address's line in `relay-pins.ini` (or update `relay_p
   match what the client claims, that the room belongs to this battlegroup, and that every fixed
   field is exactly what the Director writes. Without a valid token a client gets nothing.
 - An address that fails to log in 5 times within a minute is refused new handshakes for a minute.
+  Per-address limits treat a whole IPv6 /64 as one address, since one host usually controls a /64.
+- New handshakes are rate-limited per address and in total, and a resent HELLO gets its earlier
+  CHALLENGE back instead of new key agreements, so repeated handshakes can't tie up the CPU.
+  Replies to addresses that haven't finished a handshake (PONG, RETRY) are rate-limited too.
 - A voice ID that is already connected can only be taken over from the same IP address, or after
   the live session has been silent for 3 seconds, so a copied token can't keep kicking its owner.
 - A client only starts a session after proving it receives at its address (a cookie the relay
@@ -137,8 +141,10 @@ player has to delete that address's line in `relay-pins.ini` (or update `relay_p
 
 ## The client file
 
-The gme-voice-shim file modifies the game client. Only use it with BattlEye off (`-nobattleye`)
-on self-hosted servers: a modified client file on an official server risks a ban. Install and
+The gme-voice-shim file modifies the game client. Players use it only with BattlEye off on their
+side, by adding `-nobattleye` to the game's launch options, and only on self-hosted servers: a
+modified client file on an official server risks a ban. (That launch option is the player's
+game; the server's own BattlEye setting is the one described under [BattlEye](#battleye).) Install and
 restore it with the scripts that come with it.
 
 The wire protocol is documented in `runtime/voice-relay/protocol.go`.

@@ -41,7 +41,17 @@ test("shows status, settings and the identity fingerprint, and copies it", async
   expect(screen.getByLabelText("UDP Port")).toHaveValue(19790);
   fireEvent.click(screen.getByRole("button", { name: /copy relay identity/i }));
   await waitFor(() => expect(copyText).toHaveBeenCalledWith(FP));
-  await waitFor(() => expect(screen.getByRole("button", { name: /copy relay identity/i })).toHaveTextContent("Copied"));
+  // The accessible name says it was copied too, not only the visible text.
+  await waitFor(() => expect(screen.getByRole("button", { name: "Relay identity copied" })).toHaveTextContent("Copied"));
+});
+
+test("Save while the relay is off says nothing was stored", async () => {
+  mockedApi.mockResolvedValue(status({ enabled: false, running: false }));
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+  const note = await screen.findByText(/Not saved yet/);
+  expect(note.closest("[role]")).toHaveAttribute("role", "status");
+  expect(mockedPost).not.toHaveBeenCalled();
 });
 
 test("the client-file requirement is shown whether the relay is on or off", async () => {
@@ -136,6 +146,32 @@ test("the restart notice only shows when the Director needs a restart, and resta
   fireEvent.click(await screen.findByRole("button", { name: "Restart Director" }));
   await waitFor(() => expect(runGatedRestart).toHaveBeenCalledWith(expect.objectContaining({ restartGate: gate, label: "Director" })));
   expect(await screen.findByText(/Restarting the Director/)).toBeVisible();
+  // No second restart while the first one is under way.
+  expect(screen.getByRole("button", { name: "Restarting..." })).toBeDisabled();
+});
+
+test("the restart message clears with the notice once the Director is back", async () => {
+  vi.useFakeTimers();
+  vi.mocked(runGatedRestart).mockResolvedValue({ outcome: "dispatched", task: undefined });
+  mockedApi.mockResolvedValue(status({ restartNeeded: true }));
+  render(<VoiceRelaySection confirmAction={confirmYes()} restartGate={vi.fn()} />);
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Restart Director" }));
+  await act(async () => {});
+  expect(screen.getByText(/Restarting the Director/)).toBeVisible();
+  mockedApi.mockResolvedValue(status({ restartNeeded: false }));
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  expect(screen.queryByText(/Restarting the Director/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /Restart/ })).toBeNull();
+});
+
+test("a failed toggle is reported next to the switch as an alert", async () => {
+  mockedApi.mockResolvedValue(status({ enabled: false, running: false }));
+  mockedPost.mockRejectedValue(new Error("The voice relay could not be started."));
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  fireEvent.click(await screen.findByRole("checkbox", { name: /enable voice relay/i }));
+  const message = await screen.findByText(/could not be started/i);
+  expect(message.closest("[role]")).toHaveAttribute("role", "alert");
 });
 
 test("with BattlEye on, the relay can't be turned on and the section explains why", async () => {

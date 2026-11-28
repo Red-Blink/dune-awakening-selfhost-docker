@@ -3681,7 +3681,6 @@
     "Forward UDP {count0} on your router to this host so players outside your network can connect. Turning the relay on or off, or rotating its key, needs a Director restart, which restarts Survival_1.",
     "Turn off the voice relay? Players lose voice chat until it is turned back on.",
     "Voice relay settings saved.",
-    "These values apply when you turn the relay on.",
     "New voice key in place. Restart the Director to apply it.",
     "Restart queued. See the Restart Queue panel in Admin Tools.",
     "Restarting the Director. This notice clears once it is back.",
@@ -3694,7 +3693,9 @@
     "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
     "The Voice Relay was stopped because BattlEye was turned on.",
     "BattlEye is not compatible with the Voice Relay. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to use it.",
-    "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped."
+    "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
+    "Relay identity copied",
+    "Not saved yet: these values are used when you turn the relay on."
   ],
   "translations": {
     "FR": {

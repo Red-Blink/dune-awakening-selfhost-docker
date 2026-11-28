@@ -58,6 +58,10 @@ mkdir -p "$FAKE_K8S_SERVICEACCOUNT_DIR"
 
 repair_generated_file_path runtime/director/config/director_config.ini
 
+# The file collects secrets (login secrets, the GME AppKey) before the chmod 600 below, so it is
+# created private rather than at the default umask.
+(umask 077 && : >runtime/director/config/director_config.ini)
+chmod 600 runtime/director/config/director_config.ini
 cat > runtime/director/config/director_config.ini <<'EOF'
 [Battlegroup]
 AuthorizationPreset=BattlegroupInternal
@@ -322,14 +326,20 @@ EOF
 if [ -x runtime/scripts/voice-relay.sh ]; then
   runtime/scripts/voice-relay.sh guard || echo "Warning: the voice relay BattlEye check failed." >&2
 fi
-DUNE_VOICE_RELAY_ENABLED=false
-[ -r runtime/generated/voice-relay.env ] && . runtime/generated/voice-relay.env
-if [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && [ -s runtime/secrets/gme-appkey.txt ]; then
+# Read as data, not sourced: just the two keys this needs, validated.
+voice_relay_enabled=false
+voice_relay_appid=1000000001
+if [ -r runtime/generated/voice-relay.env ]; then
+  grep -qx 'DUNE_VOICE_RELAY_ENABLED=true' runtime/generated/voice-relay.env && voice_relay_enabled=true
+  voice_relay_env_appid="$(sed -n 's/^VOICE_RELAY_APPID=\([0-9]\{1,10\}\)$/\1/p' runtime/generated/voice-relay.env | head -n 1)"
+  [ -n "$voice_relay_env_appid" ] && voice_relay_appid="$voice_relay_env_appid"
+fi
+if [ "$voice_relay_enabled" = "true" ] && [ -s runtime/secrets/gme-appkey.txt ]; then
   GME_APPKEY="$(tr -d '\r\n' <runtime/secrets/gme-appkey.txt)"
   cat >> runtime/director/config/director_config.ini <<EOF
 
 [GmeSettings]
-GmeAppId=${VOICE_RELAY_APPID:-1000000001}
+GmeAppId=$voice_relay_appid
 GmeAppKey=$GME_APPKEY
 EOF
   unset GME_APPKEY

@@ -122,16 +122,21 @@ export function createVoiceRelay({ repoRoot, run = execFileOutput, exists = exis
 
   // The server's BattlEye setting, as the script reads it (the Console never opens the
   // gameplay profile itself). Cached briefly: status is polled every few seconds.
+  // Concurrent polls during a cache miss share one script run.
+  let battleyeInFlight = null;
   async function battleye() {
     if (Date.now() - battleyeCache.at < BATTLEYE_CACHE_MS) return battleyeCache.value;
-    let value = false;
-    try {
-      value = String(await run(resolve(repoRoot, ...SCRIPT_PATH), ["battleye"], { cwd: repoRoot, encoding: "utf8", timeout: 10_000 })).trim() === "on";
-    } catch {
-      value = false;
-    }
-    battleyeCache = { at: Date.now(), value };
-    return value;
+    battleyeInFlight ??= (async () => {
+      let value = false;
+      try {
+        value = String(await run(resolve(repoRoot, ...SCRIPT_PATH), ["battleye"], { cwd: repoRoot, encoding: "utf8", timeout: 10_000 })).trim() === "on";
+      } catch {
+        value = false;
+      }
+      battleyeCache = { at: Date.now(), value };
+      return value;
+    })().finally(() => { battleyeInFlight = null; });
+    return battleyeInFlight;
   }
 
   async function runScript(args, failure) {

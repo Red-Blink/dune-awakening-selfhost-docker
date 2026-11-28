@@ -588,6 +588,113 @@ func TestPendingLimitPerIP(t *testing.T) {
 	}
 }
 
+// helloWithCookie sends HELLO, takes the RETRY cookie, and sends HELLO again with it; it returns
+// what came back to the second HELLO.
+func helloWithCookie(s *server, fc *fakeConn, a *net.UDPAddr, pub []byte) [][]byte {
+	s.handle(helloPkt(pub, nil), a)
+	got := fc.take(a)
+	if len(got) != 1 || got[0][4] != tRetry {
+		return nil
+	}
+	s.handle(helloPkt(pub, got[0][5:]), a)
+	return fc.take(a)
+}
+
+func newPub() []byte {
+	priv, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	return priv.PublicKey().Bytes()
+}
+
+func TestIPv6Slash64SharesPerAddressLimits(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	for i := 1; i <= 10; i++ {
+		a := &net.UDPAddr{IP: net.ParseIP(fmt.Sprintf("2001:db8:1:2::%x", i)), Port: 2000 + i}
+		helloWithCookie(s, fc, a, newPub())
+	}
+	if len(s.sessions) != s.maxPendingIP {
+		t.Fatalf("pending sessions from one /64 = %d, want %d", len(s.sessions), s.maxPendingIP)
+	}
+	other := &net.UDPAddr{IP: net.ParseIP("2001:db8:1:3::1"), Port: 3000}
+	if got := helloWithCookie(s, fc, other, newPub()); len(got) != 1 || got[0][4] != tChallenge {
+		t.Fatal("another /64 was limited too")
+	}
+	if addrKey(net.ParseIP("::ffff:192.0.2.7")) != "192.0.2.7" {
+		t.Fatal("IPv4-mapped addresses must key as their IPv4 address")
+	}
+}
+
+func TestFailedAuthsBlockWholeSlash64(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	for i := 0; i < authFailLimit; i++ {
+		c := newClientAt(t, s, fc, &net.UDPAddr{IP: net.ParseIP(fmt.Sprintf("2001:db8:5:6::%x", i+1)), Port: 4000 + i})
+		c.sendInner(authMsg("10005", "bg_0_Survival_1", "00112233445566778899aabbccddeeff"))
+		c.inbox()
+	}
+	if got := helloWithCookie(s, fc, &net.UDPAddr{IP: net.ParseIP("2001:db8:5:6::ff"), Port: 4100}, newPub()); got != nil {
+		t.Fatal("a new address in the blocked /64 still gets handshake replies")
+	}
+}
+
+// A resent HELLO with the same key gets the same CHALLENGE and no second session, without new
+// key agreements; a different key from the same address replaces the pending session.
+func TestResentHelloReusesChallenge(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	a := nextAddr()
+	pub := newPub()
+	first := helloWithCookie(s, fc, a, pub)
+	s.handle(helloPkt(pub, nil), a)
+	cookie := fc.take(a)[0][5:]
+	s.handle(helloPkt(pub, cookie), a)
+	again := fc.take(a)
+	if len(first) != 1 || len(again) != 1 || !bytes.Equal(first[0], again[0]) || len(s.sessions) != 1 {
+		t.Fatalf("resend: %d sessions, same challenge %v", len(s.sessions), len(again) == 1 && bytes.Equal(first[0], again[0]))
+	}
+	helloWithCookie(s, fc, a, newPub())
+	if len(s.sessions) != 1 {
+		t.Fatalf("new key from the same address left %d sessions", len(s.sessions))
+	}
+}
+
+func TestHandshakeRateLimit(t *testing.T) {
+	s, fc, clk := newTestServer(t)
+	s.maxPendingIP, s.maxPending = 100, 1000
+	ip := net.IPv4(198, 51, 100, 20)
+	challenges := func(n, port int) int {
+		count := 0
+		for i := 0; i < n; i++ {
+			got := helloWithCookie(s, fc, &net.UDPAddr{IP: ip, Port: port + i}, newPub())
+			if len(got) == 1 && got[0][4] == tChallenge {
+				count++
+			}
+		}
+		return count
+	}
+	if got := challenges(20, 10000); got != int(handshakeBurst) {
+		t.Fatalf("burst of handshakes from one address = %d, want %d", got, int(handshakeBurst))
+	}
+	clk.t = clk.t.Add(time.Second)
+	if got := challenges(20, 20000); got != int(handshakeRate) {
+		t.Fatalf("handshakes after 1 s = %d, want %d", got, int(handshakeRate))
+	}
+}
+
+func TestPlainReplyRateLimit(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	a := &net.UDPAddr{IP: net.IPv4(203, 0, 113, 50), Port: 9}
+	ping := append([]byte(magic), tPing, 1, 2, 3, 4, 5, 6, 7, 8)
+	for i := 0; i < 100; i++ {
+		s.handle(ping, a)
+	}
+	if got := len(fc.take(a)); got != int(plainReplyBurst) {
+		t.Fatalf("PONGs to one address = %d, want %d", got, int(plainReplyBurst))
+	}
+	b := &net.UDPAddr{IP: net.IPv4(203, 0, 113, 51), Port: 9}
+	s.handle(ping, b)
+	if got := len(fc.take(b)); got != 1 {
+		t.Fatal("another address was limited too")
+	}
+}
+
 func TestReplayWindow(t *testing.T) {
 	var w replayWindow
 	for _, c := range []struct {

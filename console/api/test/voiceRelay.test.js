@@ -90,6 +90,16 @@ test("BattlEye: status reports it, enabling is refused with a clear message, a B
   await assert.rejects(other.configure({ enabled: true }), (e) => e.status === 502 && e.message !== BATTLEYE_MESSAGE);
 });
 
+test("simultaneous status reads share one BattlEye check", async () => {
+  const root = installation({ env: ENV_ON });
+  const { run, calls } = fakeRun();
+  const relay = createVoiceRelay({ repoRoot: root, run });
+  await Promise.all([relay.status(), relay.status(), relay.status()]);
+  assert.equal(calls.filter((c) => c.args[0] === "battleye").length, 1);
+  await relay.status(); // cached
+  assert.equal(calls.filter((c) => c.args[0] === "battleye").length, 1);
+});
+
 test("the fingerprint is only fetched while running, and cached per container start", async () => {
   const root = installation({ env: ENV_ON });
   const stopped = fakeRun({ relay: "exited" });
