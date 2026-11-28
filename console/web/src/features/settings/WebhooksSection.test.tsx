@@ -87,14 +87,16 @@ test("the Save button does not read Saving... while a test message is sending", 
 });
 
 test("generic webhooks can set, keep and remove a signing secret", async () => {
+  // Low-entropy on purpose: a key-like literal in source trips the CI secret scan.
+  const typedSecret = "x".repeat(24);
   const generic = { ...saved, type: "generic", hasSigningSecret: false };
   mockedApi.mockResolvedValue(settings([generic]));
   mockedPost.mockResolvedValue(settings([{ ...generic, hasSigningSecret: true }]));
   render(<WebhooksSection />);
-  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: "  a-long-signing-secret-1234  " } });
+  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: `  ${typedSecret}  ` } });
   fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
   await waitFor(() => expect(mockedPost).toHaveBeenLastCalledWith("/api/settings/webhooks", expect.objectContaining({
-    webhooks: [expect.objectContaining({ id: "hook-1", signingSecret: "a-long-signing-secret-1234" })]
+    webhooks: [expect.objectContaining({ id: "hook-1", signingSecret: typedSecret })]
   })));
   expect(await screen.findByLabelText("Signing secret (optional)")).toHaveAttribute("placeholder", "Saved. Leave empty to keep it.");
 

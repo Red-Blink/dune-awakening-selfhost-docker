@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, statSync, writeFileSync } from "n
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { createHmac } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 import { appendRestartHistory, readRestartRowsSince } from "../src/services/restartHistory.js";
 import {
   buildPayload,
@@ -389,7 +389,8 @@ test("generic webhooks with a signing secret carry a verifiable HMAC signature",
   const calls = [];
   const fetchImpl = async (url, init) => { calls.push({ url, init }); return { status: 204, headers: new Headers() }; };
   const notifier = notifierFor(root, history, { fetchImpl });
-  const secret = "s3cret-signing-key-0123456789";
+  // Generated, not a literal: a fixed key-like string in source trips the CI secret scan.
+  const secret = randomBytes(24).toString("base64url");
   const view = notifier.save({ webhooks: [
     { name: "Signed", type: "generic", url: "https://hooks.example.com/signed", signingSecret: secret },
     { name: "Unsigned", type: "generic", url: "https://hooks.example.com/plain" },
