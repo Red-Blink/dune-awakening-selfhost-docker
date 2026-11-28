@@ -31,6 +31,8 @@ your own network don't need the forward if they connect to the server's LAN addr
 
 - `dune voice-relay status`: whether it is enabled, the container's health, the relay's identity
   fingerprint, and whether the Director issues tokens.
+- While it is enabled, `dune status` and the Console's Readiness & Health checklist list the
+  `dune-voice-relay` container and its UDP listener next to the other services.
 - `dune voice-relay disable`: stops and removes the container and image. Restart the Director
   to stop issuing tokens.
 - `dune voice-relay rotate-key`: replaces the GME AppKey and restarts the relay. Every token

@@ -185,6 +185,9 @@ export type HomeHealthRow = { id: string; label: string; value: string; status: 
 //   games       every always-on map server and every map port
 //   fls         registration with Funcom's live service; owns no container
 //
+//   voice       the optional voice relay (dune-voice-relay and its UDP port); the
+//               row only exists while status.sh lists it, i.e. while it is on
+//
 // dune-orchestrator and dune-coriolis-coordinator are deliberately unowned: the
 // control plane is always up, and the coordinator is optional.
 const HOME_HEALTH_ROWS: Array<{ id: string; label: string }> = [
@@ -194,13 +197,15 @@ const HOME_HEALTH_ROWS: Array<{ id: string; label: string }> = [
   { id: "games", label: "Game Servers" },
   { id: "fls", label: "Funcom/FLS" }
 ];
+const VOICE_RELAY_HEALTH_ROW = { id: "voice", label: "Voice Relay" };
 
 export const HOME_SUBSYSTEM_ROUTES: Record<string, Tab> = {
   database: "Server Control",
   messaging: "Server Control",
   battlegroup: "Server Control",
   games: "Server Control",
-  fls: "Server Control"
+  fls: "Server Control",
+  voice: "Settings"
 };
 
 // Three missed idle polls. Derived from the sample's own age rather than a
@@ -1936,8 +1941,10 @@ export function summarizeHomeStatus(status: string, readiness: string, readiness
     messaging: preferKnownHomeHealth(summarizeMessaging(status), summarizeReadinessRabbit(readiness)),
     battlegroup: summarizeBattlegroupServices(status),
     games: preferKnownHomeHealth(summarizeGameServers(status), summarizeReadinessGameServers(readiness)),
-    fls: preferKnownHomeHealth(summarizeFls(status, funcomTokenAuthFailure), summarizeReadinessFls(readiness))
+    fls: preferKnownHomeHealth(summarizeFls(status, funcomTokenAuthFailure), summarizeReadinessFls(readiness)),
+    voice: summarizeServiceGroup(status, VOICE_RELAY_CONTAINERS, voiceRelayListenerKeys(status))
   };
+  const healthRowDefs = hasVoiceRelay(status) ? [...HOME_HEALTH_ROWS, VOICE_RELAY_HEALTH_ROW] : HOME_HEALTH_ROWS;
   const rawGames = raw.games;
   // ready.sh reports READY off the core containers and the two protected maps
   // only -- it has no notion of the wider always-on roster. So on a host with
@@ -1968,7 +1975,7 @@ export function summarizeHomeStatus(status: string, readiness: string, readiness
   // "Stopped" below would have the Database row contradict the heading, so that
   // one row keeps its own reading.
   const databaseStillUp = serverState.databaseOnly && !actionStopped;
-  const healthRows: HomeHealthRow[] = HOME_HEALTH_ROWS.map(({ id, label }) => {
+  const healthRows: HomeHealthRow[] = healthRowDefs.map(({ id, label }) => {
     const rawCard = raw[id];
     // Applied per row, and only to a row that is not itself reporting a fault.
     //
@@ -2615,6 +2622,18 @@ export function summarizeContainers(text: string) {
 const DATABASE_CONTAINERS = ["dune-postgres"];
 const MESSAGING_CONTAINERS = ["dune-rmq-admin", "dune-rmq-game", "dune-text-router"];
 const BATTLEGROUP_SERVICE_CONTAINERS = ["dune-director", "dune-server-gateway"];
+const VOICE_RELAY_CONTAINERS = ["dune-voice-relay"];
+
+// status.sh only lists the voice relay while it is turned on.
+function hasVoiceRelay(text: string) {
+  return serviceContainerState(text, VOICE_RELAY_CONTAINERS).listed > 0;
+}
+
+// The relay's listener, by its label: its port is configurable, and it must not be
+// counted as a map port under Game servers.
+function voiceRelayListenerKeys(text: string) {
+  return listenerRows(text).filter((row) => /^voice relay$/i.test(row.label.trim())).map((row) => row.key);
+}
 
 // Listener rows keyed by `${port}/${protocol}` -- the only unique key. Labels
 // repeat: two partitions of Survival_1 both print "Survival_1 clients", on
@@ -2652,7 +2671,7 @@ function listenerPortsOk(states: Map<string, string>, keys: string[]) {
 
 function mapListenerPortsOk(text: string) {
   const owned = ownedListenerKeys();
-  const service = new Set([...owned.database, ...owned.messaging, ...owned.battlegroup]);
+  const service = new Set([...owned.database, ...owned.messaging, ...owned.battlegroup, ...voiceRelayListenerKeys(text)]);
   const states = listenerStates(text);
   return [...states.entries()].every(([key, state]) => service.has(key) || state === "OK");
 }
@@ -2877,7 +2896,8 @@ function detailMaps(status: string): HomeDetailGroup {
 export function homeRowDetails(status: string, readiness: string, tokenAuthFailure = false): Record<string, HomeDetailGroup[]> {
   const listeners = listenerRows(status);
   const owned = ownedListenerKeys();
-  const service = new Set([...owned.database, ...owned.messaging, ...owned.battlegroup]);
+  const voiceKeys = voiceRelayListenerKeys(status);
+  const service = new Set([...owned.database, ...owned.messaging, ...owned.battlegroup, ...voiceKeys]);
   const ports = (keys: string[]) => detailPorts(listeners.filter((row) => keys.includes(row.key)));
   const groups: Record<string, HomeDetailGroup[]> = {
     database: [
@@ -2902,6 +2922,7 @@ export function homeRowDetails(status: string, readiness: string, tokenAuthFailu
       ...detailReadiness(readiness, /\b(Director FLS|Gateway monitoring DB|Gateway DB monitoring)\b/i)
     ] }]
   };
+  if (hasVoiceRelay(status)) groups.voice = [detailContainers(status, VOICE_RELAY_CONTAINERS), ports(voiceKeys)];
   if (tokenAuthFailure) {
     const health = groups.fls[0];
     const heartbeat = health.rows.filter((row) => /^Director(?: FLS)? heartbeat\b/i.test(row.name));

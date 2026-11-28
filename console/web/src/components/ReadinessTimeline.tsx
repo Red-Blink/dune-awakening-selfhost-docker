@@ -21,7 +21,8 @@ const CONTAINER_LABELS: Record<string, string> = {
   "dune-server-survival-1": "Survival 1",
   "dune-server-overmap": "Overmap",
   "dune-coriolis-coordinator": "Coriolis Coordinator",
-  "dune-orchestrator": "Orchestrator"
+  "dune-orchestrator": "Orchestrator",
+  "dune-voice-relay": "Voice Relay"
 };
 
 export function ReadinessTimeline({ text, statusText = "" }: { text: string; statusText?: string }) {

@@ -513,6 +513,18 @@ done
 orchestrator_container="$(dune_compose_running_service_container "$DUNE_COMPOSE_PROJECT_NAME" orchestrator 2>/dev/null || true)"
 container_rows="${container_rows}$(printf "%-26s %s" "dune-orchestrator" "$(container_status "${orchestrator_container:-dune-orchestrator}")")"$'\n'
 
+# The optional voice relay (docs/runtime/VOICE-RELAY.md): listed only while it is turned on.
+voice_relay_enabled=false
+voice_relay_port=19790
+if [ -r runtime/generated/voice-relay.env ]; then
+  if grep -qx 'DUNE_VOICE_RELAY_ENABLED=true' runtime/generated/voice-relay.env; then voice_relay_enabled=true; fi
+  voice_relay_env_port="$(sed -n 's/^VOICE_RELAY_PORT=\([0-9]\{1,5\}\)$/\1/p' runtime/generated/voice-relay.env | head -n 1)"
+  [ -n "$voice_relay_env_port" ] && voice_relay_port="$voice_relay_env_port"
+fi
+if [ "$voice_relay_enabled" = true ]; then
+  container_rows="${container_rows}$(printf "%-26s %s" "dune-voice-relay" "$(container_status dune-voice-relay)")"$'\n'
+fi
+
 postgres_port="$(resolve_postgres_port)"
 rmq_admin_port="$(resolve_rmq_admin_port)"
 rmq_game_port="$(resolve_rmq_game_port)"
@@ -536,6 +548,10 @@ survival_udp="$(check_udp "$survival_client_port" "dune-server-survival-1")"
 survival_s2s_udp="$(check_udp "$survival_s2s_port" "dune-server-survival-1")"
 overmap_s2s_udp="$(check_udp "$overmap_s2s_port" "dune-server-overmap")"
 dynamic_listeners="$(dynamic_listener_rows)"
+voice_relay_udp=""
+if [ "$voice_relay_enabled" = true ]; then
+  voice_relay_udp="$(check_udp "$voice_relay_port" "dune-voice-relay")"
+fi
 if grep -q ' MISSING$' <<< "$dynamic_listeners"; then
   issue=1
 fi
@@ -817,6 +833,11 @@ printf "%-24s %-8s %s\n" "Survival_1 clients" "${survival_client_port}/udp" "$su
 printf "%-24s %-8s %s\n" "Survival_1 S2S" "${survival_s2s_port}/udp" "$survival_s2s_udp"
 printf "%-24s %-8s %s\n" "Overmap S2S" "${overmap_s2s_port}/udp" "$overmap_s2s_udp"
 printf "%s" "$dynamic_listeners"
+if [ "$voice_relay_enabled" = true ]; then
+  # The dynamic rows above are printed without their final newline.
+  [ -n "$dynamic_listeners" ] && echo
+  printf "%-24s %-8s %s" "Voice relay" "${voice_relay_port}/udp" "$voice_relay_udp"
+fi
 
 echo
 echo "=== Database ==="
