@@ -23,6 +23,11 @@
     # docs/integrations/discord-control-bot/admin-guide.md's curl example
     # ("Authorization: Bearer local-dev-bot-api"): a documentation placeholder, not a credential.
     "^local-dev-bot-api$",
+    # Voice relay test fixtures, not credentials: the dummy GME AppKey the token tests sign with
+    # (runtime/voice-relay/auth_test.go, authbuffer/gen_vectors.c) and the placeholder AppKey the
+    # Console's redaction tests check is blanked (console/api/test/voiceRelay.test.js).
+    "^0123456789abcdef$",
+    "^SECRETAPPKEY1234$",
   ]
 
 # NOTE: tests/db-system-backup-test.sh's synthetic secret fixtures
