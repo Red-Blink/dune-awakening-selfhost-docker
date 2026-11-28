@@ -79,7 +79,9 @@ export function WebhooksSection() {
   }
 
   function signingSecretChange(draft: Draft) {
-    if (draft.signingSecret.trim()) return { signingSecret: draft.signingSecret.trim() };
+    // Sent as typed: the server rejects surrounding spaces rather than
+    // trimming, so the receiver's copy of the secret always matches.
+    if (draft.signingSecret) return { signingSecret: draft.signingSecret };
     return draft.removeSigningSecret ? { signingSecret: "" } : {};
   }
 

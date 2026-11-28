@@ -10,6 +10,8 @@ import {
   buildPayload,
   createWebhookNotifier,
   deliverWebhook,
+  discordUrl,
+  isRetryable,
   parseConsoleUpdate,
   parseGameUpdate,
   restartEvent,
@@ -19,6 +21,8 @@ import {
 const REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 const DISCORD_URL = "https://discord.com/api/webhooks/123456/abcDEF-token_xyz";
+// What is actually requested: Discord only reports a failed save with wait=true.
+const DISCORD_SEND_URL = `${DISCORD_URL}?wait=true`;
 
 function repo() {
   const root = mkdtempSync(join(tmpdir(), "webhooks-"));
@@ -181,7 +185,7 @@ test("notifier announces new restarts and each new update once", async () => {
   clock += 31 * 60_000;
   await notifier.tick();
   const restartCalls = calls.filter((call) => call.url !== "https://hooks.example.com/all" || call.body.event === "serverRestart");
-  assert.equal(restartCalls.filter((call) => call.url === DISCORD_URL).length, 1, "battlegroup-only hook skips map restarts");
+  assert.equal(restartCalls.filter((call) => call.url === DISCORD_SEND_URL).length, 1, "battlegroup-only hook skips map restarts");
   assert.equal(restartCalls.filter((call) => call.url === "https://hooks.example.com/all").length, 2);
   assert.ok(!calls.some((call) => call.url.endsWith("/off")));
   assert.ok(!calls.some((call) => call.body.event === "gameUpdate"), "same build is not announced twice");
@@ -247,7 +251,7 @@ test("a pending update reaches webhooks added later and is retried after a faile
     { name: "Discord", type: "discord", url: DISCORD_URL, events: ["gameUpdate"] }
   ] });
   await notifier.tick();
-  assert.deepEqual(calls.map((call) => call.url).sort(), [DISCORD_URL, "https://hooks.example.com/a"]);
+  assert.deepEqual(calls.map((call) => call.url).sort(), [DISCORD_SEND_URL, "https://hooks.example.com/a"]);
 
   // Both succeeded, so the next check stays quiet.
   calls.length = 0;
@@ -406,10 +410,93 @@ test("generic webhooks with a signing secret carry a verifiable HMAC signature",
   assert.equal(plain.init.headers["x-dunedocker-signature"], undefined);
   assert.equal(discord.init.headers["x-dunedocker-signature"], undefined, "Discord ignores custom headers");
 
-  // Saving without the field keeps the secret, "" removes it, short ones are rejected.
+  // Saving without the field keeps the secret, "" removes it, short ones and
+  // ones with surrounding spaces are rejected (never trimmed silently).
   const kept = notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic" }] });
   assert.equal(kept.webhooks[0].hasSigningSecret, true);
   const removed = notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic", signingSecret: "" }] });
   assert.equal(removed.webhooks[0].hasSigningSecret, false);
   assert.throws(() => notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic", signingSecret: "short" }] }), /Signing secret/);
+  assert.throws(() => notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Signed", type: "generic", signingSecret: ` ${secret} ` }] }), /must not start or end with spaces/);
+});
+
+// ---- Second review round (PR #310) and Discord components ----
+
+test("only network errors, timeouts, 408, 429 and 5xx are worth retrying", () => {
+  for (const status of [0, 408, 429, 500, 502, 503]) assert.equal(isRetryable({ ok: false, status }), true, String(status));
+  for (const status of [301, 400, 401, 403, 404, 413]) assert.equal(isRetryable({ ok: false, status }), false, String(status));
+  assert.equal(isRetryable({ ok: true, status: 204 }), false);
+});
+
+test("a permanent error drops the restart message instead of blocking the queue", async () => {
+  const { root, history } = repo();
+  let clock = 1_000_000;
+  const calls = [];
+  // "gone" answers 404 like a deleted Discord webhook; the rest succeed.
+  const fetchImpl = async (url, init) => {
+    const id = JSON.parse(init.body).data.id;
+    calls.push(id);
+    return { status: id === "gone" ? 404 : 204, headers: new Headers() };
+  };
+  const notifier = notifierFor(root, history, { fetchImpl, now: () => clock });
+  notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://hooks.example.com/ops", events: ["serverRestart"] }] });
+  await notifier.tick();
+  appendRestartHistory(history, restartRow("gone"));
+  appendRestartHistory(history, restartRow("after"));
+  await notifier.tick();
+  assert.deepEqual(calls, ["gone", "after"], "the 404 is not retried and does not hold back the next restart");
+  const state = JSON.parse(readFileSync(join(root, "runtime/generated/webhook-state.json"), "utf8"));
+  assert.deepEqual(state.restartQueue, {});
+  assert.equal(notifier.view().webhooks[0].lastDelivery.ok, true);
+});
+
+test("a permanent error on an update message is not retried every interval", async () => {
+  const { root, history } = repo();
+  let clock = 1_000_000;
+  const { calls, fetchImpl } = recordingFetch(404);
+  const notifier = notifierFor(root, history, { readGameUpdate: async () => ({ code: 100, stdout: "Local build:  1\nRemote build: 2\n" }), fetchImpl, now: () => clock });
+  notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://hooks.example.com/ops", events: ["gameUpdate"] }] });
+  await notifier.tick();
+  assert.equal(calls.length, 1);
+  clock += 31 * 60_000;
+  await notifier.tick();
+  assert.equal(calls.length, 1);
+});
+
+test("Discord requests ask Discord to confirm the save and keep a thread_id", () => {
+  assert.equal(discordUrl(DISCORD_URL, {}), DISCORD_SEND_URL);
+  const thread = discordUrl(`${DISCORD_URL}?thread_id=42`, { components: [] });
+  const params = new URL(thread).searchParams;
+  assert.equal(params.get("thread_id"), "42");
+  assert.equal(params.get("wait"), "true");
+  assert.equal(params.get("with_components"), "true");
+});
+
+test("the Console update message carries a release link button for Discord", async () => {
+  const { root, history } = repo();
+  const calls = [];
+  const fetchImpl = async (url, init) => { calls.push({ url, body: JSON.parse(init.body) }); return { status: 200, headers: new Headers() }; };
+  const notifier = notifierFor(root, history, {
+    readConsoleUpdate: async () => ({ code: 100, stdout: "Current stack version: v1.4.69\nLatest release:        v1.4.70\nGitHub repo:           Red-Blink/dune-awakening-selfhost-docker\n" }),
+    fetchImpl
+  });
+  notifier.save({ webhooks: [
+    { name: "Discord", type: "discord", url: DISCORD_URL, events: ["consoleUpdate"] },
+    { name: "Generic", type: "generic", url: "https://hooks.example.com/g", events: ["consoleUpdate"] }
+  ] });
+  await notifier.tick();
+  const discord = calls.find((call) => call.url.startsWith(DISCORD_URL));
+  const generic = calls.find((call) => call.url.startsWith("https://hooks.example.com/"));
+  const releaseUrl = "https://github.com/Red-Blink/dune-awakening-selfhost-docker/releases/tag/v1.4.70";
+  // Classic action row with a link button, alongside the embed (no IS_COMPONENTS_V2 flag).
+  assert.deepEqual(discord.body.components, [{ type: 1, components: [{ type: 2, style: 5, label: "View release", url: releaseUrl }] }]);
+  assert.equal(discord.body.flags, undefined);
+  assert.equal(discord.body.embeds.length, 1);
+  assert.equal(new URL(discord.url).searchParams.get("with_components"), "true");
+  assert.equal(generic.body.components, undefined);
+  assert.equal(generic.body.data.releaseUrl, releaseUrl);
+
+  // Messages without links send no components and no with_components flag.
+  const restart = buildPayload("discord", restartEvent(restartRow("x")), "Dune Docker");
+  assert.equal(restart.components, undefined);
 });

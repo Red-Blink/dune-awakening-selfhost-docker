@@ -6094,7 +6094,7 @@
     "Add Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 200,
+        "line": 202,
         "nearby": [
           "Remove",
           "Update check interval (minutes)",
@@ -6362,7 +6362,7 @@
     "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 160,
+        "line": 162,
         "nearby": [
           "Generic JSON",
           "Webhook URL",
@@ -7858,7 +7858,7 @@
     "At least 16 characters": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 162,
+        "line": 164,
         "nearby": [
           "Signing secret (optional)",
           "Saved. Leave empty to keep it.",
@@ -10788,7 +10788,7 @@
     "By default only Battlegroup restarts are announced.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 173,
+        "line": 175,
         "nearby": [
           "At least 16 characters",
           "Enabled",
@@ -15242,7 +15242,7 @@
     "Could not load webhook settings:": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 133,
+        "line": 135,
         "nearby": [
           "Game update available",
           "Console update available",
@@ -18516,7 +18516,7 @@
     "Discord": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 151,
+        "line": 153,
         "nearby": [
           "Name",
           "Type",
@@ -23544,7 +23544,7 @@
     "Generic JSON": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 152,
+        "line": 154,
         "nearby": [
           "Type",
           "Discord",
@@ -25683,7 +25683,7 @@
     "Include map and service restarts": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 175,
+        "line": 177,
         "nearby": [
           "Enabled",
           "By default only Battlegroup restarts are announced.",
@@ -29109,7 +29109,7 @@
     "Loading webhooks...": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 134,
+        "line": 136,
         "nearby": [
           "Console update available",
           "Could not load webhook settings:",
@@ -31122,7 +31122,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 146,
+        "line": 148,
         "nearby": [
           "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
           "No webhooks configured yet.",
@@ -33193,7 +33193,7 @@
     "No webhooks configured yet.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 142,
+        "line": 144,
         "nearby": [
           "Loading webhooks...",
           "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
@@ -36967,7 +36967,7 @@
     "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 139,
+        "line": 141,
         "nearby": [
           "Could not load webhook settings:",
           "Loading webhooks...",
@@ -40239,7 +40239,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 187,
+        "line": 189,
         "nearby": [
           "Save your changes first.",
           "Send Test",
@@ -40426,7 +40426,7 @@
     "Remove signing secret": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 179,
+        "line": 181,
         "nearby": [
           "By default only Battlegroup restarts are announced.",
           "Include map and service restarts",
@@ -44443,7 +44443,7 @@
     "Save Webhooks": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 201,
+        "line": 203,
         "nearby": [
           "Add Webhook",
           "Saving..."
@@ -44453,7 +44453,7 @@
     "Save your changes first.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 184,
+        "line": 186,
         "nearby": [
           "Include map and service restarts",
           "Remove signing secret",
@@ -44531,7 +44531,7 @@
     "Saved. Leave empty to keep it.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 162,
+        "line": 164,
         "nearby": [
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
           "Signing secret (optional)",
@@ -44962,7 +44962,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 201,
+        "line": 203,
         "nearby": [
           "Update check interval (minutes)",
           "Add Webhook",
@@ -46468,7 +46468,7 @@
     "Send Test": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 185,
+        "line": 187,
         "nearby": [
           "Remove signing secret",
           "Save your changes first.",
@@ -48057,7 +48057,7 @@
     "Signing secret (optional)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 160,
+        "line": 162,
         "nearby": [
           "Webhook URL",
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
@@ -53352,7 +53352,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 149,
+        "line": 151,
         "nearby": [
           "No webhooks configured yet.",
           "Name",
@@ -54383,7 +54383,7 @@
     "Update check interval (minutes)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 193,
+        "line": 195,
         "nearby": [
           "Send Test",
           "Remove",
@@ -56124,7 +56124,7 @@
     "Webhook URL": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 155,
+        "line": 157,
         "nearby": [
           "Discord",
           "Generic JSON",

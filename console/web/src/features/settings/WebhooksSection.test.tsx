@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { WebhooksSection } from "./WebhooksSection";
 
-vi.mock("../../api/client", () => ({ api: vi.fn(), post: vi.fn() }));
+vi.mock("../../api/client", () => ({ api: vi.fn(), post: vi.fn(), friendlyApiError: (error: unknown) => (error instanceof Error ? error.message : String(error)) }));
 
 import { api, post } from "../../api/client";
 
@@ -93,7 +93,7 @@ test("generic webhooks can set, keep and remove a signing secret", async () => {
   mockedApi.mockResolvedValue(settings([generic]));
   mockedPost.mockResolvedValue(settings([{ ...generic, hasSigningSecret: true }]));
   render(<WebhooksSection />);
-  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: `  ${typedSecret}  ` } });
+  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: typedSecret } });
   fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
   await waitFor(() => expect(mockedPost).toHaveBeenLastCalledWith("/api/settings/webhooks", expect.objectContaining({
     webhooks: [expect.objectContaining({ id: "hook-1", signingSecret: typedSecret })]
@@ -106,6 +106,20 @@ test("generic webhooks can set, keep and remove a signing secret", async () => {
   await waitFor(() => expect(mockedPost).toHaveBeenLastCalledWith("/api/settings/webhooks", expect.objectContaining({
     webhooks: [expect.objectContaining({ id: "hook-1", signingSecret: "" })]
   })));
+});
+
+test("a signing secret is sent exactly as typed, never trimmed", async () => {
+  const generic = { ...saved, type: "generic", hasSigningSecret: false };
+  mockedApi.mockResolvedValue(settings([generic]));
+  mockedPost.mockRejectedValue(new Error("Signing secret must not start or end with spaces."));
+  render(<WebhooksSection />);
+  const padded = ` ${"x".repeat(20)} `;
+  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: padded } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  await waitFor(() => expect(mockedPost).toHaveBeenLastCalledWith("/api/settings/webhooks", expect.objectContaining({
+    webhooks: [expect.objectContaining({ signingSecret: padded })]
+  })));
+  expect(await screen.findByText(/must not start or end with spaces/)).toBeVisible();
 });
 
 test("Discord webhooks show no signing secret field", async () => {

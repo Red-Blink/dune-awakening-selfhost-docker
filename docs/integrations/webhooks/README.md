@@ -25,6 +25,12 @@ Webhooks are configured in **Settings → Webhooks**. No `.env` change and no re
 
 You can add up to 5 webhooks, for example one channel for restarts and another for updates.
 
+### Discord details
+
+- **Forum and media channels** need a thread: append `?thread_id=<thread id>` to the webhook URL. Without it, Discord rejects the message (HTTP 400), and the Console shows the error under the webhook.
+- The Console sends with `wait=true`, so Discord confirms that the message was actually saved. A message Discord refuses shows up as an error instead of "delivered".
+- **Console update** messages have a **View release** button that opens the release on GitHub. It is a Discord link button; the Console adds the `with_components=true` parameter Discord requires for it. Webhooks created in a channel can only send link buttons, not interactive buttons. The message keeps its normal embed.
+
 ## Settings
 
 | Field | Meaning |
@@ -61,7 +67,8 @@ Notes:
 - When webhooks are set up for the first time, older journal entries are **not** sent. Only restarts that finish from then on are announced.
 - If the Console itself is down while a restart finishes (for example, during a Console update), the message is sent when the Console is back.
 - Each webhook gets its messages in the order the restarts finished.
-- If a message cannot be delivered (for example, Discord times out or answers with an error), it waits in a queue for that webhook and is retried once a minute, still in order, until it goes through. Up to 20 messages are kept per webhook; beyond that the oldest are dropped. The queue is discarded when the webhook is disabled, removed or no longer subscribed to restarts.
+- If a message cannot be delivered because of a **temporary** problem (no answer, timeout, HTTP `408`, `429` or `5xx`), it waits in a queue for that webhook and is retried once a minute, still in order, until it goes through. Up to 20 messages are kept per webhook; beyond that the oldest are dropped. The queue is discarded when the webhook is disabled, removed or no longer subscribed to restarts.
+- Any **other** answer, such as `400`, `401`, `403` or `404` (for example, the Discord webhook was deleted), will not fix itself. That message is dropped, the error is shown under the webhook and logged, and later restarts are sent normally.
 
 ### Updates
 
@@ -70,7 +77,7 @@ The Console reuses the same update checks as the **Updates** page. If that page 
 Each new version is announced once per webhook:
 
 - A webhook added while an update is already pending still receives it at the next check.
-- If a delivery fails, it is retried at the next check until it succeeds.
+- If a delivery fails temporarily (same rules as for restarts), it is retried at the next check until it succeeds. After a permanent error such as `404`, that version is not sent to the webhook again.
 - A webhook whose URL or type you change counts as a new destination: a pending update is sent to it right away.
 - When the update is installed and the check reports "no update", the record is cleared, so the next new version is announced again.
 
@@ -121,7 +128,7 @@ A `2xx` answer counts as delivered. Redirects are not followed. The request time
 
 ## Verifying Messages (Signing Secret)
 
-A **Generic JSON** webhook can have an optional **Signing secret** (16 to 256 characters). The Console then adds this header to every message:
+A **Generic JSON** webhook can have an optional **Signing secret** (16 to 256 characters). It is used exactly as entered and must not start or end with spaces; the Console rejects such a value instead of trimming it, so your receiver's copy always matches. The Console then adds this header to every message:
 
 ```
 X-DuneDocker-Signature: sha256=<hex HMAC-SHA256 of the raw request body, keyed with the secret>
@@ -163,7 +170,8 @@ Like the URL, the secret is never shown again after saving. Leave the field empt
 | Symptom | What to check |
 |---|---|
 | "Discord webhook URL must look like …" | Copy the URL again with **Copy Webhook URL** in Discord. It must contain `/api/webhooks/<id>/<token>`. |
-| Last delivery shows HTTP 401 or 404 | The Discord webhook was deleted or its token was reset. Create a new one and paste the new URL. |
+| Last delivery shows HTTP 401 or 404 | The Discord webhook was deleted or its token was reset. These messages are not retried. Create a new webhook and paste the new URL; pending update messages are then sent to it. |
+| Last delivery shows HTTP 400 for a Discord webhook | Usually a forum or media channel without a thread. Add `?thread_id=<thread id>` to the URL. |
 | Last delivery shows HTTP 429 | Discord rate-limited the webhook. Messages resume on their own; avoid sharing one webhook between many tools. |
 | Generic receiver rejects the signature | Compute the HMAC over the raw body exactly as received, not over re-serialized JSON, and compare the full header value including the `sha256=` prefix. |
 | No restart messages | Check that the webhook is **Enabled** and has **Server restart** ticked. Map or service restarts need **Include map and service restarts**. Restarts that finished before the webhook was set up are not sent. |

@@ -178,7 +178,10 @@ function validateSettings(payload, current) {
     // Re-validated even when kept: a type change must satisfy the Discord check.
     hook.url = validateWebhookUrl(newUrl || previous.url, hook.type);
     if (raw.signingSecret !== undefined && typeof raw.signingSecret !== "string") throw badRequest("signingSecret must be a string.");
-    const secret = raw.signingSecret === undefined ? previous?.signingSecret || "" : raw.signingSecret.trim();
+    const secret = raw.signingSecret === undefined ? previous?.signingSecret || "" : raw.signingSecret;
+    // Not trimmed: the receiver signs with exactly what was entered, so a
+    // silently trimmed secret would make every signature mismatch.
+    if (secret !== secret.trim()) throw badRequest("Signing secret must not start or end with spaces.");
     if (secret && (secret.length < SIGNING_SECRET_MIN || secret.length > SIGNING_SECRET_MAX)) {
       throw badRequest(`Signing secret must be ${SIGNING_SECRET_MIN} to ${SIGNING_SECRET_MAX} characters.`);
     }
@@ -268,6 +271,7 @@ function consoleUpdateEvent({ installed, latest, repository }) {
     message: "A new Dune Docker release is available.",
     color: COLORS.update,
     url: releaseUrl,
+    links: releaseUrl ? [{ label: "View release", url: releaseUrl }] : [],
     fields: [
       { name: "Installed version", value: installed || "Unknown" },
       { name: "New version", value: latest || "Unknown" }
@@ -301,7 +305,17 @@ export function buildPayload(type, event, footer) {
     };
     if (event.url) embed.url = event.url;
     // Mentions are disabled: a map name or reason must never ping @everyone.
-    return { username: "Dune Docker", embeds: [embed], allowed_mentions: { parse: [] } };
+    const payload = { username: "Dune Docker", embeds: [embed], allowed_mentions: { parse: [] } };
+    // Link buttons are the only components a plain (not application-owned)
+    // webhook may send. They use a classic action row, not the
+    // IS_COMPONENTS_V2 flag, because that flag would disable the embed.
+    // Discord ignores them unless the URL carries ?with_components=true
+    // (see discordUrl).
+    const links = (event.links || []).filter((link) => /^https:\/\//.test(link.url)).slice(0, 5);
+    if (links.length) {
+      payload.components = [{ type: 1, components: links.map((link) => ({ type: 2, style: 5, label: link.label.slice(0, 80), url: link.url })) }];
+    }
+    return payload;
   }
   return {
     source: "dune-docker",
@@ -319,6 +333,24 @@ export function buildPayload(type, event, footer) {
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
+// wait=true: without it Discord answers 204 even when it did not save the
+// message (an invalid embed, a forum channel without thread_id), so a lost
+// message would be reported as delivered. A thread_id in the saved URL is
+// kept.
+export function discordUrl(url, payload) {
+  const target = new URL(url);
+  target.searchParams.set("wait", "true");
+  if (payload.components) target.searchParams.set("with_components", "true");
+  return target.toString();
+}
+
+// Worth retrying: no answer (network error, timeout), 408, 429 and 5xx.
+// Any other answer (400 bad message, 401/403/404 webhook deleted or token
+// reset, a redirect) will not change by itself, so the message is dropped.
+export function isRetryable(result) {
+  return !result.ok && (result.status === 0 || result.status === 408 || result.status === 429 || result.status >= 500);
+}
+
 // Generic JSON receivers can verify a message with the webhook's optional
 // signing secret: HMAC-SHA256 over the exact raw body. The body carries a
 // `timestamp`, so a receiver can also reject old (replayed) messages.
@@ -327,13 +359,15 @@ export function signatureHeader(secret, body) {
 }
 
 export async function deliverWebhook(hook, event, { fetchImpl = fetch, footer = "Dune Docker", wait = sleep } = {}) {
-  const body = JSON.stringify(buildPayload(hook.type, event, footer));
+  const payload = buildPayload(hook.type, event, footer);
+  const body = JSON.stringify(payload);
+  const url = hook.type === "discord" ? discordUrl(hook.url, payload) : hook.url;
   const headers = { "content-type": "application/json", "user-agent": "DuneDocker-Webhook" };
   if (hook.type === "generic" && hook.signingSecret) headers["x-dunedocker-signature"] = signatureHeader(hook.signingSecret, body);
   for (let attempt = 0; attempt < 2; attempt += 1) {
     let response;
     try {
-      response = await fetchImpl(hook.url, {
+      response = await fetchImpl(url, {
         method: "POST",
         headers,
         body,
@@ -452,7 +486,11 @@ export function createWebhookNotifier(options) {
       let retryAt = queued.retryAt || 0;
       if (pending.length && now() >= retryAt) {
         while (pending.length) {
-          if (!(await send(hook, restartEvent(pending[0]))).ok) {
+          const result = await send(hook, restartEvent(pending[0]));
+          // A permanent error (e.g. 404 for a deleted Discord webhook) is
+          // dropped, keeping the warning send() logged, so it cannot block
+          // later restarts behind it.
+          if (isRetryable(result)) {
             retryAt = now() + RESTART_RETRY_MS;
             break;
           }
@@ -465,8 +503,8 @@ export function createWebhookNotifier(options) {
   }
 
   // Deduplicated per webhook: a webhook added while an update is pending
-  // still hears about it, and one whose delivery failed is retried on the
-  // next check. state[kind].notified maps webhook id -> announced version.
+  // still hears about it, and one whose delivery failed temporarily is
+  // retried on the next check. state[kind].notified maps webhook id -> announced version.
   async function checkUpdate(kind, hooks) {
     const subscribed = hooks.filter((hook) => hook.events.includes(kind));
     if (!subscribed.length) return;
@@ -487,7 +525,8 @@ export function createWebhookNotifier(options) {
     if (!targets.length) return;
     const event = spec.event(details);
     const results = await Promise.all(targets.map((hook) => send(hook, event)));
-    targets.forEach((hook, index) => { if (results[index].ok) notified[hook.id] = key; });
+    // Permanent errors are not retried every interval either.
+    targets.forEach((hook, index) => { if (!isRetryable(results[index])) notified[hook.id] = key; });
     // Drop webhooks that no longer exist so the state cannot grow unbounded.
     const known = new Set(settings.webhooks.map((hook) => hook.id));
     state[kind] = { notified: Object.fromEntries(Object.entries(notified).filter(([id]) => known.has(id))) };
