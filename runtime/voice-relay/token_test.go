@@ -220,8 +220,10 @@ func TestTokenRejects(t *testing.T) {
 	if _, err := verifyTokenV2(good[:len(good)-1], key, now); err == nil {
 		t.Fatal("short token accepted")
 	}
-	if _, err := decodeToken(directorVectors[0].token, key, now); err == nil {
-		t.Fatal("stock TEA token accepted")
+	for _, v := range directorVectors {
+		if _, err := decodeToken(v.token, key, now); err != errStockToken {
+			t.Fatalf("stock TEA token: got %v, want errStockToken", err)
+		}
 	}
 	if _, err := decodeToken(strings.Repeat("A", 2*tokenMaxBytes+2), key, now); err == nil {
 		t.Fatal("over-long hex accepted")

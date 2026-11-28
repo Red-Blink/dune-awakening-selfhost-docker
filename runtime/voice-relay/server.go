@@ -383,6 +383,9 @@ func (s *server) noteAuthFail(key string) {
 	}
 	f.count++
 	if f.count >= authFailLimit {
+		if !now.Before(f.until) {
+			s.logf("blocking new handshakes from %s for %s after %d failed logins", key, authFailWindow, f.count)
+		}
 		f.until = now.Add(authFailWindow)
 	}
 }
@@ -448,7 +451,8 @@ func (s *server) handleAuth(x *session, r *reader) {
 	s.byVoice[voice] = x
 	s.send(x, []byte{mWelcome})
 	if changed {
-		s.logf("joined voiceId=%q room=%q from %s (%d in relay)", voice, room, x.ip, len(s.byVoice))
+		s.logf("joined voiceId=%q room=%q from %s (%d in relay, token valid until %s)", voice, room, x.ip,
+			len(s.byVoice), time.Unix(int64(a.ExpiresAt), 0).UTC().Format("2006-01-02 15:04 UTC"))
 	}
 }
 

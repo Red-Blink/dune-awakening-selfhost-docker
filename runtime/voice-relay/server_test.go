@@ -424,6 +424,30 @@ func TestFailedAuthsBlockIP(t *testing.T) {
 	newClientAt(t, s, fc, a) // unblocked
 }
 
+func TestLogsBlockStockTokenAndExpiry(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	var lines []string
+	s.logf = func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
+	ip := net.IPv4(203, 0, 113, 10)
+	for i := 0; i < authFailLimit; i++ {
+		c := newClientAt(t, s, fc, &net.UDPAddr{IP: ip, Port: 5000 + i})
+		c.sendInner(authMsg("10005", "bg_0_Survival_1", stockToken(t, "10005", "bg_0_Survival_1")))
+		c.inbox()
+	}
+	all := strings.Join(lines, "\n")
+	if !strings.Contains(all, "stock Director token") {
+		t.Fatalf("stock token not named:\n%s", all)
+	}
+	if n := strings.Count(all, "blocking new handshakes from 203.0.113.10"); n != 1 {
+		t.Fatalf("block logged %d times:\n%s", n, all)
+	}
+	lines = nil
+	join(t, s, fc, "13628", "bg_0_Survival_1", 0, 0)
+	if !strings.Contains(strings.Join(lines, "\n"), "token valid until 2027-01-16 08:00 UTC") {
+		t.Fatalf("join line has no expiry: %v", lines)
+	}
+}
+
 func TestRejectLogsQuotedAndLimited(t *testing.T) {
 	fc := &fakeConn{}
 	id, _ := ecdh.X25519().GenerateKey(rand.Reader)

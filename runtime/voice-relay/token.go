@@ -38,7 +38,12 @@ const (
 	hintMinShim = 6
 )
 
-var errTokenExpired = errors.New("token expired")
+var (
+	errTokenExpired = errors.New("token expired")
+	// The Director issued its own unsigned token: it started without the signed-token library.
+	errStockToken = errors.New("stock Director token: the Director isn't loading the signed-token library " +
+		"(run dune voice-relay reconcile, then dune restart director)")
+)
 
 type voiceToken struct {
 	IssuedAt, ExpiresAt uint32
@@ -58,7 +63,14 @@ func verifyTokenV2(raw, appKey []byte, now time.Time) (voiceToken, error) {
 	if len(appKey) != 16 {
 		return t, errors.New("GME AppKey must be exactly 16 characters")
 	}
-	if len(raw) < tokenMinBytes || len(raw) > tokenMaxBytes || string(raw[:4]) != tokenMagic {
+	if len(raw) < 4 || string(raw[:4]) != tokenMagic {
+		// Stock tokens are TEA blocks: a multiple of 8 bytes, at least two blocks.
+		if len(raw) >= 16 && len(raw)%8 == 0 {
+			return t, errStockToken
+		}
+		return t, errors.New("not a signed voice token")
+	}
+	if len(raw) < tokenMinBytes || len(raw) > tokenMaxBytes {
 		return t, errors.New("not a signed voice token")
 	}
 	body, tag := raw[:len(raw)-tokenMACLen], raw[len(raw)-tokenMACLen:]
