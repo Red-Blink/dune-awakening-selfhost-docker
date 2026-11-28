@@ -317,6 +317,11 @@ EOF
 
 # Voice tokens for the optional voice relay (runtime/scripts/voice-relay.sh). The relay
 # checks them with the same AppKey, so both read runtime/secrets/gme-appkey.txt.
+# BattlEye blocks the voice client file, so a relay left on when BattlEye was turned on is
+# stopped here (with a warning), where the BattlEye setting takes effect.
+if [ -x runtime/scripts/voice-relay.sh ]; then
+  runtime/scripts/voice-relay.sh guard || echo "Warning: the voice relay BattlEye check failed." >&2
+fi
 DUNE_VOICE_RELAY_ENABLED=false
 [ -r runtime/generated/voice-relay.env ] && . runtime/generated/voice-relay.env
 if [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && [ -s runtime/secrets/gme-appkey.txt ]; then

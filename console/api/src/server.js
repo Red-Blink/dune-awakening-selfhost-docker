@@ -51,6 +51,7 @@ import { createRequestTimingLogger } from "./services/requestTiming.js";
 import { collectContainerHealth } from "./services/containerHealth.js";
 import { createRealtime, parseObjectFilter, RealtimeError } from "./services/realtime.js";
 import { createEncryptedApi, EncryptedApiError } from "./services/encryptedApi.js";
+import { createVoiceRelay, VoiceRelayError } from "./services/voiceRelay.js";
 import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgent.js";
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
 import { createConsoleAccess } from "./services/consoleAccess.js";
@@ -203,6 +204,7 @@ const apiKeys = createApiKeyStore({ file: config.apiKeysFile });
 const realtime = createRealtime();
 const realtimeAgent = createRealtimeAgent({ repoRoot: config.repoRoot, health: () => realtime.health() });
 const encryptedApi = createEncryptedApi({ repoRoot: config.repoRoot });
+const voiceRelay = createVoiceRelay({ repoRoot: config.repoRoot });
 // Proof that a restore was previewed, for the apply that follows it. In memory
 // beside the sessions it is keyed by -- see the module header for why it is not
 // persisted.
@@ -1063,6 +1065,9 @@ async function handleApi(req, res) {
     }
   }
   if (path === "/api/settings/encrypted-api" && req.method === "POST") return encryptedApiToggleRoute(req, res);
+  if (path === "/api/settings/voice-relay" && req.method === "GET") return voiceRelayRoute(res, () => voiceRelay.status());
+  if (path === "/api/settings/voice-relay" && req.method === "POST") return voiceRelayConfigureRoute(req, res);
+  if (path === "/api/settings/voice-relay/rotate-key" && req.method === "POST") return voiceRelayRotateKeyRoute(req, res);
   if (path.startsWith("/api/settings/api-keys/")) return apiKeyItemRoute(req, res, path);
   if (path === "/api/settings/iam/policy/test" && req.method === "POST") {
     const body = await readJson(req);
@@ -3151,6 +3156,35 @@ async function encryptedApiToggleRoute(req, res) {
   return encryptedApiRoute(res, async () => {
     const status = await encryptedApi.setEnabled(body?.enabled);
     audit(config, req, body.enabled ? "settings.encrypted-api-enable" : "settings.encrypted-api-disable", { port: status.port });
+    return status;
+  });
+}
+
+async function voiceRelayRoute(res, action) {
+  try {
+    return json(res, 200, await action(), { "cache-control": "no-store" });
+  } catch (error) {
+    if (error instanceof VoiceRelayError) return json(res, error.status, { error: error.message }, { "cache-control": "no-store" });
+    throw error;
+  }
+}
+
+async function voiceRelayConfigureRoute(req, res) {
+  const body = await readJson(req);
+  return voiceRelayRoute(res, async () => {
+    const wasEnabled = voiceRelay.settings().enabled;
+    const status = await voiceRelay.configure({ enabled: body?.enabled, port: body?.port, maxRange: body?.maxRange });
+    const action = !status.enabled ? "settings.voice-relay-disable" : wasEnabled ? "settings.voice-relay-update" : "settings.voice-relay-enable";
+    audit(config, req, action, { port: status.port, maxRange: status.maxRange });
+    return status;
+  });
+}
+
+async function voiceRelayRotateKeyRoute(req, res) {
+  const body = await readJson(req);
+  return voiceRelayRoute(res, async () => {
+    const status = await voiceRelay.rotateKey({ confirmed: body?.confirmed });
+    audit(config, req, "settings.voice-relay-rotate-key", { running: status.running });
     return status;
   });
 }

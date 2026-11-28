@@ -983,6 +983,7 @@ export function App() {
               onPasswordChanged={logoutAfterPasswordChange}
               publicListingUrl={publicDirectoryStatus?.serverId ? publicServerListingUrl(publicDirectoryStatus.serverId) : undefined}
               confirmAction={confirmDialog}
+              restartGate={restartGateChoice}
             />
           </LazyTabBoundary>
         </div>
@@ -1320,6 +1321,7 @@ export function App() {
           onPasswordChanged={logoutAfterPasswordChange}
           publicListingUrl={publicDirectoryStatus?.serverId ? publicServerListingUrl(publicDirectoryStatus.serverId) : undefined}
           confirmAction={confirmDialog}
+          restartGate={restartGateChoice}
         /></LazyTabBoundary>}
         </CrossPageWidgetRendererContext.Provider>
         {!redeploySetupOpen && tab !== "Maps" && <TaskProgress task={task} onDismiss={() => setTask(null)} />}

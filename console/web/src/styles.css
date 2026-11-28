@@ -7999,6 +7999,24 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .encrypted-api-field-heading button { flex: 0 0 auto; min-height: 36px; }
 @media (max-width: 900px) { .encrypted-api-details { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .encrypted-api-intro { flex-direction: column; align-items: stretch; gap: 12px; } }
+.voice-relay-requirements { display: grid; gap: 8px; padding: 12px 16px; border: 1px solid var(--accent); border-radius: 10px; background: var(--tint-n, rgba(198, 139, 74, .12)); }
+.voice-relay-requirements strong { display: flex; align-items: center; gap: 8px; color: var(--title); font-size: 13px; }
+.voice-relay-requirements ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; font-size: 13px; line-height: 1.5; }
+.voice-relay-battleye { display: grid; gap: 4px; padding: 12px 16px; border: 1px solid var(--danger); border-radius: 10px; color: var(--danger-text); font-size: 13px; line-height: 1.5; }
+.voice-relay-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+.voice-relay-tiles > div { min-width: 0; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-b, #151719); }
+.voice-relay-tiles dt { font-size: 12px; color: var(--text-subtle); }
+.voice-relay-tiles dd { margin: 4px 0 0; font-size: 14px; color: var(--title); overflow-wrap: anywhere; }
+.voice-relay-tiles dd.voice-relay-warn { color: var(--warning); }
+.voice-relay-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.voice-relay-fields label { display: grid; gap: 4px; font-size: 12px; color: var(--text-subtle); }
+.voice-relay-fields input { width: 140px; }
+.voice-relay-section p.voice-relay-help { margin-top: -8px; font-size: 12px; }
+.voice-relay-section p.voice-relay-note { font-size: 13px; }
+.voice-relay-restart { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding: 10px 14px; border: 1px solid var(--warning); border-radius: 10px; color: var(--warning); }
+.voice-relay-rotate { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 12px; border-top: 1px solid var(--border-strong); }
+.voice-relay-rotate .muted, .voice-relay-restart span { min-width: 0; flex: 1 1 260px; font-size: 13px; }
+@media (max-width: 700px) { .voice-relay-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .combat-panel { min-width: 0; }
 .players-view-segments .segmented-control-segment { white-space: normal; text-align: center; line-height: 1.3; }
 .combat-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 22px 0; }

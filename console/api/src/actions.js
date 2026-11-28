@@ -201,6 +201,9 @@ export const ROUTE_ACTIONS = {
   // key fingerprint and turns it on or off. Settings, so never reachable with an API key.
   "GET /api/settings/encrypted-api":           "settings:read",
   "POST /api/settings/encrypted-api":          "settings:write",
+  "GET /api/settings/voice-relay":             "settings:read",
+  "POST /api/settings/voice-relay":            "settings:write",
+  "POST /api/settings/voice-relay/rotate-key": "settings:write",
   "POST /api/settings/console-access/confirm": "settings:write",
   "POST /api/settings/public-directory":       "settings:write",
   "POST /api/settings/public-directory/claim": "settings:write",

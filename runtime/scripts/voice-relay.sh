@@ -5,6 +5,9 @@ cd "$(dirname "$0")/../.."
 
 COMPOSE_FILE="docker-compose.voice-relay.yml"
 ENV_FILE="runtime/generated/voice-relay.env"
+# Touched whenever something the Director writes into [GmeSettings] changes (on/off, AppID,
+# key), so the Console can tell from its mtime whether the Director needs a restart.
+DIRECTOR_STAMP="runtime/generated/voice-relay.director-stamp"
 APPKEY_FILE="runtime/secrets/gme-appkey.txt"
 IDENTITY_FILE="runtime/secrets/voice-relay-identity.txt"
 CONTAINER="dune-voice-relay"
@@ -13,6 +16,9 @@ IMAGE="dune-voice-relay:dev"
 DEFAULT_PORT=19790
 DEFAULT_APPID=1000000001
 DEFAULT_RANGE=10000
+PROFILE_FILE="${DUNE_GAMEPLAY_PROFILE:-runtime/generated/gameplay-profile.ini}"
+BATTLEYE_MESSAGE="BattlEye is not compatible with the Voice Relay: the voice client file can't load while BattlEye is on. Disable BattlEye (User Settings > Server Security, then restart the battlegroup) to use the Voice Relay."
+EXIT_BATTLEYE=3
 
 usage() {
   cat <<'EOF2'
@@ -22,7 +28,13 @@ Usage:
   voice-relay.sh disable            stop it and remove the container and image
   voice-relay.sh rotate-key         replace the GME AppKey (every issued voice token stops working)
   voice-relay.sh reconcile          start or stop it according to runtime/generated/voice-relay.env
+  voice-relay.sh guard              stop it if BattlEye is on (run at every Director start)
+  voice-relay.sh battleye           print "on" or "off": the server's BattlEye setting
   voice-relay.sh status             state, health and the relay's identity fingerprint
+
+The relay can't run while BattlEye is on (globally, or for any map or partition): players
+would need BattlEye, and BattlEye blocks the voice client file. "enable" refuses (exit 3),
+and "guard"/"reconcile" stop a running relay with a warning.
 
 The relay forwards proximity voice between players who run the gme-voice-shim client
 file. Enabling it also turns on GME voice tokens in the Director ([GmeSettings]); restart
@@ -37,6 +49,7 @@ load_env() {
   VOICE_RELAY_APPID="$DEFAULT_APPID"
   VOICE_RELAY_MAX_RANGE="$DEFAULT_RANGE"
   VOICE_RELAY_LOG_PINGS=0
+  VOICE_RELAY_STOPPED_REASON=""
   if [ -r "$ENV_FILE" ]; then
     # shellcheck disable=SC1090
     . "$ENV_FILE"
@@ -57,15 +70,42 @@ preserve_host_owner() {
   fi
 }
 
+touch_director_stamp() {
+  : >"$DIRECTOR_STAMP"
+  preserve_host_owner "$DIRECTOR_STAMP"
+}
+
 write_env() {
-  local enabled="$1" tmp
+  local enabled="$1" tmp old=""
   mkdir -p runtime/generated
+  if [ -r "$ENV_FILE" ]; then
+    old="$(sed -n 's/^DUNE_VOICE_RELAY_ENABLED=//p;s/^VOICE_RELAY_APPID=//p' "$ENV_FILE" | tr '\n' ' ')"
+  fi
   tmp="${ENV_FILE}.tmp-$$"
-  printf 'DUNE_VOICE_RELAY_ENABLED=%s\nVOICE_RELAY_PORT=%s\nVOICE_RELAY_APPID=%s\nVOICE_RELAY_MAX_RANGE=%s\nVOICE_RELAY_LOG_PINGS=%s\n' \
-    "$enabled" "$VOICE_RELAY_PORT" "$VOICE_RELAY_APPID" "$VOICE_RELAY_MAX_RANGE" "$VOICE_RELAY_LOG_PINGS" >"$tmp"
+  printf 'DUNE_VOICE_RELAY_ENABLED=%s\nVOICE_RELAY_PORT=%s\nVOICE_RELAY_APPID=%s\nVOICE_RELAY_MAX_RANGE=%s\nVOICE_RELAY_LOG_PINGS=%s\nVOICE_RELAY_STOPPED_REASON=%s\n' \
+    "$enabled" "$VOICE_RELAY_PORT" "$VOICE_RELAY_APPID" "$VOICE_RELAY_MAX_RANGE" "$VOICE_RELAY_LOG_PINGS" "$VOICE_RELAY_STOPPED_REASON" >"$tmp"
   chmod 600 "$tmp" 2>/dev/null || true
   mv "$tmp" "$ENV_FILE"
   preserve_host_owner "$ENV_FILE"
+  if [ "$old" != "$enabled $VOICE_RELAY_APPID " ]; then touch_director_stamp; fi
+}
+
+# BattlEye on anywhere (global, a map or a partition override) in the gameplay profile. The
+# stack passes no BattlEye launch argument, so this setting is the only switch.
+battleye_on() {
+  [ -r "$PROFILE_FILE" ] &&
+    grep -Eiq '^[[:space:]]*BattlEye\.Enabled[[:space:]]*=[[:space:]]*"?(true|1)"?[[:space:]]*$' "$PROFILE_FILE"
+}
+
+# Stops a running relay because BattlEye is on, and records why, so status and the Console can
+# say so. Turning it back on is refused until BattlEye is off.
+stop_for_battleye() {
+  load_env
+  [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] || return 0
+  VOICE_RELAY_STOPPED_REASON=battleye
+  write_env false
+  stop_relay
+  echo "Warning: the Voice Relay was stopped. $BATTLEYE_MESSAGE" >&2
 }
 
 # A secret file must be a plain file: as root, chmod/chown would follow a planted symlink.
@@ -159,6 +199,7 @@ room_prefix() {
 compose() {
   host_ids
   load_env
+  DUNE_HOST_REPO_ROOT="${DUNE_HOST_REPO_ROOT:-$(pwd -P)}" \
   COMPOSE_PROJECT_NAME="$PROJECT" DUNE_HOST_UID="$DUNE_HOST_UID" DUNE_HOST_GID="$DUNE_HOST_GID" \
     VOICE_RELAY_PORT="$VOICE_RELAY_PORT" VOICE_RELAY_APPID="$VOICE_RELAY_APPID" \
     VOICE_RELAY_MAX_RANGE="$VOICE_RELAY_MAX_RANGE" VOICE_RELAY_LOG_PINGS="$VOICE_RELAY_LOG_PINGS" \
@@ -211,6 +252,12 @@ status_relay() {
   else
     echo "Director: voice tokens off$([ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && echo " (restart it: dune restart director)")"
   fi
+  if battleye_on; then
+    echo "BattlEye: on. $BATTLEYE_MESSAGE"
+  fi
+  if [ "$VOICE_RELAY_STOPPED_REASON" = "battleye" ]; then
+    echo "Note: the relay was stopped because BattlEye was turned on."
+  fi
 }
 
 case "${1:-status}" in
@@ -229,10 +276,15 @@ case "${1:-status}" in
         *) usage >&2; exit 2 ;;
       esac
     done
+    if battleye_on; then
+      echo "$BATTLEYE_MESSAGE" >&2
+      exit "$EXIT_BATTLEYE"
+    fi
     check_port "$port"
     check_number "App ID" "$VOICE_RELAY_APPID" 1 4294967295
     check_number "Max range" "$VOICE_RELAY_MAX_RANGE" 1000 50000
     VOICE_RELAY_PORT="$port"
+    VOICE_RELAY_STOPPED_REASON=""
     write_env true
     start_relay
     if ! wait_for_relay; then
@@ -248,6 +300,7 @@ case "${1:-status}" in
     ;;
   disable)
     load_env
+    VOICE_RELAY_STOPPED_REASON=""
     write_env false
     stop_relay
     docker image rm "$IMAGE" >/dev/null 2>&1 || true
@@ -264,6 +317,8 @@ case "${1:-status}" in
     (umask 077 && new_appkey >"$tmp")
     mv "$tmp" "$APPKEY_FILE"
     ensure_appkey
+    mkdir -p runtime/generated
+    touch_director_stamp
     echo "New GME AppKey written. Every voice token issued so far stops working."
     if [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ]; then
       start_relay >/dev/null
@@ -273,7 +328,19 @@ case "${1:-status}" in
     ;;
   reconcile)
     load_env
-    if [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ]; then start_relay; else stop_relay; fi
+    if [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && battleye_on; then
+      stop_for_battleye
+    elif [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ]; then
+      start_relay
+    else
+      stop_relay
+    fi
+    ;;
+  guard)
+    if battleye_on; then stop_for_battleye; fi
+    ;;
+  battleye)
+    if battleye_on; then echo on; else echo off; fi
     ;;
   status) status_relay ;;
   help|--help|-h) usage ;;

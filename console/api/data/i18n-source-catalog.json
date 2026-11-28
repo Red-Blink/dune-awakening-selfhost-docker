@@ -143,6 +143,7 @@
     "Addons",
     "Addons Unavailable",
     "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
+    "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.",
     "Admin",
     "Admin Grant Items",
     "Admin Panel",
@@ -346,6 +347,10 @@
     "Bases",
     "Bases view",
     "BattlEye Anti-Cheat",
+    "BattlEye is not compatible with the Voice Relay.",
+    "BattlEye is not compatible with the Voice Relay. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to use it.",
+    "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.",
+    "BattlEye warning",
     "BattlEye.Enabled",
     "Battlegroup",
     "Battlegroup ID",
@@ -585,6 +590,7 @@
     "Clearing…",
     "Click a dotted cell to add it. New cells must remain connected edge-to-edge.",
     "Client \"",
+    "Client requirement",
     "Close",
     "Close JSON editor",
     "Close contents",
@@ -613,6 +619,7 @@
     "Collapse Schedule Server Restart",
     "Collapse Select Items",
     "Collapse Server Startup",
+    "Collapse Voice Relay",
     "Collapse Web Console Port",
     "Collect new chat messages",
     "Collecting",
@@ -708,18 +715,22 @@
     "Copy",
     "Copy API address",
     "Copy key fingerprint",
+    "Copy relay identity",
     "Copy this key now. It will not be shown again.",
     "Core Map",
     "Coriolis Coordinator",
     "Coriolis Countdown",
     "Coriolis Seed",
     "Cosmetics",
+    "Could not copy automatically. Select the value and copy it manually.",
     "Could not fill missing translations.",
     "Could not load API status:",
     "Could not load listings. Click again to retry.",
     "Could not load this section.",
     "Could not load translation database status.",
+    "Could not load voice relay status:",
     "Could not refresh API status:",
+    "Could not refresh voice relay status:",
     "Could not save DeepL API key.",
     "Could not save mesh enrollment secret.",
     "Could not synchronize translation database.",
@@ -1024,6 +1035,7 @@
     "ENABLE MEMORY SWAP",
     "Each active map or Sietch runs in its own game-server container. This is the maximum emergency swap each one may use; it is not a limit for the whole physical server.",
     "Each one is written when its map next restarts.",
+    "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.",
     "Earthy charcoal with saffron and olive silver.",
     "Edit",
     "Edit Base Backup",
@@ -1057,6 +1069,7 @@
     "Enable Matches",
     "Enable Memory Swap",
     "Enable Regis Tanks",
+    "Enable Voice Relay",
     "Enable all {count0} matching items",
     "Enable or disable all items on this page",
     "Enabled",
@@ -1075,12 +1088,14 @@
     "Engine.ini",
     "English",
     "English Phrase",
+    "Enter a UDP port from 1024 to 65535.",
     "Enter a plain-text translation of up to 1800 characters.",
     "Enter a port number between 1 and 65535.",
     "Enter a quantity between 1 and 1,000,000.",
     "Enter a supported value within the displayed range before saving.",
     "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.",
     "Enter a valid value for every changed setting before saving.",
+    "Enter a voice range from 1000 to 50000 cm.",
     "Enter an amount between 1 and",
     "Enter console password",
     "Enter package name",
@@ -1132,6 +1147,7 @@
     "Expand Schedule Server Restart",
     "Expand Select Items",
     "Expand Server Startup",
+    "Expand Voice Relay",
     "Expand Web Console Port",
     "Expand a row to use the same tools available on the main Bases page.",
     "Expansion",
@@ -1242,6 +1258,7 @@
     "Force spawn this stopped Deep Desert instance",
     "Force spawn this stopped map",
     "Format JSON",
+    "Forward UDP {count0} on your router to this host so players outside your network can connect. Turning the relay on or off, or rotating its key, needs a Director restart, which restarts Survival_1.",
     "Found",
     "French",
     "Frequency",
@@ -1460,6 +1477,7 @@
     "Inventory type",
     "Inventory view",
     "Iron charcoal with pale crimson and cold steel.",
+    "Issued",
     "Italian",
     "Item",
     "Item ID",
@@ -1609,6 +1627,7 @@
     "Loading Transactions",
     "Loading Updates",
     "Loading Vehicles",
+    "Loading Voice Relay...",
     "Loading active Spice Fields...",
     "Loading base backups...",
     "Loading base inventory…",
@@ -1805,6 +1824,7 @@
     "New password and confirmation do not match.",
     "New password must meet all password requirements.",
     "New player faction",
+    "New voice key in place. Restart the Director to apply it.",
     "Newest",
     "Next",
     "Next Delivery",
@@ -2129,8 +2149,10 @@
     "Players Shown",
     "Players are online",
     "Players in this Sietch will be disconnected. Other Sietches will remain running.",
+    "Players need a client file",
     "Players online",
     "Players view",
+    "Players without the file can still play normally; they just won't hear or be heard.",
     "Players → Player → Admin → Spawn Vehicle. Choose Regis Tank and a preset. The player must be online in Hagga.",
     "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
     "Polish",
@@ -2224,6 +2246,7 @@
     "RabbitMQ Game",
     "RabbitMQ Game Connections",
     "RabbitMQ command",
+    "Range 1000-50000 cm (10-500 m). 10000 is the game's own default.",
     "Rank",
     "Ranked Armor Multiplier",
     "Ranked Weapon Multiplier",
@@ -2334,6 +2357,7 @@
     "Regis Tanks restore:",
     "Reinstall Game Files",
     "Reinstall latest public release",
+    "Relay Identity",
     "Relinking restored characters to current Docker player identities.",
     "Reload",
     "Reload specializations",
@@ -2376,6 +2400,8 @@
     "Repairs recognized stuck Landsraad quest states. A safety backup is created when needed.",
     "Repeat Every",
     "Replace Passphrase",
+    "Replace the voice key. Every player's current voice login stops working until the Director restarts.",
+    "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones.",
     "Replaces",
     "Replaces only the bot's NPC sell listings from the active seed plan. Each write run creates a backup (when Safety Backups are on), clears the bot listings on the selected exchange, and seeds fresh stock; player listings are never touched. Augments use bottom-of-range rolls, with either discounted or original plan pricing.",
     "Replacing it does not re-encrypt older archives. They still need the passphrase they were made with.",
@@ -2411,10 +2437,12 @@
     "Restart All",
     "Restart Battlegroup",
     "Restart Broadcast Messages",
+    "Restart Director",
     "Restart Failed",
     "Restart History",
     "Restart Immediately",
     "Restart Messages Saved",
+    "Restart Needed",
     "Restart Now",
     "Restart On Public IP Change",
     "Restart Overmap",
@@ -2429,12 +2457,15 @@
     "Restart above to apply.",
     "Restart command finished. Waiting for services to become ready.",
     "Restart from the Maps tab to apply.",
+    "Restart it from Server Control.",
     "Restart later",
     "Restart later leaves the servers running as-is; the change applies at the next battlegroup restart, manual or automatic.",
     "Restart only this Sietch",
     "Restart queued",
+    "Restart queued. See the Restart Queue panel in Admin Tools.",
     "Restart queued. The remaining changes apply when the countdown completes — manage it under Admin Tools → Restart Queue.",
     "Restart queued. These changes apply when the countdown completes — manage it under Admin Tools → Restart Queue.",
+    "Restart the Director to apply the change. This restarts Survival_1.",
     "Restart the battlegroup so game sockets bind to the local IP.",
     "Restart the map after installing, moving or removing terminals for the changes to appear in-game.",
     "Restart this map by despawning and respawning its partition",
@@ -2451,8 +2482,10 @@
     "Restarting Survival_1",
     "Restarting The Console",
     "Restarting Web Console",
+    "Restarting the Director. This notice clears once it is back.",
     "Restarting the Dune server with the updated build.",
     "Restarting the console in",
+    "Restarting...",
     "Restore",
     "Restore All UserGame Defaults",
     "Restore Backup",
@@ -2509,6 +2542,9 @@
     "Right-drag to tilt and rotate.",
     "Roasted brown with spice orange and cool turquoise.",
     "Romanian",
+    "Rotate Key",
+    "Rotate Voice Key",
+    "Rotating...",
     "Routine",
     "Row Save Failed",
     "Row Saved Successfully",
@@ -2809,6 +2845,7 @@
     "Showing {count0}-{count1} of {count2} items ({count3} total).",
     "Showing {count0}-{count1} of {count2} items.",
     "Shown as a private in-game message",
+    "Shown while the relay is running.",
     "Shutdown Protection Install Failed",
     "Shutdown Protection Remove Failed",
     "Shutdown Protection Removed",
@@ -3023,6 +3060,8 @@
     "The Funcom token was changed successfully and the server is up and running.",
     "The Market Board is unsupported by the detected database schema.",
     "The Market Bot is unsupported by the detected database schema.",
+    "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
+    "The Voice Relay was stopped because BattlEye was turned on.",
     "The active seed plan could not be read. Choose another plan or upload a CSV.",
     "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.",
     "The archive's admin password is now this host's, so you may be asked to sign in again.",
@@ -3031,6 +3070,7 @@
     "The backup file must end with .backup.",
     "The bot cannot seed until an available plan is active.",
     "The bundled market seed plan is missing. Repair or reinstall the console release.",
+    "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
     "The console found invalid saved data for this page. Refresh the page and try again.",
     "The console is using a non-loopback database connection, so tunnel instructions are unavailable. No public binding will be created automatically.",
     "The console may have been updated since this page was loaded. Refresh to load the current version.",
@@ -3041,6 +3081,7 @@
     "The default password is \"dune\".",
     "The encrypted archive this console produced on the old server, downloaded from its Backups page.",
     "The existing terminals are removed and reinstalled at the new position in a single step.",
+    "The first start builds the relay and can take a few minutes.",
     "The first start can take a minute.",
     "The first two instances keep the standard PvE/PvP pair. Triple layouts let you choose the third instance role. A safety backup is created before removing instances.",
     "The game files are not installed on this host, so nothing that needs the database or the game images can run. Install them to continue.",
@@ -3095,6 +3136,8 @@
     "The whole base, including everything stored in it. Import it in Base Backups for any player, who redeploys it with the in-game base backup tool.",
     "There is not enough free disk space for a safe Dune server deployment. Free up disk space or move Docker's data-root to a larger disk, then retry.",
     "These settings apply to whichever Target is selected in the UserGame or Custom Settings tab -- server-wide (Global) when nothing is selected, or scoped to that specific map/partition once one is. Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; these are the supported controls that remain.",
+    "These values apply when you turn the relay on.",
+    "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers.",
     "Third Deep Desert role",
     "Third Instance",
     "This addon is deprecated and may stop receiving updates.",
@@ -3103,6 +3146,7 @@
     "This addon was blocked for safety and cannot be installed or opened.",
     "This addon was removed from the community catalog.",
     "This advanced editor bypasses normal in-game staking validation. Claiming a protected area does not guarantee that the game will permit building there, particularly around enemy camps and other restricted locations.",
+    "This also restarts Survival_1.",
     "This archive and this host each have their own admin audit history. Adopt the backup's history when moving the same server to new hardware. Keep this host's own history when restoring into a different server or rolling back a mistake.",
     "This archive was encrypted with the saved scheduled-backup passphrase.",
     "This backup belongs to a different Battlegroup. Adopt the backup identity when moving the same server to new hardware. Keep the current identity only when intentionally importing data into this different server.",
@@ -3121,6 +3165,7 @@
     "This guild has no members.",
     "This host is limited to",
     "This installation does not include the encrypted API access. Update Dune Docker to get it.",
+    "This installation does not include the voice relay. Update Dune Docker to get it.",
     "This is an administrative parking owner. Verify building access in-game after the transfer before using it broadly.",
     "This is an administrative parking owner. Verify the vehicle can still be entered and driven in-game after the transfer before using it broadly.",
     "This is the additional host swap file created and managed by the Console. Existing host swap is counted first, so this can be 0 GB when the host already has enough swap.",
@@ -3206,13 +3251,19 @@
     "Try again",
     "Try another search or channel.",
     "Turkish",
+    "Turn Off",
+    "Turn Off Voice Relay",
     "Turn On",
+    "Turn On Voice Relay",
     "Turn off automatic system backups first",
+    "Turn off the voice relay? Players lose voice chat until it is turned back on.",
+    "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1.",
     "Turning Off Schedule",
     "Type",
     "Type to search fillable items…",
     "Type to search items…",
     "Type:",
+    "UDP Port",
     "UTC",
     "Ukrainian",
     "Unallocated",
@@ -3351,6 +3402,12 @@
     "View Patch Notes",
     "Visible",
     "Vitals",
+    "Voice Range",
+    "Voice Range (cm)",
+    "Voice Relay",
+    "Voice Relay Status",
+    "Voice Tokens",
+    "Voice relay settings saved.",
     "Volcanic gray with soft silver and warm copper.",
     "Volume Used",
     "Volume used",
@@ -3971,7 +4028,7 @@
     ", then paste it below.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 282,
+        "line": 287,
         "nearby": [
           "[Your Server Page]",
           "Generated Claim Code",
@@ -4063,7 +4120,7 @@
     ". Open the new address shown in the result message.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 345,
+        "line": 350,
         "nearby": [
           "Change the browser port used by this web console.",
           "After saving, this page will stop responding on port",
@@ -4123,7 +4180,7 @@
     ". Update the environment value to change it.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 364,
+        "line": 369,
         "nearby": [
           "Change the password used to sign in to this web console.",
           "The login password is managed by",
@@ -4349,7 +4406,7 @@
     "[Your Server Page]": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 282,
+        "line": 287,
         "nearby": [
           "Public Listing Profile",
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from",
@@ -4358,7 +4415,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 281,
+        "line": 286,
         "nearby": [
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from",
           ", then paste it below.",
@@ -5059,7 +5116,7 @@
     "ABCD-EF12-3456": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 289,
+        "line": 294,
         "nearby": [
           ", then paste it below.",
           "Generated Claim Code",
@@ -5083,7 +5140,7 @@
     "About Anonymous Count": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 245,
+        "line": 250,
         "nearby": [
           "Listing Claim Failed",
           "Settings",
@@ -5384,7 +5441,7 @@
     "Action completed after creating a database backup.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1444,
+        "line": 1446,
         "nearby": [
           "Unset",
           "Action completed.",
@@ -5395,7 +5452,7 @@
     "Action completed.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1436,
+        "line": 1438,
         "nearby": [
           "Loading Settings",
           "Unset",
@@ -5404,7 +5461,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1445,
+        "line": 1447,
         "nearby": [
           "Action completed after creating a database backup.",
           "Not Installed"
@@ -6334,6 +6391,18 @@
         ]
       }
     ],
+    "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 227,
+        "nearby": [
+          "Starting",
+          "Stopping",
+          "The first start builds the relay and can take a few minutes.",
+          "Enable Voice Relay"
+        ]
+      }
+    ],
     "Admin": [
       {
         "file": "console/web/src/api/apiKeys.ts",
@@ -6590,7 +6659,7 @@
     "After saving, this page will stop responding on port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 345,
+        "line": 350,
         "nearby": [
           "Web Console Port",
           "Change the browser port used by this web console.",
@@ -7233,7 +7302,7 @@
     "Anonymous Count:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 253,
+        "line": 258,
         "nearby": [
           "About Anonymous Count",
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.",
@@ -7269,7 +7338,7 @@
     "API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 394,
+        "line": 405,
         "nearby": [
           "Collapse API Keys",
           "Expand API Keys",
@@ -7787,7 +7856,7 @@
     "At Least 13 Characters": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 367,
+        "line": 372,
         "nearby": [
           "Current password",
           "New Password",
@@ -7797,7 +7866,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 419,
+        "line": 430,
         "nearby": [
           "Expand API Keys",
           "API Keys",
@@ -8477,7 +8546,7 @@
     "Automatic Startup:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 323,
+        "line": 328,
         "nearby": [
           "Start Battlegroup Automatically",
           "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
@@ -9824,6 +9893,42 @@
           "Documentation",
           "Battlegroup Restarted Successfully",
           "Battlegroup Started Successfully"
+        ]
+      }
+    ],
+    "BattlEye is not compatible with the Voice Relay.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 250,
+        "nearby": [
+          "Players without the file can still play normally; they just won't hear or be heard.",
+          "BattlEye warning",
+          "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.",
+          "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on."
+        ]
+      }
+    ],
+    "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 252,
+        "nearby": [
+          "BattlEye warning",
+          "BattlEye is not compatible with the Voice Relay.",
+          "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
+          "The Voice Relay was stopped because BattlEye was turned on."
+        ]
+      }
+    ],
+    "BattlEye warning": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 249,
+        "nearby": [
+          "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers.",
+          "Players without the file can still play normally; they just won't hear or be heard.",
+          "BattlEye is not compatible with the Voice Relay.",
+          "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat."
         ]
       }
     ],
@@ -11440,7 +11545,7 @@
     "Change Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 377,
+        "line": 382,
         "nearby": [
           "Password requirements",
           "Saving...",
@@ -11472,7 +11577,7 @@
     "Change the browser port used by this web console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 344,
+        "line": 349,
         "nearby": [
           "Expand Web Console Port",
           "Web Console Port",
@@ -11496,7 +11601,7 @@
     "Change the password used to sign in to this web console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 363,
+        "line": 368,
         "nearby": [
           "Expand Login Password",
           "Login Password",
@@ -11556,7 +11661,7 @@
     "Changing Login Password...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 126,
+        "line": 131,
         "nearby": [
           "Password Change Failed",
           "New password and confirmation do not match.",
@@ -12641,7 +12746,7 @@
     "Claimed Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1225,
+        "line": 1226,
         "nearby": [
           "Community links",
           "Open Public Server Listing",
@@ -13077,6 +13182,18 @@
         ]
       }
     ],
+    "Client requirement": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 240,
+        "nearby": [
+          "Voice Relay",
+          "Voice Relay Status",
+          "Players need a client file",
+          "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them."
+        ]
+      }
+    ],
     "Close": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
@@ -13276,7 +13393,7 @@
     "Close navigation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1156,
+        "line": 1157,
         "nearby": [
           "Loading Updates",
           "Open Home",
@@ -13439,10 +13556,10 @@
     "Collapse API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 394,
+        "line": 405,
         "nearby": [
-          "Expand Encrypted API Access",
-          "Encrypted API Access",
+          "Expand Voice Relay",
+          "Voice Relay",
           "Expand API Keys",
           "API Keys"
         ]
@@ -13511,7 +13628,7 @@
     "Collapse Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 388,
+        "line": 393,
         "nearby": [
           "Saving...",
           "Change Password",
@@ -13547,7 +13664,7 @@
     "Collapse Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 361,
+        "line": 366,
         "nearby": [
           "Saving...",
           "Save And Restart Console",
@@ -13571,7 +13688,7 @@
     "Collapse Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 275,
+        "line": 280,
         "nearby": [
           "Refresh",
           "Server listing issue:",
@@ -13607,7 +13724,7 @@
     "Collapse Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 307,
+        "line": 312,
         "nearby": [
           "Verifying...",
           "Verify Generated Code",
@@ -13616,10 +13733,22 @@
         ]
       }
     ],
+    "Collapse Voice Relay": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 399,
+        "nearby": [
+          "Expand Encrypted API Access",
+          "Encrypted API Access",
+          "Expand Voice Relay",
+          "Voice Relay"
+        ]
+      }
+    ],
     "Collapse Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 342,
+        "line": 347,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -13932,7 +14061,7 @@
     "Community links": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1218,
+        "line": 1219,
         "nearby": [
           "Report Issues",
           "Get Help",
@@ -14156,7 +14285,7 @@
     "Confirm new password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 368,
+        "line": 373,
         "nearby": [
           "Matches",
           "Passwords do not match",
@@ -14168,7 +14297,7 @@
     "Confirm New Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 368,
+        "line": 373,
         "nearby": [
           "New Password",
           "At Least 13 Characters",
@@ -14367,7 +14496,7 @@
     "Console Language": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1229,
+        "line": 1230,
         "nearby": [
           "Claimed Listing",
           "Unclaimed Listing",
@@ -14376,7 +14505,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1230,
+        "line": 1231,
         "nearby": [
           "Unclaimed Listing",
           "Join Discord"
@@ -14395,7 +14524,7 @@
     "Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 347,
+        "line": 352,
         "nearby": [
           "After saving, this page will stop responding on port",
           ". Open the new address shown in the result message.",
@@ -14927,6 +15056,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 291,
+        "nearby": [
+          "Relay Identity",
+          "Copy relay identity",
+          "Copy",
+          "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay."
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
         "line": 303,
         "nearby": [
@@ -14956,6 +15095,16 @@
           "Copied",
           "Compare this fingerprint with the one shown by your tool before trusting the connection.",
           "Created when HTTPS API access is first enabled."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 291,
+        "nearby": [
+          "Copy relay identity",
+          "Copied",
+          "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
+          "Shown while the relay is running."
         ]
       },
       {
@@ -14998,6 +15147,18 @@
         "nearby": [
           "Enable HTTPS API access to use this address.",
           "Key Fingerprint",
+          "Copied",
+          "Copy"
+        ]
+      }
+    ],
+    "Copy relay identity": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 290,
+        "nearby": [
+          "Range 1000-50000 cm (10-500 m). 10000 is the game's own default.",
+          "Relay Identity",
           "Copied",
           "Copy"
         ]
@@ -15142,6 +15303,18 @@
         ]
       }
     ],
+    "Could not load voice relay status:": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 213,
+        "nearby": [
+          "Director",
+          "This also restarts Survival_1.",
+          "Retrying automatically.",
+          "Loading Voice Relay..."
+        ]
+      }
+    ],
     "Could not refresh API status:": [
       {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
@@ -15151,6 +15324,18 @@
           "Encrypted API Status",
           "Retrying automatically.",
           "This installation does not include the encrypted API access. Update Dune Docker to get it."
+        ]
+      }
+    ],
+    "Could not refresh voice relay status:": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 259,
+        "nearby": [
+          "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
+          "The Voice Relay was stopped because BattlEye was turned on.",
+          "Retrying automatically.",
+          "This installation does not include the voice relay. Update Dune Docker to get it."
         ]
       }
     ],
@@ -15623,7 +15808,7 @@
     "Current password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 366,
+        "line": 371,
         "nearby": [
           ". Update the environment value to change it.",
           "Current Password",
@@ -15635,7 +15820,7 @@
     "Current Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 366,
+        "line": 371,
         "nearby": [
           "The login password is managed by",
           ". Update the environment value to change it.",
@@ -17910,6 +18095,16 @@
           "Text Router",
           "Survival 1"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 186,
+        "nearby": [
+          "Rotate Voice Key",
+          "Rotate Key",
+          "This also restarts Survival_1.",
+          "Could not load voice relay status:"
+        ]
       }
     ],
     "Director heartbeat not recently observed": [
@@ -19452,6 +19647,18 @@
         ]
       }
     ],
+    "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 243,
+        "nearby": [
+          "Client requirement",
+          "Players need a client file",
+          "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers.",
+          "Players without the file can still play normally; they just won't hear or be heard."
+        ]
+      }
+    ],
     "Earthy charcoal with saffron and olive silver.": [
       {
         "file": "console/web/src/themes/consolePalettes.ts",
@@ -20004,6 +20211,18 @@
         ]
       }
     ],
+    "Enable Voice Relay": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 232,
+        "nearby": [
+          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.",
+          "The first start builds the relay and can take a few minutes.",
+          "Voice Relay",
+          "Voice Relay Status"
+        ]
+      }
+    ],
     "Enabled": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -20166,12 +20385,12 @@
     "Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 388,
+        "line": 393,
         "nearby": [
           "Collapse Encrypted API Access",
           "Expand Encrypted API Access",
-          "Collapse API Keys",
-          "Expand API Keys"
+          "Collapse Voice Relay",
+          "Expand Voice Relay"
         ]
       }
     ],
@@ -20235,7 +20454,7 @@
     "Enter a port number between 1 and 65535.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 143,
+        "line": 148,
         "nearby": [
           "Password Change Failed",
           "Port Change Failed",
@@ -20362,7 +20581,7 @@
     "Enter your current login password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 114,
+        "line": 119,
         "nearby": [
           "Password Change Failed",
           "New password must meet all password requirements."
@@ -20836,9 +21055,9 @@
     "Expand API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 394,
+        "line": 405,
         "nearby": [
-          "Encrypted API Access",
+          "Voice Relay",
           "Collapse API Keys",
           "API Keys",
           "At Least 13 Characters"
@@ -20908,12 +21127,12 @@
     "Expand Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 388,
+        "line": 393,
         "nearby": [
           "Change Password",
           "Collapse Encrypted API Access",
           "Encrypted API Access",
-          "Collapse API Keys"
+          "Collapse Voice Relay"
         ]
       }
     ],
@@ -20944,7 +21163,7 @@
     "Expand Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 361,
+        "line": 366,
         "nearby": [
           "Save And Restart Console",
           "Collapse Login Password",
@@ -20968,7 +21187,7 @@
     "Expand Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 275,
+        "line": 280,
         "nearby": [
           "Server listing issue:",
           "Collapse Public Listing Profile",
@@ -21004,7 +21223,7 @@
     "Expand Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 307,
+        "line": 312,
         "nearby": [
           "Verify Generated Code",
           "Collapse Server Startup",
@@ -21013,10 +21232,22 @@
         ]
       }
     ],
+    "Expand Voice Relay": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 399,
+        "nearby": [
+          "Encrypted API Access",
+          "Collapse Voice Relay",
+          "Voice Relay",
+          "Collapse API Keys"
+        ]
+      }
+    ],
     "Expand Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 342,
+        "line": 347,
         "nearby": [
           "Disabled",
           "Collapse Web Console Port",
@@ -21491,7 +21722,7 @@
     "Files Checklist": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 445,
+        "line": 456,
         "nearby": [
           "Special Character",
           "Runtime Configuration",
@@ -22652,7 +22883,7 @@
     "Found": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 446,
+        "line": 457,
         "nearby": [
           "Runtime Configuration",
           "Files Checklist",
@@ -23318,7 +23549,7 @@
     "Generated Claim Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 284,
+        "line": 289,
         "nearby": [
           "[Your Server Page]",
           ", then paste it below.",
@@ -23400,7 +23631,7 @@
     "Get Help": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1199,
+        "line": 1200,
         "nearby": [
           "Requests",
           "Report Issues",
@@ -24508,7 +24739,7 @@
     "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 245,
+        "line": 250,
         "nearby": [
           "Settings",
           "About Anonymous Count",
@@ -26088,6 +26319,18 @@
         ]
       }
     ],
+    "Issued": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 35,
+        "nearby": [
+          "Running",
+          "Restart Needed",
+          "Off",
+          "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1."
+        ]
+      }
+    ],
     "it": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -26572,7 +26815,7 @@
     "Join Discord": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1240,
+        "line": 1241,
         "nearby": [
           "Console Language",
           "Support Project"
@@ -27714,7 +27957,7 @@
     "Listing Claim Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 226,
+        "line": 231,
         "nearby": [
           "Verifying Listing Claim...",
           "Public Listing Claimed",
@@ -27912,7 +28155,7 @@
     "Loading Addons": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1111,
+        "line": 1112,
         "nearby": [
           "Loading Maps",
           "Loading Care Package",
@@ -27922,7 +28165,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1280,
+        "line": 1281,
         "nearby": [
           "Loading Maps",
           "Loading Care Package",
@@ -27934,7 +28177,7 @@
     "Loading Admin Tools": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 994,
+        "line": 995,
         "nearby": [
           "Dune Docker Console",
           "Loading Settings",
@@ -27944,7 +28187,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1276,
+        "line": 1277,
         "nearby": [
           "Loading Market Board",
           "Loading Landsraad",
@@ -27968,7 +28211,7 @@
     "Loading Backups": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1003,
+        "line": 1004,
         "nearby": [
           "Loading Settings",
           "Loading Admin Tools",
@@ -27978,7 +28221,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1284,
+        "line": 1285,
         "nearby": [
           "Loading Database",
           "Loading Storage",
@@ -28038,7 +28281,7 @@
     "Loading Bases": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1071,
+        "line": 1072,
         "nearby": [
           "Loading Player Details",
           "Loading Guilds",
@@ -28048,7 +28291,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1272,
+        "line": 1273,
         "nearby": [
           "Loading Player Details",
           "Loading Guilds",
@@ -28114,7 +28357,7 @@
     "Loading Care Package": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1108,
+        "line": 1109,
         "nearby": [
           "Loading Live Map",
           "Loading Maps",
@@ -28124,7 +28367,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1279,
+        "line": 1280,
         "nearby": [
           "Loading Live Map",
           "Loading Maps",
@@ -28136,7 +28379,7 @@
     "Loading Chat": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1117,
+        "line": 1118,
         "nearby": [
           "Loading Addons",
           "Loading Logs",
@@ -28146,7 +28389,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1304,
+        "line": 1305,
         "nearby": [
           "Loading Backups",
           "Loading Logs",
@@ -28252,7 +28495,7 @@
     "Loading Database": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1034,
+        "line": 1035,
         "nearby": [
           "Loading Admin Tools",
           "Loading Backups",
@@ -28262,7 +28505,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1282,
+        "line": 1283,
         "nearby": [
           "Loading Addons",
           "Loading Language",
@@ -28360,7 +28603,7 @@
     "Loading Guilds": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1068,
+        "line": 1069,
         "nearby": [
           "Loading Players",
           "Loading Player Details",
@@ -28370,7 +28613,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1271,
+        "line": 1272,
         "nearby": [
           "Loading Players",
           "Loading Player Details",
@@ -28417,7 +28660,7 @@
     "Loading Landsraad": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1080,
+        "line": 1081,
         "nearby": [
           "Loading Vehicles",
           "Loading Market Board",
@@ -28427,7 +28670,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1275,
+        "line": 1276,
         "nearby": [
           "Loading Vehicles",
           "Loading Market Board",
@@ -28451,7 +28694,7 @@
     "Loading Language": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1281,
+        "line": 1282,
         "nearby": [
           "Loading Care Package",
           "Loading Addons",
@@ -28485,7 +28728,7 @@
     "Loading Live Map": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1084,
+        "line": 1085,
         "nearby": [
           "Loading Market Board",
           "Loading Landsraad",
@@ -28495,7 +28738,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1277,
+        "line": 1278,
         "nearby": [
           "Loading Landsraad",
           "Loading Admin Tools",
@@ -28507,7 +28750,7 @@
     "Loading Logs": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1114,
+        "line": 1115,
         "nearby": [
           "Loading Care Package",
           "Loading Addons",
@@ -28517,7 +28760,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1303,
+        "line": 1304,
         "nearby": [
           "Loading Storage",
           "Loading Backups",
@@ -28553,7 +28796,7 @@
     "Loading Maps": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1105,
+        "line": 1106,
         "nearby": [
           "Loading Landsraad",
           "Loading Live Map",
@@ -28563,7 +28806,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1278,
+        "line": 1279,
         "nearby": [
           "Loading Admin Tools",
           "Loading Live Map",
@@ -28585,7 +28828,7 @@
     "Loading Market Board": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1077,
+        "line": 1078,
         "nearby": [
           "Loading Bases",
           "Loading Vehicles",
@@ -28595,7 +28838,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1274,
+        "line": 1275,
         "nearby": [
           "Loading Bases",
           "Loading Vehicles",
@@ -28662,7 +28905,7 @@
     "Loading Player Details": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1052,
+        "line": 1053,
         "nearby": [
           "Loading Database",
           "Loading Players",
@@ -28672,7 +28915,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1270,
+        "line": 1271,
         "nearby": [
           "Loading Services",
           "Loading Players",
@@ -28684,7 +28927,7 @@
     "Loading Players": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1042,
+        "line": 1043,
         "nearby": [
           "Loading Backups",
           "Loading Database",
@@ -28694,7 +28937,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1270,
+        "line": 1271,
         "nearby": [
           "Support Project",
           "Loading Services",
@@ -28742,7 +28985,7 @@
     "Loading Services": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1269,
+        "line": 1270,
         "nearby": [
           "Support Project",
           "Loading Players",
@@ -28763,7 +29006,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1319,
+        "line": 1320,
         "nearby": [
           "Loading Chat",
           "Loading Updates",
@@ -28810,7 +29053,7 @@
     "Loading Storage": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1283,
+        "line": 1284,
         "nearby": [
           "Loading Language",
           "Loading Database",
@@ -28867,7 +29110,7 @@
     "Loading Updates": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1121,
+        "line": 1122,
         "nearby": [
           "Loading Logs",
           "Loading Chat",
@@ -28877,7 +29120,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1305,
+        "line": 1306,
         "nearby": [
           "Loading Logs",
           "Loading Chat",
@@ -28889,7 +29132,7 @@
     "Loading Vehicles": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1074,
+        "line": 1075,
         "nearby": [
           "Loading Guilds",
           "Loading Bases",
@@ -28899,7 +29142,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1273,
+        "line": 1274,
         "nearby": [
           "Loading Guilds",
           "Loading Bases",
@@ -28925,6 +29168,18 @@
           "Cancel Delete",
           "Vehicles",
           "Refresh"
+        ]
+      }
+    ],
+    "Loading Voice Relay...": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 214,
+        "nearby": [
+          "Could not load voice relay status:",
+          "Retrying automatically.",
+          "Starting",
+          "Stopping"
         ]
       }
     ],
@@ -29247,7 +29502,7 @@
     "Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 361,
+        "line": 366,
         "nearby": [
           "Collapse Login Password",
           "Expand Login Password",
@@ -29259,7 +29514,7 @@
     "Login Password Changed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 132,
+        "line": 137,
         "nearby": [
           "New password and confirmation do not match.",
           "Changing Login Password...",
@@ -29353,7 +29608,7 @@
     "Lowercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 420,
+        "line": 431,
         "nearby": [
           "API Keys",
           "At Least 13 Characters",
@@ -30013,7 +30268,7 @@
     "Matches": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 368,
+        "line": 373,
         "nearby": [
           "At Least 13 Characters",
           "Confirm New Password",
@@ -30602,7 +30857,7 @@
     "Missing": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 446,
+        "line": 457,
         "nearby": [
           "Files Checklist",
           "Found",
@@ -31351,7 +31606,7 @@
     "New Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 367,
+        "line": 372,
         "nearby": [
           "Current Password",
           "Current password",
@@ -31373,7 +31628,7 @@
     "New password and confirmation do not match.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 122,
+        "line": 127,
         "nearby": [
           "New password must meet all password requirements.",
           "Password Change Failed",
@@ -31385,7 +31640,7 @@
     "New password must meet all password requirements.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 118,
+        "line": 123,
         "nearby": [
           "Enter your current login password.",
           "Password Change Failed",
@@ -33152,6 +33407,14 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 25,
+        "nearby": [
+          "Disabled",
+          "Stopped"
+        ]
+      },
+      {
         "file": "console/web/src/features/maps/CombatSettingsNotice.tsx",
         "line": 11,
         "nearby": [
@@ -33201,7 +33464,7 @@
     "Not Installed": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1451,
+        "line": 1453,
         "nearby": [
           "Action completed after creating a database backup.",
           "Action completed."
@@ -33492,7 +33755,7 @@
     "Number": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 422,
+        "line": 433,
         "nearby": [
           "Lowercase Letter",
           "Uppercase Letter",
@@ -33632,6 +33895,18 @@
           "Read-only view of the CHOAM exchange.",
           "item",
           "listed for the current filter."
+        ]
+      }
+    ],
+    "Off": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 35,
+        "nearby": [
+          "Restart Needed",
+          "Issued",
+          "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1.",
+          "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones."
         ]
       }
     ],
@@ -34205,7 +34480,7 @@
     "Open Home": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1147,
+        "line": 1148,
         "nearby": [
           "Loading Chat",
           "Loading Updates",
@@ -34253,7 +34528,7 @@
     "Open navigation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1156,
+        "line": 1157,
         "nearby": [
           "Open Home",
           "Close navigation",
@@ -34265,7 +34540,7 @@
     "Open Public Server Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1224,
+        "line": 1225,
         "nearby": [
           "Get Help",
           "Community links",
@@ -35411,14 +35686,14 @@
     "Password Change Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 114,
+        "line": 119,
         "nearby": [
           "Enter your current login password."
         ]
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 118,
+        "line": 123,
         "nearby": [
           "Enter your current login password.",
           "New password must meet all password requirements."
@@ -35426,7 +35701,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 122,
+        "line": 127,
         "nearby": [
           "New password must meet all password requirements.",
           "New password and confirmation do not match.",
@@ -35435,7 +35710,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 135,
+        "line": 140,
         "nearby": [
           "Login Password Changed",
           "Signing you out so you can log back in with the new password.",
@@ -35500,7 +35775,7 @@
     "Password requirements": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 372,
+        "line": 377,
         "nearby": [
           "Confirm new password",
           "Password Requirements",
@@ -35512,7 +35787,7 @@
     "Password Requirements": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 371,
+        "line": 376,
         "nearby": [
           "Passwords do not match",
           "Confirm new password",
@@ -35536,7 +35811,7 @@
     "Passwords do not match": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 368,
+        "line": 373,
         "nearby": [
           "Confirm New Password",
           "Matches",
@@ -36566,6 +36841,18 @@
         ]
       }
     ],
+    "Players need a client file": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 241,
+        "nearby": [
+          "Voice Relay Status",
+          "Client requirement",
+          "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.",
+          "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers."
+        ]
+      }
+    ],
     "Players online": [
       {
         "file": "console/web/src/App.tsx",
@@ -36605,6 +36892,18 @@
           "Players",
           "Filter",
           "Status filtering isn't available on this database version"
+        ]
+      }
+    ],
+    "Players without the file can still play normally; they just won't hear or be heard.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 245,
+        "nearby": [
+          "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.",
+          "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers.",
+          "BattlEye warning",
+          "BattlEye is not compatible with the Voice Relay."
         ]
       }
     ],
@@ -36654,7 +36953,7 @@
     "Port Change Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 143,
+        "line": 148,
         "nearby": [
           "Signing you out so you can log back in with the new password.",
           "Password Change Failed",
@@ -36664,7 +36963,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 163,
+        "line": 168,
         "nearby": [
           "Saving Web Console Port...",
           "Web Console Port Saved",
@@ -37532,7 +37831,7 @@
     "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 280,
+        "line": 285,
         "nearby": [
           "Expand Public Listing Profile",
           "Public Listing Profile",
@@ -37586,7 +37885,7 @@
     "Public Listing Claimed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 219,
+        "line": 224,
         "nearby": [
           "Server Startup Save Failed",
           "Verifying Listing Claim...",
@@ -37598,7 +37897,7 @@
     "Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 277,
+        "line": 282,
         "nearby": [
           "Collapse Public Listing Profile",
           "Expand Public Listing Profile",
@@ -38240,6 +38539,18 @@
           "Combined RAM and swap usage",
           "Swap",
           "Used)"
+        ]
+      }
+    ],
+    "Range 1000-50000 cm (10-500 m). 10000 is the game's own default.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 283,
+        "nearby": [
+          "Saving...",
+          "Save",
+          "Relay Identity",
+          "Copy relay identity"
         ]
       }
     ],
@@ -39818,6 +40129,18 @@
         ]
       }
     ],
+    "Relay Identity": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 289,
+        "nearby": [
+          "Save",
+          "Range 1000-50000 cm (10-500 m). 10000 is the game's own default.",
+          "Copy relay identity",
+          "Copied"
+        ]
+      }
+    ],
     "Relinking restored characters to current Docker player identities.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -40598,6 +40921,30 @@
         ]
       }
     ],
+    "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 47,
+        "nearby": [
+          "Off",
+          "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1.",
+          "Turn On Voice Relay",
+          "Turn On"
+        ]
+      }
+    ],
+    "Replace the voice key. Every player's current voice login stops working until the Director restarts.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 308,
+        "nearby": [
+          "Restart Director",
+          "Restart it from Server Control.",
+          "Rotating...",
+          "Rotate Key"
+        ]
+      }
+    ],
     "Replaces": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -40649,7 +40996,7 @@
     "Report Issues": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1198,
+        "line": 1199,
         "nearby": [
           "Open navigation",
           "Requests",
@@ -40679,7 +41026,7 @@
     "Requests": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1197,
+        "line": 1198,
         "nearby": [
           "Close navigation",
           "Open navigation",
@@ -41201,6 +41548,18 @@
         ]
       }
     ],
+    "Restart Director": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 303,
+        "nearby": [
+          "Restart the Director to apply the change. This restarts Survival_1.",
+          "Restarting...",
+          "Restart it from Server Control.",
+          "Replace the voice key. Every player's current voice login stops working until the Director restarts."
+        ]
+      }
+    ],
     "Restart Failed": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -41257,6 +41616,18 @@
         ]
       }
     ],
+    "Restart it from Server Control.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 304,
+        "nearby": [
+          "Restarting...",
+          "Restart Director",
+          "Replace the voice key. Every player's current voice login stops working until the Director restarts.",
+          "Rotating..."
+        ]
+      }
+    ],
     "Restart later": [
       {
         "file": "console/web/src/App.tsx",
@@ -41289,6 +41660,18 @@
           "Restart Queue Saved",
           "Restart Queue Save Failed",
           "Cancel Restart"
+        ]
+      }
+    ],
+    "Restart Needed": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 34,
+        "nearby": [
+          "Unhealthy",
+          "Running",
+          "Issued",
+          "Off"
         ]
       }
     ],
@@ -41565,6 +41948,18 @@
         ]
       }
     ],
+    "Restart the Director to apply the change. This restarts Survival_1.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 301,
+        "nearby": [
+          "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
+          "Shown while the relay is running.",
+          "Restarting...",
+          "Restart Director"
+        ]
+      }
+    ],
     "Restart the map after installing, moving or removing terminals for the changes to appear in-game.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -41800,6 +42195,18 @@
           "Building Web Console",
           "Console Update Already Running",
           "Updating Console"
+        ]
+      }
+    ],
+    "Restarting...": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 303,
+        "nearby": [
+          "Shown while the relay is running.",
+          "Restart the Director to apply the change. This restarts Survival_1.",
+          "Restart Director",
+          "Restart it from Server Control."
         ]
       }
     ],
@@ -42662,6 +43069,26 @@
           "This installation does not include the encrypted API access. Update Dune Docker to get it.",
           "HTTPS API Address"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 213,
+        "nearby": [
+          "This also restarts Survival_1.",
+          "Could not load voice relay status:",
+          "Loading Voice Relay...",
+          "Starting"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 259,
+        "nearby": [
+          "The Voice Relay was stopped because BattlEye was turned on.",
+          "Could not refresh voice relay status:",
+          "This installation does not include the voice relay. Update Dune Docker to get it.",
+          "Status"
+        ]
       }
     ],
     "Returns": [
@@ -42876,6 +43303,49 @@
           "Imperial plum with pale orchid and antique gold.",
           "Graphite blue with steel silver and sea green.",
           "Neutral charcoal with pale blue and warm ivory."
+        ]
+      }
+    ],
+    "Rotate Key": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 175,
+        "nearby": [
+          "Turn Off",
+          "Rotate Voice Key",
+          "Director",
+          "This also restarts Survival_1."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 309,
+        "nearby": [
+          "Replace the voice key. Every player's current voice login stops working until the Director restarts.",
+          "Rotating..."
+        ]
+      }
+    ],
+    "Rotate Voice Key": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 175,
+        "nearby": [
+          "Turn Off Voice Relay",
+          "Turn Off",
+          "Rotate Key",
+          "Director"
+        ]
+      }
+    ],
+    "Rotating...": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 309,
+        "nearby": [
+          "Restart it from Server Control.",
+          "Replace the voice key. Every player's current voice login stops working until the Director restarts.",
+          "Rotate Key"
         ]
       }
     ],
@@ -43335,6 +43805,16 @@
           "Could not load API status:",
           "Retrying automatically."
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 30,
+        "nearby": [
+          "Starting",
+          "Unhealthy",
+          "Restart Needed",
+          "Issued"
+        ]
       }
     ],
     "Running database migrations for the updated build.": [
@@ -43386,7 +43866,7 @@
     "Runtime Configuration": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 432,
+        "line": 443,
         "nearby": [
           "Number",
           "Special Character",
@@ -43398,7 +43878,7 @@
     "Runtime file checks have not loaded yet.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 447,
+        "line": 458,
         "nearby": [
           "Found",
           "Missing",
@@ -43790,7 +44270,7 @@
     "Save And Restart Console": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 350,
+        "line": 355,
         "nearby": [
           "Console Port",
           "Saving...",
@@ -44283,7 +44763,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 254,
+        "line": 259,
         "nearby": [
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.",
           "Anonymous Count:",
@@ -44293,7 +44773,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 265,
+        "line": 270,
         "nearby": [
           "Disabled",
           "Server Listing:",
@@ -44302,7 +44782,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 324,
+        "line": 329,
         "nearby": [
           "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
           "Automatic Startup:",
@@ -44517,7 +44997,7 @@
     "Saving Server Startup...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 194,
+        "line": 199,
         "nearby": [
           "Web Console Port Saved",
           "Port Change Failed",
@@ -44585,7 +45065,7 @@
     "Saving Web Console Port...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 149,
+        "line": 154,
         "nearby": [
           "Port Change Failed",
           "Enter a port number between 1 and 65535.",
@@ -44662,7 +45142,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 350,
+        "line": 355,
         "nearby": [
           ". Open the new address shown in the result message.",
           "Console Port",
@@ -44672,7 +45152,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 377,
+        "line": 382,
         "nearby": [
           "Password Requirements",
           "Password requirements",
@@ -44688,6 +45168,16 @@
           "OFF",
           "Save Schedule",
           "Cancel"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 281,
+        "nearby": [
+          "UDP Port",
+          "Voice Range (cm)",
+          "Save",
+          "Range 1000-50000 cm (10-500 m). 10000 is the game's own default."
         ]
       },
       {
@@ -46419,7 +46909,7 @@
     "Server listing issue:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 271,
+        "line": 276,
         "nearby": [
           "Disabled",
           "Refresh",
@@ -46431,7 +46921,7 @@
     "Server Listing:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 264,
+        "line": 269,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -46466,7 +46956,7 @@
     "Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 309,
+        "line": 314,
         "nearby": [
           "Collapse Server Startup",
           "Expand Server Startup",
@@ -46478,7 +46968,7 @@
     "Server Startup Save Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 206,
+        "line": 211,
         "nearby": [
           "The Battlegroup will start automatically after the Linux host boots.",
           "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
@@ -46490,7 +46980,7 @@
     "Server Startup Saved": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 200,
+        "line": 205,
         "nearby": [
           "Port Change Failed",
           "Saving Server Startup...",
@@ -46977,7 +47467,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 243,
+        "line": 248,
         "nearby": [
           "Public Listing Claimed",
           "Listing Claim Failed",
@@ -47497,6 +47987,18 @@
         ]
       }
     ],
+    "Shown while the relay is running.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 297,
+        "nearby": [
+          "Copy",
+          "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.",
+          "Restart the Director to apply the change. This restarts Survival_1.",
+          "Restarting..."
+        ]
+      }
+    ],
     "Shutdown Protection Install Failed": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -47756,7 +48258,7 @@
     "Signing you out so you can log back in with the new password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 132,
+        "line": 137,
         "nearby": [
           "Changing Login Password...",
           "Login Password Changed",
@@ -48244,7 +48746,7 @@
     "Special Character": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 423,
+        "line": 434,
         "nearby": [
           "Uppercase Letter",
           "Number",
@@ -48472,7 +48974,7 @@
     "Start Battlegroup Automatically": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 313,
+        "line": 318,
         "nearby": [
           "Expand Server Startup",
           "Server Startup",
@@ -48592,6 +49094,26 @@
           "Loading Encrypted API Access...",
           "Stopping",
           "Let external tools read the Console API over HTTPS using an API key. Your Console login stays at its current address."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 28,
+        "nearby": [
+          "Disabled",
+          "Stopped",
+          "Unhealthy",
+          "Running"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 218,
+        "nearby": [
+          "Retrying automatically.",
+          "Loading Voice Relay...",
+          "Stopping",
+          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below."
         ]
       }
     ],
@@ -48809,6 +49331,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 264,
+        "nearby": [
+          "Retrying automatically.",
+          "This installation does not include the voice relay. Update Dune Docker to get it.",
+          "UDP Port",
+          "Voice Range"
+        ]
+      },
+      {
         "file": "console/web/src/components/PortChecklist.tsx",
         "line": 15,
         "nearby": [
@@ -48993,6 +49525,16 @@
           "Starting",
           "Unhealthy"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 27,
+        "nearby": [
+          "Not Available",
+          "Disabled",
+          "Starting",
+          "Unhealthy"
+        ]
       }
     ],
     "Stopping": [
@@ -49014,6 +49556,16 @@
           "Starting",
           "Let external tools read the Console API over HTTPS using an API key. Your Console login stays at its current address.",
           "The first start can take a minute."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 218,
+        "nearby": [
+          "Loading Voice Relay...",
+          "Starting",
+          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.",
+          "The first start builds the relay and can take a few minutes."
         ]
       }
     ],
@@ -49367,7 +49919,7 @@
     "Support Project": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1241,
+        "line": 1242,
         "nearby": [
           "Join Discord",
           "Loading Services"
@@ -50590,7 +51142,7 @@
     "The Battlegroup will start automatically after the Linux host boots.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 202,
+        "line": 207,
         "nearby": [
           "Saving Server Startup...",
           "Server Startup Saved",
@@ -50623,10 +51175,22 @@
         ]
       }
     ],
+    "The client file remembers this the first time it connects. Players can also set relay_pin to this value in gmeshim.ini to lock their client to this relay.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 296,
+        "nearby": [
+          "Copied",
+          "Copy",
+          "Shown while the relay is running.",
+          "Restart the Director to apply the change. This restarts Survival_1."
+        ]
+      }
+    ],
     "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 314,
+        "line": 319,
         "nearby": [
           "Server Startup",
           "Start Battlegroup Automatically",
@@ -50708,7 +51272,7 @@
     "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 203,
+        "line": 208,
         "nearby": [
           "Server Startup Saved",
           "The Battlegroup will start automatically after the Linux host boots.",
@@ -50817,6 +51381,18 @@
           "Save And Move",
           "CHOAM Terminal Position Saved",
           "CHOAM Terminal Position Save Failed"
+        ]
+      }
+    ],
+    "The first start builds the relay and can take a few minutes.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 231,
+        "nearby": [
+          "Stopping",
+          "Adds in-game proximity voice chat to this server. Dune's built-in voice service only works on official servers, so the relay carries voice between players instead. Players hear each other from their characters, within the voice range set below.",
+          "Enable Voice Relay",
+          "Voice Relay"
         ]
       }
     ],
@@ -50979,7 +51555,7 @@
     "The login password is managed by": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 364,
+        "line": 369,
         "nearby": [
           "Login Password",
           "Change the password used to sign in to this web console.",
@@ -51469,6 +52045,30 @@
         ]
       }
     ],
+    "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 253,
+        "nearby": [
+          "BattlEye is not compatible with the Voice Relay.",
+          "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.",
+          "The Voice Relay was stopped because BattlEye was turned on.",
+          "Could not refresh voice relay status:"
+        ]
+      }
+    ],
+    "The Voice Relay was stopped because BattlEye was turned on.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 256,
+        "nearby": [
+          "BattlEye is on. The relay stops at the next battlegroup restart, when BattlEye takes effect. Disable BattlEye in User Settings > Server Security to keep voice chat.",
+          "The Voice Relay needs BattlEye to be disabled. Disable BattlEye in User Settings > Server Security, then restart the battlegroup, to turn the relay on.",
+          "Could not refresh voice relay status:",
+          "Retrying automatically."
+        ]
+      }
+    ],
     "The web console container was rebuilt successfully.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -51560,6 +52160,18 @@
           "(change Target in the UserGame or Custom Settings tab)",
           "Filter Spice Field Settings",
           "Filter settings"
+        ]
+      }
+    ],
+    "They launch the game with BattlEye off, using the -nobattleye launch option. BattlEye blocks the file, and it must never be used on official servers.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 244,
+        "nearby": [
+          "Players need a client file",
+          "Each player installs the gme-voice-shim client file in their game folder. It replaces gmesdk.dll, and the server can't send it to them.",
+          "Players without the file can still play normally; they just won't hear or be heard.",
+          "BattlEye warning"
         ]
       }
     ],
@@ -51663,6 +52275,18 @@
         "nearby": [
           "the affected game server",
           "after saving to load the changes."
+        ]
+      }
+    ],
+    "This also restarts Survival_1.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 188,
+        "nearby": [
+          "Rotate Key",
+          "Director",
+          "Could not load voice relay status:",
+          "Retrying automatically."
         ]
       }
     ],
@@ -51887,6 +52511,18 @@
           "Retrying automatically.",
           "HTTPS API Address",
           "Copy API address"
+        ]
+      }
+    ],
+    "This installation does not include the voice relay. Update Dune Docker to get it.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 260,
+        "nearby": [
+          "Could not refresh voice relay status:",
+          "Retrying automatically.",
+          "Status",
+          "UDP Port"
         ]
       }
     ],
@@ -52944,6 +53580,18 @@
         ]
       }
     ],
+    "Turn Off": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 159,
+        "nearby": [
+          "Turn On",
+          "Turn Off Voice Relay",
+          "Rotate Voice Key",
+          "Rotate Key"
+        ]
+      }
+    ],
     "Turn off automatic system backups first": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
@@ -52952,6 +53600,18 @@
           "Replace Passphrase",
           "Save Passphrase",
           "Remove Passphrase"
+        ]
+      }
+    ],
+    "Turn Off Voice Relay": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 159,
+        "nearby": [
+          "Turn On Voice Relay",
+          "Turn On",
+          "Turn Off",
+          "Rotate Voice Key"
         ]
       }
     ],
@@ -52972,6 +53632,40 @@
           "Auto-Refill Water",
           "Bases",
           "Expand a row to use the same tools available on the main Bases page."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 154,
+        "nearby": [
+          "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones.",
+          "Turn On Voice Relay",
+          "Turn Off Voice Relay",
+          "Turn Off"
+        ]
+      }
+    ],
+    "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1.": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 43,
+        "nearby": [
+          "Issued",
+          "Off",
+          "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones.",
+          "Turn On Voice Relay"
+        ]
+      }
+    ],
+    "Turn On Voice Relay": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 154,
+        "nearby": [
+          "Turn on the voice relay? Only players who install the gme-voice-shim client file and launch with BattlEye off can use it. The Director then needs a restart, which restarts Survival_1.",
+          "Replace the voice key? Every player's current voice login stops working until the Director restarts and issues new ones.",
+          "Turn On",
+          "Turn Off Voice Relay"
         ]
       }
     ],
@@ -53110,6 +53804,28 @@
           "Node",
           "Trooper starter skills",
           "Mentat starter skills"
+        ]
+      }
+    ],
+    "UDP Port": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 265,
+        "nearby": [
+          "This installation does not include the voice relay. Update Dune Docker to get it.",
+          "Status",
+          "Voice Range",
+          "Voice Tokens"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 272,
+        "nearby": [
+          "Voice Range",
+          "Voice Tokens",
+          "Voice Range (cm)",
+          "Saving..."
         ]
       }
     ],
@@ -53290,7 +54006,7 @@
     "Unclaimed Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1225,
+        "line": 1226,
         "nearby": [
           "Open Public Server Listing",
           "Claimed Listing",
@@ -53319,6 +54035,16 @@
           "Starting",
           "Running",
           "Could not load API status:"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 29,
+        "nearby": [
+          "Stopped",
+          "Starting",
+          "Running",
+          "Restart Needed"
         ]
       }
     ],
@@ -53838,7 +54564,7 @@
     "Unset": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1400,
+        "line": 1402,
         "nearby": [
           "Loading Updates",
           "Loading Settings",
@@ -54448,7 +55174,7 @@
     "Uppercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 421,
+        "line": 432,
         "nearby": [
           "At Least 13 Characters",
           "Lowercase Letter",
@@ -55061,7 +55787,7 @@
     "Verify Generated Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 295,
+        "line": 300,
         "nearby": [
           "ABCD-EF12-3456",
           "Verifying...",
@@ -55097,7 +55823,7 @@
     "Verifying Listing Claim...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 213,
+        "line": 218,
         "nearby": [
           "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
           "Server Startup Save Failed",
@@ -55155,7 +55881,7 @@
     "Verifying...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 295,
+        "line": 300,
         "nearby": [
           "Generated Claim Code",
           "ABCD-EF12-3456",
@@ -55318,6 +56044,74 @@
           "Solari Coin",
           "Health",
           "Hydration"
+        ]
+      }
+    ],
+    "Voice Range": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 266,
+        "nearby": [
+          "Status",
+          "UDP Port",
+          "Voice Tokens"
+        ]
+      }
+    ],
+    "Voice Range (cm)": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 277,
+        "nearby": [
+          "Voice Tokens",
+          "UDP Port",
+          "Saving...",
+          "Save"
+        ]
+      }
+    ],
+    "Voice Relay": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 399,
+        "nearby": [
+          "Collapse Voice Relay",
+          "Expand Voice Relay",
+          "Collapse API Keys",
+          "Expand API Keys"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 234,
+        "nearby": [
+          "The first start builds the relay and can take a few minutes.",
+          "Enable Voice Relay",
+          "Voice Relay Status",
+          "Client requirement"
+        ]
+      }
+    ],
+    "Voice Relay Status": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 235,
+        "nearby": [
+          "Enable Voice Relay",
+          "Voice Relay",
+          "Client requirement",
+          "Players need a client file"
+        ]
+      }
+    ],
+    "Voice Tokens": [
+      {
+        "file": "console/web/src/features/settings/VoiceRelaySection.tsx",
+        "line": 267,
+        "nearby": [
+          "UDP Port",
+          "Voice Range",
+          "Voice Range (cm)"
         ]
       }
     ],
@@ -55765,7 +56559,7 @@
     "Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 342,
+        "line": 347,
         "nearby": [
           "Collapse Web Console Port",
           "Expand Web Console Port",
@@ -55777,7 +56571,7 @@
     "Web Console Port Saved": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 157,
+        "line": 162,
         "nearby": [
           "Enter a port number between 1 and 65535.",
           "Saving Web Console Port...",

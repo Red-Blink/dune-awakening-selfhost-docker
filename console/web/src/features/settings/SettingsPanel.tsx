@@ -7,6 +7,8 @@ import { firstDefined, formatUiSentence, friendlyColumnName } from "../../lib/di
 import { ApiKeysSection } from "./ApiKeysSection";
 import { ExperimentalFeatures } from "./ExperimentalFeatures";
 import { EncryptedApiSection } from "./EncryptedApiSection";
+import { VoiceRelaySection } from "./VoiceRelaySection";
+import type { RestartGate } from "../server/restartQueueGuard";
 import { ConsoleAccessNotice, type ConsoleAccessStatus } from "./ConsoleAccessNotice";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
 
@@ -37,9 +39,11 @@ type SettingsPanelProps = {
   publicListingUrl?: string;
   // Needed by the API Keys section, which confirms before revoking a key.
   confirmAction: ConfirmAction;
+  // The Voice Relay section restarts the Director through the restart queue.
+  restartGate?: RestartGate;
 };
 
-export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmAction }: SettingsPanelProps) {
+export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmAction, restartGate }: SettingsPanelProps) {
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -62,6 +66,7 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
   const [webPortRedirectCountdown, setWebPortRedirectCountdown] = useState<number | null>(null);
   const [apiKeysOpen, setApiKeysOpen] = useState(false);
   const [encryptedApiOpen, setEncryptedApiOpen] = useState(false);
+  const [voiceRelayOpen, setVoiceRelayOpen] = useState(false);
   const [serverStartupOpen, setServerStartupOpen] = useState(false);
   const [serverStartupSaving, setServerStartupSaving] = useState(false);
   const [serverStartupResult, setServerStartupResult] = useState<SettingsTaskResult | null>(null);
@@ -387,6 +392,12 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
         <div className={`playerAdmin_toggle settings-encrypted-api-toggle ${encryptedApiOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={encryptedApiOpen ? "Collapse Encrypted API Access" : "Expand Encrypted API Access"} onClick={() => setEncryptedApiOpen(!encryptedApiOpen)}>{encryptedApiOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Encrypted API Access</span></button>
           {encryptedApiOpen && <div className="playerAdmin_toggleBody"><EncryptedApiSection /></div>}
+        </div>
+      </LayoutWidget>
+      <LayoutWidget id="settings.voiceRelay" widgetTitle="Voice Relay">
+        <div className={`playerAdmin_toggle settings-voice-relay-toggle ${voiceRelayOpen ? "open" : ""}`}>
+          <button className="playerAdmin_toggleHeader" aria-label={voiceRelayOpen ? "Collapse Voice Relay" : "Expand Voice Relay"} onClick={() => setVoiceRelayOpen(!voiceRelayOpen)}>{voiceRelayOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Voice Relay</span></button>
+          {voiceRelayOpen && <div className="playerAdmin_toggleBody"><VoiceRelaySection confirmAction={confirmAction} restartGate={restartGate} /></div>}
         </div>
       </LayoutWidget>
       <LayoutWidget id="settings.apiKeys" widgetTitle="API Keys">

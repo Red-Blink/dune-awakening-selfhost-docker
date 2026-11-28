@@ -10,6 +10,7 @@ function isSensitiveName(name) {
     || lower.endsWith("passwd")
     || lower.endsWith("password")
     || lower.endsWith("apikey")
+    || lower.endsWith("appkey")
     || lower.endsWith("api_key")
     || lower.endsWith("api-key");
 }
@@ -137,7 +138,7 @@ export function redactValue(value) {
   if (value && typeof value === "object") {
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [
       key,
-      /password|passphrase|token|secret|credential/i.test(key) ? "<redacted>" : redactValue(item)
+      /password|passphrase|token|secret|credential|appkey/i.test(key) ? "<redacted>" : redactValue(item)
     ]));
   }
   if (typeof value === "string") return redact(value);

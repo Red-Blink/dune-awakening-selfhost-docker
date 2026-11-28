@@ -39,6 +39,41 @@ your own network don't need the forward if they connect to the server's LAN addr
 - A reinstall (`install.sh`) rebuilds and restarts the relay when it was enabled, and warns if
   it doesn't come up.
 
+### BattlEye
+
+The relay can't be used while the server has BattlEye on: players would have to run BattlEye, and
+BattlEye blocks the voice client file. "On" means `BattlEye Anti-Cheat` (User Settings > Server Security,
+`BattlEye.Enabled`) is enabled globally or for any map or partition.
+- **Turning it on is refused.** `dune voice-relay enable` and the Console both say that BattlEye is not
+  compatible with the Voice Relay and must be disabled first. The command exits with status 3.
+- **If BattlEye is turned on later,** the relay keeps working until the battlegroup restarts, because that
+  is when BattlEye takes effect. At that restart the Director start stops the relay, turns voice tokens off
+  and logs a warning. `dune voice-relay status` and Settings then show that it was stopped because of
+  BattlEye. Turn BattlEye off and restart the battlegroup before turning the relay back on.
+
+### From the Console
+
+**Settings > Voice Relay** does the same as the commands above, for the owner tier only:
+- turn the relay on or off;
+- set the UDP port and the voice range;
+- copy the relay identity fingerprint;
+- rotate the key.
+
+The section also explains to the owner that players need the client file and BattlEye off.
+
+When a change needs it, the section shows "Restart the Director to apply the change" with a button. That
+restart goes through the restart queue like any other, and it restarts Survival_1. The Console never reads the
+secret files. It shows the fingerprint the relay prints, and it decides whether the Director is out of date by
+comparing the Director's start time with `runtime/generated/voice-relay.director-stamp`. `voice-relay.sh`
+touches that file only when something the Director uses changes: on/off, the AppID, or the key. A port or range
+change applies without restarting the Director.
+
+| Route | Action |
+|---|---|
+| `GET /api/settings/voice-relay` | `settings:read` |
+| `POST /api/settings/voice-relay` | `settings:write` |
+| `POST /api/settings/voice-relay/rotate-key` | `settings:write` |
+
 The settings are stored in `runtime/generated/voice-relay.env`. Setting
 `VOICE_RELAY_LOG_PINGS=1` there (then `dune voice-relay reconcile`) logs every PING's source
 address, for checking a port forward.

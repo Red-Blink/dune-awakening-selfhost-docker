@@ -28,8 +28,10 @@ services:
       VOICE_RELAY_ROOM_PREFIX: "${VOICE_RELAY_ROOM_PREFIX:-}"
       VOICE_RELAY_LOG_PINGS: "${VOICE_RELAY_LOG_PINGS:-0}"
     volumes:
-      - ./runtime/secrets/gme-appkey.txt:/run/secrets/gme-appkey:ro
-      - ./runtime/secrets/voice-relay-identity.txt:/run/secrets/voice-relay-identity:ro
+      # Host paths, so the Console (which runs voice-relay.sh with the repo at /repo) mounts the
+      # right files too.
+      - "${DUNE_HOST_REPO_ROOT:?DUNE_HOST_REPO_ROOT is required}/runtime/secrets/gme-appkey.txt:/run/secrets/gme-appkey:ro"
+      - "${DUNE_HOST_REPO_ROOT:?DUNE_HOST_REPO_ROOT is required}/runtime/secrets/voice-relay-identity.txt:/run/secrets/voice-relay-identity:ro"
     read_only: true
     security_opt:
       - no-new-privileges:true
