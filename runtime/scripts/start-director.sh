@@ -315,6 +315,21 @@ UsernameServerLoginSecret="$USERNAME_SERVER_LOGIN_SECRET"
 ServerLoginPasswordSecret="$SERVER_LOGIN_PASSWORD_SECRET"
 EOF
 
+# Voice tokens for the optional voice relay (runtime/scripts/voice-relay.sh). The relay
+# checks them with the same AppKey, so both read runtime/secrets/gme-appkey.txt.
+DUNE_VOICE_RELAY_ENABLED=false
+[ -r runtime/generated/voice-relay.env ] && . runtime/generated/voice-relay.env
+if [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && [ -s runtime/secrets/gme-appkey.txt ]; then
+  GME_APPKEY="$(tr -d '\r\n' <runtime/secrets/gme-appkey.txt)"
+  cat >> runtime/director/config/director_config.ini <<EOF
+
+[GmeSettings]
+GmeAppId=${VOICE_RELAY_APPID:-1000000001}
+GmeAppKey=$GME_APPKEY
+EOF
+  unset GME_APPKEY
+fi
+
 prepare_fake_k8s_serviceaccount "$FAKE_K8S_SERVICEACCOUNT_DIR" funcom-seabass-dune-docker
 chmod 755 runtime/director/config
 chmod 600 runtime/director/config/director_config.ini

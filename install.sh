@@ -653,6 +653,26 @@ start_tls_front() {
   TLS_FRONT_FINGERPRINT="$(runtime/scripts/tls-front.sh fingerprint 2>/dev/null || true)"
 }
 
+# Voice relay (optional, docs/runtime/VOICE-RELAY.md): off unless "dune voice-relay enable"
+# turned it on before; a reinstall rebuilds and restarts it.
+start_voice_relay() {
+  [ -f docker-compose.voice-relay.yml ] && [ -x runtime/scripts/voice-relay.sh ] || return 0
+  [ -r runtime/generated/voice-relay.env ] || return 0
+  grep -qx 'DUNE_VOICE_RELAY_ENABLED=true' runtime/generated/voice-relay.env || return 0
+
+  step "Starting the voice relay."
+  export DUNE_HOST_UID="${DUNE_HOST_UID:-$(default_host_uid)}"
+  export DUNE_HOST_GID="${DUNE_HOST_GID:-$(default_host_gid)}"
+  if [ "$DOCKER_NEEDS_SUDO" = "1" ]; then
+    need_sudo env \
+      "DUNE_HOST_UID=$DUNE_HOST_UID" \
+      "DUNE_HOST_GID=$DUNE_HOST_GID" \
+      runtime/scripts/voice-relay.sh reconcile >/dev/null 2>&1 || true
+  else
+    runtime/scripts/voice-relay.sh reconcile >/dev/null 2>&1 || true
+  fi
+}
+
 show_finish() {
   finish_host_ip="$(host_ip)"
   finish_public_ip="$(public_ip)"
@@ -721,4 +741,5 @@ migrate_existing_ownership
 choose_web_port
 start_console
 start_tls_front
+start_voice_relay
 show_finish

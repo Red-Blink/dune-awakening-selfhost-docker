@@ -443,6 +443,11 @@ EOF
     runtime/scripts/realtime-agent.sh "$@"
     ;;
 
+  voice-relay)
+    shift || true
+    runtime/scripts/voice-relay.sh "$@"
+    ;;
+
   shutdown-protection)
     shift || true
     runtime/scripts/shutdown-protection.sh "$@"
@@ -546,6 +551,7 @@ Usage:
   dune ip-change-restart [enable [interval-minutes] [notify-minutes]|disable|status|check-now]
   dune encrypted-api [enable|disable|status|fingerprint]
   dune realtime-agent [enable|disable|status]
+  dune voice-relay [enable [--port N]|disable|status]
   dune shutdown-protection [enable|disable|remove|refresh|status]
   dune network [status|fix]
   dune db backup [output-dir]

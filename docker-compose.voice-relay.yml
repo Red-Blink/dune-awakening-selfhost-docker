@@ -1,0 +1,39 @@
+name: dune-voice-relay
+
+# Optional proximity voice relay (docs/runtime/VOICE-RELAY.md). Players who run the
+# gme-voice-shim client file send their microphone audio here; the relay forwards it to
+# players in range in the same room. Started and stopped by runtime/scripts/voice-relay.sh.
+#
+# It listens on UDP ${VOICE_RELAY_PORT:-19790} on every interface (host networking), so
+# players can reach it once that port is forwarded like the game ports. Clients must
+# present the voice token the Director issues, checked with the same GME AppKey
+# (runtime/secrets/gme-appkey.txt); the session is encrypted after an X25519 handshake.
+services:
+  dune-voice-relay:
+    build:
+      context: ./runtime/voice-relay
+    image: dune-voice-relay:dev
+    container_name: dune-voice-relay
+    restart: unless-stopped
+    network_mode: host
+    # The host user's UID/GID, so the 0600 secret file is readable without loosening it.
+    user: "${DUNE_HOST_UID:-1000}:${DUNE_HOST_GID:-1000}"
+    environment:
+      VOICE_RELAY_LISTEN: "0.0.0.0:${VOICE_RELAY_PORT:-19790}"
+      VOICE_RELAY_APPKEY_FILE: /run/secrets/gme-appkey
+      VOICE_RELAY_APPID: "${VOICE_RELAY_APPID:-1000000001}"
+    volumes:
+      - ./runtime/secrets/gme-appkey.txt:/run/secrets/gme-appkey:ro
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cpus: "1.0"
+    mem_limit: 128m
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "${DUNE_DOCKER_LOG_MAX_SIZE:-10m}"
+        max-file: "${DUNE_DOCKER_LOG_MAX_FILES:-3}"
