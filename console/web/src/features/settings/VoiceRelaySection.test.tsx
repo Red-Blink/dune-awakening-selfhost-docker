@@ -12,7 +12,7 @@ import { runGatedRestart } from "../server/restartQueueGuard";
 
 const mockedApi = vi.mocked(api);
 const mockedPost = vi.mocked(post);
-const FP = "fbb29dc3035064821920a4f3fe0fe7a4";
+const FP = "00112233445566778899aabbccddeeff";
 
 function status(over: Record<string, unknown> = {}) {
   return { available: true, enabled: true, running: true, state: "running", health: "healthy", port: 19790, maxRange: 10000,

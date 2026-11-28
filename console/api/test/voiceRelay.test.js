@@ -11,7 +11,7 @@ import { DEFAULT_POLICIES, evaluate } from "../src/policy.js";
 import { selectableNamespaces } from "../src/apiKeyScopes.js";
 import { redact, redactValue } from "../src/redact.js";
 
-const FP = "fbb29dc3035064821920a4f3fe0fe7a4";
+const FP = "00112233445566778899aabbccddeeff";
 
 function installation({ env = "", compose = true, script = true, stampAt = null } = {}) {
   const root = mkdtempSync(join(tmpdir(), "voicerelay-"));
