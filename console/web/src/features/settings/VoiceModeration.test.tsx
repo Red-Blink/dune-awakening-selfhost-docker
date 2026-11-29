@@ -68,7 +68,7 @@ describe("Voice Blocks", () => {
 
 describe("Player Notices", () => {
   const settings = { joined: "first", tipEnabled: false, tipText: "Setup: {url}", url: "https://example.com/x" };
-  const notices = (over = {}) => ({ settings, defaults: { ...settings, tipText: "Default {url}" }, maxTipLength: 400, tipsSent: 2, ...over });
+  const notices = (over = {}) => ({ settings, defaults: { ...settings, tipText: "Default {url}" }, maxTipLength: 400, tipsSent: 2, optedOut: 0, canReply: false, ...over });
 
   it("loads only when opened, and saves what was changed", async () => {
     mockedApi.mockResolvedValue(notices() as never);
@@ -110,7 +110,20 @@ describe("Player Notices", () => {
     await waitFor(() => expect(mockedPost).toHaveBeenCalledWith("/api/settings/voice-relay/notices", { resetTips: true }));
     expect(await screen.findByText("Sent to 0 players")).toBeVisible();
     expect(screen.getByRole("radio", { name: "Off" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "Send Tip Again" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Send Tip Again" })).toBeNull();
+  });
+
+  it("clears opt-outs after a confirm, and offers no resend while replies work", async () => {
+    mockedApi.mockResolvedValue(notices({ canReply: true, optedOut: 3 }) as never);
+    mockedPost.mockResolvedValue(notices({ canReply: true }) as never);
+    render(<VoiceNotices confirmAction={yes()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Expand Player Notices" }));
+    expect(await screen.findByText(/Sent to 2 players, 3 opted out/)).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Send Tip Again" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Clear Opt-Outs" }));
+    await waitFor(() => expect(mockedPost).toHaveBeenCalledWith("/api/settings/voice-relay/notices", { clearOptOuts: true }));
+    expect(await screen.findByText("Opt-outs cleared.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Clear Opt-Outs" })).toBeNull();
   });
 });
 

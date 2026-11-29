@@ -1,5 +1,6 @@
 // Whispers about voice chat: "you're connected" to players on the relay, and, if the owner turns it
-// on, how to set it up to players who aren't. Runs on the Console's 10 s player scan.
+// on, how to set it up to players who aren't. Runs on the Console's 10 s player scan. The setup tip
+// repeats every login only while players can answer "voice off" to stop it (voiceReplies.js).
 import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { writeJsonAtomic } from "../jsonStore.js";
@@ -20,6 +21,10 @@ const MAX_ATTEMPTS = 5;
 
 export const DEFAULT_TIP = "This server has proximity voice chat. It needs a free client file and the -nobattleye launch option, for self-hosted servers only (never official ones). Setup: {url} Already installed? Update it and check your firewall.";
 export const DEFAULT_URL = "https://github.com/DuneDocker-app/gme-voice-shim/releases/latest";
+
+const TIP_ENDING = " To stop this message, reply: voice off";
+export const OPTED_OUT_MESSAGE = "You won't get the voice chat setup message again. Reply voice on to get it back.";
+export const OPTED_IN_MESSAGE = "You'll get the voice chat setup message again while you aren't on voice. Reply voice off to stop it.";
 
 const DEFAULTS = Object.freeze({ joined: "first", tipEnabled: false, tipText: DEFAULT_TIP, url: DEFAULT_URL });
 const fail = (message) => Object.assign(new Error(message), { statusCode: 400 });
@@ -45,9 +50,10 @@ export function normalizeNoticeSettings(input = {}) {
 
 const rangeText = (range) => `${Math.round((Number(range) || 10000) / 100)} m`;
 
-export function renderTip(settings, { playerName = "", range } = {}) {
+export function renderTip(settings, { playerName = "", range, canReply = false } = {}) {
+  const ending = canReply ? TIP_ENDING : "";
   return settings.tipText.replaceAll("{url}", settings.url).replaceAll("{range}", rangeText(range))
-    .replaceAll("{playerName}", String(playerName || "Player")).slice(0, 500);
+    .replaceAll("{playerName}", String(playerName || "Player")).slice(0, 500 - ending.length) + ending;
 }
 
 export function joinedMessage({ range, block }) {
@@ -76,7 +82,9 @@ export function parseVoiceSessions(output, now = Date.now()) {
   return sessions;
 }
 
-export function createVoiceNotices({ repoRoot, whisper, blockFor = () => null, now = () => Date.now(), log = console }) {
+const newAccount = () => ({ joinedEver: false, missed: false, tipSent: false, optOut: false, lastSeen: 0, login: null });
+
+export function createVoiceNotices({ repoRoot, whisper, blockFor = () => null, canReply = () => false, now = () => Date.now(), log = console }) {
   const file = resolve(repoRoot, FILE);
   let state = null;
   let broken = false;
@@ -94,10 +102,10 @@ export function createVoiceNotices({ repoRoot, whisper, blockFor = () => null, n
       for (const [key, entry] of Object.entries(saved.accounts || {})) {
         if (!/^[A-F0-9]{15,64}$/.test(key) || !entry || typeof entry !== "object") continue;
         accounts[key] = {
-          joinedEver: entry.joinedEver === true, missed: entry.missed === true, tipSent: entry.tipSent === true,
+          joinedEver: entry.joinedEver === true, missed: entry.missed === true, tipSent: entry.tipSent === true, optOut: entry.optOut === true,
           lastSeen: Number(entry.lastSeen) || 0, login: entry.login && typeof entry.login === "object" ? {
             startedAt: Number(entry.login.startedAt) || 0, joined: entry.login.joined === true,
-            pending: entry.login.pending === true, unseen: entry.login.unseen === true, attempts: Number(entry.login.attempts) || 0
+            pending: entry.login.pending === true, tipped: entry.login.tipped === true, unseen: entry.login.unseen === true, attempts: Number(entry.login.attempts) || 0
           } : null
         };
       }
@@ -116,6 +124,7 @@ export function createVoiceNotices({ repoRoot, whisper, blockFor = () => null, n
   }
 
   const view = () => ({ settings: { ...state.settings }, defaults: { ...DEFAULTS }, maxTipLength: MAX_TIP_LENGTH,
+    canReply: canReply(), optedOut: Object.values(state.accounts).filter((account) => account.optOut).length,
     tipsSent: Object.values(state.accounts).filter((account) => account.tipSent).length });
 
   function requireState() {
@@ -151,6 +160,37 @@ export function createVoiceNotices({ repoRoot, whisper, blockFor = () => null, n
       return view();
     },
 
+    tipEnabled() { load(); return !broken && state.settings.tipEnabled; },
+
+    clearOptOuts() {
+      requireState();
+      for (const account of Object.values(state.accounts)) account.optOut = false;
+      state.primedAt = now();
+      persist();
+      return view();
+    },
+
+    // A player's "voice off" or "voice on". Confirmed only when it changes something, so repeating it
+    // can't make the server whisper.
+    async setOptOut(flsId, optOut, row) {
+      load();
+      if (broken) return false;
+      const account = state.accounts[flsId] ||= newAccount();
+      if (account.optOut === optOut) return false;
+      account.optOut = optOut;
+      account.lastSeen ||= now();
+      persist();
+      const target = row && whisperTarget(row);
+      if (target) {
+        try {
+          await whisper(target, optOut ? OPTED_OUT_MESSAGE : OPTED_IN_MESSAGE);
+        } catch (error) {
+          log.error(`Voice opt-out confirmation failed: ${redact(error?.message || "Unexpected error.")}`);
+        }
+      }
+      return true;
+    },
+
     // players: listAllPlayers rows. voiceIds: FLS ID -> voice IDs. sessions: parseVoiceSessions.
     // reliable: the relay has been up and open long enough that "not joined" means something.
     async scan({ players = [], voiceIds, sessions, reliable = false, range }) {
@@ -161,11 +201,11 @@ export function createVoiceNotices({ repoRoot, whisper, blockFor = () => null, n
       for (const row of players) {
         const target = whisperTarget(row);
         if (!target || String(row.actual_online_status || row.online_status || "").toLowerCase() !== "online") continue;
-        const account = state.accounts[target.key] ||= { joinedEver: false, missed: false, tipSent: false, lastSeen: 0, login: null };
+        const account = state.accounts[target.key] ||= newAccount();
         if (!account.login || at - account.lastSeen >= SAME_LOGIN_MS) {
           if (account.login?.unseen) account.missed = true;
           const session = Date.parse(String(row.login_session || "").replace(" ", "T").replace(/([+-]\d{2})$/, "$1:00"));
-          account.login = { startedAt: Number.isFinite(session) ? Math.min(session, at) : at, joined: false, pending: false, unseen: false, attempts: 0 };
+          account.login = { startedAt: Number.isFinite(session) ? Math.min(session, at) : at, joined: false, pending: false, tipped: false, unseen: false, attempts: 0 };
         }
         account.lastSeen = at;
         const login = account.login;
@@ -184,18 +224,21 @@ export function createVoiceNotices({ repoRoot, whisper, blockFor = () => null, n
         const tipDue = !login.joined && !joined && !states.includes("refused") && reliable && age >= TIP_AFTER_MS;
         if (tipDue && account.joinedEver) login.unseen = true;
         if (age < MIN_WHISPER_SESSION_AGE_MS || login.attempts >= MAX_ATTEMPTS) continue;
-        const tip = tipDue && state.settings.tipEnabled && !account.tipSent && !account.joinedEver && !primed;
+        // Without a working way to stop it, the tip is sent once, ever.
+        const reply = canReply();
+        const tip = tipDue && state.settings.tipEnabled && !account.optOut && !account.joinedEver && !primed
+          && (reply ? !login.tipped : !account.tipSent);
         // Told only while still connected, so it's true when it's read.
         const notice = login.pending && joined && state.settings.joined !== "off";
         if (!tip && !notice) continue;
         try {
           const outcome = await whisper(target, notice
             ? joinedMessage({ range, block: blockFor({ fls_id: target.flsId }) })
-            : renderTip(state.settings, { playerName: target.characterName, range }));
+            : renderTip(state.settings, { playerName: target.characterName, range, canReply: reply }));
           if (outcome !== "sent") continue; // not ready yet: tried again next scan
           sent += 1;
           if (notice) login.pending = false;
-          else account.tipSent = true;
+          else { account.tipSent = true; login.tipped = true; }
         } catch (error) {
           failed += 1;
           login.attempts += 1;

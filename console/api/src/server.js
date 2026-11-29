@@ -54,6 +54,7 @@ import { createEncryptedApi, EncryptedApiError } from "./services/encryptedApi.j
 import { createVoiceRelay, VoiceRelayError } from "./services/voiceRelay.js";
 import { createVoiceModeration } from "./services/voiceModeration.js";
 import { createVoiceNotices, parseVoiceSessions } from "./services/voiceNotices.js";
+import { createVoiceReplies } from "./services/voiceReplies.js";
 import { createServerWhisper } from "./services/serverWhisper.js";
 import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgent.js";
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
@@ -344,9 +345,11 @@ const playerBanEnforcer = createPlayerBanEnforcer({
 const onlinePlayerRows = async () => (await shareInFlight("online-players-10s", () => duneDb.listAllPlayers(db, { status: "online" }))).rows || [];
 const serverWhisper = createServerWhisper({ config, getDb: () => db });
 const voiceModeration = createVoiceModeration({ repoRoot: config.repoRoot, whisper: serverWhisper, listOnline: onlinePlayerRows });
+const voiceReplies = createVoiceReplies(config);
 const voiceNotices = createVoiceNotices({
   repoRoot: config.repoRoot,
   whisper: serverWhisper,
+  canReply: () => voiceReplies.ready(),
   blockFor: (player) => { try { return voiceModeration.blockFor(player); } catch { return null; } }
 });
 const scheduledMapMessages = createScheduledMapMessageScheduler(config, {
@@ -421,6 +424,7 @@ const server = createServer(async (req, res) => {
 runBackgroundTick("Combat history", () => combatHistory.tick());
 setInterval(() => { void combatHistory.tick(); }, 30_000).unref?.();
 setInterval(() => { void chatHistory.tick(); }, 5000).unref?.();
+setInterval(() => { runBackgroundTick("Voice replies", voiceRepliesTick); }, 5000).unref?.();
 
 // Reconcile periodically because a Funcom database migration can recreate the
 // fulfilled-orders table and thereby remove third-party triggers. The service
@@ -3268,8 +3272,9 @@ async function voiceRelayRotateKeyRoute(req, res) {
 
 async function voiceNoticesSaveRoute(req, res) {
   const body = await readJson(req);
-  const result = body.resetTips === true ? voiceNotices.resetTips() : voiceNotices.save(body.settings || {});
-  audit(config, req, "settings.voice-notices", body.resetTips === true ? { resetTips: true }
+  const reset = body.resetTips === true ? "resetTips" : body.clearOptOuts === true ? "clearOptOuts" : "";
+  const result = reset ? voiceNotices[reset]() : voiceNotices.save(body.settings || {});
+  audit(config, req, "settings.voice-notices", reset ? { [reset]: true }
     : { joined: result.settings.joined, tipEnabled: result.settings.tipEnabled, url: result.settings.url });
   return json(res, 200, result);
 }
@@ -7192,6 +7197,19 @@ async function carePackageAutoTick() {
     console.error(`Care Package auto-grant scan failed: ${redact(error?.message || "Unexpected error.")}`);
   } finally {
     carePackageAutoRunning = false;
+  }
+}
+
+// Listens for answers only while the setup tip can be sent.
+async function voiceRepliesTick() {
+  if (config.mockMode || !voiceRelay.settings().enabled || !voiceNotices.tipEnabled()) return voiceReplies.close();
+  const replies = await voiceReplies.poll();
+  if (!replies.size) return;
+  const players = await onlinePlayerRows();
+  for (const [flsId, optOut] of replies) {
+    const row = players.find((player) => String(player.fls_id || "").toUpperCase() === flsId);
+    const changed = await voiceNotices.setOptOut(flsId, optOut, row);
+    if (changed) audit(config, null, "voice-notices.opt-out", { flsId, optOut });
   }
 }
 

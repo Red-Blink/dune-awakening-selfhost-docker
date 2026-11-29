@@ -33,6 +33,7 @@
     "1 Month",
     "1 Week",
     "1 hour",
+    "1 opted out",
     "1 warning",
     "100% DB",
     "15 min",
@@ -594,6 +595,7 @@
     "Clear All",
     "Clear History",
     "Clear Log",
+    "Clear Opt-Outs",
     "Clear Search",
     "Clear Selection",
     "Clear augments",
@@ -1507,6 +1509,7 @@
     "Inventory type",
     "Inventory view",
     "Iron charcoal with pale crimson and cold steel.",
+    "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.",
     "Italian",
     "Item",
     "Item ID",
@@ -3530,7 +3533,7 @@
     "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
     "Whisper Message",
     "Whispers a player that the server sees them on the relay.",
-    "Whispers players who aren't on the relay once, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+    "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
     "Why Listings Were Not Bought",
     "WilliamDG",
     "Windtraps",
@@ -4868,6 +4871,16 @@
           "3 Weeks",
           "2 Months",
           "Refresh"
+        ]
+      }
+    ],
+    "1 opted out": [
+      {
+        "file": "console/web/src/features/settings/VoiceNotices.tsx",
+        "line": 112,
+        "nearby": [
+          "Send Tip Again",
+          "Sent to 1 player"
         ]
       }
     ],
@@ -13320,6 +13333,28 @@
         ]
       }
     ],
+    "Clear Opt-Outs": [
+      {
+        "file": "console/web/src/features/settings/VoiceNotices.tsx",
+        "line": 67,
+        "nearby": [
+          "Send Setup Tip Again",
+          "Send Again",
+          "Clear",
+          "Collapse Player Notices"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/VoiceNotices.tsx",
+        "line": 110,
+        "nearby": [
+          "Save",
+          "Restore Default Text",
+          "Send Tip Again",
+          "Sent to 1 player"
+        ]
+      }
+    ],
     "Clear schema filter": [
       {
         "file": "console/web/src/features/database/DatabaseSchemaBrowser.tsx",
@@ -13916,10 +13951,10 @@
     "Collapse Player Notices": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 73,
+        "line": 78,
         "nearby": [
-          "Send Setup Tip Again",
-          "Send Again",
+          "Clear Opt-Outs",
+          "Clear",
           "Expand Player Notices",
           "Player Notices"
         ]
@@ -15570,7 +15605,7 @@
     "Could not load the player notices:": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 76,
+        "line": 81,
         "nearby": [
           "Expand Player Notices",
           "Player Notices",
@@ -21551,9 +21586,9 @@
     "Expand Player Notices": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 73,
+        "line": 78,
         "nearby": [
-          "Send Again",
+          "Clear",
           "Collapse Player Notices",
           "Player Notices",
           "Could not load the player notices:"
@@ -26796,6 +26831,18 @@
         ]
       }
     ],
+    "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.": [
+      {
+        "file": "console/web/src/features/settings/VoiceNotices.tsx",
+        "line": 96,
+        "nearby": [
+          "Send a setup tip",
+          "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+          "Message",
+          "Placeholders:"
+        ]
+      }
+    ],
     "item": [
       {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
@@ -27291,7 +27338,7 @@
     "Joined notice": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 80,
+        "line": 85,
         "nearby": [
           "Could not load the player notices:",
           "Loading...",
@@ -27300,11 +27347,11 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 82,
+        "line": 87,
         "nearby": [
           "Whispers a player that the server sees them on the relay.",
           "Send a setup tip",
-          "Whispers players who aren't on the relay once, three minutes after they log in. It tells them to install a modified game file, so check the text first."
+          "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first."
         ]
       }
     ],
@@ -31198,10 +31245,10 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 92,
+        "line": 98,
         "nearby": [
-          "Send a setup tip",
-          "Whispers players who aren't on the relay once, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+          "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+          "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.",
           "Placeholders:",
           "Setup address"
         ]
@@ -36914,9 +36961,9 @@
     "Placeholders:": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 95,
+        "line": 101,
         "nearby": [
-          "Whispers players who aren't on the relay once, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+          "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.",
           "Message",
           "Setup address",
           "Saving..."
@@ -37296,7 +37343,7 @@
     "Player Notices": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 74,
+        "line": 79,
         "nearby": [
           "Collapse Player Notices",
           "Expand Player Notices",
@@ -43155,10 +43202,11 @@
     "Restore Default Text": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 103,
+        "line": 109,
         "nearby": [
           "Saving...",
           "Save",
+          "Clear Opt-Outs",
           "Send Tip Again"
         ]
       }
@@ -46011,22 +46059,12 @@
       },
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 102,
+        "line": 108,
         "nearby": [
           "Placeholders:",
           "Setup address",
           "Save",
           "Restore Default Text"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 104,
-        "nearby": [
-          "Save",
-          "Restore Default Text",
-          "Send Tip Again",
-          "Sent to 1 player"
         ]
       }
     ],
@@ -47405,12 +47443,12 @@
     "Send a setup tip": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 88,
+        "line": 93,
         "nearby": [
           "Whispers a player that the server sees them on the relay.",
           "Joined notice",
-          "Whispers players who aren't on the relay once, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
-          "Message"
+          "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+          "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player."
         ]
       }
     ],
@@ -47421,8 +47459,8 @@
         "nearby": [
           "Every login",
           "Send Setup Tip Again",
-          "Collapse Player Notices",
-          "Expand Player Notices"
+          "Clear Opt-Outs",
+          "Clear"
         ]
       }
     ],
@@ -47538,7 +47576,7 @@
           "First join and recoveries",
           "Every login",
           "Send Again",
-          "Collapse Player Notices"
+          "Clear Opt-Outs"
         ]
       }
     ],
@@ -47557,11 +47595,12 @@
     "Send Tip Again": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 104,
+        "line": 111,
         "nearby": [
           "Restore Default Text",
-          "Saving...",
-          "Sent to 1 player"
+          "Clear Opt-Outs",
+          "Sent to 1 player",
+          "1 opted out"
         ]
       }
     ],
@@ -47600,10 +47639,11 @@
     "Sent to 1 player": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 105,
+        "line": 112,
         "nearby": [
-          "Saving...",
-          "Send Tip Again"
+          "Clear Opt-Outs",
+          "Send Tip Again",
+          "1 opted out"
         ]
       }
     ],
@@ -48485,7 +48525,7 @@
     "Setup address": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 97,
+        "line": 103,
         "nearby": [
           "Message",
           "Placeholders:",
@@ -57896,7 +57936,7 @@
     "Whispers a player that the server sees them on the relay.": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 81,
+        "line": 86,
         "nearby": [
           "Loading...",
           "Joined notice",
@@ -57904,15 +57944,15 @@
         ]
       }
     ],
-    "Whispers players who aren't on the relay once, three minutes after they log in. It tells them to install a modified game file, so check the text first.": [
+    "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
-        "line": 90,
+        "line": 95,
         "nearby": [
           "Joined notice",
           "Send a setup tip",
-          "Message",
-          "Placeholders:"
+          "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.",
+          "Message"
         ]
       }
     ],

@@ -54,12 +54,13 @@ export const voiceBlocksApi = {
 
 export type JoinedMode = "off" | "first" | "every";
 export type VoiceNoticeSettings = { joined: JoinedMode; tipEnabled: boolean; tipText: string; url: string };
-export type VoiceNotices = { settings: VoiceNoticeSettings; defaults: VoiceNoticeSettings; maxTipLength: number; tipsSent: number };
+export type VoiceNotices = { settings: VoiceNoticeSettings; defaults: VoiceNoticeSettings; maxTipLength: number; tipsSent: number; optedOut: number; canReply: boolean };
 
 export const voiceNoticesApi = {
   get: () => api<VoiceNotices>("/api/settings/voice-relay/notices", { cache: "no-store" }),
   save: (settings: VoiceNoticeSettings) => post<VoiceNotices>("/api/settings/voice-relay/notices", { settings }),
-  resetTips: () => post<VoiceNotices>("/api/settings/voice-relay/notices", { resetTips: true })
+  resetTips: () => post<VoiceNotices>("/api/settings/voice-relay/notices", { resetTips: true }),
+  clearOptOuts: () => post<VoiceNotices>("/api/settings/voice-relay/notices", { clearOptOuts: true })
 };
 
 export const voiceRelayApi = {

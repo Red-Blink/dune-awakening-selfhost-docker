@@ -63,6 +63,11 @@ export function VoiceNotices({ confirmAction }: { confirmAction: ConfirmAction }
     await run("reset", () => voiceNoticesApi.resetTips(), "Everyone can get the setup tip again, at their next login.");
   }
 
+  async function clearOptOuts() {
+    if (!await confirmAction("Let the setup tip reach the players who asked to stop it, from their next login?", { title: "Clear Opt-Outs", confirmLabel: "Clear" })) return;
+    await run("reset", () => voiceNoticesApi.clearOptOuts(), "Opt-outs cleared.");
+  }
+
   function change(patch: Partial<VoiceNoticeSettings>) {
     setDraft((current) => current && { ...current, ...patch });
     setResult(null);
@@ -87,7 +92,8 @@ export function VoiceNotices({ confirmAction }: { confirmAction: ConfirmAction }
           <input type="checkbox" checked={draft.tipEnabled} disabled={Boolean(busy)} onChange={(event) => change({ tipEnabled: event.target.checked })} />
           <strong>Send a setup tip</strong>
         </label>
-        <p className="muted">Whispers players who aren't on the relay once, three minutes after they log in. It tells them to install a modified game file, so check the text first.</p>
+        <p className="muted">Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.</p>
+        <p className="muted">It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.</p>
         <label>
           <span className="voice-block-label"><span>Message</span><span className="muted" data-no-translate>{draft.tipText.length}/{notices.maxTipLength}</span></span>
           <textarea rows={4} maxLength={notices.maxTipLength} value={draft.tipText} disabled={Boolean(busy)} onChange={(event) => change({ tipText: event.target.value })} />
@@ -101,8 +107,9 @@ export function VoiceNotices({ confirmAction }: { confirmAction: ConfirmAction }
       <div className="voice-notices-actions">
         <button type="button" className="primary" disabled={Boolean(busy) || !dirty} onClick={() => { void run("save", () => voiceNoticesApi.save(draft), "Player notices saved."); }}>{busy === "save" ? "Saving..." : "Save"}</button>
         <button type="button" disabled={Boolean(busy)} onClick={() => change({ tipText: notices.defaults.tipText, url: notices.defaults.url })}>Restore Default Text</button>
-        <button type="button" disabled={Boolean(busy) || notices.tipsSent === 0} onClick={() => { void sendAgain(); }}>{busy === "reset" ? "Saving..." : "Send Tip Again"}</button>
-        <span className="muted">{notices.tipsSent === 1 ? "Sent to 1 player" : `Sent to ${notices.tipsSent} players`}</span>
+        {notices.optedOut > 0 && <button type="button" disabled={Boolean(busy)} onClick={() => { void clearOptOuts(); }}>Clear Opt-Outs</button>}
+        {!notices.canReply && notices.tipsSent > 0 && <button type="button" disabled={Boolean(busy)} onClick={() => { void sendAgain(); }}>Send Tip Again</button>}
+        <span className="muted">{notices.tipsSent === 1 ? "Sent to 1 player" : `Sent to ${notices.tipsSent} players`}{notices.optedOut > 0 && <>, {notices.optedOut === 1 ? "1 opted out" : `${notices.optedOut} opted out`}</>}</span>
       </div>
       {result && <div role={result.tone === "danger" ? "alert" : "status"}><InlineActionResult result={result} resultKey="notices" /></div>}
     </div>}

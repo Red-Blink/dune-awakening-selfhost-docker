@@ -351,6 +351,9 @@ test("routes: status answers, bad bodies are refused, nothing runs", { timeout: 
     assert.equal(refused.status, 400);
     assert.match((await refused.json()).error, /https:\/\//);
 
+    const cleared = await post("/api/settings/voice-relay/notices", { clearOptOuts: true });
+    assert.equal((await cleared.json()).optedOut, 0);
+
     // Voice blocks: the list, unblocking by account, and an unreadable list is an error, not empty.
     assert.deepEqual(await (await fetch(`${base}/api/players/voice-blocks`)).json(), { blocks: [] });
     const unblock = (id) => fetch(`${base}/api/players/voice-blocks/${id}`, { method: "DELETE" });

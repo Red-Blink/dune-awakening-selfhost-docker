@@ -208,10 +208,16 @@ running and once the player's chat is ready.
 - **Joined notice** (on by default): tells a player the server sees them on the relay. *First join and
   recoveries* sends it the first time an account joins, and at the first login that works after one that
   didn't. *Every login* sends it once per login, not on map changes. A voice-blocked player is told that instead.
-- **Setup tip** (off by default): sent once per account to a player who has been in game for 3 minutes, isn't
-  on the relay and has never joined it. It isn't sent while the relay can't vouch for that: up for
+- **Setup tip** (off by default): sent each login to a player who has been in game for 3 minutes, isn't
+  on the relay and has never joined it, until they answer the whisper with `voice off` (`voice on` brings it
+  back). The message says so, and the answer is confirmed. If answers can't be read (RabbitMQ in `exec` mode, or
+  its management API unreachable), it is sent once per account instead. It isn't sent while the relay can't vouch for that: up for
   less than 3 minutes, unhealthy, paused, BattlEye on, unsigned tokens, or presence not live. A player whose login was refused has
-  the client file and gets none. **Send Tip Again** lets everyone get it once more at their next login.
+  the client file and gets none. **Clear Opt-Outs** lets it reach players who stopped it; **Send Tip Again**, shown
+  while answers can't be read, lets everyone get it once more.
+
+To read the answers, the Console receives whispers addressed to the server (`Server#4242`) and no others, and
+only while the tip is on. It acts on those two phrases and drops everything else without storing or logging it.
 
 The tip tells players to install a modified game file; the default text says it is for self-hosted
 servers only. Change the text and address (https) to point at your own guide. Turning a notice on says

@@ -3,19 +3,19 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createVoiceNotices, DEFAULT_TIP, DEFAULT_URL, joinedMessage, normalizeNoticeSettings, parseVoiceSessions, renderTip } from "../src/services/voiceNotices.js";
+import { createVoiceNotices, DEFAULT_TIP, OPTED_IN_MESSAGE, OPTED_OUT_MESSAGE, DEFAULT_URL, joinedMessage, normalizeNoticeSettings, parseVoiceSessions, renderTip } from "../src/services/voiceNotices.js";
 
 const A = "254A06043E9F0B16";
 const START = Date.parse("2026-11-29T18:00:00Z");
 const MIN = 60_000;
 const base = { joined: "first", tipEnabled: false, tipText: DEFAULT_TIP, url: DEFAULT_URL };
 
-function rig({ settings = base, whisper, block = null } = {}) {
+function rig({ settings = base, whisper, block = null, reply = false } = {}) {
   const repoRoot = mkdtempSync(join(tmpdir(), "dune-voice-notices-"));
-  const r = { repoRoot, at: START, sent: [], block, session: "joined", reliable: true, online: true, login: "2026-11-29 18:00:00+00" };
+  const r = { repoRoot, at: START, sent: [], block, reply, session: "joined", reliable: true, online: true, login: "2026-11-29 18:00:00+00" };
   r.file = join(repoRoot, "runtime/generated/voice-notices.json");
   r.make = () => createVoiceNotices({
-    repoRoot, now: () => r.at, log: { error: () => {} }, blockFor: () => r.block,
+    repoRoot, now: () => r.at, log: { error: () => {} }, blockFor: () => r.block, canReply: () => r.reply,
     whisper: whisper || (async (target, message) => { r.sent.push(message); return "sent"; })
   });
   r.notices = r.make();
@@ -125,6 +125,60 @@ test("the setup tip: once per account, three minutes in, only to players not on 
   await r.scan(MIN);
   await r.scan(3 * MIN);
   assert.equal(r.sent.length, 2);
+});
+
+test("while players can reply, the tip comes every login until they say stop", async () => {
+  const r = rig({ settings: { ...base, tipEnabled: true }, reply: true });
+  const login = async () => { await r.scan(MIN); await r.scan(3 * MIN); await r.scan(MIN); };
+  r.session = null;
+  await login();
+  assert.equal(r.sent.length, 1);
+  assert.ok(r.sent[0].endsWith(" To stop this message, reply: voice off"));
+  await r.relog(null);
+  await login();
+  assert.equal(r.sent.length, 2);
+  // Stop: confirmed once, however often it is said, and kept over a restart.
+  assert.equal(await r.notices.setOptOut(A, true, r.row()), true);
+  assert.equal(await r.notices.setOptOut(A, true, r.row()), false);
+  assert.deepEqual(r.sent.slice(2), [OPTED_OUT_MESSAGE]);
+  assert.equal(r.notices.read().optedOut, 1);
+  r.notices = r.make();
+  await r.relog(null);
+  await login();
+  assert.equal(r.sent.length, 3);
+  // And back.
+  assert.equal(await r.notices.setOptOut(A, false, r.row()), true);
+  assert.equal(r.sent.at(-1), OPTED_IN_MESSAGE);
+  await r.relog(null);
+  await login();
+  assert.equal(r.sent.length, 5);
+  // The owner can clear everyone's answer.
+  await r.notices.setOptOut(A, true, null);
+  assert.equal(r.notices.clearOptOuts().optedOut, 0);
+  // Replies stop working: back to at most once ever.
+  r.reply = false;
+  await r.relog(null);
+  await login();
+  assert.equal(r.sent.length, 5);
+});
+
+test("a player nobody has scanned yet can opt out, and an offline one isn't whispered", async () => {
+  const r = rig({ settings: { ...base, tipEnabled: true }, reply: true });
+  assert.equal(await r.notices.setOptOut("ABCDEF1234567890", true, undefined), true);
+  assert.equal(r.sent.length, 0);
+  assert.equal(r.notices.read().optedOut, 1);
+});
+
+test("a confirmation that fails doesn't undo the opt-out", async () => {
+  const r = rig({ settings: { ...base, tipEnabled: true }, reply: true, whisper: async () => { throw new Error("rmq down"); } });
+  assert.equal(await r.notices.setOptOut(A, true, r.row()), true);
+  assert.equal(r.notices.read().optedOut, 1);
+});
+
+test("the ending always fits", () => {
+  const long = renderTip({ ...base, tipText: "{playerName} ".repeat(30).trim() }, { playerName: "N".repeat(60), canReply: true });
+  assert.equal(long.length, 500);
+  assert.ok(long.endsWith("reply: voice off"));
 });
 
 test("no setup tip when it would be wrong or the owner didn't ask", async () => {
