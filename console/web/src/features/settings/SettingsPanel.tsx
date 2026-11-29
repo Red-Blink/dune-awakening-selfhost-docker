@@ -955,14 +955,14 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
           {encryptedApiOpen && <div className="playerAdmin_toggleBody"><EncryptedApiSection /></div>}
         </div>
       </LayoutWidget>
+      <LayoutWidget id="settings.experimental" widgetTitle="Experimental Features">
+        <ExperimentalFeatures confirmAction={confirmAction} />
+      </LayoutWidget>
       <LayoutWidget id="settings.webhooks" widgetTitle="Webhooks">
         <div className={`playerAdmin_toggle settings-webhooks-toggle ${webhooksOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={webhooksOpen ? "Collapse Webhooks" : "Expand Webhooks"} onClick={() => setWebhooksOpen(!webhooksOpen)}>{webhooksOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Webhooks</span></button>
           {webhooksOpen && <div className="playerAdmin_toggleBody"><WebhooksSection /></div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.experimental" widgetTitle="Experimental Features">
-        <ExperimentalFeatures confirmAction={confirmAction} />
       </LayoutWidget>
       {serverListingVisible && <PermissionGate action="settings:write"><LayoutWidget id="settings.publicProfile" widgetTitle="Public Listing Profile">
         <div className={`playerAdmin_toggle settings-public-profile-toggle ${publicProfileOpen ? "open" : ""}`}>
