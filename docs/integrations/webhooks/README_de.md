@@ -38,7 +38,7 @@ Es lassen sich bis zu 5 Webhooks anlegen, zum Beispiel ein Kanal für Neustarts 
 | Feld | Bedeutung |
 |---|---|
 | **Name** | Deine Bezeichnung für den Webhook, angezeigt in der Console und in Log-Zeilen. |
-| **Type** | **Discord** sendet ein Discord-Embed. **Generic JSON** sendet den unten beschriebenen JSON-Body. |
+| **Type** | **Discord** sendet eine Discord-Karte (siehe [Discord-Details](#discord-details)). **Generic JSON** sendet den unten beschriebenen JSON-Body. |
 | **Webhook URL** | Muss mit `https://` beginnen. Discord-URLs müssen die Form `https://discord.com/api/webhooks/<id>/<token>` haben; ein Versionsteil wie `/api/v10/` wird ebenfalls akzeptiert. Nach dem Speichern wird die URL nie wieder angezeigt. Feld leer lassen, um die gespeicherte URL zu behalten, oder eine neue eintragen, um sie zu ersetzen. |
 | **Signing secret (optional)** | Nur für Generic JSON. Signiert jede Nachricht, damit der Empfänger sie prüfen kann; siehe [Nachrichten prüfen](#nachrichten-prüfen-signaturschlüssel). Wird nach dem Speichern nie wieder angezeigt. |
 | **Enabled** | Schaltet den Webhook ab, ohne ihn zu löschen. |
@@ -67,9 +67,10 @@ Das Feld **Trigger** in jeder Nachricht sagt, was den Neustart ausgelöst hat:
 Hinweise:
 
 - Beim ersten Einrichten werden ältere Journal-Einträge **nicht** gesendet. Gemeldet werden nur Neustarts, die ab dann abgeschlossen werden.
-- Ist die Console selbst nicht erreichbar, während ein Neustart endet (zum Beispiel bei einem Console-Update), wird die Nachricht gesendet, sobald sie wieder läuft.
+- Ist die Console selbst nicht erreichbar, während ein Neustart endet (zum Beispiel bei einem Console-Update), wird die Nachricht gesendet, sobald sie wieder läuft. Neue Neustarts werden in der Warteschlange des Webhooks gespeichert, bevor etwas gesendet wird; stoppt die Console mitten im Senden, geht also nichts verloren. Im ungünstigsten Fall wird die eine Nachricht, die gerade unterwegs war, doppelt gesendet.
+- Jede Nachricht geht an den Webhook so, wie er in diesem Moment eingestellt ist. Wird ein Webhook deaktiviert, entfernt oder für Neustarts abbestellt, während noch Nachrichten gesendet werden, werden die restlichen nicht mehr gesendet.
 - Jeder Webhook erhält seine Nachrichten in der Reihenfolge, in der die Neustarts endeten.
-- Kann eine Nachricht wegen eines **vorübergehenden** Problems nicht zugestellt werden (keine Antwort, Zeitüberschreitung, HTTP `408`, `429` oder `5xx`), wartet sie in einer Warteschlange dieses Webhooks und wird einmal pro Minute erneut versucht, weiterhin in der richtigen Reihenfolge, bis sie durchgeht. Pro Webhook werden bis zu 20 Nachrichten aufbewahrt; darüber hinaus fallen die ältesten weg. Die Warteschlange wird verworfen, wenn der Webhook deaktiviert, entfernt oder nicht mehr für Neustarts abonniert ist.
+- Kann eine Nachricht wegen eines **vorübergehenden** Problems nicht zugestellt werden (keine Antwort, Zeitüberschreitung, HTTP `408`, `429` oder `5xx`), wartet sie in einer Warteschlange dieses Webhooks und wird einmal pro Minute erneut versucht, weiterhin in der richtigen Reihenfolge, bis sie durchgeht. Pro Webhook werden bis zu 20 Nachrichten aufbewahrt; darüber hinaus fallen die ältesten weg. Die Warteschlange wird verworfen, wenn der Webhook deaktiviert, entfernt oder nicht mehr für Neustarts abonniert ist, und wenn sich seine URL oder sein Typ ändert: Wartende Nachrichten waren für das alte Ziel gedacht und werden nicht umgeleitet.
 - Jede **andere** Antwort, etwa `400`, `401`, `403` oder `404` (zum Beispiel weil der Discord-Webhook gelöscht wurde), behebt sich nicht von selbst. Diese Nachricht wird verworfen, der Fehler unter dem Webhook angezeigt und protokolliert, und spätere Neustarts werden normal gesendet.
 
 ### Updates
@@ -79,7 +80,8 @@ Die Console nutzt dieselben Update-Prüfungen wie die Seite **Updates**. Hat die
 Jede neue Version wird pro Webhook einmal gemeldet:
 
 - Ein Webhook, der hinzukommt, während schon ein Update aussteht, bekommt es bei der nächsten Prüfung trotzdem.
-- Schlägt eine Zustellung vorübergehend fehl (dieselben Regeln wie bei Neustarts), wird sie bei der nächsten Prüfung wiederholt, bis sie klappt. Nach einem dauerhaften Fehler wie `404` wird diese Version nicht noch einmal an den Webhook gesendet.
+- Schlägt eine Zustellung fehl, wird sie bei der nächsten Prüfung (einmal pro **Update check interval**) wiederholt, bis sie klappt. Das gilt auch für dauerhafte Fehler wie `404`: Update-Nachrichten blockieren nichts, und sobald der Webhook unter derselben URL repariert ist, kommt das ausstehende Update bei der nächsten Prüfung an.
+- Eine Version gilt erst als gemeldet, wenn sie das aktuelle Ziel des Webhooks erreicht hat. Ändert sich die URL, während eine Update-Nachricht gesendet wird, bekommt die neue URL sie trotzdem.
 - Ändert sich bei einem Webhook die URL oder der Typ, gilt er als neues Ziel: Ein ausstehendes Update wird sofort dorthin gesendet.
 - Ist das Update installiert und meldet die Prüfung "kein Update", wird der Vermerk gelöscht, sodass die nächste neue Version wieder gemeldet wird.
 
@@ -92,10 +94,12 @@ Webhooks vom Typ **Generic JSON** erhalten einen `POST` mit `content-type: appli
 ```json
 {
   "source": "dune-docker",
+  "id": "serverRestart:runtime-4242-2026-11-28T04:00:00Z",
   "event": "serverRestart",
   "title": "Server restarted",
   "message": "Battlegroup: Scheduled restart",
   "timestamp": "2026-11-28T04:00:00Z",
+  "sentAt": "2026-11-28T04:00:12Z",
   "fields": {
     "Trigger": "Automatic (scheduled restart)",
     "Scope": "Battlegroup",
@@ -126,6 +130,9 @@ Webhooks vom Typ **Generic JSON** erhalten einen `POST` mit `content-type: appli
 | `consoleUpdate` | Installed version, New version | `installed`, `latest`, `releaseUrl` |
 | `test` | keine | `{}` |
 
+- `id` kennzeichnet das Ereignis und bleibt bei einem erneuten Zustellversuch gleich; ein Empfänger kann damit Doppelte erkennen: `serverRestart:<Neustart-ID>`, `gameUpdate:<Build>`, `consoleUpdate:<Version>`, `test:<zufällig>`.
+- `timestamp` ist der Zeitpunkt des Ereignisses (bei einem Neustart: sein Ende). `sentAt` wird bei jedem Zustellversuch neu gesetzt; eine wiederholte Neustart-Nachricht kann Stunden jünger sein als ihr `timestamp`.
+
 Eine Antwort mit `2xx` gilt als zugestellt. Weiterleitungen werden nicht verfolgt. Die Anfrage bricht nach 10 Sekunden ab. Bei HTTP `429` wartet die Console die Zeit aus `Retry-After` ab (höchstens 30 Sekunden; 2 Sekunden, wenn der Header fehlt) und versucht es noch einmal.
 
 Titel und Feldnamen sind auf Englisch, wie die restliche Console.
@@ -138,7 +145,7 @@ Ein **Generic JSON**-Webhook kann einen optionalen **Signing secret** haben (16 
 X-DuneDocker-Signature: sha256=<Hex-HMAC-SHA256 über den unveränderten Request-Body, mit dem Schlüssel>
 ```
 
-Der Empfänger berechnet denselben HMAC über den **unveränderten** Body (vor dem Parsen des JSON) und vergleicht ihn in konstanter Zeit. Um alte, wiederholt eingespielte Nachrichten abzulehnen, sollte er zusätzlich prüfen, ob der `timestamp` im Body aktuell ist. Beispiel in Node.js:
+Der Empfänger berechnet denselben HMAC über den **unveränderten** Body (vor dem Parsen des JSON) und vergleicht ihn in konstanter Zeit. Um alte, wiederholt eingespielte Nachrichten abzulehnen, sollte er zusätzlich prüfen, ob `sentAt` im Body aktuell ist (es ist von der Signatur abgedeckt). `timestamp` eignet sich dafür nicht: Eine wiederholte Neustart-Nachricht behält den Zeitpunkt, an dem der Neustart endete. Um doppelt zugestellte Nachrichten zu erkennen, die verarbeiteten `id`s merken. Beispiel in Node.js:
 
 ```js
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -150,7 +157,7 @@ function isGenuine(rawBody, header, secret) {
 }
 ```
 
-Wie die URL wird auch der Schlüssel nach dem Speichern nie wieder angezeigt. Feld leer lassen, um ihn zu behalten, oder **Remove signing secret** anhaken, um nicht mehr zu signieren. Discord-Webhooks nutzen keinen Schlüssel, weil Discord eigene Header ignoriert.
+Wie die URL wird auch der Schlüssel nach dem Speichern nie wieder angezeigt. Feld leer lassen, um ihn zu behalten, oder **Remove signing secret** anhaken, um nicht mehr zu signieren. Discord-Webhooks haben nie einen Schlüssel, weil Discord eigene Header ignoriert: Wird ein Generic-Webhook auf Discord umgestellt, wird sein Schlüssel entfernt, und beim Zurückstellen braucht er einen neuen.
 
 ## Sicherheit und Daten
 
@@ -174,7 +181,7 @@ Wie die URL wird auch der Schlüssel nach dem Speichern nie wieder angezeigt. Fe
 | Symptom | Was prüfen |
 |---|---|
 | "Discord webhook URL must look like …" | Die URL in Discord erneut über **Webhook-URL kopieren** holen. Sie muss `/api/webhooks/<id>/<token>` enthalten. |
-| Letzte Zustellung zeigt HTTP 401 oder 404 | Der Discord-Webhook wurde gelöscht oder sein Token zurückgesetzt. Diese Nachrichten werden nicht wiederholt. Einen neuen Webhook anlegen und die neue URL eintragen; ausstehende Update-Nachrichten gehen dann dorthin. |
+| Letzte Zustellung zeigt HTTP 401 oder 404 | Der Discord-Webhook wurde gelöscht oder sein Token zurückgesetzt. Neustart-Nachrichten mit dieser Antwort werden verworfen; ausstehende Update-Nachrichten werden bei jeder Prüfung erneut versucht. Einen neuen Webhook anlegen und die neue URL eintragen; ausstehende Updates gehen dann sofort dorthin. |
 | Letzte Zustellung zeigt HTTP 400 bei einem Discord-Webhook | Meist ein Forum- oder Medienkanal ohne Thread. `?thread_id=<Thread-ID>` an die URL anhängen. |
 | Letzte Zustellung zeigt HTTP 429 | Discord hat den Webhook gedrosselt. Die Nachrichten gehen von selbst weiter; einen Webhook möglichst nicht mit vielen Tools teilen. |
 | Generischer Empfänger lehnt die Signatur ab | Den HMAC über den unveränderten Body berechnen, genau wie empfangen, nicht über neu serialisiertes JSON, und den kompletten Header-Wert samt Präfix `sha256=` vergleichen. |

@@ -79,6 +79,10 @@ export function WebhooksSection() {
   }
 
   function signingSecretChange(draft: Draft) {
+    // Only generic webhooks sign; the field is hidden for Discord, so a value
+    // typed before switching the type must not be sent (the server also
+    // removes a stored secret when the type becomes Discord).
+    if (draft.type !== "generic") return {};
     // Sent as typed: the server rejects surrounding spaces rather than
     // trimming, so the receiver's copy of the secret always matches.
     if (draft.signingSecret) return { signingSecret: draft.signingSecret };

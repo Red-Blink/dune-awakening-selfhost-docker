@@ -38,7 +38,7 @@ You can add up to 5 webhooks, for example one channel for restarts and another f
 | Field | Meaning |
 |---|---|
 | **Name** | Your label for the webhook, shown in the Console and in log lines. |
-| **Type** | **Discord** sends a Discord embed. **Generic JSON** sends the JSON body described below. |
+| **Type** | **Discord** sends a Discord card (see [Discord details](#discord-details)). **Generic JSON** sends the JSON body described below. |
 | **Webhook URL** | Must start with `https://`. Discord URLs must look like `https://discord.com/api/webhooks/<id>/<token>`; a version segment such as `/api/v10/` is also accepted. After saving, the URL is never shown again. Leave the field empty to keep the saved URL, or type a new one to replace it. |
 | **Signing secret (optional)** | Generic JSON only. Signs every message so the receiver can verify it; see [Verifying Messages](#verifying-messages-signing-secret). Never shown again after saving. |
 | **Enabled** | Turn the webhook off without deleting it. |
@@ -67,9 +67,10 @@ The **Trigger** field of each message tells you what started the restart:
 Notes:
 
 - When webhooks are set up for the first time, older journal entries are **not** sent. Only restarts that finish from then on are announced.
-- If the Console itself is down while a restart finishes (for example, during a Console update), the message is sent when the Console is back.
+- If the Console itself is down while a restart finishes (for example, during a Console update), the message is sent when the Console is back. New restarts are saved to the webhook's queue before anything is sent, so a Console stop in the middle of sending loses nothing; at worst, the one message that was in flight is sent twice.
+- Every message goes to the webhook as it is configured at that moment. If you disable or remove a webhook, or stop its restart messages, while messages are still being sent, the remaining ones are not sent.
 - Each webhook gets its messages in the order the restarts finished.
-- If a message cannot be delivered because of a **temporary** problem (no answer, timeout, HTTP `408`, `429` or `5xx`), it waits in a queue for that webhook and is retried once a minute, still in order, until it goes through. Up to 20 messages are kept per webhook; beyond that the oldest are dropped. The queue is discarded when the webhook is disabled, removed or no longer subscribed to restarts.
+- If a message cannot be delivered because of a **temporary** problem (no answer, timeout, HTTP `408`, `429` or `5xx`), it waits in a queue for that webhook and is retried once a minute, still in order, until it goes through. Up to 20 messages are kept per webhook; beyond that the oldest are dropped. The queue is discarded when the webhook is disabled, removed or no longer subscribed to restarts, and when you change its URL or type: queued messages were meant for the old destination and are not redirected.
 - Any **other** answer, such as `400`, `401`, `403` or `404` (for example, the Discord webhook was deleted), will not fix itself. That message is dropped, the error is shown under the webhook and logged, and later restarts are sent normally.
 
 ### Updates
@@ -79,7 +80,8 @@ The Console reuses the same update checks as the **Updates** page. If that page 
 Each new version is announced once per webhook:
 
 - A webhook added while an update is already pending still receives it at the next check.
-- If a delivery fails temporarily (same rules as for restarts), it is retried at the next check until it succeeds. After a permanent error such as `404`, that version is not sent to the webhook again.
+- If a delivery fails, it is retried at the next check (once per **Update check interval**) until it succeeds. This also applies to permanent errors such as `404`: update messages do not block anything, so once you repair the webhook at the same URL, the pending update arrives at the next check.
+- A version only counts as announced after it reached the webhook's current destination. If you change the URL while an update message is being sent, the new URL still gets it.
 - A webhook whose URL or type you change counts as a new destination: a pending update is sent to it right away.
 - When the update is installed and the check reports "no update", the record is cleared, so the next new version is announced again.
 
@@ -92,10 +94,12 @@ Webhooks of type **Generic JSON** receive a `POST` with `content-type: applicati
 ```json
 {
   "source": "dune-docker",
+  "id": "serverRestart:runtime-4242-2026-11-28T04:00:00Z",
   "event": "serverRestart",
   "title": "Server restarted",
   "message": "Battlegroup: Scheduled restart",
   "timestamp": "2026-11-28T04:00:00Z",
+  "sentAt": "2026-11-28T04:00:12Z",
   "fields": {
     "Trigger": "Automatic (scheduled restart)",
     "Scope": "Battlegroup",
@@ -126,6 +130,9 @@ Webhooks of type **Generic JSON** receive a `POST` with `content-type: applicati
 | `consoleUpdate` | Installed version, New version | `installed`, `latest`, `releaseUrl` |
 | `test` | none | `{}` |
 
+- `id` identifies the event and stays the same when a message is retried, so a receiver can use it to ignore duplicates: `serverRestart:<restart id>`, `gameUpdate:<build>`, `consoleUpdate:<version>`, `test:<random>`.
+- `timestamp` is when the event happened (for a restart, when it finished). `sentAt` is set anew on every delivery attempt; a retried restart message can be hours newer than its `timestamp`.
+
 A `2xx` answer counts as delivered. Redirects are not followed. The request times out after 10 seconds. On HTTP `429` the Console waits for `Retry-After` (up to 30 seconds; 2 seconds if the header is missing) and tries once more.
 
 ## Verifying Messages (Signing Secret)
@@ -136,7 +143,7 @@ A **Generic JSON** webhook can have an optional **Signing secret** (16 to 256 ch
 X-DuneDocker-Signature: sha256=<hex HMAC-SHA256 of the raw request body, keyed with the secret>
 ```
 
-The receiver computes the same HMAC over the **raw** body (before parsing the JSON) and compares it in constant time. To reject old, replayed messages, also check that the body's `timestamp` is recent. Example in Node.js:
+The receiver computes the same HMAC over the **raw** body (before parsing the JSON) and compares it in constant time. To reject old, replayed messages, also check that the body's `sentAt` is recent (it is covered by the signature). Do not use `timestamp` for this: a retried restart message keeps the time the restart finished. To ignore a message delivered twice, remember the `id`s you have processed. Example in Node.js:
 
 ```js
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -148,7 +155,7 @@ function isGenuine(rawBody, header, secret) {
 }
 ```
 
-Like the URL, the secret is never shown again after saving. Leave the field empty to keep it, or tick **Remove signing secret** to stop signing. Discord webhooks do not use a secret, because Discord ignores custom headers.
+Like the URL, the secret is never shown again after saving. Leave the field empty to keep it, or tick **Remove signing secret** to stop signing. Discord webhooks never have a secret, because Discord ignores custom headers: switching a generic webhook to Discord removes its secret, and switching back needs a new one.
 
 ## Security and Data
 
@@ -172,7 +179,7 @@ Like the URL, the secret is never shown again after saving. Leave the field empt
 | Symptom | What to check |
 |---|---|
 | "Discord webhook URL must look like …" | Copy the URL again with **Copy Webhook URL** in Discord. It must contain `/api/webhooks/<id>/<token>`. |
-| Last delivery shows HTTP 401 or 404 | The Discord webhook was deleted or its token was reset. These messages are not retried. Create a new webhook and paste the new URL; pending update messages are then sent to it. |
+| Last delivery shows HTTP 401 or 404 | The Discord webhook was deleted or its token was reset. Restart messages that got this answer are dropped; pending update messages are retried at each check. Create a new webhook and paste the new URL; pending updates are then sent to it right away. |
 | Last delivery shows HTTP 400 for a Discord webhook | Usually a forum or media channel without a thread. Add `?thread_id=<thread id>` to the URL. |
 | Last delivery shows HTTP 429 | Discord rate-limited the webhook. Messages resume on their own; avoid sharing one webhook between many tools. |
 | Generic receiver rejects the signature | Compute the HMAC over the raw body exactly as received, not over re-serialized JSON, and compare the full header value including the `sha256=` prefix. |

@@ -399,10 +399,10 @@ test("pointing a webhook at a new URL announces a pending update there", async (
   await notifier.tick();
   assert.deepEqual(calls.map((call) => call.url), ["https://new.example.com/x"]);
 
-  // A rename alone is not a new destination.
+  // A rename alone is not a new destination (past the 60-minute default interval).
   calls.length = 0;
   notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Renamed", type: "generic", events: ["gameUpdate"] }] });
-  clock += 31 * 60_000;
+  clock += 61 * 60_000;
   await notifier.tick();
   assert.deepEqual(calls, []);
 });
@@ -419,7 +419,7 @@ test("generic webhooks with a signing secret carry a verifiable HMAC signature",
     { name: "Unsigned", type: "generic", url: "https://hooks.example.com/plain" },
     { name: "Discord", type: "discord", url: DISCORD_URL, signingSecret: secret }
   ] });
-  assert.deepEqual(view.webhooks.map((hook) => hook.hasSigningSecret), [true, false, true]);
+  assert.deepEqual(view.webhooks.map((hook) => hook.hasSigningSecret), [true, false, false], "Discord never keeps a secret");
   assert.ok(!JSON.stringify(view).includes(secret), "the secret never reaches the browser");
 
   for (const hook of view.webhooks) await notifier.sendTest(hook.id);
@@ -469,17 +469,30 @@ test("a permanent error drops the restart message instead of blocking the queue"
   assert.equal(notifier.view().webhooks[0].lastDelivery.ok, true);
 });
 
-test("a permanent error on an update message is not retried every interval", async () => {
+test("an update that failed, even permanently, is retried once per interval until delivered", async () => {
   const { root, history } = repo();
   let clock = 1_000_000;
-  const { calls, fetchImpl } = recordingFetch(404);
+  let status = 404;
+  const calls = [];
+  const fetchImpl = async (url) => { calls.push(url); return { status, headers: new Headers() }; };
   const notifier = notifierFor(root, history, { readGameUpdate: async () => ({ code: 100, stdout: "Local build:  1\nRemote build: 2\n" }), fetchImpl, now: () => clock });
+  // The default interval is 60 minutes; every step below waits longer than that.
   notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://hooks.example.com/ops", events: ["gameUpdate"] }] });
   await notifier.tick();
   assert.equal(calls.length, 1);
+  clock += 30 * 60_000;
+  await notifier.tick();
+  assert.equal(calls.length, 1, "not before the interval");
   clock += 31 * 60_000;
   await notifier.tick();
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2, "retried at the next interval");
+  status = 204; // the endpoint was repaired at the same URL
+  clock += 61 * 60_000;
+  await notifier.tick();
+  assert.equal(calls.length, 3, "delivered");
+  clock += 61 * 60_000;
+  await notifier.tick();
+  assert.equal(calls.length, 3, "and then not repeated");
 });
 
 test("Discord requests ask Discord to confirm the save and keep a thread_id", () => {
@@ -540,4 +553,183 @@ test("the Discord card uses the accent color, logo and field icons", () => {
   const failed = buildPayload("discord", restartEvent(restartRow("bad", { result: "Failed" })), "x");
   assert.equal(failed.components[0].accent_color, 0xd64545);
   assert.match(discordTexts(failed).join("\n"), /## ⚠️ Server restart failed[\s\S]*❌ \*\*Result:\*\* Failed/);
+});
+
+// ---- Third review round (PR #310) ----
+
+test("an update check sends to the webhook as configured after the check, not before", async () => {
+  const { root, history } = repo();
+  let clock = 1_000_000;
+  let finishCheck;
+  const calls = [];
+  const fetchImpl = async (url) => { calls.push(url); return { status: 204, headers: new Headers() }; };
+  const notifier = notifierFor(root, history, {
+    // Only the first check is slow; later ones answer at once.
+    readGameUpdate: () => finishCheck
+      ? Promise.resolve({ code: 100, stdout: "Local build:  1\nRemote build: 2\n" })
+      : new Promise((done) => { finishCheck = () => done({ code: 100, stdout: "Local build:  1\nRemote build: 2\n" }); }),
+    fetchImpl, now: () => clock
+  });
+  const view = notifier.save({ webhooks: [
+    { name: "Moved", type: "generic", url: "https://old.example.com/x", events: ["gameUpdate"] },
+    { name: "Disabled", type: "generic", url: "https://off.example.com/x", events: ["gameUpdate"] }
+  ] });
+  const pending = notifier.tick();
+  await new Promise((done) => setImmediate(done));
+  // While the (slow) Steam check runs, one webhook is repointed and one disabled.
+  notifier.save({ webhooks: [
+    { id: view.webhooks[0].id, name: "Moved", type: "generic", url: "https://new.example.com/x", events: ["gameUpdate"] },
+    { id: view.webhooks[1].id, name: "Disabled", type: "generic", enabled: false, events: ["gameUpdate"] }
+  ] });
+  finishCheck();
+  await pending;
+  assert.deepEqual(calls, ["https://new.example.com/x"]);
+  // Recorded for the new destination: the next check does not resend.
+  clock += 61 * 60_000;
+  await notifier.tick();
+  assert.deepEqual(calls, ["https://new.example.com/x"]);
+});
+
+test("a delivery to a URL replaced meanwhile does not count for the new URL", async () => {
+  const { root, history } = repo();
+  let clock = 1_000_000;
+  let notifier;
+  let view;
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    // The webhook is repointed while its update message is being delivered.
+    if (url === "https://old.example.com/x") {
+      notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Ops", type: "generic", url: "https://new.example.com/x", events: ["gameUpdate"] }] });
+    }
+    return { status: 204, headers: new Headers() };
+  };
+  notifier = notifierFor(root, history, { readGameUpdate: async () => ({ code: 100, stdout: "Local build:  1\nRemote build: 2\n" }), fetchImpl, now: () => clock });
+  view = notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://old.example.com/x", events: ["gameUpdate"] }] });
+  await notifier.tick();
+  await notifier.tick();
+  assert.deepEqual(calls, ["https://old.example.com/x", "https://new.example.com/x"]);
+});
+
+test("restart messages in flight follow settings saved mid-batch", async () => {
+  const { root, history } = repo();
+  let notifier;
+  let view;
+  const calls = [];
+  let change;
+  const fetchImpl = async (url, init) => {
+    calls.push(`${url} ${JSON.parse(init.body).data.id}`);
+    if (calls.length === 1) change();
+    return { status: 204, headers: new Headers() };
+  };
+  notifier = notifierFor(root, history, { fetchImpl });
+  view = notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://old.example.com/x", events: ["serverRestart"] }] });
+  await notifier.tick();
+
+  // Disabled during the first of three messages: the other two are not sent.
+  change = () => notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Ops", type: "generic", enabled: false, events: ["serverRestart"] }] });
+  for (const id of ["a", "b", "c"]) appendRestartHistory(history, restartRow(id));
+  await notifier.tick();
+  assert.deepEqual(calls, ["https://old.example.com/x a"]);
+
+  // Repointed during the first message: its queue is dropped, nothing reaches either URL.
+  calls.length = 0;
+  notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Ops", type: "generic", enabled: true, events: ["serverRestart"] }] });
+  change = () => notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Ops", type: "generic", url: "https://new.example.com/x", events: ["serverRestart"] }] });
+  for (const id of ["d", "e", "f"]) appendRestartHistory(history, restartRow(id));
+  await notifier.tick();
+  await notifier.tick();
+  assert.deepEqual(calls, ["https://old.example.com/x d"]);
+});
+
+test("a queued restart message is dropped, not redirected, when the URL or type changes", async () => {
+  const { root, history } = repo();
+  let clock = 1_000_000;
+  let status = 503;
+  const calls = [];
+  const fetchImpl = async (url) => { calls.push(url); return { status, headers: new Headers() }; };
+  const notifier = notifierFor(root, history, { fetchImpl, now: () => clock });
+  const view = notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://a.example.com/x", events: ["serverRestart"] }] });
+  await notifier.tick();
+  appendRestartHistory(history, restartRow("queued"));
+  await notifier.tick();
+  assert.deepEqual(calls, ["https://a.example.com/x"]);
+  status = 204;
+  notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Ops", type: "generic", url: "https://b.example.com/x", events: ["serverRestart"] }] });
+  clock += 61_000;
+  await notifier.tick();
+  assert.deepEqual(calls, ["https://a.example.com/x"]);
+  notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Ops", type: "discord", url: DISCORD_URL, events: ["serverRestart"] }] });
+  clock += 61_000;
+  await notifier.tick();
+  assert.deepEqual(calls, ["https://a.example.com/x"]);
+});
+
+test("cursor and queue are saved before sending, so a stop mid-delivery loses nothing", async () => {
+  const { root, history } = repo();
+  const stateFile = join(root, "runtime/generated/webhook-state.json");
+  let seenOnDisk;
+  let hang = true;
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push(JSON.parse(init.body).data.id);
+    if (hang) {
+      seenOnDisk = JSON.parse(readFileSync(stateFile, "utf8"));
+      return new Promise(() => {}); // the Console "stops" while this request is open
+    }
+    return { status: 204, headers: new Headers() };
+  };
+  const first = notifierFor(root, history, { fetchImpl });
+  const view = first.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://hooks.example.com/ops", events: ["serverRestart"] }] });
+  await first.tick();
+  appendRestartHistory(history, restartRow("mid"));
+  void first.tick();
+  await new Promise((done) => setTimeout(done, 20));
+  assert.equal(seenOnDisk.restart.lastKey, "mid|" + restartRow("mid").finishedAt, "cursor saved");
+  assert.deepEqual(seenOnDisk.restartQueue[view.webhooks[0].id].rows.map((row) => row.id), ["mid"], "queued together with it");
+
+  // A fresh Console process picks the message up from the saved queue.
+  hang = false;
+  calls.length = 0;
+  const restarted = notifierFor(root, history, { fetchImpl });
+  await restarted.tick();
+  assert.deepEqual(calls, ["mid"]);
+  assert.deepEqual(JSON.parse(readFileSync(stateFile, "utf8")).restartQueue, {});
+});
+
+test("generic messages carry a stable id and a sentAt set on every delivery attempt", async () => {
+  const { root, history } = repo();
+  let clock = Date.parse("2026-11-28T10:00:00Z");
+  let status = 503;
+  const bodies = [];
+  const fetchImpl = async (url, init) => { bodies.push({ raw: init.body, headers: init.headers }); return { status, headers: new Headers() }; };
+  const notifier = notifierFor(root, history, { fetchImpl, now: () => clock });
+  const secret = randomBytes(24).toString("base64url");
+  notifier.save({ webhooks: [{ name: "Signed", type: "generic", url: "https://hooks.example.com/s", events: ["serverRestart"], signingSecret: secret }] });
+  await notifier.tick();
+  appendRestartHistory(history, restartRow("late", { finishedAt: "2026-11-28T09:00:00Z" }));
+  await notifier.tick();
+  await new Promise((done) => setTimeout(done, 5));
+  status = 204;
+  clock += 61_000;
+  await notifier.tick();
+  const [first, retry] = bodies.map((entry) => ({ ...entry, body: JSON.parse(entry.raw) }));
+  assert.equal(first.body.id, "serverRestart:late");
+  assert.equal(retry.body.id, first.body.id, "stable across retries");
+  assert.equal(retry.body.timestamp, "2026-11-28T09:00:00Z", "timestamp stays the event time");
+  assert.ok(Date.parse(retry.body.sentAt) > Date.parse(first.body.sentAt), "sentAt is fresh on every attempt");
+  assert.equal(retry.headers["x-dunedocker-signature"], `sha256=${createHmac("sha256", secret).update(retry.raw).digest("hex")}`, "sentAt is covered by the signature");
+});
+
+test("a Discord webhook never keeps a signing secret", () => {
+  const { root, history } = repo();
+  const notifier = notifierFor(root, history);
+  const secret = randomBytes(24).toString("base64url");
+  const view = notifier.save({ webhooks: [{ name: "Hook", type: "generic", url: "https://hooks.example.com/h", signingSecret: secret }] });
+  assert.equal(view.webhooks[0].hasSigningSecret, true);
+  // Switching to Discord removes the stored secret; a short one sent along is ignored, not rejected.
+  const switched = notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Hook", type: "discord", url: DISCORD_URL, signingSecret: "short" }] });
+  assert.equal(switched.webhooks[0].hasSigningSecret, false);
+  const back = notifier.save({ webhooks: [{ id: view.webhooks[0].id, name: "Hook", type: "generic", url: "https://hooks.example.com/h" }] });
+  assert.equal(back.webhooks[0].hasSigningSecret, false, "switching back needs a new secret");
 });

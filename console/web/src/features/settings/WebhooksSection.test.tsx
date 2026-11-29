@@ -122,6 +122,21 @@ test("a signing secret is sent exactly as typed, never trimmed", async () => {
   expect(await screen.findByText(/must not start or end with spaces/)).toBeVisible();
 });
 
+test("a secret typed before switching the type to Discord is not sent", async () => {
+  const generic = { ...saved, type: "generic", hasSigningSecret: false };
+  mockedApi.mockResolvedValue(settings([generic]));
+  mockedPost.mockResolvedValue(settings([saved]));
+  render(<WebhooksSection />);
+  fireEvent.change(await screen.findByLabelText("Signing secret (optional)"), { target: { value: "short" } });
+  fireEvent.change(screen.getByLabelText("Type"), { target: { value: "discord" } });
+  expect(screen.queryByLabelText("Signing secret (optional)")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
+  await waitFor(() => expect(mockedPost).toHaveBeenCalled());
+  const body = mockedPost.mock.calls.at(-1)?.[1] as { webhooks: Record<string, unknown>[] };
+  expect(body.webhooks[0].type).toBe("discord");
+  expect(body.webhooks[0]).not.toHaveProperty("signingSecret");
+});
+
 test("Discord webhooks show no signing secret field", async () => {
   mockedApi.mockResolvedValue(settings([saved]));
   render(<WebhooksSection />);

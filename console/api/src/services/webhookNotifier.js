@@ -182,7 +182,10 @@ function validateSettings(payload, current) {
     // Re-validated even when kept: a type change must satisfy the Discord check.
     hook.url = validateWebhookUrl(newUrl || previous.url, hook.type);
     if (raw.signingSecret !== undefined && typeof raw.signingSecret !== "string") throw badRequest("signingSecret must be a string.");
-    const secret = raw.signingSecret === undefined ? previous?.signingSecret || "" : raw.signingSecret;
+    // Discord ignores custom headers, so a Discord webhook never has a secret:
+    // one sent along is ignored and switching to Discord removes the stored one.
+    let secret = "";
+    if (hook.type === "generic") secret = raw.signingSecret === undefined ? previous?.signingSecret || "" : raw.signingSecret;
     // Not trimmed: the receiver signs with exactly what was entered, so a
     // silently trimmed secret would make every signature mismatch.
     if (secret !== secret.trim()) throw badRequest("Signing secret must not start or end with spaces.");
@@ -226,6 +229,7 @@ export function restartEvent(row) {
       { name: "Duration", value: formatDuration(row.durationSeconds), icon: "⏱️" }
     ],
     timestamp: row.finishedAt || new Date().toISOString(),
+    id: `serverRestart:${row.id}`,
     data: { ...row }
   };
 }
@@ -273,6 +277,7 @@ function gameUpdateEvent({ installed, latest }) {
       { name: "New build", value: latest || "Unknown" }
     ],
     timestamp: new Date().toISOString(),
+    id: `gameUpdate:${latest || "unknown"}`,
     data: { installed, latest }
   };
 }
@@ -293,6 +298,7 @@ function consoleUpdateEvent({ installed, latest, repository }) {
       { name: "New version", value: latest || "Unknown" }
     ],
     timestamp: new Date().toISOString(),
+    id: `consoleUpdate:${latest || "unknown"}`,
     data: { installed, latest, releaseUrl }
   };
 }
@@ -306,6 +312,7 @@ function testEvent() {
     color: COLORS.info,
     fields: [],
     timestamp: new Date().toISOString(),
+    id: `test:${randomUUID()}`,
     data: {}
   };
 }
@@ -353,14 +360,20 @@ function discordPayload(event, footer) {
   };
 }
 
-export function buildPayload(type, event, footer) {
+// `timestamp` is when the event happened (for a restart: when it finished),
+// which can be long before a retried delivery. `sentAt` is set on every
+// delivery attempt and is covered by the signature, so a receiver can reject
+// old (replayed) messages; `id` is stable across retries for deduplication.
+export function buildPayload(type, event, footer, sentAt = new Date().toISOString()) {
   if (type === "discord") return discordPayload(event, footer);
   return {
     source: "dune-docker",
+    id: event.id,
     event: event.type,
     title: event.title,
     message: event.message,
     timestamp: event.timestamp,
+    sentAt,
     fields: Object.fromEntries(event.fields.map((field) => [field.name, field.value])),
     data: event.data,
     footer
@@ -372,7 +385,7 @@ export function buildPayload(type, event, footer) {
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms));
 
 // wait=true: without it Discord answers 204 even when it did not save the
-// message (an invalid embed, a forum channel without thread_id), so a lost
+// message (an invalid component, a forum channel without thread_id), so a lost
 // message would be reported as delivered. A thread_id in the saved URL is
 // kept.
 export function discordUrl(url, payload) {
@@ -508,44 +521,100 @@ export function createWebhookNotifier(options) {
     return result;
   }
 
-  // Hooks run in parallel so one slow endpoint cannot hold up the others;
-  // each hook still receives its events in journal order. Rows a hook could
-  // not take stay in state.restartQueue[hook.id] and are retried first, so a
-  // Discord outage during a restart delays the message instead of losing it.
-  // Queues of removed, disabled or unsubscribed hooks are dropped.
-  async function deliverRestarts(hooks, rows) {
+  // Deliveries can take a while (a slow endpoint, a 429 wait, a minutes-long
+  // update check), and the settings may be saved meanwhile. Every message is
+  // therefore sent to the webhook as it is configured *now*, looked up by id
+  // right before sending; a webhook that was removed, disabled or no longer
+  // subscribes to the event gets nothing.
+  function currentHook(id, event) {
+    const hook = settings.webhooks.find((entry) => entry.id === id);
+    return hook && isActive(hook) && hook.events.includes(event) ? hook : null;
+  }
+
+  function sameDestination(a, b) {
+    return Boolean(a && b) && a.url === b.url && a.type === b.type;
+  }
+
+  // ---- Restarts ----
+  //
+  // New journal rows are first appended to each subscribed webhook's queue
+  // (state.restartQueue[id]) and the cursor and queues are saved together,
+  // before anything is sent. After each settled message the queue is saved
+  // again. A Console stop mid-delivery therefore loses nothing; at worst the
+  // one message in flight is sent twice, which beats losing it.
+  function enqueueRestarts(rows) {
     const queues = state.restartQueue || {};
     const next = {};
-    await Promise.all(hooks.map(async (hook) => {
-      if (!hook.events.includes("serverRestart")) return;
+    for (const hook of settings.webhooks) {
+      if (!currentHook(hook.id, "serverRestart")) continue; // queues of other hooks are dropped
       const queued = queues[hook.id] || { rows: [], retryAt: 0 };
       const wanted = rows.filter((row) => row.scope === "battlegroup" || hook.includeMapRestarts);
       const pending = [...queued.rows, ...wanted].slice(-MAX_QUEUED_RESTARTS);
-      let retryAt = queued.retryAt || 0;
-      if (pending.length && now() >= retryAt) {
-        while (pending.length) {
-          const result = await send(hook, restartEvent(pending[0]));
-          // A permanent error (e.g. 404 for a deleted Discord webhook) is
-          // dropped, keeping the warning send() logged, so it cannot block
-          // later restarts behind it.
-          if (isRetryable(result)) {
-            retryAt = now() + RESTART_RETRY_MS;
-            break;
-          }
-          pending.shift();
-        }
-      }
-      if (pending.length) next[hook.id] = { rows: pending, retryAt };
-    }));
+      if (pending.length) next[hook.id] = { rows: pending, retryAt: queued.retryAt || 0 };
+    }
     state.restartQueue = next;
   }
 
-  // Deduplicated per webhook: a webhook added while an update is pending
-  // still hears about it, and one whose delivery failed temporarily is
-  // retried on the next check. state[kind].notified maps webhook id -> announced version.
-  async function checkUpdate(kind, hooks) {
-    const subscribed = hooks.filter((hook) => hook.events.includes(kind));
-    if (!subscribed.length) return;
+  // Each webhook's queue is drained in journal order; webhooks run in
+  // parallel so one slow endpoint cannot hold up the others. The live queue
+  // is re-read before every message, because save() drops it when the
+  // webhook's URL or type changes.
+  async function drainRestartQueue(id) {
+    while (true) {
+      const queue = state.restartQueue?.[id];
+      const hook = currentHook(id, "serverRestart");
+      if (!queue?.rows.length || !hook) {
+        if (state.restartQueue && (!hook || !queue?.rows.length)) delete state.restartQueue[id];
+        persistState();
+        return;
+      }
+      if (now() < (queue.retryAt || 0)) return;
+      const row = queue.rows[0];
+      const result = await send(hook, restartEvent(row));
+      const live = state.restartQueue?.[id];
+      // Settings changed while sending (new URL/type dropped the queue, or
+      // the hook was disabled): the next loop pass sorts that out.
+      if (!live || live.rows[0] !== row) continue;
+      if (isRetryable(result)) {
+        live.retryAt = now() + RESTART_RETRY_MS;
+        persistState();
+        return;
+      }
+      // Delivered, or a permanent error (e.g. 404 for a deleted Discord
+      // webhook): either way the message is done and must not block the
+      // ones behind it. send() has logged the warning.
+      live.rows.shift();
+      live.retryAt = 0;
+      persistState();
+    }
+  }
+
+  async function restartPass() {
+    if (restartPassRunning) return;
+    restartPassRunning = true;
+    try {
+      // The cursor advances even with no webhook configured, so enabling one
+      // later announces only restarts that happen from then on.
+      const { rows, cursor } = readRestartRowsSince(restartHistoryFile, state.restart);
+      enqueueRestarts(rows);
+      state.restart = cursor;
+      persistState();
+      await Promise.all(Object.keys(state.restartQueue).map((id) => drainRestartQueue(id)));
+    } finally {
+      restartPassRunning = false;
+    }
+  }
+
+  // ---- Updates ----
+  //
+  // Deduplicated per webhook in state[kind].notified (webhook id -> version).
+  // A version is recorded only after it was delivered to the webhook's
+  // destination as it still is: a failed delivery, temporary or permanent,
+  // is tried again at the next check (updates block nothing), and a
+  // delivery to a URL that was replaced meanwhile does not count for the
+  // new one. Targets are taken from the settings after the (slow) check.
+  async function checkUpdate(kind) {
+    if (!settings.webhooks.some((hook) => currentHook(hook.id, kind))) return;
     const spec = updateKinds[kind];
     let result;
     try { result = await spec.read(); } catch (error) {
@@ -558,41 +627,30 @@ export function createWebhookNotifier(options) {
     }
     const details = spec.parse(result.stdout);
     const key = details.latest || "unknown";
-    const notified = { ...(state[kind]?.notified || {}) };
-    const targets = subscribed.filter((hook) => notified[hook.id] !== key);
-    if (!targets.length) return;
     const event = spec.event(details);
-    const results = await Promise.all(targets.map((hook) => send(hook, event)));
-    // Permanent errors are not retried every interval either.
-    targets.forEach((hook, index) => { if (!isRetryable(results[index])) notified[hook.id] = key; });
+    const targets = settings.webhooks.map((hook) => currentHook(hook.id, kind))
+      .filter((hook) => hook && state[kind]?.notified?.[hook.id] !== key);
+    await Promise.all(targets.map(async (target) => {
+      const outcome = await send(target, event);
+      if (!outcome.ok || !sameDestination(currentHook(target.id, kind), target)) return;
+      state[kind] ||= { notified: {} };
+      state[kind].notified ||= {};
+      state[kind].notified[target.id] = key;
+    }));
     // Drop webhooks that no longer exist so the state cannot grow unbounded.
     const known = new Set(settings.webhooks.map((hook) => hook.id));
+    const notified = state[kind]?.notified || {};
     state[kind] = { notified: Object.fromEntries(Object.entries(notified).filter(([id]) => known.has(id))) };
-  }
-
-  async function restartPass(hooks) {
-    if (restartPassRunning) return;
-    restartPassRunning = true;
-    try {
-      // The cursor advances even with no webhook configured, so enabling one
-      // later announces only restarts that happen from then on.
-      const { rows, cursor } = readRestartRowsSince(restartHistoryFile, state.restart);
-      state.restart = cursor;
-      await deliverRestarts(hooks, rows);
-      persistState();
-    } finally {
-      restartPassRunning = false;
-    }
   }
 
   // Update checks can take minutes (steamcmd, GitHub). They run beside the
   // restart pass, with their own in-flight guard, so a slow check never
   // delays restart announcements on the following ticks.
-  function startUpdatePass(hooks) {
+  function startUpdatePass() {
     if (updatePass || now() < nextUpdateCheckAt) return null;
-    if (!hooks.some((hook) => hook.events.some((event) => UPDATE_EVENTS.includes(event)))) return null;
+    if (!settings.webhooks.some((hook) => UPDATE_EVENTS.some((kind) => currentHook(hook.id, kind)))) return null;
     nextUpdateCheckAt = now() + settings.updateCheckMinutes * 60_000;
-    updatePass = Promise.all(UPDATE_EVENTS.map((kind) => checkUpdate(kind, hooks)))
+    updatePass = Promise.all(UPDATE_EVENTS.map((kind) => checkUpdate(kind)))
       .then(() => persistState())
       .finally(() => { updatePass = null; });
     return updatePass;
@@ -600,8 +658,7 @@ export function createWebhookNotifier(options) {
 
   async function tick() {
     reloadChangedFiles();
-    const hooks = settings.webhooks.filter(isActive);
-    await Promise.all([restartPass(hooks), startUpdatePass(hooks)]);
+    await Promise.all([restartPass(), startUpdatePass()]);
   }
 
   function view() {
@@ -613,13 +670,15 @@ export function createWebhookNotifier(options) {
     const next = validateSettings(payload, settings);
     writeJsonAtomic(settingsFile, next, 0o600);
     // A webhook pointed at a new URL or type is a new destination: forget
-    // which updates it was told about, so a pending update reaches it.
+    // which updates it was told about, so a pending update reaches it, and
+    // drop its queued restart messages, which were meant for the old one.
     const previous = new Map(settings.webhooks.map((hook) => [hook.id, hook]));
     let newDestination = false;
     for (const hook of next.webhooks) {
       const before = previous.get(hook.id);
-      if (!before || (before.url === hook.url && before.type === hook.type)) continue;
+      if (!before || sameDestination(before, hook)) continue;
       for (const kind of UPDATE_EVENTS) delete state[kind]?.notified?.[hook.id];
+      delete state.restartQueue?.[hook.id];
       newDestination = true;
     }
     persistState();
