@@ -282,7 +282,7 @@ test("a pending update reaches webhooks added later and is retried after a faile
   const calls = [];
   const fetchImpl = async (url, init) => {
     calls.push({ url, body: JSON.parse(init.body) });
-    return { status: url.includes("hooks.example.com") && failGeneric ? 500 : 204, headers: new Map() };
+    return { status: new URL(url).hostname === "hooks.example.com" && failGeneric ? 500 : 204, headers: new Map() };
   };
   let clock = 1_000_000;
   const notifier = notifierFor(root, history, { readGameUpdate: async () => ({ code: 100, stdout: "Local build:  1\nRemote build: 2\n" }), fetchImpl, now: () => clock });
