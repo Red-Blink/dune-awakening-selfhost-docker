@@ -29,7 +29,7 @@ All suffixed `_placeable`. † marks a type not present in any database seen so 
 | Refining | `icerefinery` → Ice Refinery · `fastrefinery` → Rapid Refinery |
 | Crafting | `polarfabricator` → Polar Fabricator |
 
-The Isotope Generator and Water Tower are on the Power and Water tabs instead, like the other generators and cisterns (see [generator-refill-caps.md](generator-refill-caps.md)). The Industrial Cooling System (`SuperCooler_Placeable`) burns Processed Ice from a 5-slot inventory, but it uses power rather than making it, so it needs its own Power tab handling and isn't listed anywhere yet.
+The Isotope Generator and Water Tower are on the Power and Water tabs instead, like the other generators and cisterns (see [generator-refill-caps.md](generator-refill-caps.md)). The Industrial Cooling System (`SuperCooler_Placeable`) burns Processed Ice from a 5-slot inventory, so it is on the Power tab too, though it uses power rather than making it.
 
 `totem_small_placeable` and `totem_placeable` are the base's own claim structure — the totem, not a building placed inside the base. It carries a real 5-slot `dune.inventories` row like everything else here, reached through the same `placeables.owner_entity_id` join with no special-casing. Confirmed directly against a live restore of `kovalt_test.backup` rather than the paks grep below (the paks extraction is known-lossy, see below): 17 `totem_placeable` and 2 `totem_small_placeable` rows, each backed by a 5-slot inventory; base 3438's `totem_placeable` held 1 item (qty 83) and came back through the production `baseInventory` query unmodified. Display names are the catalog patent's, matching every other label in this table: `Totem_Small_Patent` is "Sub-Fief Console", `Totem_Patent` is "Advanced Sub-Fief".
 

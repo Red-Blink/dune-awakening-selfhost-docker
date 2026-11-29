@@ -394,6 +394,39 @@ describe("BasesPanel generator details", () => {
     expect(card("Fuel-Powered Generator")?.textContent).toContain("Generators1Fuel Queued1 Fuel Cell");
   });
 
+  it("shows a cooling system as its own card and does not count it as a generator", async () => {
+    vi.mocked(basesApi.list).mockResolvedValue({
+      capabilities: { bases: true, generatorRefill: true },
+      totalCount: 1,
+      totalBases: 1,
+      totalPieces: 10,
+      totalPlaceables: 1,
+      rows: [
+        {
+          ...commonRow,
+          base_id: "1011",
+          name: "Sietch Ice",
+          generatorDataAvailable: true,
+          generatorCount: 0,
+          windtrapCount: 0,
+          generatorRuntimeSeconds: 0,
+          generatorUnstockedCount: 0,
+          generatorAllUnstocked: false,
+          generators: [
+            { type: "coolingSystem", name: "Industrial Cooling System", fuelName: "Processed Ice", fuelCells: 1440, generatorCount: 1, runtimeSeconds: 3600, unstockedCount: 0 }
+          ]
+        }
+      ]
+    });
+
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Ice" }));
+
+    const card = screen.getByText("Industrial Cooling System", { selector: ".bases-card-title" }).closest(".bases-card");
+    expect(card?.textContent).toContain("Cooling Systems1Fuel Queued1,440 Processed IceLowest Queued Reserve1h 0m");
+    expect(screen.getByRole("button", { name: "Refill Generators" })).toBeDisabled();
+  });
+
   it("reports when every generator has no queued fuel without claiming active burns stopped", async () => {
     vi.mocked(basesApi.list).mockResolvedValue({
       capabilities: { bases: true },

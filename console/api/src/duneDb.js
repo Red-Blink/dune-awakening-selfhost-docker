@@ -9701,7 +9701,8 @@ const FUEL_BURN_SECONDS = {
   windtrapfilter4: 24 * 60 * 60,
   // 1.6.0, not measured: SolidFuelStats.BurnTime in DT_ItemTableSolidFuel from
   // the public test client. That table matches every measured value above.
-  isotopefuel: 2 * 60 * 60
+  isotopefuel: 2 * 60 * 60,
+  processedice: 2.5
 };
 
 // Funcom's 1.4.10.2 hotfix applies a temporary 2x uptime multiplier to
@@ -9818,10 +9819,23 @@ const GENERATOR_TYPES = {
     windtrap: true,
     volumeCap: 5,
     refill: { templateId: "WindTrapFilter4", stackSize: 5, maxStacks: 1, totalCap: 5 }
+  },
+  // 1.6.0, from the public test client. Burns Processed Ice to speed up
+  // refineries and draws 400 power, so like a windtrap it stays out of the
+  // base-level generator totals. Its 5 slots / volume 25 should hold 25,000 ice
+  // (17h 21m), but no refill until a 1.6.0 server confirms that.
+  coolingSystem: {
+    name: "Industrial Cooling System",
+    fuelName: "Processed Ice",
+    fuels: ["processedice"],
+    buildingTypes: ["supercooler_placeable", "c4supercooler_placeable"],
+    uptimeEvent: false,
+    consumer: true,
+    refill: null
   }
 };
 
-const GENERATOR_TYPE_ORDER = ["fuel", "spice", "isotope", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap"];
+const GENERATOR_TYPE_ORDER = ["fuel", "spice", "isotope", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap", "coolingSystem"];
 
 // Flattened (generator_type, template_id) pairs and (template_id, seconds) pairs,
 // shaped for unnest() so the query never interpolates a fuel name.
@@ -9983,10 +9997,10 @@ export async function portalGeneratorFuel(db, baseIds, { now = new Date() } = {}
       uptimeEventEndsAt: uptimePolicy.endsAt,
       generators: []
     };
-    // Windtraps get their own card (generators[]) and count, but stay out of
-    // the base-level power totals below.
-    if (GENERATOR_TYPES[type].windtrap) {
-      current.windtrapCount += detail.generatorCount;
+    // Windtraps and cooling systems get their own card (generators[]), but stay
+    // out of the base-level power totals below.
+    if (GENERATOR_TYPES[type].windtrap || GENERATOR_TYPES[type].consumer) {
+      if (GENERATOR_TYPES[type].windtrap) current.windtrapCount += detail.generatorCount;
       current.generators.push(detail);
       current.generators.sort((left, right) =>
         GENERATOR_TYPE_ORDER.indexOf(left.type) - GENERATOR_TYPE_ORDER.indexOf(right.type));
