@@ -5461,7 +5461,7 @@
     "Action failed.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 489,
+        "line": 492,
         "nearby": [
           "This addon was removed from the community catalog.",
           "This addon was blocked for safety and cannot be installed or opened."
@@ -5481,7 +5481,7 @@
     "Actions": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "Permissions",
           "Status",
@@ -5927,7 +5927,7 @@
     "Add community-built tools into your Dune Docker Console. Discover addons created by the community, see what each one adds, review what it can access, and enable new features whenever you're ready to expand your console.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 241,
+        "line": 244,
         "nearby": [
           "Refresh Addons",
           "Community Addons",
@@ -6188,7 +6188,7 @@
     "Addon": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "No community addons are listed yet.",
           "Addons",
@@ -6200,7 +6200,7 @@
     "Addon catalog lifecycle summary": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 243,
+        "line": 246,
         "nearby": [
           "Community Addons",
           "Add community-built tools into your Dune Docker Console. Discover addons created by the community, see what each one adds, review what it can access, and enable new features whenever you're ready to expand your console.",
@@ -6212,7 +6212,7 @@
     "Addon Disabled": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 108,
+        "line": 111,
         "nearby": [
           "Update Failed",
           "Addon Enabled",
@@ -6224,7 +6224,7 @@
     "Addon Enabled": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 108,
+        "line": 111,
         "nearby": [
           "Addon Updated",
           "Update Failed",
@@ -6236,7 +6236,7 @@
     "Addon Installed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 67,
+        "line": 70,
         "nearby": [
           "Addons Unavailable",
           "Install Blocked",
@@ -6248,7 +6248,7 @@
     "Addon unavailable.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 232,
+        "line": 235,
         "nearby": [
           "Uninstall Failed",
           "Loading...",
@@ -6260,7 +6260,7 @@
     "Addon Uninstalled": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 127,
+        "line": 130,
         "nearby": [
           "Disable Failed",
           "Uninstall",
@@ -6283,7 +6283,7 @@
     "Addon Updated": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 93,
+        "line": 96,
         "nearby": [
           "Update Blocked",
           "Update Addon",
@@ -6314,7 +6314,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 237,
+        "line": 240,
         "nearby": [
           "Addon unavailable.",
           "This pinned addon is not installed, enabled, or fully loaded yet.",
@@ -6324,7 +6324,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 292,
+        "line": 295,
         "nearby": [
           "Loading community addons...",
           "No community addons are listed yet.",
@@ -6354,8 +6354,10 @@
     "Addons Unavailable": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 42,
+        "line": 49,
         "nearby": [
+          "Catalog Refresh Delayed",
+          "Catalog Is Up to Date",
           "Install Blocked",
           "Addon Installed"
         ]
@@ -11332,6 +11334,27 @@
         ]
       }
     ],
+    "Catalog Is Up to Date": [
+      {
+        "file": "console/web/src/features/addons/AddonsPanel.tsx",
+        "line": 46,
+        "nearby": [
+          "Catalog Refresh Delayed",
+          "Addons Unavailable",
+          "Install Blocked"
+        ]
+      }
+    ],
+    "Catalog Refresh Delayed": [
+      {
+        "file": "console/web/src/features/addons/AddonsPanel.tsx",
+        "line": 45,
+        "nearby": [
+          "Catalog Is Up to Date",
+          "Addons Unavailable"
+        ]
+      }
+    ],
     "Category": [
       {
         "file": "console/web/src/lib/display.ts",
@@ -13155,7 +13178,7 @@
     "Close": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 321,
+        "line": 324,
         "nearby": [
           "Updating...",
           "Update",
@@ -13961,7 +13984,7 @@
     "Community Addons": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 239,
+        "line": 242,
         "nearby": [
           "Refreshing...",
           "Refresh Addons",
@@ -17802,7 +17825,7 @@
     "Details": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 425,
+        "line": 428,
         "nearby": [
           "None",
           "Unknown",
@@ -18074,7 +18097,7 @@
     "Disable Failed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 113,
+        "line": 116,
         "nearby": [
           "Addon Disabled",
           "Enable Failed",
@@ -18171,7 +18194,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 316,
+        "line": 319,
         "nearby": [
           "Working",
           "Enabled",
@@ -20017,7 +20040,7 @@
     "Enable Failed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 113,
+        "line": 116,
         "nearby": [
           "Addon Enabled",
           "Addon Disabled",
@@ -20139,7 +20162,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 316,
+        "line": 319,
         "nearby": [
           "Actions",
           "Working",
@@ -21211,7 +21234,7 @@
     "Experimental: Permissioned": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 237,
+        "line": 240,
         "nearby": [
           "This pinned addon is not installed, enabled, or fully loaded yet.",
           "Addons",
@@ -22594,7 +22617,7 @@
     "For Developers": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 237,
+        "line": 240,
         "nearby": [
           "Addons",
           "Experimental: Permissioned",
@@ -25767,7 +25790,7 @@
     "Install": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 319,
+        "line": 322,
         "nearby": [
           "Disabled",
           "Installing...",
@@ -25829,8 +25852,9 @@
     "Install Blocked": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 54,
+        "line": 57,
         "nearby": [
+          "Catalog Is Up to Date",
           "Addons Unavailable",
           "Addon Installed",
           "Install Failed"
@@ -25851,7 +25875,7 @@
     "Install Failed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 69,
+        "line": 72,
         "nearby": [
           "Install Blocked",
           "Addon Installed",
@@ -26001,7 +26025,7 @@
     "Installing...": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 319,
+        "line": 322,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -27684,7 +27708,7 @@
     "Less": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 426,
+        "line": 429,
         "nearby": [
           "Unknown",
           "Details",
@@ -28362,7 +28386,7 @@
     "Loading community addons...": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 291,
+        "line": 294,
         "nearby": [
           "Addon catalog lifecycle summary",
           "Loading...",
@@ -29123,7 +29147,7 @@
     "Loading...": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 230,
+        "line": 233,
         "nearby": [
           "Addon Uninstalled",
           "Uninstall Failed",
@@ -29133,7 +29157,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 267,
+        "line": 270,
         "nearby": [
           "Add community-built tools into your Dune Docker Console. Discover addons created by the community, see what each one adds, review what it can access, and enable new features whenever you're ready to expand your console.",
           "Addon catalog lifecycle summary",
@@ -30940,7 +30964,7 @@
     "More": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 426,
+        "line": 429,
         "nearby": [
           "Details",
           "Less",
@@ -32086,7 +32110,7 @@
     "No community addons are listed yet.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 291,
+        "line": 294,
         "nearby": [
           "Loading...",
           "Loading community addons...",
@@ -33241,7 +33265,7 @@
     "None": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 348,
+        "line": 351,
         "nearby": [
           "OFF",
           "Open addon source on GitHub",
@@ -33842,7 +33866,7 @@
     "OFF": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 324,
+        "line": 327,
         "nearby": [
           "Sub-Menu",
           "ON",
@@ -34097,7 +34121,7 @@
     "ON": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 324,
+        "line": 327,
         "nearby": [
           "Uninstall",
           "Sub-Menu",
@@ -34346,7 +34370,7 @@
     "Open": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 321,
+        "line": 324,
         "nearby": [
           "Update",
           "Close",
@@ -34374,7 +34398,7 @@
     "Open addon source on GitHub": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 344,
+        "line": 347,
         "nearby": [
           "ON",
           "OFF",
@@ -36010,7 +36034,7 @@
     "Permissions": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "Addon",
           "Version",
@@ -39614,7 +39638,7 @@
     "Refresh Addons": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 237,
+        "line": 240,
         "nearby": [
           "For Developers",
           "Refreshing...",
@@ -39870,7 +39894,7 @@
     "Refreshing...": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 237,
+        "line": 240,
         "nearby": [
           "Experimental: Permissioned",
           "For Developers",
@@ -49085,7 +49109,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "Version",
           "Permissions",
@@ -49583,7 +49607,7 @@
     "Sub-Menu": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 324,
+        "line": 327,
         "nearby": [
           "Uninstall",
           "ON",
@@ -51915,7 +51939,7 @@
     "This addon is deprecated and may stop receiving updates.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 460,
+        "line": 463,
         "nearby": [
           "More",
           "This addon is installed locally but is no longer listed in the community catalog.",
@@ -51927,7 +51951,7 @@
     "This addon is installed locally but is no longer listed in the community catalog.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 459,
+        "line": 462,
         "nearby": [
           "Less",
           "More",
@@ -51939,7 +51963,7 @@
     "This addon is no longer supported by its maintainer.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 461,
+        "line": 464,
         "nearby": [
           "This addon is installed locally but is no longer listed in the community catalog.",
           "This addon is deprecated and may stop receiving updates.",
@@ -51951,7 +51975,7 @@
     "This addon was blocked for safety and cannot be installed or opened.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 463,
+        "line": 466,
         "nearby": [
           "This addon is no longer supported by its maintainer.",
           "This addon was removed from the community catalog.",
@@ -51962,7 +51986,7 @@
     "This addon was removed from the community catalog.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 462,
+        "line": 465,
         "nearby": [
           "This addon is deprecated and may stop receiving updates.",
           "This addon is no longer supported by its maintainer.",
@@ -52307,7 +52331,7 @@
     "This pinned addon is not installed, enabled, or fully loaded yet.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 232,
+        "line": 235,
         "nearby": [
           "Loading...",
           "Addon unavailable.",
@@ -53650,7 +53674,7 @@
     "Uninstall": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 120,
+        "line": 123,
         "nearby": [
           "Enable Failed",
           "Disable Failed",
@@ -53660,7 +53684,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 322,
+        "line": 325,
         "nearby": [
           "Close",
           "Open",
@@ -53671,7 +53695,7 @@
     "Uninstall Failed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 130,
+        "line": 133,
         "nearby": [
           "Uninstall",
           "Addon Uninstalled",
@@ -54305,7 +54329,7 @@
     "Update": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 320,
+        "line": 323,
         "nearby": [
           "Install",
           "Updating...",
@@ -54329,7 +54353,7 @@
     "Update Addon": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 86,
+        "line": 89,
         "nearby": [
           "Install Failed",
           "Update Blocked",
@@ -54361,7 +54385,7 @@
     "Update Blocked": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 77,
+        "line": 80,
         "nearby": [
           "Addon Installed",
           "Install Failed",
@@ -54409,7 +54433,7 @@
     "Update Failed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 95,
+        "line": 98,
         "nearby": [
           "Update Addon",
           "Addon Updated",
@@ -54673,7 +54697,7 @@
     "Updating...": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 320,
+        "line": 323,
         "nearby": [
           "Installing...",
           "Install",
@@ -55504,7 +55528,7 @@
     "Version": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "Addons",
           "Addon",
@@ -56417,7 +56441,7 @@
     "Working": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 316,
+        "line": 319,
         "nearby": [
           "Status",
           "Actions",
