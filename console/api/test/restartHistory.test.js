@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { appendRestartHistory, readRestartHistory, recordTaskRestart, restartDescriptor } from "../src/services/restartHistory.js";
+import { appendRestartHistory, readRestartHistory, recordTaskRestart, restartDescriptor, readRestartRowsSince } from "../src/services/restartHistory.js";
 
 test("restart history classifies battlegroup, map, and service restart tasks", () => {
   assert.equal(restartDescriptor("restartAll").scope, "battlegroup");
@@ -68,6 +68,15 @@ test("an unreadable restart history file reads as empty instead of throwing", ()
   const result = readRestartHistory({ restartHistoryFile: join(dir, "restart-history.jsonl") });
   assert.deepEqual(result.rows, []);
   assert.equal(result.lastBattlegroupRestart, null);
+});
+
+test("an unreadable restart history file leaves the follow cursor where it was", () => {
+  const dir = mkdtempSync(join(tmpdir(), "restart-history-"));
+  const file = join(dir, "restart-history.jsonl");
+  mkdirSync(file);
+  // Throwing keeps the caller's cursor; returning no rows would reset it and
+  // replay the retained history once the file becomes readable.
+  assert.throws(() => readRestartRowsSince(file, { lastKey: "bg|2026-01-01T00:01:00Z", size: -1, mtimeMs: -1 }), { code: "EISDIR" });
 });
 
 test("restart-history.jsonl is handed back by the root-ownership repair (issue #1132)", () => {
