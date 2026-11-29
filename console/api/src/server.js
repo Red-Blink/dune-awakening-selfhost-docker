@@ -1257,7 +1257,7 @@ async function handleApi(req, res) {
   if (path === "/api/admin/broadcast" && req.method === "POST") return broadcastRoute(req, res);
   if (path === "/api/admin/map-chat" && req.method === "POST") return mapChatRoute(req, res);
   if (path === "/api/admin/broadcast-shutdown" && req.method === "POST") return shutdownBroadcastRoute(req, res);
-  if (path === "/api/addons/community") return json(res, 200, await fetchCommunityAddons());
+  if (path === "/api/addons/community") return json(res, 200, await fetchCommunityAddons(undefined, undefined, { refresh: url.searchParams.get("refresh") === "1" }));
   if (path === "/api/addons/installed") return json(res, 200, await installedAddonsRoute());
   if (path === "/api/addons/community/install" && req.method === "POST") {
     const body = await readJson(req);
