@@ -3650,6 +3650,7 @@ const LIVE_MAP_CONFIGS = {
     label: "Polar Sink",
     actorMap: "PolarCap_1",
     image: "/images/maps/polar-sink.webp",
+    iceShelfImage: "/images/maps/polar-sink-ice-shelf.webp",
     width: 4096,
     height: 4096,
     minX: -203200,

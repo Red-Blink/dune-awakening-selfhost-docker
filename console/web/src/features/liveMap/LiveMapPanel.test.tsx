@@ -621,6 +621,35 @@ it("hides a map that requires a partition until one exists, then shows its tab",
   expect(await screen.findByRole("button", { name: "Polar Sink" })).toBeInTheDocument();
 });
 
+it("draws the Polar Sink ice shelf over the map and lets the legend switch it off", async () => {
+  const iceMap = { ...polarSink, image: "/images/maps/polar-sink.webp", iceShelfImage: "/images/maps/polar-sink-ice-shelf.webp" };
+  const base = await vi.mocked(liveMapApi.markers)() as unknown as Record<string, unknown>;
+  vi.mocked(liveMapApi.markers).mockImplementation(async (key) => ({
+    ...base,
+    map: key === "PolarCap" ? iceMap : map,
+    maps: { HaggaBasin: map, PolarCap: iceMap },
+    partitions: [...(base.partitions as unknown[]), { map: "PolarCap_1", partition_id: 70, name: "Polar Sink", marker_count: 0 }]
+  }) as never);
+  const { container } = renderPanel();
+
+  // Not on a map without the layer.
+  const tab = await screen.findByRole("button", { name: "Polar Sink" });
+  expect(screen.queryByRole("checkbox", { name: "Ice Shelf" })).toBeNull();
+  expect(container.querySelector(".live-map-ice-shelf")).toBeNull();
+
+  fireEvent.click(tab);
+  const toggle = await screen.findByRole("checkbox", { name: "Ice Shelf" });
+  expect(toggle).toBeChecked();
+  const images = () => [...container.querySelectorAll("img.live-map-image")].map((img) => img.getAttribute("src"));
+  // Drawn after the map image, so it sits on top.
+  expect(images()).toEqual(["/images/maps/polar-sink.webp", "/images/maps/polar-sink-ice-shelf.webp"]);
+
+  fireEvent.click(toggle);
+  expect(images()).toEqual(["/images/maps/polar-sink.webp"]);
+  fireEvent.click(toggle);
+  expect(images()).toHaveLength(2);
+});
+
 it("labels an offline dynamic Deep Desert as saved data and keeps teleport unavailable", async () => {
   useDeepDesert({
     partitions: [{ map: "DeepDesert", partition_id: 8, name: "PvP", marker_count: 1, alive: false, ready: false }]

@@ -40,7 +40,19 @@ release:
   sublevels; the first 512x512 BGRA8 block of each `.ubulk`, height in R/G),
   lit from the north-west with 2x vertical exaggeration. On the ice cap the
   shading is damped, because its cliffs are separate meshes sitting on rough
-  ground. Buildings and rocks are separate prop meshes and do not appear.
+  ground. The game map's six POI meshes (`SM_PolarcapPoi_*`: Bewt Mansion,
+  Plantation, Trade Post, Shipwreck, Quarry, Ramp Gates) are drawn on top, in
+  world coordinates. Their colour is `MI_UiMap_POIs` (damaged lead, grey-green
+  `ColorTint` applied at its 0.729 alpha, an assumption: the cooked shader is
+  not readable). They are lit like the terrain, cast shadows, and are hidden
+  where they run under the ground. Smaller camps and rocks do not appear.
+- **Ice shelf:** `polar-sink-ice-shelf.webp` (`iceShelfImage`) is a transparent
+  layer of the same extent, switched by **Ice Shelf** in the legend (on by
+  default). It is the level's own `SM_Env_Mineral_Polar_{Cliffs,Kitbash}_*`
+  placements seen from above, where they are higher than the terrain and the
+  POIs. Pieces using a tundra rock material and the out-of-bounds `Vista`
+  scenery are left out. Pieces in the `heightmap_x*_y*` levels are tile-local,
+  so each tile's offset is added. Switch it off to see what is under the ice.
 - **Markers:** `DT_PolarCap_FullscreenMapMarkers` adds `PolarCave` and
   `Dungeon` (POI's) and `GlacialIce`, `SalvagedPlastic` and `IrradiatedParts`
   (Ores & Metals, matched by exact name since they have no Ore/Pickup/Rock

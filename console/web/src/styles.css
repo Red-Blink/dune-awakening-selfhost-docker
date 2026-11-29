@@ -3563,6 +3563,15 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
     rgba(198, 139, 74, .75) 4px 5px);
   flex: 0 0 24px;
 }
+.live-map-ice-shelf-swatch {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  border: 1px solid var(--tint-ah, rgba(198, 139, 74, .75));
+  border-radius: 4px;
+  background: linear-gradient(135deg, #eef3f6 0 55%, #a9bccb 55%);
+  flex: 0 0 24px;
+}
 .live-map-sector-grid-swatch {
   width: 24px;
   min-width: 24px;

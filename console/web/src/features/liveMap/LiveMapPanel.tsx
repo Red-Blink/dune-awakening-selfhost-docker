@@ -244,6 +244,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   const [showSectorGrid, setShowSectorGrid] = useState(true);
   // Off by default: a reading aid that darkens the terrain slightly.
   const [showElevationLines, setShowElevationLines] = useState(false);
+  const [showIceShelf, setShowIceShelf] = useState(true);
   // The 3D view, radians. Both zero is the flat, top-down map.
   const [tilt, setTilt] = useState(0);
   const [yaw, setYaw] = useState(0);
@@ -1263,7 +1264,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
             return <>
             {/* Terrain overlays, grouped above the marker legend. The divider is
                 on the group, not on a row, so both sit above it. */}
-            {(activeMap?.key === "DeepDesert" || terrainEligible) && <div className="live-map-overlay-group">
+            {(activeMap?.key === "DeepDesert" || terrainEligible || activeMap?.iceShelfImage) && <div className="live-map-overlay-group">
               {activeMap?.key === "DeepDesert" && <label className="checkbox-row live-map-layer">
                 <span className="live-map-layer-label">Sector Grid</span>
                 <span className="muted">Overlay</span>
@@ -1277,6 +1278,12 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                 <span className="muted">Terrain</span>
                 <span className="live-map-elevation-swatch" aria-hidden="true" />
                 <input type="checkbox" aria-label="Elevation Lines" checked={showElevationLines} onChange={() => setShowElevationLines((on) => !on)} />
+              </label>}
+              {activeMap?.iceShelfImage && <label className="checkbox-row live-map-layer">
+                <span className="live-map-layer-label">Ice Shelf</span>
+                <span className="muted">Terrain</span>
+                <span className="live-map-ice-shelf-swatch" aria-hidden="true" />
+                <input type="checkbox" aria-label="Ice Shelf" checked={showIceShelf} onChange={() => setShowIceShelf((on) => !on)} />
               </label>}
             </div>}
             {LEGEND_LAYOUT.map((item, index) => {
@@ -1500,6 +1507,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                   </Suspense>
                 </>
               : activeMap.image ? <img className="live-map-image" src={activeMap.image} alt={activeMap.label} draggable={false} /> : <div className="live-map-placeholder">{activeMap.label}</div>}
+            {showIceShelf && activeMap.iceShelfImage && <img className="live-map-image live-map-ice-shelf" src={activeMap.iceShelfImage} alt="" draggable={false} />}
             {showSectorGrid && sectorGrid && !is3D && <svg className="live-map-sector-grid" viewBox={`0 0 ${activeMap.width} ${activeMap.height}`} width={Math.floor(activeMap.width * zoom)} height={Math.floor(activeMap.height * zoom)} aria-hidden="true">
               <g className="lines">
                 {sectorGrid.lines.map((line, index) => <line key={index} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} className={line.edge ? "edge" : ""} />)}

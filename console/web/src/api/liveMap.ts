@@ -27,6 +27,8 @@ export type LiveMapConfig = {
   label: string;
   actorMap: string;
   image: string;
+  /** Transparent layer the legend can switch on and off, same extent as `image`. */
+  iceShelfImage?: string;
   width: number;
   height: number;
   minX: number;
