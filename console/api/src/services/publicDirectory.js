@@ -312,13 +312,17 @@ export async function playerPortalMapSnapshot(config, db, options = {}) {
   const fetchSpice = options.fetchSpice || ((database, map) => liveMapSpice(database, config, map));
   const fetchPartitions = options.fetchPartitions || duneDb.liveMapPartitions;
   const mapPayload = duneDb.liveMapConfigPayload();
+  const partitionResult = await fetchPartitions(db).catch(() => ({ rows: [] }));
+  // As in the console, a map the server may not run yet is left out until it has a partition.
+  const maps = Object.fromEntries(Object.entries(mapPayload.maps || {}).filter(([, mapConfig]) =>
+    !mapConfig?.requiresPartition || (partitionResult.rows || []).some((partition) => partition.map === mapConfig.actorMap)));
   const capabilities = {};
   const knownSubtypes = {};
   const subtypeLabels = {};
   const rows = [];
   const cycles = {};
 
-  for (const mapConfig of Object.values(mapPayload.maps || {})) {
+  for (const mapConfig of Object.values(maps)) {
     const actorMap = String(mapConfig?.actorMap || mapConfig?.key || "");
     if (!actorMap) continue;
     const [poi, spice] = await Promise.all([
@@ -364,12 +368,11 @@ export async function playerPortalMapSnapshot(config, db, options = {}) {
     }
   }
 
-  const partitionResult = await fetchPartitions(db).catch(() => ({ rows: [] }));
   const instanceNames = config?.repoRoot
     ? readPublicInstanceNames(config.repoRoot)
     : { byPartition: new Map() };
   return {
-    maps: mapPayload.maps || {},
+    maps,
     defaultMap: mapPayload.defaultMap || "HaggaBasin",
     capabilities,
     knownSubtypes,

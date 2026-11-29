@@ -138,6 +138,21 @@ test("player portal map snapshots exclude owner-disabled world layers before upl
   assert.equal(JSON.stringify(result).includes("Titanium"), false);
 });
 
+test("player portal leaves out a map that needs a partition until one exists", async () => {
+  const snapshot = (partitions) => playerPortalMapSnapshot({}, {}, {
+    fetchPoi: async (_db, map) => ({ capabilities: { poi: true }, rows: [{ id: map, type: "poi", name: "Cave", map, x: 1, y: 2 }] }),
+    fetchSpice: async () => ({ capabilities: {}, rows: [] }),
+    fetchPartitions: async () => ({ rows: partitions })
+  });
+  const without = await snapshot([{ map: "DeepDesert", partition_id: 31, name: "Deep Desert 1" }]);
+  assert.deepEqual(Object.keys(without.maps).sort(), ["DeepDesert", "HaggaBasin"]);
+  assert.equal(JSON.stringify(without).includes("PolarCap"), false);
+
+  const present = await snapshot([{ map: "PolarCap_1", partition_id: 70, name: "Polar Sink" }]);
+  assert.ok(present.maps.PolarCap);
+  assert.ok(present.rows.some((row) => row.map === "PolarCap_1"));
+});
+
 test("player portal map partitions use configured Sietch display names", async () => {
   const files = fixture();
   try {

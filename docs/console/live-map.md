@@ -57,13 +57,25 @@ release:
   `Dungeon` (POI's) and `GlacialIce`, `SalvagedPlastic` and `IrradiatedParts`
   (Ores & Metals, matched by exact name since they have no Ore/Pickup/Rock
   suffix). Their icons are the game's glyphs composed in the existing cave and
-  ore styles. `HeatSource` has no icon and no category.
+  ore styles.
+- **Locations and heat sources:** `polarSinkMarkers.js` holds 69 locations and
+  99 heat sources from the test client. Locations are every
+  `DuneStaticMarkerActor` in the PolarCap_1 levels, each with its own display
+  name and the marker type its configuration asset sets. Heat sources are the
+  fire actors that carry the `HeatSource` map marker (campfires, antifreeze
+  burners, big heaters, fire volumes), not the `HeatSourceVolume` boxes that
+  make interiors warm. Antifreeze burners start unlit. `EnemyOutpost` and
+  `EnemyLaborOutpost` go under Enemy Camp/Outpost, the rest under POI's. Where
+  `dune.markers` reports the same type at the same place, the server's row is
+  kept and takes the location's name. Icons are the glyphs the game's marker
+  tables assign (`T_Ui_Debuff_Burning_Icon_D` for heat sources, 24 px in the
+  game), in the cave icon's style.
 - **Bounds:** `DA_PolarCap_1_FullscreenMapData`: centre (0, 0), extents
   +/-203,200 uu, with world Y increasing down the image as on Hagga Basin.
-  Checked by plotting the test client's 67 static map markers (read from
-  their sublevels): ice quarries land on the quarry roads and cave markers
-  on the cave mouths. A real player position on a 1.6.0 server is still the
-  final check.
+  Checked against the level data: the 69 location markers land on their
+  structures (gates on the gate meshes), and resource spawn points sit a
+  median of 5 uu from the height map. A real player position on a 1.6.0
+  server is still the final check.
 - **Map name:** `DT_MapsInfo` lists the map as `PolarCap_1` with no separate
   friendly name, so both `world_partition.map` and `actors.map` are expected
   to be `PolarCap_1`. This is unconfirmed until a 1.6.0 server is running;
