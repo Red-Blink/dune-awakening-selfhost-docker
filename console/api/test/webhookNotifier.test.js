@@ -14,6 +14,7 @@ import {
   isRetryable,
   parseConsoleUpdate,
   parseGameUpdate,
+  publicWebhookLookup,
   restartEvent,
   validateWebhookUrl
 } from "../src/services/webhookNotifier.js";
@@ -74,6 +75,21 @@ test("webhook URLs must be public HTTPS, and Discord URLs must be real webhook p
   assert.throws(() => validateWebhookUrl("https://evil.example.com/api/webhooks/1/abc", "discord"), /Discord webhook URL/);
 });
 
+test("socket lookup only passes vetted public DNS answers to TLS", async () => {
+  const connect = (records, all) => new Promise((resolve, reject) => {
+    publicWebhookLookup("hooks.example.com", { all }, (error, address, family) =>
+      error ? reject(error) : resolve(all ? address : { address, family }),
+    (_host, options, done) => { assert.equal(options.all, true); done(null, records); });
+  });
+  const publicIp = { address: "1.1.1.1", family: 4 };
+  const ipv6 = { address: "2606:4700:4700::1111", family: 6 };
+  assert.deepEqual(await connect([publicIp, ipv6], true), [publicIp, ipv6]);
+  assert.deepEqual(await connect([publicIp], false), publicIp);
+  for (const address of ["10.0.0.1", "::ffff:127.0.0.1", "ff02::1", "2001:db8::1"]) {
+    await assert.rejects(connect([publicIp, { address, family: address.includes(":") ? 6 : 4 }], false), /public addresses/);
+  }
+});
+
 test("settings never expose stored URLs and keep the URL when saved without one", () => {
   const { root, history } = repo();
   const notifier = notifierFor(root, history);
@@ -114,6 +130,18 @@ test("restart journal tail starts at the end, returns new rows, and survives tri
   writeFileSync(history, `${JSON.stringify(restartRow("b"))}\n${JSON.stringify(restartRow("c"))}\n`);
   ({ rows, cursor } = readRestartRowsSince(history, cursor));
   assert.deepEqual(rows.map((row) => row.id), ["c"]);
+});
+
+test("a rotated-out cursor recovers bounded newer rows once and ignores older restored history", () => {
+  const { history } = repo();
+  appendRestartHistory(history, restartRow(10));
+  const { cursor } = readRestartRowsSince(history);
+  writeFileSync(history, [9,11,12,13].map(id => JSON.stringify(restartRow(id))).join("\n"));
+  const recovered = readRestartRowsSince(history, cursor, { maxRows: 2 });
+  assert.deepEqual(recovered.rows.map(row => row.id), ["12","13"]);
+  assert.deepEqual(readRestartRowsSince(history, recovered.cursor).rows, []);
+  writeFileSync(history, JSON.stringify(restartRow(9)));
+  assert.deepEqual(readRestartRowsSince(history, recovered.cursor).rows, []);
 });
 
 test("restart events label manual and automatic triggers", () => {

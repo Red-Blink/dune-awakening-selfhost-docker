@@ -12,7 +12,9 @@
 // are stored 0600 and never returned to the browser; the view exposes a hint.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { createHmac, randomUUID } from "node:crypto";
-import { isIP } from "node:net";
+import { BlockList, isIP } from "node:net";
+import { lookup } from "node:dns";
+import { request as httpsRequest } from "node:https";
 import { resolve } from "node:path";
 import { redact } from "../redact.js";
 import { clampInt, writeJsonAtomic } from "../jsonStore.js";
@@ -68,25 +70,33 @@ function readJsonObject(file) {
 
 // ---- URL validation ----
 
+const nonPublic = new BlockList();
+for (const [network, bits] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8],
+  ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24],
+  ["192.88.99.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24],
+  ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4]
+]) nonPublic.addSubnet(network, bits, "ipv4");
+const globalV6 = new BlockList();
+globalV6.addSubnet("2000::", 3, "ipv6");
+for (const [network, bits] of [["2001::", 23], ["2001:db8::", 32], ["2002::", 16], ["3fff::", 20]]) {
+  nonPublic.addSubnet(network, bits, "ipv6");
+}
+
 function isPrivateAddress(host) {
   // WHATWG URL keeps a trailing dot ("localhost."), which still resolves.
   const bare = host.replace(/^\[|\]$/g, "").replace(/\.$/, "").toLowerCase();
   const version = isIP(bare);
   if (version === 4) {
-    const [a, b] = bare.split(".").map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31)
-      || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127);
+    return nonPublic.check(bare, "ipv4");
   }
   if (version === 6) {
-    return bare === "::" || bare === "::1" || /^f[cd]/.test(bare) || /^fe[89ab]/.test(bare) || bare.startsWith("::ffff:");
+    return !globalV6.check(bare, "ipv6") || nonPublic.check(bare, "ipv6");
   }
   return bare === "localhost" || bare.endsWith(".localhost") || bare.endsWith(".local") || bare.endsWith(".internal");
 }
 
-// Settings are admin-only (settings:write); that, HTTPS and never following a
-// redirect (see deliverWebhook) are the actual guard. The private-host check
-// only rejects obvious literal mistakes: the name is not resolved here, so a
-// public name pointing at a private address still passes.
+// Reject nonpublic literals at save time. Check DNS answers on the actual TLS connection.
 export function validateWebhookUrl(value, type) {
   const text = String(value || "").trim();
   if (!text) throw badRequest("Webhook URL is required.");
@@ -409,10 +419,38 @@ export function signatureHeader(secret, body) {
   return `sha256=${createHmac("sha256", secret).update(body).digest("hex")}`;
 }
 
-export async function deliverWebhook(hook, event, { fetchImpl = fetch, footer = "Dune Docker", wait = sleep } = {}) {
+export function publicWebhookLookup(host, options, callback, resolveHost = lookup) {
+  resolveHost(host, { ...options, all: true }, (error, records) => {
+    if (error) return callback(error);
+    if (!records.length || records.some(({address}) => !isIP(address) || isPrivateAddress(address))) {
+      return callback(new Error("Webhook destination must resolve to public addresses."));
+    }
+    if (options.all) return callback(null, records);
+    callback(null, records[0].address, records[0].family);
+  });
+}
+
+function postWebhook(url, { headers, body, signal }) {
+  return new Promise((resolveResponse, reject) => {
+    const request = httpsRequest(url, { method: "POST", headers, signal, agent: false, lookup: publicWebhookLookup }, response => {
+      resolveResponse({ status: response.statusCode, headers: { get: name => response.headers[name] } });
+      response.destroy();
+    });
+    request.on("error", reject);
+    request.end(body);
+  });
+}
+
+export async function deliverWebhook(hook, event, { fetchImpl = postWebhook, footer = "Dune Docker", wait = sleep } = {}) {
   const payload = buildPayload(hook.type, event, footer);
   const body = JSON.stringify(payload);
-  const url = hook.type === "discord" ? discordUrl(hook.url, payload) : hook.url;
+  let url;
+  try {
+    const target = validateWebhookUrl(hook.url, hook.type);
+    url = hook.type === "discord" ? discordUrl(target, payload) : target;
+  } catch (error) {
+    return { ok: false, status: 400, error: error.message };
+  }
   const headers = { "content-type": "application/json", "user-agent": "DuneDocker-Webhook" };
   if (hook.type === "generic" && hook.signingSecret) headers["x-dunedocker-signature"] = signatureHeader(hook.signingSecret, body);
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -462,7 +500,7 @@ export function createWebhookNotifier(options) {
   const settingsFile = resolve(options.repoRoot || "", SETTINGS_PATH);
   const stateFile = resolve(options.repoRoot || "", STATE_PATH);
   const restartHistoryFile = options.restartHistoryFile;
-  const fetchImpl = options.fetchImpl || fetch;
+  const fetchImpl = options.fetchImpl || postWebhook;
   const now = options.now || Date.now;
   const footer = options.version ? `Dune Docker ${options.version}` : "Dune Docker";
   const updateKinds = {

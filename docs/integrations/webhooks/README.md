@@ -161,7 +161,7 @@ Like the URL, the secret is never shown again after saving. Leave the field empt
 
 - Webhook settings can only be read and changed with the `settings:read` and `settings:write` permissions. API keys cannot reach them.
 - A webhook URL contains its own credential (for Discord, the token at the end). It is stored with file mode `0600` in `runtime/generated/webhook-settings.json` and is never sent back to the browser. The Console only shows a short hint such as `discord.com/…abcd`. Signing secrets are stored the same way and are never sent back either.
-- Only `https://` URLs to public host names are accepted. Addresses such as `localhost`, `127.0.0.1` or `192.168.x.x` are rejected. The name is not resolved when saving, so the admin-only permission is the actual protection.
+- Only public HTTPS destinations are accepted. Each delivery checks the DNS addresses used for its connection and rejects destinations with any nonpublic address.
 - Discord messages have mentions turned off, so a map name or restart reason can never ping `@everyone`.
 - Delivery progress, including restart messages waiting for a retry, is stored in `runtime/generated/webhook-state.json`. Both files are part of system backups. After a restore, the Console picks up the restored settings within 15 seconds.
 - Saving settings and sending a test are written to the Console audit log (`settings.webhooks-updated`, `settings.webhook-test`), without the URLs.

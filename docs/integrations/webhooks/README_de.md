@@ -163,7 +163,7 @@ Wie die URL wird auch der Schlüssel nach dem Speichern nie wieder angezeigt. Fe
 
 - Webhook-Einstellungen lassen sich nur mit den Berechtigungen `settings:read` und `settings:write` lesen und ändern. API-Keys haben darauf keinen Zugriff.
 - Eine Webhook-URL enthält ihre eigene Zugangsberechtigung (bei Discord das Token am Ende). Sie wird mit Dateirechten `0600` in `runtime/generated/webhook-settings.json` gespeichert und nie an den Browser zurückgegeben. Die Console zeigt nur einen kurzen Hinweis wie `discord.com/…abcd`. Signaturschlüssel werden genauso gespeichert und ebenfalls nie zurückgegeben.
-- Akzeptiert werden nur `https://`-URLs zu öffentlichen Hostnamen. Adressen wie `localhost`, `127.0.0.1` oder `192.168.x.x` werden abgelehnt. Der Name wird beim Speichern nicht aufgelöst; der eigentliche Schutz ist, dass nur Admins Webhooks ändern dürfen.
+- Nur öffentliche HTTPS-Ziele sind zulässig. Bei jeder Zustellung prüft die Console die DNS-Adressen für die Verbindung und lehnt das Ziel ab, sobald eine Adresse nicht öffentlich ist.
 - In Discord-Nachrichten sind Erwähnungen abgeschaltet, ein Map-Name oder Neustartgrund kann also nie `@everyone` anpingen.
 - Der Zustellstand, einschließlich Neustart-Nachrichten, die auf einen erneuten Versuch warten, liegt in `runtime/generated/webhook-state.json`. Beide Dateien sind Teil der System-Backups. Nach einer Wiederherstellung übernimmt die Console die wiederhergestellten Einstellungen innerhalb von 15 Sekunden.
 - Speichern und Test-Versand werden im Audit-Log der Console vermerkt (`settings.webhooks-updated`, `settings.webhook-test`), ohne die URLs.

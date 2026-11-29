@@ -81,7 +81,10 @@ export function readRestartRowsSince(file, cursor = {}, { maxRows = 20 } = {}) {
   let rows = all;
   if (cursor.lastKey) {
     const index = all.findLastIndex((row) => restartRowKey(row) === cursor.lastKey);
-    rows = index >= 0 ? all.slice(index + 1) : [];
+    // A long outage may outlast journal retention. Recover the newest
+    // retained rows; avoid replaying older entries from a restored journal.
+    const cutoff = Date.parse(cursor.lastKey.slice(cursor.lastKey.lastIndexOf("|") + 1));
+    rows = index >= 0 ? all.slice(index + 1) : all.filter(row => Date.parse(row.finishedAt) >= cutoff);
   }
   return { rows: rows.slice(-maxRows), cursor: next };
 }
