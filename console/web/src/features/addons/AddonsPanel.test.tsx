@@ -75,6 +75,23 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("checks GitHub only on explicit refresh and keeps the list visible during backoff", async () => {
+  const index = { schemaVersion: 1, sourceUrl: "", updatedAt: "", addons: [catalogAddon], checkedAt: "2026-11-29T12:00:00Z" };
+  vi.mocked(addonsApi.community).mockResolvedValue(index);
+  render(<AddonsPanel pinnedAddons={[]} setPinnedAddons={vi.fn()} selectedAddonId=""
+    clearSelectedAddon={vi.fn()} setAddonUpdateAvailable={vi.fn()} confirmAction={vi.fn()} />);
+  await screen.findByRole("link", { name: catalogAddon.name });
+  expect(addonsApi.community).toHaveBeenCalledWith(false);
+  const refresh = screen.getByRole("button", { name: "Refresh Addons" });
+  fireEvent.click(refresh);
+  await screen.findByText("Catalog Is Up to Date.");
+  expect(addonsApi.community).toHaveBeenLastCalledWith(true);
+  vi.mocked(addonsApi.community).mockResolvedValue({ ...index, stale: true, retryAt: "2026-11-29T12:03:00Z" });
+  fireEvent.click(refresh);
+  await screen.findByText(/Showing the catalog last checked at .*Try again after/);
+  expect(screen.getByRole("link", { name: catalogAddon.name })).toBeVisible();
+});
+
 it("groups addon identity and submenu controls into five clear columns", async () => {
   const setPinnedAddons = vi.fn();
   render(<AddonsPanel pinnedAddons={[]} setPinnedAddons={setPinnedAddons} selectedAddonId=""
