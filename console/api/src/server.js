@@ -352,7 +352,7 @@ process.on("unhandledRejection", (error) => {
 });
 
 const logRequestTiming = createRequestTimingLogger();
-createServer(async (req, res) => {
+const server = createServer(async (req, res) => {
   logRequestTiming(req, res);
   res.req = req;
   req.trustedClientAddress = tlsClientAddress(req, config.repoRoot);
@@ -380,7 +380,7 @@ createServer(async (req, res) => {
     json(res, payload.status, payload.body);
   }
 }).listen(config.port, config.host, () => {
-  console.log(`${config.appName} API listening on http://${config.host}:${config.port}`);
+  console.log(`${config.appName} API listening on http://${config.host}:${server.address().port}`);
   if (config.host === "0.0.0.0") {
     console.warn("Warning: ADMIN_BIND_HOST is 0.0.0.0 — the Web Console is reachable on all network interfaces.");
     console.warn("Set ADMIN_BIND_HOST to a specific LAN IP and/or set ADMIN_ALLOWED_IPS to restrict access.");
