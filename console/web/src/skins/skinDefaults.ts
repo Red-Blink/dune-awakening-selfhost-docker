@@ -124,6 +124,7 @@ export const DEFAULT_PAGE_WIDGET_LAYOUTS: Record<string, PageWidgetLayoutConfig>
       { id: "settings.webPort", title: String("Web Console Port"), span: 6, hidden: false },
       { id: "settings.apiKeys", title: String("API Keys"), span: 6, hidden: false },
       { id: "settings.encryptedApi", title: String("Encrypted API Access"), span: 6, hidden: false },
+      { id: "settings.webhooks", title: String("Webhooks"), span: 6, hidden: false },
       { id: "settings.experimental", title: String("Experimental Features"), span: 6, hidden: false },
       { id: "settings.publicProfile", title: String("Public Listing Profile"), span: 6, hidden: false },
     ],

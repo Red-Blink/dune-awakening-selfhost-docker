@@ -169,12 +169,12 @@ test("revalidates the catalog with ETags and serves validated stale data on HTTP
     mode = "not-modified";
     const revalidated = await fetchCommunityAddons(fetchImpl, "https://example.test/index.json");
     assert.equal(requests[1].headers["if-none-match"], '"catalog-v1"');
-    assert.deepEqual(revalidated, fresh);
+    assert.deepEqual(revalidated, { ...fresh, checkedAt: new Date(now).toISOString() });
 
     now += 60 * 60 * 1000 + 1;
     mode = "limited";
     const stale = await fetchCommunityAddons(fetchImpl, "https://example.test/index.json");
-    assert.deepEqual(stale, fresh);
+    assert.deepEqual(stale, { ...revalidated, stale: true, retryAt: new Date(now + 120_000).toISOString() });
     assert.equal(requests.length, 3);
   } finally {
     Date.now = originalNow;
@@ -206,6 +206,42 @@ test("anonymous catalogs use raw GitHub and do not refetch at the UI polling int
     if (previousToken === undefined) delete process.env.DUNE_SELF_UPDATE_TOKEN;
     else process.env.DUNE_SELF_UPDATE_TOKEN = previousToken;
   }
+});
+
+test("manual catalog checks share one revalidation, respect cooldown and retry limits", async () => {
+  const originalNow = Date.now;
+  let now = 1_800_000_000_000;
+  Date.now = () => now;
+  const requests = [];
+  const fetchImpl = async (_url, options) => {
+    requests.push(options.headers);
+    if (requests.length === 3) return { ok: false, status: 429, headers: { get: key => key === "retry-after" ? "90" : "" } };
+    return { ok: true, headers: { get: () => '"catalog"' }, json: async () => ({
+      schemaVersion: 1, updatedAt: String(requests.length), addons: []
+    }) };
+  };
+  const load = (refresh = false) => fetchCommunityAddons(fetchImpl, "https://example.test/index.json", { refresh });
+  try {
+    const first = await load();
+    const [manual, simultaneous] = await Promise.all([load(true), load(true)]);
+    assert.notEqual(manual.updatedAt, first.updatedAt);
+    assert.deepEqual(simultaneous, manual);
+    assert.equal(requests[1]["if-none-match"], '"catalog"');
+    assert.equal(requests[1]["cache-control"], "no-cache");
+    assert.deepEqual(await load(true), manual);
+    assert.equal(requests.length, 2);
+    now += 30_001;
+    assert.deepEqual(await load(), manual);
+    const delayed = await load(true);
+    assert.equal(delayed.stale, true);
+    assert.equal(delayed.checkedAt, manual.checkedAt);
+    now += 60_000;
+    assert.deepEqual(await load(true), delayed);
+    assert.equal(requests.length, 3);
+    now += 30_001;
+    assert.equal((await load(true)).stale, undefined);
+    assert.equal(requests.length, 4);
+  } finally { Date.now = originalNow; }
 });
 
 test("rate-limited authenticated catalog falls back once without exposing credentials", async () => {
@@ -292,7 +328,9 @@ test("catalog failure backoff cannot serve stale data after its lifetime", async
     const fresh = await fetchCommunityAddons(fetchImpl, "https://example.test/index.json");
     now += 23 * 60 * 60_000;
     limited = true;
-    assert.deepEqual(await fetchCommunityAddons(fetchImpl, "https://example.test/index.json"), fresh);
+    assert.deepEqual(await fetchCommunityAddons(fetchImpl, "https://example.test/index.json"), {
+      ...fresh, stale: true, retryAt: new Date(now + 7200_000).toISOString()
+    });
     now += 60 * 60_000 + 1;
     await assert.rejects(fetchCommunityAddons(fetchImpl, "https://example.test/index.json"), /429/);
     assert.equal(requests, 2, "backoff applies even after stale data expires");
