@@ -187,6 +187,7 @@ func mintTokenCmd(cfg config, voice, room string, ttlHours int, hintSpec string,
 }
 
 func main() {
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	check := flag.Bool("healthcheck", false, "ping the local relay and exit 0 if it answers")
 	printFP := flag.Bool("fingerprint", false, "print the relay identity's fingerprint and exit")
 	mint := flag.Bool("mint-token", false, "print a signed voice token for -voice and -room (tests), then exit")
@@ -196,6 +197,10 @@ func main() {
 	mintHints := flag.String("hints", "", `with -mint-token: hints as "tag=value,...", e.g. "2=19790,5=0"`)
 	mintExpired := flag.Bool("expired", false, "with -mint-token: a token that has already expired")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("dune-voice-relay", version)
+		return
+	}
 	cfg, err := loadConfig()
 	if err != nil {
 		log.Fatal(err)
@@ -231,8 +236,8 @@ func main() {
 	srv.logPings = os.Getenv("VOICE_RELAY_LOG_PINGS") == "1"
 	srv.maxRange = cfg.maxRange
 	srv.roomPrefix = cfg.roomPrefix
-	log.Printf("voice relay listening on udp %s (identity %s, range %d cm, room prefix %q)",
-		conn.LocalAddr(), fp, cfg.maxRange, cfg.roomPrefix)
+	log.Printf("voice relay %s listening on udp %s (identity %s, range %d cm, room prefix %q)",
+		version, conn.LocalAddr(), fp, cfg.maxRange, cfg.roomPrefix)
 
 	go func() {
 		t := time.NewTicker(500 * time.Millisecond)

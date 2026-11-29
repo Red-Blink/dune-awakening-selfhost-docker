@@ -1,6 +1,6 @@
 # Signed voice-token library for the Director (replaces its libAuthbuffer.so). Built on the
 # Director's base (Alpine 3.23, musl); also writes the C-made test vectors the Go tests verify.
-FROM alpine:3.23 AS authbuffer
+FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2 AS authbuffer
 
 RUN apk add --no-cache gcc musl-dev binutils
 WORKDIR /src
@@ -16,7 +16,7 @@ RUN gcc -O2 -Wall -Wextra -Werror -o gen_vectors gen_vectors.c \
     && ./gen_vectors > /out/testdata/c_vectors.txt \
     && ./dlopen_check /out/libAuthbuffer.so >> /out/testdata/c_vectors.txt
 
-FROM golang:1.26-alpine AS build
+FROM golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS build
 
 WORKDIR /src
 COPY go.mod ./
@@ -25,7 +25,7 @@ COPY --from=authbuffer /out/testdata/ ./testdata/
 RUN go test ./... \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/dune-voice-relay .
 
-FROM alpine:3.22
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 
 COPY --from=build /out/dune-voice-relay /usr/local/bin/dune-voice-relay
 # Not used by the relay: voice-relay.sh copies it out for the Director (install_authbuffer).
