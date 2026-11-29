@@ -27,23 +27,26 @@ export function AddonsPanel({ pinnedAddons, setPinnedAddons, selectedAddonId, cl
   const [notice, setNotice] = useState<{ title: string; message: string; tone: "ok" | "fail" } | null>(null);
   const addonFrameRef = useRef<HTMLIFrameElement | null>(null);
 
-  async function load() {
+  async function load(refresh = false) {
     setLoading(true);
     setNotice(null);
     try {
-      const [result, installedResult] = await Promise.all([addonsApi.community(), addonsApi.installed()]);
+      const [result, installedResult] = await Promise.all([addonsApi.community(refresh), addonsApi.installed()]);
       const catalogAddons = result.addons || [];
       const installedAddons = installedResult.addons || [];
       setAddons(catalogAddons);
       setAddonUpdateAvailable(hasAddonUpdates(catalogAddons, installedAddons));
       setInstalled(installedAddons);
       setInstalledLoaded(true);
+      if (result.checkedAt && (refresh || result.stale)) {
+        const checked = new Date(result.checkedAt).toLocaleString();
+        const retry = result.retryAt ? ` Try again after ${new Date(result.retryAt).toLocaleString()}.` : "";
+        setNotice(result.stale
+          ? { title: "Catalog Refresh Delayed", message: `Showing the catalog last checked at ${checked}.${retry}`, tone: "fail" }
+          : { title: "Catalog Is Up to Date", message: `Last checked at ${checked}.`, tone: "ok" });
+      }
     } catch (err) {
       setNotice({ title: "Addons Unavailable", message: formatAddonError(err), tone: "fail" });
-      setAddons([]);
-      setAddonUpdateAvailable(false);
-      setInstalled([]);
-      setInstalledLoaded(false);
     } finally {
       setLoading(false);
     }
@@ -234,7 +237,7 @@ export function AddonsPanel({ pinnedAddons, setPinnedAddons, selectedAddonId, cl
   }
 
   return <section className="panel">
-    <div className="panel-title addons-page-header"><h2>Addons <span className="addons-title-status">Experimental: Permissioned</span></h2><div className="addons-title-actions"><a className="button-link" href="https://github.com/Red-Blink/dune-docker-addon-template" target="_blank" rel="noreferrer">For Developers</a><button disabled={loading} onClick={() => void load()}>{loading ? "Refreshing..." : "Refresh Addons"}</button></div></div>
+    <div className="panel-title addons-page-header"><h2>Addons <span className="addons-title-status">Experimental: Permissioned</span></h2><div className="addons-title-actions"><a className="button-link" href="https://github.com/Red-Blink/dune-docker-addon-template" target="_blank" rel="noreferrer">For Developers</a><button disabled={loading} onClick={() => void load(true)}>{loading ? "Refreshing..." : "Refresh Addons"}</button></div></div>
     <section className="action-section info-panel addons-intro-panel">
       <h4>Community Addons</h4>
       <div className="addons-owner-copy">
