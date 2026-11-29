@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { CharacterAdminUI } from "./CharacterAdminUI";
 import { playersApi } from "../../api/players";
+import { voiceBlocksApi } from "../../api/voiceRelay";
 
 vi.mock("./PlayerSummary", () => ({ PlayerSummary: ({ actions }: { actions?: ReactNode }) => <div data-testid="summary">{actions}</div> }));
 vi.mock("./PlayerDetailTab", () => ({ PlayerDetailTab: () => <div>Inventory</div> }));
@@ -52,6 +53,49 @@ describe("Player Summary hero actions", () => {
     await waitFor(() => expect(scrolled).toContain("playerAdmin_teleportAnchor"));
     Element.prototype.scrollIntoView = originalScroll;
     frame.mockRestore();
+  });
+});
+
+describe("Voice blocks in the Danger Zone", () => {
+  function renderVoice(player: Record<string, unknown>, confirmAction = vi.fn().mockResolvedValue(true)) {
+    const onRefresh = vi.fn();
+    render(<CharacterAdminUI detail={{ player: { online_status: "Online", ...player }, capabilities: {} }} fallback={{}}
+      dbPlayerId="82" actionPlayerId="synthetic" playerName="Test Player" onError={vi.fn()} onRefresh={onRefresh}
+      onClose={vi.fn()} confirmAction={confirmAction} waitForTask={vi.fn()}
+      formatMutationResult={(result) => String((result as { message?: string })?.message || "")} restartGate={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Admin" }));
+    return { confirmAction, onRefresh };
+  }
+
+  it("offers nothing to callers the server didn't mark", () => {
+    renderVoice({});
+    expect(screen.queryByRole("button", { name: /Block Voice/i })).toBeNull();
+  });
+
+  it("blocks with the chosen time and reason, and reports the whisper", async () => {
+    const block = vi.spyOn(voiceBlocksApi, "block").mockResolvedValue({ ok: true, enforced: true, notice: "sent" });
+    const { onRefresh } = renderVoice({ can_voice_block: true, voice_block: null });
+    fireEvent.click(screen.getByRole("button", { name: "Block Voice" }));
+    const dialog = screen.getByRole("dialog", { name: "Block Voice" });
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Shouting" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Block Voice" }));
+    await waitFor(() => expect(block).toHaveBeenCalledWith("82", 60, "Shouting"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByText(/voice was blocked\. They were told by whisper/)).toBeInTheDocument();
+    expect(onRefresh).toHaveBeenCalled();
+    block.mockRestore();
+  });
+
+  it("unblocks after a confirm, and says when the relay or the whisper failed", async () => {
+    const unblock = vi.spyOn(voiceBlocksApi, "unblock").mockResolvedValue({ ok: true, wasBlocked: true, enforced: false, notice: "none" });
+    const { confirmAction } = renderVoice({ can_voice_block: true, voice_block: { until: "" } }, vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Unblock Voice" })); });
+    expect(unblock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Unblock Voice" }));
+    await waitFor(() => expect(unblock).toHaveBeenCalledWith("82"));
+    expect(confirmAction).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText(/rules could not be updated/)).toBeInTheDocument();
+    unblock.mockRestore();
   });
 });
 

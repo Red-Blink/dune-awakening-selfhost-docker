@@ -52,6 +52,9 @@ import { collectContainerHealth } from "./services/containerHealth.js";
 import { createRealtime, parseObjectFilter, RealtimeError } from "./services/realtime.js";
 import { createEncryptedApi, EncryptedApiError } from "./services/encryptedApi.js";
 import { createVoiceRelay, VoiceRelayError } from "./services/voiceRelay.js";
+import { createVoiceModeration } from "./services/voiceModeration.js";
+import { createVoiceNotices, parseVoiceSessions } from "./services/voiceNotices.js";
+import { createServerWhisper } from "./services/serverWhisper.js";
 import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgent.js";
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
 import { createConsoleAccess } from "./services/consoleAccess.js";
@@ -338,6 +341,14 @@ const playerBanEnforcer = createPlayerBanEnforcer({
   duneDb,
   failureBackoffMs: BACKGROUND_SCAN_FAILURE_BACKOFF_MS
 });
+const onlinePlayerRows = async () => (await shareInFlight("online-players-10s", () => duneDb.listAllPlayers(db, { status: "online" }))).rows || [];
+const serverWhisper = createServerWhisper({ config, getDb: () => db });
+const voiceModeration = createVoiceModeration({ repoRoot: config.repoRoot, whisper: serverWhisper, listOnline: onlinePlayerRows });
+const voiceNotices = createVoiceNotices({
+  repoRoot: config.repoRoot,
+  whisper: serverWhisper,
+  blockFor: (player) => { try { return voiceModeration.blockFor(player); } catch { return null; } }
+});
 const scheduledMapMessages = createScheduledMapMessageScheduler(config, {
   deliver: (schedule) => deliverScheduledMapMessage(schedule),
   onResult: ({ schedule, manual, ok, skipped, error, result }) => {
@@ -421,6 +432,8 @@ setInterval(() => {
 
 setInterval(() => {
   runBackgroundTick("Player ban enforcement", () => playerBanEnforcer.tick());
+  runBackgroundTick("Voice blocks", () => voiceModeration.tick());
+  runBackgroundTick("Voice notices", voiceNoticesTick);
   runBackgroundTick("Player playtime tracker", () => duneDb.trackPlayerPlaytime(db));
   runBackgroundTick("Care Package auto-grant", carePackageAutoTick);
   runBackgroundTick("Message of the Day", messageOfTheDayAutoTick);
@@ -1080,9 +1093,11 @@ async function handleApi(req, res) {
     }
   }
   if (path === "/api/settings/encrypted-api" && req.method === "POST") return encryptedApiToggleRoute(req, res);
-  if (path === "/api/settings/voice-relay" && req.method === "GET") return voiceRelayRoute(res, () => voiceRelay.status());
+  if (path === "/api/settings/voice-relay" && req.method === "GET") return voiceRelayRoute(res, async () => ({ ...await voiceRelay.status(), presence: voiceModeration.presence() }));
   if (path === "/api/settings/voice-relay" && req.method === "POST") return voiceRelayConfigureRoute(req, res);
   if (path === "/api/settings/voice-relay/rotate-key" && req.method === "POST") return voiceRelayRotateKeyRoute(req, res);
+  if (path === "/api/settings/voice-relay/notices" && req.method === "GET") return json(res, 200, voiceNotices.read());
+  if (path === "/api/settings/voice-relay/notices" && req.method === "POST") return voiceNoticesSaveRoute(req, res);
   if (path.startsWith("/api/settings/api-keys/")) return apiKeyItemRoute(req, res, path);
   if (path === "/api/settings/iam/policy/test" && req.method === "POST") {
     const body = await readJson(req);
@@ -1149,6 +1164,8 @@ async function handleApi(req, res) {
     bannedFlsIds: bannedFlsIds(config.repoRoot)
   }));
   if (path === "/api/players/search") return dbJson(res, () => duneDb.listPlayers(db, { q: url.searchParams.get("q") || "", bannedFlsIds: bannedFlsIds(config.repoRoot) }));
+  if (path === "/api/players/voice-blocks" && req.method === "GET") return json(res, 200, { blocks: voiceModeration.list() });
+  if (path.match(/^\/api\/players\/voice-blocks\/[^/]+$/) && req.method === "DELETE") return voiceUnblockRoute(req, res, path);
   // Must stay above the /api/players/<id>/... routes further down, which would
   // otherwise capture "deleted-characters" as a player id.
   if (path === "/api/players/deleted-characters") return dbJson(res, () => duneDb.listDeletedCharacterAssets(db));
@@ -1308,6 +1325,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/refill-water$/) && req.method === "POST") return playerTask(req, res, path, "adminRefillWater");
   if (path.match(/^\/api\/players\/[^/]+\/kick$/) && req.method === "POST") return playerTask(req, res, path, "adminKick");
   if (path.match(/^\/api\/players\/[^/]+\/ban$/)) return playerBanRoute(req, res, path);
+  if (path.match(/^\/api\/players\/[^/]+\/voice-block$/)) return playerVoiceBlockRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/repair-login-queue$/) && req.method === "POST") return playerTask(req, res, path, "adminRepairLoginQueue", "REPAIR LOGIN QUEUE");
   if (path === "/api/players/kick-all-online" && req.method === "POST") return confirmedTask(req, res, "admin", "adminKickAllOnline", {}, "KICK ALL ONLINE PLAYERS");
   if (path.match(/^\/api\/players\/[^/]+\/teleport-destinations$/) && req.method === "GET") return dbPlayerRoute(res, path, duneDb.playerTeleportDestinations);
@@ -1377,7 +1395,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/events$/)) return dbPlayerUnsupported(res, path, "events");
   if (path.match(/^\/api\/players\/[^/]+\/stats$/)) return dbPlayerUnsupported(res, path, "stats");
   if (path.match(/^\/api\/players\/[^/]+\/history$/)) return dbPlayerUnsupported(res, path, "history");
-  if (path.match(/^\/api\/players\/[^/]+$/)) return playerProfileRoute(res, path);
+  if (path.match(/^\/api\/players\/[^/]+$/)) return playerProfileRoute(req, res, path);
 
   if (path === "/api/storage") return dbJson(res, () => duneDb.listStorage(db));
   if (path.match(/^\/api\/storage\/[^/]+$/)) return dbJson(res, async () => ({ storage: (await duneDb.listStorage(db)).rows.find((row) => String(row.id) === decodeURIComponent(path.split("/")[3])) || null }));
@@ -3248,6 +3266,14 @@ async function voiceRelayRotateKeyRoute(req, res) {
     (status) => ({ running: status.running })));
 }
 
+async function voiceNoticesSaveRoute(req, res) {
+  const body = await readJson(req);
+  const result = body.resetTips === true ? voiceNotices.resetTips() : voiceNotices.save(body.settings || {});
+  audit(config, req, "settings.voice-notices", body.resetTips === true ? { resetTips: true }
+    : { joined: result.settings.joined, tipEnabled: result.settings.tipEnabled, url: result.settings.url });
+  return json(res, 200, result);
+}
+
 async function apiKeyCreateRoute(req, res) {
   const body = await readJson(req);
   const created = await apiKeys.create({
@@ -4298,7 +4324,50 @@ async function playerIdentityForBan(playerId) {
   return player;
 }
 
-async function playerProfileRoute(res, path) {
+async function playerVoiceBlockRoute(req, res, path) {
+  if (!["GET", "POST", "DELETE"].includes(req.method || "GET")) return json(res, 405, { error: "Method not allowed" });
+  if (req.method !== "GET" && !applyMutationRateLimit(req, res, `players.${req.method === "POST" ? "voice-block" : "voice-unblock"}`)) return;
+  const playerId = decodeURIComponent(path.split("/")[3]);
+  const action = req.method === "DELETE" ? "players.voice-unblock" : "players.voice-block";
+  try {
+    const player = await playerIdentityForBan(playerId);
+    if (req.method === "GET") return json(res, 200, { block: voiceModeration.blockFor(player) });
+    if (req.method === "DELETE") {
+      const result = await voiceModeration.unblock(player.fls_id);
+      audit(config, req, action, { playerId, flsId: player.fls_id, characterName: player.character_name, wasBlocked: result.wasBlocked, enforced: result.enforced, notice: result.notice });
+      return json(res, 200, { ok: true, ...result });
+    }
+    const body = await readJson(req);
+    const result = await voiceModeration.block(player, {
+      durationMinutes: body.durationMinutes,
+      reason: body.reason,
+      by: req.authApiKey ? `API key ${req.authApiKey.name || ""}`.trim() : String(req.authSession?.tier || "")
+    });
+    audit(config, req, action, { playerId, flsId: player.fls_id, characterName: player.character_name, until: result.block.until || "until removed", reason: result.block.reason, enforced: result.enforced, notice: result.notice });
+    return json(res, 200, { ok: true, ...result });
+  } catch (error) {
+    const payload = apiErrorPayload(error, 400);
+    if (req.method !== "GET") audit(config, req, action, { playerId, ok: false, error: payload.body.error });
+    return json(res, payload.status, payload.body);
+  }
+}
+
+// By account, for a blocked player whose character was renamed or deleted.
+async function voiceUnblockRoute(req, res, path) {
+  if (!applyMutationRateLimit(req, res, "players.voice-unblock")) return;
+  const flsId = decodeURIComponent(path.split("/")[4]);
+  try {
+    const result = await voiceModeration.unblock(flsId);
+    audit(config, req, "players.voice-unblock", { flsId, characterName: result.block?.characterName || "", wasBlocked: result.wasBlocked, enforced: result.enforced, notice: result.notice });
+    return json(res, 200, { ok: true, ...result });
+  } catch (error) {
+    const payload = apiErrorPayload(error, 400);
+    audit(config, req, "players.voice-unblock", { flsId, ok: false, error: payload.body.error });
+    return json(res, payload.status, payload.body);
+  }
+}
+
+async function playerProfileRoute(req, res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
   return dbJson(res, async () => {
     const profile = await duneDb.playerProfile(db, playerId);
@@ -4306,6 +4375,13 @@ async function playerProfileRoute(res, path) {
     const identity = fallbackIdentity.fls_id ? fallbackIdentity : await playerIdentityForBan(playerId).catch(() => fallbackIdentity);
     const ban = playerBanFor(config.repoRoot, identity);
     profile.player = { ...profile.player, is_banned: Boolean(ban), ban: ban || null };
+    if (principalMay(req, "players:voice-block")) {
+      // An unreadable list still offers the control, whose own request then says what is wrong.
+      let block = null;
+      try { block = voiceModeration.blockFor(identity); } catch { /* reported by the route */ }
+      profile.player.voice_block = block;
+      profile.player.can_voice_block = Boolean(block) || voiceRelay.settings().enabled;
+    }
     return profile;
   });
 }
@@ -4321,6 +4397,7 @@ async function playerBanRoute(req, res, path) {
 
     if (req.method === "DELETE") {
       const result = unbanPlayer(config.repoRoot, player.fls_id);
+      voiceModeration.syncRules();
       audit(config, req, "players.unban", { playerId, flsId: player.fls_id, characterName: player.character_name, wasBanned: result.wasBanned });
       return json(res, 200, { ...result, banned: false });
     }
@@ -4328,6 +4405,7 @@ async function playerBanRoute(req, res, path) {
     const body = await readJson(req);
     if (body.confirmation !== "BAN PLAYER") return json(res, 400, { error: "Confirmation phrase required: BAN PLAYER" });
     const result = banPlayer(config.repoRoot, player, { reason: body.reason });
+    voiceModeration.syncRules();
     let enforcement = { enforced: false, reason: "offline" };
     if (String(player.actual_online_status || player.online_status || "").toLowerCase() === "online") {
       enforcement = await playerBanEnforcer.enforcePlayer(player);
@@ -7114,6 +7192,31 @@ async function carePackageAutoTick() {
     console.error(`Care Package auto-grant scan failed: ${redact(error?.message || "Unexpected error.")}`);
   } finally {
     carePackageAutoRunning = false;
+  }
+}
+
+let voiceNoticesRunning = false;
+async function voiceNoticesTick() {
+  if (voiceNoticesRunning || !voiceRelay.settings().enabled || !voiceNotices.active()) return;
+  voiceNoticesRunning = true;
+  try {
+    const players = await onlinePlayerRows();
+    if (!players.length) return;
+    const relay = await voiceRelay.status();
+    if (!relay.running || relay.paused) return;
+    const sessions = parseVoiceSessions(await voiceRelay.sessions());
+    const voiceIds = sessions && await duneDb.onlineVoiceIds(db);
+    if (!voiceIds) return;
+    const upFor = Date.now() - Date.parse(relay.startedAt);
+    const result = await voiceNotices.scan({
+      players, voiceIds, sessions, range: relay.maxRange,
+      // Otherwise "not on the relay" doesn't mean the player lacks the client.
+      reliable: upFor >= 3 * 60 * 1000 && relay.health === "healthy" && !relay.battleye && relay.signedTokens
+        && !relay.restartNeeded && voiceModeration.presence() === "live"
+    });
+    if (result.sent || result.failed) audit(config, null, "voice-notices.auto-scan", { sent: result.sent, failed: result.failed });
+  } finally {
+    voiceNoticesRunning = false;
   }
 }
 

@@ -25,7 +25,17 @@ COPY --from=authbuffer /out/testdata/ ./testdata/
 RUN go test ./... \
     && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/dune-voice-relay .
 
-FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+# The presence feed (feed.go): the same binary plus psql. No key, no port.
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS presence
+
+RUN apk add --no-cache postgresql17-client
+COPY --from=build /out/dune-voice-relay /usr/local/bin/dune-voice-relay
+USER 1000:1000
+HEALTHCHECK --interval=30s --timeout=3s --start-period=15s --retries=3 CMD ["/usr/local/bin/dune-voice-relay", "-presence-healthcheck"]
+ENTRYPOINT ["/usr/local/bin/dune-voice-relay", "-presence"]
+
+# Last, so a plain "docker build" still makes the relay.
+FROM alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f AS runtime
 
 COPY --from=build /out/dune-voice-relay /usr/local/bin/dune-voice-relay
 # Not used by the relay: voice-relay.sh copies it out for the Director (install_authbuffer).

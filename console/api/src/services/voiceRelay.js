@@ -178,7 +178,7 @@ export function createVoiceRelay({ repoRoot, run = execFileOutput, exists = exis
       const s = settings();
       const base = { available: false, enabled: s.enabled, running: false, state: "", health: "", port: s.port,
         maxRange: s.maxRange, fingerprint: "", directorRunning: false, restartNeeded: false, signedTokens: false, paused: s.paused,
-        tokenTtlHours: s.tokenTtlHours, battleye: false, stoppedReason: s.stoppedReason, busy };
+        tokenTtlHours: s.tokenTtlHours, battleye: false, stoppedReason: s.stoppedReason, startedAt: "", busy };
       if (!available()) return { ...base, enabled: false, paused: false, stoppedReason: "" };
       const c = await relayContainer();
       const d = await director();
@@ -191,11 +191,21 @@ export function createVoiceRelay({ repoRoot, run = execFileOutput, exists = exis
         running: c.exists && c.state === "running",
         state: c.state,
         health: c.health,
+        startedAt: c.startedAt,
         fingerprint: await fingerprint(c),
         ...d,
         restartNeeded: d.restartNeeded || unsigned,
         battleye: await battleye()
       };
+    },
+
+    // The relay's own list of who is connected; "" if it isn't running.
+    async sessions() {
+      try {
+        return String(await run("docker", ["exec", VOICE_RELAY_CONTAINER, "/usr/local/bin/dune-voice-relay", "-sessions"], { timeout: 10_000 }));
+      } catch {
+        return "";
+      }
     },
 
     // Turns the relay on (builds and starts it, with the given port and range) or off. While it is

@@ -7,6 +7,8 @@ import { StatusPill } from "../../components/common/DisplayPrimitives";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { copyText } from "../../lib/clipboard";
 import { runGatedRestart, serviceRestartTarget, type RestartGate } from "../server/restartQueueGuard";
+import { VoiceBlocks } from "./VoiceBlocks";
+import { VoiceNotices } from "./VoiceNotices";
 import { VoiceRelayLogs } from "./VoiceRelayLogs";
 
 type ConfirmAction = (
@@ -40,6 +42,15 @@ function tokensLabel(status: VoiceRelayStatus) {
   if (!status.directorRunning) return "Director Stopped";
   if (status.restartNeeded || !status.signedTokens) return "Restart Needed";
   return "Signed";
+}
+
+// The feed that tells the relay who is online, kicked, banned or voice blocked.
+function presenceLabel(status: VoiceRelayStatus) {
+  if (!status.enabled) return "Off";
+  if (status.paused) return "Paused";
+  if (!status.running) return "Stopped";
+  if (status.presence === "live") return "Live";
+  return status.presence === "stale" ? "Stale" : "Starting";
 }
 
 function portForwardNote(port: number) {
@@ -330,7 +341,12 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
         <div><dt>UDP Port</dt><dd>{status.port}</dd></div>
         <div><dt>Voice Range</dt><dd>{Math.round(status.maxRange / 100)} m</dd></div>
         <div><dt>Voice Tokens</dt><dd className={tokensLabel(status) === "Restart Needed" ? "voice-relay-warn" : undefined}>{tokensLabel(status)}</dd></div>
+        <div><dt>Presence</dt><dd className={presenceLabel(status) === "Stale" ? "voice-relay-warn" : undefined}>{presenceLabel(status)}</dd></div>
       </dl>
+
+      {status.running && status.presence === "stale" && <p className="attention-text" role="status">
+        The relay isn't getting player updates, so new kicks and voice blocks may not reach it. Check that the battlegroup's database is running, then run dune voice-relay reconcile.
+      </p>}
 
       <div className="voice-relay-fields">
         <label>
@@ -377,6 +393,8 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
         <button type="button" className="danger" disabled={locked || !status.enabled} onClick={() => { void rotate(); }}>{busy === "rotate" ? "Rotating..." : "Rotate Key"}</button>
       </div>
 
+      <VoiceBlocks confirmAction={confirmAction} />
+      <VoiceNotices confirmAction={confirmAction} />
       {status.enabled && <VoiceRelayLogs />}
     </>}
   </div>;

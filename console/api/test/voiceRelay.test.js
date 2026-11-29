@@ -76,7 +76,7 @@ test("status shows state, settings and the fingerprint while running", async () 
   const status = await createVoiceRelay({ repoRoot: root, run }).status();
   assert.deepEqual(status, { available: true, enabled: true, running: true, state: "running", health: "healthy", port: 19790,
     maxRange: 15000, fingerprint: FP, directorRunning: true, restartNeeded: false, signedTokens: true, paused: false, tokenTtlHours: 24,
-    battleye: false, stoppedReason: "", busy: "" });
+    battleye: false, stoppedReason: "", startedAt: "2026-11-28T01:00:00Z", busy: "" });
 });
 
 test("BattlEye: status reports it, enabling is refused with a clear message, a BattlEye stop is reported", async () => {
@@ -339,6 +339,27 @@ test("routes: status answers, bad bodies are refused, nothing runs", { timeout: 
     assert.equal((await post("/api/settings/voice-relay", { enabled: true, port: 80 })).status, 400);
     assert.equal((await post("/api/settings/voice-relay", { enabled: true })).status, 404);
     assert.equal((await post("/api/settings/voice-relay/rotate-key", {})).status, 400);
+
+    // Notices: settings round-trip, bad ones are refused with a reason.
+    const notices = await (await fetch(`${base}/api/settings/voice-relay/notices`)).json();
+    assert.equal(notices.settings.joined, "first");
+    assert.equal(notices.settings.tipEnabled, false);
+    const saved = await post("/api/settings/voice-relay/notices", { settings: { ...notices.settings, joined: "every" } });
+    assert.equal(saved.status, 200);
+    assert.equal((await saved.json()).settings.joined, "every");
+    const refused = await post("/api/settings/voice-relay/notices", { settings: { ...notices.settings, url: "http://example.com" } });
+    assert.equal(refused.status, 400);
+    assert.match((await refused.json()).error, /https:\/\//);
+
+    // Voice blocks: the list, unblocking by account, and an unreadable list is an error, not empty.
+    assert.deepEqual(await (await fetch(`${base}/api/players/voice-blocks`)).json(), { blocks: [] });
+    const unblock = (id) => fetch(`${base}/api/players/voice-blocks/${id}`, { method: "DELETE" });
+    assert.equal((await (await unblock("ABCDEF1234567890")).json()).wasBlocked, false);
+    assert.equal((await unblock("not-an-id")).status, 409);
+    assert.equal((await fetch(`${base}/api/players/82/voice-block`, { method: "PATCH" })).status, 405);
+    writeFileSync(join(repoRoot, "runtime/generated/voice-blocks.json"), "oops");
+    assert.equal((await fetch(`${base}/api/players/voice-blocks`)).status, 500);
+    assert.equal((await unblock("ABCDEF1234567890")).status, 500);
     assert.equal((await post("/api/settings/voice-relay/rotate-key", { confirmed: true })).status, 404);
   } finally {
     if (child.exitCode === null && child.signalCode === null && !spawnError) {

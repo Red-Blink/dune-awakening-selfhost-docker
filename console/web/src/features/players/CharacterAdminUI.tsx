@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Brain, Building2, Car, ChevronDown, ChevronUp, Hammer, House, Map as MapIcon, Microscope, Minus, Palette, Plus, ScrollText, ShieldCheck, Star, UserRound } from "lucide-react";
 import { adminApi } from "../../api/admin";
 import { playersApi, type CharacterRecoveryInspection } from "../../api/players";
+import { voiceBlocksApi, type VoiceBlockMinutes, type VoiceBlockResult } from "../../api/voiceRelay";
 import type { Task } from "../../api/setup";
 import { compareTableValues, DataTable, useResizableColumns, useSortableRows, useSortState } from "../../components/common/DataTable";
 import { InfoTooltip } from "../../components/common/DisplayPrimitives";
@@ -24,6 +25,7 @@ import { BaseBackupsView } from "../bases/BaseBackupsView";
 import { BuildingUnlocksTab } from "./BuildingUnlocksTab";
 import { CustomizationsTab } from "./CustomizationsTab";
 import { PlayerTeleportControls } from "./PlayerTeleportControls";
+import { VoiceBlockDialog } from "./VoiceBlockDialog";
 import type { RestartGate } from "../server/restartQueueGuard";
 
 const PlayerBasesPanel = lazy(() => import("../bases/BasesPanel").then((module) => ({ default: module.BasesPanel })));
@@ -211,6 +213,10 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const playerAdmin_craftingCategories = ["Essentials", "Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"];
   const playerAdmin_isOnline = String(firstDefined(playerAdmin_profile.actual_online_status, playerAdmin_profile.online_status, fallback.actual_online_status, fallback.online_status) || "").toLowerCase() === "online";
   const playerAdmin_isBanned = Boolean(firstDefined(playerAdmin_profile.is_banned, fallback.is_banned));
+  // Both come from the server, and only for callers who may block voice.
+  const playerAdmin_canVoiceBlock = playerAdmin_profile.can_voice_block === true;
+  const playerAdmin_isVoiceBlocked = Boolean(playerAdmin_profile.voice_block);
+  const [playerAdmin_voiceBlockOpen, playerAdmin_setVoiceBlockOpen] = useState(false);
   const playerAdmin_canRunLiveAction = Boolean(actionPlayerId) && playerAdmin_isOnline;
   const playerAdmin_allowedSelectedAugments = playerAdmin_selectedAugments.filter((augmentId) => playerAdmin_filteredAugments.some((augment) => augment.id === augmentId));
   const playerAdmin_selectedGrantItems = playerAdmin_multiList.length ? playerAdmin_multiList : playerAdmin_selectedItem ? [{
@@ -243,7 +249,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   function playerAdmin_addLog(actionType: string, target: string, amount: string, notes: string) {
     const row = { "Date / Time": new Date().toLocaleString(), Admin: "Console", "Action Type": actionType, Target: target, Amount: amount, Notes: notes };
     playerAdmin_setCharacterLog((current) => [row, ...current].slice(0, 25));
-    if (/kick|ban|unban|wipe|reset progression|teleport|spawn vehicle|load position/i.test(actionType)) playerAdmin_setAdminLog((current) => [row, ...current].slice(0, 25));
+    if (/kick|ban|unban|voice|wipe|reset progression|teleport|spawn vehicle|load position/i.test(actionType)) playerAdmin_setAdminLog((current) => [row, ...current].slice(0, 25));
   }
   function playerAdmin_actionResultOrNote(key: string, text: string) {
     return playerAdmin_actionResult?.key === key ? <InlineActionResult result={playerAdmin_actionResult} resultKey={key} /> : <span className="inline-action-result-wrap"><span className="inline-action-result note">{text}</span></span>;
@@ -1189,6 +1195,32 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     void playerAdmin_runAction("adminKick", `Kicking ${playerName}`, () => playerAdmin_runTask(() => playersApi.kick(actionPlayerId)), `${playerName} was kicked from the server.`, { actionType: "Kick Player", target: playerName, amount: "1" }, "danger");
   }
 
+  // A saved block the relay hasn't got, or a whisper that didn't go out, is said, not hidden.
+  function playerAdmin_voiceBlockOutcome(result: VoiceBlockResult, done: string) {
+    if (!result.enforced) return { message: `${done} The relay's rules could not be updated, so it may not apply yet.` };
+    if (result.notice === "failed") return { message: `${done} The whisper to the player failed and will be tried again.` };
+    if (result.notice === "sent") return { message: `${done} They were told by whisper.` };
+    return { message: `${done} They will be told by whisper when they are in game.` };
+  }
+
+  function playerAdmin_blockVoice(durationMinutes: VoiceBlockMinutes, reason: string) {
+    playerAdmin_setVoiceBlockOpen(false);
+    void playerAdmin_runAction("adminVoiceBlock", `Blocking ${playerName}'s voice`, async () => {
+      const result = await voiceBlocksApi.block(dbPlayerId, durationMinutes, reason);
+      onRefresh();
+      return playerAdmin_voiceBlockOutcome(result, `${playerName}'s voice was blocked.`);
+    }, `${playerName}'s voice was blocked.`, { actionType: "Block Voice", target: playerName, amount: durationMinutes === null ? "Until removed" : `${durationMinutes} min` }, "danger");
+  }
+
+  async function playerAdmin_unblockVoice() {
+    if (!(await confirmAction(`Let ${playerName} speak over the voice relay again?`, { title: "Unblock Voice", confirmLabel: "Unblock Voice", details: [{ label: "Player", value: playerName, tone: "accent" }] }))) return;
+    void playerAdmin_runAction("adminVoiceBlock", `Unblocking ${playerName}'s voice`, async () => {
+      const result = await voiceBlocksApi.unblock(dbPlayerId);
+      onRefresh();
+      return result.wasBlocked ? playerAdmin_voiceBlockOutcome(result, `${playerName}'s voice was unblocked.`) : { message: `${playerName}'s voice wasn't blocked.` };
+    }, `${playerName}'s voice was unblocked.`, { actionType: "Unblock Voice", target: playerName, amount: "1" });
+  }
+
   // Teleport needs a destination, so the summary's Teleport button opens the
   // Admin tab's teleport controls rather than running anything itself.
   function playerAdmin_openTeleport() {
@@ -1205,6 +1237,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
 
   return (
     <section className="playerAdmin_container" aria-label="Player admin layout">
+      {playerAdmin_voiceBlockOpen && <VoiceBlockDialog playerName={playerName} onClose={() => playerAdmin_setVoiceBlockOpen(false)} onSubmit={playerAdmin_blockVoice} />}
       <div className="playerAdmin_header"><h3>Player Summary</h3><button onClick={onClose}>Close</button></div>
       <PlayerSummary detail={detail} fallback={fallback} dbPlayerId={dbPlayerId} actionPlayerId={actionPlayerId} refreshKey={playerAdmin_summaryRefreshKey} onRepairFactionReputation={playerAdmin_repairFactionReputation} factionRepairDisabled={!dbPlayerId || playerAdmin_isOnline} factionRepairResult={playerAdmin_actionResult?.key === "repairFactionReputation" ? playerAdmin_actionResult : null} actions={playerAdmin_summaryActions} />
       <div className="playerAdmin_tabs" role="group" aria-label="Player admin sections">{playerAdmin_tabs.map((playerAdmin_tab) => {
@@ -1430,13 +1463,13 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
           ]
         }))) return;
         void playerAdmin_runAction("adminBan", `Banning ${playerName}`, async () => { const result = await playersApi.ban(dbPlayerId); onRefresh(); return result; }, `${playerName} was permanently banned.`, { actionType: "Ban Player", target: playerName, amount: "Permanent" }, "danger");
-      }}>{playerAdmin_isBanned ? "Unban Player" : "Ban Player"}</button><button className="danger" disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
+      }}>{playerAdmin_isBanned ? "Unban Player" : "Ban Player"}</button>{playerAdmin_canVoiceBlock && <button className="danger" disabled={!dbPlayerId || playerAdmin_actionResult?.pending} onClick={() => { if (playerAdmin_isVoiceBlocked) void playerAdmin_unblockVoice(); else playerAdmin_setVoiceBlockOpen(true); }}>{playerAdmin_isVoiceBlocked ? "Unblock Voice" : "Block Voice"}</button>}<button className="danger" disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
         if (!(await confirmAction(`Wipe ${playerName}'s inventory?`))) return;
         void playerAdmin_runAction("adminWipe", `Wiping ${playerName}'s inventory`, () => playerAdmin_runTask(() => playersApi.cleanInventory(actionPlayerId, "CLEAN INVENTORY")), `${playerName}'s inventory was wiped.`, { actionType: "Wipe Inventory", target: playerName, amount: "1" }, "danger");
       }}>Wipe Inventory</button><button className="danger" disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
         if (!(await confirmAction(`Reset ${playerName}'s progression?`))) return;
         void playerAdmin_runAction("adminReset", `Resetting ${playerName}'s progression`, () => playerAdmin_runTask(() => playersApi.resetProgression(actionPlayerId, "RESET PROGRESSION")), `${playerName}'s progression was reset.`, { actionType: "Reset Progression", target: playerName, amount: "1" }, "danger");
-      }}>Reset Progression</button><InlineActionResult result={playerAdmin_actionResult} resultKey="repairLoginQueue" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminKick" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminBan" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminUnban" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminWipe" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminReset" /></div></div></section><section className="playerAdmin_box"><h4>Movement / Vehicles</h4><div ref={playerAdmin_teleportRef} className="playerAdmin_teleportAnchor"><PlayerTeleportControls playerId={dbPlayerId} playerName={playerName} isOnline={playerAdmin_isOnline} confirmAction={confirmAction} onRefresh={onRefresh} onActionLog={playerAdmin_addLog} /></div><div className="playerAdmin_actionRow playerAdmin_spawnVehicleRow"><span>Spawn Vehicle</span><select value={playerAdmin_vehicleId} onChange={(event) => { const nextVehicle = event.target.value; playerAdmin_setVehicleId(nextVehicle); playerAdmin_setVehicleTemplate([...(playerAdmin_vehicleCatalog[nextVehicle] || [])].sort((a, b) => friendlyVehicleTemplateName(a).localeCompare(friendlyVehicleTemplateName(b)))[0] || ""); }}>{playerAdmin_vehicleIds.length === 0 && <option value="">Manual Vehicle ID</option>}{playerAdmin_vehicleIds.map((id) => <option key={id} value={id}>{friendlyVehicleName(id)}</option>)}</select><select value={playerAdmin_vehicleTemplate} onChange={(event) => playerAdmin_setVehicleTemplate(event.target.value)}>{playerAdmin_selectedTemplates.length === 0 && <option value="">Manual Template</option>}{playerAdmin_selectedTemplates.map((template) => <option key={template} value={template}>{friendlyVehicleTemplateName(template)}</option>)}</select><button disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
+      }}>Reset Progression</button><InlineActionResult result={playerAdmin_actionResult} resultKey="repairLoginQueue" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminKick" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminBan" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminUnban" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminVoiceBlock" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminWipe" /><InlineActionResult result={playerAdmin_actionResult} resultKey="adminReset" /></div></div></section><section className="playerAdmin_box"><h4>Movement / Vehicles</h4><div ref={playerAdmin_teleportRef} className="playerAdmin_teleportAnchor"><PlayerTeleportControls playerId={dbPlayerId} playerName={playerName} isOnline={playerAdmin_isOnline} confirmAction={confirmAction} onRefresh={onRefresh} onActionLog={playerAdmin_addLog} /></div><div className="playerAdmin_actionRow playerAdmin_spawnVehicleRow"><span>Spawn Vehicle</span><select value={playerAdmin_vehicleId} onChange={(event) => { const nextVehicle = event.target.value; playerAdmin_setVehicleId(nextVehicle); playerAdmin_setVehicleTemplate([...(playerAdmin_vehicleCatalog[nextVehicle] || [])].sort((a, b) => friendlyVehicleTemplateName(a).localeCompare(friendlyVehicleTemplateName(b)))[0] || ""); }}>{playerAdmin_vehicleIds.length === 0 && <option value="">Manual Vehicle ID</option>}{playerAdmin_vehicleIds.map((id) => <option key={id} value={id}>{friendlyVehicleName(id)}</option>)}</select><select value={playerAdmin_vehicleTemplate} onChange={(event) => playerAdmin_setVehicleTemplate(event.target.value)}>{playerAdmin_selectedTemplates.length === 0 && <option value="">Manual Template</option>}{playerAdmin_selectedTemplates.map((template) => <option key={template} value={template}>{friendlyVehicleTemplateName(template)}</option>)}</select><button disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={async () => {
         const knownTemplates = Object.values(playerAdmin_vehicleCatalog).flat();
         if (knownTemplates.includes(playerAdmin_vehicleId) && !playerAdmin_vehicleCatalog[playerAdmin_vehicleId]) {
           playerAdmin_showResult("adminVehicle", `${playerAdmin_vehicleId} is a vehicle template, not a vehicle ID.`, "danger");

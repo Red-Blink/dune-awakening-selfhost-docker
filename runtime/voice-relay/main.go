@@ -1,6 +1,6 @@
 // dune-voice-relay forwards proximity voice between Dune: Awakening clients that run the
-// gme-voice-shim gmesdk.dll. Clients authenticate with the GME token the Battlegroup
-// Director issues (decrypted with the same GmeAppKey), report their position, and receive
+// gme-voice-shim gmesdk.dll. Clients authenticate with the signed voice token the Battlegroup
+// Director issues (checked with the same GmeAppKey), report their position, and receive
 // the audio of players in range in the same room. See protocol.go for the wire format.
 package main
 
@@ -16,6 +16,7 @@ import (
 	"net"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -30,6 +31,8 @@ type config struct {
 	appID        uint32
 	maxRange     int32
 	roomPrefix   string
+	presenceFile string
+	sessionsFile string
 }
 
 func loadConfig() (config, error) {
@@ -39,6 +42,8 @@ func loadConfig() (config, error) {
 		identityFile: envOr("VOICE_RELAY_IDENTITY_FILE", "/run/secrets/voice-relay-identity"),
 		maxRange:     int32(clampInt(os.Getenv("VOICE_RELAY_MAX_RANGE"), defaultMaxRange, 1000, 50000)),
 		roomPrefix:   strings.TrimSpace(os.Getenv("VOICE_RELAY_ROOM_PREFIX")),
+		presenceFile: envOr("VOICE_RELAY_PRESENCE_FILE", "/run/voice-presence/state.tsv"),
+		sessionsFile: envOr("VOICE_RELAY_SESSIONS_FILE", "/run/voice/sessions.tsv"),
 	}
 	if v := os.Getenv("VOICE_RELAY_APPID"); v != "" {
 		n, err := strconv.ParseUint(v, 10, 32)
@@ -188,6 +193,9 @@ func mintTokenCmd(cfg config, voice, room string, ttlHours int, hintSpec string,
 
 func main() {
 	showVersion := flag.Bool("version", false, "print the version and exit")
+	feedMode := flag.Bool("presence", false, "run the presence feed instead of the relay")
+	feedCheck := flag.Bool("presence-healthcheck", false, "exit 0 if the presence feed's file is fresh")
+	sessions := flag.Bool("sessions", false, "print who is connected to the running relay and exit")
 	check := flag.Bool("healthcheck", false, "ping the local relay and exit 0 if it answers")
 	printFP := flag.Bool("fingerprint", false, "print the relay identity's fingerprint and exit")
 	mint := flag.Bool("mint-token", false, "print a signed voice token for -voice and -room (tests), then exit")
@@ -201,9 +209,27 @@ func main() {
 		fmt.Println("dune-voice-relay", version)
 		return
 	}
+	switch {
+	case *feedMode:
+		runFeed()
+		return
+	case *feedCheck:
+		if !feedHealthy(filepath.Join(envOr("VOICE_PRESENCE_OUT_DIR", "/run/voice-presence"), "state.tsv")) {
+			os.Exit(1)
+		}
+		return
+	}
 	cfg, err := loadConfig()
 	if err != nil {
 		log.Fatal(err)
+	}
+	if *sessions {
+		b, err := readIfSmall(cfg.sessionsFile)
+		if err != nil || b == nil {
+			log.Fatal("no session report")
+		}
+		_, _ = os.Stdout.Write(b)
+		return
 	}
 	if *check {
 		os.Exit(healthcheck(cfg.listen))
@@ -239,6 +265,29 @@ func main() {
 	log.Printf("voice relay %s listening on udp %s (identity %s, range %d cm, room prefix %q)",
 		version, conn.LocalAddr(), fp, cfg.maxRange, cfg.roomPrefix)
 
+	loader := &presenceLoader{path: cfg.presenceFile}
+	if p := loader.poll(log.Printf); p != nil {
+		srv.presence = p
+	}
+	go func() {
+		reportSessions := true
+		for range time.Tick(time.Second) {
+			p := loader.poll(log.Printf)
+			srv.mu.Lock()
+			if p != nil {
+				srv.presence = p
+			}
+			report := srv.sessionReport()
+			srv.mu.Unlock()
+			if !reportSessions {
+				continue
+			}
+			if err := writeFileAtomic(cfg.sessionsFile, report, 0o600); err != nil {
+				log.Printf("session report off: %v", err)
+				reportSessions = false
+			}
+		}
+	}()
 	go func() {
 		t := time.NewTicker(500 * time.Millisecond)
 		for range t.C {

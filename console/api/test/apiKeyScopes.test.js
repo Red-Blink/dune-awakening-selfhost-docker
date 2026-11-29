@@ -491,6 +491,12 @@ test("a stored vehicles write level does not reach the stored-vehicle delete", (
   assert.equal(keyAllows({ scopes: { vehicles: ["vehicles:stored-delete"] } }, "vehicles:delete"), false);
 });
 
+test("a stored players write level does not reach voice blocks", () => {
+  assert.equal(scopeAllowsAction("players", "write", "players:voice-block"), false);
+  assert.equal(scopeAllowsAction("players", "read", "players:voice-block"), false);
+  assert.equal(scopeAllowsAction("players", ["players:voice-block"], "players:voice-block"), true);
+});
+
 test("the excluded actions can still be granted by naming them", () => {
   // The point is that the operator has to choose them, not that they are
   // unreachable -- an explicit action list is a deliberate act.

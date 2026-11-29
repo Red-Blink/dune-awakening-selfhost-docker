@@ -48,7 +48,8 @@ Forward the UDP port on your router to this host, the same way as the game ports
 your own network don't need the forward if they connect to the server's LAN address.
 
 - `dune voice-relay status`: whether it is enabled or paused, the container's health, the relay's
-  identity fingerprint, and whether the Director issues signed tokens.
+  identity fingerprint, whether the Director issues signed tokens, and the state of the
+  [presence feed](#kicks-bans-and-voice-blocks).
 - `dune voice-relay pause` / `resume`: turns voice off or back on without a Director restart.
   Pause stops the relay, and new tokens tell clients that voice is off, so they stop trying.
   Players get voice back with their next token (a map change or relog) after `resume`. These two
@@ -90,6 +91,9 @@ BattlEye blocks the voice client file. "On" means `BattlEye Anti-Cheat` (User Se
   every 10 seconds while open and can be downloaded). It reads `GET /api/logs/voice-relay` (`logs:read`),
   which the Logs page also offers while the relay's container exists.
 
+- see and remove [voice blocks](#kicks-bans-and-voice-blocks), and set the
+  [player notices](#player-notices).
+
 The section also explains to the owner that players need the client file and BattlEye off.
 
 When a change needs it, the section shows "Restart the Director to apply the change" with a button. That
@@ -101,12 +105,17 @@ lifetime, or the token library itself. A port or range change applies without re
 
 The Voice Tokens tile reads Signed, Paused, Off, Director Stopped (while the battlegroup is stopped), or Restart
 Needed (also when the running Director doesn't load the signed-token library yet, which shows the restart notice too).
+The Presence tile reads Live, Stale (with what to check), Starting, Paused, Stopped or Off.
 
 | Route | Action |
 |---|---|
 | `GET /api/settings/voice-relay` | `settings:read` |
 | `POST /api/settings/voice-relay` | `settings:write` |
 | `POST /api/settings/voice-relay/rotate-key` | `settings:write` |
+| `GET`, `POST /api/settings/voice-relay/notices` | `settings:read`, `settings:write` |
+| `GET /api/players/voice-blocks` | `players:voice-block` |
+| `GET`, `POST`, `DELETE /api/players/{playerId}/voice-block` | `players:voice-block` |
+| `DELETE /api/players/voice-blocks/{flsId}` | `players:voice-block` |
 
 The settings are stored in `runtime/generated/voice-relay.env` (see [Files](#files)).
 
@@ -147,7 +156,8 @@ instead:
   across disable/enable), the expiry, and that the voice ID and room match what the client claims
   and the room belongs to this battlegroup. Any edit to a token breaks the signature.
 - A token is valid for `--token-ttl` hours (default 24). The Director issues one at login and on
-  each map change. When a connected client's token runs out, the relay ends its session; the client logs
+  each map change. A player the game says is online keeps theirs past that, up to 7 days. When a
+  connected client's token runs out otherwise, the relay ends its session; the client logs
   `voice token expired; change map or relog` and waits for a new one instead of retrying.
 - The hints (relay port, range, bitrate, voice on/off, minimum client version, optional host) come
   from `runtime/generated/voice-auth/conf/token.conf`, which the Director reads for every token. They
@@ -158,6 +168,55 @@ instead:
 - A game update could change how the Director calls the library. The symptom would be the relay
   rejecting every token after an update; disable the relay and report it.
 
+## Kicks, bans and voice blocks
+
+A second container, `dune-voice-presence`, tells the relay who is online, kicked, banned or voice
+blocked. It reads the game database every 5 seconds over a read-only connection, and the kicks and
+rules files every second, and writes one file the relay mounts read-only. It opens no port and has
+neither of the relay's secrets; the relay has no database access. It starts, stops, pauses and
+rebuilds with the relay.
+
+| Situation | What the relay does |
+|---|---|
+| Kicked (Console, `dune admin kick`, or kick all) | Ends the session and refuses every token issued up to then, within about 2 seconds. Logging in again gives a new token, which works |
+| Left the game (logout, crash, a kick from elsewhere) | Ends the session and refuses tokens issued more than 30 seconds before, within about 7 seconds |
+| Banned in the Console | Refuses the account, speaking and listening, for as long as the ban lasts |
+| Voice blocked | Drops the player's voice. They still hear others |
+| Online, token past its lifetime | Keeps working, up to 7 days after it was issued |
+
+**Voice blocks.** In a player's Admin tab, **Block Voice** lasts 15 minutes, 1 hour, 24 hours, 7 days
+or until removed. It follows the account to any character. The player is told by whisper, with the
+reason, and again when it ends; a player who is offline is told when they are next in game (within 7
+days). Settings > Voice Relay lists every block and can remove one for a renamed or deleted character.
+Owners and admins can do this by default (`players:voice-block`); an API key needs the action named
+explicitly.
+
+**If the feed isn't working,** everything it already said about kicks, bans, blocks and disconnects stays
+in force, and tokens end at `--token-ttl` again.
+- *Stale* (it runs but can't read the database): new kicks, bans and blocks still apply; new disconnects don't.
+- *Stopped*: nothing new applies until it runs. Docker restarts it if it fails.
+
+If the list of blocks or bans can't be read, the Console leaves the rules in force alone and says so,
+rather than unblocking anyone. Restoring a system backup restores the blocks; start the battlegroup
+afterwards, which recreates both containers.
+
+## Player notices
+
+Settings > Voice Relay > Player Notices. Both are whispers from the server, sent while the Console is
+running and once the player's chat is ready.
+
+- **Joined notice** (on by default): tells a player the server sees them on the relay. *First join and
+  recoveries* sends it the first time an account joins, and at the first login that works after one that
+  didn't. *Every login* sends it once per login, not on map changes. A voice-blocked player is told that instead.
+- **Setup tip** (off by default): sent once per account to a player who has been in game for 3 minutes, isn't
+  on the relay and has never joined it. It isn't sent while the relay can't vouch for that: up for
+  less than 3 minutes, unhealthy, paused, BattlEye on, unsigned tokens, or presence not live. A player whose login was refused has
+  the client file and gets none. **Send Tip Again** lets everyone get it once more at their next login.
+
+The tip tells players to install a modified game file; the default text says it is for self-hosted
+servers only. Change the text and address (https) to point at your own guide. Turning a notice on says
+nothing to players already in game.
+
 ## Logs and monitoring
 
 **Relay.** Read it in the Console (Settings > Voice Relay > Relay Log, or the Logs page's
@@ -166,8 +225,10 @@ instead:
 - each join (voice ID, room, address, and when the token expires) and each leave;
 - each rejection with the reason, at most one line per address every 10 seconds;
 - an address blocked after 5 failed logins;
+- a connected player's voice blocked or unblocked, and why a session was ended (`kicked`, `left the
+  game`, `refused by the server`, `token expired`);
 - once a minute while anyone is connected, or when something was rate-limited: players and rooms,
-  packets and KB in and out, audio frames received and forwarded, packets dropped by each rate
+  packets and KB in and out, audio frames received, forwarded and blocked, packets dropped by each rate
   limit, and rejection lines not logged.
 
 `VOICE_RELAY_LOG_PINGS=1` in `voice-relay.env` (then `dune voice-relay reconcile`) also logs every
@@ -192,6 +253,8 @@ the round trip to the relay. It never logs the token itself.
 | Client log | `this server needs voice shim version N or newer` | The player's client file is older than `--min-shim` | The player installs the current client file |
 | Client log | `voice is turned off on this server` | The relay is paused, disabled, or stopped for BattlEye | `dune voice-relay resume`, or see [BattlEye](#battleye) |
 | Relay log | `blocking new handshakes from <address>` | 5 failed logins in a minute from that address | Wait a minute; check that player's client log for why the logins fail |
+| Settings, `dune voice-relay status` | Presence: Stale | The feed can't read the database | Check that the battlegroup is running; after changing the database password or port, `dune voice-relay reconcile`. Details: `docker logs dune-voice-presence` |
+| Relay log | `left ...: kicked`, `left the game` or `refused by the server` | The player was kicked, left, or is banned | Nothing: logging in again gives a new token (a banned player stays refused) |
 | `dune voice-relay enable` | exit status 3 | BattlEye is on | See [BattlEye](#battleye) |
 | Relay log | Every login rejected after a game update | The Director now calls the token library differently | `dune voice-relay disable` and report it |
 
@@ -205,16 +268,22 @@ the round trip to the relay. It never logs the token itself.
 | `runtime/generated/voice-auth/libAuthbuffer.so` | The signed-token library the Director mounts | Rebuilt by `enable` / `reconcile` |
 | `runtime/generated/voice-auth/source.sha256` | What that library was built from | Tells a Director start whether to rebuild |
 | `runtime/generated/voice-auth/conf/token.conf` | The hints put in each token | No secret; rewritten at each change and Director start |
+| `runtime/generated/voice-presence/state.tsv` | What the feed last told the relay: voice IDs, online, kicked, blocked | 0600, rewritten every few seconds, not in system backups |
+| `runtime/generated/voice-moderation/rules.tsv` | Voice blocks and bans, by account | Written by the Console, 0600 |
+| `runtime/generated/voice-moderation/kicks.tsv` | Recent kicks, by account | 0600, dropped after 7 days |
+| `runtime/generated/voice-blocks.json` | The voice blocks, with reasons and who made them | Written by the Console, 0600 |
+| `runtime/generated/voice-notices.json` | Notice settings and who was already told | Written by the Console, 0600 |
 | `runtime/generated/voice-relay.director-stamp` | When a Director-loaded setting last changed | Compared with the Director's start time |
 | `runtime/generated/voice-relay.lock` | Serialises changes from the CLI, Console and Director start | |
 
 ## Removing it
 
-`dune voice-relay disable` stops and removes the container and image, and a Director restart then
+`dune voice-relay disable` stops and removes both containers and images, and a Director restart then
 issues stock tokens again (`start-director.sh` mounts the library only while the relay is
 enabled). The key, identity and token library stay, so turning it back on keeps every player's
 pin. To remove everything, disable it, restart the Director, then delete
-`runtime/generated/voice-relay.env`, `runtime/generated/voice-auth/`,
+`runtime/generated/voice-relay.env`, `runtime/generated/voice-auth/`, `runtime/generated/voice-presence/`,
+`runtime/generated/voice-moderation/`, `runtime/generated/voice-blocks.json`, `runtime/generated/voice-notices.json`,
 `runtime/generated/voice-relay.director-stamp`, `runtime/generated/voice-relay.lock`,
 `runtime/secrets/gme-appkey.txt` and `runtime/secrets/voice-relay-identity.txt`.
 
@@ -246,11 +315,14 @@ pin. To remove everything, disable it, restart the Director, then delete
 
 ### Known limits
 
+- **A voice block is per account.** It can't stop someone using a second account.
+- **Story instances** can show a player as offline while they play. Their voice there ends at the token's
+  lifetime rather than being extended.
 - **Positions come from the client.** The relay has no live view of where characters are, so a
   modified client can claim to stand anywhere in its room and hear the players near that spot.
 - **A leaked token works until it expires** (up to `--token-ttl` hours), though only from the
-  owner's IP while the owner is connected. A player who logged out, was kicked, or changed map also
-  keeps a working token for that map until it expires. `rotate-key` plus a Director restart ends every token
+  owner's IP while the owner is connected, and only until the owner next leaves the game, changes map
+  or is kicked. `rotate-key` plus a Director restart ends every token
   at once.
 - **Players behind one address share its limits.** Five failed logins block new handshakes from
   that IPv4 address or IPv6 /64 for a minute, so one misbehaving client behind a shared address
@@ -279,4 +351,4 @@ Feature-level changes to the voice relay, newest first.
 
 | Release | Date | Change |
 |---|---|---|
-| Unreleased | 2026-11 | The voice relay: the `dune voice-relay` command, Settings > Voice Relay with a Relay Log row, Readiness & Health rows, signed expiring voice tokens with client hints, pause/resume, BattlEye refusal, per-minute logging, and CI tests. |
+| Unreleased | 2026-11 | The voice relay: the `dune voice-relay` command, Settings > Voice Relay with a Relay Log row, Readiness & Health rows, signed expiring voice tokens with client hints, pause/resume, BattlEye refusal, per-minute logging, kicks and bans that end voice, voice blocks, player notices, and CI tests. |

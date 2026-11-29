@@ -1582,6 +1582,11 @@ PY
   printf '%s\n' "$output"
   result="published"
   audit_admin_action "KickPlayer" "$audit_target" "$friendly_label" "$inner_json" "$ADMIN_COMMAND_PATH" "$result"
+  # A kick also ends the player's voice login (docs/runtime/VOICE-RELAY.md); no-op while it's off.
+  if [ -x runtime/scripts/voice-relay.sh ]; then
+    runtime/scripts/voice-relay.sh kicked "$resolved_target" >/dev/null 2>&1 ||
+      echo "Warning: the kick was sent, but the player's voice login could not be ended." >&2
+  fi
   echo "KickPlayer command accepted by $ADMIN_COMMAND_PATH. This means the command was queued, not that disconnection was verified."
 }
 

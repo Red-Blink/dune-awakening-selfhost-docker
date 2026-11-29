@@ -97,6 +97,7 @@ Updates that remove the owner's `settings:write` access are rejected so the loca
 | Action | Covers |
 |---|---|
 | `players:moderate` | kick, ban, unban |
+| `players:voice-block` | see, add and remove voice blocks (added later; not part of the split) |
 | `players:configure-list` | change the inactive-player visibility threshold |
 | `players:teleport` | teleport |
 | `players:give-item` | give-item(s), give-item-id, augment-item, spawn-vehicle |

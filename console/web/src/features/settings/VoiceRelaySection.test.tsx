@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { VoiceRelaySection } from "./VoiceRelaySection";
 
 vi.mock("../../api/client", () => ({ api: vi.fn(), post: vi.fn() }));
+vi.mock("./VoiceBlocks", () => ({ VoiceBlocks: () => <div /> }));
 vi.mock("../../lib/clipboard", () => ({ copyText: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("../server/restartQueueGuard", () => ({ runGatedRestart: vi.fn(), serviceRestartTarget: vi.fn(() => undefined) }));
 
@@ -337,6 +338,23 @@ test("a stopped Director shows Director Stopped, not a restart the section can't
   await waitFor(() => expect(screen.getByText("Director Stopped")).toBeVisible());
   expect(screen.queryByText("Restart Needed")).toBeNull();
   expect(screen.queryByText(/Restart the Director to apply/)).toBeNull();
+});
+
+test("the Presence tile follows the feed, and a stale one is explained", async () => {
+  mockedApi.mockResolvedValue(status({ presence: "live" }));
+  const { unmount } = render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  expect(await screen.findByText("Live")).toBeVisible();
+  expect(screen.queryByText(/isn't getting player updates/)).toBeNull();
+  unmount();
+  mockedApi.mockResolvedValue(status({ presence: "stale" }));
+  const second = render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  expect(await screen.findByText("Stale")).toHaveClass("voice-relay-warn");
+  expect(screen.getByText(/isn't getting player updates/)).toBeVisible();
+  second.unmount();
+  mockedApi.mockResolvedValue(status({ presence: "stale", running: false }));
+  render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await waitFor(() => expect(switchState()).toHaveTextContent("Stopped"));
+  expect(screen.queryByText(/isn't getting player updates/)).toBeNull();
 });
 
 test("the relay log row is collapsed until opened, then loads the relay's log", async () => {

@@ -8021,6 +8021,34 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .voice-relay-logs-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .voice-relay-logs-actions .muted { min-width: 0; flex: 1 1 260px; font-size: 13px; }
 .voice-relay-logs-actions button, .voice-relay-logs-actions .button-link { display: inline-flex; align-items: center; gap: 6px; }
+.voice-relay-blocks { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-strong); min-width: 0; }
+.voice-relay-blocks h4 { margin: 0; font-size: 14px; color: var(--title); }
+.voice-relay-blocks p { margin: 0; font-size: 13px; }
+.voice-relay-blocks ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
+.voice-relay-blocks li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-b, #151719); }
+.voice-relay-blocks li > div { display: grid; gap: 2px; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
+.voice-relay-blocks li button { flex: 0 0 auto; width: auto; }
+.voice-notices-body { display: grid; gap: 16px; min-width: 0; }
+.voice-notices-group { display: grid; gap: 8px; min-width: 0; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface-b, #151719); }
+.voice-notices-group strong { color: var(--title); font-size: 14px; }
+.voice-notices-group p { margin: 0; font-size: 13px; line-height: 1.5; }
+.voice-notices-group textarea { width: 100%; resize: vertical; }
+.voice-notices-switch { display: flex; align-items: center; gap: 10px; }
+.voice-notices-switch input { width: auto; }
+.segmented-control.voice-notices-modes { justify-self: start; max-width: 100%; }
+.voice-notices-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.voice-notices-actions button { width: auto; }
+.voice-notices-actions .muted { font-size: 13px; }
+.voice-block-field { display: grid; gap: 6px; min-width: 0; font-size: 13px; }
+.voice-block-field .segmented-control { width: 100%; }
+.voice-block-label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.summary-voice-block { padding: 2px 9px; border: 1px solid var(--warning); border-radius: 999px; color: var(--warning); font-size: 12px; font-weight: 700; white-space: nowrap; }
+@media (max-width: 600px) {
+  .voice-block-field .segmented-control, .segmented-control.voice-notices-modes { display: grid; grid-auto-flow: row; grid-auto-columns: auto; height: auto; width: 100%; justify-self: stretch; }
+  .voice-block-field .segmented-control-segment, .voice-notices-modes .segmented-control-segment { border-left: 0; border-top: 1px solid var(--border); }
+  .voice-block-field .segmented-control-segment:first-child, .voice-notices-modes .segmented-control-segment:first-child { border-top: 0; }
+  .voice-relay-blocks li { flex-direction: column; align-items: stretch; }
+}
 .log-box.compact { min-height: 160px; max-height: 320px; }
 .combat-panel { min-width: 0; }
 .players-view-segments .segmented-control-segment { white-space: normal; text-align: center; line-height: 1.3; }

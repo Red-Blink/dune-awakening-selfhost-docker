@@ -204,6 +204,8 @@ export const ROUTE_ACTIONS = {
   "GET /api/settings/voice-relay":             "settings:read",
   "POST /api/settings/voice-relay":            "settings:write",
   "POST /api/settings/voice-relay/rotate-key": "settings:write",
+  "GET /api/settings/voice-relay/notices":     "settings:read",
+  "POST /api/settings/voice-relay/notices":    "settings:write",
   "POST /api/settings/console-access/confirm": "settings:write",
   "POST /api/settings/public-directory":       "settings:write",
   "POST /api/settings/public-directory/claim": "settings:write",
@@ -269,6 +271,8 @@ export const ROUTE_ACTIONS = {
 
   // --- Players (mutations) ---
   "POST /api/players/kick-all-online":         "players:kick-all",
+  // Reasons and names of blocked players, so not players:read.
+  "GET /api/players/voice-blocks":             "players:voice-block",
 
   // --- Guilds (read) ---
   "GET /api/guilds":                           "guilds:read",
@@ -741,6 +745,12 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // mutating methods need naming here or DELETE would land on the
   // players:unclassified catch-all instead of the moderation grant.
   { method: "DELETE", pattern: /^\/api\/players\/[^/]+\/ban$/, action: "players:moderate" },
+  // Stopping a player from speaking over the voice relay. Its own action, so it can be given out
+  // without kicking and banning. The GET shows the block and its reason.
+  { method: "GET",    pattern: /^\/api\/players\/[^/]+\/voice-block$/, action: "players:voice-block" },
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/voice-block$/, action: "players:voice-block" },
+  { method: "DELETE", pattern: /^\/api\/players\/[^/]+\/voice-block$/, action: "players:voice-block" },
+  { method: "DELETE", pattern: /^\/api\/players\/voice-blocks\/[^/]+$/, action: "players:voice-block" },
 
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/teleport$/, action: "players:teleport" },
 

@@ -60,7 +60,8 @@ export const LEVEL_EXCLUDED_ACTIONS = new Set([
   "bases:edit-backup",
   "bases:export-backup",
   "bases:delete-backup",
-  "vehicles:stored-delete"
+  "vehicles:stored-delete",
+  "players:voice-block"
 ]);
 
 // POST-shaped but read-only in effect, so reachable by a "read" grant. Keep

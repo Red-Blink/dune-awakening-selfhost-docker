@@ -25,9 +25,42 @@ export type VoiceRelayStatus = {
   // "battleye" when the relay was stopped because BattlEye was turned on.
   stoppedReason: string;
   busy: string;
+  // Whether kicks, bans and voice blocks reach the relay: the presence feed's last database read.
+  presence?: "live" | "stale" | "stopped";
 };
 
 export type VoiceRelayConfig = { enabled: boolean; port?: number; maxRange?: number };
+
+// Minutes a voice block lasts; null = until removed.
+export type VoiceBlockMinutes = 15 | 60 | 1440 | 10080 | null;
+export const VOICE_BLOCK_REASON_LENGTH = 200;
+
+export type VoiceBlock = { flsId: string; characterName: string; funcomId: string; reason: string; by: string; createdAt: string; until: string };
+// enforced: the relay's rules were updated. notice: what became of the whisper to the player.
+export type VoiceBlockResult = { ok: boolean; block?: VoiceBlock; wasBlocked?: boolean; enforced: boolean; notice: "sent" | "deferred" | "offline" | "failed" | "none" };
+
+export function voiceBlockUntil(block: { until?: string }) {
+  return block.until ? `Until ${new Date(block.until).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` : "Until removed";
+}
+
+const playerVoiceBlock = (playerId: string) => `/api/players/${encodeURIComponent(playerId)}/voice-block`;
+
+export const voiceBlocksApi = {
+  list: () => api<{ blocks: VoiceBlock[] }>("/api/players/voice-blocks", { cache: "no-store" }),
+  block: (playerId: string, durationMinutes: VoiceBlockMinutes, reason: string) => post<VoiceBlockResult>(playerVoiceBlock(playerId), { durationMinutes, reason }),
+  unblock: (playerId: string) => api<VoiceBlockResult>(playerVoiceBlock(playerId), { method: "DELETE" }),
+  removeByAccount: (flsId: string) => api<VoiceBlockResult>(`/api/players/voice-blocks/${encodeURIComponent(flsId)}`, { method: "DELETE" })
+};
+
+export type JoinedMode = "off" | "first" | "every";
+export type VoiceNoticeSettings = { joined: JoinedMode; tipEnabled: boolean; tipText: string; url: string };
+export type VoiceNotices = { settings: VoiceNoticeSettings; defaults: VoiceNoticeSettings; maxTipLength: number; tipsSent: number };
+
+export const voiceNoticesApi = {
+  get: () => api<VoiceNotices>("/api/settings/voice-relay/notices", { cache: "no-store" }),
+  save: (settings: VoiceNoticeSettings) => post<VoiceNotices>("/api/settings/voice-relay/notices", { settings }),
+  resetTips: () => post<VoiceNotices>("/api/settings/voice-relay/notices", { resetTips: true })
+};
 
 export const voiceRelayApi = {
   status: () => api<VoiceRelayStatus>("/api/settings/voice-relay", { cache: "no-store" }),

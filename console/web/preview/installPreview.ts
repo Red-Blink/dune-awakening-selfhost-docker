@@ -1,7 +1,7 @@
 import { previewVersionTask, sampleLogs, sampleResponse } from './sampleData';
 const notice='Explore the Console with sample data. Server management actions are disabled.';
 const previewDetails='This preview is close to v1.4.59. Some values and details are simplified or not yet populated.';
-const mutation=/^(start|stop|restart|save|delete|install|uninstall|update|rebuild|redeploy|deploy|restore|grant|give|send|create|add|remove|apply|reset|wipe|purge|clean|clear|repair|fix|kick|ban|unban|teleport|upload|import|export|download|run|execute|enable|disable|set|refill|unlock|complete|promote|demote|revoke|transfer|purchase|buy|sell|check for updates|prepare|sync|suggest|fill missing|sign out|log out|logout|login|qa tester login)\b/i;
+const mutation=/^(start|stop|restart|save|delete|install|uninstall|update|rebuild|redeploy|deploy|restore|grant|give|send|create|add|remove|apply|reset|wipe|purge|clean|clear|repair|fix|kick|ban|unban|block|unblock|teleport|upload|import|export|download|run|execute|enable|disable|set|refill|unlock|complete|promote|demote|revoke|transfer|purchase|buy|sell|check for updates|prepare|sync|suggest|fill missing|sign out|log out|logout|login|qa tester login)\b/i;
 export function isManagementAction(label:string){return mutation.test(label.trim());}
 export function previewLanguageFile(code:string){const lang=code.toUpperCase();return /^[A-Z]{2}(?:-[A-Z]{2,4})?$/.test(lang)?'/preview-data/'+lang+'.json':null;}
 export function previewApiResponse(url:URL,method='GET') {

@@ -96,7 +96,7 @@ namespace" rule, so Create stays disabled until something is selected.
 
 | Namespace | Read grants | Read+write additionally grants |
 |---|---|---|
-| `players` | `players:read` | `configure-list`, `delete-item`, `edit-item`, `give-item`, `grant`, `kick-all`, `moderate`, `recover`, `repair`, `reset`, `teleport`, `unclassified` |
+| `players` | `players:read` | `configure-list`, `delete-item`, `edit-item`, `give-item`, `grant`, `kick-all`, `moderate`, `recover`, `repair`, `reset`, `teleport`, `unclassified`, `voice-block` — **voice blocks require an explicit grant; see below** |
 | `bases` | `bases:read` | `add-item`, `bulk-delete-items`, `delete`, `delete-item`, `fill-item`, `give-item`, `delete-backup`, `edit-backup`, `export-backup`, `import-backup`, `mutate`, `write-config` — **the four base-backup actions require explicit grants; see below** |
 | `vehicles` | `vehicles:read` | `bulk-delete-items`, `delete`, `delete-item`, `mutate`, `stored-delete` — **the stored-vehicle delete requires an explicit grant; see below** |
 | `guilds` | `guilds:read` | `disband`, `membership`, `rank`, `unclassified` |
@@ -145,7 +145,7 @@ runs a grant cycle. The verb-shaped name is not the test; what the route does is
 ### Actions no level ever grants
 
 `backups:download-system`, `backups:import-system`, `backups:restore-system`,
-`backups:set-system-passphrase`, `bases:import-backup`, `bases:edit-backup`, `bases:export-backup`, `bases:delete-backup` and `vehicles:stored-delete` are reachable **only** by naming them in a
+`backups:set-system-passphrase`, `bases:import-backup`, `bases:edit-backup`, `bases:export-backup`, `bases:delete-backup`, `vehicles:stored-delete` and `players:voice-block` are reachable **only** by naming them in a
 key's explicit action list. A key stored as `{"backups": "write"}`, `{"bases": "write"}` or `{"vehicles": "write"}` does not get them.
 
 Levels otherwise auto-cover actions added later, so a key keeps working as routes are
@@ -170,6 +170,9 @@ file. Edit can hand an existing picked-up base to another player or move it to a
 Export downloads a whole base, every stored item included, as a file that imports on any
 server. Delete permanently removes that backup and all of its stored contents. A `bases: write` key was minted for per-base
 knobs (refills, permissions), not for that.
+
+`players:voice-block` is excluded because it shows moderation reasons and silences players, so a key
+stored earlier with `players` write shouldn't gain it on upgrade.
 
 `vehicles:stored-delete` is excluded because it deletes a vehicle that is Stored for
 Recovery -- one a player can still get back. A `vehicles: write` key was minted before that

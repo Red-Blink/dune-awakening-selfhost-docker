@@ -1038,12 +1038,14 @@ RESTORE_SAFETY_KEEP_DEFAULT="${DUNE_RESTORE_SAFETY_KEEP:-5}"
 # secret-shaped value this backup can silently miss.
 #
 # director-log-cache.* holds the autoscaler's live SQLite cache (a copy taken
-# mid-write is torn, and it is rebuilt on start); *.tmp / *.tmp.* are the
+# mid-write is torn, and it is rebuilt on start); voice-presence is rewritten
+# every few seconds by the voice relay's feed; *.tmp / *.tmp.* are the
 # half-written files of the temp-file + rename saves scripts make here.
 system_backup_ephemeral_exclude_patterns() {
   cat <<'EOF'
 dune-fake-k8s-serviceaccount-*
 director-log-cache.*
+voice-presence
 *.tmp
 *.tmp.*
 EOF
@@ -2826,6 +2828,9 @@ stop_db_dependents() {
   done < <(docker ps --format '{{.Names}}' | grep '^dune-server-' || true)
   docker ps --format '{{.Names}}' | grep '^dune-server-' | xargs -r docker rm -f || true
   docker rm -f dune-server-gateway dune-director dune-text-router 2>/dev/null || true
+  # It reads the database every few seconds and could reconnect before the drop. start-all.sh brings
+  # it back with the voice relay.
+  docker stop dune-voice-presence >/dev/null 2>&1 || true
 }
 
 recreate_dune_database() {

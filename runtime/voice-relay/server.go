@@ -97,6 +97,9 @@ type session struct {
 	authed          bool
 	voiceID, roomID string
 	expires         time.Time // of the token it last logged in with
+	issued          uint32    // when that token was issued
+	joinedAt        time.Time
+	muted           bool // voice blocked: hears others, isn't forwarded
 
 	hasState                    bool
 	x, y, z                     int32
@@ -143,6 +146,9 @@ type server struct {
 	plainReplies, handshakes       map[string]*bucket
 	plainRepliesAll, handshakesAll bucket
 
+	presence *presence            // nil until the feed has been read once
+	refused  map[string]time.Time // genuine tokens refused lately, by voice ID
+
 	stats relayStats
 }
 
@@ -151,6 +157,7 @@ type relayStats struct {
 	since                                 time.Time
 	pktsIn, bytesIn, pktsOut, bytesOut    uint64
 	framesIn, framesOut                   uint64 // audio frames received, and copies forwarded
+	framesBlocked                         uint64 // audio frames dropped: the speaker is voice blocked
 	dropPlain, dropHandshake, dropSession uint64 // rate-limited: PONG/RETRY, handshakes, session packets
 	rejectsUnlogged                       uint64
 }
@@ -178,10 +185,10 @@ func (s *server) logStats(now time.Time) {
 		rooms[x.roomID] = true
 	}
 	if len(s.byVoice) > 0 || st.dropPlain+st.dropHandshake+st.dropSession+st.rejectsUnlogged > 0 {
-		s.logf("last %s: %d in relay, %d room(s); in %d pkts %d KB, out %d pkts %d KB; audio %d frames in, %d forwarded; "+
+		s.logf("last %s: %d in relay, %d room(s); in %d pkts %d KB, out %d pkts %d KB; audio %d frames in, %d forwarded, %d blocked; "+
 			"rate-limited: %d replies, %d handshakes, %d session pkts; %d reject line(s) not logged",
 			now.Sub(st.since).Round(time.Second), len(s.byVoice), len(rooms), st.pktsIn, st.bytesIn/1024,
-			st.pktsOut, st.bytesOut/1024, st.framesIn, st.framesOut, st.dropPlain, st.dropHandshake,
+			st.pktsOut, st.bytesOut/1024, st.framesIn, st.framesOut, st.framesBlocked, st.dropPlain, st.dropHandshake,
 			st.dropSession, st.rejectsUnlogged)
 	}
 	*st = relayStats{since: now}
@@ -236,6 +243,7 @@ func newServer(conn packetConn, appKey []byte, appID uint32, identity *ecdh.Priv
 		rejectLog:      map[string]time.Time{},
 		plainReplies:   map[string]*bucket{},
 		handshakes:     map[string]*bucket{},
+		refused:        map[string]time.Time{},
 	}
 }
 
@@ -434,6 +442,10 @@ func (s *server) handleInner(x *session, inner []byte) {
 			return
 		}
 		s.stats.framesIn++
+		if x.muted {
+			s.stats.framesBlocked++
+			return
+		}
 		s.route(x, frameSeq, codec, r.b)
 	case mBye:
 		s.remove(x, "bye")
@@ -483,8 +495,14 @@ func (s *server) handleAuth(x *session, r *reader) {
 	}
 	a, err := decodeToken(tok, s.appKey, s.now())
 	if err == errTokenExpired {
-		reject(rejectExpired, err.Error())
-		return
+		if !s.extends(a.OpenID, a.IssuedAt) {
+			if a.OpenID == voice {
+				s.noteRefused(voice)
+			}
+			reject(rejectExpired, err.Error())
+			return
+		}
+		err = nil
 	}
 	if err != nil {
 		reject(rejectBadToken, err.Error())
@@ -500,6 +518,15 @@ func (s *server) handleAuth(x *session, r *reader) {
 	}
 	if s.appID != 0 && a.AppID != s.appID {
 		reject(rejectAppID, "token AppID differs")
+		return
+	}
+	if why := s.endedWhy(voice, a.IssuedAt); why != "" {
+		// "Expired" makes the client wait for its next token instead of retrying, and it isn't a
+		// failed login: the token is genuine.
+		s.noteRefused(voice)
+		s.send(x, []byte{mReject, rejectExpired})
+		s.logReject(x, voice, room, why)
+		s.remove(x, why)
 		return
 	}
 	if !x.authed {
@@ -521,6 +548,9 @@ func (s *server) handleAuth(x *session, r *reader) {
 		}
 		s.remove(old, "replaced by a new session")
 	}
+	if !x.authed || x.voiceID != voice {
+		x.joinedAt, x.muted = s.now(), false
+	}
 	if x.authed && x.voiceID != voice {
 		delete(s.byVoice, x.voiceID)
 	}
@@ -529,8 +559,10 @@ func (s *server) handleAuth(x *session, r *reader) {
 		x.hasState = false // the position is in the old map; wait for one in the new map
 	}
 	x.authed, x.voiceID, x.roomID = true, voice, room
-	x.expires = time.Unix(int64(a.ExpiresAt), 0)
+	x.expires, x.issued = time.Unix(int64(a.ExpiresAt), 0), a.IssuedAt
 	s.byVoice[voice] = x
+	delete(s.refused, voice)
+	s.setMuted(x)
 	s.send(x, []byte{mWelcome})
 	if changed {
 		s.logf("joined voiceId=%q room=%q from %s (%d in relay, token valid until %s)", voice, room, x.ip,
@@ -618,17 +650,25 @@ func (s *server) peersOf(l *session) []string {
 	return ids
 }
 
-// tick drops idle sessions and those whose token ran out, and sends PEERS on change (and every
-// peersEvery).
+// tick drops idle sessions and those whose token ran out or was ended (presence.go), updates voice
+// blocks, and sends PEERS on change (and every peersEvery).
 func (s *server) tick() {
 	s.logStats(s.now())
 	now := s.now()
 	for _, x := range s.sessions {
 		if (x.authed && now.Sub(x.lastSeen) > s.idleTimeout) || (!x.authed && now.Sub(x.created) > s.pendingTimeout) {
 			s.remove(x, "timed out")
-		} else if x.authed && !now.Before(x.expires) {
-			s.send(x, []byte{mReject, rejectExpired})
-			s.remove(x, errTokenExpired.Error())
+		} else if x.authed {
+			why := s.endedWhy(x.voiceID, x.issued)
+			if why == "" && !now.Before(x.expires) && !s.extends(x.voiceID, x.issued) {
+				why = errTokenExpired.Error()
+			}
+			if why != "" {
+				s.send(x, []byte{mReject, rejectExpired})
+				s.remove(x, why)
+				continue
+			}
+			s.setMuted(x)
 		}
 	}
 	for ip, f := range s.fails {

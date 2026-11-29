@@ -329,7 +329,9 @@ jobs:
       - name: Build the public connectivity probe (its tests run in the build)
         run: docker build -t dune-public-probe:ci runtime/public-probe
       - name: Build the voice relay (the signed-token library, its export check, and the Go tests against tokens it made run in the build)
-        run: docker build -t dune-voice-relay:ci runtime/voice-relay
+        run: |
+          docker build -t dune-voice-relay:ci runtime/voice-relay
+          docker build --target presence -t dune-voice-presence:ci runtime/voice-relay
       - name: Check the runtime it actually ships
         run: |
           set -euo pipefail

@@ -28,6 +28,7 @@ echo "docker $*" >>"$MOCK_CALLS"
 case "$1" in
   ps)
     if [ -e "$MOCK_DIR/running" ]; then echo dune-voice-relay; fi
+    if [ -e "$MOCK_DIR/feed" ]; then echo dune-voice-presence; fi
     if [ -e "$MOCK_DIR/director-up" ]; then echo dune-director; fi ;;
   inspect)
     case " $* " in
@@ -41,8 +42,14 @@ case "$1" in
     esac ;;
   compose)
     case " $* " in
+      *" build dune-voice-presence "*) [ ! -e "$MOCK_DIR/feed-build-fails" ] || exit 1 ;;
+      *" up "*" dune-voice-presence "*)
+        [ ! -e "$MOCK_DIR/feed-fails" ] || exit 1
+        # Bind mounts must exist already: Docker would create them as root.
+        [ -d runtime/generated/voice-presence ] && [ -d runtime/generated/voice-moderation ] || exit 9
+        echo "pass=$VOICE_PRESENCE_DB_PASSWORD port=$VOICE_PRESENCE_DB_PORT" >"$MOCK_DIR/feed" ;;
       *" up "*) : >"$MOCK_DIR/running" ;;
-      *" down "*) rm -f "$MOCK_DIR/running" ;;
+      *" down "*) rm -f "$MOCK_DIR/running" "$MOCK_DIR/feed" ;;
     esac ;;
   create) echo mockcid ;;
   cp) printf 'LIB-%s' "$(cat "$MOCK_DIR/lib-version")" >"$3" ;;
@@ -233,6 +240,102 @@ if command -v flock >/dev/null 2>&1; then
   vr enable >/dev/null
 fi
 
+# The presence feed runs with the relay, with the game database's settings.
+presence="$work/runtime/generated/voice-presence"
+moderation="$work/runtime/generated/voice-moderation"
+grep -qx 'pass=dune port=15432' "$work/feed" || fail "feed settings: $(cat "$work/feed")"
+[ "$(mode "$presence")" = 700 ] && [ "$(mode "$moderation")" = 700 ] || fail "presence directories aren't private"
+# Quoted, with characters the shell and Compose treat specially.
+printf "DUNE_DB_PASSWORD='p\$x \"y\"'\nPOSTGRES_PORT=15999\nVOICE_RELAY_PORT=1\n" >"$work/.env"
+vr reconcile >/dev/null
+grep -qxF 'pass=p$x "y" port=15999' "$work/feed" || fail "feed settings from .env: $(cat "$work/feed")"
+rm "$work/.env"
+vr reconcile >/dev/null
+grep -Fq 'Presence: starting' <<<"$(vr status)" || fail "status before the first read"
+printf 'DVP1\t%s\n' "$(date +%s)" >"$presence/state.tsv"
+grep -Fxq 'Presence: live' <<<"$(vr status)" || fail "status doesn't show a live feed"
+printf 'DVP1\t%s\n' "$(($(date +%s) - 100))" >"$presence/state.tsv"
+grep -Fq 'Presence: stale (last read the database 10' <<<"$(vr status)" || fail "status doesn't show a stale feed"
+rm "$work/feed"
+grep -Fq 'Presence: stopped' <<<"$(vr status)" || fail "status doesn't show a stopped feed"
+# Voice doesn't depend on it: a feed that can't be built or started only warns.
+: >"$work/feed-fails"
+out="$(vr enable 2>&1)" || fail "a feed failure stopped the relay"
+grep -Fq "presence feed did not start" <<<"$out" || fail "no feed warning: $out"
+rm "$work/feed-fails"
+: >"$work/feed-build-fails"
+echo "// update" >>"$work/runtime/voice-relay/version.go"
+vr prepare >/dev/null 2>&1 || fail "a feed build failure stopped prepare"
+rm "$work/feed-build-fails"
+: >"$calls"
+vr prepare >/dev/null
+grep -Fq 'build dune-voice-presence' "$calls" || fail "a failed feed build isn't tried again"
+[ -e "$work/feed" ] || fail "prepare left the feed stopped"
+vr pause >/dev/null
+[ ! -e "$work/feed" ] || fail "pause left the feed running"
+vr resume >/dev/null
+
+# kicked: one private line per kick, FLS IDs upper-cased, nothing else accepted.
+vr kicked aaaaaaaaaaaaaaa1
+vr kicked all
+[ "$(cut -f1 "$moderation/kicks.tsv" | tr '\n' ' ')" = 'AAAAAAAAAAAAAAA1 * ' ] || fail "kicks: $(cat "$moderation/kicks.tsv")"
+[ "$(($(date +%s) - $(sed -n '1s/.*\t//p' "$moderation/kicks.tsv")))" -lt 10 ] || fail "kick time"
+[ "$(mode "$moderation/kicks.tsv")" = 600 ] || fail "kicks file isn't private"
+for bad in "" "10005" "../../etc/passwd" "AAAAAAAAAAAAAAA1 x" "$(printf 'AAAAAAAAAAAAAAA1\tx')" "$(printf 'AAAAAAAAAAAAAAA1\n*')"; do
+  if vr kicked "$bad" >/dev/null 2>&1; then fail "kicked accepted: $bad"; fi
+done
+[ "$(wc -l <"$moderation/kicks.tsv")" = 2 ] || fail "a refused kick was recorded"
+# Old ones are dropped once there are many; recent ones stay.
+for i in $(seq 1 600); do printf 'BBBBBBBBBBBBBBB2\t%s\n' "$(($(date +%s) - 700000))"; done >>"$moderation/kicks.tsv"
+vr kicked CCCCCCCCCCCCCCC3
+[ "$(cut -f1 "$moderation/kicks.tsv" | tr '\n' ' ')" = 'AAAAAAAAAAAAAAA1 * CCCCCCCCCCCCCCC3 ' ] || fail "pruned kicks: $(cut -f1 "$moderation/kicks.tsv" | sort | uniq -c)"
+# Never held up by a long change, and refused through a link.
+if command -v flock >/dev/null 2>&1; then
+  flock "$lock" sleep 20 &
+  holder=$!
+  sleep 1
+  started="$(date +%s)"
+  vr kicked DDDDDDDDDDDDDDD4
+  [ "$(($(date +%s) - started))" -lt 8 ] || fail "a kick waited for a running change"
+  grep -q '^DDDDDDDDDDDDDDD4' "$moderation/kicks.tsv" || fail "a kick during a change was lost"
+  kill "$holder" 2>/dev/null || true
+  wait "$holder" 2>/dev/null || true
+fi
+mv "$moderation/kicks.tsv" "$work/kicks.bak"
+ln -s "$work/elsewhere-kicks" "$moderation/kicks.tsv"
+if vr kicked all >/dev/null 2>&1; then fail "kicked followed a link"; fi
+[ ! -e "$work/elsewhere-kicks" ] || fail "kicked wrote through a link"
+rm "$moderation/kicks.tsv"
+mv "$work/kicks.bak" "$moderation/kicks.tsv"
+
+# dune admin kick: only a published kick ends the voice login, and a voice problem never fails it.
+hook="$work/kick-hook.sh"
+{
+  echo 'set -euo pipefail'
+  sed -n '/^kick_command() {$/,/^}$/p' "$repo_root/runtime/scripts/admin-tools.sh"
+  cat <<'STUBS'
+ADMIN_COMMAND_PATH=test
+resolve_player_id() { printf '%s' "$1"; }
+redact_fls() { printf 'redacted'; }
+player_status_for_fls() { printf 'Online|Survival_1'; }
+build_kick_json() { printf '{"PlayerId":"%s"}' "$1"; }
+audit_admin_action() { :; }
+publish_inner_json() { return "$PUBLISH_RC"; }
+kick_command "$@"
+STUBS
+} >"$hook"
+[ "$(wc -l <"$hook")" -gt 60 ] || fail "could not extract kick_command"
+kick() { (cd "$work" && PUBLISH_RC="$1" bash "$hook" "${@:2}" 2>&1); }
+: >"$moderation/kicks.tsv"
+kick 0 EEEEEEEEEEEEEEE5 --yes --dry-run >/dev/null
+if kick 1 EEEEEEEEEEEEEEE5 --yes >/dev/null; then fail "a failed publish succeeded"; fi
+[ ! -s "$moderation/kicks.tsv" ] || fail "a dry run or failed kick ended a voice login"
+kick 0 EEEEEEEEEEEEEEE5 --yes >/dev/null
+kick 0 --all-online --yes >/dev/null
+[ "$(cut -f1 "$moderation/kicks.tsv" | tr '\n' ' ')" = 'EEEEEEEEEEEEEEE5 * ' ] || fail "kick hook: $(cat "$moderation/kicks.tsv")"
+out="$(kick 0 not-an-fls-id --yes)" || fail "a voice problem failed the kick"
+grep -Fq 'voice login could not be ended' <<<"$out" || fail "no warning: $out"
+
 # Status reports whether the running Director loads the library.
 printf '[GmeSettings]\nGmeAppId=1\n' >"$work/runtime/director/config/director_config.ini"
 : >"$work/director-mounts"
@@ -310,12 +413,13 @@ vr resume >/dev/null
 vr disable >/dev/null
 grep -qx 'enabled=0' "$conf" || fail "disable left the hint on"
 grep -Fq ' down ' "$calls" || fail "disable did not stop the relay"
-grep -Fq 'image rm dune-voice-relay:dev' "$calls" || fail "disable did not remove the image"
+grep -Fq 'image rm dune-voice-relay:dev dune-voice-presence:dev' "$calls" || fail "disable did not remove the image"
 # Off: the Director-start hooks do nothing, and don't even take the lock.
 rm -f "$lock"
 : >"$calls"
 vr guard
 vr prepare
+vr kicked all
 [ ! -e "$lock" ] && [ ! -s "$calls" ] || fail "a Director start touched a relay that is off"
 if ls "$work/runtime/generated/voice-auth/conf" | grep -q 'token.conf\.'; then fail "temporary hints files left behind"; fi
 

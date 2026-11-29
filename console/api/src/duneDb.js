@@ -1985,6 +1985,23 @@ export async function listAllPlayers(db, { status = "all", q = "" } = {}) {
   return { ...first, rows };
 }
 
+// The voice IDs (10000 + player_state_id) the voice relay knows online accounts by, as a Map from
+// FLS ID. null where the schema can't answer.
+export async function onlineVoiceIds(db) {
+  if (!(await tableExists(db, "player_state")) || !(await tableExists(db, "accounts"))) return null;
+  const [stateColumns, accountColumns] = await Promise.all([columnsFor(db, "player_state"), columnsFor(db, "accounts")]);
+  if (!["account_id", "player_state_id", "player_pawn_id", "online_status"].every((name) => stateColumns.has(name)) || !accountColumns.has("user")) return null;
+  const result = await db.query(`
+    select upper(a."user") as fls_id, (10000 + ps.player_state_id)::text as voice_id
+    from dune.player_state ps
+    join dune.accounts a on a.id = ps.account_id
+    where ps.online_status::text = 'Online' and ps.player_state_id > 0
+      and coalesce(ps.player_pawn_id, 0) <> all($1::bigint[])`, [SYSTEM_PERSONA_PAWN_IDS]);
+  const ids = new Map();
+  for (const row of result.rows) ids.set(row.fls_id, [...(ids.get(row.fls_id) || []), row.voice_id]);
+  return ids;
+}
+
 // Battlegroup-wide count of real players currently online. The restart queue
 // uses it to decide immediate-vs-countdown. dune.player_state is
 // battlegroup-wide (one Postgres for every map), so a single aggregate covers

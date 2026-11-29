@@ -31,6 +31,9 @@ const EXPECTED = [
   ["POST", p("/kick"), "players:moderate"],
   ["POST", p("/ban"), "players:moderate"],
   ["DELETE", p("/ban"), "players:moderate"],
+  ["POST", p("/voice-block"), "players:voice-block"],
+  ["DELETE", p("/voice-block"), "players:voice-block"],
+  ["DELETE", "/api/players/voice-blocks/FEDCBA9876543210", "players:voice-block"],
 
   ["POST", p("/teleport"), "players:teleport"],
 
@@ -142,20 +145,30 @@ test("players: server.js has no mutation missing from the table", () => {
   }
 
   const listed = new Set(EXPECTED.map(([method, path]) =>
-    `${method} ${path.replace(ID, "{id}").replace("/inventory/999", "/inventory/{id}")}`));
+    `${method} ${path.replace(ID, "{id}").replace("/inventory/999", "/inventory/{id}").replace("FEDCBA9876543210", "{id}")}`));
 
   // /ban carries no method in its dispatch condition (playerBanRoute switches
   // internally), so it never appears in `found` and is asserted separately.
   listed.delete("POST /api/players/{id}/ban");
   listed.delete("DELETE /api/players/{id}/ban");
+  // The same goes for /voice-block.
+  listed.delete("POST /api/players/{id}/voice-block");
+  listed.delete("DELETE /api/players/{id}/voice-block");
 
   const missing = [...found].filter((route) => !listed.has(route));
   assert.deepEqual(missing, [], `player mutations in server.js with no entry in EXPECTED: ${missing.join(", ")}`);
   // Without this the assertion above passes vacuously if the extraction stops
   // matching -- a damaged escape in the split pattern makes it find zero routes
-  // and cover nothing. 39, not 41: /ban carries no method in its dispatch and
-  // is asserted separately.
-  assert.equal(found.size, 39, "route extraction found an unexpected number of player mutations");
+  // and cover nothing. /ban and /voice-block carry no method in their dispatch
+  // and are asserted separately.
+  assert.equal(found.size, 40, "route extraction found an unexpected number of player mutations");
+});
+
+test("players: the voice-block route multiplexes three methods, all of them its own action", () => {
+  assert.match(serverSrc, /if \(path\.match\(\/\^\\\/api\\\/players\\\/\[\^\/\]\+\\\/voice-block\$\/\)\) return playerVoiceBlockRoute/);
+  // Its GET shows a moderation reason, so it isn't covered by players:read.
+  assert.equal(actionForRoute(p("/voice-block"), "GET"), "players:voice-block");
+  assert.equal(actionForRoute("/api/players/voice-blocks", "GET"), "players:voice-block");
 });
 
 test("players: the ban route still multiplexes three methods on one path", () => {

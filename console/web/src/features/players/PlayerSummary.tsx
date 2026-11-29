@@ -6,6 +6,7 @@ import type { LucideIcon } from "lucide-react";
 import { PlayerStatusCell } from "../../components/common/DisplayPrimitives";
 import { firstDefined } from "../../lib/display";
 import { playersApi } from "../../api/players";
+import { voiceBlockUntil } from "../../api/voiceRelay";
 import type { DungeonRun } from "../../api/players";
 import { DataTable, useSortableRows } from "../../components/common/DataTable";
 import { dungeonDisplayName, formatDungeonDuration } from "./dungeonNames";
@@ -54,6 +55,7 @@ export function PlayerSummary({
 }) {
   const player = ((detail?.player as Record<string, unknown> | undefined) || fallback) as Record<string, unknown>;
   const status = firstDefined(player.online_status, fallback.online_status);
+  const voiceBlock = player.voice_block && typeof player.voice_block === "object" ? player.voice_block as { until?: string } : null;
   const [currencyRows, setCurrencyRows] = useState<CurrencyRow[]>([]);
   const [factionRows, setFactionRows] = useState<FactionRow[] | null>(null);
   const [progression, setProgression] = useState<Progression | null>(null);
@@ -255,6 +257,7 @@ export function PlayerSummary({
         <div className="summary-hero-main">
           <span className="summary-hero-name">{characterName}</span>
           <PlayerStatusCell value={status} />
+          {voiceBlock && <span className="summary-voice-block" title={voiceBlockUntil(voiceBlock)}>Voice Blocked</span>}
         </div>
         <div className="summary-hero-sub">
           <span className="summary-hero-meta summary-hero-map"><MapPin size={14} className="summary-hero-icon" aria-label="Map" /><span>{map}</span></span>

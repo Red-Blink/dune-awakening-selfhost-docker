@@ -16,6 +16,14 @@ IDENTITY_FILE="runtime/secrets/voice-relay-identity.txt"
 CONTAINER="dune-voice-relay"
 PROJECT="dune-voice-relay"
 IMAGE="dune-voice-relay:dev"
+# The presence feed (runtime/voice-relay/feed.go): tells the relay who is online, kicked, banned or
+# voice blocked. Voice works without it, so its failures only warn.
+FEED="dune-voice-presence"
+FEED_IMAGE="dune-voice-presence:dev"
+PRESENCE_DIR="runtime/generated/voice-presence"
+MODERATION_DIR="runtime/generated/voice-moderation"
+KICKS_FILE="$MODERATION_DIR/kicks.tsv"
+KICK_KEEP=604800 # the longest a voice token can last
 DEFAULT_PORT=19790
 DEFAULT_APPID=1000000001
 DEFAULT_RANGE=10000
@@ -52,6 +60,7 @@ Usage:
   voice-relay.sh guard              stop it if BattlEye is on (run at every Director start)
   voice-relay.sh prepare            after an update, rebuild the token library and a running relay
                                     (run at every Director start)
+  voice-relay.sh kicked FLS-ID|all  end a kicked player's voice now (run by "dune admin kick")
   voice-relay.sh battleye           print "on" or "off": the server's BattlEye setting
   voice-relay.sh status             state, health and the relay's identity fingerprint
   voice-relay.sh token-conf         rewrite the token hints file (run at every Director start)
@@ -337,9 +346,27 @@ room_prefix() {
   return 0
 }
 
+# The feed reads the game database as the game's own role; its connections are read-only. In
+# subshells: .env must not change this script's settings.
+feed_db_port() (
+  set +eu
+  # shellcheck disable=SC1091
+  [ -f .env ] && . ./.env >/dev/null 2>&1
+  # shellcheck disable=SC1091
+  source runtime/scripts/runtime-env.sh
+  resolve_postgres_port 2>/dev/null || echo 15432
+)
+feed_db_password() (
+  set +eu
+  # shellcheck disable=SC1091
+  [ -f .env ] && . ./.env >/dev/null 2>&1
+  printf '%s' "${DUNE_DB_PASSWORD:-dune}"
+)
+
 compose() {
   host_ids
   load_env
+  VOICE_PRESENCE_DB_PORT="$(feed_db_port)" VOICE_PRESENCE_DB_PASSWORD="$(feed_db_password)" \
   DUNE_HOST_REPO_ROOT="${DUNE_HOST_REPO_ROOT:-$(pwd -P)}" \
   COMPOSE_PROJECT_NAME="$PROJECT" DUNE_HOST_UID="$DUNE_HOST_UID" DUNE_HOST_GID="$DUNE_HOST_GID" \
     VOICE_RELAY_PORT="$VOICE_RELAY_PORT" VOICE_RELAY_APPID="$VOICE_RELAY_APPID" \
@@ -352,11 +379,32 @@ source_digest() {
     sha256sum | cut -d' ' -f1
 }
 
+# Created here, as the installation owner: Docker would make a missing bind mount as root.
+ensure_presence_dirs() {
+  local dir
+  for dir in "$PRESENCE_DIR" "$MODERATION_DIR"; do
+    refuse_symlink "$dir"
+    mkdir -p "$dir"
+    chmod 700 "$dir"
+    preserve_host_owner "$dir"
+  done
+}
+
+start_feed() {
+  ensure_presence_dirs
+  compose up -d "$@" "$FEED" ||
+    echo "Warning: the voice presence feed did not start, so kicks and voice blocks aren't enforced. See: docker logs $FEED" >&2
+}
+
 build_relay() {
   local digest tmp
   digest="$(source_digest)"
   compose build dune-voice-relay
   install_authbuffer
+  if ! compose build "$FEED"; then
+    echo "Warning: the voice presence feed could not be built; the next start tries again." >&2
+    return 0
+  fi
   refuse_symlink "$AUTH_SOURCE"
   tmp="$(mktemp "$AUTH_SOURCE.XXXXXX")"
   printf '%s\n' "$digest" >"$tmp"
@@ -368,7 +416,9 @@ start_relay() {
   ensure_appkey
   ensure_identity
   build_relay
-  compose up -d --force-recreate
+  ensure_presence_dirs
+  compose up -d --force-recreate dune-voice-relay
+  start_feed --force-recreate
 }
 
 relay_exists() {
@@ -384,7 +434,7 @@ relay_wanted() {
 }
 
 stop_relay() {
-  if [ -f "$COMPOSE_FILE" ] && relay_exists; then
+  if [ -f "$COMPOSE_FILE" ] && { relay_exists || docker ps -a --format '{{.Names}}' | grep -qx "$FEED"; }; then
     compose down --remove-orphans
   fi
 }
@@ -413,6 +463,39 @@ director_signs_tokens() {
     grep -qx '/Tools/Battlegroups/Director/BattlegroupDirector/libAuthbuffer.so'
 }
 
+# live, stale (how old) or stopped, from the feed's container and its file's header.
+presence_state() {
+  local at="" age
+  if ! docker ps --format '{{.Names}}' | grep -qx "$FEED"; then
+    echo "stopped (kicks and voice blocks made now aren't enforced until it runs)"
+    return
+  fi
+  [ ! -r "$PRESENCE_DIR/state.tsv" ] || at="$(sed -n '1s/^DVP1\t\([0-9]\{1,10\}\)$/\1/p' "$PRESENCE_DIR/state.tsv")"
+  if [ -z "$at" ]; then
+    echo "starting"
+    return
+  fi
+  age=$(($(date +%s) - at))
+  if [ "$age" -le 30 ]; then echo "live"; else echo "stale (last read the database ${age} s ago)"; fi
+}
+
+# Appends one line, so two kicks at once can't lose each other. Old ones are dropped under the lock.
+record_kick() {
+  local id="$1" locked="$2" now tmp
+  ensure_presence_dirs
+  refuse_symlink "$KICKS_FILE"
+  now="$(date +%s)"
+  [ -e "$KICKS_FILE" ] || (umask 077 && : >>"$KICKS_FILE")
+  if [ "$locked" = "1" ] && [ "$(wc -l <"$KICKS_FILE")" -gt 500 ]; then
+    tmp="$(mktemp "$KICKS_FILE.XXXXXX")"
+    awk -F '\t' -v keep="$((now - KICK_KEEP))" 'NF == 2 && $2 >= keep' "$KICKS_FILE" >"$tmp"
+    mv -f "$tmp" "$KICKS_FILE"
+  fi
+  printf '%s\t%s\n' "$id" "$now" >>"$KICKS_FILE"
+  chmod 600 "$KICKS_FILE"
+  preserve_host_owner "$KICKS_FILE"
+}
+
 status_relay() {
   load_env
   echo "Enabled: $DUNE_VOICE_RELAY_ENABLED (UDP $VOICE_RELAY_PORT, range $VOICE_RELAY_MAX_RANGE cm, bitrate $VOICE_RELAY_BITRATE)"
@@ -431,6 +514,7 @@ status_relay() {
   else
     echo "Director: voice tokens off$([ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && echo " (restart it: dune restart director)")"
   fi
+  if [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && relay_exists; then echo "Presence: $(presence_state)"; fi
   if battleye_on; then
     echo "BattlEye: on. $BATTLEYE_MESSAGE"
   fi
@@ -440,14 +524,15 @@ status_relay() {
 }
 
 case "${1:-status}" in
-  guard|prepare)
-    # Run at every Director start: nothing to do, and no lock to wait for, while the relay is off.
+  guard|prepare|kicked)
+    # Run at every Director start, or kick: nothing to do, and no lock to wait for, while the relay is off.
     load_env
     [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] || exit 0 ;;
 esac
 
 case "${1:-status}" in
   # A battlegroup or host shutdown must not wait for an image build.
+  kicked) if take_lock 2; then kick_locked=1; else kick_locked=0; fi ;;
   stop) take_lock 10 || echo "Another voice relay change is still running; stopping anyway." >&2 ;;
   enable|configure|disable|pause|resume|rotate-key|reconcile|guard|prepare|token-conf)
     take_lock 900 || { echo "Another voice relay change is still running." >&2; exit 1; } ;;
@@ -553,7 +638,7 @@ case "${1:-status}" in
     VOICE_RELAY_PAUSED=false
     write_env false
     stop_relay
-    docker image rm "$IMAGE" >/dev/null 2>&1 || true
+    docker image rm "$IMAGE" "$FEED_IMAGE" >/dev/null 2>&1 || true
     echo "State: disabled"
     if director_has_gme; then
       echo "Restart the Director to stop issuing voice tokens (dune restart director)."
@@ -603,7 +688,22 @@ case "${1:-status}" in
     ensure_identity
     build_relay
     # A running relay moves to the new build with the library; a stopped one is started later.
-    if relay_exists; then compose up -d; fi
+    if relay_exists; then
+      ensure_presence_dirs
+      compose up -d dune-voice-relay
+      start_feed
+    fi
+    ;;
+  kicked)
+    case "${2:-}" in
+      all|'*') record_kick '*' "$kick_locked" ;;
+      *)
+        if ! [[ "${2:-}" =~ ^[A-Fa-f0-9]{15,64}$ ]]; then
+          echo "A player's FLS ID, or all." >&2
+          exit 2
+        fi
+        record_kick "$(printf '%s' "$2" | tr 'a-f' 'A-F')" "$kick_locked" ;;
+    esac
     ;;
   battleye)
     if battleye_on; then echo on; else echo off; fi

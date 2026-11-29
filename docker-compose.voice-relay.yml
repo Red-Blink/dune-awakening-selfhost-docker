@@ -9,6 +9,10 @@ name: dune-voice-relay
 # present the voice token the Director issues, checked with the same GME AppKey
 # (runtime/secrets/gme-appkey.txt). The session is encrypted after an X25519 handshake that
 # includes the relay's own key (runtime/secrets/voice-relay-identity.txt), which clients pin.
+#
+# dune-voice-presence tells the relay who is online, kicked, banned or voice blocked: it reads the
+# game database and writes one file the relay mounts read-only. It opens no port and gets neither
+# secret; the relay gets no database access.
 services:
   dune-voice-relay:
     build:
@@ -32,6 +36,10 @@ services:
       # right files too.
       - "${DUNE_HOST_REPO_ROOT:?DUNE_HOST_REPO_ROOT is required}/runtime/secrets/gme-appkey.txt:/run/secrets/gme-appkey:ro"
       - "${DUNE_HOST_REPO_ROOT:?DUNE_HOST_REPO_ROOT is required}/runtime/secrets/voice-relay-identity.txt:/run/secrets/voice-relay-identity:ro"
+      - "${DUNE_HOST_REPO_ROOT:?DUNE_HOST_REPO_ROOT is required}/runtime/generated/voice-presence:/run/voice-presence:ro"
+    # Who is connected, for "dune-voice-relay -sessions": never written to the host.
+    tmpfs:
+      - "/run/voice:size=1m,mode=0700,uid=${DUNE_HOST_UID:-1000},gid=${DUNE_HOST_GID:-1000},noexec,nosuid,nodev"
     read_only: true
     security_opt:
       - no-new-privileges:true
@@ -40,6 +48,38 @@ services:
     cpus: "1.0"
     mem_limit: 128m
     pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "${DUNE_DOCKER_LOG_MAX_SIZE:-10m}"
+        max-file: "${DUNE_DOCKER_LOG_MAX_FILES:-3}"
+
+  dune-voice-presence:
+    build:
+      context: ./runtime/voice-relay
+      target: presence
+    image: dune-voice-presence:dev
+    container_name: dune-voice-presence
+    restart: unless-stopped
+    network_mode: host
+    user: "${DUNE_HOST_UID:-1000}:${DUNE_HOST_GID:-1000}"
+    environment:
+      PGHOST: 127.0.0.1
+      PGPORT: "${VOICE_PRESENCE_DB_PORT:-15432}"
+      PGUSER: dune
+      PGDATABASE: dune
+      PGPASSWORD: "${VOICE_PRESENCE_DB_PASSWORD:-dune}"
+    volumes:
+      - "${DUNE_HOST_REPO_ROOT:?DUNE_HOST_REPO_ROOT is required}/runtime/generated/voice-presence:/run/voice-presence"
+      - "${DUNE_HOST_REPO_ROOT:?DUNE_HOST_REPO_ROOT is required}/runtime/generated/voice-moderation:/run/voice-moderation:ro"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cpus: "0.5"
+    mem_limit: 128m
+    pids_limit: 32
     logging:
       driver: json-file
       options:
