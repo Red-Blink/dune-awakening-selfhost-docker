@@ -28,6 +28,9 @@ export type AddonProvenance = {
 };
 
 export type CommunityAddonsIndex = {
+  checkedAt?: string;
+  stale?: boolean;
+  retryAt?: string;
   schemaVersion: number;
   sourceUrl: string;
   updatedAt: string;
@@ -66,7 +69,7 @@ export type LeadershipPlayer = {
 };
 
 export const addonsApi = {
-  community: () => api<CommunityAddonsIndex>("/api/addons/community"),
+  community: (refresh = false) => api<CommunityAddonsIndex>(refresh ? "/api/addons/community?refresh=1" : "/api/addons/community", { cache: "no-store" }),
   installed: () => api<{ addons: InstalledAddon[] }>("/api/addons/installed"),
   installCommunity: (id: string, approvedPermissions: string[]) => post<{ ok: boolean; addon: InstalledAddon; sha256: string }>("/api/addons/community/install", { id, approvedPermissions }),
   updateCommunity: (id: string, approvedPermissions: string[]) => post<{ ok: boolean; addon: InstalledAddon; sha256: string; previousVersion: string; preservedConfiguration: boolean }>("/api/addons/community/update", { id, approvedPermissions }),
