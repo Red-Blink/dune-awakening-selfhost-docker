@@ -27,7 +27,9 @@ it issue signed voice tokens (see [Voice tokens](#voice-tokens)); until then the
 every client. `--app-id N` changes the GME AppID the Director writes into its tokens and the relay
 expects (default 1000000001).
 
-Other `enable` options, saved for later runs:
+Other `enable` options, saved for later runs (`dune voice-relay configure` takes the same options
+and changes them while the relay is on, without resuming a paused relay or starting one that is
+stopped with the battlegroup):
 - `--token-ttl H`: hours a voice token stays valid (1-168, default 24). Needs a Director restart.
 - `--bitrate BPS`: the Opus bitrate clients send at (12000-64000, default 24000).
 - `--public-host HOST|auto`: a relay address for clients using `relay=auto`, when the relay isn't
@@ -38,7 +40,9 @@ Other `enable` options, saved for later runs:
 The bitrate, public host, minimum version, port and range reach players in their next token,
 without a Director restart.
 
-After updating Dune Docker, restart the Director once so it loads the current token library.
+After updating Dune Docker, restart the Director once. Each Director start checks whether the
+relay's source changed; if it did, it first rebuilds the token library and the running relay, so
+one restart moves both to the new version. If that build fails, it warns and keeps the old library.
 
 Forward the UDP port on your router to this host, the same way as the game ports. Players on
 your own network don't need the forward if they connect to the server's LAN address.
@@ -48,16 +52,17 @@ your own network don't need the forward if they connect to the server's LAN addr
 - `dune voice-relay pause` / `resume`: turns voice off or back on without a Director restart.
   Pause stops the relay, and new tokens tell clients that voice is off, so they stop trying.
   Players get voice back with their next token (a map change or relog) after `resume`. These two
-  are command-line only; the Console shows Paused but has no button for them yet.
-- While it is enabled, `dune status` and the Console's Readiness & Health checklist list the
+  are command-line only; the Console shows Paused but has no button for them yet. Saving settings
+  or rotating the key doesn't resume it.
+- While it is enabled and not paused, `dune status` and the Console's Readiness & Health checklist list the
   `dune-voice-relay` container and its UDP listener next to the other services.
 - It runs with the battlegroup: `dune stop` (and Stop in the Console) stops the relay too, and
   `dune start` or a battlegroup restart starts it again. It stays enabled, and the key and
   identity don't change.
 - `dune voice-relay disable`: stops and removes the container and image. Restart the Director
   to stop issuing tokens.
-- `dune voice-relay rotate-key`: replaces the GME AppKey and restarts the relay. Every token
-  issued so far stops working; restart the Director so players get new ones. Use it if a token
+- `dune voice-relay rotate-key`: replaces the GME AppKey and restarts the relay if it is running (or
+  should be: not while paused or the battlegroup is stopped). Every token issued so far stops working; restart the Director so players get new ones. Use it if a token
   or the key may have leaked.
 - A reinstall (`install.sh`) rebuilds and restarts the relay when it was enabled, and warns if
   it doesn't come up.
@@ -142,7 +147,7 @@ instead:
   across disable/enable), the expiry, and that the voice ID and room match what the client claims
   and the room belongs to this battlegroup. Any edit to a token breaks the signature.
 - A token is valid for `--token-ttl` hours (default 24). The Director issues one at login and on
-  each map change. A client whose token runs out mid-session logs
+  each map change. When a connected client's token runs out, the relay ends its session; the client logs
   `voice token expired; change map or relog` and waits for a new one instead of retrying.
 - The hints (relay port, range, bitrate, voice on/off, minimum client version, optional host) come
   from `runtime/generated/voice-auth/conf/token.conf`, which the Director reads for every token. They
@@ -198,6 +203,7 @@ the round trip to the relay. It never logs the token itself.
 | `runtime/secrets/gme-appkey.txt` | The GME AppKey that signs and checks tokens | Secret, 0600; **back it up** when moving the server |
 | `runtime/secrets/voice-relay-identity.txt` | The relay's long-term identity key | Secret, 0600; **back it up**, or every player's pin breaks |
 | `runtime/generated/voice-auth/libAuthbuffer.so` | The signed-token library the Director mounts | Rebuilt by `enable` / `reconcile` |
+| `runtime/generated/voice-auth/source.sha256` | What that library was built from | Tells a Director start whether to rebuild |
 | `runtime/generated/voice-auth/conf/token.conf` | The hints put in each token | No secret; rewritten at each change and Director start |
 | `runtime/generated/voice-relay.director-stamp` | When a Director-loaded setting last changed | Compared with the Director's start time |
 | `runtime/generated/voice-relay.lock` | Serialises changes from the CLI, Console and Director start | |
@@ -233,8 +239,7 @@ pin. To remove everything, disable it, restart the Director, then delete
   range a client asks for is capped at `--max-range` (default 10000 cm, 100 m, the game's own).
 - The container runs as the host user with a read-only filesystem, no capabilities, and CPU,
   memory and process limits (`docker-compose.voice-relay.yml`). The image defaults to UID 1000;
-  run `dune voice-relay` as the install's user (as `install.sh` sets up) rather than with plain
-  `sudo`, or the relay runs as root (still without capabilities).
+  run with `sudo`, `dune voice-relay` uses the installation's owner.
 - Pending handshakes are limited per address, per IPv6 /48, and in total, and the per-address
   rate-limit tables have a fixed size, so forged source addresses can't exhaust memory or every
   pending slot.
@@ -244,7 +249,8 @@ pin. To remove everything, disable it, restart the Director, then delete
 - **Positions come from the client.** The relay has no live view of where characters are, so a
   modified client can claim to stand anywhere in its room and hear the players near that spot.
 - **A leaked token works until it expires** (up to `--token-ttl` hours), though only from the
-  owner's IP while the owner is connected. `rotate-key` plus a Director restart ends every token
+  owner's IP while the owner is connected. A player who logged out, was kicked, or changed map also
+  keeps a working token for that map until it expires. `rotate-key` plus a Director restart ends every token
   at once.
 - **Players behind one address share its limits.** Five failed logins block new handshakes from
   that IPv4 address or IPv6 /64 for a minute, so one misbehaving client behind a shared address

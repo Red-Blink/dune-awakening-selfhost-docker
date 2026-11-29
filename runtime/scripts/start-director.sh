@@ -325,6 +325,9 @@ EOF
 # stopped here (with a warning), where the BattlEye setting takes effect.
 if [ -x runtime/scripts/voice-relay.sh ]; then
   runtime/scripts/voice-relay.sh guard || echo "Warning: the voice relay BattlEye check failed." >&2
+  # After an update: the token library must be rebuilt before the Director loads it below.
+  runtime/scripts/voice-relay.sh prepare >/dev/null 2>&1 ||
+    echo "Warning: the voice relay could not be rebuilt; the Director keeps the existing voice token library. Check: dune voice-relay reconcile" >&2
 fi
 # Read as data, not sourced: just the two keys this needs, validated.
 voice_relay_enabled=false

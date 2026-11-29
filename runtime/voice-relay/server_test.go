@@ -595,6 +595,86 @@ func TestPeersCappedNearestFirst(t *testing.T) {
 	}
 }
 
+// A session ends when the token it logged in with runs out, even if the client keeps sending;
+// logging in again with a newer token extends it.
+func TestSessionEndsWhenTokenExpires(t *testing.T) {
+	s, fc, clk := newTestServer(t)
+	const room = "bg_0_Survival_1"
+	start := clk.t
+	var lines []string
+	s.logf = func(format string, args ...any) { lines = append(lines, fmt.Sprintf(format, args...)) }
+	a := join(t, s, fc, "10005", room, 0, 0)
+	b := join(t, s, fc, "13628", room, 100, 0)
+	clk.t = start.Add(12 * time.Hour)
+	fresh, err := mintToken([]byte(testAppKey), 1000000001, "13628", room, clk.t, 24*time.Hour, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.sendInner(authMsg("13628", room, hex.EncodeToString(fresh)))
+	b.sendInner(stateMsg(100, 0, 0, 10000))
+	b.inbox()
+
+	clk.t = start.Add(24*time.Hour - time.Second)
+	a.sendInner(stateMsg(0, 0, 0, 10000))
+	b.sendInner(stateMsg(100, 0, 0, 10000))
+	s.tick()
+	if s.byVoice["10005"] == nil {
+		t.Fatal("dropped before its token ran out")
+	}
+	a.inbox()
+
+	clk.t = start.Add(24 * time.Hour)
+	a.sendInner(stateMsg(0, 0, 0, 10000))
+	b.sendInner(stateMsg(100, 0, 0, 10000))
+	s.tick()
+	m := a.inbox()
+	if len(m) != 1 || m[0][0] != mReject || m[0][1] != rejectExpired {
+		t.Fatalf("expected REJECT expired, got %v", m)
+	}
+	if s.byVoice["10005"] != nil || s.sessions[a.session] != nil {
+		t.Fatal("session outlived its token")
+	}
+	if s.byVoice["13628"] == nil {
+		t.Fatal("a newer token didn't extend the session")
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), `left voiceId="10005" room="bg_0_Survival_1": token expired`) {
+		t.Fatalf("no leave line: %v", lines)
+	}
+	b.inbox()
+	a.sendInner(audioMsg(1, "x"))
+	if got := audioIn(b.inbox()); len(got) != 0 {
+		t.Fatalf("still heard: %v", got)
+	}
+}
+
+// After a map change the old map's position isn't used in the new one.
+func TestRoomChangeForgetsPosition(t *testing.T) {
+	s, fc, _ := newTestServer(t)
+	a := join(t, s, fc, "10005", "bg_0_Overmap", 0, 0)
+	b := join(t, s, fc, "13628", "bg_0_Survival_1", 100, 0)
+	a.sendInner(authMsg("10005", "bg_0_Survival_1", token(t, "10005", "bg_0_Survival_1")))
+	a.sendInner(audioMsg(1, "x"))
+	b.sendInner(audioMsg(1, "y"))
+	s.tick()
+	if got := audioIn(b.inbox()); len(got) != 0 {
+		t.Fatalf("heard at the old map's position: %v", got)
+	}
+	if got := audioIn(a.inbox()); len(got) != 0 {
+		t.Fatalf("hears at the old map's position: %v", got)
+	}
+	a.sendInner(stateMsg(0, 0, 0, 10000))
+	a.sendInner(audioMsg(2, "z"))
+	if got := audioIn(b.inbox()); fmt.Sprint(got) != "[10005#2:z]" {
+		t.Fatalf("b audio = %v", got)
+	}
+	// Logging in again to the same room keeps the position.
+	a.sendInner(authMsg("10005", "bg_0_Survival_1", token(t, "10005", "bg_0_Survival_1")))
+	a.sendInner(audioMsg(3, "w"))
+	if got := audioIn(b.inbox()); fmt.Sprint(got) != "[10005#3:w]" {
+		t.Fatalf("b audio after a same-room login = %v", got)
+	}
+}
+
 // Packets for a session are only accepted from the address that completed the handshake, so a
 // session holder can't redirect the relay's traffic to someone else.
 func TestNoRoaming(t *testing.T) {

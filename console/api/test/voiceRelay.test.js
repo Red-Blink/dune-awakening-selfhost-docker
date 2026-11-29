@@ -51,7 +51,7 @@ function fakeRun({ relay = "running", health = "healthy", started = "2026-11-28T
     if (file === "docker" && args[0] === "exec") return `${fingerprint}\n`;
     if (file.endsWith("voice-relay.sh")) {
       if (args[0] === "battleye") return `${battleye}\n`;
-      if (args[0] === "enable" && enableExit) throw Object.assign(new Error("refused"), { code: enableExit, stderr: "BattlEye is on" });
+      if (["enable", "configure"].includes(args[0]) && enableExit) throw Object.assign(new Error("refused"), { code: enableExit, stderr: "BattlEye is on" });
       if (scriptFails) throw Object.assign(new Error("boom"), { stderr: "GmeAppKey=SECRETAPPKEY1234 build failed" });
       return "";
     }
@@ -182,10 +182,25 @@ test("configure passes only validated integers, as separate arguments", async ()
   await relay.configure({ enabled: false, port: 19795 });
   const scriptCalls = calls.filter((c) => c.file === script && c.args[0] !== "battleye").map((c) => [c.args, c.cwd]);
   assert.deepEqual(scriptCalls, [
-    [["enable", "--port", "19795", "--max-range", "20000"], root],
-    [["enable"], root],
+    [["configure", "--port", "19795", "--max-range", "20000"], root],
+    [["configure"], root],
     [["disable"], root]
   ]);
+});
+
+test("turning it on runs enable; saving while it is on (or paused) runs configure, which never resumes it", async () => {
+  const script = (calls) => calls.filter((c) => c.file.endsWith("voice-relay.sh") && c.args[0] !== "battleye").map((c) => c.args);
+  const off = fakeRun();
+  await createVoiceRelay({ repoRoot: installation({ env: "DUNE_VOICE_RELAY_ENABLED=false\n" }), run: off.run }).configure({ enabled: true, port: 19795 });
+  const fresh = fakeRun();
+  await createVoiceRelay({ repoRoot: installation(), run: fresh.run }).configure({ enabled: true, port: 19795 });
+  for (const calls of [off.calls, fresh.calls]) assert.deepEqual(script(calls), [["enable", "--port", "19795"]]);
+  const paused = fakeRun();
+  await createVoiceRelay({ repoRoot: installation({ env: ENV_ON + "VOICE_RELAY_PAUSED=true\n" }), run: paused.run }).configure({ enabled: true, maxRange: 20000 });
+  assert.deepEqual(script(paused.calls), [["configure", "--max-range", "20000"]]);
+  // BattlEye refuses either way with the same message.
+  const refused = createVoiceRelay({ repoRoot: installation({ env: ENV_ON }), run: fakeRun({ enableExit: 3 }).run });
+  await assert.rejects(refused.configure({ enabled: true }), (e) => e.status === 409 && e.message === BATTLEYE_MESSAGE);
 });
 
 test("bad input never reaches the script", async () => {
@@ -236,7 +251,7 @@ test("a second change while the first runs is refused, and a failure frees the l
   };
   const relay = createVoiceRelay({ repoRoot: root, run });
   const first = relay.configure({ enabled: true });
-  assert.equal((await relay.status()).busy, "enable");
+  assert.equal((await relay.status()).busy, "configure");
   await assert.rejects(relay.rotateKey({ confirmed: true }), { status: 409 });
   fail = true;
   release();

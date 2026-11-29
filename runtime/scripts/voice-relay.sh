@@ -3,6 +3,9 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# shellcheck disable=SC1091
+source runtime/scripts/host-file-ownership.sh
+
 COMPOSE_FILE="docker-compose.voice-relay.yml"
 ENV_FILE="runtime/generated/voice-relay.env"
 # Touched whenever something the Director writes into [GmeSettings] changes (on/off, AppID,
@@ -24,6 +27,9 @@ DEFAULT_TTL=24
 AUTH_DIR="runtime/generated/voice-auth"
 AUTH_LIB="$AUTH_DIR/libAuthbuffer.so"
 AUTH_CONF_DIR="$AUTH_DIR/conf"
+# What the installed library was built from, so a Director start only rebuilds after an update.
+AUTH_SOURCE="$AUTH_DIR/source.sha256"
+LOCK_FILE="runtime/generated/voice-relay.lock"
 PROFILE_FILE="${DUNE_GAMEPLAY_PROFILE:-runtime/generated/gameplay-profile.ini}"
 BATTLEYE_MESSAGE="BattlEye is not compatible with the Voice Relay: the voice client file can't load while BattlEye is on. Disable BattlEye (User Settings > Server Security, then restart the battlegroup) to use the Voice Relay."
 EXIT_BATTLEYE=3
@@ -34,6 +40,8 @@ Usage:
   voice-relay.sh enable [--port N] [--app-id N] [--max-range CM] [--bitrate BPS]
                         [--public-host HOST|auto] [--min-shim N|none] [--token-ttl HOURS]
                                     build the voice relay and start it (UDP, default 19790)
+  voice-relay.sh configure [...]    change the same settings while it is on (a paused or stopped
+                                    relay stays that way)
   voice-relay.sh disable            stop it and remove the container and image
   voice-relay.sh pause              turn voice off for players without a Director restart
   voice-relay.sh resume             turn it back on
@@ -42,6 +50,8 @@ Usage:
                                     (run by start-all.sh: it starts with the battlegroup)
   voice-relay.sh stop               stop the container but keep it enabled (run by stop-all.sh)
   voice-relay.sh guard              stop it if BattlEye is on (run at every Director start)
+  voice-relay.sh prepare            after an update, rebuild the token library and a running relay
+                                    (run at every Director start)
   voice-relay.sh battleye           print "on" or "off": the server's BattlEye setting
   voice-relay.sh status             state, health and the relay's identity fingerprint
   voice-relay.sh token-conf         rewrite the token hints file (run at every Director start)
@@ -95,33 +105,43 @@ valid_host() {
 
 # Serialises changes between the CLI, the Console, install.sh and the Director start, so two of
 # them never rewrite the env file or run compose at the same time. Skipped where flock is absent.
+# Opened read-only, and owned by the installation owner even when root creates it, so a run as
+# root never locks the owner out. Polled: busybox's flock has no timeout.
 take_lock() {
+  local limit="$1" waited=0
   command -v flock >/dev/null 2>&1 || return 0
   mkdir -p runtime/generated
-  exec 9>>runtime/generated/voice-relay.lock
-  # util-linux flock has a timeout; busybox's has no -w, so it waits without one.
-  if flock --help 2>&1 | grep -q -- '-w'; then
-    if ! flock -w 900 9; then
-      echo "Another voice relay change is still running." >&2
-      exit 1
-    fi
-  else
-    flock 9
+  if [ -L "$LOCK_FILE" ]; then
+    echo "$LOCK_FILE is a symbolic link; refusing to use it." >&2
+    exit 1
   fi
+  [ -e "$LOCK_FILE" ] || (umask 022 && : >>"$LOCK_FILE")
+  preserve_host_owner "$LOCK_FILE"
+  exec 9<"$LOCK_FILE"
+  while ! flock -n 9; do
+    [ "$waited" -lt "$limit" ] || return 1
+    sleep 1
+    waited=$((waited + 1))
+  done
 }
 
+# The installation owner when run as root (the relay and its secret files use it), else the caller.
 host_ids() {
-  if [ "$(id -u)" = "0" ] && [[ "${DUNE_HOST_UID:-}" =~ ^[0-9]+$ ]] && [[ "${DUNE_HOST_GID:-}" =~ ^[0-9]+$ ]]; then
-    return
+  local owner
+  if [ "$(id -u)" != "0" ]; then
+    DUNE_HOST_UID="$(id -u)"
+    DUNE_HOST_GID="$(id -g)"
+  elif ! [[ "${DUNE_HOST_UID:-}" =~ ^[0-9]+$ && "${DUNE_HOST_GID:-}" =~ ^[0-9]+$ ]]; then
+    owner="$(dune_resolve_host_owner)"
+    DUNE_HOST_UID="${owner%%:*}"
+    DUNE_HOST_GID="${owner#*:}"
   fi
-  DUNE_HOST_UID="$(id -u)"
-  DUNE_HOST_GID="$(id -g)"
 }
 
 preserve_host_owner() {
-  if [ "$(id -u)" = "0" ] && [[ "${DUNE_HOST_UID:-}" =~ ^[0-9]+$ ]] && [[ "${DUNE_HOST_GID:-}" =~ ^[0-9]+$ ]]; then
-    chown -h "$DUNE_HOST_UID:$DUNE_HOST_GID" "$1"
-  fi
+  [ "$(id -u)" = "0" ] || return 0
+  host_ids
+  chown -h "$DUNE_HOST_UID:$DUNE_HOST_GID" "$1"
 }
 
 touch_director_stamp() {
@@ -284,7 +304,7 @@ check_number() {
 # Refuse a port the game servers use (client and server-to-server ranges: base..base+33)
 # or that something else already listens on.
 check_port() {
-  local port="$1" client igw
+  local port="$1" current="$VOICE_RELAY_PORT" client igw
   check_number "Port" "$port" 1024 65535
   # shellcheck disable=SC1091
   [ -f .env ] && . ./.env
@@ -299,7 +319,8 @@ check_port() {
     echo "UDP $port is inside the game server port ranges ($client-$((client + 33)), $igw-$((igw + 33)))." >&2
     exit 2
   fi
-  if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER" &&
+  # Its own port is in use while it runs; any other port must be free.
+  if { [ "$port" != "$current" ] || ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; } &&
      command -v ss >/dev/null 2>&1 && ss -Huln | awk '{print $4}' | grep -q ":${port}\$"; then
     echo "UDP $port is already in use on this host." >&2
     exit 2
@@ -326,16 +347,44 @@ compose() {
     VOICE_RELAY_ROOM_PREFIX="$(room_prefix)" docker compose -f "$COMPOSE_FILE" "$@"
 }
 
+source_digest() {
+  find runtime/voice-relay -type f -print | LC_ALL=C sort | while IFS= read -r file; do sha256sum "$file"; done |
+    sha256sum | cut -d' ' -f1
+}
+
+build_relay() {
+  local digest tmp
+  digest="$(source_digest)"
+  compose build dune-voice-relay
+  install_authbuffer
+  refuse_symlink "$AUTH_SOURCE"
+  tmp="$(mktemp "$AUTH_SOURCE.XXXXXX")"
+  printf '%s\n' "$digest" >"$tmp"
+  mv -f "$tmp" "$AUTH_SOURCE"
+  preserve_host_owner "$AUTH_SOURCE"
+}
+
 start_relay() {
   ensure_appkey
   ensure_identity
-  compose build dune-voice-relay
-  install_authbuffer
+  build_relay
   compose up -d --force-recreate
 }
 
+relay_exists() {
+  docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER"
+}
+
+# A settings change or a new key (re)starts the relay only where it is meant to run: it is already
+# up, or the battlegroup is (the Director runs) and nothing forbids it.
+relay_wanted() {
+  [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] && [ "$VOICE_RELAY_PAUSED" != "true" ] || return 1
+  relay_exists && return 0
+  ! battleye_on && docker ps --format '{{.Names}}' | grep -qx dune-director
+}
+
 stop_relay() {
-  if [ -f "$COMPOSE_FILE" ] && docker ps -a --format '{{.Names}}' | grep -qx "$CONTAINER"; then
+  if [ -f "$COMPOSE_FILE" ] && relay_exists; then
     compose down --remove-orphans
   fi
 }
@@ -391,13 +440,28 @@ status_relay() {
 }
 
 case "${1:-status}" in
-  enable|disable|pause|resume|rotate-key|reconcile|stop|guard|token-conf) take_lock ;;
+  guard|prepare)
+    # Run at every Director start: nothing to do, and no lock to wait for, while the relay is off.
+    load_env
+    [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ] || exit 0 ;;
 esac
 
 case "${1:-status}" in
-  enable)
+  # A battlegroup or host shutdown must not wait for an image build.
+  stop) take_lock 10 || echo "Another voice relay change is still running; stopping anyway." >&2 ;;
+  enable|configure|disable|pause|resume|rotate-key|reconcile|guard|prepare|token-conf)
+    take_lock 900 || { echo "Another voice relay change is still running." >&2; exit 1; } ;;
+esac
+
+case "${1:-status}" in
+  enable|configure)
+    action="$1"
     shift
     load_env
+    if [ "$action" = "configure" ] && [ "$DUNE_VOICE_RELAY_ENABLED" != "true" ]; then
+      echo "The voice relay is not enabled." >&2
+      exit 1
+    fi
     port="$VOICE_RELAY_PORT"
     while [ $# -gt 0 ]; do
       case "$1" in
@@ -440,8 +504,12 @@ case "${1:-status}" in
     esac
     VOICE_RELAY_PORT="$port"
     VOICE_RELAY_STOPPED_REASON=""
-    VOICE_RELAY_PAUSED=false
+    [ "$action" = "configure" ] || VOICE_RELAY_PAUSED=false
     write_env true
+    if [ "$action" = "configure" ] && ! relay_wanted; then
+      echo "Saved. The voice relay is not running; it uses the new settings when it starts."
+      exit 0
+    fi
     start_relay
     if ! wait_for_relay; then
       echo "The voice relay did not answer on UDP $port in time. $(status_relay)" >&2
@@ -502,7 +570,7 @@ case "${1:-status}" in
     mkdir -p runtime/generated
     touch_director_stamp
     echo "New GME AppKey written. Every voice token issued so far stops working."
-    if [ "$DUNE_VOICE_RELAY_ENABLED" = "true" ]; then
+    if relay_wanted; then
       start_relay >/dev/null
       wait_for_relay || { echo "The voice relay did not come back; see docker logs $CONTAINER" >&2; exit 1; }
     fi
@@ -527,6 +595,15 @@ case "${1:-status}" in
     ;;
   guard)
     if battleye_on; then stop_for_battleye; fi
+    ;;
+  prepare)
+    digest="$(source_digest)"
+    if [ -s "$AUTH_LIB" ] && [ "$(cat "$AUTH_SOURCE" 2>/dev/null || true)" = "$digest" ]; then exit 0; fi
+    ensure_appkey
+    ensure_identity
+    build_relay
+    # A running relay moves to the new build with the library; a stopped one is started later.
+    if relay_exists; then compose up -d; fi
     ;;
   battleye)
     if battleye_on; then echo on; else echo off; fi

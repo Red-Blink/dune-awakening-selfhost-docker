@@ -3705,6 +3705,7 @@
     "The relay starts and stops with the battlegroup, so it shows Stopped while the battlegroup is stopped.",
     "Relay identity copied",
     "Not saved yet: these values are used when you turn the relay on.",
+    "The Director restart failed. Check it in Server Control, then try again.",
     "Collapse Webhooks",
     "Expand Webhooks",
     "Webhooks",

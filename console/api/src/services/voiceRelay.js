@@ -198,14 +198,15 @@ export function createVoiceRelay({ repoRoot, run = execFileOutput, exists = exis
       };
     },
 
-    // Turns the relay on (builds and starts it, with the given port and range) or off.
+    // Turns the relay on (builds and starts it, with the given port and range) or off. While it is
+    // already on, only changes the settings: a paused or stopped relay stays that way.
     // Serialized: a second call while the first one runs is refused instead of queued.
     async configure(body = {}) {
       const { enabled } = body;
       if (typeof enabled !== "boolean") throw new VoiceRelayError("Send { \"enabled\": true } or { \"enabled\": false }.", 400);
       const port = optionalInt(body.port, VOICE_RELAY_PORT_RANGE, "The UDP port");
       const maxRange = optionalInt(body.maxRange, VOICE_RELAY_RANGE_LIMITS, "The voice range");
-      const args = enabled ? ["enable"] : ["disable"];
+      const args = [!enabled ? "disable" : settings().enabled ? "configure" : "enable"];
       if (enabled && port !== undefined) args.push("--port", String(port));
       if (enabled && maxRange !== undefined) args.push("--max-range", String(maxRange));
       await runScript(args, enabled

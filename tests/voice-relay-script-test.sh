@@ -27,7 +27,8 @@ cat >"$work/bin/docker" <<'MOCK'
 echo "docker $*" >>"$MOCK_CALLS"
 case "$1" in
   ps)
-    if [ -e "$MOCK_DIR/running" ]; then echo dune-voice-relay; fi ;;
+    if [ -e "$MOCK_DIR/running" ]; then echo dune-voice-relay; fi
+    if [ -e "$MOCK_DIR/director-up" ]; then echo dune-director; fi ;;
   inspect)
     case " $* " in
       *" dune-director "*) cat "$MOCK_DIR/director-mounts" 2>/dev/null ;;
@@ -49,6 +50,12 @@ esac
 exit 0
 MOCK
 chmod +x "$work/bin/docker"
+# Reports the ports listed in the mock file as listening.
+cat >"$work/bin/ss" <<'MOCK'
+#!/bin/sh
+cat "$MOCK_DIR/listening" 2>/dev/null || true
+MOCK
+chmod +x "$work/bin/ss"
 echo 1 >"$work/lib-version"
 export MOCK_CALLS="$calls" MOCK_DIR="$work" PATH="$work/bin:$PATH"
 
@@ -125,6 +132,107 @@ grep -qx 'enabled=1' "$conf" || fail "resume did not turn the hint on"
 [ -e "$work/running" ] || fail "resume did not start the relay"
 if stamp_touched; then fail "pause/resume asked for a Director restart"; fi
 
+# configure changes settings without resuming a paused relay; rotate-key doesn't start it either.
+vr pause >/dev/null
+: >"$calls"
+out="$(vr configure --max-range 12000)"
+grep -qx 'VOICE_RELAY_MAX_RANGE=12000' "$env_file" || fail "configure did not save the range"
+grep -qx 'VOICE_RELAY_PAUSED=true' "$env_file" || fail "configure resumed a paused relay"
+grep -qx 'enabled=0' "$conf" && grep -qx 'max_range=12000' "$conf" || fail "configure: wrong hints while paused"
+grep -Fq 'when it starts' <<<"$out" || fail "configure did not say the relay stays stopped"
+: >"$work/director-up"
+vr rotate-key >/dev/null
+[ ! -e "$work/running" ] || fail "rotate-key started a paused relay"
+if grep -Fq ' up -d' "$calls"; then fail "a paused relay was started"; fi
+
+# Not paused: configure and rotate-key follow the battlegroup (the Director), not just "enabled".
+vr resume >/dev/null
+vr stop
+rm "$work/director-up"
+vr configure --max-range 13000 >/dev/null
+vr rotate-key >/dev/null
+[ ! -e "$work/running" ] || fail "a settings change started the relay with the battlegroup stopped"
+: >"$work/director-up"
+vr configure --max-range 10000 >/dev/null
+[ -e "$work/running" ] || fail "configure did not start the relay while the battlegroup runs"
+vr stop
+vr rotate-key >/dev/null
+[ -e "$work/running" ] || fail "rotate-key did not start the relay while the battlegroup runs"
+# BattlEye on: rotate-key doesn't bring a stopped relay back, but a running one gets the new key.
+printf 'BattlEye.Enabled=True\n' >"$work/runtime/generated/gameplay-profile.ini"
+: >"$calls"
+vr rotate-key >/dev/null
+grep -Fq 'up -d --force-recreate' "$calls" || fail "a running relay kept the old key"
+vr stop
+vr rotate-key >/dev/null
+[ ! -e "$work/running" ] || fail "rotate-key started the relay with BattlEye on"
+rm "$work/runtime/generated/gameplay-profile.ini"
+vr enable >/dev/null
+
+# A running relay may keep its own port, but not move to one something else uses.
+printf 'UNCONN 0 0 0.0.0.0:19790 0.0.0.0:*\nUNCONN 0 0 0.0.0.0:19999 0.0.0.0:*\n' >"$work/listening"
+vr configure --port 19790 >/dev/null || fail "configure refused the relay's own port"
+set +e
+vr configure --port 19999 >/dev/null 2>&1
+rc=$?
+set -e
+[ "$rc" = 2 ] || fail "configure to a used port: exit $rc, want 2"
+grep -qx 'VOICE_RELAY_PORT=19790' "$env_file" || fail "a refused port was saved"
+[ -e "$work/running" ] || fail "a refused port stopped the relay"
+rm "$work/listening"
+
+# prepare (every Director start): nothing while the sources match the library, a rebuild and a
+# recreate of a running relay after an update, and never a start.
+: >"$calls"
+vr prepare >/dev/null
+if grep -Fq ' build ' "$calls"; then fail "prepare rebuilt an up-to-date library"; fi
+echo "// update" >>"$work/runtime/voice-relay/version.go"
+echo 3 >"$work/lib-version"
+vr prepare >/dev/null
+[ "$(cat "$lib")" = LIB-3 ] || fail "prepare did not install the updated library"
+grep -Fq ' up -d' "$calls" || fail "prepare left a running relay on the old build"
+vr stop
+echo "// update" >>"$work/runtime/voice-relay/version.go"
+: >"$calls"
+vr prepare >/dev/null
+grep -Fq ' build ' "$calls" || fail "prepare skipped an update while the relay is stopped"
+if grep -Fq ' up -d' "$calls"; then fail "prepare started a stopped relay"; fi
+vr enable >/dev/null
+
+# The lock: readable by others, usable read-only, never waited on for long by stop.
+lock="$work/runtime/generated/voice-relay.lock"
+[ "$(mode "$lock")" = 644 ] || fail "lock file mode: $(mode "$lock")"
+if [ "$(id -u)" = 0 ] && command -v setpriv >/dev/null 2>&1; then
+  # The bug: root creates the lock first, then the owner's own runs fail.
+  owned="$work/owned"
+  mkdir -p "$owned"
+  cp -R "$work/runtime" "$work/docker-compose.voice-relay.yml" "$owned/"
+  rm -f "$owned/runtime/generated/voice-relay.lock"
+  chmod 755 "$work"
+  chown -R 1234:1234 "$owned"
+  (cd "$owned" && bash runtime/scripts/voice-relay.sh reconcile >/dev/null)
+  [ "$(stat -c %u "$owned/runtime/generated/voice-relay.lock")" = 1234 ] || fail "root kept the lock file"
+  chown 0:0 "$owned/runtime/generated/voice-relay.lock"
+  chmod 666 "$calls"
+  (cd "$owned" && MOCK_DIR="$owned" setpriv --reuid 1234 --regid 1234 --clear-groups bash runtime/scripts/voice-relay.sh token-conf >/dev/null) ||
+    fail "a root-owned lock locked the owner out"
+  (cd "$owned" && env -u DUNE_HOST_UID -u DUNE_HOST_GID bash runtime/scripts/voice-relay.sh rotate-key >/dev/null)
+  [ "$(stat -c %u "$owned/runtime/secrets/gme-appkey.txt")" = 1234 ] || fail "root kept the AppKey"
+  [ "$(stat -c %u "$owned/runtime/generated/voice-auth/libAuthbuffer.so")" = 1234 ] || fail "root kept the library"
+fi
+if command -v flock >/dev/null 2>&1; then
+  flock "$lock" sleep 25 &
+  holder=$!
+  sleep 1
+  started="$(date +%s)"
+  vr stop 2>/dev/null
+  [ "$(($(date +%s) - started))" -lt 20 ] || fail "stop waited for a running change"
+  [ ! -e "$work/running" ] || fail "stop left the relay running"
+  kill "$holder" 2>/dev/null || true
+  wait "$holder" 2>/dev/null || true
+  vr enable >/dev/null
+fi
+
 # Status reports whether the running Director loads the library.
 printf '[GmeSettings]\nGmeAppId=1\n' >"$work/runtime/director/config/director_config.ini"
 : >"$work/director-mounts"
@@ -182,12 +290,33 @@ grep -Fq 'voice token library is missing' <<<"$out" || fail "missing library: no
 if grep -Fq '/run/dune-voice' <<<"$out"; then fail "missing library: mounts were still added"; fi
 mv "$work/lib.bak" "$lib"
 
+# status.sh lists the relay while it is on, but not while it is paused.
+listed() {
+  local out
+  out="$(cd "$work" && bash -c '
+    container_rows=""
+    container_status() { echo "missing"; }
+    '"$(sed -n '/^voice_relay_enabled=false$/,/^if \[ "\$voice_relay_enabled" = true \]; then$/p' "$repo_root/runtime/scripts/status.sh" | sed '$d')"'
+    echo "$voice_relay_enabled"')"
+  [ "$out" = true ]
+}
+listed || fail "status.sh doesn't list an enabled relay"
+vr pause >/dev/null
+if listed; then fail "status.sh lists a paused relay as a fault"; fi
+vr resume >/dev/null
+
 # Disable: stops, removes the image, turns the hint off.
 : >"$calls"
 vr disable >/dev/null
 grep -qx 'enabled=0' "$conf" || fail "disable left the hint on"
 grep -Fq ' down ' "$calls" || fail "disable did not stop the relay"
 grep -Fq 'image rm dune-voice-relay:dev' "$calls" || fail "disable did not remove the image"
+# Off: the Director-start hooks do nothing, and don't even take the lock.
+rm -f "$lock"
+: >"$calls"
+vr guard
+vr prepare
+[ ! -e "$lock" ] && [ ! -s "$calls" ] || fail "a Director start touched a relay that is off"
 if ls "$work/runtime/generated/voice-auth/conf" | grep -q 'token.conf\.'; then fail "temporary hints files left behind"; fi
 
 echo "voice-relay.sh tests passed"

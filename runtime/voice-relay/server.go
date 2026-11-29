@@ -96,6 +96,7 @@ type session struct {
 
 	authed          bool
 	voiceID, roomID string
+	expires         time.Time // of the token it last logged in with
 
 	hasState                    bool
 	x, y, z                     int32
@@ -524,12 +525,16 @@ func (s *server) handleAuth(x *session, r *reader) {
 		delete(s.byVoice, x.voiceID)
 	}
 	changed := !x.authed || x.roomID != room
+	if changed {
+		x.hasState = false // the position is in the old map; wait for one in the new map
+	}
 	x.authed, x.voiceID, x.roomID = true, voice, room
+	x.expires = time.Unix(int64(a.ExpiresAt), 0)
 	s.byVoice[voice] = x
 	s.send(x, []byte{mWelcome})
 	if changed {
 		s.logf("joined voiceId=%q room=%q from %s (%d in relay, token valid until %s)", voice, room, x.ip,
-			len(s.byVoice), time.Unix(int64(a.ExpiresAt), 0).UTC().Format("2006-01-02 15:04 UTC"))
+			len(s.byVoice), x.expires.UTC().Format("2006-01-02 15:04 UTC"))
 	}
 }
 
@@ -613,13 +618,17 @@ func (s *server) peersOf(l *session) []string {
 	return ids
 }
 
-// tick drops idle sessions and sends PEERS on change (and every peersEvery).
+// tick drops idle sessions and those whose token ran out, and sends PEERS on change (and every
+// peersEvery).
 func (s *server) tick() {
 	s.logStats(s.now())
 	now := s.now()
 	for _, x := range s.sessions {
 		if (x.authed && now.Sub(x.lastSeen) > s.idleTimeout) || (!x.authed && now.Sub(x.created) > s.pendingTimeout) {
 			s.remove(x, "timed out")
+		} else if x.authed && !now.Before(x.expires) {
+			s.send(x, []byte{mReject, rejectExpired})
+			s.remove(x, errTokenExpired.Error())
 		}
 	}
 	for ip, f := range s.fails {

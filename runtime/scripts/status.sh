@@ -513,11 +513,15 @@ done
 orchestrator_container="$(dune_compose_running_service_container "$DUNE_COMPOSE_PROJECT_NAME" orchestrator 2>/dev/null || true)"
 container_rows="${container_rows}$(printf "%-26s %s" "dune-orchestrator" "$(container_status "${orchestrator_container:-dune-orchestrator}")")"$'\n'
 
-# The optional voice relay (docs/runtime/VOICE-RELAY.md): listed only while it is turned on.
+# The optional voice relay (docs/runtime/VOICE-RELAY.md): listed only while it is turned on and
+# not paused (a paused relay has no container on purpose).
 voice_relay_enabled=false
 voice_relay_port=19790
 if [ -r runtime/generated/voice-relay.env ]; then
-  if grep -qx 'DUNE_VOICE_RELAY_ENABLED=true' runtime/generated/voice-relay.env; then voice_relay_enabled=true; fi
+  if grep -qx 'DUNE_VOICE_RELAY_ENABLED=true' runtime/generated/voice-relay.env &&
+     ! grep -qx 'VOICE_RELAY_PAUSED=true' runtime/generated/voice-relay.env; then
+    voice_relay_enabled=true
+  fi
   voice_relay_env_port="$(sed -n 's/^VOICE_RELAY_PORT=\([0-9]\{1,5\}\)$/\1/p' runtime/generated/voice-relay.env | head -n 1)"
   [ -n "$voice_relay_env_port" ] && voice_relay_port="$voice_relay_env_port"
 fi

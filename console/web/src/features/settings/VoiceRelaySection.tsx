@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Copy, Info } from "lucide-react";
 import { voiceRelayApi, type VoiceRelayStatus } from "../../api/voiceRelay";
 import { serverApi } from "../../api/server";
+import { setupApi, type Task } from "../../api/setup";
 import { StatusPill } from "../../components/common/DisplayPrimitives";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { copyText } from "../../lib/clipboard";
@@ -73,6 +74,7 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
   const busyRef = useRef(false);
   const revision = useRef(0);
   const edited = useRef(false);
+  const queuedEntry = useRef("");
 
   function applyStatus(next: VoiceRelayStatus) {
     setStatus(next);
@@ -80,10 +82,43 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
       setPort(String(next.port));
       setRange(String(next.maxRange));
     }
-    if (!next.restartNeeded) {
-      setRestartSent("");
-      setResult((current) => current?.key === "restart" ? null : current);
+    if (!next.restartNeeded) clearRestart();
+  }
+
+  function clearRestart(failure?: string) {
+    queuedEntry.current = "";
+    setRestartSent("");
+    setResult((current) => failure ? { key: "restart", tone: "danger", text: failure }
+      : current?.key === "restart" ? null : current);
+  }
+
+  // A queued restart that left the queue was run or cancelled: the button comes back, and the
+  // notice goes away on its own if the restart ran.
+  async function checkQueuedRestart() {
+    const id = queuedEntry.current;
+    if (!id) return;
+    const entries = await serverApi.restartQueue().then((queue) => queue.state?.entries, () => undefined);
+    if (mounted.current && queuedEntry.current === id && entries && !entries.some((entry) => entry.id === id)) clearRestart();
+  }
+
+  async function followRestart(task: Task) {
+    let current = task;
+    for (let i = 0; i < 900 && !["succeeded", "failed", "cancelled"].includes(current.status); i += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 1000));
+      if (!mounted.current) return;
+      current = await setupApi.task(current.id).then((response) => response.task, () => current);
     }
+    if (!mounted.current) return;
+    if (current.status !== "succeeded") {
+      clearRestart("The Director restart failed. Check it in Server Control, then try again.");
+      return;
+    }
+    // Read again before offering another restart: the last status may predate this one.
+    const requestedRevision = revision.current;
+    const next = await voiceRelayApi.status().catch(() => null);
+    if (!mounted.current) return;
+    if (next && requestedRevision === revision.current && !busyRef.current) applyStatus(next);
+    clearRestart();
   }
 
   useEffect(() => {
@@ -99,6 +134,7 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
             applyStatus(next);
             setStatusError("");
           }
+          if (active) await checkQueuedRestart();
         }
       } catch (error) {
         if (active && requestedRevision === revision.current && !busyRef.current) {
@@ -202,7 +238,11 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
         label: "Director",
         target: serviceRestartTarget("director"),
         note: "This also restarts Survival_1.",
-        dispatch: (opts) => serverApi.restartService("director", opts)
+        dispatch: async (opts) => {
+          const response = await serverApi.restartService("director", opts);
+          queuedEntry.current = response.queued ? response.entryId ?? "" : "";
+          return response;
+        }
       });
       if (!mounted.current) return;
       if (gated.outcome === "queued") {
@@ -212,6 +252,7 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
       if (gated.outcome === "dispatched") {
         setRestartSent("dispatched");
         setResult({ key: "restart", tone: "success", text: "Restarting the Director. This notice clears once it is back." });
+        if (gated.task) void followRestart(gated.task);
       }
     } catch (error) {
       if (mounted.current) setResult({ key: "restart", tone: "danger", text: error instanceof Error ? error.message : String(error) });
@@ -238,7 +279,7 @@ export function VoiceRelaySection({ confirmAction, restartGate }: VoiceRelaySect
   const toggling = busy === "toggle";
   const enabled = toggling ? changingTo : status.enabled;
   const label = toggling ? changingTo ? "Starting" : "Stopping" : statusLabel(status);
-  const needsAttention = enabled && !busy && (!status.running || status.health === "unhealthy");
+  const needsAttention = enabled && !busy && !status.paused && (!status.running || status.health === "unhealthy");
   const locked = Boolean(busy) || Boolean(status.busy);
   // BattlEye on: turning the relay on is refused (the server says so too); turning it off stays possible.
   const battleyeBlocks = status.battleye && !status.enabled;

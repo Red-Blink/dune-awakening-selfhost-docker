@@ -177,6 +177,75 @@ test("the restart message clears with the notice once the Director is back", asy
   expect(screen.queryByRole("button", { name: /Restart/ })).toBeNull();
 });
 
+// runGatedRestart's real order: ask, then dispatch.
+function gatedRestart(response: Record<string, unknown>) {
+  vi.mocked(runGatedRestart).mockImplementation(async ({ dispatch }) => {
+    const sent = await dispatch({ immediate: false });
+    return sent.queued ? { outcome: "queued", online: 1, state: sent.state } : { outcome: "dispatched", task: sent.task };
+  });
+  mockedPost.mockResolvedValue(response);
+}
+
+const task = (state: string) => ({ id: "t1", status: state, logLines: [] });
+
+test("a failed Director restart says so and can be tried again", async () => {
+  vi.useFakeTimers();
+  gatedRestart({ task: task("running") });
+  mockedApi.mockImplementation(async (path: string) => (path.includes("/tasks/") ? { task: task("failed") } : status({ restartNeeded: true })) as never);
+  render(<VoiceRelaySection confirmAction={confirmYes()} restartGate={vi.fn()} />);
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Restart Director" }));
+  await act(async () => {});
+  expect(screen.getByRole("button", { name: "Restarting..." })).toBeDisabled();
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(screen.getByText(/The Director restart failed/).closest("[role]")).toHaveAttribute("role", "alert");
+  expect(screen.getByRole("button", { name: "Restart Director" })).not.toBeDisabled();
+  // The message stays while the notice does.
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  expect(screen.getByText(/The Director restart failed/)).toBeVisible();
+  // Gone once the Director has been restarted some other way.
+  mockedApi.mockResolvedValue(status());
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  expect(screen.queryByText(/The Director restart failed/)).toBeNull();
+});
+
+test("a change made during the restart needs, and can have, another one", async () => {
+  vi.useFakeTimers();
+  gatedRestart({ task: task("running") });
+  mockedApi.mockImplementation(async (path: string) => (path.includes("/tasks/") ? { task: task("succeeded") } : status({ restartNeeded: true })) as never);
+  render(<VoiceRelaySection confirmAction={confirmYes()} restartGate={vi.fn()} />);
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Restart Director" }));
+  await act(async () => {});
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(screen.queryByText(/Restarting the Director/)).toBeNull();
+  expect(screen.getByRole("button", { name: "Restart Director" })).not.toBeDisabled();
+});
+
+test("a queued restart keeps the button off until it leaves the queue", async () => {
+  vi.useFakeTimers();
+  let entries = [{ id: "q1" }];
+  gatedRestart({ queued: true, entryId: "q1" });
+  mockedApi.mockImplementation(async (path: string) => (path.includes("/restart-queue") ? { state: { entries } } : status({ restartNeeded: true })) as never);
+  render(<VoiceRelaySection confirmAction={confirmYes()} restartGate={vi.fn()} />);
+  await act(async () => {});
+  fireEvent.click(screen.getByRole("button", { name: "Restart Director" }));
+  await act(async () => {});
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  expect(screen.getByRole("button", { name: "Restart Queued" })).toBeDisabled();
+  entries = []; // cancelled in Admin Tools
+  await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+  expect(screen.getByRole("button", { name: "Restart Director" })).not.toBeDisabled();
+  expect(screen.queryByText(/Restart queued/)).toBeNull();
+});
+
+test("a paused relay isn't styled as a fault", async () => {
+  mockedApi.mockResolvedValue(status({ paused: true, running: false, fingerprint: "" }));
+  const { container } = render(<VoiceRelaySection confirmAction={confirmYes()} />);
+  await waitFor(() => expect(switchState()).toHaveTextContent("Paused"));
+  expect(container.querySelector(".needs-attention")).toBeNull();
+});
+
 test("a failed toggle is reported next to the switch as an alert", async () => {
   mockedApi.mockResolvedValue(status({ enabled: false, running: false }));
   mockedPost.mockRejectedValue(new Error("The voice relay could not be started."));
