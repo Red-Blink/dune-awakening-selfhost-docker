@@ -30,12 +30,10 @@ test("Console HTTP saves and restores through the native Director API without re
   director.listen(0, "127.0.0.1");
   await once(director, "listening");
   t.after(() => { director.closeAllConnections(); director.close(); });
-  const port = 40000 + process.pid % 10000;
-  const base = `http://127.0.0.1:${port}`;
   const child = spawn(process.execPath, ["src/server.js"], {
     cwd: resolve(import.meta.dirname, ".."), stdio: ["ignore", "pipe", "pipe"],
     env: { ...process.env, NODE_ENV: "test", DUNE_DOCKER_DIR: repoRoot, ADMIN_MOCK_MODE: "1",
-      ADMIN_AUTH_DISABLED: "1", ADMIN_ALLOWED_IPS: "", ADMIN_BIND_HOST: "127.0.0.1", ADMIN_BIND_PORT: String(port),
+      ADMIN_AUTH_DISABLED: "1", ADMIN_ALLOWED_IPS: "", ADMIN_BIND_HOST: "127.0.0.1", ADMIN_BIND_PORT: "0",
       DIRECTOR_PORT: String(director.address().port) }
   });
   const exited = once(child, "exit");
@@ -43,13 +41,14 @@ test("Console HTTP saves and restores through the native Director API without re
   let output = "";
   child.stdout.on("data", (chunk) => { output += chunk; });
   child.stderr.on("data", (chunk) => { output += chunk; });
-  let ready = false;
+  let base;
   for (let attempt = 0; attempt < 100; attempt++) {
-    try { ready = (await fetch(`${base}/api/health`)).ok; } catch {}
-    if (ready || child.exitCode !== null) break;
+    base = output.match(/API listening on (http:\/\/127\.0\.0\.1:\d+)\s/)?.[1];
+    if (base || child.exitCode !== null) break;
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 100));
   }
-  assert.equal(ready, true, output);
+  assert.ok(base, output);
+  assert.ok((await fetch(`${base}/api/health`)).ok);
   const endpoint = `${base}/api/admin/character-transfer-settings`;
   const post = (body) => fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const settings = { ...characterTransferDefaults, ExportCharacterTimeout: 1800 };
