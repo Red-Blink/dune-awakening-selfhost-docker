@@ -133,6 +133,7 @@
     "Add Package",
     "Add Schedule",
     "Add Verified Peer & Sync",
+    "Add Webhook",
     "Add XP",
     "Add an authenticator code to your Console password.",
     "Add an item to this container",
@@ -159,6 +160,7 @@
     "Addon unavailable.",
     "Addons",
     "Addons Unavailable",
+    "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
     "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
     "Admin",
     "Admin Grant Items",
@@ -274,6 +276,7 @@
     "Associate",
     "At Least 13 Characters",
     "At least 12 characters and 5 different characters.",
+    "At least 16 characters",
     "Attention Needed",
     "Attention Required",
     "Audit Log",
@@ -469,6 +472,7 @@
     "Buyback schedule saved (disabled).",
     "Buyback sweep log cleared.",
     "Buys complete player-listed stacks when the per-unit ask is within the configured percentage of the selected price basis. A sweep checks eligibility first and, with Safety Backups on, creates a backup only when something qualifies. Seeded pricing follows the reseed augment-pricing choice; category multipliers may be tuned independently.",
+    "By default only Battlegroup restarts are announced.",
     "CHOAM Terminal Installation Failed",
     "CHOAM Terminal Position Reset",
     "CHOAM Terminal Position Reset Failed",
@@ -516,6 +520,8 @@
     "Cargo contents are unsupported by the detected schema.",
     "Catalan",
     "Catalog Coverage",
+    "Catalog Is Up to Date",
+    "Catalog Refresh Delayed",
     "Category",
     "Category Price Tuning",
     "Category selector",
@@ -673,6 +679,7 @@
     "Collapse Two Factor Authentication",
     "Collapse Two-Factor Authentication",
     "Collapse Web Console Port",
+    "Collapse Webhooks",
     "Collect new chat messages",
     "Collecting",
     "Collection",
@@ -744,6 +751,7 @@
     "Console access rules, the admin password, the Console port, and 2FA recovery codes.",
     "Console files were updated. Refresh this page to load the new Web UI. You may need to sign in again.",
     "Console theme",
+    "Console update available",
     "Console update completed successfully.",
     "Console update failed.",
     "Construction",
@@ -789,6 +797,7 @@
     "Could not load listings. Click again to retry.",
     "Could not load this section.",
     "Could not load translation database status.",
+    "Could not load webhook settings:",
     "Could not refresh API status:",
     "Could not save DeepL API key.",
     "Could not save mesh enrollment secret.",
@@ -1253,6 +1262,7 @@
     "Expand Two Factor Authentication",
     "Expand Two-Factor Authentication",
     "Expand Web Console Port",
+    "Expand Webhooks",
     "Expand a row to use the same tools available on the main Bases page.",
     "Expansion",
     "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive.",
@@ -1403,6 +1413,7 @@
     "Game Version Mismatch",
     "Game files and images are installed. The database was not touched.",
     "Game services can take several minutes to warm up, and the in-game browser can take a little longer to show the server.",
+    "Game update available",
     "Game updates keep Tanks enabled when the new build is compatible. If compatibility cannot be verified, the update pauses before shutdown. Disabling Tanks restores the original Hagga image and can remove existing Tank vehicles.",
     "Game.ini",
     "Gameplay Toggles",
@@ -1417,6 +1428,7 @@
     "Generator data is unavailable for this base",
     "Generators",
     "Generators & Windtraps",
+    "Generic JSON",
     "Georgian",
     "German",
     "Get Help",
@@ -1568,6 +1580,7 @@
     "In-Game Notice Before (Min)",
     "In-game notice must be between 0 and 60 minutes.",
     "Inactive",
+    "Include map and service restarts",
     "Includes available game history. Self-deaths do not affect PvP K/D. Events removed by the game before collection cannot be recovered.",
     "Incoming character transfer policy",
     "Indonesian",
@@ -1788,6 +1801,7 @@
     "Loading table page...",
     "Loading updated game container images.",
     "Loading water storage…",
+    "Loading webhooks...",
     "Loading...",
     "Loading…",
     "Loadout",
@@ -2094,6 +2108,7 @@
     "No vehicles match this filter.",
     "No vehicles.",
     "No water storage at this base.",
+    "No webhooks configured yet.",
     "Node",
     "None",
     "None yet.",
@@ -2326,6 +2341,7 @@
     "Portuguese",
     "Portuguese (Brazil)",
     "Position",
+    "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
     "Postgres",
     "Postgres is not running or is restarting. Wait for the database service to come back online, then refresh.",
     "Postgres version",
@@ -2551,6 +2567,7 @@
     "Remove Shutdown Protection",
     "Remove Terminals",
     "Remove from guild",
+    "Remove signing secret",
     "Remove the saved application credentials, connected Discord server, and access roles from this Console. Your Discord application is kept in Discord. You can connect it again later using its credentials.",
     "Removing",
     "Removing Discord Connection...",
@@ -2809,18 +2826,21 @@
     "Save Schedule",
     "Save Settings",
     "Save Token",
+    "Save Webhooks",
     "Save a passphrase below before turning on automatic system backups.",
     "Save a passphrase first",
     "Save as Default",
     "Save changes",
     "Save or discard your changes before leaving Bot Items.",
     "Save or revert roster changes first",
+    "Save your changes first.",
     "Saved",
     "Saved Map Data",
     "Saved Passphrase",
     "Saved Privately on Server",
     "Saved Translations",
     "Saved translations are included with project updates. An optional DeepL API key makes DeepL the preferred provider for missing translations, with Google Translate as a fallback. Peer sharing requires explicit opt-in and trust enrollment.",
+    "Saved. Leave empty to keep it.",
     "Saved/Config/LinuxServer/ServerCustomSettings.ini",
     "Saving",
     "Saving Auto Grant...",
@@ -2945,6 +2965,7 @@
     "Send Now",
     "Send On",
     "Send Server Broadcast",
+    "Send Test",
     "Send recurring announcements using each schedule’s timezone.",
     "Sender",
     "Sending...",
@@ -2970,6 +2991,7 @@
     "Server Title",
     "Server details are still loading.",
     "Server listing issue:",
+    "Server restart",
     "Server status is unavailable right now.",
     "Server status is unavailable.",
     "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
@@ -3059,6 +3081,7 @@
     "Signed in with Discord as",
     "Signed-in Account",
     "Signing in...",
+    "Signing secret (optional)",
     "Signing you out so you can log back in with the new password.",
     "Single",
     "Six Tier 6 Presets · Hagga Basin",
@@ -3527,6 +3550,7 @@
     "Update Landsraad Goals",
     "Update Log",
     "Update Timed Out",
+    "Update check interval (minutes)",
     "Update setup values and redeploy your Dune server.",
     "Update the Console after a game update",
     "Update this recurring message.",
@@ -3649,6 +3673,8 @@
     "Weapons",
     "Web Console Port",
     "Web Console Port Saved",
+    "Webhook URL",
+    "Webhooks",
     "Weekly",
     "Weeks",
     "Welcome",
@@ -4267,7 +4293,7 @@
     ", then paste it below.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 962,
+        "line": 970,
         "nearby": [
           "[Your Server Page]",
           "Generated Claim Code",
@@ -4347,7 +4373,7 @@
     ". Follow the recovery guidance shown on the sign in page.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 864,
+        "line": 866,
         "nearby": [
           "Server listing issue:",
           "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
@@ -4419,7 +4445,7 @@
     ". Open the new address shown in the result message.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 923,
+        "line": 925,
         "nearby": [
           "Change the browser port used by this web console.",
           "After saving, this page will stop responding on port",
@@ -4479,7 +4505,7 @@
     ". Update the environment value to change it.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 604,
+        "line": 606,
         "nearby": [
           "Change the password used to sign in to this web console.",
           "The login password is managed by",
@@ -4751,7 +4777,7 @@
     "[Your Server Page]": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 962,
+        "line": 970,
         "nearby": [
           "Public Listing Profile",
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from",
@@ -4760,7 +4786,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 961,
+        "line": 969,
         "nearby": [
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from",
           ", then paste it below.",
@@ -5226,7 +5252,7 @@
     "6-digit code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 617,
+        "line": 619,
         "nearby": [
           "Confirm new password",
           "Authenticator Code",
@@ -5483,7 +5509,7 @@
     "ABCD-EF12-3456": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 969,
+        "line": 977,
         "nearby": [
           ", then paste it below.",
           "Generated Claim Code",
@@ -5507,7 +5533,7 @@
     "About Anonymous Count": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 811,
+        "line": 813,
         "nearby": [
           "Disable Discord Sign In",
           "Settings",
@@ -5842,7 +5868,7 @@
     "Account Security": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 877,
+        "line": 879,
         "nearby": [
           "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
           ". Follow the recovery guidance shown on the sign in page.",
@@ -5936,7 +5962,7 @@
     "Action failed.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 489,
+        "line": 492,
         "nearby": [
           "This addon was removed from the community catalog.",
           "This addon was blocked for safety and cannot be installed or opened."
@@ -5956,7 +5982,7 @@
     "Actions": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "Permissions",
           "Status",
@@ -6331,7 +6357,7 @@
     "Add an authenticator code to your Console password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 638,
+        "line": 640,
         "nearby": [
           "Expand Two Factor Authentication",
           "Two Factor Authentication",
@@ -6414,7 +6440,7 @@
     "Add community-built tools into your Dune Docker Console. Discover addons created by the community, see what each one adds, review what it can access, and enable new features whenever you're ready to expand your console.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 241,
+        "line": 244,
         "nearby": [
           "Refresh Addons",
           "Community Addons",
@@ -6604,6 +6630,18 @@
         ]
       }
     ],
+    "Add Webhook": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 208,
+        "nearby": [
+          "Remove",
+          "Update check interval (minutes)",
+          "Saving...",
+          "Save Webhooks"
+        ]
+      }
+    ],
     "Add XP": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
@@ -6687,7 +6725,7 @@
     "Addon": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "No community addons are listed yet.",
           "Addons",
@@ -6699,7 +6737,7 @@
     "Addon catalog lifecycle summary": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 243,
+        "line": 246,
         "nearby": [
           "Community Addons",
           "Add community-built tools into your Dune Docker Console. Discover addons created by the community, see what each one adds, review what it can access, and enable new features whenever you're ready to expand your console.",
@@ -6711,7 +6749,7 @@
     "Addon Disabled": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 108,
+        "line": 111,
         "nearby": [
           "Update Failed",
           "Addon Enabled",
@@ -6723,7 +6761,7 @@
     "Addon Enabled": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 108,
+        "line": 111,
         "nearby": [
           "Addon Updated",
           "Update Failed",
@@ -6735,7 +6773,7 @@
     "Addon Installed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 67,
+        "line": 70,
         "nearby": [
           "Addons Unavailable",
           "Install Blocked",
@@ -6747,7 +6785,7 @@
     "Addon unavailable.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 232,
+        "line": 235,
         "nearby": [
           "Uninstall Failed",
           "Loading...",
@@ -6759,7 +6797,7 @@
     "Addon Uninstalled": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 127,
+        "line": 130,
         "nearby": [
           "Disable Failed",
           "Uninstall",
@@ -6782,7 +6820,7 @@
     "Addon Updated": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 93,
+        "line": 96,
         "nearby": [
           "Update Blocked",
           "Update Addon",
@@ -6813,7 +6851,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 461,
+        "line": 462,
         "nearby": [
           "Chat",
           "Settings"
@@ -6831,7 +6869,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 237,
+        "line": 240,
         "nearby": [
           "Addon unavailable.",
           "This pinned addon is not installed, enabled, or fully loaded yet.",
@@ -6841,7 +6879,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 292,
+        "line": 295,
         "nearby": [
           "Loading community addons...",
           "No community addons are listed yet.",
@@ -6853,10 +6891,24 @@
     "Addons Unavailable": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 42,
+        "line": 49,
         "nearby": [
+          "Catalog Refresh Delayed",
+          "Catalog Is Up to Date",
           "Install Blocked",
           "Addon Installed"
+        ]
+      }
+    ],
+    "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 168,
+        "nearby": [
+          "Generic JSON",
+          "Webhook URL",
+          "Signing secret (optional)",
+          "Saved. Leave empty to keep it."
         ]
       }
     ],
@@ -6999,7 +7051,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 439,
+        "line": 440,
         "nearby": [
           "Landsraad",
           "Exchange",
@@ -7188,7 +7240,7 @@
     "After saving, this page will stop responding on port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 923,
+        "line": 925,
         "nearby": [
           "Web Console Port",
           "Change the browser port used by this web console.",
@@ -7926,7 +7978,7 @@
     "Anonymous Count:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 819,
+        "line": 821,
         "nearby": [
           "About Anonymous Count",
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.",
@@ -7962,7 +8014,7 @@
     "API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 940,
+        "line": 942,
         "nearby": [
           "Collapse API Keys",
           "Expand API Keys",
@@ -8503,7 +8555,7 @@
     "At Least 13 Characters": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 607,
+        "line": 609,
         "nearby": [
           "Current password",
           "New Password",
@@ -8513,12 +8565,24 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1006,
+        "line": 1014,
         "nearby": [
           "Verifying...",
           "Verify Generated Code",
           "Lowercase Letter",
           "Uppercase Letter"
+        ]
+      }
+    ],
+    "At least 16 characters": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 170,
+        "nearby": [
+          "Signing secret (optional)",
+          "Saved. Leave empty to keep it.",
+          "Enabled",
+          "By default only Battlegroup restarts are announced."
         ]
       }
     ],
@@ -8835,7 +8899,7 @@
     "Authenticator Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 609,
+        "line": 611,
         "nearby": [
           "Passwords do not match",
           "Confirm new password",
@@ -8845,7 +8909,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 646,
+        "line": 648,
         "nearby": [
           "Current Console Password",
           "Your login password",
@@ -8855,7 +8919,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 677,
+        "line": 679,
         "nearby": [
           "Current Console Password",
           "Your login password (to disable)",
@@ -8865,7 +8929,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 736,
+        "line": 738,
         "nearby": [
           "Current Console Password",
           "Your login password",
@@ -8875,7 +8939,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 785,
+        "line": 787,
         "nearby": [
           "Current Console Password",
           "Your login password",
@@ -9298,7 +9362,7 @@
     "Automatic Startup:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 908,
+        "line": 910,
         "nearby": [
           "Start Battlegroup Automatically",
           "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
@@ -9870,7 +9934,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 451,
+        "line": 452,
         "nearby": [
           "Logs",
           "Database",
@@ -10341,7 +10405,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 434,
+        "line": 435,
         "nearby": [
           "Maps",
           "Live Map",
@@ -11589,6 +11653,18 @@
         ]
       }
     ],
+    "By default only Battlegroup restarts are announced.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 181,
+        "nearby": [
+          "At least 16 characters",
+          "Enabled",
+          "Include map and service restarts",
+          "Remove signing secret"
+        ]
+      }
+    ],
     "Can't scan? Enter this code manually:": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
@@ -11714,7 +11790,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 672,
+        "line": 674,
         "nearby": [
           "Disabling...",
           "Disable anyway",
@@ -12015,7 +12091,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 440,
+        "line": 441,
         "nearby": [
           "Exchange",
           "Admin Tools",
@@ -12143,6 +12219,27 @@
           "Items",
           "Contents view",
           "List"
+        ]
+      }
+    ],
+    "Catalog Is Up to Date": [
+      {
+        "file": "console/web/src/features/addons/AddonsPanel.tsx",
+        "line": 46,
+        "nearby": [
+          "Catalog Refresh Delayed",
+          "Addons Unavailable",
+          "Install Blocked"
+        ]
+      }
+    ],
+    "Catalog Refresh Delayed": [
+      {
+        "file": "console/web/src/features/addons/AddonsPanel.tsx",
+        "line": 45,
+        "nearby": [
+          "Catalog Is Up to Date",
+          "Addons Unavailable"
         ]
       }
     ],
@@ -12329,7 +12426,7 @@
     "Change Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 628,
+        "line": 630,
         "nearby": [
           "Password requirements",
           "Saving...",
@@ -12361,7 +12458,7 @@
     "Change the browser port used by this web console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 922,
+        "line": 924,
         "nearby": [
           "Expand Web Console Port",
           "Web Console Port",
@@ -12385,7 +12482,7 @@
     "Change the password used to sign in to this web console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 603,
+        "line": 605,
         "nearby": [
           "Expand Login Password",
           "Login Password",
@@ -12468,7 +12565,7 @@
     "Changing Login Password...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 273,
+        "line": 275,
         "nearby": [
           "Password Change Failed",
           "Enter your current authenticator code.",
@@ -12730,7 +12827,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 453,
+        "line": 454,
         "nearby": [
           "Backups",
           "Updates",
@@ -13634,7 +13731,7 @@
     "Choose what admins, moderators, and players can do in the Console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 886,
+        "line": 888,
         "nearby": [
           "Connect your community and manage Discord access.",
           "Manage Member Access",
@@ -14225,7 +14322,7 @@
     "Close": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 321,
+        "line": 324,
         "nearby": [
           "Updating...",
           "Update",
@@ -14606,7 +14703,7 @@
     "Collapse API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 940,
+        "line": 942,
         "nearby": [
           "Saving...",
           "Save And Restart Console",
@@ -14666,7 +14763,7 @@
     "Collapse Discord Sign In": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 765,
+        "line": 767,
         "nearby": [
           "Removing...",
           "Remove Discord Connection",
@@ -14690,7 +14787,7 @@
     "Collapse Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 946,
+        "line": 948,
         "nearby": [
           "Expand API Keys",
           "API Keys",
@@ -14726,7 +14823,7 @@
     "Collapse Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 601,
+        "line": 603,
         "nearby": [
           "Listing Claim Failed",
           "Keep your Console password available so you can sign in if Discord is unavailable. Manage its authenticator protection below.",
@@ -14750,10 +14847,10 @@
     "Collapse Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 955,
+        "line": 963,
         "nearby": [
-          "Expand Encrypted API Access",
-          "Encrypted API Access",
+          "Expand Webhooks",
+          "Webhooks",
           "Expand Public Listing Profile",
           "Public Listing Profile"
         ]
@@ -14786,7 +14883,7 @@
     "Collapse Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 892,
+        "line": 894,
         "nearby": [
           "Choose what admins, moderators, and players can do in the Console.",
           "Open Access Control",
@@ -14798,7 +14895,7 @@
     "Collapse Two Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 637,
+        "line": 639,
         "nearby": [
           "Saving...",
           "Change Password",
@@ -14810,12 +14907,24 @@
     "Collapse Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 920,
+        "line": 922,
         "nearby": [
           "Enabled",
           "Disabled",
           "Expand Web Console Port",
           "Web Console Port"
+        ]
+      }
+    ],
+    "Collapse Webhooks": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 954,
+        "nearby": [
+          "Expand Encrypted API Access",
+          "Encrypted API Access",
+          "Expand Webhooks",
+          "Webhooks"
         ]
       }
     ],
@@ -15065,7 +15174,7 @@
     "Community Addons": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 239,
+        "line": 242,
         "nearby": [
           "Refreshing...",
           "Refresh Addons",
@@ -15357,7 +15466,7 @@
     "Confirm new password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 608,
+        "line": 610,
         "nearby": [
           "Matches",
           "Passwords do not match",
@@ -15369,7 +15478,7 @@
     "Confirm New Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 608,
+        "line": 610,
         "nearby": [
           "New Password",
           "At Least 13 Characters",
@@ -15501,7 +15610,7 @@
     "Connect your community and manage Discord access.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 883,
+        "line": 885,
         "nearby": [
           "Manage your Console password and authenticator protection.",
           "Discord",
@@ -15525,7 +15634,7 @@
     "Connected": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 765,
+        "line": 767,
         "nearby": [
           "Discord Sign In",
           "Let members use their Discord account to access the Console.",
@@ -15676,7 +15785,7 @@
     "Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 925,
+        "line": 927,
         "nearby": [
           "After saving, this page will stop responding on port",
           ". Open the new address shown in the result message.",
@@ -15688,7 +15797,7 @@
     "Console Still Rebuilding": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 417,
+        "line": 419,
         "nearby": [
           "Disabling Discord Sign In...",
           "Rebuilding Console...",
@@ -15698,7 +15807,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 435,
+        "line": 437,
         "nearby": [
           "Enabling Discord Sign In...",
           "Rebuilding Console...",
@@ -15708,7 +15817,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 469,
+        "line": 471,
         "nearby": [
           "Removing Discord Connection...",
           "Rebuilding Console...",
@@ -15763,6 +15872,18 @@
           "Restarting Web Console",
           "Updating Console",
           "Downloading the selected console release."
+        ]
+      }
+    ],
+    "Console update available": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 12,
+        "nearby": [
+          "Server restart",
+          "Game update available",
+          "Could not load webhook settings:",
+          "Loading webhooks..."
         ]
       }
     ],
@@ -16515,6 +16636,18 @@
         ]
       }
     ],
+    "Could not load webhook settings:": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 141,
+        "nearby": [
+          "Game update available",
+          "Console update available",
+          "Loading webhooks...",
+          "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available."
+        ]
+      }
+    ],
     "Could not refresh API status:": [
       {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
@@ -16530,7 +16663,7 @@
     "Could Not Start Setup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 327,
+        "line": 329,
         "nearby": [
           "Generating New Recovery Codes...",
           "Regeneration Failed",
@@ -16540,7 +16673,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 341,
+        "line": 343,
         "nearby": [
           "Enter your current login password.",
           "Starting Two-Factor Setup...",
@@ -17008,7 +17141,7 @@
     "Current 6-digit code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 654,
+        "line": 656,
         "nearby": [
           "Your login password",
           "Authenticator Code",
@@ -17018,7 +17151,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 744,
+        "line": 746,
         "nearby": [
           "Your login password",
           "Authenticator Code",
@@ -17028,7 +17161,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 793,
+        "line": 795,
         "nearby": [
           "Your login password",
           "Authenticator Code",
@@ -17040,7 +17173,7 @@
     "Current 6-digit code (to disable)": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 685,
+        "line": 687,
         "nearby": [
           "Your login password (to disable)",
           "Authenticator Code",
@@ -17076,7 +17209,7 @@
     "Current Console Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 645,
+        "line": 647,
         "nearby": [
           "Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.",
           "Your existing recovery codes stop working the moment new ones are issued.",
@@ -17086,7 +17219,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 676,
+        "line": 678,
         "nearby": [
           "Disable anyway",
           "Cancel",
@@ -17096,7 +17229,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 702,
+        "line": 704,
         "nearby": [
           "This protects the console's separate password login. Don't know it? Check",
           "on the host, or ask whoever manages the server.",
@@ -17106,7 +17239,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 735,
+        "line": 737,
         "nearby": [
           "Remove Discord Connection",
           "Remove the saved application credentials, connected Discord server, and access roles from this Console. Your Discord application is kept in Discord. You can connect it again later using its credentials.",
@@ -17116,7 +17249,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 784,
+        "line": 786,
         "nearby": [
           "Pause Discord Access",
           "Discord access stops immediately. Your application and role settings are kept, and you can still use your Console password. This page will wait for the Console to finish rebuilding.",
@@ -17149,7 +17282,7 @@
     "Current password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 606,
+        "line": 608,
         "nearby": [
           ". Update the environment value to change it.",
           "Current Password",
@@ -17161,7 +17294,7 @@
     "Current Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 606,
+        "line": 608,
         "nearby": [
           "The login password is managed by",
           ". Update the environment value to change it.",
@@ -17588,7 +17721,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 450,
+        "line": 451,
         "nearby": [
           "Server Control",
           "Logs",
@@ -19264,7 +19397,7 @@
     "Details": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 425,
+        "line": 428,
         "nearby": [
           "None",
           "Unknown",
@@ -19512,7 +19645,7 @@
     "Disable": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 361,
+        "line": 363,
         "nearby": [
           "Enter your current authenticator code.",
           "Disable two-factor authentication?",
@@ -19522,7 +19655,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 403,
+        "line": 405,
         "nearby": [
           "Enter your current login password.",
           "Disable Discord Sign In?",
@@ -19556,7 +19689,7 @@
     "Disable anyway": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 671,
+        "line": 673,
         "nearby": [
           "You can turn on &ldquo;Require Discord two-factor for Owner and Admin&rdquo; under Discord → Discord Sign In (Change application credentials) to keep two-factor protection on your Discord login.",
           "Disabling...",
@@ -19580,7 +19713,7 @@
     "Disable Discord Sign In": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 780,
+        "line": 782,
         "nearby": [
           "Not Set Up",
           "Hide Disable Options",
@@ -19590,7 +19723,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 797,
+        "line": 799,
         "nearby": [
           "Current 6-digit code",
           "Disabling...",
@@ -19602,7 +19735,7 @@
     "Disable Discord Sign In?": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 403,
+        "line": 405,
         "nearby": [
           "Disable Failed",
           "Enter your current login password.",
@@ -19614,7 +19747,7 @@
     "Disable Failed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 113,
+        "line": 116,
         "nearby": [
           "Addon Disabled",
           "Enable Failed",
@@ -19624,7 +19757,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 351,
+        "line": 353,
         "nearby": [
           "Starting Two-Factor Setup...",
           "Could Not Start Setup",
@@ -19633,7 +19766,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 355,
+        "line": 357,
         "nearby": [
           "Enter your current login password.",
           "Enter your current authenticator code.",
@@ -19642,7 +19775,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 386,
+        "line": 388,
         "nearby": [
           "Disabling Two Factor Authentication...",
           "Two Factor Authentication Disabled",
@@ -19651,7 +19784,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 398,
+        "line": 400,
         "nearby": [
           "Two Factor Authentication Disabled",
           "Enter your current login password.",
@@ -19660,7 +19793,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 420,
+        "line": 422,
         "nearby": [
           "Rebuilding Console...",
           "Console Still Rebuilding",
@@ -19737,7 +19870,7 @@
     "Disable Two Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 665,
+        "line": 667,
         "nearby": [
           "Generating...",
           "Regenerate Recovery Codes",
@@ -19747,7 +19880,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 689,
+        "line": 691,
         "nearby": [
           "Current 6-digit code (to disable)",
           "Disabling...",
@@ -19759,7 +19892,7 @@
     "Disable two-factor authentication?": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 361,
+        "line": 363,
         "nearby": [
           "Disable Failed",
           "Enter your current authenticator code.",
@@ -19790,7 +19923,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 316,
+        "line": 319,
         "nearby": [
           "Working",
           "Enabled",
@@ -19886,7 +20019,7 @@
     "Disabling Discord Sign In...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 407,
+        "line": 409,
         "nearby": [
           "Disable Discord Sign In?",
           "Disable",
@@ -19917,7 +20050,7 @@
     "Disabling this will leave your console with no two-factor authentication anywhere. Discord sign in does not require Discord 2FA for your role.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 668,
+        "line": 670,
         "nearby": [
           "Disable Two Factor Authentication",
           "Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.",
@@ -19929,7 +20062,7 @@
     "Disabling Two Factor Authentication...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 367,
+        "line": 369,
         "nearby": [
           "Disable two-factor authentication?",
           "Disable",
@@ -19941,7 +20074,7 @@
     "Disabling...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 671,
+        "line": 673,
         "nearby": [
           "Disabling this will leave your console with no two-factor authentication anywhere. Discord sign in does not require Discord 2FA for your role.",
           "You can turn on &ldquo;Require Discord two-factor for Owner and Admin&rdquo; under Discord → Discord Sign In (Change application credentials) to keep two-factor protection on your Discord login.",
@@ -19951,7 +20084,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 689,
+        "line": 691,
         "nearby": [
           "Authenticator Code",
           "Current 6-digit code (to disable)",
@@ -19961,7 +20094,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 797,
+        "line": 799,
         "nearby": [
           "Authenticator Code",
           "Current 6-digit code",
@@ -20203,19 +20336,29 @@
     "Discord": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 883,
+        "line": 885,
         "nearby": [
           "Account Security",
           "Manage your Console password and authenticator protection.",
           "Connect your community and manage Discord access.",
           "Manage Member Access"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 159,
+        "nearby": [
+          "Name",
+          "Type",
+          "Generic JSON",
+          "Webhook URL"
+        ]
       }
     ],
     "Discord access stops immediately. Your application and role settings are kept, and you can still use your Console password. This page will wait for the Console to finish rebuilding.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 782,
+        "line": 784,
         "nearby": [
           "Disable Discord Sign In",
           "Pause Discord Access",
@@ -20315,7 +20458,7 @@
     "Discord Sign In": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 721,
+        "line": 723,
         "nearby": [
           "Starting...",
           "Enable 2FA",
@@ -20325,7 +20468,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 765,
+        "line": 767,
         "nearby": [
           "Collapse Discord Sign In",
           "Expand Discord Sign In",
@@ -21928,7 +22071,7 @@
     "Enable 2FA": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 706,
+        "line": 708,
         "nearby": [
           "Scan the QR code and confirm your authenticator code to finish. You'll stay signed in.",
           "Starting...",
@@ -21973,7 +22116,7 @@
     "Enable Discord Sign In": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 724,
+        "line": 726,
         "nearby": [
           "Your application and access roles are saved. Enable Discord sign in whenever you are ready.",
           "Enabling...",
@@ -22006,7 +22149,7 @@
     "Enable Failed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 113,
+        "line": 116,
         "nearby": [
           "Addon Enabled",
           "Addon Disabled",
@@ -22016,7 +22159,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 438,
+        "line": 440,
         "nearby": [
           "Rebuilding Console...",
           "Console Still Rebuilding",
@@ -22138,7 +22281,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 316,
+        "line": 319,
         "nearby": [
           "Actions",
           "Working",
@@ -22245,7 +22388,7 @@
     "Enabling Discord Sign In...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 430,
+        "line": 432,
         "nearby": [
           "Console Still Rebuilding",
           "Disable Failed",
@@ -22287,7 +22430,7 @@
     "Enabling...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 724,
+        "line": 726,
         "nearby": [
           "Disabled",
           "Your application and access roles are saved. Enable Discord sign in whenever you are ready.",
@@ -22309,12 +22452,12 @@
     "Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 946,
+        "line": 948,
         "nearby": [
           "Collapse Encrypted API Access",
           "Expand Encrypted API Access",
-          "Collapse Public Listing Profile",
-          "Expand Public Listing Profile"
+          "Collapse Webhooks",
+          "Expand Webhooks"
         ]
       }
     ],
@@ -22378,7 +22521,7 @@
     "Enter a port number between 1 and 65535.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 481,
+        "line": 483,
         "nearby": [
           "Removal Failed",
           "Port Change Failed",
@@ -22528,7 +22671,7 @@
     "Enter your current authenticator code.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 269,
+        "line": 271,
         "nearby": [
           "New password and confirmation do not match.",
           "Password Change Failed",
@@ -22538,7 +22681,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 301,
+        "line": 303,
         "nearby": [
           "Enter your current login password.",
           "Regeneration Failed",
@@ -22547,7 +22690,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 355,
+        "line": 357,
         "nearby": [
           "Enter your current login password.",
           "Disable Failed",
@@ -22559,7 +22702,7 @@
     "Enter your current Console password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 454,
+        "line": 456,
         "nearby": [
           "Type \"forget\" to confirm.",
           "Removal Failed",
@@ -22571,7 +22714,7 @@
     "Enter your current login password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 254,
+        "line": 256,
         "nearby": [
           "Password Change Failed",
           "New password must meet all password requirements."
@@ -22579,7 +22722,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 297,
+        "line": 299,
         "nearby": [
           "Password Change Failed",
           "Regeneration Failed",
@@ -22588,7 +22731,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 327,
+        "line": 329,
         "nearby": [
           "Regeneration Failed",
           "Could Not Start Setup",
@@ -22597,7 +22740,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 351,
+        "line": 353,
         "nearby": [
           "Could Not Start Setup",
           "Disable Failed",
@@ -22606,7 +22749,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 398,
+        "line": 400,
         "nearby": [
           "Disable Failed",
           "Disable Discord Sign In?",
@@ -22840,7 +22983,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 438,
+        "line": 439,
         "nearby": [
           "Guilds",
           "Landsraad",
@@ -23105,7 +23248,7 @@
     "Expand API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 940,
+        "line": 942,
         "nearby": [
           "Save And Restart Console",
           "Collapse API Keys",
@@ -23165,7 +23308,7 @@
     "Expand Discord Sign In": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 765,
+        "line": 767,
         "nearby": [
           "Remove Discord Connection",
           "Collapse Discord Sign In",
@@ -23189,12 +23332,12 @@
     "Expand Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 946,
+        "line": 948,
         "nearby": [
           "API Keys",
           "Collapse Encrypted API Access",
           "Encrypted API Access",
-          "Collapse Public Listing Profile"
+          "Collapse Webhooks"
         ]
       }
     ],
@@ -23225,7 +23368,7 @@
     "Expand Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 601,
+        "line": 603,
         "nearby": [
           "Keep your Console password available so you can sign in if Discord is unavailable. Manage its authenticator protection below.",
           "Collapse Login Password",
@@ -23249,9 +23392,9 @@
     "Expand Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 955,
+        "line": 963,
         "nearby": [
-          "Encrypted API Access",
+          "Webhooks",
           "Collapse Public Listing Profile",
           "Public Listing Profile",
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from"
@@ -23285,7 +23428,7 @@
     "Expand Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 892,
+        "line": 894,
         "nearby": [
           "Open Access Control",
           "Collapse Server Startup",
@@ -23297,7 +23440,7 @@
     "Expand Two Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 637,
+        "line": 639,
         "nearby": [
           "Change Password",
           "Collapse Two Factor Authentication",
@@ -23309,12 +23452,24 @@
     "Expand Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 920,
+        "line": 922,
         "nearby": [
           "Disabled",
           "Collapse Web Console Port",
           "Web Console Port",
           "Change the browser port used by this web console."
+        ]
+      }
+    ],
+    "Expand Webhooks": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 954,
+        "nearby": [
+          "Encrypted API Access",
+          "Collapse Webhooks",
+          "Webhooks",
+          "Collapse Public Listing Profile"
         ]
       }
     ],
@@ -23369,7 +23524,7 @@
     "Experimental: Permissioned": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 237,
+        "line": 240,
         "nearby": [
           "This pinned addon is not installed, enabled, or fully loaded yet.",
           "Addons",
@@ -23784,7 +23939,7 @@
     "Files Checklist": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1019,
+        "line": 1027,
         "nearby": [
           "Number",
           "Special Character",
@@ -24764,7 +24919,7 @@
     "For Developers": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 237,
+        "line": 240,
         "nearby": [
           "Addons",
           "Experimental: Permissioned",
@@ -24946,7 +25101,7 @@
     "forget": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 746,
+        "line": 748,
         "nearby": [
           "Current 6-digit code",
           "Type &ldquo;forget&rdquo; To Confirm",
@@ -24969,7 +25124,7 @@
     "Found": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1020,
+        "line": 1028,
         "nearby": [
           "Special Character",
           "Files Checklist",
@@ -25435,6 +25590,17 @@
         ]
       }
     ],
+    "Game update available": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 11,
+        "nearby": [
+          "Server restart",
+          "Console update available",
+          "Could not load webhook settings:"
+        ]
+      }
+    ],
     "Game Update Paused": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -25635,7 +25801,7 @@
     "Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 642,
+        "line": 644,
         "nearby": [
           "On",
           "Off",
@@ -25647,7 +25813,7 @@
     "Generated Claim Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 964,
+        "line": 972,
         "nearby": [
           "[Your Server Page]",
           ", then paste it below.",
@@ -25659,7 +25825,7 @@
     "Generating New Recovery Codes...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 305,
+        "line": 307,
         "nearby": [
           "Regeneration Failed",
           "Enter your current authenticator code.",
@@ -25670,7 +25836,7 @@
     "Generating...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 658,
+        "line": 660,
         "nearby": [
           "Authenticator Code",
           "Current 6-digit code",
@@ -25746,6 +25912,18 @@
           "Loading…",
           "Water",
           "A shorter interval pulls the next scan in. A longer one applies after the next scan. A changed threshold is used by the next scan, not immediately."
+        ]
+      }
+    ],
+    "Generic JSON": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 160,
+        "nearby": [
+          "Type",
+          "Discord",
+          "Webhook URL",
+          "Adds an X-DuneDocker-Signature header so the receiver can verify each message."
         ]
       }
     ],
@@ -26793,7 +26971,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 436,
+        "line": 437,
         "nearby": [
           "Bases",
           "Vehicles",
@@ -26954,7 +27132,7 @@
     "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 811,
+        "line": 813,
         "nearby": [
           "Settings",
           "About Anonymous Count",
@@ -26978,7 +27156,7 @@
     "Hide": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 731,
+        "line": 733,
         "nearby": [
           "Enabling...",
           "Enable Discord Sign In",
@@ -26990,7 +27168,7 @@
     "Hide Disable Options": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 780,
+        "line": 782,
         "nearby": [
           "Connected",
           "Not Set Up",
@@ -27099,7 +27277,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 447,
+        "line": 448,
         "nearby": [
           "Admin Tools",
           "Care Package",
@@ -28097,6 +28275,18 @@
         ]
       }
     ],
+    "Include map and service restarts": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 183,
+        "nearby": [
+          "Enabled",
+          "By default only Battlegroup restarts are announced.",
+          "Remove signing secret",
+          "Save your changes first."
+        ]
+      }
+    ],
     "Includes available game history. Self-deaths do not affect PvP K/D. Events removed by the game before collection cannot be recovered.": [
       {
         "file": "console/web/src/features/players/CombatPanel.tsx",
@@ -28170,7 +28360,7 @@
     "Install": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 319,
+        "line": 322,
         "nearby": [
           "Disabled",
           "Installing...",
@@ -28232,8 +28422,9 @@
     "Install Blocked": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 54,
+        "line": 57,
         "nearby": [
+          "Catalog Is Up to Date",
           "Addons Unavailable",
           "Addon Installed",
           "Install Failed"
@@ -28254,7 +28445,7 @@
     "Install Failed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 69,
+        "line": 72,
         "nearby": [
           "Install Blocked",
           "Addon Installed",
@@ -28404,7 +28595,7 @@
     "Installing...": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 319,
+        "line": 322,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -29464,7 +29655,7 @@
     "Keep your Console password available so you can sign in if Discord is unavailable. Manage its authenticator protection below.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 598,
+        "line": 600,
         "nearby": [
           "Public Listing Claimed",
           "Listing Claim Failed",
@@ -29699,7 +29890,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 437,
+        "line": 438,
         "nearby": [
           "Vehicles",
           "Guilds",
@@ -30170,7 +30361,7 @@
     "Less": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 426,
+        "line": 429,
         "nearby": [
           "Unknown",
           "Details",
@@ -30204,7 +30395,7 @@
     "Let members use their Discord account to access the Console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 765,
+        "line": 767,
         "nearby": [
           "Expand Discord Sign In",
           "Discord Sign In",
@@ -30382,7 +30573,7 @@
     "Listing Claim Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 564,
+        "line": 566,
         "nearby": [
           "Verifying Listing Claim...",
           "Public Listing Claimed",
@@ -30426,7 +30617,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 433,
+        "line": 434,
         "nearby": [
           "Players",
           "Maps",
@@ -30872,7 +31063,7 @@
     "Loading community addons...": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 291,
+        "line": 294,
         "nearby": [
           "Addon catalog lifecycle summary",
           "Loading...",
@@ -31654,10 +31845,22 @@
         ]
       }
     ],
+    "Loading webhooks...": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 142,
+        "nearby": [
+          "Console update available",
+          "Could not load webhook settings:",
+          "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
+          "No webhooks configured yet."
+        ]
+      }
+    ],
     "Loading...": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 230,
+        "line": 233,
         "nearby": [
           "Addon Uninstalled",
           "Uninstall Failed",
@@ -31667,7 +31870,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 267,
+        "line": 270,
         "nearby": [
           "Add community-built tools into your Dune Docker Console. Discover addons created by the community, see what each one adds, review what it can access, and enable new features whenever you're ready to expand your console.",
           "Addon catalog lifecycle summary",
@@ -31995,7 +32198,7 @@
     "Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 601,
+        "line": 603,
         "nearby": [
           "Collapse Login Password",
           "Expand Login Password",
@@ -32007,7 +32210,7 @@
     "Login Password Changed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 282,
+        "line": 284,
         "nearby": [
           "Enter your current authenticator code.",
           "Changing Login Password...",
@@ -32051,7 +32254,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 449,
+        "line": 450,
         "nearby": [
           "Home",
           "Server Control",
@@ -32113,7 +32316,7 @@
     "Lowercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1007,
+        "line": 1015,
         "nearby": [
           "Verify Generated Code",
           "At Least 13 Characters",
@@ -32185,7 +32388,7 @@
     "Manage Member Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 886,
+        "line": 888,
         "nearby": [
           "Discord",
           "Connect your community and manage Discord access.",
@@ -32197,7 +32400,7 @@
     "Manage your Console password and authenticator protection.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 877,
+        "line": 879,
         "nearby": [
           ". Follow the recovery guidance shown on the sign in page.",
           "Account Security",
@@ -32601,7 +32804,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 432,
+        "line": 433,
         "nearby": [
           "Addons",
           "Players",
@@ -32807,7 +33010,7 @@
     "Matches": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 608,
+        "line": 610,
         "nearby": [
           "At Least 13 Characters",
           "Confirm New Password",
@@ -33420,7 +33623,7 @@
     "Missing": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1020,
+        "line": 1028,
         "nearby": [
           "Files Checklist",
           "Found",
@@ -33597,7 +33800,7 @@
     "More": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 426,
+        "line": 429,
         "nearby": [
           "Details",
           "Less",
@@ -33777,6 +33980,16 @@
           "Name the key, choose its limits, then select its permissions.",
           "e.g. Map Viewer",
           "The tool or service that will use this key."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 154,
+        "nearby": [
+          "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
+          "No webhooks configured yet.",
+          "Type",
+          "Discord"
         ]
       }
     ],
@@ -34214,7 +34427,7 @@
     "New Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 607,
+        "line": 609,
         "nearby": [
           "Current Password",
           "Current password",
@@ -34236,7 +34449,7 @@
     "New password and confirmation do not match.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 262,
+        "line": 264,
         "nearby": [
           "New password must meet all password requirements.",
           "Password Change Failed",
@@ -34247,7 +34460,7 @@
     "New password must meet all password requirements.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 258,
+        "line": 260,
         "nearby": [
           "Enter your current login password.",
           "Password Change Failed",
@@ -34802,7 +35015,7 @@
     "No community addons are listed yet.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 291,
+        "line": 294,
         "nearby": [
           "Loading...",
           "Loading community addons...",
@@ -35941,6 +36154,18 @@
         ]
       }
     ],
+    "No webhooks configured yet.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 150,
+        "nearby": [
+          "Loading webhooks...",
+          "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
+          "Name",
+          "Type"
+        ]
+      }
+    ],
     "nobody can ever decrypt": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -35978,7 +36203,7 @@
     "None": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 348,
+        "line": 351,
         "nearby": [
           "OFF",
           "Open addon source on GitHub",
@@ -36118,7 +36343,7 @@
     "Not Confirmed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 450,
+        "line": 452,
         "nearby": [
           "Console Still Rebuilding",
           "Enable Failed",
@@ -36337,7 +36562,7 @@
     "Not Set Up": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 765,
+        "line": 767,
         "nearby": [
           "Let members use their Discord account to access the Console.",
           "Connected",
@@ -36467,7 +36692,7 @@
     "Number": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1009,
+        "line": 1017,
         "nearby": [
           "Lowercase Letter",
           "Uppercase Letter",
@@ -36625,7 +36850,7 @@
     "Off": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 639,
+        "line": 641,
         "nearby": [
           "Add an authenticator code to your Console password.",
           "On",
@@ -36637,7 +36862,7 @@
     "OFF": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 324,
+        "line": 327,
         "nearby": [
           "Sub-Menu",
           "ON",
@@ -36759,7 +36984,7 @@
     "Off by default. Turn it on to require an authenticator app code (plus 10 one-time recovery codes as backup) in addition to your password at sign-in.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 696,
+        "line": 698,
         "nearby": [
           "Disabling...",
           "Disable Two Factor Authentication",
@@ -36892,7 +37117,7 @@
     "On": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 639,
+        "line": 641,
         "nearby": [
           "Two Factor Authentication",
           "Add an authenticator code to your Console password.",
@@ -36924,7 +37149,7 @@
     "ON": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 324,
+        "line": 327,
         "nearby": [
           "Uninstall",
           "Sub-Menu",
@@ -37045,7 +37270,7 @@
     "on the host, or ask whoever manages the server.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 700,
+        "line": 702,
         "nearby": [
           "Off by default. Turn it on to require an authenticator app code (plus 10 one-time recovery codes as backup) in addition to your password at sign-in.",
           "This protects the console's separate password login. Don't know it? Check",
@@ -37209,7 +37434,7 @@
     "Open": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 321,
+        "line": 324,
         "nearby": [
           "Update",
           "Close",
@@ -37237,7 +37462,7 @@
     "Open Access Control": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 886,
+        "line": 888,
         "nearby": [
           "Manage Member Access",
           "Choose what admins, moderators, and players can do in the Console.",
@@ -37249,7 +37474,7 @@
     "Open addon source on GitHub": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 344,
+        "line": 347,
         "nearby": [
           "ON",
           "OFF",
@@ -38559,14 +38784,14 @@
     "Password Change Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 254,
+        "line": 256,
         "nearby": [
           "Enter your current login password."
         ]
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 258,
+        "line": 260,
         "nearby": [
           "Enter your current login password.",
           "New password must meet all password requirements."
@@ -38574,7 +38799,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 262,
+        "line": 264,
         "nearby": [
           "New password must meet all password requirements.",
           "New password and confirmation do not match."
@@ -38582,7 +38807,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 269,
+        "line": 271,
         "nearby": [
           "New password and confirmation do not match.",
           "Enter your current authenticator code.",
@@ -38591,7 +38816,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 290,
+        "line": 292,
         "nearby": [
           "Login Password Changed",
           "Signing you out so you can log back in with the new password.",
@@ -38656,7 +38881,7 @@
     "Password requirements": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 623,
+        "line": 625,
         "nearby": [
           "Two-factor is enabled, so changing the password needs a current code from your authenticator as well.",
           "Password Requirements",
@@ -38668,7 +38893,7 @@
     "Password Requirements": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 622,
+        "line": 624,
         "nearby": [
           "6-digit code",
           "Two-factor is enabled, so changing the password needs a current code from your authenticator as well.",
@@ -38692,7 +38917,7 @@
     "Passwords do not match": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 608,
+        "line": 610,
         "nearby": [
           "Confirm New Password",
           "Matches",
@@ -38800,7 +39025,7 @@
     "Pause Discord Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 782,
+        "line": 784,
         "nearby": [
           "Hide Disable Options",
           "Disable Discord Sign In",
@@ -39040,7 +39265,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "Addon",
           "Version",
@@ -39719,7 +39944,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 431,
+        "line": 432,
         "nearby": [
           "Care Package",
           "Addons",
@@ -39920,7 +40145,7 @@
     "Port Change Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 481,
+        "line": 483,
         "nearby": [
           "Console Still Rebuilding",
           "Removal Failed",
@@ -39930,7 +40155,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 501,
+        "line": 503,
         "nearby": [
           "Saving Web Console Port...",
           "Web Console Port Saved",
@@ -40025,6 +40250,18 @@
         "line": 138,
         "nearby": [
           "negative"
+        ]
+      }
+    ],
+    "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 147,
+        "nearby": [
+          "Could not load webhook settings:",
+          "Loading webhooks...",
+          "No webhooks configured yet.",
+          "Name"
         ]
       }
     ],
@@ -40879,7 +41116,7 @@
     "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 960,
+        "line": 968,
         "nearby": [
           "Expand Public Listing Profile",
           "Public Listing Profile",
@@ -40933,7 +41170,7 @@
     "Public Listing Claimed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 557,
+        "line": 559,
         "nearby": [
           "Server Startup Save Failed",
           "Verifying Listing Claim...",
@@ -40945,7 +41182,7 @@
     "Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 957,
+        "line": 965,
         "nearby": [
           "Collapse Public Listing Profile",
           "Expand Public Listing Profile",
@@ -41976,7 +42213,7 @@
     "Rebuilding Console...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 416,
+        "line": 418,
         "nearby": [
           "Disable",
           "Disabling Discord Sign In...",
@@ -41986,7 +42223,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 434,
+        "line": 436,
         "nearby": [
           "Disable Failed",
           "Enabling Discord Sign In...",
@@ -41996,7 +42233,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 468,
+        "line": 470,
         "nearby": [
           "Enter your current Console password.",
           "Removing Discord Connection...",
@@ -42867,7 +43104,7 @@
     "Refresh Addons": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 237,
+        "line": 240,
         "nearby": [
           "For Developers",
           "Refreshing...",
@@ -43123,7 +43360,7 @@
     "Refreshing...": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 237,
+        "line": 240,
         "nearby": [
           "Experimental: Permissioned",
           "For Developers",
@@ -43157,7 +43394,7 @@
     "Regenerate Recovery Codes": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 658,
+        "line": 660,
         "nearby": [
           "Current 6-digit code",
           "Generating...",
@@ -43169,7 +43406,7 @@
     "Regeneration Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 297,
+        "line": 299,
         "nearby": [
           "Signing you out so you can log back in with the new password.",
           "Password Change Failed",
@@ -43178,7 +43415,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 301,
+        "line": 303,
         "nearby": [
           "Enter your current login password.",
           "Enter your current authenticator code.",
@@ -43187,7 +43424,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 320,
+        "line": 322,
         "nearby": [
           "Enter your current authenticator code.",
           "Generating New Recovery Codes...",
@@ -43477,7 +43714,7 @@
     "Removal Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 454,
+        "line": 456,
         "nearby": [
           "Not Confirmed",
           "Type \"forget\" to confirm.",
@@ -43487,7 +43724,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 472,
+        "line": 474,
         "nearby": [
           "Rebuilding Console...",
           "Console Still Rebuilding",
@@ -43567,6 +43804,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 195,
+        "nearby": [
+          "Save your changes first.",
+          "Send Test",
+          "Update check interval (minutes)",
+          "Add Webhook"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/BotItemsTab.tsx",
         "line": 484,
         "nearby": [
@@ -43621,7 +43868,7 @@
     "Remove Discord Connection": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 731,
+        "line": 733,
         "nearby": [
           "Enable Discord Sign In",
           "Hide",
@@ -43631,7 +43878,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 749,
+        "line": 751,
         "nearby": [
           "forget",
           "Removing...",
@@ -43764,6 +44011,18 @@
         ]
       }
     ],
+    "Remove signing secret": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 187,
+        "nearby": [
+          "By default only Battlegroup restarts are announced.",
+          "Include map and service restarts",
+          "Save your changes first.",
+          "Send Test"
+        ]
+      }
+    ],
     "Remove Terminals": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -43779,7 +44038,7 @@
     "Remove the saved application credentials, connected Discord server, and access roles from this Console. Your Discord application is kept in Discord. You can connect it again later using its credentials.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 733,
+        "line": 735,
         "nearby": [
           "Hide",
           "Remove Discord Connection",
@@ -43813,7 +44072,7 @@
     "Removing Discord Connection...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 458,
+        "line": 460,
         "nearby": [
           "Removal Failed",
           "Enter your current Console password.",
@@ -43861,7 +44120,7 @@
     "Removing...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 749,
+        "line": 751,
         "nearby": [
           "Type &ldquo;forget&rdquo; To Confirm",
           "forget",
@@ -47114,7 +47373,7 @@
     "Runtime Configuration": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1024,
+        "line": 1032,
         "nearby": [
           "Missing",
           "Runtime file checks have not loaded yet.",
@@ -47126,7 +47385,7 @@
     "Runtime file checks have not loaded yet.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1021,
+        "line": 1029,
         "nearby": [
           "Found",
           "Missing",
@@ -47518,7 +47777,7 @@
     "Save And Restart Console": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 928,
+        "line": 930,
         "nearby": [
           "Console Port",
           "Saving...",
@@ -47932,6 +48191,28 @@
         ]
       }
     ],
+    "Save Webhooks": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 209,
+        "nearby": [
+          "Add Webhook",
+          "Saving..."
+        ]
+      }
+    ],
+    "Save your changes first.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 192,
+        "nearby": [
+          "Include map and service restarts",
+          "Remove signing secret",
+          "Send Test",
+          "Remove"
+        ]
+      }
+    ],
     "Saved": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
@@ -48006,6 +48287,18 @@
         ]
       }
     ],
+    "Saved. Leave empty to keep it.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 170,
+        "nearby": [
+          "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
+          "Signing secret (optional)",
+          "At least 16 characters",
+          "Enabled"
+        ]
+      }
+    ],
     "Saving": [
       {
         "file": "console/web/src/features/bases/BasesPanel.tsx",
@@ -48019,7 +48312,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 820,
+        "line": 822,
         "nearby": [
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.",
           "Anonymous Count:",
@@ -48029,7 +48322,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 831,
+        "line": 833,
         "nearby": [
           "Disabled",
           "Server Listing:",
@@ -48038,7 +48331,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 909,
+        "line": 911,
         "nearby": [
           "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
           "Automatic Startup:",
@@ -48253,7 +48546,7 @@
     "Saving Server Startup...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 532,
+        "line": 534,
         "nearby": [
           "Web Console Port Saved",
           "Port Change Failed",
@@ -48321,7 +48614,7 @@
     "Saving Web Console Port...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 487,
+        "line": 489,
         "nearby": [
           "Port Change Failed",
           "Enter a port number between 1 and 65535.",
@@ -48407,7 +48700,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 628,
+        "line": 630,
         "nearby": [
           "Password Requirements",
           "Password requirements",
@@ -48417,7 +48710,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 928,
+        "line": 930,
         "nearby": [
           ". Open the new address shown in the result message.",
           "Console Port",
@@ -48433,6 +48726,15 @@
           "OFF",
           "Save Schedule",
           "Cancel"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 209,
+        "nearby": [
+          "Update check interval (minutes)",
+          "Add Webhook",
+          "Save Webhooks"
         ]
       },
       {
@@ -48566,7 +48868,7 @@
     "Scan the QR code and confirm your authenticator code to finish. You'll stay signed in.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 704,
+        "line": 706,
         "nearby": [
           "Current Console Password",
           "Your login password",
@@ -50027,6 +50329,18 @@
         ]
       }
     ],
+    "Send Test": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 193,
+        "nearby": [
+          "Remove signing secret",
+          "Save your changes first.",
+          "Remove",
+          "Update check interval (minutes)"
+        ]
+      }
+    ],
     "Sender": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
@@ -50105,7 +50419,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 448,
+        "line": 449,
         "nearby": [
           "Care Package",
           "Home",
@@ -50260,7 +50574,7 @@
     "Server listing issue:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 837,
+        "line": 839,
         "nearby": [
           "Disabled",
           "Refresh",
@@ -50272,7 +50586,7 @@
     "Server Listing:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 830,
+        "line": 832,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -50304,10 +50618,20 @@
         ]
       }
     ],
+    "Server restart": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 10,
+        "nearby": [
+          "Game update available",
+          "Console update available"
+        ]
+      }
+    ],
     "Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 894,
+        "line": 896,
         "nearby": [
           "Collapse Server Startup",
           "Expand Server Startup",
@@ -50319,7 +50643,7 @@
     "Server Startup Save Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 544,
+        "line": 546,
         "nearby": [
           "The Battlegroup will start automatically after the Linux host boots.",
           "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
@@ -50331,7 +50655,7 @@
     "Server Startup Saved": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 538,
+        "line": 540,
         "nearby": [
           "Port Change Failed",
           "Saving Server Startup...",
@@ -50864,7 +51188,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 454,
+        "line": 455,
         "nearby": [
           "Updates",
           "Chat",
@@ -50903,7 +51227,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 809,
+        "line": 811,
         "nearby": [
           "Disabling...",
           "Disable Discord Sign In",
@@ -51778,10 +52102,22 @@
         ]
       }
     ],
+    "Signing secret (optional)": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 168,
+        "nearby": [
+          "Webhook URL",
+          "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
+          "Saved. Leave empty to keep it.",
+          "At least 16 characters"
+        ]
+      }
+    ],
     "Signing you out so you can log back in with the new password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 282,
+        "line": 284,
         "nearby": [
           "Changing Login Password...",
           "Login Password Changed",
@@ -52269,7 +52605,7 @@
     "Special Character": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1010,
+        "line": 1018,
         "nearby": [
           "Uppercase Letter",
           "Number",
@@ -52497,7 +52833,7 @@
     "Start Battlegroup Automatically": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 898,
+        "line": 900,
         "nearby": [
           "Expand Server Startup",
           "Server Startup",
@@ -52729,7 +53065,7 @@
     "Starting Two-Factor Setup...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 331,
+        "line": 333,
         "nearby": [
           "Could Not Start Setup",
           "Enter your current login password.",
@@ -52740,7 +53076,7 @@
     "Starting...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 706,
+        "line": 708,
         "nearby": [
           "Your login password",
           "Scan the QR code and confirm your authenticator code to finish. You'll stay signed in.",
@@ -52828,7 +53164,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "Version",
           "Permissions",
@@ -53377,7 +53713,7 @@
     "Sub-Menu": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 324,
+        "line": 327,
         "nearby": [
           "Uninstall",
           "ON",
@@ -54756,7 +55092,7 @@
     "The Battlegroup will start automatically after the Linux host boots.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 540,
+        "line": 542,
         "nearby": [
           "Saving Server Startup...",
           "Server Startup Saved",
@@ -54792,7 +55128,7 @@
     "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 899,
+        "line": 901,
         "nearby": [
           "Server Startup",
           "Start Battlegroup Automatically",
@@ -54874,7 +55210,7 @@
     "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 541,
+        "line": 543,
         "nearby": [
           "Server Startup Saved",
           "The Battlegroup will start automatically after the Linux host boots.",
@@ -55169,7 +55505,7 @@
     "The login password is managed by": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 604,
+        "line": 606,
         "nearby": [
           "Login Password",
           "Change the password used to sign in to this web console.",
@@ -55814,7 +56150,7 @@
     "This addon is deprecated and may stop receiving updates.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 460,
+        "line": 463,
         "nearby": [
           "More",
           "This addon is installed locally but is no longer listed in the community catalog.",
@@ -55826,7 +56162,7 @@
     "This addon is installed locally but is no longer listed in the community catalog.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 459,
+        "line": 462,
         "nearby": [
           "Less",
           "More",
@@ -55838,7 +56174,7 @@
     "This addon is no longer supported by its maintainer.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 461,
+        "line": 464,
         "nearby": [
           "This addon is installed locally but is no longer listed in the community catalog.",
           "This addon is deprecated and may stop receiving updates.",
@@ -55850,7 +56186,7 @@
     "This addon was blocked for safety and cannot be installed or opened.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 463,
+        "line": 466,
         "nearby": [
           "This addon is no longer supported by its maintainer.",
           "This addon was removed from the community catalog.",
@@ -55861,7 +56197,7 @@
     "This addon was removed from the community catalog.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 462,
+        "line": 465,
         "nearby": [
           "This addon is deprecated and may stop receiving updates.",
           "This addon is no longer supported by its maintainer.",
@@ -56000,7 +56336,7 @@
     "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 862,
+        "line": 864,
         "nearby": [
           "Refresh",
           "Server listing issue:",
@@ -56253,7 +56589,7 @@
     "This pinned addon is not installed, enabled, or fully loaded yet.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 232,
+        "line": 235,
         "nearby": [
           "Loading...",
           "Addon unavailable.",
@@ -56323,7 +56659,7 @@
     "This protects the console's separate password login. Don't know it? Check": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 700,
+        "line": 702,
         "nearby": [
           "Disable Two Factor Authentication",
           "Off by default. Turn it on to require an authenticator app code (plus 10 one-time recovery codes as backup) in addition to your password at sign-in.",
@@ -57286,7 +57622,7 @@
     "Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 666,
+        "line": 668,
         "nearby": [
           "Regenerate Recovery Codes",
           "Disable Two Factor Authentication",
@@ -57298,7 +57634,7 @@
     "Two Factor Authentication": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 638,
+        "line": 640,
         "nearby": [
           "Collapse Two Factor Authentication",
           "Expand Two Factor Authentication",
@@ -57310,7 +57646,7 @@
     "Two Factor Authentication Disabled": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 382,
+        "line": 384,
         "nearby": [
           "Disable",
           "Disabling Two Factor Authentication...",
@@ -57321,7 +57657,7 @@
     "Two-factor is enabled, so changing the password needs a current code from your authenticator as well.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 620,
+        "line": 622,
         "nearby": [
           "Authenticator Code",
           "6-digit code",
@@ -57382,6 +57718,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 157,
+        "nearby": [
+          "No webhooks configured yet.",
+          "Name",
+          "Discord",
+          "Generic JSON"
+        ]
+      },
+      {
         "file": "console/web/src/features/database/DatabaseSchemaBrowser.tsx",
         "line": 165,
         "nearby": [
@@ -57424,7 +57770,7 @@
     "Type \"forget\" to confirm.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 450,
+        "line": 452,
         "nearby": [
           "Enable Failed",
           "Not Confirmed",
@@ -57436,7 +57782,7 @@
     "Type &ldquo;forget&rdquo; To Confirm": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 746,
+        "line": 748,
         "nearby": [
           "Authenticator Code",
           "Current 6-digit code",
@@ -57693,7 +58039,7 @@
     "Uninstall": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 120,
+        "line": 123,
         "nearby": [
           "Enable Failed",
           "Disable Failed",
@@ -57703,7 +58049,7 @@
       },
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 322,
+        "line": 325,
         "nearby": [
           "Close",
           "Open",
@@ -57714,7 +58060,7 @@
     "Uninstall Failed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 130,
+        "line": 133,
         "nearby": [
           "Uninstall",
           "Addon Uninstalled",
@@ -58348,7 +58694,7 @@
     "Update": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 320,
+        "line": 323,
         "nearby": [
           "Install",
           "Updating...",
@@ -58372,7 +58718,7 @@
     "Update Addon": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 86,
+        "line": 89,
         "nearby": [
           "Install Failed",
           "Update Blocked",
@@ -58404,7 +58750,7 @@
     "Update Blocked": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 77,
+        "line": 80,
         "nearby": [
           "Addon Installed",
           "Install Failed",
@@ -58425,6 +58771,18 @@
         ]
       }
     ],
+    "Update check interval (minutes)": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 201,
+        "nearby": [
+          "Send Test",
+          "Remove",
+          "Add Webhook",
+          "Saving..."
+        ]
+      }
+    ],
     "Update Complete": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -58440,7 +58798,7 @@
     "Update Failed": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 95,
+        "line": 98,
         "nearby": [
           "Update Addon",
           "Addon Updated",
@@ -58607,7 +58965,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 452,
+        "line": 453,
         "nearby": [
           "Database",
           "Backups",
@@ -58716,7 +59074,7 @@
     "Updating...": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 320,
+        "line": 323,
         "nearby": [
           "Installing...",
           "Install",
@@ -58828,7 +59186,7 @@
     "Uppercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 1008,
+        "line": 1016,
         "nearby": [
           "At Least 13 Characters",
           "Lowercase Letter",
@@ -59362,7 +59720,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 435,
+        "line": 436,
         "nearby": [
           "Live Map",
           "Bases",
@@ -59485,7 +59843,7 @@
     "Verify Generated Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 975,
+        "line": 983,
         "nearby": [
           "ABCD-EF12-3456",
           "Verifying...",
@@ -59521,7 +59879,7 @@
     "Verifying Listing Claim...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 551,
+        "line": 553,
         "nearby": [
           "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
           "Server Startup Save Failed",
@@ -59579,7 +59937,7 @@
     "Verifying...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 975,
+        "line": 983,
         "nearby": [
           "Generated Claim Code",
           "ABCD-EF12-3456",
@@ -59591,7 +59949,7 @@
     "Version": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 300,
+        "line": 303,
         "nearby": [
           "Addons",
           "Addon",
@@ -60201,7 +60559,7 @@
     "Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 920,
+        "line": 922,
         "nearby": [
           "Collapse Web Console Port",
           "Expand Web Console Port",
@@ -60213,12 +60571,36 @@
     "Web Console Port Saved": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 495,
+        "line": 497,
         "nearby": [
           "Enter a port number between 1 and 65535.",
           "Saving Web Console Port...",
           "Port Change Failed",
           "Saving Server Startup..."
+        ]
+      }
+    ],
+    "Webhook URL": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 163,
+        "nearby": [
+          "Discord",
+          "Generic JSON",
+          "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
+          "Signing secret (optional)"
+        ]
+      }
+    ],
+    "Webhooks": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 954,
+        "nearby": [
+          "Collapse Webhooks",
+          "Expand Webhooks",
+          "Collapse Public Listing Profile",
+          "Expand Public Listing Profile"
         ]
       }
     ],
@@ -60492,7 +60874,7 @@
     "Working": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
-        "line": 316,
+        "line": 319,
         "nearby": [
           "Status",
           "Actions",
@@ -60650,7 +61032,7 @@
     "You can turn on &ldquo;Require Discord two-factor for Owner and Admin&rdquo; under Discord → Discord Sign In (Change application credentials) to keep two-factor protection on your Discord login.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 669,
+        "line": 671,
         "nearby": [
           "Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.",
           "Disabling this will leave your console with no two-factor authentication anywhere. Discord sign in does not require Discord 2FA for your role.",
@@ -60709,7 +61091,7 @@
     "Your application and access roles are saved. Enable Discord sign in whenever you are ready.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 722,
+        "line": 724,
         "nearby": [
           "Discord Sign In",
           "Disabled",
@@ -60836,7 +61218,7 @@
     "Your existing recovery codes stop working the moment new ones are issued.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 643,
+        "line": 645,
         "nearby": [
           "Off",
           "Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.",
@@ -60872,7 +61254,7 @@
     "Your login password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 645,
+        "line": 647,
         "nearby": [
           "Your existing recovery codes stop working the moment new ones are issued.",
           "Current Console Password",
@@ -60882,7 +61264,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 702,
+        "line": 704,
         "nearby": [
           "on the host, or ask whoever manages the server.",
           "Current Console Password",
@@ -60892,7 +61274,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 735,
+        "line": 737,
         "nearby": [
           "Remove the saved application credentials, connected Discord server, and access roles from this Console. Your Discord application is kept in Discord. You can connect it again later using its credentials.",
           "Current Console Password",
@@ -60902,7 +61284,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 784,
+        "line": 786,
         "nearby": [
           "Discord access stops immediately. Your application and role settings are kept, and you can still use your Console password. This page will wait for the Console to finish rebuilding.",
           "Current Console Password",
@@ -60914,7 +61296,7 @@
     "Your login password (to disable)": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 676,
+        "line": 678,
         "nearby": [
           "Cancel",
           "Current Console Password",
