@@ -9,6 +9,7 @@ import { ExperimentalFeatures } from "./ExperimentalFeatures";
 import { EncryptedApiSection } from "./EncryptedApiSection";
 import { VoiceRelaySection } from "./VoiceRelaySection";
 import type { RestartGate } from "../server/restartQueueGuard";
+import { WebhooksSection } from "./WebhooksSection";
 import { ConsoleAccessNotice, type ConsoleAccessStatus } from "./ConsoleAccessNotice";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
 
@@ -67,6 +68,7 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
   const [apiKeysOpen, setApiKeysOpen] = useState(false);
   const [encryptedApiOpen, setEncryptedApiOpen] = useState(false);
   const [voiceRelayOpen, setVoiceRelayOpen] = useState(false);
+  const [webhooksOpen, setWebhooksOpen] = useState(false);
   const [serverStartupOpen, setServerStartupOpen] = useState(false);
   const [serverStartupSaving, setServerStartupSaving] = useState(false);
   const [serverStartupResult, setServerStartupResult] = useState<SettingsTaskResult | null>(null);
@@ -398,6 +400,12 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
         <div className={`playerAdmin_toggle settings-voice-relay-toggle ${voiceRelayOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-expanded={voiceRelayOpen} aria-label={voiceRelayOpen ? "Collapse Voice Relay" : "Expand Voice Relay"} onClick={() => setVoiceRelayOpen(!voiceRelayOpen)}>{voiceRelayOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Voice Relay</span></button>
           {voiceRelayOpen && <div className="playerAdmin_toggleBody"><VoiceRelaySection confirmAction={confirmAction} restartGate={restartGate} /></div>}
+        </div>
+      </LayoutWidget>
+      <LayoutWidget id="settings.webhooks" widgetTitle="Webhooks">
+        <div className={`playerAdmin_toggle settings-webhooks-toggle ${webhooksOpen ? "open" : ""}`}>
+          <button className="playerAdmin_toggleHeader" aria-label={webhooksOpen ? "Collapse Webhooks" : "Expand Webhooks"} onClick={() => setWebhooksOpen(!webhooksOpen)}>{webhooksOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Webhooks</span></button>
+          {webhooksOpen && <div className="playerAdmin_toggleBody"><WebhooksSection /></div>}
         </div>
       </LayoutWidget>
       <LayoutWidget id="settings.apiKeys" widgetTitle="API Keys">

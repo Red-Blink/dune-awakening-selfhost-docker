@@ -9,6 +9,7 @@ export const COMMUNITY_ADDONS_INDEX_URL = "https://raw.githubusercontent.com/Red
 const MAX_COMMUNITY_ADDONS = 200;
 const MAX_ADDON_ARCHIVE_BYTES = 50 * 1024 * 1024;
 const COMMUNITY_CACHE_TTL_MS = 60 * 60 * 1000;
+const MANUAL_REFRESH_COOLDOWN_MS = 30_000;
 const COMMUNITY_CACHE_STALE_MS = 24 * 60 * 60 * 1000;
 const GITHUB_API_VERSION = "2022-11-28";
 const GITHUB_USER_AGENT = "redblink-dune-docker-console";
@@ -36,18 +37,19 @@ const ALLOWED_ADDON_PERMISSIONS = new Set([
 ]);
 const communityCatalogCaches = new WeakMap();
 
-export async function fetchCommunityAddons(fetchImpl = globalThis.fetch, indexUrl = COMMUNITY_ADDONS_INDEX_URL) {
+export async function fetchCommunityAddons(fetchImpl = globalThis.fetch, indexUrl = COMMUNITY_ADDONS_INDEX_URL, { refresh = false } = {}) {
   if (typeof fetchImpl !== "function") throw new Error("Fetch is unavailable in this runtime.");
   const cache = communityCatalogCache(fetchImpl, indexUrl);
   const now = Date.now();
-  if (cache.value && cache.expiresAt > now && cache.staleUntil > now) return cache.value;
+  if (cache.inFlight) return cache.inFlight;
   if (cache.error && cache.retryAt > now) {
-    if (cache.value && cache.staleUntil > now && isTransientCommunityFetchError(cache.error)) return cache.value;
+    if (cache.value && cache.staleUntil > now && isTransientCommunityFetchError(cache.error)) return staleCatalog(cache);
     throw cache.error;
   }
-  if (cache.inFlight) return cache.inFlight;
+  if (cache.value && cache.expiresAt > now && (!refresh || cache.nextManualRefresh > now)) return cache.value;
 
-  cache.inFlight = refreshCommunityAddons(fetchImpl, indexUrl, cache);
+  if (refresh) cache.nextManualRefresh = now + MANUAL_REFRESH_COOLDOWN_MS;
+  cache.inFlight = refreshCommunityAddons(fetchImpl, indexUrl, cache, refresh);
   try {
     return await cache.inFlight;
   } finally {
@@ -55,34 +57,36 @@ export async function fetchCommunityAddons(fetchImpl = globalThis.fetch, indexUr
   }
 }
 
-async function refreshCommunityAddons(fetchImpl, indexUrl, cache) {
+function staleCatalog(cache) {
+  return { ...cache.value, stale: true, retryAt: new Date(cache.retryAt).toISOString() };
+}
+
+async function refreshCommunityAddons(fetchImpl, indexUrl, cache, refresh) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    const response = await fetchCommunityJson(fetchImpl, indexUrl, { signal: controller.signal, etag: cache.etag });
-    if (response?.status === 304 && cache.value) {
-      cache.value = await enrichCommunityAddonSourceUrls(cache.index, fetchImpl, controller.signal, cache.manifests);
-      cache.error = null;
-      cache.expiresAt = Date.now() + COMMUNITY_CACHE_TTL_MS;
-      cache.staleUntil = Date.now() + COMMUNITY_CACHE_STALE_MS;
-      return cache.value;
+    const response = await fetchCommunityJson(fetchImpl, indexUrl, { signal: controller.signal, etag: cache.etag, refresh });
+    if (response?.status !== 304 || !cache.index) {
+      if (!response?.ok) throw communityFetchError("Community addons index", response);
+      cache.index = normalizeCommunityAddonsIndex(await response.json(), indexUrl);
+      cache.etag = responseHeader(response, "etag");
     }
-    if (!response?.ok) throw communityFetchError("Community addons index", response);
-    const data = await response.json();
-    const index = normalizeCommunityAddonsIndex(data, indexUrl);
-    const value = await enrichCommunityAddonSourceUrls(index, fetchImpl, controller.signal, cache.manifests);
-    cache.index = index;
+    const index = await enrichCommunityAddonSourceUrls(cache.index, fetchImpl, controller.signal, cache.manifests);
+    const value = { ...index, checkedAt: new Date(Date.now()).toISOString() };
     cache.error = null;
     cache.value = value;
-    cache.etag = responseHeader(response, "etag");
     cache.expiresAt = Date.now() + COMMUNITY_CACHE_TTL_MS;
     cache.staleUntil = Date.now() + COMMUNITY_CACHE_STALE_MS;
     return value;
   } catch (error) {
     cache.error = error;
+    cache.expiresAt = 0;
     cache.retryAt = Date.now() + Math.min(COMMUNITY_CACHE_STALE_MS, Math.max(60_000, retryDelayMs(error)));
+    if (error.retryAfter || error.rateLimitRemaining === "0") {
+      error.message += ` Try again after ${new Date(cache.retryAt).toISOString()}.`;
+    }
     if (cache.value && cache.staleUntil > Date.now() && isTransientCommunityFetchError(error)) {
-      return cache.value;
+      return staleCatalog(cache);
     }
     throw error;
   } finally {
@@ -134,14 +138,14 @@ function communityCatalogCache(fetchImpl, indexUrl) {
   }
   let cache = caches.get(indexUrl);
   if (!cache) {
-    cache = { value: null, index: null, manifests: new Map(), etag: "", expiresAt: 0,
+    cache = { value: null, index: null, manifests: new Map(), etag: "", expiresAt: 0, nextManualRefresh: 0,
       staleUntil: 0, inFlight: null, error: null, retryAt: 0 };
     caches.set(indexUrl, cache);
   }
   return cache;
 }
 
-async function fetchCommunityJson(fetchImpl, url, { signal, etag = "" } = {}) {
+async function fetchCommunityJson(fetchImpl, url, { signal, etag = "", refresh = false } = {}) {
   const githubUrl = githubContentsApiUrl(url);
   const token = String(process.env.DUNE_SELF_UPDATE_TOKEN || "").trim();
   const useApi = Boolean(githubUrl && token);
@@ -154,6 +158,7 @@ async function fetchCommunityJson(fetchImpl, url, { signal, etag = "" } = {}) {
     : { accept: "application/json" };
   if (useApi) headers.authorization = `Bearer ${token}`;
   if (etag) headers["if-none-match"] = etag;
+  if (refresh) headers["cache-control"] = "no-cache";
   const response = await fetchImpl(useApi ? githubUrl : url, { headers, signal });
   if (githubUrl && [403, 429].includes(response?.status)) {
     // One alternative host only; ETags and credentials never cross hosts.
@@ -161,6 +166,7 @@ async function fetchCommunityJson(fetchImpl, url, { signal, etag = "" } = {}) {
       accept: "application/vnd.github.raw+json", "user-agent": GITHUB_USER_AGENT,
       "x-github-api-version": GITHUB_API_VERSION
     };
+    if (refresh) fallbackHeaders["cache-control"] = "no-cache";
     try {
       const fallback = await fetchImpl(useApi ? url : githubUrl, { headers: fallbackHeaders, signal });
       if (fallback?.ok) return fallback;
@@ -215,6 +221,10 @@ function isTransientCommunityFetchError(error) {
 function retryDelayMs(error) {
   const retryAfterSeconds = Number(error?.retryAfter || 0);
   if (Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0) return retryAfterSeconds * 1000;
+  if (error?.retryAfter && !Number.isFinite(retryAfterSeconds)) {
+    const delay = Date.parse(error.retryAfter) - Date.now();
+    if (delay > 0) return delay;
+  }
   const resetSeconds = Number(error?.rateLimitReset || 0) - Math.floor(Date.now() / 1000);
   if (Number.isFinite(resetSeconds) && resetSeconds > 0) return resetSeconds * 1000;
   return 60 * 1000;
