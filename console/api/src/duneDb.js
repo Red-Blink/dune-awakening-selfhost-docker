@@ -8872,7 +8872,9 @@ const VEHICLE_STATUS_FILTERS = {
 // and the listBases shared-with lateral (resolved only on the paged rows).
 // `status` defaults to "all" so the player-scoped list and existing API
 // callers are unchanged.
-export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all" } = {}) {
+// ownedOutright (the player tier): with a playerId, only vehicles that player
+// holds at rank 1, and neither search nor sort looks at owner names.
+export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all", ownedOutright = false } = {}) {
   const requiredTables = [
     "vehicles", "vehicle_modules", "actors", "permission_actor",
     "permission_actor_rank", "player_state", "actor_fgl_entities", "fgl_entities"
@@ -8916,7 +8918,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
   const safePageSize = intParam(pageSize, "pageSize", 1, 200);
   const safePage = intParam(page, "page", 0);
   const offset = safePage * safePageSize;
-  const safeSortColumn = Object.hasOwn(VEHICLE_SORT_COLUMNS, sortColumn) ? sortColumn : "name";
+  const safeSortColumn = Object.hasOwn(VEHICLE_SORT_COLUMNS, sortColumn) && !(ownedOutright && sortColumn === "owner") ? sortColumn : "name";
   const safeSortDirection = String(sortDirection).toLowerCase() === "desc" ? "desc" : "asc";
   const sortOrder = VEHICLE_SORT_COLUMNS[safeSortColumn].order;
   const pagedOrder = [...sortOrder, ...(sortOrder.includes("id") ? [] : ["id"])]
@@ -8937,11 +8939,13 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           from dune.permission_actor_rank par
           where par.permission_actor_id=vc.id and par.player_id=$${controllerParam}
         ) viewer on true`;
-    filters.push(access === "owner"
-      ? `(vc.owner_account_id=$${accountParam} or viewer.rank=1)`
-      : access === "coowner"
-        ? `(vc.owner_account_id is distinct from $${accountParam} and viewer.rank=2)`
-        : `(vc.owner_account_id=$${accountParam} or viewer.rank is not null)`);
+    filters.push(ownedOutright
+      ? "viewer.rank=1"
+      : access === "owner"
+        ? `(vc.owner_account_id=$${accountParam} or viewer.rank=1)`
+        : access === "coowner"
+          ? `(vc.owner_account_id is distinct from $${accountParam} and viewer.rank=2)`
+          : `(vc.owner_account_id=$${accountParam} or viewer.rank is not null)`);
     relationshipSql = `case
             when vc.owner_account_id=$${accountParam} or viewer.rank=1 then 'Owner'
             when viewer.rank=2 then 'Co-Owner'
@@ -8957,7 +8961,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
     const exactParam = values.length;
     filters.push(`(coalesce(vc.clean_name, vc.type) ilike $${likeParam}`
       + ` or vc.type ilike $${likeParam}`
-      + ` or coalesce(own.owner, '') ilike $${likeParam}`
+      + (ownedOutright ? "" : ` or coalesce(own.owner, '') ilike $${likeParam}`)
       + ` or vc.map ilike $${likeParam}`
       + ` or vc.id::text = $${exactParam})`);
   }

@@ -139,6 +139,7 @@ export function ownedListOptions(linked, query) {
   return {
     playerId,
     access: "owner",
+    ownedOutright: true,
     q: typeof query?.q === "string" ? query.q : "",
     page: query?.page ?? 0,
     includeGenerators: false,
@@ -184,6 +185,11 @@ export async function playerOwnedAssetsBody({ duneDb, db, session, path, query, 
   if (path === "/api/storage") return redactSharedWith(await duneDb.listOwnedStorage(db, linked.player_controller_id));
   const result = path === "/api/bases" ? await duneDb.listBases(db, options) : await duneDb.listVehicles(db, options);
   return redactSharedWith(result);
+}
+
+// Extra listVehicles options for the /api/players/<id>/vehicles route.
+export function playerVehicleLimits(session) {
+  return session?.tier === "player" ? { ownedOutright: true } : {};
 }
 
 // The `access` filter for /api/players/<id>/bases|vehicles: a player always gets
