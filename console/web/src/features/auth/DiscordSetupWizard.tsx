@@ -137,7 +137,7 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
         adminRoleIds: c["DISCORD_CONSOLE_ADMIN_ROLE_IDS"] || "",
         moderatorRoleIds: c["DISCORD_CONSOLE_MODERATOR_ROLE_IDS"] || "",
         playerRoleIds: c["DISCORD_CONSOLE_PLAYER_ROLE_IDS"] || "",
-        requireMfa: Boolean(c["DISCORD_OAUTH_REQUIRE_MFA_TIERS"]),
+        requireMfa: String(c["DISCORD_OAUTH_REQUIRE_MFA_TIERS"] || "").trim().toLowerCase() !== "none",
       });
     } else {
       setApp({ clientId: "", redirectUri: "", secretSaved: false, configured: false, mappingConfigured: false, adminRoleIds: "", moderatorRoleIds: "", playerRoleIds: "", requireMfa: true });

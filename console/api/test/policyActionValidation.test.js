@@ -130,7 +130,7 @@ test("every shipped default policy passes its own validator", () => {
 // ---- setPolicies ----
 
 test("a valid policy still saves, and the structural checks still run first", () => {
-  assert.equal(setPolicies(withAdmin([{ Effect: "Allow", Action: ["players:read", "bases:*"] }])).ok, true);
+  assert.equal(setPolicies(withAdmin([{ Effect: "Allow", Action: ["players:read", "bases:read", "vehicles:*"] }])).ok, true);
   // An unknown action must not mask the two older failures.
   assert.match(setPolicies({ owner: { tier: "owner", statements: [{ Effect: "Maybe", Action: "nope:nope" }] } }).error,
     /valid tier documents/);
@@ -162,9 +162,8 @@ function writePolicyFile(docs) {
 
 test("a hand-edited file with a dead pattern loads, and says so", () => {
   // Reported, NOT discarded. setPolicies refuses these on save, so a stored
-  // file can only acquire one by hand-editing -- and throwing the whole
-  // document away would silently revert the operator's entire policy to
-  // defaults, a far bigger surprise than the dead pattern itself.
+  // file can only acquire one by hand-editing, and the operator's document
+  // stays in force.
   const root = writePolicyFile(withAdmin([
     { Effect: "Deny", Action: ["players:reset-progression"] },
     { Effect: "Allow", Action: ["players:read", "bases:*"] }
@@ -183,13 +182,14 @@ test("a hand-edited file with a dead pattern loads, and says so", () => {
   }
 });
 
-test("a structurally invalid file falls back to defaults and reports it", () => {
+test("a structurally invalid file keeps the owner able to repair it and reports it", () => {
   const root = writePolicyFile({ owner: { tier: "owner", statements: [{ Effect: "Maybe", Action: "*" }] } });
   try {
     const result = loadPolicies(root);
-    assert.equal(result.source, "defaults");
+    assert.equal(result.source, "partial");
     assert.equal(result.invalid, true);
-    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "defaults must be in force");
+    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "the built-in owner policy must be in force");
+    assert.equal(evaluate({ tier: "admin" }, "server:read"), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
     restoreDefaults();

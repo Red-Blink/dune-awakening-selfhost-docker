@@ -52,7 +52,7 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | GET | `/api/auth/discord/start` | Begin Discord sign-in (302 to Discord; sets the PKCE state cookie). With `?setup=1` (owner session required — the admin password comes first) the round-trip is *setup mode*: the callback captures identity + guild list for the wizard and mints no session | `setup` (query, optional) |
 | GET | `/api/auth/discord/callback` | Discord redirects here; resolves the tier — the home server's owner is Owner, else the highest mapped role (or the owner allowlist when bootstrap is on); with a bot handoff configured the handoff is authoritative — applies the Discord-2FA gate, and sets the session cookie. Failures render an HTML page with a link back to sign-in and set no cookie | `code`, `state` (query) |
 | GET | `/api/health` | Health check | None |
-| GET | `/api/setup/state` | Get setup completion state | None |
+| GET | `/api/setup/state` | Get setup completion state. The saved Discord sign-in settings are included only for callers with `settings:read` | None |
 | POST | `/api/setup/preflight` | Run preflight checks | None |
 | POST | `/api/setup/write-config` | Write setup config | `SERVER_IP?`, `SERVER_IP_MODE?`, `SERVER_TITLE?`, `SERVER_REGION?`, `HOST_DATACENTER_ID?` (letters, digits, dots and hyphens, max 253; 400 if invalid), `SERVER_PROVIDER?`, `STEAM_APP_ID?`, `BATTLEGROUP_ID?`. Other keys are ignored |
 | POST | `/api/setup/save-token` | Save Funcom token | `token` (string, at least 20 characters) |
@@ -911,6 +911,11 @@ to the combined marker response and the dedicated player, base, storage, spice,
 and POI responses, so announcement tools and bots do not need to duplicate the
 coordinate conversion.
 
+The routes need `maps:read`, except `teleport-player`, which needs `maps:teleport`. The four
+single-layer routes need a second permission as well: `players` also needs `players:read`,
+`bases` needs `bases:read`, `storage` needs `storage:read`, and `services` needs `server:read`.
+`markers`, `overlays` and `capabilities` leave out any of those layers the caller cannot read.
+
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | GET | `/api/map/capabilities` | Get map feature capabilities | None |
@@ -971,8 +976,9 @@ only` transaction, and Postgres refuses the write whatever the classifier
 concluded. The transaction is the guarantee; the action decides which path is
 taken and whether a backup is made.
 
-The default `admin` policy grants `database:query` and denies `database:execute`;
-`owner` holds both. Use `/api/database/export` for read-only result export.
+`database:query` and `database:execute` are owner-only; the default `admin`
+policy keeps the table routes (`database:read`). Use `/api/database/export` for
+read-only result export.
 
 A body with nothing to execute — empty, whitespace, `;`, or entirely
 commented-out SQL — returns `400` first. Such input does not start with a read
@@ -1112,7 +1118,7 @@ semantics.
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | POST | `/api/settings/admin-password` | Change admin password | `currentPassword`, `newPassword`, plus `totpCode` when a second factor is enrolled |
-| POST | `/api/setup/write-oauth-config` | Save Discord OAuth settings incl. role→tier mapping and the 2FA-required tiers | `DISCORD_OAUTH_CLIENT_ID`, `DISCORD_OAUTH_REDIRECT_URI`, `DISCORD_HOME_GUILD_ID`, `DISCORD_OAUTH_OWNER_ALLOWLIST`, `DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP`, `DISCORD_CONSOLE_{ADMIN,MODERATOR,PLAYER}_ROLE_IDS`, `DISCORD_OAUTH_REQUIRE_MFA_TIERS` |
+| POST | `/api/setup/write-oauth-config` | Save Discord OAuth settings incl. role→tier mapping and the 2FA-required tiers | `DISCORD_OAUTH_CLIENT_ID`, `DISCORD_OAUTH_REDIRECT_URI`, `DISCORD_HOME_GUILD_ID`, `DISCORD_OAUTH_OWNER_ALLOWLIST`, `DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP`, `DISCORD_CONSOLE_{ADMIN,MODERATOR,PLAYER}_ROLE_IDS`, `DISCORD_OAUTH_REQUIRE_MFA_TIERS` (tier list; empty means the default `owner,admin`, `none` turns the check off) |
 | POST | `/api/setup/discord-finalize` | Complete the guided setup from an owner session (owner session is the authorization; no password): a server the captured identity **owns**, and the role mapping; writes the config and reports `restartRequired`; returns 400 `operator_mfa_missing` if the request asks to require Discord 2FA while the captured account has 2FA off (self-lockout guard) | `guildId`, `adminRoleIds`, `moderatorRoleIds`, `playerRoleIds`, `requireMfa` |
 | POST | `/api/setup/discord-restart` | Owner-only: rebuild and restart the console container (via the docker socket) so a just-saved Discord config takes effect; returns 202 | None |
 | GET | `/api/setup/discord-identity` | The identity captured by this owner session's setup-mode round-trip and the servers it **owns** (only owned servers are kept; every entry has `owner: true`); 404 until a round-trip has happened | None |

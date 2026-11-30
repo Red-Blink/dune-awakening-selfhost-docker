@@ -1752,6 +1752,7 @@
     "Less than 1m",
     "Let external tools read the Console API over HTTPS using an API key. Your Console login stays at its current address.",
     "Let members use their Discord account to access the Console.",
+    "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes.",
     "Level",
     "Light Ornithopter",
     "List",
@@ -2820,6 +2821,8 @@
     "Running, newly started, and rebalanced game servers now preserve the configured emergency swap allowance.",
     "Running…",
     "Runs",
+    "Runs a care package grant cycle, which gives items to players.",
+    "Runs raw SQL against the game database.",
     "Runtime Configuration",
     "Runtime Location",
     "Runtime file checks have not loaded yet.",
@@ -3139,6 +3142,7 @@
     "Signed in with Discord as",
     "Signed-in Account",
     "Signing in...",
+    "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.",
     "Signing secret (optional)",
     "Signing you out so you can log back in with the new password.",
     "Single",
@@ -5851,7 +5855,7 @@
     "Access": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 427,
+        "line": 434,
         "nearby": [
           "Choose what each access level can do. Assign people to these levels using Discord roles.",
           "Policy tier",
@@ -5883,7 +5887,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 419,
+        "line": 426,
         "nearby": [
           "Retry",
           "Loading policies",
@@ -5917,7 +5921,7 @@
     "access.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 537,
+        "line": 544,
         "nearby": [
           "Check Again",
           "Changes apply to everyone with",
@@ -7297,7 +7301,7 @@
     "Advanced JSON": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 431,
+        "line": 438,
         "nearby": [
           "Policy editor view",
           "Permissions",
@@ -7309,7 +7313,7 @@
     "Advanced JSON contains invalid JSON. Correct it before changing permissions.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 453,
+        "line": 460,
         "nearby": [
           "Clear search",
           "Show Technical Names",
@@ -7492,7 +7496,7 @@
     "All Categories": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 447,
+        "line": 454,
         "nearby": [
           "Search permissions...",
           "Permission Category",
@@ -7809,7 +7813,7 @@
     "Allowed": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 427,
+        "line": 434,
         "nearby": [
           "Permission",
           "Permissions",
@@ -7818,7 +7822,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 464,
+        "line": 471,
         "nearby": [
           "Advanced JSON contains invalid JSON. Correct it before changing permissions.",
           "No permissions match your search.",
@@ -7827,7 +7831,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 518,
+        "line": 525,
         "nearby": [
           "Check Permissions",
           "Denied",
@@ -7958,7 +7962,7 @@
     "Alters the running code to repair a failed update.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 90,
+        "line": 97,
         "nearby": [
           "Character/server-transfer policy (identity + economy impact).",
           "Deploys new code to the running server.",
@@ -7967,7 +7971,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 91,
+        "line": 98,
         "nearby": [
           "Deploys new code to the running server.",
           "Overwrites the live database from a backup (irreversible).",
@@ -9768,9 +9772,9 @@
     "Back to sign in": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 187,
+        "line": 192,
         "nearby": [
-          "Loading setup",
+          "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.",
           "Cancel",
           "Sign In Again"
         ]
@@ -12765,7 +12769,7 @@
     "Changes apply to everyone with": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 537,
+        "line": 544,
         "nearby": [
           "Denied",
           "Check Again",
@@ -12789,7 +12793,7 @@
     "Changes care package economy configuration.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 98,
+        "line": 105,
         "nearby": [
           "First-run provisioning of the console itself.",
           "Creates an in-game care package and its contents.",
@@ -13030,9 +13034,9 @@
     "Character/server-transfer policy (identity + economy impact).": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 88,
+        "line": 95,
         "nearby": [
-          "Direct edits to database tables.",
+          "Runs a care package grant cycle, which gives items to players.",
           "Downloads the full database, including sensitive server and player data.",
           "Deploys new code to the running server.",
           "Alters the running code to repair a failed update."
@@ -13189,7 +13193,7 @@
     "Check Again": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 529,
+        "line": 536,
         "nearby": [
           "Allowed",
           "Denied",
@@ -13313,7 +13317,7 @@
     "Check Permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 513,
+        "line": 520,
         "nearby": [
           "No permissions match your search.",
           "Allowed",
@@ -14002,7 +14006,7 @@
     "Choose what each access level can do. Assign people to these levels using Discord roles.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 419,
+        "line": 426,
         "nearby": [
           "Loading policies",
           "Access Control",
@@ -14455,7 +14459,7 @@
     "Clear search": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 449,
+        "line": 456,
         "nearby": [
           "Permission Category",
           "All Categories",
@@ -15765,7 +15769,7 @@
           "Authenticator Code",
           "6-digit code",
           "Loading setup",
-          "Cancel"
+          "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again."
         ]
       }
     ],
@@ -17107,7 +17111,7 @@
     "Could Not Load Access Rules": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 277,
+        "line": 284,
         "nearby": [
           "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.",
           "Reference skill-module catalog used by Character Admin's skill editor.",
@@ -17497,7 +17501,7 @@
     "Creates an in-game care package and its contents.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 97,
+        "line": 104,
         "nearby": [
           "Updates third-party code running in the console process.",
           "First-run provisioning of the console itself.",
@@ -19649,7 +19653,7 @@
     "Denied": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 519,
+        "line": 526,
         "nearby": [
           "Check Permissions",
           "Allowed",
@@ -19829,7 +19833,7 @@
     "Deploys new code to the running server.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 89,
+        "line": 96,
         "nearby": [
           "Downloads the full database, including sensitive server and player data.",
           "Character/server-transfer policy (identity + economy impact).",
@@ -20126,8 +20130,8 @@
         "nearby": [
           "The Funcom game-server token and the server's public IP.",
           "The database password.",
-          "Downloads the full database, including sensitive server and player data.",
-          "Character/server-transfer policy (identity + economy impact)."
+          "Runs raw SQL against the game database.",
+          "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes."
         ]
       }
     ],
@@ -21810,10 +21814,10 @@
     "Downloads the full database, including sensitive server and player data.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 87,
+        "line": 94,
         "nearby": [
-          "The database password.",
-          "Direct edits to database tables.",
+          "Gives items, vehicles, or augments into the world (economy-inflation risk).",
+          "Runs a care package grant cycle, which gives items to players.",
           "Character/server-transfer policy (identity + economy impact).",
           "Deploys new code to the running server."
         ]
@@ -25464,7 +25468,7 @@
     "First-run provisioning of the console itself.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 96,
+        "line": 103,
         "nearby": [
           "Installs third-party code into the console process.",
           "Updates third-party code running in the console process.",
@@ -26928,6 +26932,36 @@
           "Give community members limited access to the Console.",
           "Grants currency, XP, reputation, unlocks, or skill points. Changes progression without gameplay.",
           "Destroys a player's progression (full reset, journey, keystones). The player cannot undo this."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 89,
+        "nearby": [
+          "Runs raw SQL against the game database.",
+          "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 90,
+        "nearby": [
+          "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 91,
+        "nearby": [
+          "Runs a care package grant cycle, which gives items to players."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 92,
+        "nearby": [
+          "Runs a care package grant cycle, which gives items to players.",
+          "Downloads the full database, including sensitive server and player data."
         ]
       }
     ],
@@ -29400,7 +29434,7 @@
     "Installs third-party code into the console process.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 94,
+        "line": 101,
         "nearby": [
           "Overwrites the live database from a backup (irreversible).",
           "Loads an untrusted backup file into the live database.",
@@ -31175,6 +31209,17 @@
         ]
       }
     ],
+    "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 88,
+        "nearby": [
+          "Direct edits to database tables.",
+          "Runs raw SQL against the game database.",
+          "Gives items, vehicles, or augments into the world (economy-inflation risk)."
+        ]
+      }
+    ],
     "Level": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
@@ -32347,7 +32392,7 @@
     "Loading policies": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 278,
+        "line": 285,
         "nearby": [
           "Could Not Load Access Rules",
           "Retry",
@@ -32445,8 +32490,8 @@
         "nearby": [
           "6-digit code",
           "Confirm",
-          "Cancel",
-          "Back to sign in"
+          "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.",
+          "Cancel"
         ]
       }
     ],
@@ -32846,7 +32891,7 @@
     "Loads an untrusted backup file into the live database.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 93,
+        "line": 100,
         "nearby": [
           "Alters the running code to repair a failed update.",
           "Overwrites the live database from a backup (irreversible).",
@@ -36462,7 +36507,7 @@
     "No permissions match your search.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 457,
+        "line": 464,
         "nearby": [
           "Show Technical Names",
           "Advanced JSON contains invalid JSON. Correct it before changing permissions.",
@@ -38854,7 +38899,7 @@
     "Overwrites the live database from a backup (irreversible).": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 92,
+        "line": 99,
         "nearby": [
           "Alters the running code to repair a failed update.",
           "Loads an untrusted backup file into the live database.",
@@ -40056,7 +40101,7 @@
     "Permission": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 427,
+        "line": 434,
         "nearby": [
           "Policy tier",
           "Access",
@@ -40073,7 +40118,7 @@
     "Permission Category": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 447,
+        "line": 454,
         "nearby": [
           "Search permissions",
           "Search permissions...",
@@ -40095,7 +40140,7 @@
     "Permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 427,
+        "line": 434,
         "nearby": [
           "Access",
           "Permission",
@@ -40105,7 +40150,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 430,
+        "line": 437,
         "nearby": [
           "Allowed",
           "Policy editor view",
@@ -40970,7 +41015,7 @@
     "Policy editor view": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 429,
+        "line": 436,
         "nearby": [
           "Permissions",
           "Allowed",
@@ -40981,7 +41026,7 @@
     "Policy tier": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 420,
+        "line": 427,
         "nearby": [
           "Access Control",
           "Choose what each access level can do. Assign people to these levels using Discord roles.",
@@ -41446,7 +41491,7 @@
     "Preview": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 432,
+        "line": 439,
         "nearby": [
           "Permissions",
           "Advanced JSON",
@@ -43568,7 +43613,7 @@
     "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 101,
+        "line": 108,
         "nearby": [
           "Seeds or alters the player-market economy.",
           "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.",
@@ -43579,7 +43624,7 @@
     "Reference skill-module catalog used by Character Admin's skill editor.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 103,
+        "line": 110,
         "nearby": [
           "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.",
           "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.",
@@ -43591,7 +43636,7 @@
     "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 102,
+        "line": 109,
         "nearby": [
           "Seeds or alters the player-market economy.",
           "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.",
@@ -47353,7 +47398,7 @@
     "Retry": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 277,
+        "line": 284,
         "nearby": [
           "Reference skill-module catalog used by Character Admin's skill editor.",
           "Could Not Load Access Rules",
@@ -48323,6 +48368,29 @@
         ]
       }
     ],
+    "Runs a care package grant cycle, which gives items to players.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 93,
+        "nearby": [
+          "Gives items, vehicles, or augments into the world (economy-inflation risk).",
+          "Downloads the full database, including sensitive server and player data.",
+          "Character/server-transfer policy (identity + economy impact)."
+        ]
+      }
+    ],
+    "Runs raw SQL against the game database.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 87,
+        "nearby": [
+          "The database password.",
+          "Direct edits to database tables.",
+          "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes.",
+          "Gives items, vehicles, or augments into the world (economy-inflation risk)."
+        ]
+      }
+    ],
     "Runtime Configuration": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
@@ -49215,7 +49283,7 @@
     "Saved": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 540,
+        "line": 547,
         "nearby": [
           "access.",
           "Saving..."
@@ -49660,7 +49728,7 @@
     "Saving...": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 540,
+        "line": 547,
         "nearby": [
           "Changes apply to everyone with",
           "access.",
@@ -50542,7 +50610,7 @@
     "Search permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 442,
+        "line": 449,
         "nearby": [
           "Advanced JSON",
           "Preview",
@@ -50564,7 +50632,7 @@
     "Search permissions...": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 443,
+        "line": 450,
         "nearby": [
           "Preview",
           "Search permissions",
@@ -50803,7 +50871,7 @@
     "Seeds or alters the player-market economy.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 99,
+        "line": 106,
         "nearby": [
           "Creates an in-game care package and its contents.",
           "Changes care package economy configuration.",
@@ -50812,7 +50880,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 100,
+        "line": 107,
         "nearby": [
           "Changes care package economy configuration.",
           "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.",
@@ -52586,7 +52654,7 @@
     "Show Technical Names": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 452,
+        "line": 459,
         "nearby": [
           "All Categories",
           "Clear search",
@@ -53058,7 +53126,7 @@
     "Sign In Again": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 188,
+        "line": 193,
         "nearby": [
           "Cancel",
           "Back to sign in"
@@ -53142,6 +53210,18 @@
           "Open navigation",
           "Administrator",
           "Role:"
+        ]
+      }
+    ],
+    "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.": [
+      {
+        "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
+        "line": 189,
+        "nearby": [
+          "Confirm",
+          "Loading setup",
+          "Cancel",
+          "Back to sign in"
         ]
       }
     ],
@@ -56357,7 +56437,7 @@
           "Console access rules, the admin password, the Console port, and 2FA recovery codes.",
           "The Funcom game-server token and the server's public IP.",
           "Direct edits to database tables.",
-          "Downloads the full database, including sensitive server and player data."
+          "Runs raw SQL against the game database."
         ]
       }
     ],
@@ -60212,7 +60292,7 @@
     "Updates third-party code running in the console process.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 95,
+        "line": 102,
         "nearby": [
           "Loads an untrusted backup file into the live database.",
           "Installs third-party code into the console process.",

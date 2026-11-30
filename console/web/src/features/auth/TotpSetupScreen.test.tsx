@@ -144,4 +144,16 @@ describe("TotpSetupScreen", () => {
     await screen.findByAltText(/authenticator qr code/i);
     expect(screen.getByText(/no longer work/i)).toBeInTheDocument();
   });
+
+  it("warns on the re-setup screen, before signing out, how to come back", async () => {
+    vi.mocked(post).mockResolvedValueOnce(SETUP_RESPONSE);
+    render(<TotpSetupScreen mode="resetup" onComplete={vi.fn()} onCancel={vi.fn()} />);
+    await screen.findByAltText(/authenticator qr code/i);
+    expect(screen.getByRole("note")).toHaveTextContent(/signing out now leaves the reset unfinished.*same recovery code/i);
+  });
+
+  it("shows no sign-out warning during first-time enrollment", async () => {
+    await renderReadyScreen();
+    expect(screen.queryByRole("note")).toBeNull();
+  });
 });

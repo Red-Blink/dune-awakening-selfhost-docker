@@ -122,6 +122,13 @@ export function ownPawnId(linked) {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+// Whether `pathId` from /api/players/<id>/... names the linked player's own
+// character. Those routes read the id as a character actor id.
+export function isOwnCharacterId(linked, pathId) {
+  const own = ownPawnId(linked);
+  return own !== null && String(own) === String(pathId);
+}
+
 // Options for duneDb.listBases / listVehicles for a player session. Everything
 // the client could use to widen the scope (playerId, access) is fixed here;
 // only paging, sort and search pass through, and page size is capped.
@@ -132,6 +139,7 @@ export function ownedListOptions(linked, query) {
   return {
     playerId,
     access: "owner",
+    ownedOutright: true,
     q: typeof query?.q === "string" ? query.q : "",
     page: query?.page ?? 0,
     includeGenerators: false,
@@ -177,6 +185,11 @@ export async function playerOwnedAssetsBody({ duneDb, db, session, path, query, 
   if (path === "/api/storage") return redactSharedWith(await duneDb.listOwnedStorage(db, linked.player_controller_id));
   const result = path === "/api/bases" ? await duneDb.listBases(db, options) : await duneDb.listVehicles(db, options);
   return redactSharedWith(result);
+}
+
+// Extra listVehicles options for the /api/players/<id>/vehicles route.
+export function playerVehicleLimits(session) {
+  return session?.tier === "player" ? { ownedOutright: true } : {};
 }
 
 // The `access` filter for /api/players/<id>/bases|vehicles: a player always gets

@@ -1836,7 +1836,11 @@ case "$cmd" in
     # no belt-and-braces migration either, unlike install|apply's eventual
     # second call once a release that HAS this fix is installed. Calling it
     # here too closes that gap for the QA path.
-    migrate_discord_role_ids_env
+    # Only a script that defines the migration runs it; calling an undefined
+    # function would stop the install here under `set -e`.
+    if declare -F migrate_discord_role_ids_env >/dev/null; then
+      migrate_discord_role_ids_env
+    fi
     refresh_shutdown_protection_after_update
     rebuild_web_console_after_update
     self_update_finish_success

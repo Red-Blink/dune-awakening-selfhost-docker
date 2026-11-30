@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createConsoleHttps, connectorClientIp, providerUrl } from "../src/services/consoleHttps.js";
+import { createConsoleHttps, providerUrl } from "../src/services/consoleHttps.js";
 import { tlsClientAddress } from "../src/services/tlsClientAddress.js";
 import { actionForRoute } from "../src/actions.js";
+import { api, getFreePort, startConsole, stopProcess, waitForHealth } from "../test-support/consoleHarness.js";
 import { evaluate } from "../src/policy.js";
 
 function fixture(t, options = {}) {
@@ -126,7 +127,7 @@ test("foreign containers and an unreachable Docker daemon never produce a false 
   f.unavailable(); await assert.rejects(f.service.stop(), /Docker could not check/);
 });
 
-test("relay follows a changed Console port across restarts, preserves requests and signs the real client", async (t) => {
+test("relay follows a changed Console port across restarts, preserves requests and vouches for no client address", async (t) => {
   const received = [];
   const backend = createServer((req, res) => {
     received.push({ url: req.url, ip: tlsClientAddress(req, f.root), headers: req.headers });
@@ -139,23 +140,41 @@ test("relay follows a changed Console port across restarts, preserves requests a
   const relayPort = f.state().relayPort;
   const response = await fetch(`http://127.0.0.1:${relayPort}/api/test?value=1`, { method: "POST", headers: { "cf-connecting-ip": "203.0.113.44", "x-dune-tls-client": "198.51.100.1", "x-dune-tls-signature": "forged", "x-forwarded-for": "198.51.100.1" }, body: "payload" });
   assert.equal(await response.text(), "payload"); assert.match(response.headers.get("set-cookie"), /; Secure/);
-  assert.equal(received[0].ip, "203.0.113.44"); assert.equal(received[0].url, "/api/test?value=1");
-  assert.equal(received[0].headers["x-forwarded-for"], undefined);
-  assert.equal((await fetch(`http://127.0.0.1:${relayPort}/api/test`)).status, 403);
+  assert.equal(received[0].ip, ""); assert.equal(received[0].url, "/api/test?value=1");
+  assert.equal(received[0].headers["x-dune-console-proxy"], "1");
+  for (const name of ["x-forwarded-for", "cf-connecting-ip", "x-dune-tls-client", "x-dune-tls-time", "x-dune-tls-signature"]) {
+    assert.equal(received[0].headers[name], undefined, name);
+  }
+  assert.equal(existsSync(join(f.root, "runtime/secrets/console-https-proxy-key.bin")), false);
   f.service.close(); await new Promise((r) => setTimeout(r, 20));
   const nextBackend = createServer((req, res) => { res.end("new port"); });
   nextBackend.listen(0, "127.0.0.1"); await once(nextBackend, "listening");
   t.after(() => { nextBackend.closeAllConnections(); nextBackend.close(); });
   const next = createConsoleHttps({ repoRoot: f.root, host: "127.0.0.1", port: nextBackend.address().port });
   t.after(() => next.close()); await next.resume();
-  assert.equal((await fetch(`http://127.0.0.1:${relayPort}/`, { headers: { "cf-connecting-ip": "203.0.113.44" } })).status, 200);
-  const changed = await fetch(`http://127.0.0.1:${relayPort}/`, { headers: { "cf-connecting-ip": "203.0.113.44" } });
+  const changed = await fetch(`http://127.0.0.1:${relayPort}/`);
+  assert.equal(changed.status, 200);
   assert.equal(await changed.text(), "new port");
 });
 
-test("provider client identity uses trusted connector output and settings remain owner-only", () => {
-  assert.equal(connectorClientIp("ngrok", { "x-forwarded-for": "192.0.2.1, 203.0.113.8" }), "203.0.113.8");
-  assert.equal(connectorClientIp("tailscale", { "x-forwarded-for": "not-an-ip" }), null);
+test("a caller of the relay port cannot name an address for ADMIN_ALLOWED_IPS", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "dune-https-allowlist-"));
+  const port = await getFreePort();
+  const proc = startConsole(port, root, { ADMIN_BIND_HOST: "127.0.0.1", ADMIN_PASSWORD: "synthetic-https-test-password", ADMIN_ALLOWED_IPS: "127.0.0.1,203.0.113.44", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: "", CONSOLE_MOCK_MODE: "1" });
+  t.after(async () => { await stopProcess(proc.child); rmSync(root, { recursive: true, force: true }); });
+  await waitForHealth(port, 15_000, proc.logs);
+  assert.equal((await api(port, "/api/health", { method: "GET" })).status, 200, "a listed direct caller still passes");
+  const f = fixture(t, { host: "127.0.0.1", port });
+  f.service.start({ provider: "cloudflare", confirmed: true }); await f.service.settled();
+  const relay = `http://127.0.0.1:${f.state().relayPort}/api/health`;
+  for (const headers of [{}, { "cf-connecting-ip": "203.0.113.44" }, { "x-forwarded-for": "203.0.113.44" }, { "x-dune-tls-client": "203.0.113.44" }]) {
+    const response = await fetch(relay, { headers });
+    assert.equal(response.status, 403, JSON.stringify(headers));
+    assert.match((await response.json()).error, /ADMIN_ALLOWED_IPS/);
+  }
+});
+
+test("managed HTTPS provider addresses are recognised and its settings remain owner-only", () => {
   assert.equal(providerUrl("cloudflare", "https://unrelated.example"), "");
   assert.equal(providerUrl("ngrok", "url=https://test.ngrok-free.dev"), "https://test.ngrok-free.dev");
   for (const method of ["GET", "POST"]) {

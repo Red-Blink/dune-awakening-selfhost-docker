@@ -36,7 +36,7 @@ import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js
 import { createSecondFactorStore } from "./auth/secondFactorStore.js";
 import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
 import { createSessionRevalidator } from "./integrations/discord/sessionRevalidator.js";
-import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
+import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
 import { createHandoff } from "./integrations/discord/handoff.js";
 import { roleTiersConfigured, roleTierConflicts, describeRoleTierConflicts, parseRoleIdList } from "./integrations/discord/roleTiers.js";
 import { redact } from "./redact.js";
@@ -79,13 +79,15 @@ import { fetchJsonWithTimeoutAndRetry } from "./services/httpWithRetry.js";
 import { handleI18nRoute, isPublicOrMeshI18nRoute } from "./services/i18nService.js";
 import { discordAdapterEnabled } from "./integrations/discord/adapter.js";
 import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js";
-import { actionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
-import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession } from "./playerScope.js";
+import { actionForRoute, earlierActionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
+import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId, playerVehicleLimits } from "./playerScope.js";
+import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, publicMark } from "./errorDisclosure.js";
 // Merged during the 2026-09-21 upstream rebase: upstream/main independently
 // added the customization-grant exports below while this branch added
 // resolveAllowedActions -- both are genuinely used (by unrelated features),
 // so this is a union, not a pick-one-side choice.
 import { evaluate, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier } from "./policy.js";
+import { assertBridgeCaller } from "./addonBridgeAccess.js";
 import { customizationGrantOutcome, liveItemGrantOk, liveItemGrantPublished, liveItemGrantWarning, summarizeCustomizationGrantResults } from "./grantResults.js";
 import { primeMessageOfTheDayOnlineState, readMessageOfTheDay, recordMessageOfTheDayScanFailure, restoreMessageOfTheDay, runMessageOfTheDayScan, saveMessageOfTheDay } from "./services/messageOfTheDay.js";
 import { primePlayerAnnouncementOnlineState, readPlayerAnnouncements, restorePlayerAnnouncements, runPlayerAnnouncementScan, savePlayerAnnouncements } from "./services/playerAnnouncements.js";
@@ -179,7 +181,7 @@ try {
 }
 const policyLoad = loadPolicies(config.repoRoot);
 if (policyLoad.invalid) {
-  console.warn(`IAM policy file at ${policyLoad.path} is not a valid policy store; using built-in defaults.`);
+  console.warn(`IAM policy file at ${policyLoad.path} is not a valid policy store; only its readable parts are in force.`);
 }
 for (const tier of policyLoad.migratedTiers || []) {
   // Every OTHER tier's stored policy loaded and applied as-authored -- see
@@ -219,8 +221,19 @@ if (config.discordOAuthConfigured) {
 const auth = createAuth(config);
 // One second-factor store instance for the process (the store enforces this;
 // constructing a second one for the same file would defeat serialization).
-const secondFactor = createSecondFactorStore({ filePath: config.secondFactorFile });
+// A recovery stays pending as long as the re-setup session it hands out lives.
+const secondFactor = createSecondFactorStore({ filePath: config.secondFactorFile, recoveryWindowMs: config.enrollmentSessionTtlMs });
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+function waitPhrase(seconds) {
+  const [count, unit] = seconds < 60 ? [seconds, "second"] : [Math.ceil(seconds / 60), "minute"];
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+function midRecoveryMessage(retryAfterSeconds) {
+  return `This console is mid-recovery. Finish the two-factor reset, or restart it by signing in with your password and the same recovery code. Otherwise your previous authenticator works again in ${waitPhrase(retryAfterSeconds)}.`;
+}
+function codeLimitMessage(retryAfterSeconds) {
+  return `Too many incorrect authenticator codes. Wait ${waitPhrase(retryAfterSeconds)}, then try again.`;
+}
 // Restricted second-factor setup scopes (RFC §4 enrollment, §2.3 recovery
 // re-setup). They differ only in how /2fa/confirm persists (enroll = if-absent,
 // resetup = overwrite an existing factor whose device was lost).
@@ -350,9 +363,12 @@ async function requireFreshTier3Proof(req, res, body, { auditUrl, action, actor 
     // factor -- see the login route's own identical branch) fell through to
     // the generic clock-skew message below, sending the operator down a
     // futile troubleshooting path instead of toward the actual situation
-    // (finish the resetup they started, or use the host-level reset).
+    // (finish or restart the resetup, or wait for it to expire).
     if (verify.reason === "recovery_pending") {
-      return deny(400, { totpRequired: true, error: "This console is mid-recovery. Finish the two-factor reset you started, or if that session expired, see the recovery guide to reset from the host." }, "totp_recovery_pending");
+      return deny(400, { totpRequired: true, error: midRecoveryMessage(verify.retryAfterSeconds) }, "totp_recovery_pending");
+    }
+    if (verify.reason === "locked") {
+      return deny(429, { totpRequired: true, error: codeLimitMessage(verify.retryAfterSeconds) }, "totp_locked", { "retry-after": String(verify.retryAfterSeconds) });
     }
     // A replay is the code you just signed in with -- the default first attempt
     // from the settings form. "Check your clock" sent operators hunting a
@@ -1204,13 +1220,12 @@ async function handleApi(req, res) {
         }
         if (consumed.reason === "recovery_pending") {
           // A recovery was already started from a different code (review
-          // finding, upstream PR #201, 2026-09-08) -- every sibling code was
-          // wiped atomically the moment the first one was consumed, so this
-          // is never "wrong code", it's "recovery already in progress
-          // elsewhere". Named separately so the operator isn't told to
-          // "check for typos" against a code that can never work again.
+          // finding, upstream PR #201, 2026-09-08) -- every sibling code is
+          // refused while it is pending, so this is not "wrong code", it's
+          // "recovery already in progress". Named separately so the operator
+          // isn't told to "check for typos" against a code that may be fine.
           audit(config, loginUrl, "auth.login", { ok: false, reason: "recovery_pending" });
-          return json(res, 401, { recoveryFailed: true, error: "A recovery was already started with a different code. Finish that reset, or if it expired, see the recovery guide to reset from the host." });
+          return json(res, 401, { recoveryFailed: true, error: `A recovery was already started with a different code. Sign in with that code to restart it, or wait ${waitPhrase(consumed.retryAfterSeconds)} for it to expire, then try again.` });
         }
         audit(config, loginUrl, "auth.login", { ok: false, reason: `recovery_${consumed.reason}` });
         return json(res, 401, { recoveryFailed: true, error: "That recovery code was not accepted. Check for typos, or use a different unused code." });
@@ -1220,9 +1235,12 @@ async function handleApi(req, res) {
       // allowed to replace -- see auth.js's makeSession doc and
       // secondFactorStore.js's commit() for why this must be factorVersion,
       // not epoch (review finding, upstream PR #201, 2026-09-06).
-      const session = auth.makeSession({ tier: "enroll", scope: "resetup", ttlMs: config.enrollmentSessionTtlMs, renewable: false, expectedFactorVersion: consumed.factorVersion });
-      setSessionCookie(res, session, config, { maxAgeSeconds: Math.floor(config.enrollmentSessionTtlMs / 1000) });
-      audit(config, loginUrl, "auth.recovery-code-consumed", { ok: true });
+      // One re-setup session at a time, and none that outlives the recovery.
+      auth.invalidateResetupSessions();
+      const ttlMs = Math.min(consumed.expiresAt - Date.now(), config.enrollmentSessionTtlMs);
+      const session = auth.makeSession({ tier: "enroll", scope: "resetup", ttlMs, renewable: false, expectedFactorVersion: consumed.factorVersion });
+      setSessionCookie(res, session, config, { maxAgeSeconds: Math.ceil(ttlMs / 1000) });
+      audit(config, loginUrl, "auth.recovery-code-consumed", { ok: true, resumed: consumed.resumed });
       return json(res, 200, { resetupRequired: true, csrfToken: session.csrf });
     }
     let verify;
@@ -1236,11 +1254,13 @@ async function handleApi(req, res) {
       loginRateLimiter.recordFailure(rateKey);
       audit(config, loginUrl, "auth.login", { ok: false, reason: `totp_${verify.reason}` });
       if (verify.reason === "recovery_pending") {
-        // The old authenticator is dead and every recovery code was already
-        // spent starting this reset -- offering "recoveryAvailable" here
-        // would send the operator into a dead end (review finding, upstream
-        // PR #201, 2026-09-08).
-        return json(res, 401, { totpRequired: true, recoveryAvailable: false, error: "This console is mid-recovery. Finish the two-factor reset you started, or if that session expired, see the recovery guide to reset from the host." });
+        // The old authenticator is refused while a reset is pending. The
+        // recovery field stays available: the code that started the reset
+        // restarts it.
+        return json(res, 401, { totpRequired: true, recoveryAvailable: true, error: midRecoveryMessage(verify.retryAfterSeconds) });
+      }
+      if (verify.reason === "locked") {
+        return json(res, 429, { totpRequired: true, recoveryAvailable: true, error: `${codeLimitMessage(verify.retryAfterSeconds)} A recovery code also works.` }, { "retry-after": String(verify.retryAfterSeconds) });
       }
       if (verify.reason === "replay") {
         // #596: the sibling requireFreshTier3Proof already splits this reason
@@ -1318,6 +1338,7 @@ async function handleApi(req, res) {
     auth.invalidateSession(session.id);
     auth.invalidateSession(parent.id);
     const resumed = auth.makeSession(parent);
+    sessionRevalidator.transfer(parent.id, resumed.id);
     setSessionCookie(res, resumed, config);
     audit(config, req, "auth.2fa.cancel", { ok: true });
     return json(res, 200, { authenticated: true, csrfToken: resumed.csrf }, { "cache-control": "no-store" });
@@ -1423,6 +1444,7 @@ async function handleApi(req, res) {
     if (parent) {
       auth.invalidateSession(parent.id);
       resumed = auth.makeSession(parent);
+      sessionRevalidator.transfer(parent.id, resumed.id);
       setSessionCookie(res, resumed, config);
     } else {
       clearSessionCookie(res, config);
@@ -1644,12 +1666,17 @@ async function handleApi(req, res) {
   if (!action || !evaluate(session, action)) {
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
+  req.authAction = action;
   // Second gate for the `player` tier (#1276): deny by default, independent of
   // the stored IAM policy. Everything listed in playerScope.js is scoped to the
   // caller in its own handler; nothing else is reachable.
   if (session.tier === "player" && !playerMayCall(req.method, path)) {
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
+  // A route that moved to another action still asks for the earlier one too
+  // (actions.js), from the policy engine and from a key's scopes alike.
+  const earlierAction = earlierActionForRoute(path, req.method);
+  if (earlierAction && !requireAction(req, res, earlierAction)) return;
   // The key's own scope grid, applied on top of the policy engine. This is the
   // check that actually constrains a key (see the tier comment in apiKeys.js).
   // settings:* and database:* are denied inside allows(), so a key can never
@@ -1661,7 +1688,7 @@ async function handleApi(req, res) {
     apiKeys.recordUse(bearer.key.id, remoteIpOf(req));
   }
 
-  if (path === "/api/setup/state") return json(res, 200, await setupState());
+  if (path === "/api/setup/state") return json(res, 200, await setupState(undefined, { includeDiscordSettings: principalMay(req, "settings:read") }));
   if (path === "/api/setup/preflight" && req.method === "POST") return json(res, 200, await preflight(config));
   if (path === "/api/setup/write-config" && req.method === "POST") return writeConfig(req, res);
   if (path === "/api/setup/save-token" && req.method === "POST") return saveToken(req, res);
@@ -1685,7 +1712,7 @@ async function handleApi(req, res) {
   }
   if (path === "/api/setup/write-oauth-config" && req.method === "POST") return writeOAuthConfig(req, res);
   if (path === "/api/setup/init" && req.method === "POST") return task(req, res, "setup", "init", {});
-  if (path === "/api/setup/tasks") return json(res, 200, { tasks: tasks.list().map(publicTask) });
+  if (path === "/api/setup/tasks") return json(res, 200, { tasks: tasks.list().filter((entry) => mayReadTask(req, entry)).map(publicTask) });
   if (path === "/api/public-directory/status") return json(res, 200, publicDirectory.publicState());
   if (path.startsWith("/api/setup/tasks/")) return taskRoute(req, res, path);
 
@@ -1756,14 +1783,14 @@ async function handleApi(req, res) {
   if (path === "/api/updates/apply-stack" && req.method === "POST") return task(req, res, "updates", "selfUpdateApply", {});
   if (path === "/api/updates/qa/status") {
     try { return json(res, 200, await qaUpdates.status(req.authSession.id, { refresh: url.searchParams.get("refresh") === "1" })); }
-    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be checked.") }); }
+    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be checked."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/login" && req.method === "POST") {
     try {
       const result = await qaUpdates.start(req.authSession.id);
       audit(config, req, "updates.qa-login-started", { requestId: result.requestId });
       return json(res, 200, result);
-    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be started.") }); }
+    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be started."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/logout" && req.method === "POST") {
     await qaUpdates.logout(req.authSession.id);
@@ -1772,7 +1799,7 @@ async function handleApi(req, res) {
   }
   if (path === "/api/updates/qa/build") {
     try { return json(res, 200, await qaUpdates.build(req.authSession.id)); }
-    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The latest QA build could not be checked.") }); }
+    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The latest QA build could not be checked."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/apply" && req.method === "POST") {
     try {
@@ -1781,14 +1808,14 @@ async function handleApi(req, res) {
       if (!build.updateAvailable) return json(res, 409, { error: "This Console already has the latest QA build." });
       audit(config, req, "updates.qa-apply", { commitSha: build.sha });
       return task(req, res, "updates", "selfUpdateQaApply", { sha: build.sha });
-    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The QA build could not be applied.") }); }
+    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The QA build could not be applied."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/reinstall-release" && req.method === "POST") {
     try {
       await qaUpdates.requireAuthorized(req.authSession.id);
       audit(config, req, "updates.qa-reinstall-release");
       return task(req, res, "updates", "selfUpdateApply", {});
-    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The public release could not be reinstalled.") }); }
+    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The public release could not be reinstalled."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/stack-progress") {
     try {
@@ -2120,6 +2147,7 @@ async function handleApi(req, res) {
   }
   if (session.tier === "player" && (path === "/api/bases" || path === "/api/vehicles" || path === "/api/storage")) return playerOwnedAssetsRoute(res, session, path, url);
   if (path === "/api/bases") return dbJson(res, () => duneDb.listBases(db, {
+    ...resultErrorText(session),
     q: url.searchParams.get("q") || "",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 50,
@@ -2164,6 +2192,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/bases\/[^/]+\/queued-delete$/) && req.method === "DELETE") return baseCancelQueuedDeleteRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+$/) && req.method === "DELETE") return baseDeleteRoute(req, res, path);
   if (path === "/api/vehicles") return dbJson(res, () => duneDb.listVehicles(db, {
+    ...resultErrorText(session),
     q: url.searchParams.get("q") || "",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 50,
@@ -2297,8 +2326,9 @@ async function handleApi(req, res) {
     ...await duneDb.playerJourney(database, playerId, journeyTagsData), unverifiedBuild: await unverifiedJourneyBuild()
   }));
   if (path.match(/^\/api\/players\/[^/]+\/inventory$/)) return dbPlayerRoute(req, res, path, duneDb.playerInventoryAll);
-  if (path.match(/^\/api\/players\/[^/]+\/vehicles$/) && req.method === "GET") return dbPlayerRoute(req, res, path, async (database, playerId) => ownedViewForSession(session, await duneDb.listVehicles(database, { playerId, pageSize: 200, access: effectiveAccess(session, playerAccessParam(url)) })));
+  if (path.match(/^\/api\/players\/[^/]+\/vehicles$/) && req.method === "GET") return dbPlayerRoute(req, res, path, async (database, playerId) => ownedViewForSession(session, await duneDb.listVehicles(database, { ...resultErrorText(session), playerId, pageSize: 200, access: effectiveAccess(session, playerAccessParam(url)), ...playerVehicleLimits(session) })));
   if (path.match(/^\/api\/players\/[^/]+\/bases$/) && req.method === "GET") return dbPlayerRoute(req, res, path, async (database, playerId) => ownedViewForSession(session, await duneDb.listBases(database, {
+    ...resultErrorText(session),
     playerId,
     q: url.searchParams.get("q") || "",
     page: 0,
@@ -2318,7 +2348,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerFactions(database, playerId, journeyTagsData));
   if (path.match(/^\/api\/players\/[^/]+\/intel$/)) return dbPlayerRoute(req, res, path, duneDb.playerIntel);
   if (path.match(/^\/api\/players\/[^/]+\/specs$/)) return dbPlayerRoute(req, res, path, duneDb.playerSpecs);
-  if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(req, res, path, duneDb.playerPosition);
+  if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerPosition(database, playerId, resultErrorText(session)));
   if (path.match(/^\/api\/players\/[^/]+\/progression$/)) return dbPlayerRoute(req, res, path, duneDb.playerProgression);
   if (path.match(/^\/api\/players\/[^/]+\/vitals$/)) return dbPlayerRoute(req, res, path, duneDb.playerVitals);
   if (path.match(/^\/api\/players\/[^/]+\/dungeons$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.playerDungeons);
@@ -2363,9 +2393,9 @@ async function handleApi(req, res) {
   if (path === "/api/map/teleport-player" && req.method === "POST") return liveMapTeleportPlayerRoute(req, res);
   if (path === "/api/map/partitions") return dbJson(res, () => duneDb.liveMapPartitions(db));
   if (path === "/api/map/markers") return liveMapMarkersRoute(req, res, url);
-  if (path === "/api/map/players") return dbJson(res, () => duneDb.liveMapPlayers(db, url.searchParams.get("map") || ""));
-  if (path === "/api/map/bases") return dbJson(res, () => duneDb.liveMapBases(db, url.searchParams.get("map") || ""));
-  if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || ""));
+  if (path === "/api/map/players") return dbJson(res, () => duneDb.liveMapPlayers(db, url.searchParams.get("map") || "", resultErrorText(session)));
+  if (path === "/api/map/bases") return dbJson(res, () => duneDb.liveMapBases(db, url.searchParams.get("map") || "", resultErrorText(session)));
+  if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || "", resultErrorText(session)));
   if (path === "/api/map/services") return dbJson(res, () => duneDb.liveMapServices(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/spice") return dbJson(res, () => liveMapSpice(db, config, url.searchParams.get("map") || "", { partitionId: url.searchParams.get("partitionId") || "" }));
   if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || ""));
@@ -2494,7 +2524,7 @@ async function handleApi(req, res) {
   if (path === "/api/settings/webhooks/test" && req.method === "POST") return webhookTestRoute(req, res);
   if (path === "/api/settings/experimental-tanks" && req.method === "GET") {
     const result = await runDune(config, buildDuneArgs("experimentalTanksStatus"));
-    if (result.code !== 0) return json(res, 503, { error: result.stderr || "Experimental Tank settings could not be read." });
+    if (result.code !== 0) return json(res, 503, { error: result.stderr || "Experimental Tank settings could not be read.", ...(result.stderr ? {} : { [PUBLIC_ERROR]: true }) });
     const queued = restartQueue.readState(config).entries.find((entry) => entry.operation === "experimentalTanksApply");
     return json(res, 200, { ...JSON.parse(result.stdout), queuedEntryId: queued?.id || null,
       queuedEnabled: typeof queued?.payload?.enabled === "boolean" ? queued.payload.enabled : null });
@@ -3396,27 +3426,34 @@ async function addonBridgeRoute(req, res, path) {
   return dispatch();
 }
 
+// The add-on must hold the permission, and so must the signed-in caller.
+function bridgePermission(req, id, permission) {
+  const addon = assertInstalledAddonPermission(config, id, permission);
+  assertBridgeCaller(req.authSession, permission);
+  return addon;
+}
+
 async function dispatchAddonBridgeAction(req, res, id, body, action) {
   if (action === "leadership.players.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = bridgePermission(req, id, "players:read");
     const result = await shareInFlight("addonLeadershipPlayers", () => duneDb.addonLeadershipPlayers(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.summary.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = bridgePermission(req, id, "players:read");
     const result = await shareInFlight("addonLeadershipPlayers", () => duneDb.addonLeadershipPlayers(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.identity.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = bridgePermission(req, id, "players:read");
     const result = await shareInFlight("addonPlayerIdentities", () => duneDb.addonPlayerIdentities(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.progression.get") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = bridgePermission(req, id, "players:read");
     const playerId = String(body.playerId || "").trim();
     if (!playerId) return json(res, 400, { error: "playerId is required." });
     const result = await duneDb.addonPlayerProgression(db, playerId, journeyTagsData);
@@ -3424,7 +3461,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "addon.storage.get" || action === "addon.storage.list" || action === "addon.storage.put" || action === "addon.storage.delete") {
-    const addon = assertInstalledAddonPermission(config, id, "files:addon-data");
+    const addon = bridgePermission(req, id, "files:addon-data");
     const writeAction = action === "addon.storage.put" || action === "addon.storage.delete";
     if (writeAction && !applyMutationRateLimit(req, res, `addon:${id}:${action}`)) return;
     const result = action === "addon.storage.get"
@@ -3438,7 +3475,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "rewards.deliver" || action === "rewards.status" || action === "rewards.list") {
-    const addon = assertInstalledAddonPermission(config, id, "rewards:grant");
+    const addon = bridgePermission(req, id, "rewards:grant");
     if (action === "rewards.deliver" && !applyMutationRateLimit(req, res, `addon:${id}:rewards.deliver`)) return;
     let result = action === "rewards.deliver"
       ? await addonDeliveryService.request(addon.id, body, { permission: addon.permission })
@@ -3450,7 +3487,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.message.send" || action === "players.message.status" || action === "players.message.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:message");
+    const addon = bridgePermission(req, id, "players:message");
     if (action === "players.message.send" && !applyMutationRateLimit(req, res, `addon:${id}:players.message.send`)) return;
     let result = action === "players.message.send"
       ? await addonDeliveryService.request(addon.id, body, { permission: addon.permission, kind: "message" })
@@ -3462,7 +3499,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.health.summary" || action === "ops.health.players" || action === "ops.health.farms" || action === "ops.health.summary.v2") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = action === "ops.health.players"
       ? await shareInFlight("addonOpsHealthPlayers", () => duneDb.addonOpsHealthPlayers(db))
       : action === "ops.health.farms"
@@ -3472,44 +3509,44 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.activity.summary") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = await shareInFlight("addonOpsActivitySummary", () => duneDb.addonOpsActivitySummary(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.resources.summary") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = await shareInFlight("addonOpsResourcesSummary", () => duneDb.addonOpsResourcesSummary(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.combat.deaths") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = await shareInFlight("addonOpsCombatDeaths", () => duneDb.addonOpsCombatDeaths(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.economy.summary") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = await shareInFlight("addonOpsEconomySummary", () => duneDb.addonOpsEconomySummary(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.health.containers") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = await collectContainerHealth();
     const ok = !result.error;
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok });
     return json(res, 200, { ok, result });
   }
   if (action === "server.hardware.status") {
-    const addon = assertInstalledAddonPermission(config, id, "server:status");
+    const addon = bridgePermission(req, id, "server:status");
     const result = await hardwareStatus();
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, sensorCount: result.temperatures.length, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "realtime.health" || action === "realtime.objects") {
-    const addon = assertInstalledAddonPermission(config, id, "realtime:read");
+    const addon = bridgePermission(req, id, "realtime:read");
     try {
       let result;
       if (action === "realtime.health") {
@@ -3519,7 +3556,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
         // the same rule as the API key scope.
         let allowPlayers = false;
         try {
-          assertInstalledAddonPermission(config, id, "players:read");
+          bridgePermission(req, id, "players:read");
           allowPlayers = true;
         } catch {}
         result = await realtime.objects({ allowPlayers, ...parseObjectFilter({ kinds: body.kinds, map: body.map }) });
@@ -3537,7 +3574,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     }
   }
   if (action === "admin.items.grant") {
-    const addon = assertInstalledAddonPermission(config, id, "admin:grant-items");
+    const addon = bridgePermission(req, id, "admin:grant-items");
     if (!applyMutationRateLimit(req, res, `addon:${id}:admin.items.grant`)) return;
     try {
       const result = await grantAddonItem(config, addon.id, body);
@@ -3570,7 +3607,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     const readOnly = isReadOnlySql(query);
     const requiredPermission = readOnly ? "database:read" : "database:write";
     if (action === "database.query" && !readOnly) return json(res, 400, { error: "database.query accepts read-only SQL only. Use database.execute with database:write permission for write SQL." });
-    const addon = assertInstalledAddonPermission(config, id, requiredPermission);
+    const addon = bridgePermission(req, id, requiredPermission);
     if (!readOnly && !applyMutationRateLimit(req, res, `addon:${id}:database.execute`)) return;
     if (!readOnly && !config.mockMode) {
       await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: `addon-${addon.id}` } });
@@ -3592,20 +3629,20 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     return json(res, 400, { error: "Scheduled jobs are not supported for this addon yet." });
   }
   if (action === "scheduler.schedule.get") {
-    const addon = assertInstalledAddonPermission(config, id, "database:read");
+    const addon = bridgePermission(req, id, "database:read");
     const result = readBuybackSchedule(config);
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "scheduler.schedule.set") {
     const payload = body.schedule && typeof body.schedule === "object" ? body.schedule : body;
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     // Unattended background writes need an explicit extra approval from the
     // server owner, so any save that leaves the schedule enabled requires
     // scheduler:server too — including field updates that omit `enabled` on an
     // already-enabled schedule. Explicitly disabling only needs database:write.
     const leavesEnabled = payload.enabled === undefined ? readBuybackSchedule(config).enabled : payload.enabled === true;
-    if (leavesEnabled) assertInstalledAddonPermission(config, id, ADDON_SCHEDULER_PERMISSION);
+    if (leavesEnabled) bridgePermission(req, id, ADDON_SCHEDULER_PERMISSION);
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.schedule.set`)) return;
     try {
       // Bridge saves always mark the schedule addon-sourced, so scheduled runs
@@ -3619,7 +3656,7 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.probe") {
-    const addon = assertInstalledAddonPermission(config, id, "database:read");
+    const addon = bridgePermission(req, id, "database:read");
     try {
       const result = await probeBuybackEligibility(config, db, body.schedule && typeof body.schedule === "object" ? body.schedule : body);
       audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, eligible: result.eligible, exchangeId: result.exchangeId, ok: true });
@@ -3630,7 +3667,7 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.run") {
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.run`)) return;
     try {
       const result = await addonJobScheduler.runNow({ trigger: "manual" });
@@ -3642,16 +3679,16 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.seed.schedule.get") {
-    const addon = assertInstalledAddonPermission(config, id, "database:read");
+    const addon = bridgePermission(req, id, "database:read");
     const result = readSeedSchedule(config);
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "scheduler.seed.schedule.set") {
     const payload = body.schedule && typeof body.schedule === "object" ? body.schedule : body;
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     const leavesEnabled = payload.enabled === undefined ? readSeedSchedule(config).enabled : payload.enabled === true;
-    if (leavesEnabled) assertInstalledAddonPermission(config, id, ADDON_SCHEDULER_PERMISSION);
+    if (leavesEnabled) bridgePermission(req, id, ADDON_SCHEDULER_PERMISSION);
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.seed.schedule.set`)) return;
     try {
       const result = saveSeedSchedule(config, payload, { source: "addon" });
@@ -3663,7 +3700,7 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.seed.run") {
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.seed.run`)) return;
     try {
       const result = await addonJobScheduler.runNow({ trigger: "manual", job: "seed" });
@@ -3723,7 +3760,7 @@ async function liveMapMarkersRoute(req, res, url) {
       deepDesertPartitionIds: (partitions.rows || []).filter((row) => String(row.map) === "DeepDesert").map((row) => row.partition_id)
     }).catch(() => ({ seed: null, nextCycleAt: null, layout: null }));
     const [markers, spice, poi] = await Promise.all([
-      duneDb.liveMapMarkers(db, activeMap),
+      duneDb.liveMapMarkers(db, activeMap, resultErrorText(req.authSession)),
       liveMapSpice(db, config, activeMap, { partitionId, includeStaticPool: includeStatic, resolveCycle: async () => cycle }).catch(() => ({ capabilities: { ...(includeStatic ? { spice: false } : {}), spice_active: false, flour_sand: false }, rows: [] })),
       includeStatic ? liveMapPoi(db, activeMap).catch(() => ({ capabilities: {}, rows: [] })) : Promise.resolve({ capabilities: {}, rows: [] })
     ]);
@@ -3781,7 +3818,7 @@ async function liveMapTeleportPlayerRoute(req, res) {
       buildDuneArgs("adminTeleport", taskPayload);
       if (!applyMutationRateLimit(req, res, "live-map.teleport.live")) return;
       audit(config, req, "live-map.teleport.live", { playerId: resolved.playerId, x: payload.x, y: payload.y, z: payload.z, partitionId: resolved.partitionId });
-      return json(res, 202, { path: "live", task: tasks.create("admin", "adminTeleport", taskPayload) });
+      return json(res, 202, { path: "live", task: startTask(req, "admin", "adminTeleport", taskPayload) });
     } catch (error) {
       const failure = apiErrorPayload(error, 400);
       return json(res, failure.status, failure.body);
@@ -4829,7 +4866,7 @@ async function databasePasswordRoute(req, res) {
   db = createDb(config);
   try { await previousDb.close(); } catch {}
   audit(config, req, "database.change-password", { user: "dune", password: "<redacted>" });
-  return json(res, 202, { ok: true, user: "dune", task: tasks.create("server", "restartAll", {}) });
+  return json(res, 202, { ok: true, user: "dune", task: startTask(req, "server", "restartAll", {}) });
 }
 
 function validateDatabasePassword(value) {
@@ -4981,7 +5018,7 @@ async function realtimeRoute(res, action) {
   try {
     return json(res, 200, await action(), { "cache-control": "no-store" });
   } catch (error) {
-    if (error instanceof RealtimeError) return json(res, error.status, { available: false, error: error.message });
+    if (error instanceof RealtimeError) return json(res, error.status, { available: false, error: error.message, [PUBLIC_ERROR]: true });
     throw error;
   }
 }
@@ -4990,7 +5027,7 @@ async function encryptedApiRoute(res, action) {
   try {
     return json(res, 200, await action(), { "cache-control": "no-store" });
   } catch (error) {
-    if (error instanceof EncryptedApiError) return json(res, error.status, { error: error.message });
+    if (error instanceof EncryptedApiError) return json(res, error.status, { error: error.message, [PUBLIC_ERROR]: true });
     throw error;
   }
 }
@@ -5061,7 +5098,7 @@ async function realtimeAgentRoute(res, action) {
   try {
     return json(res, 200, await action(), { "cache-control": "no-store" });
   } catch (error) {
-    if (error instanceof RealtimeAgentError) return json(res, error.status, { error: error.message });
+    if (error instanceof RealtimeAgentError) return json(res, error.status, { error: error.message, [PUBLIC_ERROR]: true });
     throw error;
   }
 }
@@ -5500,7 +5537,7 @@ async function webPortRoute(req, res) {
   const host = webConsoleDisplayHost(req);
   // A managed tunnel keeps its own address; its local relay follows the new
   // listener on startup. Never send that browser to a public hostname:LAN-port.
-  const managedHttps = req.headers["x-dune-console-proxy"] === "1" && typeof req.headers["x-dune-tls-signature"] === "string";
+  const managedHttps = req.headers["x-dune-console-proxy"] === "1";
   const url = managedHttps ? `https://${host}` : `http://${host}:${port}`;
   await updateEnvFileValue("ADMIN_BIND_PORT", String(port));
   process.env.ADMIN_BIND_PORT = String(port);
@@ -5646,13 +5683,13 @@ function apiErrorPayload(error, fallbackStatus = 500) {
   if (isPostgresUnavailableError(error, rawMessage)) {
     return {
       status: 503,
-      body: { error: POSTGRES_UNAVAILABLE_MESSAGE, reason: POSTGRES_UNAVAILABLE_MESSAGE }
+      body: { error: POSTGRES_UNAVAILABLE_MESSAGE, reason: POSTGRES_UNAVAILABLE_MESSAGE, [PUBLIC_ERROR]: true }
     };
   }
   const message = redact(friendlyJsonError(rawMessage));
   return {
     status: error?.statusCode || fallbackStatus,
-    body: { error: message, reason: message }
+    body: { error: message, reason: message, ...(isBackendError(error) ? { [BACKEND_ERROR]: true } : publicMark(error)) }
   };
 }
 
@@ -5690,7 +5727,7 @@ async function exportJson(res, filename, fn) {
     res.end(JSON.stringify(data, null, 2));
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -5719,24 +5756,26 @@ function databaseTableRoute(req, res, path, action, url) {
 // position, vitals, etc.) dispatched through dbPlayerRoute/dbPlayerUnsupported
 // took no session at all -- any authenticated player-tier caller could read
 // any other player's live GPS position, inventory, currency, and more just by
-// walking sequential ids. Reuses the identical own-record resolution
-// playerProfileRoute already established, so the two scoping checks can't
-// drift apart.
-async function requireOwnPlayerAccess(req, res, playerId) {
+// walking sequential ids. playerProfileRoute goes through the same check, so
+// the two scoping checks can't drift apart.
+async function requireOwnPlayerAccess(req, res, playerId, refusal = "You can only view your own player data.") {
   const session = req.authSession;
   if (session.tier !== "player") return true;
-  const scope = await resolveOwnPlayerControllerId(session.userId);
-  if (!scope.linked) {
+  const linked = await duneDb.getLinkedPlayer(db, session.userId);
+  if (!linked) {
     json(res, 200, { notLinked: true, reason: PLAYER_LINK_INSTRUCTIONS.reason, linkInstructions: PLAYER_LINK_INSTRUCTIONS });
     return false;
   }
-  const own = await duneDb.listPlayers(db, { onlyPlayerControllerId: scope.playerControllerId, pageSize: 1, includeTotals: false });
-  const ownPlayerId = own.rows[0]?.action_player_id;
-  if (!ownPlayerId || ownPlayerId !== playerId) {
-    json(res, 403, { error: "You can only view your own player data." });
+  if (!isOwnCharacterId(linked, playerId)) {
+    json(res, 403, { error: refusal });
     return false;
   }
   return true;
+}
+
+// Options for a database read that reports a caught error inside its result.
+function resultErrorText(session) {
+  return { errorText: (error) => errorTextForViewer(session, error, error.message) };
 }
 
 async function dbPlayerRoute(req, res, path, fn) {
@@ -5757,6 +5796,17 @@ async function dbPlayerUnsupported(req, res, path, feature) {
   });
 }
 
+// Starts a task for a request and records which action authorized it.
+function startTask(req, type, operation, payload, options = {}) {
+  return tasks.create(type, operation, payload, { ...options, requiredAction: req.authAction });
+}
+
+// The owner reads every task. Other tiers read the tasks started by an action
+// their own policy permits, so a task with no recorded action is owner-only.
+function mayReadTask(req, entry) {
+  return req.authSession?.tier === "owner" || Boolean(entry.requiredAction && principalMay(req, entry.requiredAction));
+}
+
 async function task(req, res, type, operation, payload, options = {}) {
   try {
     buildDuneArgs(operation, payload);
@@ -5769,7 +5819,7 @@ async function task(req, res, type, operation, payload, options = {}) {
   // Only `payload` is audited. Secrets travel in options.env, which is never
   // written to the audit log nor stored on the task -- keep it that way.
   audit(config, req, `task.${operation}`, payload);
-  return json(res, 202, { task: tasks.create(type, operation, payload, options) });
+  return json(res, 202, { task: startTask(req, type, operation, payload, options) });
 }
 
 // Restart Queue gate. When the queue is enabled and real players are online, a
@@ -6055,7 +6105,7 @@ async function characterTransferSettingsRoute(req, res) {
     audit(config, req, "admin.character-transfer-settings.save", { restoreDefaults: Boolean(body.restoreDefaults), settings: result.settings });
     return json(res, 200, { ok: true, ...result });
   } catch (error) {
-    return json(res, error.statusCode || 500, { error: redact(error?.message || "Unexpected error.") });
+    return json(res, error.statusCode || 500, { error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -6218,7 +6268,7 @@ async function mapCombatStateRoute(res, url) {
       alive: Boolean(row.alive),
       blocked: Boolean(row.blocked)
     }));
-    return resolveMapCombatState(config, map, partitionRows);
+    return resolveMapCombatState(config, map, partitionRows, resultErrorText(res.req?.authSession));
   });
 }
 
@@ -6242,7 +6292,7 @@ async function mapSettingsRoute(req, res) {
     ...(restart ? restartPayload("map", map, partitionId) : { restartMode: "none", restartLabel: map })
   };
   audit(config, req, "maps.settings.save", { map, partitionId, modeChanged, memoryChanged, restartMode: payload.restartMode });
-  return json(res, 202, { task: tasks.create("maps", "mapsApplySettings", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "mapsApplySettings", payload) });
 }
 
 async function userSettingsSchemaRoute(res) {
@@ -6306,7 +6356,7 @@ async function userSettingsSaveRoute(req, res) {
   audit(config, req, "maps.user-settings.save", { scope: payload.scope, map: payload.map, partitionId: payload.partitionId, restartMode: payload.restartMode });
   if (body.deferRestart === true) markDeferredRestartPending(config, deferredRestartLabel(payload));
   if (await maybeQueueRestart(req, res, "maps", "userSettingsSaveAndRestart", payload)) return;
-  return json(res, 202, { task: tasks.create("maps", "userSettingsSaveAndRestart", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "userSettingsSaveAndRestart", payload) });
 }
 
 async function userSettingsResetRoute(req, res) {
@@ -6316,7 +6366,7 @@ async function userSettingsResetRoute(req, res) {
   audit(config, req, "maps.user-settings.reset", { scope: payload.scope, map: payload.map, partitionId: payload.partitionId, restartMode: payload.restartMode });
   if (body.deferRestart === true) markDeferredRestartPending(config, deferredRestartLabel(payload));
   if (await maybeQueueRestart(req, res, "maps", "userSettingsResetAndRestart", payload)) return;
-  return json(res, 202, { task: tasks.create("maps", "userSettingsResetAndRestart", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "userSettingsResetAndRestart", payload) });
 }
 
 async function userSettingsRawWriteRoute(req, res) {
@@ -6325,7 +6375,7 @@ async function userSettingsRawWriteRoute(req, res) {
   audit(config, req, "maps.user-settings.raw-write", { scope: payload.scope, map: payload.map, partitionId: payload.partitionId, restartMode: payload.restartMode });
   if (body.deferRestart === true) markDeferredRestartPending(config, deferredRestartLabel(payload));
   if (await maybeQueueRestart(req, res, "maps", "userSettingsRawAndRestart", payload)) return;
-  return json(res, 202, { task: tasks.create("maps", "userSettingsRawAndRestart", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "userSettingsRawAndRestart", payload) });
 }
 
 function userSettingsTaskPayload(body) {
@@ -6414,7 +6464,7 @@ async function liveMapMemoryRoute(res) {
     const snapshot = await memoryBalancer.readLiveSnapshot();
     return json(res, 200, { rows: snapshot.rows, sampledAt: snapshot.sampledAt });
   } catch (error) {
-    return json(res, 200, { rows: [], sampledAt: new Date().toISOString(), error: redact(error?.message || "Unexpected error.") });
+    return json(res, 200, { rows: [], sampledAt: new Date().toISOString(), error: errorTextForViewer(res.req?.authSession, error) });
   }
 }
 
@@ -6515,7 +6565,7 @@ async function playerTeleportRoute(req, res, path) {
     }
     buildDuneArgs("adminTeleport", payload);
     audit(config, req, "task.adminTeleport", { ...payload, playerId: redact(payload.playerId) });
-    return json(res, 202, { task: tasks.create("admin", "adminTeleport", payload), message: payload.message });
+    return json(res, 202, { task: startTask(req, "admin", "adminTeleport", payload), message: payload.message });
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
@@ -6536,20 +6586,6 @@ async function playerIdentityForBan(playerId) {
 // for how a player actually establishes that link, an in-game whisper with a
 // one-time code proving ownership, not something this route invents) and, if
 // linked, which guild that character currently belongs to.
-// #1342 (Layer 3 review, perf): resolveOwnPlayerScope always resolves the
-// caller's guild too (getPlayerGuildId), but requireOwnPlayerAccess and
-// playerProfileRoute only ever read .linked/.playerControllerId from it --
-// a player session opening their profile page fans out roughly 15
-// /api/players/<id>/<resource> GETs, each re-running a guild lookup neither
-// caller uses. This skips that query for exactly those two callers; the
-// other resolveOwnPlayerScope callers (which DO need guildId) are
-// unchanged.
-async function resolveOwnPlayerControllerId(discordUserId) {
-  const linked = await duneDb.getLinkedPlayer(db, discordUserId);
-  if (!linked) return { linked: false, playerControllerId: null };
-  return { linked: true, playerControllerId: linked.player_controller_id };
-}
-
 async function resolveOwnPlayerScope(discordUserId) {
   const linked = await duneDb.getLinkedPlayer(db, discordUserId);
   if (!linked) return { linked: false, playerControllerId: null, guildId: null };
@@ -6580,22 +6616,12 @@ const PLAYER_LINK_INSTRUCTIONS = Object.freeze({
 
 async function playerProfileRoute(req, res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
-  const session = req.authSession;
   // Own-record scoping (Red-Blink PR #202 review): the list routes above are
   // scoped, but this by-id detail route previously took no session at all --
   // a `player`-tier caller could read anyone's profile just by knowing their
-  // id, bypassing the list scoping entirely. Reuses listPlayers()'s own
-  // action_player_id resolution (fls_id, else owner_account_id) rather than
-  // re-deriving the identifier scheme independently, so the two can't drift.
-  if (session.tier === "player") {
-    const scope = await resolveOwnPlayerControllerId(session.userId);
-    if (!scope.linked) return json(res, 200, { notLinked: true, reason: PLAYER_LINK_INSTRUCTIONS.reason, linkInstructions: PLAYER_LINK_INSTRUCTIONS });
-    const own = await duneDb.listPlayers(db, { onlyPlayerControllerId: scope.playerControllerId, pageSize: 1, includeTotals: false });
-    const ownPlayerId = own.rows[0]?.action_player_id;
-    if (!ownPlayerId || ownPlayerId !== playerId) {
-      return json(res, 403, { error: "You can only view your own player profile." });
-    }
-  }
+  // id, bypassing the list scoping entirely. The id here is a character actor
+  // id, so it is compared with the linked character's actor id.
+  if (!(await requireOwnPlayerAccess(req, res, playerId, "You can only view your own player profile."))) return;
   return dbJson(res, async () => {
     const profile = await duneDb.playerProfile(db, playerId);
     const fallbackIdentity = profile.player || {};
@@ -6697,7 +6723,7 @@ async function carePackageEligibleRoute(req, res) {
   try {
     const params = new URL(req.url, "http://localhost").searchParams;
     const players = await duneDb.listAllPlayers(db, {});
-    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable" });
+    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable", [PUBLIC_ERROR]: true });
     return json(res, 200, carePackageEligiblePlayers(config, players.rows || [], {
       ruleId: params.get("ruleId") || "",
       onlyEligible: params.get("onlyEligible") === "1"
@@ -6711,7 +6737,7 @@ async function carePackageEligibleRoute(req, res) {
 async function carePackageGrantEligibleRoute(req, res) {
   try {
     const players = await duneDb.listAllPlayers(db, {});
-    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable" });
+    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable", [PUBLIC_ERROR]: true });
     const result = await grantEligibleCarePackages(config, players.rows || [], await readJson(req), { db });
     audit(config, req, "care-package.grant-eligible", { supported: true, granted: result.granted, skipped: result.skipped, failed: result.failed });
     return json(res, result.failed ? 207 : 200, result);
@@ -6727,7 +6753,7 @@ async function carePackageRunRoute(req, res) {
   if (body.confirmation !== "RUN CARE PACKAGE SCAN") return json(res, 400, { error: "Confirmation phrase required: RUN CARE PACKAGE SCAN" });
   try {
     const players = await duneDb.listAllPlayers(db, {});
-    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable" });
+    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable", [PUBLIC_ERROR]: true });
     const result = await runCarePackageAutoScan(config, players.rows || [], "manual-scan", { db });
     audit(config, req, "care-package.run", { supported: true, ...result, results: undefined });
     return json(res, result.failed ? 207 : 200, result);
@@ -7098,7 +7124,7 @@ async function blueprintExportRoute(req, res, path) {
     writeJsonAttachment(res, data, filename);
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -7113,7 +7139,7 @@ async function baseBlueprintDownloadRoute(req, res, path) {
     writeJsonAttachment(res, data, filename);
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -7270,7 +7296,8 @@ async function basePermissionsRoute(res, path) {
     return json(res, 200, { supported: true, ...(await duneDb.listBasePermissions(db, baseId)) });
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(res.req?.authSession, error);
+    return json(res, status, { supported: false, error: shown, reason: shown, ...publicMark(error) });
   }
 }
 
@@ -7283,11 +7310,8 @@ async function baseLandClaimRoute(res, path) {
     return json(res, 200, { supported: true, ...(await duneDb.getBaseLandClaim(db, baseId)) });
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
-    return json(res, status, {
-      supported: false,
-      error: redact(error?.message || "Unexpected error."),
-      reason: redact(error?.message || "Unexpected error.")
-    });
+    const shown = errorTextForViewer(res.req?.authSession, error);
+    return json(res, status, { supported: false, error: shown, reason: shown, ...publicMark(error) });
   }
 }
 
@@ -7314,7 +7338,8 @@ async function basePermissionCandidatesRoute(res, url) {
     return json(res, 200, { supported: true, rows });
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
-    return json(res, status, { supported: false, rows: [], error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(res.req?.authSession, error);
+    return json(res, status, { supported: false, rows: [], error: shown, reason: shown, ...publicMark(error) });
   }
 }
 
@@ -7808,7 +7833,8 @@ async function baseAutoRefillToggleRoute(req, res, path) {
   // automated refill would write straight into a possibly-live base.
   if (body.enabled && !(await duneDb.supportsGeneratorRefillQueue(db).catch(() => false))) {
     return json(res, 501, {
-      error: "Auto-refill needs the pending-refill queue, which requires dune.world_partition on this database."
+      error: "Auto-refill needs the pending-refill queue, which requires dune.world_partition on this database.",
+      [PUBLIC_ERROR]: true
     });
   }
   try {
@@ -8317,7 +8343,8 @@ async function baseAutoRefillWaterToggleRoute(req, res, path) {
   if (body.enabled && await baseBackedUp(baseId)) return json(res, 409, { error: BASE_BACKED_UP_MESSAGE });
   if (body.enabled && !(await duneDb.supportsWaterRefillQueue(db).catch(() => false))) {
     return json(res, 501, {
-      error: "Auto-refill needs the pending water-refill queue, which requires dune.world_partition on this database."
+      error: "Auto-refill needs the pending water-refill queue, which requires dune.world_partition on this database.",
+      [PUBLIC_ERROR]: true
     });
   }
   try {
@@ -8377,7 +8404,7 @@ async function blueprintBulkExportRoute(req, res) {
     res.end(archive);
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -8406,7 +8433,7 @@ async function blueprintImportRoute(req, res) {
     audit(config, req, "blueprints.import", { playerPawnId, result });
     return json(res, 200, result);
   } catch (error) {
-    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error.") });
+    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
     return json(res, 500, { ok: false, error: redact(error?.message || "Unexpected error.") });
   }
 }
@@ -8573,7 +8600,7 @@ async function communityBlueprintListRoute(res, url) {
     });
     return json(res, 200, result);
   } catch (error) {
-    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint catalog could not be reached.") });
+    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint catalog could not be reached."), ...publicMark(error) });
   }
 }
 
@@ -8589,7 +8616,7 @@ async function communityBlueprintPreviewRoute(res, path) {
     }));
     return res.end(preview.bytes);
   } catch (error) {
-    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint preview could not be loaded.") });
+    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint preview could not be loaded."), ...publicMark(error) });
   }
 }
 
@@ -8609,8 +8636,8 @@ async function communityBlueprintInstallRoute(req, res, path) {
     });
     return json(res, 200, { ...result, source: source.summary });
   } catch (error) {
-    if (error?.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Blueprint import is unavailable.") });
-    return json(res, Number(error?.statusCode) || 500, { error: redact(error?.message || "The community Blueprint could not be installed.") });
+    if (error?.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Blueprint import is unavailable."), ...publicMark(error) });
+    return json(res, Number(error?.statusCode) || 500, { error: redact(error?.message || "The community Blueprint could not be installed."), ...publicMark(error) });
   }
 }
 
@@ -8627,7 +8654,7 @@ async function blueprintsDeleteRoute(req, res, path) {
     audit(config, req, "blueprints.delete", { blueprintId: id, result });
     return json(res, result.ok ? 200 : 404, result);
   } catch (error) {
-    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error.") });
+    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
     return json(res, 500, { ok: false, error: redact(error?.message || "Unexpected error.") });
   }
 }
@@ -8647,7 +8674,7 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
     audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error.") });
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -8668,7 +8695,7 @@ async function giveItemsRoute(req, res, path) {
     try {
       results.push({ index, ...(await grantPlayerItem(playerId, item, target)) });
     } catch (error) {
-      results.push({ index, ok: false, item, error: redact(error?.message || "Unexpected error.") });
+      results.push({ index, ok: false, item, error: errorTextForViewer(req.authSession, error) });
     }
   }
   const ok = results.every((result) => result.ok);
@@ -8787,7 +8814,7 @@ async function customizationGrantsRoute(req, res, path) {
       }))
     });
   } catch (error) {
-    return json(res, 400, { error: redact(error?.message || "Unexpected error.") });
+    return json(res, 400, { error: errorTextForViewer(req.authSession, error) });
   }
 }
 
@@ -8830,7 +8857,7 @@ async function customizationGrantRoute(req, res, path) {
             skipped: result.alreadyUnlocked, ownershipVerified: true });
         } catch (error) {
           results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId,
-            ok: false, status: customizationGrantStatus(item.itemId, state), error: redact(error?.message || "Unexpected error.") });
+            ok: false, status: customizationGrantStatus(item.itemId, state), error: errorTextForViewer(req.authSession, error) });
         }
         continue;
       }
@@ -8855,7 +8882,7 @@ async function customizationGrantRoute(req, res, path) {
           result
         });
       } catch (error) {
-        results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: false, status: "Available", error: redact(error?.message || "Unexpected error.") });
+        results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: false, status: "Available", error: errorTextForViewer(req.authSession, error) });
       }
     }
     const { ok, granted, requested, skipped, failed } = summarizeCustomizationGrantResults(results);
@@ -8979,7 +9006,8 @@ async function broadcastRoute(req, res) {
   } catch (error) {
     audit(config, req, "admin.broadcast", { supported: false, error: redact(error?.message || "Unexpected error.") });
     recordAdminHistory(config, { command: "web-broadcast", target: "all", friendly: body.title || "Broadcast", path: "rmq:heartbeats/notifications", result: "blocked", message });
-    return json(res, 400, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(req.authSession, error);
+    return json(res, 400, { supported: false, error: shown, reason: shown });
   }
 }
 
@@ -8998,7 +9026,8 @@ async function mapChatRoute(req, res) {
     const reason = redact(String(error?.message || "Unexpected error.").replaceAll("Care Package message whisper", "Map chat"));
     audit(config, req, "admin.map-chat", { supported: false, error: reason });
     recordAdminHistory(config, { command: "web-map-chat", target: `${mapName}.${dimension}`, friendly: "Map Chat", path: "rmq:chat.map", result: "blocked", message });
-    return json(res, 400, { supported: false, error: reason, reason });
+    const shown = errorTextForViewer(req.authSession, error, reason);
+    return json(res, 400, { supported: false, error: shown, reason: shown });
   }
 }
 
@@ -9064,8 +9093,8 @@ async function scheduledMapMessagesRoute(req, res) {
     }
     throw new Error("Scheduled message action must be save, delete, or run.");
   } catch (error) {
-    const reason = redact(String(error?.message || "Unexpected error."));
-    return json(res, 400, { error: reason, reason });
+    const shown = errorTextForViewer(req.authSession, error);
+    return json(res, 400, { error: shown, reason: shown });
   }
 }
 
@@ -9137,7 +9166,8 @@ async function shutdownBroadcastRoute(req, res) {
   } catch (error) {
     audit(config, req, "admin.broadcast-shutdown", { supported: false, error: redact(error?.message || "Unexpected error.") });
     recordAdminHistory(config, { command: "web-shutdown-broadcast", target: "all", friendly: "Shutdown broadcast publish test", path: "rmq:heartbeats/notifications", result: "blocked", message: `${body.shutdownType || "Restart"} in ${body.delayMinutes || 15} minutes` });
-    return json(res, 400, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(req.authSession, error);
+    return json(res, 400, { supported: false, error: shown, reason: shown });
   }
 }
 
@@ -9145,7 +9175,7 @@ function taskRoute(req, res, path) {
   const parts = path.split("/");
   const id = parts[4];
   const taskObj = tasks.get(id);
-  if (!taskObj) return json(res, 404, { error: "Task not found" });
+  if (!taskObj || !mayReadTask(req, taskObj)) return json(res, 404, { error: "Task not found" });
   if (parts[5] === "stream") {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     res.write(`data: ${JSON.stringify(publicTask(taskObj))}\n\n`);
@@ -9189,7 +9219,7 @@ async function logsRoute(req, res, path) {
         }
       });
     } catch (error) {
-      if (!res.destroyed) res.write(`event: error\ndata: ${JSON.stringify({ error: redact(error.message) })}\n\n`);
+      if (!res.destroyed) res.write(`event: error\ndata: ${JSON.stringify({ error: errorTextForViewer(req.authSession, error) })}\n\n`);
     } finally {
       res.off("close", disconnected);
       if (!res.destroyed && !res.writableEnded) res.end();
@@ -9216,14 +9246,18 @@ function readLogs(service, options) {
   return runDockerLogs(service, options);
 }
 
-async function setupState(clientIp) {
+async function setupState(clientIp, { includeDiscordSettings = true } = {}) {
   const env = existsSync(resolve(config.repoRoot, ".env"));
   const token = existsSync(resolve(config.secretsDir, "funcom-token.txt"));
   const battlegroup = existsSync(resolve(config.generatedDir, "battlegroup.env"));
   const initialized = await isInitializedStackPresent();
   return {
     config: { ...publicConfig(config), discordSetupApplicationReady: readDiscordSetupApplication().ready },
-    serverConfig: readSetupConfigValues(),
+    // The Discord sign-in settings (server, roles, owner allowlist) are settings
+    // reads; setup:read alone does not include them.
+    serverConfig: includeDiscordSettings
+      ? readSetupConfigValues()
+      : Object.fromEntries(Object.entries(readSetupConfigValues()).filter(([key]) => !/^_?discord/i.test(key))),
     publicDirectory: publicDirectorySettings(),
     serverStartup: serverStartupSettingsView(config.repoRoot),
     consoleAccess: consoleAccess.status(clientIp),
@@ -9317,7 +9351,7 @@ async function discordSetupFinalize(req, res, session) {
     DISCORD_CONSOLE_ADMIN_ROLE_IDS: String(body.adminRoleIds || "").trim(),
     DISCORD_CONSOLE_MODERATOR_ROLE_IDS: String(body.moderatorRoleIds || "").trim(),
     DISCORD_CONSOLE_PLAYER_ROLE_IDS: String(body.playerRoleIds || "").trim(),
-    DISCORD_OAUTH_REQUIRE_MFA_TIERS: wantMfaRequirement ? "owner,admin" : "",
+    DISCORD_OAUTH_REQUIRE_MFA_TIERS: wantMfaRequirement ? "owner,admin" : "none",
   };
   for (const [key, value] of Object.entries(fields)) {
     const error = validateOAuthWriteConfigKey(key, value);
@@ -9401,6 +9435,7 @@ function validateOAuthWriteConfigKey(key, value) {
       break;
     }
     case "DISCORD_OAUTH_REQUIRE_MFA_TIERS": {
+      if (v.trim().toLowerCase() === "none") break;
       const bad = v.split(",").map((item) => item.trim().toLowerCase()).filter(Boolean).filter((t) => !["owner","admin","moderator","player"].includes(t));
       if (bad.length) return `${key} may only list tiers (owner, admin, moderator, player)`;
       break;
@@ -9812,7 +9847,7 @@ async function saveServerFuncomToken(req, res) {
   const body = await readJson(req);
   writeFuncomToken(config, body.token);
   audit(config, req, "server.save-funcom-token", { token: "<redacted>" });
-  return json(res, 202, { task: tasks.create("server", "restartAll", {}) });
+  return json(res, 202, { task: startTask(req, "server", "restartAll", {}) });
 }
 
 async function funcomTokenCheckRoute(req, res, url) {
@@ -9902,7 +9937,8 @@ function remoteIpOf(req) {
 
 // The caller's address for the allowlist, API-key audit entries and limiters. Precedence:
 // (1) a signed project-TLS identity (req.trustedClientAddress differs from the raw peer);
-// (2) "" for the write-bridge Unix socket (no peer address, never matches an allowlist);
+// (2) "" where the address is unknown, which never matches an allowlist: the
+//     write-bridge Unix socket and the managed HTTPS relay;
 // (3) otherwise resolveClientIp(), which honours X-Forwarded-For only from a
 // CONSOLE_TRUSTED_PROXY_IPS peer.
 function clientIpOf(req) {
@@ -9950,8 +9986,13 @@ function requireEnrollmentSession(req, res) {
   return session;
 }
 
-function oauthReturnPage() {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Sign-in complete</title></head><body><noscript><a href="/">Return to the console</a></noscript><script>window.location.replace("/");</script></body></html>`;
+// Sends the browser back into the console after a successful callback. A
+// redirect needs no script, so it works under the console's script-src 'self'
+// policy. The SameSite=Lax session cookie set on this response is sent with the
+// top-level GET that follows.
+function oauthRedirect(res, location) {
+  res.writeHead(303, withSecurityHeaders({ location }));
+  res.end();
 }
 
 // The callback is reached by a top-level browser navigation (Discord
@@ -9967,7 +10008,7 @@ function oauthErrorPage(message) {
 
 // html/sessionCookieValue: local helpers for the OAuth callback route,
 // which needs to set two cookies in one response (the session cookie AND
-// clearOAuthStateCookie) and render a raw HTML redirect page -- neither
+// clearOAuthStateCookie) and render raw HTML error pages -- neither
 // need is shared with any other route. auth.js's exported html()/
 // sessionCookieValue() were removed upstream (fix 6dc988ab, "preserve
 // opaque sessions") since upstream has no route that needs them; kept
@@ -9988,7 +10029,7 @@ async function handleOAuthCallback(req, res) {
   const url = new URL(req.url || "", "http://localhost");
   const code = url.searchParams.get("code") || "";
   const state = url.searchParams.get("state") || "";
-  const cookieState = parseCookies(req.headers.cookie || "").get("discord_oauth_state") || "";
+  const cookieState = parseCookies(req.headers.cookie || "").get(OAUTH_STATE_COOKIE) || "";
   const rateKey = loginRateLimitKey(req);
   const rate = oauthCallbackRateLimiter.check(rateKey);
   if (!rate.allowed) {
@@ -10149,7 +10190,7 @@ async function handleOAuthCallback(req, res) {
     ownerSession.pendingDiscordSetup = captured; // readSessionById returns the live object, so this sticks
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, purpose: "setup", userId: identity.userId, guilds: identity.guilds.length });
     res.setHeader("Set-Cookie", [clearOAuthStateCookie()]);
-    return html(res, 200, `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Discord connected</title></head><body><noscript><a href="/?discordSetup=done">Continue Discord setup</a></noscript><script>window.location.replace("/?discordSetup=done");</script></body></html>`);
+    return oauthRedirect(res, "/?discordSetup=done");
   }
   const resolved = await resolveOAuthTier(identity);
   if (!resolved.tier) {
@@ -10205,7 +10246,7 @@ async function handleOAuthCallback(req, res) {
   // added alongside for the same reason every failure branch names what it
   // can (deniedTier, reason): more to go on than "someone signed in."
   audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, tier: resolved.tier, userId: identity.userId, username: identity.username, source: resolved.source });
-  return html(res, 200, oauthReturnPage());
+  return oauthRedirect(res, "/");
 }
 
 function applyMutationRateLimit(req, res, scope) {

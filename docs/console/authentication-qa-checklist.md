@@ -285,6 +285,18 @@ break-glass reset, see T17) and `dune console restart`, so setup runs again.
 **Expected**
 - All rejected.
 
+### T16b · An interrupted re-setup can be restarted
+1. Sign out. *Lost access to your authenticator?* → password + an unused code.
+   On the setup screen, read the sign-out warning, then click *Back to sign in*.
+2. Password + current authenticator code. Sign In.
+
+**Expected**
+- Refused as mid-recovery, with the time left and how to restart.
+3. *Lost access…* → password + the **same** recovery code as in step 1.
+
+**Expected**
+- The setup screen again. Finish it as in T16 step 4.
+
 ---
 
 ## Part 6 — Host-side cases (need SSH)

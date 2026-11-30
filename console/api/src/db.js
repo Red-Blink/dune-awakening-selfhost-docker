@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { redact } from "./redact.js";
 import { resolvePorts } from "./config.js";
+import { isBackendError, markBackendError } from "./errorDisclosure.js";
 
 const { Pool } = pg;
 const DATABASE_RESTORE_MAINTENANCE_PATH = "runtime/generated/db-restore-maintenance";
@@ -168,6 +169,9 @@ export function createDb(config) {
     console.warn(`Database connection interrupted: ${redactDbError(error)}`);
   });
 
+  // Marks a failed statement or connection as a backend error.
+  const fromDatabase = (pending) => pending.catch((error) => { throw markBackendError(error); });
+
   async function query(text, values = []) {
     if (databaseRestoreMaintenanceActive(repoRoot)) {
       schemaCache.refresh();
@@ -176,7 +180,7 @@ export function createDb(config) {
     try {
       return await pool.query(text, values);
     } catch (error) {
-      throw new Error(redactDbError(error));
+      throw markBackendError(new Error(redactDbError(error)));
     } finally {
       schemaCache.noteStatement(text);
     }
@@ -189,10 +193,10 @@ export function createDb(config) {
   async function transaction(fn, options = {}) {
     if (databaseRestoreMaintenanceActive(repoRoot)) throw new Error(DATABASE_RESTORE_MAINTENANCE_MESSAGE);
     const queryTimeoutMs = Number(options?.queryTimeoutMs);
-    const client = await pool.connect();
+    const client = await fromDatabase(pool.connect());
     let ranDdl = false;
     try {
-      await client.query("begin");
+      await fromDatabase(client.query("begin"));
       const runQuery = Number.isFinite(queryTimeoutMs) && queryTimeoutMs > 0
         ? (text, values = []) => client.query({ text, values, query_timeout: queryTimeoutMs })
         : (text, values = []) => client.query(text, values);
@@ -200,17 +204,19 @@ export function createDb(config) {
         config: publicDbConfig(dbConfig),
         query: (text, values = []) => {
           if (isDdlStatement(text)) ranDdl = true;
-          return runQuery(text, values);
+          return fromDatabase(runQuery(text, values));
         }
       };
       const result = await fn(tx);
-      await client.query("commit");
+      await fromDatabase(client.query("commit"));
       if (ranDdl) schemaCache.invalidate();
       return result;
     } catch (error) {
       try { await client.query("rollback"); } catch {}
       if (ranDdl) schemaCache.invalidate();
-      throw new Error(redactDbError(error));
+      // `fn` also throws the console's own validation errors; those stay unmarked.
+      const rethrown = new Error(redactDbError(error));
+      throw isBackendError(error) ? markBackendError(rethrown) : rethrown;
     } finally {
       client.release();
     }

@@ -4,6 +4,7 @@ import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:z
 import { writeJsonAtomic } from "./jsonStore.js";
 import { verifyPassword } from "./passwordHash.js";
 import { preferredContentEncoding } from "./http/contentEncoding.js";
+import { bodyForViewer } from "./errorDisclosure.js";
 
 const MIN_JSON_COMPRESSION_BYTES = 1024;
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -168,11 +169,13 @@ export function createAuth(config) {
   // re-checked by commit() at confirm time so a stale/concurrent resetup
   // session can't overwrite an authenticator a different session already
   // replaced (review finding, upstream PR #201, 2026-09-06).
-  function makeSession({ tier = "owner", userId = "", username = "", displayName = "", guildId = "", scope = null, ttlMs = DEFAULT_TTL_MS, renewable = true, expectedFactorVersion = null } = {}) {
+  // absoluteExpiresAt: given when an existing session is re-issued under a new
+  // id (leaving 2FA setup), so that its cap carries over instead of restarting.
+  function makeSession({ tier = "owner", userId = "", username = "", displayName = "", guildId = "", scope = null, ttlMs = DEFAULT_TTL_MS, renewable = true, expectedFactorVersion = null, absoluteExpiresAt: carriedAbsoluteExpiresAt = null } = {}) {
     const id = randomBytes(32).toString("base64url");
     const csrf = randomBytes(24).toString("base64url");
     const expiresAt = now() + ttlMs;
-    const absoluteExpiresAt = absoluteExpiryFor(userId, scope);
+    const absoluteExpiresAt = carriedAbsoluteExpiresAt || absoluteExpiryFor(userId, scope);
     const session = { id, csrf, expiresAt, tier, userId, username, displayName, guildId, scope, renewable, expectedFactorVersion, ...(absoluteExpiresAt ? { absoluteExpiresAt } : {}) };
     sessions.set(id, session);
     if (!scope) persistSessions(true);
@@ -364,7 +367,7 @@ export function clearSessionCookie(res, config = {}) {
 }
 
 export function json(res, status, body, headers = {}) {
-  const payload = serializeJsonResponse(body);
+  const payload = serializeJsonResponse(bodyForViewer(res?.req?.authSession, status, body));
   const acceptEncoding = String(res?.req?.headers?.["accept-encoding"] || "").toLowerCase();
   const rawBuffer = acceptEncoding ? Buffer.from(payload, "utf8") : null;
   const encoding = preferredContentEncoding(acceptEncoding);

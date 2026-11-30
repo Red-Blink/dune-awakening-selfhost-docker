@@ -20,7 +20,7 @@ The Web Console applies an IAM action to every authenticated API route. Public a
 |---|---|---|
 | `database:execute` | `POST /api/database/query` | the SQL is not read-only |
 
-`POST /api/database/query` resolves to `database:query`, a read-shaped name, and accepts write SQL down the same route. Before the split that made the default admin policy's `Deny` on `database:mutate` and `database:write-config` decorative: the narrow structured cell-edit was denied while arbitrary `UPDATE`/`DELETE`/`DROP` stayed reachable through the raw-SQL path admin still held. The write half is now `database:execute`, denied to `admin` by default.
+`POST /api/database/query` resolves to `database:query`, a read-shaped name, and accepts write SQL down the same route. Before the split that made the default admin policy's `Deny` on `database:mutate` and `database:write-config` decorative: the narrow structured cell-edit was denied while arbitrary `UPDATE`/`DELETE`/`DROP` stayed reachable through the raw-SQL path admin still held. The write half is now `database:execute`. Both halves are owner-only: the raw SQL route (`database:query`) is not part of the `admin` policy, which keeps the table browser (`database:read`).
 
 **The permission is not what enforces this.** `database:execute` is chosen by `isReadOnlySql`, which only asks whether the statement starts with a read keyword and avoids a blacklist — and every privileged mutation in this application is shaped `select dune.<fn>(...)`, which passes that test. `SELECT ... INTO` and `select 1; select fn()` pass it too. A keyword blacklist cannot be repaired to cover them (`delete` does not match `delete_actors`, and the schema ships hundreds of functions).
 
@@ -78,7 +78,30 @@ No route resolves to `players:reset-progression` — the route resolves to `play
 
 `GET /api/settings/iam/policies` returns an `actions` array alongside the policies: the full catalog, sorted (also duplicated under `allActions`, for the Access Control editor -- see below). Policies are hand-authored JSON with no editor UI otherwise, so that response is the vocabulary to author against.
 
-A file at `runtime/generated/iam-policies.json` that already names a dead action is **loaded, not discarded** — the Console logs one warning per pattern at startup and keeps the operator's policy in force. Rejecting the document would silently revert their whole policy to defaults, a bigger surprise than the dead pattern.
+A file at `runtime/generated/iam-policies.json` that already names a dead action is **loaded, not discarded** — the Console logs one warning per pattern at startup and keeps the operator's policy in force.
+
+### Loading a stored file
+
+At startup each lower tier of a stored file that reaches an owner-only action gets an explicit Deny for exactly those actions; the rest of its document applies as written.
+
+A file that does not pass validation (not JSON, an unknown tier name, a malformed document or statement, an action pattern with other characters) is applied only as far as it can be read:
+
+- an unreadable **Allow** entry is ignored;
+- a tier with a malformed document, an effect other than `Allow` or `Deny`, or a **Deny** entry that cannot be read gets no permissions;
+- a tier the file does not describe gets no permissions;
+- **owner** gets the built-in owner policy, so the file can be repaired from Access Control.
+
+The Console logs what it left out and does not change the file until a save. Before the Console first rewrites an existing policy file it copies it to `iam-policies.json.original` (see [the upgrade guide](console/authentication-upgrade-guide.md#going-back-to-an-earlier-release)).
+
+A route that moved to another action since v1.4.70 asks for both the new action and the one it asked for then, so a stored policy or API key does not reach it through the new action alone:
+
+| Route | Asks for |
+|---|---|
+| `GET /api/map/players`, `/bases`, `/storage`, `/services` | `players:read`, `bases:read`, `storage:read`, `server:read`, each with `maps:read` |
+| `POST /api/server/funcom-token`, `/ip-change-restart`, `/ip-change-restart/check` | `server:write-credentials` with `server:write-config` |
+| `POST /api/setup/save-token` | `server:write-credentials` with `setup:write` |
+| `POST /api/setup/write-oauth-config`, `/save-oauth-secret` | `settings:write` with `setup:write` |
+| `PUT` under `/api/players/` | `players:unclassified` with `players:read` |
 
 `POST /api/settings/iam/policy/test` returns `known` alongside `allowed`. A misspelled action answers `allowed: false`, which reads as "my Deny works" — `known: false` is what distinguishes a real denial from a typo.
 
@@ -152,7 +175,7 @@ Add and remove stay one action deliberately: two directions of the same roster k
 
 Bulk export is read-only in effect — it only reads each blueprint and zips the results, and `GET /api/blueprints/{id}/export` is already `blueprints:read`. It is deliberately **not** folded into `blueprints:read`: one call pulls up to 500 blueprints, so granting read access to the list is not consent to bulk extraction. No existing read grant widens.
 
-`addons:bridge` is separate from lifecycle control because the bridge authorizes against the **installed addon's** declared permission rather than the caller — so "may enable an addon" must not imply "may run whatever that addon declared". API keys cannot reach any addon write regardless: `addons` is write-denied for keys, and the bridge refuses key principals outright.
+`addons:bridge` is separate from lifecycle control because the bridge acts with the **installed addon's** approved permissions — so "may enable an addon" must not imply "may run whatever that addon declared". It is owner-only, and the bridge additionally requires the caller to hold the console action matching each add-on permission it uses (`addonBridgeAccess.js`). API keys cannot reach any addon write regardless: `addons` is write-denied for keys, and the bridge refuses key principals outright.
 
 `players:unclassified` is a fail-closed sentinel, not something to grant. The three `POST`/`DELETE`/`PATCH /api/players/` prefix rules resolve to it so that a route nobody has classified yet cannot fall through to the method-agnostic `players:read` fallback and be authorized by a read-only grant. `actionSplits.test.js` asserts no route in `server.js` actually lands on it (and likewise for `guilds:`, `blueprints:` and `addons:`), so a new route fails CI until it is given a real action.
 
@@ -203,11 +226,14 @@ moderator and player; the observer tier is editable only through
 - **admin** — *operate the live server and moderate players; change nothing
   persistent.* Explicit allow-list: server lifecycle (start/stop/restart, map
   shards), player moderation (kick/ban/teleport + mass kick), communications
-  (broadcast/MOTD/announcements), read-only visibility, read-only SQL, taking
+  (broadcast/MOTD/announcements), read-only visibility (including the database
+  table browser, but not the SQL console), taking
   (not restoring) backups. A Deny block keeps the crown jewels
   `execute`/`export`, `admin:transfer-settings:write`,
   `updates:apply/fix/repair`, `backups:restore/import`, `addons:install/update`,
-  `setup:write`, and the `players:mutate` economy successors (`give-item`,
+  `setup:write`, `database:query`, `addons:bridge`, `storage:mutate`,
+  `bases:give-item`/`fill-item`/`add-item`, `carepackage:scan`,
+  and the `players:mutate` economy successors (`give-item`,
   `grant`, `reset`, `delete-item`, `edit-item`, `repair`, `recover` -- not the
   bare alias itself, which would also catch `players:moderate`/`teleport`)
   unreachable even if a future edit widens the allow-list.
@@ -220,6 +246,39 @@ moderator and player; the observer tier is editable only through
 - **player** — a read-only self-service view of the player's own things. It sees server health on Home, its own character, its own guild and that guild's roster, the bases, vehicles and storage it **owns** (permission rank 1; not ones it co-owns or has associate access to). It has no Live Map. It never sees another player's information: other players' names are removed from its asset lists, and search covers only what it owns. This is enforced in two layers. The policy above grants the tier-wide reads (`server`, `players`, `guilds`, `bases`, `vehicles`, `storage`); then `console/api/src/playerScope.js` applies a deny-by-default route allowlist (GET only) and the admitted handlers scope their results to the caller. Every other route, including base details, permissions, exports, deleted characters, raw settings, diagnostics and every `/api/map/*` route, is refused for the tier whatever the stored policy says. Widening the allowlist is a reviewed change (`playerRouteAllowlist.test.js` pins it). **Upgrading:** a stored `runtime/generated/iam-policies.json` replaces the shipped player policy, so an operator who has saved one must add `bases:read`, `vehicles:read` and `storage:read` to the player tier for those pages to work; until then they answer 403.
 - **observer** — minimal server-status viewer (`server:read`) — "is the server
   up?" A richer read-only ops/audit definition is tracked for revision.
+
+**Error text.** Moderator and player sessions receive one generic sentence in
+place of the text listed below (`console/api/src/errorDisclosure.js`); the real
+text is written to the console log. Owner and admin sessions receive responses
+unchanged. Validation messages and other sentences written by
+the console reach every role unchanged; a message raised by a database function
+counts as database text.
+
+Replaced for moderator and player:
+
+- the error message of a 5xx response, unless the console wrote it for any
+  reader, such as "not supported" (501), a request to try again later (503), or a
+  Blueprint catalog or translation service failure;
+- database, system and command errors in a 4xx response from the routes that use
+  the shared error handler, and from base permissions, land claim and permission
+  candidates, the player customization list, broadcast, shutdown broadcast, map
+  chat and scheduled map message actions;
+- the same errors inside a successful response from player position, the live
+  map's markers and overlays, the base and vehicle lists, combat state warnings,
+  live memory usage, and the per-item results of item and customization grants;
+- `stderr` of a failed command reported inside a successful response, unless the
+  command result is an entry of a list;
+- the error event of a log stream.
+
+This list is not exhaustive. Stored error text returned later (queued actions,
+background workers, task output), command output, log lines and routes not named
+above can still carry database or command text to these roles. Check a route
+before widening a moderator or player policy to include it.
+
+Task output (`/api/setup/tasks`, needs `setup:read`) is filtered by tier. The
+owner reads every task. Other tiers read the tasks started by an action their own
+policy permits; tasks the console starts itself, such as a queued restart, are
+owner-only.
 
 Two catalog details make the admin/moderator line enforceable rather than
 all-or-nothing:
@@ -239,10 +298,13 @@ all-or-nothing:
   `server:write-credentials` (Funcom token + IP) and `backups:restore`/`import`/`delete`
   (whole-DB overwrite / identity adoption / recovery destruction). See
   [console/api-keys.md](console/api-keys.md).
-- **Destructive SQL via `POST /api/database/query`** is gated in-handler on
-  `database:execute` (owner-only, `admin` denied): admin holds `database:query`
-  for read-only SQL, but a non-read-only statement is refused unless the
-  session is owner. See [databaseQueryAuthz.test.js](../console/api/test/databaseQueryAuthz.test.js)
+- **Raw SQL via `POST /api/database/query`** is owner-only: the route needs
+  `database:query`, and a non-read-only statement additionally needs
+  `database:execute`, checked in the handler. A stored policy that grants a lower
+  tier `database:query`, `addons:bridge`, `storage:mutate`,
+  `bases:give-item`/`fill-item`/`add-item` or `carepackage:scan` has an explicit
+  Deny for those actions added at startup; its other permissions are unchanged.
+  See [databaseQueryAuthz.test.js](../console/api/test/databaseQueryAuthz.test.js)
   and the read-only-enforcement details above.
 
 ## Route maintenance

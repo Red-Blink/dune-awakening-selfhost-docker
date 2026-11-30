@@ -48,7 +48,8 @@ deliberate omission, not a missing feature.
 A handful of actions never appear in any key's reach, no matter how broadly a namespace is
 scoped: the same "crown-jewel" actions that stay owner-only for a Discord admin/moderator
 session (character/inventory wipes and item grants under `players`, an in-game currency grant
-under `carepackage`, the market-seeding half of `exchange`, credential/identity writes, and a
+and care-package grant cycles under `carepackage`, item grants through `storage` and `bases`,
+the market-seeding half of `exchange`, credential/identity writes, and a
 handful of others — see [console-iam.md](../console-iam.md)). They are simply absent from the
 Read+write column below; there is no key scope, level or explicit action list that reaches them.
 
@@ -105,10 +106,10 @@ namespace" rule, so Create stays disabled until something is selected.
 | Namespace | Read grants | Read+write additionally grants |
 |---|---|---|
 | `players` | `players:read` | `configure-list`, `kick-all`, `moderate`, `teleport` |
-| `bases` | `bases:read` | `add-item`, `bulk-delete-items`, `delete`, `delete-item`, `fill-item`, `give-item`, `delete-backup`, `edit-backup`, `export-backup`, `import-backup`, `mutate`, `write-config` — **the four base-backup actions require explicit grants; see below** |
+| `bases` | `bases:read` | `bulk-delete-items`, `delete`, `delete-item`, `delete-backup`, `edit-backup`, `export-backup`, `import-backup`, `mutate`, `write-config` — **the four base-backup actions require explicit grants; see below** |
 | `vehicles` | `vehicles:read` | `bulk-delete-items`, `delete`, `delete-item`, `mutate`, `stored-delete` — **the stored-vehicle delete requires an explicit grant; see below** |
 | `guilds` | `guilds:read` | `disband`, `membership`, `rank`, `unclassified` |
-| `storage` | `storage:read` | `mutate` |
+| `storage` | `storage:read` | *nothing — its only write action is owner-only* |
 | `blueprints` | `blueprints:read` | `delete`, `export`, `import`, `unclassified` |
 | `exchange` | `exchange:market`, `exchange:read` | `write-config` |
 | `maps` | `maps:read` | `despawn`, `reconcile`, `restart`, `spawn`, `teleport`, `write-config` |
@@ -120,7 +121,7 @@ namespace" rule, so Create stays disabled until something is selected.
 | `logs` | `logs:read` | *nothing — no write action exists* |
 | `backups` | `backups:read` | `create`, `create-system`, `delete-system`, `write-config` (see below for the restore/import/delete and system-backup actions, which are excluded) |
 | `updates` | `updates:check`, `updates:read` | *nothing — write actions are denied to keys* |
-| `carepackage` | `carepackage:read` | `clear-history`, `scan` |
+| `carepackage` | `carepackage:read` | `clear-history` |
 | `addons` | `addons:read` | *nothing — write actions are denied to keys* |
 | `admin` | `admin:announcements:read`, `admin:history:read`, `admin:items:read`, `admin:motd:read`, `admin:skills:read`, `admin:transfer-settings:read`, `admin:vehicles:read` | `announcements:write`, `broadcast`, `broadcast-shutdown`, `history:clear`, `map-chat`, `motd:write` |
 | `chat` | `chat:read` | `configure` |
@@ -128,9 +129,9 @@ namespace" rule, so Create stays disabled until something is selected.
 Private whispers are never collected and have no history endpoint or permission.
 Collection settings and history deletion require `chat:configure`.
 
-`logs`, `realtime`, `updates` and `addons` render a two-segment control (None / Read), not
-three. `logs` and `realtime` have no write action at all; the other two have several, but they
-are denied to keys — see below. The controls are read from the action catalog rather than hardcoded, so a future `logs`
+`logs`, `realtime`, `storage`, `updates` and `addons` render a two-segment control (None / Read), not
+three. `logs` and `realtime` have no write action at all; the other three have write actions, but
+they are denied to keys — see below. The controls are read from the action catalog rather than hardcoded, so a future `logs`
 write action makes the third segment appear on its own.
 
 ### Two read exceptions
@@ -148,7 +149,8 @@ Two actions are POST-shaped but read-only in effect, and are reachable by a **Re
   below.
 
 `carepackage:scan` is deliberately *not* one of these: `POST /api/care-package/run` actually
-runs a grant cycle. The verb-shaped name is not the test; what the route does is.
+runs a grant cycle. The verb-shaped name is not the test; what the route does is. It is a
+crown-jewel action, so no key can run it.
 
 ### Actions no level ever grants
 
@@ -285,9 +287,10 @@ endpoint.` with no change to the stored key. If an integration depends on one of
 an owner session instead — the tightening is deliberate (they rewrite the deployment's
 credentials or its whole database) and there is no scope that re-grants them to a key.
 
-**Data-sensitivity note on `maps: read`.** A `maps: read` grant exposes the live-map endpoints
-(`GET /api/map/players`, `/bases`, `/storage`), which return real-time player character names,
-**Funcom/FLS platform IDs**, online status, and **exact world coordinates**. Grant `maps: read`
+**Data-sensitivity note on the live map.** `GET /api/map/players`, `/bases` and `/storage` need
+`maps: read` together with the matching `players`, `bases` or `storage` read, and `/services`
+needs `maps: read` with `server: read`. They return real-time player character names,
+**Funcom/FLS platform IDs**, online status, and **exact world coordinates**. Grant that pair
 only to integrations you would trust with live player-location and cross-platform-identity data;
 it is not "public map tiles". (The public server-listing/player-portal upload path is separately
 anonymized; this console endpoint is not.)
@@ -315,6 +318,10 @@ SHA-256 hash of the secret is stored, over a domain-separated input
 (`dune-console-api-key-v1:`), following the precedent in
 [rfc-console-auth.md](../rfc-console-auth.md) §2.3 — a password KDF is the wrong tool for a
 high-entropy bearer token.
+
+Before the Console first saves this file with a permission or key record left out, it copies
+it to `api-keys.json.original` beside it (mode `0600`, made once; see
+[the upgrade guide](authentication-upgrade-guide.md#going-back-to-an-earlier-release)).
 
 **The full key is displayed exactly once, at creation.** It cannot be recovered afterwards. A
 lost key must be revoked and replaced.
