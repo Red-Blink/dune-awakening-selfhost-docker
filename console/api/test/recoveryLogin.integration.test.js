@@ -123,17 +123,22 @@ test("recovery login: password + recovery code -> forced re-setup -> new TOTP + 
   }
 });
 
-test("a recovery code is single-use: the same code cannot be used twice", async () => {
+test("a recovery code is single-use: it cannot be used again once the re-setup it started completes", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "recovery-e2e-single-"));
   const console = startConsole(port, tempDir);
   try {
     await waitForHealth(port);
     const { recoveryCodes } = await enrollFresh(port);
-    // First use consumes it (issues a re-setup session, which we abandon).
+    // First use starts a re-setup, which is completed.
     const first = await api(port, "/api/auth/login", { body: { password: PASSWORD, recoveryCode: recoveryCodes[0] } });
     assert.equal(first.status, 200);
-    assert.equal((await first.json()).resetupRequired, true);
+    const firstBody = await first.json();
+    assert.equal(firstBody.resetupRequired, true);
+    const cookie = cookieFrom(first);
+    const setup = await (await api(port, "/api/auth/2fa/setup", { cookie, csrf: firstBody.csrfToken })).json();
+    const confirm = await api(port, "/api/auth/2fa/confirm", { cookie, csrf: firstBody.csrfToken, body: { code: codeFor(setup.secret) } });
+    assert.equal(confirm.status, 200);
     // Second use of the SAME code is rejected.
     const second = await api(port, "/api/auth/login", { body: { password: PASSWORD, recoveryCode: recoveryCodes[0] } });
     assert.equal(second.status, 401);
