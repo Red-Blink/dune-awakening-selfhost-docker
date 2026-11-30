@@ -435,6 +435,19 @@ describe("DiscordSetupWizard: password-awareness checkbox on the map step (#676 
     expect(await screen.findByText(/runtime\/secrets\/admin-web-password\.txt/i)).toBeTruthy();
   });
 
+  it("names the two role fields when one role ID is entered under both (UI-6)", async () => {
+    stubReadyToFinalize();
+    render(<DiscordSetupWizard embedded onDone={() => {}} onCancel={() => {}} />);
+    fireEvent.change(await screen.findByLabelText(/Admin Role ID/i), { target: { value: "333333333333333301" } });
+    fireEvent.change(screen.getByLabelText(/Moderator Role ID/i), { target: { value: "333333333333333301" } });
+    fireEvent.click(screen.getByLabelText(/I know this console's admin password/i));
+    fireEvent.click(screen.getByRole("button", { name: "Enable Discord Sign In" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Each Discord role can map to only one access level. Admin Role ID and Moderator Role ID both contain 333333333333333301.");
+    expect(alert.textContent).not.toMatch(/\brole \d+ is mapped/);
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
   it("returns to authorization when credentials changed after the captured Discord identity", async () => {
     stubReadyToFinalize();
     mockPost.mockRejectedValueOnce(new ApiError("Connect with Discord again.", 409, { requiresAuthorization: true }));

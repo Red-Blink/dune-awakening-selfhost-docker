@@ -245,7 +245,10 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
       }
       const conflicts = [...tiersByRole.entries()].filter(([, tiers]) => tiers.length > 1);
       if (conflicts.length) {
-        throw new Error(`Each Discord role can map to only one access level. ${conflicts.map(([roleId, tiers]) => `role ${roleId} is mapped to ${tiers.join(" and ")}`).join("; ")}.`);
+        throw new Error(`Each Discord role can map to only one access level. ${conflicts.map(([roleId, tiers]) => {
+          const fields = tiers.map((tier) => `${tier} Role ID`);
+          return `${fields.length > 2 ? `${fields.slice(0, -1).join(", ")} and ${fields[fields.length - 1]}` : fields.join(" and ")} ${fields.length > 2 ? "all" : "both"} contain ${roleId}.`;
+        }).join(" ")}`);
       }
       const res = await post<{ ok: boolean; guild: { name: string }; owner: { username: string } }>("/api/setup/discord-finalize", {
         guildId, adminRoleIds: adminRoleIds.trim(), moderatorRoleIds: moderatorRoleIds.trim(), playerRoleIds: playerRoleIds.trim(), requireMfa
