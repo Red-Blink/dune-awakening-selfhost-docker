@@ -901,7 +901,8 @@ for (const [outcome, response] of [
 
       const rows = auditRows(tempDir);
       const details = (action) => rows.filter((row) => row.action === action).map((row) => row.detail);
-      assert.deepEqual(details("settings.discord-bot.enable").map((detail) => detail.tokenMinted), [true]);
+      // The audit log redacts any field named after a token, this flag included.
+      assert.deepEqual(details("settings.discord-bot.enable").map((detail) => detail.tokenMinted), ["<redacted>"]);
       assert.deepEqual(details("settings.discord-bot.choice-updated").map((detail) => detail.deploymentChoice), ["hosted", null]);
       assert.equal(details("settings.discord-bot.disabled").length, 1);
       assert.equal(details("hosted-bot.auto-invite.start").at(-1).ok, false);
