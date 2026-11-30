@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../../api/client";
+import { KeyValueGrid, StatusPill } from "../../components/common/DisplayPrimitives";
 
 type PlayerStatus = {
   data?: {
@@ -36,12 +37,12 @@ export function PlayerHome() {
       {failed && !status && <p role="alert">Server status is unavailable right now.</p>}
       {!failed && !status && <p>Loading server status…</p>}
       {summary && (
-        <dl>
-          <dt>Status</dt><dd>{summary.overall || "Unknown"}</dd>
-          {summary.region && (<><dt>Region</dt><dd>{summary.region}</dd></>)}
-          {summary.mode && (<><dt>Mode</dt><dd>{summary.mode}</dd></>)}
-          {pop && typeof pop.current === "number" && (<><dt>Players online</dt><dd>{pop.current}{typeof pop.max === "number" ? ` / ${pop.max}` : ""}</dd></>)}
-        </dl>
+        <KeyValueGrid items={[
+          ["Status", <StatusPill value={summary.overall || "Unknown"} />],
+          ["Region", summary.region],
+          ["Mode", summary.mode],
+          ["Players Online", pop && typeof pop.current === "number" ? `${pop.current}${typeof pop.max === "number" ? ` / ${pop.max}` : ""}` : null],
+        ]} />
       )}
       {servers.length > 0 && (
         <table>
