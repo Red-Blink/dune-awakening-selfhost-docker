@@ -3117,7 +3117,14 @@ async function handleApi(req, res) {
       return fail(500, "Could not prepare this console's adapter token.", { reason: "no_adapter_token" });
     }
 
-    await recordHostedBotTokenShared();
+    // Nothing is sent unless the share is on record first.
+    try {
+      await recordHostedBotTokenShared();
+    } catch (error) {
+      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "token_share_not_recorded" });
+      await undoSetup();
+      throw error;
+    }
     // Calls mentat-LINK's proxy (not mentat-backend directly, unlike
     // /register above) -- mentat-link's proxyRequest() attaches the
     // X-Mentat-Proxy-Secret hop-auth header automatically; Core itself
