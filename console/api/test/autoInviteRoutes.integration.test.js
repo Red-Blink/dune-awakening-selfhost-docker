@@ -446,7 +446,7 @@ function assertInlineScriptPermitted(response, page) {
   assert.equal(directive, `script-src 'self' 'sha256-${hash}'`);
 }
 
-test("GET .../auto-invite/complete requires no session (reached via a plain top-level browser navigation, not an authenticated API call)", async () => {
+test("GET .../auto-invite/complete requires a session (401 for a browser navigation without one)", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "auto-invite-routes-e2e-complete-noauth-"));
   const console_ = startConsole(port, tempDir);

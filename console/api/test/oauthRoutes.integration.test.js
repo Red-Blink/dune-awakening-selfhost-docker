@@ -6,7 +6,7 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { signPayload } from "../src/integrations/discord/handoff.js";
 import { DEFAULT_POLICIES } from "../src/policy.js";
@@ -1405,6 +1405,85 @@ test("admin-tier session gets a real 403 changing Discord admin role IDs via POS
     // now the correct, expected outcome -- STRICTLY stronger protection
     // than the original assertion required, not weaker.
     assert.match(body.error || "", /permission/i, "an admin-tier session must still be rejected, even if the exact wording differs from fork main's weaker default policy");
+  } finally {
+    await stopProcess(console.child);
+    await closeDiscordServer(discordServer);
+    await closeDiscordServer(botServer);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+// The generic gate answers the test above, because updates:apply is owner-only.
+// /enable and /role-ids also check the admin role mapping themselves. To reach
+// that check, this loads the policy module with that one entry taken out of the
+// owner-only list and stores a policy that grants it to the admin tier.
+const OPEN_UPDATES_APPLY_HOOK = `export async function load(url, context, nextLoad) {
+  const result = await nextLoad(url, context);
+  if (!url.endsWith("/src/policy.js")) return result;
+  const source = String(result.source);
+  const entry = '"updates:apply", "updates:fix"';
+  if (!source.includes(entry)) throw new Error("updates:apply is no longer listed where this test expects it");
+  return { ...result, source: source.replace(entry, '"updates:fix"') };
+}`;
+
+test("the Discord role routes refuse an admin role change themselves when an admin session gets past the policy gate", async () => {
+  const consolePort = await getFreePort();
+  const discordPort = await getFreePort();
+  const botPort = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "oauth-e2e-discordbot-routecheck-"));
+  const preload = join(tempDir, "open-updates-apply.mjs");
+  writeFileSync(preload, `import { register } from "node:module";
+register(${JSON.stringify(`data:text/javascript,${encodeURIComponent(OPEN_UPDATES_APPLY_HOOK)}`)});\n`);
+  mkdirSync(join(tempDir, "runtime", "generated"), { recursive: true });
+  writeFileSync(join(tempDir, "runtime", "generated", "iam-policies.json"), JSON.stringify({
+    ...DEFAULT_POLICIES,
+    admin: {
+      version: 1,
+      tier: "admin",
+      statements: [
+        ...DEFAULT_POLICIES.admin.statements.filter((statement) => statement.Effect === "Allow"),
+        { Effect: "Allow", Action: "updates:apply" }
+      ]
+    }
+  }));
+  const console = startConsole(consolePort, discordPort, tempDir, {
+    DISCORD_BOT_HANDOFF_SECRET: HANDOFF_SECRET,
+    DISCORD_BOT_HANDOFF_URL: `http://127.0.0.1:${botPort}`,
+    DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP: "",
+    DISCORD_OAUTH_OWNER_ALLOWLIST: "",
+    NODE_OPTIONS: `--import=${pathToFileURL(preload).href}`
+  });
+  const discordServer = await startFakeDiscord(discordPort);
+  const botServer = await startFakeBot(botPort, { tier: "admin" });
+  const base = `http://127.0.0.1:${consolePort}`;
+  try {
+    await waitForHealth(consolePort);
+    const start = await fetch(`${base}/api/auth/discord/start`, { redirect: "manual" });
+    const pendingState = sessionCookieValue(start.headers.getSetCookie() || [], "discord_oauth_state");
+    const callback = await fetch(
+      `${base}/api/auth/discord/callback?code=validcode&state=${encodeURIComponent(pendingState)}`,
+      { redirect: "manual", headers: { cookie: `discord_oauth_state=${pendingState}` } }
+    );
+    const cookie = `asc_session=${sessionCookieValue(callback.headers.getSetCookie(), "asc_session")}`;
+    const state = await (await fetch(`${base}/api/auth/state`, { headers: { cookie } })).json();
+    const post = (route, body) => fetch(`${base}/api/settings/discord-bot/${route}`, {
+      method: "POST",
+      headers: { cookie, "x-csrf-token": state.csrfToken, "content-type": "application/json" },
+      body: JSON.stringify(body)
+    });
+
+    for (const [route, auditAction] of [["enable", "settings.discord-bot.enable"], ["role-ids", "settings.discord-bot.role-ids-updated"]]) {
+      // Control: the session is an admin one and the gate lets it through.
+      const playerOnly = await post(route, { playerRoleIds: "888888888888888888" });
+      assert.equal(playerOnly.status, 200, `${route}: ${await playerOnly.text()}`);
+
+      const adminChange = await post(route, { adminRoleIds: "999999999999999999" });
+      assert.equal(adminChange.status, 403, `${route} must refuse an admin role change from a non-owner`);
+      assert.equal((await adminChange.json()).error, "Changing admin-tier Discord role mappings requires owner access.");
+      const rows = readFileSync(join(tempDir, "runtime", "generated", "web-admin-audit.jsonl"), "utf8").trim().split("\n").map((line) => JSON.parse(line));
+      assert.ok(rows.some((row) => row.action === auditAction && row.detail?.reason === "admin_role_change_requires_owner"), `${route} must audit the refusal`);
+    }
+    assert.doesNotMatch(readFileSync(join(tempDir, ".env"), "utf8"), /999999999999999999/);
   } finally {
     await stopProcess(console.child);
     await closeDiscordServer(discordServer);
