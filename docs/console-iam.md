@@ -20,7 +20,7 @@ The Web Console applies an IAM action to every authenticated API route. Public a
 |---|---|---|
 | `database:execute` | `POST /api/database/query` | the SQL is not read-only |
 
-`POST /api/database/query` resolves to `database:query`, a read-shaped name, and accepts write SQL down the same route. Before the split that made the default admin policy's `Deny` on `database:mutate` and `database:write-config` decorative: the narrow structured cell-edit was denied while arbitrary `UPDATE`/`DELETE`/`DROP` stayed reachable through the raw-SQL path admin still held. The write half is now `database:execute`, denied to `admin` by default.
+`POST /api/database/query` resolves to `database:query`, a read-shaped name, and accepts write SQL down the same route. Before the split that made the default admin policy's `Deny` on `database:mutate` and `database:write-config` decorative: the narrow structured cell-edit was denied while arbitrary `UPDATE`/`DELETE`/`DROP` stayed reachable through the raw-SQL path admin still held. The write half is now `database:execute`. Both halves are owner-only: the raw SQL route (`database:query`) is not part of the `admin` policy, which keeps the table browser (`database:read`).
 
 **The permission is not what enforces this.** `database:execute` is chosen by `isReadOnlySql`, which only asks whether the statement starts with a read keyword and avoids a blacklist — and every privileged mutation in this application is shaped `select dune.<fn>(...)`, which passes that test. `SELECT ... INTO` and `select 1; select fn()` pass it too. A keyword blacklist cannot be repaired to cover them (`delete` does not match `delete_actors`, and the schema ships hundreds of functions).
 
@@ -152,7 +152,7 @@ Add and remove stay one action deliberately: two directions of the same roster k
 
 Bulk export is read-only in effect — it only reads each blueprint and zips the results, and `GET /api/blueprints/{id}/export` is already `blueprints:read`. It is deliberately **not** folded into `blueprints:read`: one call pulls up to 500 blueprints, so granting read access to the list is not consent to bulk extraction. No existing read grant widens.
 
-`addons:bridge` is separate from lifecycle control because the bridge authorizes against the **installed addon's** declared permission rather than the caller — so "may enable an addon" must not imply "may run whatever that addon declared". API keys cannot reach any addon write regardless: `addons` is write-denied for keys, and the bridge refuses key principals outright.
+`addons:bridge` is separate from lifecycle control because the bridge acts with the **installed addon's** approved permissions — so "may enable an addon" must not imply "may run whatever that addon declared". It is owner-only, and the bridge additionally requires the caller to hold the console action matching each add-on permission it uses (`addonBridgeAccess.js`). API keys cannot reach any addon write regardless: `addons` is write-denied for keys, and the bridge refuses key principals outright.
 
 `players:unclassified` is a fail-closed sentinel, not something to grant. The three `POST`/`DELETE`/`PATCH /api/players/` prefix rules resolve to it so that a route nobody has classified yet cannot fall through to the method-agnostic `players:read` fallback and be authorized by a read-only grant. `actionSplits.test.js` asserts no route in `server.js` actually lands on it (and likewise for `guilds:`, `blueprints:` and `addons:`), so a new route fails CI until it is given a real action.
 
@@ -203,11 +203,14 @@ moderator and player; the observer tier is editable only through
 - **admin** — *operate the live server and moderate players; change nothing
   persistent.* Explicit allow-list: server lifecycle (start/stop/restart, map
   shards), player moderation (kick/ban/teleport + mass kick), communications
-  (broadcast/MOTD/announcements), read-only visibility, read-only SQL, taking
+  (broadcast/MOTD/announcements), read-only visibility (including the database
+  table browser, but not the SQL console), taking
   (not restoring) backups. A Deny block keeps the crown jewels
   `execute`/`export`, `admin:transfer-settings:write`,
   `updates:apply/fix/repair`, `backups:restore/import`, `addons:install/update`,
-  `setup:write`, and the `players:mutate` economy successors (`give-item`,
+  `setup:write`, `database:query`, `addons:bridge`, `storage:mutate`,
+  `bases:give-item`/`fill-item`/`add-item`, `carepackage:scan`,
+  and the `players:mutate` economy successors (`give-item`,
   `grant`, `reset`, `delete-item`, `edit-item`, `repair`, `recover` -- not the
   bare alias itself, which would also catch `players:moderate`/`teleport`)
   unreachable even if a future edit widens the allow-list.
@@ -239,10 +242,13 @@ all-or-nothing:
   `server:write-credentials` (Funcom token + IP) and `backups:restore`/`import`/`delete`
   (whole-DB overwrite / identity adoption / recovery destruction). See
   [console/api-keys.md](console/api-keys.md).
-- **Destructive SQL via `POST /api/database/query`** is gated in-handler on
-  `database:execute` (owner-only, `admin` denied): admin holds `database:query`
-  for read-only SQL, but a non-read-only statement is refused unless the
-  session is owner. See [databaseQueryAuthz.test.js](../console/api/test/databaseQueryAuthz.test.js)
+- **Raw SQL via `POST /api/database/query`** is owner-only: the route needs
+  `database:query`, and a non-read-only statement additionally needs
+  `database:execute`, checked in the handler. A stored policy that grants a lower
+  tier `database:query`, `addons:bridge`, `storage:mutate`,
+  `bases:give-item`/`fill-item`/`add-item` or `carepackage:scan` has an explicit
+  Deny for those actions added at startup; its other permissions are unchanged.
+  See [databaseQueryAuthz.test.js](../console/api/test/databaseQueryAuthz.test.js)
   and the read-only-enforcement details above.
 
 ## Route maintenance
