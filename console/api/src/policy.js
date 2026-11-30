@@ -202,6 +202,13 @@ export function loadPolicies(repoRoot = null) {
         // moderator/player customizations too, not just admin's. Reset ONLY
         // the leaking tier(s) to their default document; every other tier's
         // stored policy is preserved exactly as authored.
+        const narrowedTiers = denyNewlyReservedActions(parsed);
+        for (const { tier, actions } of narrowedTiers) {
+          console.warn(
+            `Stored IAM policy at ${filePath} grants "${actions.join('", "')}" to the "${tier}" tier, now reserved for owner -- ` +
+            `added an explicit Deny to the "${tier}" tier. Its other permissions are unchanged.`
+          );
+        }
         const crownJewelLeaks = crownJewelLeakingTiers(parsed);
         for (const { tier } of crownJewelLeaks) parsed[tier] = DEFAULT_POLICIES[tier];
         for (const { tier, action } of crownJewelLeaks) {
@@ -213,7 +220,7 @@ export function loadPolicies(repoRoot = null) {
           );
         }
         _policies = parsed;
-        if (migratedTiers.length || crownJewelLeaks.length) {
+        if (migratedTiers.length || narrowedTiers.length || crownJewelLeaks.length) {
           // Fixed on disk too, not just in memory -- otherwise the same
           // stale document reappears (and re-logs this notice) on every
           // restart until an operator happens to re-save via Access Control.
@@ -227,7 +234,7 @@ export function loadPolicies(repoRoot = null) {
         // revert the operator's whole policy to defaults, a bigger surprise
         // than the dead pattern. setPolicies refuses these on save, so a stored
         // file can only acquire one by hand-editing. The caller logs this.
-        return { source: "file", path: filePath, unknownActions: unknownActions(parsed), deprecatedActions: deprecatedActions(parsed), migratedTiers, crownJewelLeaks };
+        return { source: "file", path: filePath, unknownActions: unknownActions(parsed), deprecatedActions: deprecatedActions(parsed), migratedTiers, crownJewelLeaks, narrowedTiers };
       }
       _policies = DEFAULT_POLICIES;
       // A stored file that fails validation (e.g. an action pattern that
@@ -507,16 +514,25 @@ const CROWN_JEWEL_DENY_ACTIONS = [
   "settings:*",                                     // IAM policies, admin password, port, recovery codes
   "server:write-credentials",                       // Funcom game-server token + server IP change
   "database:write-config", "database:mutate",       // DB password + direct table edits
-  // The write half of POST /api/database/query, without which the two
-  // denials above are decorative: database:query is granted just above
-  // and that route takes UPDATE/DELETE/DROP as readily as SELECT.
+  // The raw SQL console, POST /api/database/query. database:execute is its
+  // write half: without that denial the two above are decorative, since the
+  // route takes UPDATE/DELETE/DROP as readily as SELECT. database:query is
+  // the route itself; lower tiers get the table browser (database:read).
   //
-  // Redundant today -- the Allow list names database:read/query/export
-  // individually, so default-deny already refuses this. It is here for
-  // the plausible tidy-up that widens the Allow to database:*, which
-  // would otherwise hand the write half back. Pinned by "the deny
-  // survives a widened allow list" in databaseQueryAuthz.test.js.
-  "database:execute",
+  // Redundant against the shipped Allow lists, which name neither. They are
+  // here for the plausible tidy-up that widens an Allow to database:*.
+  // Pinned by "the deny survives a widened allow list" in
+  // databaseQueryAuthz.test.js.
+  "database:query", "database:execute",
+  // The add-on bridge acts with the installed add-on's approved permissions,
+  // which include item grants and database writes.
+  "addons:bridge",
+  // Putting items into the world by way of a storage container or a base, and
+  // running a care-package grant cycle: the same outcome as players:give-item
+  // and carepackage:grant below.
+  "storage:mutate",
+  "bases:give-item", "bases:fill-item", "bases:add-item",
+  "carepackage:scan",
   // A system backup is not a bigger database backup. The archive holds
   // runtime/secrets (the console's own admin password, the session
   // secret, api-keys.json) and runtime/generated/iam-policies.json, and
@@ -602,6 +618,30 @@ export function isCrownJewelAction(action) {
   return crownJewelActionSet().has(action);
 }
 
+// Actions that joined the list above after a stored policy document could
+// already grant them (database:query was part of the default admin document).
+// At load, a stored lower tier that reaches one gets an explicit Deny for just
+// those actions, so the rest of its customisation survives. Reaching any other
+// owner-only action still resets the tier (see loadPolicies()).
+const DENY_ON_LOAD_ACTIONS = [
+  "database:query", "addons:bridge", "storage:mutate",
+  "bases:give-item", "bases:fill-item", "bases:add-item", "carepackage:scan",
+];
+
+// Appends that Deny to each affected tier of `docs` (in place) and returns
+// [{ tier, actions }] for the tiers it changed.
+function denyNewlyReservedActions(docs) {
+  const changed = [];
+  for (const tier of ["admin", "moderator", "player"]) {
+    if (!docs[tier]) continue;
+    const actions = DENY_ON_LOAD_ACTIONS.filter((action) => evaluate({ tier }, action, docs));
+    if (!actions.length) continue;
+    docs[tier] = { ...docs[tier], statements: [...docs[tier].statements, { Effect: "Deny", Action: actions }] };
+    changed.push({ tier, actions });
+  }
+  return changed;
+}
+
 // The first crown-jewel action a non-owner tier's OWN statements resolve to
 // allowed, or null. Shared by setPolicies() (an operator-initiated save) and
 // loadPolicies() (an operator-authored file trusted as-is at boot) so the two
@@ -682,7 +722,7 @@ export const DEFAULT_POLICIES = {
         "logs:read", "chat:read",
         "bases:read", "blueprints:read", "carepackage:read", "deepdesert:read", "exchange:read",
         "guilds:read", "landsraad:read", "sietches:read", "storage:read", "vehicles:read",
-        "database:read", "database:query",   // query is read-only-enforced in the handler
+        "database:read",   // table browser; the raw SQL console is owner-only
         "updates:check", "updates:read", "updates:self-check",
         "backups:create", "backups:create-system", "backups:delete-system", "backups:read",
         "setup:read",

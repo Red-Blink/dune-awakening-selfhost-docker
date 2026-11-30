@@ -10,11 +10,11 @@ test("players.identity.list is gated by the addon's players:read approval", () =
   assert.ok(actionAt > 0, "players.identity.list bridge action is not registered");
   const actionBlock = serverSource.slice(actionAt, actionAt + 500);
   assert.ok(
-    actionBlock.includes('assertInstalledAddonPermission(config, id, "players:read")'),
+    actionBlock.includes('bridgePermission(req, id, "players:read")'),
     "players.identity.list is not protected by players:read"
   );
   assert.ok(
-    actionBlock.indexOf('assertInstalledAddonPermission(config, id, "players:read")') <
+    actionBlock.indexOf('bridgePermission(req, id, "players:read")') <
       actionBlock.indexOf("addonPlayerIdentities(db)"),
     "identity data is read before addon permission is checked"
   );

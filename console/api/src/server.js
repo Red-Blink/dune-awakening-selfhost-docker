@@ -82,6 +82,7 @@ import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveA
 // resolveAllowedActions -- both are genuinely used (by unrelated features),
 // so this is a union, not a pick-one-side choice.
 import { evaluate, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier } from "./policy.js";
+import { assertBridgeCaller } from "./addonBridgeAccess.js";
 import { customizationGrantOutcome, liveItemGrantOk, liveItemGrantPublished, liveItemGrantWarning, summarizeCustomizationGrantResults } from "./grantResults.js";
 import { primeMessageOfTheDayOnlineState, readMessageOfTheDay, recordMessageOfTheDayScanFailure, restoreMessageOfTheDay, runMessageOfTheDayScan, saveMessageOfTheDay } from "./services/messageOfTheDay.js";
 import { primePlayerAnnouncementOnlineState, readPlayerAnnouncements, restorePlayerAnnouncements, runPlayerAnnouncementScan, savePlayerAnnouncements } from "./services/playerAnnouncements.js";
@@ -2548,27 +2549,34 @@ async function addonBridgeRoute(req, res, path) {
   return dispatch();
 }
 
+// The add-on must hold the permission, and so must the signed-in caller.
+function bridgePermission(req, id, permission) {
+  const addon = assertInstalledAddonPermission(config, id, permission);
+  assertBridgeCaller(req.authSession, permission);
+  return addon;
+}
+
 async function dispatchAddonBridgeAction(req, res, id, body, action) {
   if (action === "leadership.players.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = bridgePermission(req, id, "players:read");
     const result = await shareInFlight("addonLeadershipPlayers", () => duneDb.addonLeadershipPlayers(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.summary.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = bridgePermission(req, id, "players:read");
     const result = await shareInFlight("addonLeadershipPlayers", () => duneDb.addonLeadershipPlayers(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.identity.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = bridgePermission(req, id, "players:read");
     const result = await shareInFlight("addonPlayerIdentities", () => duneDb.addonPlayerIdentities(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.progression.get") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = bridgePermission(req, id, "players:read");
     const playerId = String(body.playerId || "").trim();
     if (!playerId) return json(res, 400, { error: "playerId is required." });
     const result = await duneDb.addonPlayerProgression(db, playerId, journeyTagsData);
@@ -2576,7 +2584,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "addon.storage.get" || action === "addon.storage.list" || action === "addon.storage.put" || action === "addon.storage.delete") {
-    const addon = assertInstalledAddonPermission(config, id, "files:addon-data");
+    const addon = bridgePermission(req, id, "files:addon-data");
     const writeAction = action === "addon.storage.put" || action === "addon.storage.delete";
     if (writeAction && !applyMutationRateLimit(req, res, `addon:${id}:${action}`)) return;
     const result = action === "addon.storage.get"
@@ -2590,7 +2598,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "rewards.deliver" || action === "rewards.status" || action === "rewards.list") {
-    const addon = assertInstalledAddonPermission(config, id, "rewards:grant");
+    const addon = bridgePermission(req, id, "rewards:grant");
     if (action === "rewards.deliver" && !applyMutationRateLimit(req, res, `addon:${id}:rewards.deliver`)) return;
     let result = action === "rewards.deliver"
       ? await addonDeliveryService.request(addon.id, body, { permission: addon.permission })
@@ -2602,7 +2610,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.message.send" || action === "players.message.status" || action === "players.message.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:message");
+    const addon = bridgePermission(req, id, "players:message");
     if (action === "players.message.send" && !applyMutationRateLimit(req, res, `addon:${id}:players.message.send`)) return;
     let result = action === "players.message.send"
       ? await addonDeliveryService.request(addon.id, body, { permission: addon.permission, kind: "message" })
@@ -2614,7 +2622,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.health.summary" || action === "ops.health.players" || action === "ops.health.farms" || action === "ops.health.summary.v2") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = action === "ops.health.players"
       ? await shareInFlight("addonOpsHealthPlayers", () => duneDb.addonOpsHealthPlayers(db))
       : action === "ops.health.farms"
@@ -2624,44 +2632,44 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.activity.summary") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = await shareInFlight("addonOpsActivitySummary", () => duneDb.addonOpsActivitySummary(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.resources.summary") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = await shareInFlight("addonOpsResourcesSummary", () => duneDb.addonOpsResourcesSummary(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.combat.deaths") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = await shareInFlight("addonOpsCombatDeaths", () => duneDb.addonOpsCombatDeaths(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.economy.summary") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = await shareInFlight("addonOpsEconomySummary", () => duneDb.addonOpsEconomySummary(db));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.health.containers") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = bridgePermission(req, id, "ops:read");
     const result = await collectContainerHealth();
     const ok = !result.error;
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok });
     return json(res, 200, { ok, result });
   }
   if (action === "server.hardware.status") {
-    const addon = assertInstalledAddonPermission(config, id, "server:status");
+    const addon = bridgePermission(req, id, "server:status");
     const result = await hardwareStatus();
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, sensorCount: result.temperatures.length, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "realtime.health" || action === "realtime.objects") {
-    const addon = assertInstalledAddonPermission(config, id, "realtime:read");
+    const addon = bridgePermission(req, id, "realtime:read");
     try {
       let result;
       if (action === "realtime.health") {
@@ -2671,7 +2679,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
         // the same rule as the API key scope.
         let allowPlayers = false;
         try {
-          assertInstalledAddonPermission(config, id, "players:read");
+          bridgePermission(req, id, "players:read");
           allowPlayers = true;
         } catch {}
         result = await realtime.objects({ allowPlayers, ...parseObjectFilter({ kinds: body.kinds, map: body.map }) });
@@ -2689,7 +2697,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     }
   }
   if (action === "admin.items.grant") {
-    const addon = assertInstalledAddonPermission(config, id, "admin:grant-items");
+    const addon = bridgePermission(req, id, "admin:grant-items");
     if (!applyMutationRateLimit(req, res, `addon:${id}:admin.items.grant`)) return;
     try {
       const result = await grantAddonItem(config, addon.id, body);
@@ -2722,7 +2730,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     const readOnly = isReadOnlySql(query);
     const requiredPermission = readOnly ? "database:read" : "database:write";
     if (action === "database.query" && !readOnly) return json(res, 400, { error: "database.query accepts read-only SQL only. Use database.execute with database:write permission for write SQL." });
-    const addon = assertInstalledAddonPermission(config, id, requiredPermission);
+    const addon = bridgePermission(req, id, requiredPermission);
     if (!readOnly && !applyMutationRateLimit(req, res, `addon:${id}:database.execute`)) return;
     if (!readOnly && !config.mockMode) {
       await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: `addon-${addon.id}` } });
@@ -2744,20 +2752,20 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     return json(res, 400, { error: "Scheduled jobs are not supported for this addon yet." });
   }
   if (action === "scheduler.schedule.get") {
-    const addon = assertInstalledAddonPermission(config, id, "database:read");
+    const addon = bridgePermission(req, id, "database:read");
     const result = readBuybackSchedule(config);
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "scheduler.schedule.set") {
     const payload = body.schedule && typeof body.schedule === "object" ? body.schedule : body;
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     // Unattended background writes need an explicit extra approval from the
     // server owner, so any save that leaves the schedule enabled requires
     // scheduler:server too — including field updates that omit `enabled` on an
     // already-enabled schedule. Explicitly disabling only needs database:write.
     const leavesEnabled = payload.enabled === undefined ? readBuybackSchedule(config).enabled : payload.enabled === true;
-    if (leavesEnabled) assertInstalledAddonPermission(config, id, ADDON_SCHEDULER_PERMISSION);
+    if (leavesEnabled) bridgePermission(req, id, ADDON_SCHEDULER_PERMISSION);
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.schedule.set`)) return;
     try {
       // Bridge saves always mark the schedule addon-sourced, so scheduled runs
@@ -2771,7 +2779,7 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.probe") {
-    const addon = assertInstalledAddonPermission(config, id, "database:read");
+    const addon = bridgePermission(req, id, "database:read");
     try {
       const result = await probeBuybackEligibility(config, db, body.schedule && typeof body.schedule === "object" ? body.schedule : body);
       audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, eligible: result.eligible, exchangeId: result.exchangeId, ok: true });
@@ -2782,7 +2790,7 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.run") {
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.run`)) return;
     try {
       const result = await addonJobScheduler.runNow({ trigger: "manual" });
@@ -2794,16 +2802,16 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.seed.schedule.get") {
-    const addon = assertInstalledAddonPermission(config, id, "database:read");
+    const addon = bridgePermission(req, id, "database:read");
     const result = readSeedSchedule(config);
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "scheduler.seed.schedule.set") {
     const payload = body.schedule && typeof body.schedule === "object" ? body.schedule : body;
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     const leavesEnabled = payload.enabled === undefined ? readSeedSchedule(config).enabled : payload.enabled === true;
-    if (leavesEnabled) assertInstalledAddonPermission(config, id, ADDON_SCHEDULER_PERMISSION);
+    if (leavesEnabled) bridgePermission(req, id, ADDON_SCHEDULER_PERMISSION);
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.seed.schedule.set`)) return;
     try {
       const result = saveSeedSchedule(config, payload, { source: "addon" });
@@ -2815,7 +2823,7 @@ async function addonSchedulerBridgeAction(req, res, id, action, body) {
     }
   }
   if (action === "scheduler.seed.run") {
-    const addon = assertInstalledAddonPermission(config, id, "database:write");
+    const addon = bridgePermission(req, id, "database:write");
     if (!applyMutationRateLimit(req, res, `addon:${id}:scheduler.seed.run`)) return;
     try {
       const result = await addonJobScheduler.runNow({ trigger: "manual", job: "seed" });

@@ -130,7 +130,7 @@ test("every shipped default policy passes its own validator", () => {
 // ---- setPolicies ----
 
 test("a valid policy still saves, and the structural checks still run first", () => {
-  assert.equal(setPolicies(withAdmin([{ Effect: "Allow", Action: ["players:read", "bases:*"] }])).ok, true);
+  assert.equal(setPolicies(withAdmin([{ Effect: "Allow", Action: ["players:read", "bases:read", "vehicles:*"] }])).ok, true);
   // An unknown action must not mask the two older failures.
   assert.match(setPolicies({ owner: { tier: "owner", statements: [{ Effect: "Maybe", Action: "nope:nope" }] } }).error,
     /valid tier documents/);

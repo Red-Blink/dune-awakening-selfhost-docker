@@ -971,8 +971,9 @@ only` transaction, and Postgres refuses the write whatever the classifier
 concluded. The transaction is the guarantee; the action decides which path is
 taken and whether a backup is made.
 
-The default `admin` policy grants `database:query` and denies `database:execute`;
-`owner` holds both. Use `/api/database/export` for read-only result export.
+`database:query` and `database:execute` are owner-only; the default `admin`
+policy keeps the table routes (`database:read`). Use `/api/database/export` for
+read-only result export.
 
 A body with nothing to execute — empty, whitespace, `;`, or entirely
 commented-out SQL — returns `400` first. Such input does not start with a read

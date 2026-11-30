@@ -875,12 +875,10 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
 // invisible to every tool an operator has.
 //
 //   database:execute -- the write half of POST /api/database/query, which
-//     resolves to the read-shaped database:query at the route level. Admin is
-//     granted database:query while denied database:mutate (the narrow
-//     single-cell edit) and database:write-config, so without this the raw-SQL
-//     path defeated the Deny on the structured one. Denied to admin by default.
-//     Selection is best-effort (see duneDb.runSql); the read path is enforced
-//     by Postgres, not by this action.
+//     resolves to the read-shaped database:query at the route level. Kept as
+//     its own action so that holding the route action never implies writes.
+//     Both are reserved for owner (policy.js). Selection is best-effort (see
+//     duneDb.runSql).
 export const CONTENT_CONDITIONAL_ACTIONS = [
   "database:execute",
 ];
