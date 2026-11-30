@@ -411,6 +411,8 @@ export function buildAuthorizeUrl({ clientId, redirectUri, state, codeChallenge,
 // The pending OAuth state is bound to a short-lived, path-scoped cookie so a
 // third-party site cannot start a login and complete it in a victim's
 // browser (login CSRF). SameSite=None; Secure + HttpOnly; cleared after the callback.
+// The __Secure- prefix stops a plain-HTTP response from setting a cookie of this name.
+export const OAUTH_STATE_COOKIE = "__Secure-discord_oauth_state";
 export function oauthStateCookie(value) {
   // SameSite=None is required so the cookie survives the cross-site
   // Discord -> console callback redirect (a SameSite=Lax cookie is dropped on
@@ -420,9 +422,9 @@ export function oauthStateCookie(value) {
   // front end. Emitting SameSite=None without Secure (the old behavior when
   // ADMIN_SECURE_COOKIES=0, the shipped default) made browsers drop the cookie
   // and broke every Discord sign-in.
-  return `discord_oauth_state=${encodeURIComponent(value)}; HttpOnly; SameSite=None; Path=/api/auth/discord/callback; Max-Age=600; Secure`;
+  return `${OAUTH_STATE_COOKIE}=${encodeURIComponent(value)}; HttpOnly; SameSite=None; Path=/api/auth/discord/callback; Max-Age=600; Secure`;
 }
 
 export function clearOAuthStateCookie() {
-  return `discord_oauth_state=; HttpOnly; SameSite=None; Path=/api/auth/discord/callback; Max-Age=0; Secure`;
+  return `${OAUTH_STATE_COOKIE}=; HttpOnly; SameSite=None; Path=/api/auth/discord/callback; Max-Age=0; Secure`;
 }

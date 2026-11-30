@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, statSync, chownSync } from "node:fs";
-import { parseRoleIdList, parseTierList, roleTierConflicts } from "./integrations/discord/roleTiers.js";
+import { parseRoleIdList, requiredMfaTiers, roleTierConflicts } from "./integrations/discord/roleTiers.js";
 import { loadSavedDiscordSettings } from "./integrations/discord/managedEnv.js";
 import { dirname, resolve } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
@@ -269,6 +269,11 @@ export function loadConfig() {
   // much rarer path for a secret this deployment model doesn't otherwise
   // support setting that way).
   const oauthHomeGuildId = /^\d{17,19}$/.test(process.env.DISCORD_HOME_GUILD_ID || "") ? process.env.DISCORD_HOME_GUILD_ID : "";
+  // "Disable Discord sign-in" writes .env, but a container that is only
+  // restarted (not recreated) keeps the environment it was created with. Either
+  // source saying "1" keeps sign-in disabled.
+  const discordOAuthDisabled = process.env.DISCORD_OAUTH_DISABLED === "1"
+    || readEnvFileValue(resolve(repoRoot, ".env"), "DISCORD_OAUTH_DISABLED") === "1";
   // Console-native role -> tier mapping (rfc-console-auth.md §2.1.1). Each key is
   // a comma-separated list of Discord role IDs; malformed entries are dropped,
   // never fatal. "player" maps to the console's player tier (the companion bot's
@@ -361,15 +366,15 @@ export function loadConfig() {
     // mean at the API layer. All Discord OAuth config VALUES are deliberately
     // preserved on disk when this is set (soft-disable, not a wipe -- see the
     // disable route below); only reachability is gated here.
-    discordOAuthDisabled: process.env.DISCORD_OAUTH_DISABLED === "1",
+    discordOAuthDisabled,
     discordOAuthAppConfigured: Boolean(
-      process.env.DISCORD_OAUTH_DISABLED !== "1" &&
+      !discordOAuthDisabled &&
       process.env.DISCORD_OAUTH_CLIENT_ID &&
       readInlineOrFile(process.env.DISCORD_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-oauth-client-secret.txt")) &&
       process.env.DISCORD_OAUTH_REDIRECT_URI
     ),
     discordOAuthConfigured: Boolean(
-      process.env.DISCORD_OAUTH_DISABLED !== "1" &&
+      !discordOAuthDisabled &&
       process.env.DISCORD_OAUTH_CLIENT_ID &&
       readInlineOrFile(process.env.DISCORD_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-oauth-client-secret.txt")) &&
       process.env.DISCORD_OAUTH_REDIRECT_URI &&
@@ -450,11 +455,13 @@ export function loadConfig() {
     // mapping is unsound and Discord sign-in is refused until it is fixed.
     discordConsoleRoleTierConflicts: roleTierConflicts(discordConsoleRoleTiers),
     // Tiers that require the Discord ACCOUNT to have 2FA enabled (§2.1.1 item 4).
-    // Unset or empty -> gate off (opt-in). A value like "owner,admin" enables it.
-    // Opt-in: an existing operator whose Discord account has no
-    // 2FA must not lose sign-in on upgrade. The settings form suggests
-    // "owner,admin"; nothing is enforced until the operator saves a value.
-    discordOAuthRequireMfaTiers: parseTierList(process.env.DISCORD_OAUTH_REQUIRE_MFA_TIERS),
+    // Unset or empty -> owner and admin, once a home guild is configured or the
+    // console's authenticator is enabled. "none" turns the gate off; password
+    // sign-in is not affected either way.
+    discordOAuthRequireMfaTiers: requiredMfaTiers(process.env.DISCORD_OAUTH_REQUIRE_MFA_TIERS, {
+      homeGuildId: oauthHomeGuildId,
+      totpEnabled: process.env.CONSOLE_TOTP_ENABLED === "1"
+    }),
     // Optional signed handoff to a companion bot (§2.1). When configured it is
     // the authoritative tier source and the role mapping above is not used.
     discordBotHandoffSecret: readInlineOrFile(process.env.DISCORD_BOT_HANDOFF_SECRET, resolve(secretsDir, "discord-bot-handoff-secret.txt")),
@@ -603,6 +610,14 @@ function updateEnvFileValue(path, key, value) {
   if (!found) next.push(line);
   writeFileSync(path, `${next.filter((entry, index) => entry !== "" || index < next.length - 1).join("\n")}\n`, { mode: 0o644 });
   try { chmodSync(path, 0o644); } catch {}
+}
+
+// The value .env gives `key` (the last line wins, quotes removed), or "".
+function readEnvFileValue(path, key) {
+  let text = "";
+  try { text = readFileSync(path, "utf8"); } catch { return ""; }
+  const line = text.split(/\r?\n/).filter((entry) => envLineKey(entry) === key).at(-1);
+  return line ? line.slice(line.indexOf("=") + 1).trim().replace(/^(["'])(.*)\1$/, "$2") : "";
 }
 
 function envLineKey(line) {

@@ -1,11 +1,11 @@
 import { execFile } from "node:child_process";
-import { createHash, createHmac, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, mkdirSync, writeFileSync, chmodSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { readFileSync, mkdirSync, writeFileSync, chmodSync } from "node:fs";
 import { createServer, request } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { isIP } from "node:net";
 import { join } from "node:path";
 import { writeJsonAtomic } from "../jsonStore.js";
+import { markPublicError } from "../errorDisclosure.js";
 
 // Official multi-architecture images verified on 2026-10-28: cloudflared
 // 2026.10.5, Tailscale 1.104.2, ngrok 3.39.13. Pin digests for repeatable setup.
@@ -19,7 +19,7 @@ export const HTTPS_PROVIDERS = {
 const OWNER_LABEL = "app.dunedocker.console-https";
 const HOP_HEADERS = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"];
 export class ConsoleHttpsError extends Error {
-  constructor(message, status = 409) { super(message); this.statusCode = status; }
+  constructor(message, status = 409) { super(message); this.statusCode = status; markPublicError(this); }
 }
 function output(command, args, { includeStderr = false, ...options } = {}) {
   return new Promise((resolve, reject) => execFile(command, args, { timeout: 15_000, maxBuffer: 512 * 1024, ...options }, (error, stdout, stderr) => error ? reject(error) : resolve(includeStderr ? stdout + stderr : stdout)));
@@ -35,17 +35,9 @@ export function providerUrl(provider, text) {
       : /https:\/\/[a-z0-9-]+\.(?:ngrok-free\.app|ngrok-free\.dev|ngrok\.app|ngrok\.io|ngrok\.dev)\b/g;
   return String(text).match(pattern)?.at(-1) || "";
 }
-export function connectorClientIp(provider, headers) {
-  // Each connector overwrites/appends its own client address. Never use the
-  // leftmost XFF entry, which a public visitor can supply themselves.
-  const value = provider === "cloudflare" ? headers["cf-connecting-ip"] : String(headers["x-forwarded-for"] || "").split(",").at(-1)?.trim();
-  return typeof value === "string" && isIP(value) ? value : null;
-}
-
 export function createConsoleHttps({ repoRoot, host = "127.0.0.1", port, run = output, probe = verifyEndpoint } = {}) {
   const directory = join(repoRoot, "runtime/generated/console-https");
   const file = join(directory, "state.json");
-  const secretFile = join(repoRoot, "runtime/secrets/console-https-proxy-key.bin");
   const ngrokFile = join(repoRoot, "runtime/secrets/console-https-ngrok.json");
   const hostRoot = process.env.DUNE_HOST_REPO_ROOT || repoRoot;
   const id = createHash("sha256").update(hostRoot).digest("hex").slice(0, 12);
@@ -99,24 +91,18 @@ export function createConsoleHttps({ repoRoot, host = "127.0.0.1", port, run = o
   async function startRelay() {
     if (relay?.listening) return;
     mkdirSync(join(repoRoot, "runtime/secrets"), { recursive: true });
-    if (!existsSync(secretFile)) writeFileSync(secretFile, randomBytes(32), { flag: "wx", mode: 0o600 });
-    const key = readFileSync(secretFile);
-    if (key.length !== 32) throw new ConsoleHttpsError("The HTTPS forwarding key is invalid. Restore it before starting HTTPS.");
     relay = createServer((incoming, response) => {
       if (incoming.url === `/.well-known/dune-console-https/${challenge}`) {
         response.writeHead(200, { "content-type": "text/plain", "cache-control": "no-store" });
         response.end(challenge); return;
       }
-      const client = connectorClientIp(state.provider, incoming.headers);
-      if (!client) { response.writeHead(403); response.end("The HTTPS connector did not supply a valid client address."); return; }
       const headers = { ...incoming.headers };
       for (const name of String(headers.connection || "").split(",").map((h) => h.trim().toLowerCase())) delete headers[name];
-      for (const name of Object.keys(headers)) if (HOP_HEADERS.includes(name) || name.startsWith("x-dune-") || name.startsWith("x-forwarded-")) delete headers[name];
-      const timestamp = String(Math.floor(Date.now() / 1000));
+      // Anything that can reach this loopback port can write any header, so no
+      // visitor address is taken from the request or vouched for. The marker
+      // tells the Console the address is unknown (see tlsClientAddress).
+      for (const name of Object.keys(headers)) if (HOP_HEADERS.includes(name) || name.startsWith("x-dune-") || name.startsWith("x-forwarded-") || name === "cf-connecting-ip") delete headers[name];
       headers["x-dune-console-proxy"] = "1";
-      headers["x-dune-tls-client"] = client;
-      headers["x-dune-tls-time"] = timestamp;
-      headers["x-dune-tls-signature"] = createHmac("sha256", key).update(`${timestamp}\n${client}\n${incoming.method}\n${incoming.url}`).digest("hex");
       const upstream = request({ hostname: targetHost, port, path: incoming.url, method: incoming.method, headers }, (result) => {
         const outgoing = { ...result.headers };
         for (const name of HOP_HEADERS) delete outgoing[name];

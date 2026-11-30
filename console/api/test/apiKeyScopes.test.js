@@ -71,14 +71,24 @@ test("carepackage:scan is a write despite its verb-shaped name", () => {
   // to the two exceptions above: the name is not the test, the route is.
   assert.equal(isReadAction("carepackage:scan"), false);
   assert.equal(keyAllows({ scopes: { carepackage: "read" } }, "carepackage:scan"), false);
-  assert.equal(keyAllows({ scopes: { carepackage: "write" } }, "carepackage:scan"), true);
+  // A grant cycle gives items, so it is owner-only: no key level reaches it.
+  assert.equal(keyAllows({ scopes: { carepackage: "write" } }, "carepackage:scan"), false);
 });
 
-test("logs, realtime, updates and addons are the only namespaces offering no write level", () => {
-  // logs and realtime have no write action at all; updates has several but
-  // they are denied. All render a two-segment None/Read control.
+test("item grants through storage and bases are out of every key level's reach", () => {
+  for (const [namespace, action] of [["storage", "storage:mutate"], ["bases", "bases:give-item"], ["bases", "bases:fill-item"], ["bases", "bases:add-item"]]) {
+    assert.equal(keyAllows({ scopes: { [namespace]: "write" } }, action), false, action);
+    assert.equal(keyAllows({ scopes: { [namespace]: [action] } }, action), false, `${action} named explicitly`);
+    assert.equal(keyAllows({ scopes: { [namespace]: "write" } }, `${namespace}:read`), true);
+  }
+});
+
+test("logs, realtime, storage, updates and addons are the only namespaces offering no write level", () => {
+  // logs and realtime have no write action at all; storage, updates and addons
+  // have write actions but they are denied. All render a two-segment
+  // None/Read control.
   const namespaces = selectableNamespaces();
-  const readOnly = new Set(["logs", "realtime", ...KEY_WRITE_DENIED_NAMESPACES]);
+  const readOnly = new Set(["logs", "realtime", "storage", ...KEY_WRITE_DENIED_NAMESPACES]);
   for (const namespace of readOnly) {
     assert.ok(namespaces.includes(namespace), `${namespace} should still be selectable, just not writable`);
     assert.equal(namespaceHasWriteActions(namespace), false, `${namespace} offers a write level it should not`);

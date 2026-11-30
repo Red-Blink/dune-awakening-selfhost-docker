@@ -43,17 +43,19 @@ export function updateEnvFileValues(repoRoot, entries) {
     // deliberate blank line between two existing keys elsewhere in the file is
     // untouched.
     while (current.length && current[current.length - 1] === "") current.pop();
-    const remaining = new Map(normalizedEntries);
+    const updates = new Map(normalizedEntries);
+    const present = new Set();
+    // Every line carrying an updated key is rewritten: when a key appears more
+    // than once, the later line is the one that takes effect.
     const next = current.map((existing) => {
       const key = envLineKey(existing);
-      if (remaining.has(key)) {
-        const value = remaining.get(key);
-        remaining.delete(key);
-        return `${key}=${quoteEnv(value)}`;
-      }
-      return existing;
+      if (!updates.has(key)) return existing;
+      present.add(key);
+      return `${key}=${quoteEnv(updates.get(key))}`;
     });
-    for (const [key, value] of remaining) next.push(`${key}=${quoteEnv(value)}`);
+    for (const [key, value] of updates) {
+      if (!present.has(key)) next.push(`${key}=${quoteEnv(value)}`);
+    }
     // Layer 2 audit finding (DBA hat, #676): writeFileSync's default flag
     // truncates the target before writing, so a process kill/OOM/power-loss
     // mid-write left .env corrupted with no fallback -- reproduced directly

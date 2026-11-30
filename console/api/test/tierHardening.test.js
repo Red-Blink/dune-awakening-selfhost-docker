@@ -23,6 +23,8 @@ const ADMIN_FORBIDDEN = [
   "admin:transfer-settings:write",
   "exchange:market", "exchange:market-write", "exchange:write-config",
   "maps:write-config",
+  "database:query", "addons:bridge", "storage:mutate",
+  "bases:give-item", "bases:fill-item", "bases:add-item", "carepackage:scan",
 ];
 for (const action of ADMIN_FORBIDDEN) {
   test(`admin is DENIED ${action}`, () => assert.equal(can("admin", action), false));
@@ -35,7 +37,7 @@ const ADMIN_ALLOWED = [
   "players:read", "players:kick-all", "players:moderate", "players:teleport",
   "maps:spawn", "maps:despawn", "maps:teleport", "maps:restart", "maps:reconcile",
   "admin:broadcast", "admin:map-chat",
-  "backups:create", "backups:read", "database:read", "database:query",
+  "backups:create", "backups:read", "database:read",
   "logs:read", "updates:check", "updates:read", "updates:self-check", "setup:read", "addons:read",
   // carepackage:read is read-only visibility, same as every other namespace
   // -- only the economy-write actions above are denied (review finding: this

@@ -66,7 +66,10 @@ test("bases:delete-item can be withheld independently of bases:mutate", () => {
       tier: "moderator",
       statements: [{ Effect: "Allow", Action: ["bases:read", "bases:mutate"] }]
     },
-    admin: { version: 1, tier: "admin", statements: [{ Effect: "Allow", Action: "bases:*" }] }
+    admin: { version: 1, tier: "admin", statements: [
+      { Effect: "Allow", Action: "bases:*" },
+      { Effect: "Deny", Action: ["bases:give-item", "bases:fill-item", "bases:add-item"] }
+    ] }
   };
   assert.equal(setPolicies(policies).ok, true);
   // Granting bases:mutate alone must not carry item deletion with it.
@@ -87,14 +90,17 @@ test("bases:add-item can be withheld independently of bases:mutate", () => {
       tier: "moderator",
       statements: [{ Effect: "Allow", Action: ["bases:read", "bases:mutate", "bases:delete-item"] }]
     },
-    admin: { version: 1, tier: "admin", statements: [{ Effect: "Allow", Action: "bases:*" }] }
+    admin: { version: 1, tier: "admin", statements: [
+      { Effect: "Allow", Action: "bases:*" },
+      { Effect: "Deny", Action: ["bases:give-item", "bases:fill-item", "bases:add-item"] }
+    ] }
   };
   assert.equal(setPolicies(policies).ok, true);
   // Even a policy that already grants the sibling destructive action does not
   // carry creation with it -- the two are independently grantable.
   assert.equal(evaluate({ tier: "moderator" }, "bases:delete-item", policies), true);
   assert.equal(evaluate({ tier: "moderator" }, "bases:add-item", policies), false);
-  assert.equal(evaluate({ tier: "admin" }, "bases:add-item", policies), true);
+  assert.equal(evaluate({ tier: "owner" }, "bases:add-item", policies), true);
 });
 
 // This assertion is the only real gate on the new route's IAM entry.
@@ -300,7 +306,10 @@ test("bases:give-item, bases:fill-item, and bases:bulk-delete-items can each be 
       tier: "moderator",
       statements: [{ Effect: "Allow", Action: ["bases:read", "bases:mutate", "bases:delete-item"] }]
     },
-    admin: { version: 1, tier: "admin", statements: [{ Effect: "Allow", Action: "bases:*" }] }
+    admin: { version: 1, tier: "admin", statements: [
+      { Effect: "Allow", Action: "bases:*" },
+      { Effect: "Deny", Action: ["bases:give-item", "bases:fill-item", "bases:add-item"] }
+    ] }
   };
   assert.equal(setPolicies(policies).ok, true);
   // Granting bases:mutate (and even bases:delete-item) alone must not carry
@@ -311,8 +320,8 @@ test("bases:give-item, bases:fill-item, and bases:bulk-delete-items can each be 
   assert.equal(evaluate({ tier: "moderator" }, "bases:fill-item", policies), false);
   assert.equal(evaluate({ tier: "moderator" }, "bases:bulk-delete-items", policies), false);
   // The shipped wildcard policies are unaffected.
-  assert.equal(evaluate({ tier: "admin" }, "bases:give-item", policies), true);
-  assert.equal(evaluate({ tier: "admin" }, "bases:fill-item", policies), true);
+  assert.equal(evaluate({ tier: "owner" }, "bases:give-item", policies), true);
+  assert.equal(evaluate({ tier: "owner" }, "bases:fill-item", policies), true);
   assert.equal(evaluate({ tier: "admin" }, "bases:bulk-delete-items", policies), true);
 });
 
@@ -369,7 +378,10 @@ test("resolveAllowedActions surfaces an action that only exists via the regex-pa
         { Effect: "Deny", Action: "bases:delete" }
       ]
     },
-    admin: { version: 1, tier: "admin", statements: [{ Effect: "Allow", Action: "bases:*" }] }
+    admin: { version: 1, tier: "admin", statements: [
+      { Effect: "Allow", Action: "bases:*" },
+      { Effect: "Deny", Action: ["bases:give-item", "bases:fill-item", "bases:add-item"] }
+    ] }
   };
   assert.equal(setPolicies(policies).ok, true);
 
@@ -538,7 +550,7 @@ test("setPolicies still saves a non-owner tier whose Deny keeps every crown-jewe
       // guard refuses any save naming a removed action outright (a separate,
       // earlier check than this one), so a Deny using the removed alias
       // would never reach the crown-jewel check this test exercises.
-      { Effect: "Deny", Action: ["settings:*", "players:give-item", "players:grant", "players:reset", "players:delete-item", "players:edit-item", "players:repair", "players:recover", "players:unclassified", "database:mutate", "database:execute", "database:export", "database:write-config", "server:write-credentials", "admin:transfer-settings:write", "updates:apply", "updates:fix", "updates:repair", "backups:download-system", "backups:import-system", "backups:restore-system", "backups:set-system-passphrase", "backups:restore", "backups:import", "backups:delete", "addons:install", "addons:update", "setup:write", "carepackage:grant", "carepackage:write-config", "exchange:market-write"] },
+      { Effect: "Deny", Action: ["settings:*", "players:give-item", "players:grant", "players:reset", "players:delete-item", "players:edit-item", "players:repair", "players:recover", "players:unclassified", "database:mutate", "database:execute", "database:export", "database:write-config", "server:write-credentials", "admin:transfer-settings:write", "updates:apply", "updates:fix", "updates:repair", "backups:download-system", "backups:import-system", "backups:restore-system", "backups:set-system-passphrase", "backups:restore", "backups:import", "backups:delete", "addons:install", "addons:update", "setup:write", "carepackage:grant", "carepackage:write-config", "exchange:market-write", "database:query", "addons:bridge", "storage:mutate", "bases:give-item", "bases:fill-item", "bases:add-item", "carepackage:scan"] },
     ] },
   };
   assert.equal(setPolicies(docs).ok, true);
@@ -571,10 +583,9 @@ test("setPolicies imposes no crown-jewel restriction on the owner tier itself", 
   assert.equal(setPolicies(docs).ok, true);
 });
 
-// ---- review finding: a stored iam-policies.json that fails validation (or
-// can't be parsed) fell through to the default policies with zero logging --
-// an operator's hand-authored policy could be silently discarded on upgrade.
-test("loadPolicies() warns and falls back when the stored file fails validation", () => {
+// ---- A stored iam-policies.json that fails validation, or cannot be parsed,
+// is reported in the log. See policyUpgrade.test.js for what stays in force.
+test("loadPolicies() warns when the stored file fails validation", () => {
   const repoRoot = mkdtempSync(join(tmpdir(), "policy-load-invalid-"));
   const dir = join(repoRoot, "runtime", "generated");
   mkdirSync(dir, { recursive: true });
@@ -591,14 +602,14 @@ test("loadPolicies() warns and falls back when the stored file fails validation"
     console.warn = originalWarn;
     rmSync(repoRoot, { recursive: true, force: true });
   }
-  assert.equal(warnings.length, 1, "a discarded stored policy must warn exactly once");
-  assert.match(warnings[0], /failed validation and was NOT loaded/);
+  assert.equal(warnings.length, 1, "an unreadable part of a stored policy must warn exactly once");
+  assert.match(warnings[0], /failed validation/);
   assert.match(warnings[0], /iam-policies\.json/);
-  // Must actually have fallen back to the real defaults, not left _policies stale.
+  // The owner can still sign in and repair it.
   assert.equal(evaluate({ tier: "owner" }, "settings:write"), true);
 });
 
-test("loadPolicies() warns and falls back when the stored file is not valid JSON", () => {
+test("loadPolicies() warns when the stored file is not valid JSON", () => {
   const repoRoot = mkdtempSync(join(tmpdir(), "policy-load-corrupt-"));
   const dir = join(repoRoot, "runtime", "generated");
   mkdirSync(dir, { recursive: true });
@@ -614,6 +625,7 @@ test("loadPolicies() warns and falls back when the stored file is not valid JSON
   }
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /could not be read/);
+  loadPolicies(join(tmpdir(), "policy-reset-no-such-dir"));
 });
 
 test("loadPolicies() loads a valid stored file silently (no warning)", () => {
@@ -646,13 +658,9 @@ test("loadPolicies() loads a valid stored file silently (no warning)", () => {
   assert.equal(warnings.length, 0);
 });
 
-// Regression test for the exact scenario Red-Blink reported on upstream PR
-// #202 (2026-09-06): a stored policy file that still carries a leftover
-// "observer" document (from before that tier was folded into "player") used
-// to fail validPolicyStore() OUTRIGHT, discarding the ENTIRE file and
-// silently reverting every tier -- including a genuinely hand-restricted
-// admin -- to the hardcoded (more permissive) defaults. Reproduced exactly:
-// an admin restricted to server:read regained server:stop after "upgrade".
+// A stored policy file that still carries a leftover "observer" document (from
+// before that tier was folded into "player"; reported on upstream PR #202,
+// 2026-09-06) loads with every other tier as authored.
 test("loadPolicies() migrates an obsolete observer tier document, preserving every other tier's stored policy", () => {
   const repoRoot = mkdtempSync(join(tmpdir(), "policy-load-observer-migrate-"));
   const dir = join(repoRoot, "runtime", "generated");
@@ -732,26 +740,13 @@ test("backups:delete is a crown-jewel action, matching apiKeyScopes.js's KEY_DEN
   assert.equal(isCrownJewelAction("backups:delete"), true);
 });
 
-// #711: setPolicies() has always refused to SAVE a crown-jewel leak (see the
-// tests above), but loadPolicies() trusted a stored file with no equivalent
-// check at all -- a pre-existing iam-policies.json written before
-// crown-jewel protection existed (or hand-edited around it) silently revived
-// its old wildcard grants at every boot, with no warning, until an operator
-// happened to diff the file or attempt a save (which would then be blocked,
-// surfacing the drift only after the fact).
-test("loadPolicies() warns and resets ONLY the leaking tier when the stored file grants a crown-jewel action to a non-owner tier", () => {
+// #711: loadPolicies() holds a stored file to the same owner-only list that
+// setPolicies() applies to a save.
+test("loadPolicies() denies a lower tier the owner-only actions its wildcards reach, and nothing else", () => {
   const repoRoot = mkdtempSync(join(tmpdir(), "policy-load-crown-jewel-leak-"));
   const dir = join(repoRoot, "runtime", "generated");
   mkdirSync(dir, { recursive: true });
   const filePath = join(dir, "iam-policies.json");
-  // A pre-crown-jewel-protection admin document: broad wildcards with no
-  // Deny block at all, exactly the shape an operator's real, older file
-  // would have (see CROWN_JEWEL_DENY_ACTIONS's own history comment).
-  // moderator carries a genuine, intentional customization (read-only,
-  // narrower than the shipped default) that must survive untouched --
-  // review finding: an earlier version of this fix wiped ALL tiers to
-  // DEFAULT_POLICIES the moment ANY ONE tier leaked, discarding exactly
-  // this kind of unrelated, non-leaking customization.
   writeFileSync(filePath, JSON.stringify({
     owner: { version: 1, tier: "owner", statements: [{ Effect: "Allow", Action: "*" }] },
     admin: { version: 1, tier: "admin", statements: [
@@ -761,26 +756,90 @@ test("loadPolicies() warns and resets ONLY the leaking tier when the stored file
   }));
   const warnings = [];
   const originalWarn = console.warn;
+  const originalLog = console.log;
   console.warn = (msg) => warnings.push(msg);
+  console.log = () => {};
   let result;
   try {
     result = loadPolicies(repoRoot);
   } finally {
     console.warn = originalWarn;
+    console.log = originalLog;
   }
   try {
-    assert.equal(warnings.length, 1, "one leaking tier must warn exactly once");
-    assert.match(warnings[0], /crown-jewel/);
+    assert.equal(warnings.length, 1, "one narrowed tier must warn exactly once");
+    assert.match(warnings[0], /reserved for owner/);
     assert.match(warnings[0], /admin/);
-    assert.equal(result.source, "file", "the document is still loaded from the file, not wholesale replaced");
-    assert.deepEqual(result.crownJewelLeaks.map((l) => l.tier), ["admin"]);
-    // The leaking tier is reset -- its dangerous grant is gone.
+    assert.equal(result.source, "file", "the document is still loaded from the file, not replaced");
+    assert.deepEqual(result.narrowedTiers.map((entry) => entry.tier), ["admin"]);
     assert.equal(evaluate({ tier: "admin" }, "backups:restore"), false);
-    // The NON-leaking tier's genuine customization survives untouched -- it
-    // must NOT have been swept into a wholesale reset to DEFAULT_POLICIES
-    // (whose moderator default reaches more than just server:read).
+    assert.equal(evaluate({ tier: "admin" }, "backups:create"), true);
+    assert.equal(evaluate({ tier: "admin" }, "server:read"), true);
+    assert.equal(evaluate({ tier: "admin" }, "server:stop"), false);
     assert.equal(evaluate({ tier: "moderator" }, "server:read"), true);
-    assert.equal(evaluate({ tier: "moderator" }, "players:read"), false, "moderator's narrower stored customization must be preserved, not widened to the shipped default");
+    assert.equal(evaluate({ tier: "moderator" }, "players:read"), false);
+  } finally {
+    rmSync(repoRoot, { recursive: true, force: true });
+    loadPolicies(join(tmpdir(), "policy-reset-no-such-dir"));
+  }
+});
+
+const OWNER_ONLY_BY_OUTCOME = [
+  "database:query", "addons:bridge", "storage:mutate",
+  "bases:give-item", "bases:fill-item", "bases:add-item", "carepackage:scan",
+];
+
+test("setPolicies() refuses to give a lower tier the bridge, raw SQL, item grants through storage or bases, or a grant cycle", () => {
+  const grants = [
+    ["addons:*", ["addons:read"]],
+    ["storage:mutate", ["storage:read"]],
+    ...OWNER_ONLY_BY_OUTCOME.map((action) => [action, [`${action.split(":")[0]}:read`]]),
+  ];
+  for (const tier of ["admin", "moderator", "player"]) {
+    for (const [pattern, reads] of grants) {
+      const docs = structuredClone(DEFAULT_POLICIES);
+      // Without the shipped Deny, so the refusal is the save-time check's own.
+      docs[tier] = { version: 1, tier, statements: [{ Effect: "Allow", Action: [...reads, pattern] }] };
+      const result = setPolicies(docs);
+      assert.equal(result.ok, false, `${tier} must not be saved with ${pattern}`);
+      assert.match(result.error, /reserved for owner/);
+    }
+  }
+});
+
+test("loadPolicies() adds a Deny for the item grant and query actions and keeps the rest of a stored tier", () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "policy-load-reserved-"));
+  const dir = join(repoRoot, "runtime", "generated");
+  mkdirSync(dir, { recursive: true });
+  const filePath = join(dir, "iam-policies.json");
+  writeFileSync(filePath, JSON.stringify({
+    owner: { version: 1, tier: "owner", statements: [{ Effect: "Allow", Action: "*" }] },
+    admin: { version: 1, tier: "admin", statements: [
+      { Effect: "Allow", Action: ["server:read", "database:read", "database:query", "storage:read", "storage:mutate"] },
+    ] },
+  }));
+  const warnings = [];
+  const originalWarn = console.warn;
+  const originalLog = console.log;
+  console.warn = (msg) => warnings.push(msg);
+  console.log = () => {};
+  let result;
+  try {
+    result = loadPolicies(repoRoot);
+  } finally {
+    console.warn = originalWarn;
+    console.log = originalLog;
+  }
+  try {
+    assert.equal(evaluate({ tier: "admin" }, "database:query"), false);
+    assert.equal(evaluate({ tier: "admin" }, "storage:mutate"), false);
+    assert.equal(evaluate({ tier: "admin" }, "database:read"), true);
+    assert.equal(evaluate({ tier: "admin" }, "server:read"), true);
+    assert.equal(evaluate({ tier: "admin" }, "server:stop"), false, "a restricted stored tier must not be widened to the default");
+    assert.deepEqual(result.narrowedTiers, [{ tier: "admin", actions: ["database:query", "storage:mutate"] }]);
+    assert.equal(warnings.length, 1);
+    const stored = JSON.parse(readFileSync(filePath, "utf8"));
+    assert.deepEqual(stored.admin.statements.at(-1), { Effect: "Deny", Action: ["database:query", "storage:mutate"] });
   } finally {
     rmSync(repoRoot, { recursive: true, force: true });
     loadPolicies(join(tmpdir(), "policy-reset-no-such-dir"));

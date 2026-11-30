@@ -172,6 +172,14 @@ trusted proxy appends to `X-Forwarded-For` (the real visitor), never the
 client-supplied leftmost value, so a visitor cannot spoof the header. Only a
 single trusted proxy hop is supported; chained proxies are out of scope.
 
+The HTTPS connection that **Settings** can create (Cloudflare Tunnel, Tailscale
+or ngrok) does not give the console a verified visitor address, so
+`ADMIN_ALLOWED_IPS` does not work through it: while that list is non-empty, every
+request arriving that way is refused, even if the list names `127.0.0.1`.
+API-key records show no address for such requests, and their per-address limits
+are shared by all visitors. If you need an address allowlist, use your own
+reverse proxy as above, or the [encrypted API](encrypted-api.md) container.
+
 ## Discord sign-in requires HTTPS
 
 Discord OAuth carries a one-time state cookie across the cross-site redirect
@@ -226,14 +234,76 @@ Two different things can be turned off, and they're not the same:
   kept, so if you flip the flag back on later you do **not** set up again,
   and the Settings control just shows you as already enrolled.
 
+## Going back to an earlier release
+
+This section was checked against release **v1.4.70**. Other earlier releases
+were not checked.
+
+**On a release without two-factor support, such as v1.4.70, the owner signs in
+with the password alone until the newer release is installed again.** Restrict
+network access to the console (firewall, VPN or SSH tunnel) before you go back,
+and keep it restricted for that whole time.
+
+Leave `CONSOLE_TOTP_ENABLED` in `.env` and the `console-second-factor.json`
+files in `runtime/generated/` where they are. With both still in place, the newer
+release asks for a code again once you reinstall it.
+
+### Putting the earlier policy and API key files back
+
+The newer console copies each of these files aside before it first changes it:
+
+| Copy | Made before |
+|---|---|
+| `runtime/generated/iam-policies.json.original` | the first rewrite of an existing `iam-policies.json`, either at startup or by a save in Access Control |
+| `runtime/secrets/api-keys.json.original` | the first save of `api-keys.json` that leaves out a permission or key record the file held |
+
+A copy is readable by its owner only, is made once and is never replaced. The
+console log says where it is when it is made. A system backup includes it, as it
+includes the file itself; the update's own backup in
+`runtime/backups/self-update/` includes neither.
+
+After installing the earlier release, run these from the install directory as the
+user who owns the install, leaving out the line for any file you are not
+restoring:
+
+```bash
+docker stop redblink-dune-docker-console
+cp runtime/generated/iam-policies.json.original runtime/generated/iam-policies.json
+cp runtime/secrets/api-keys.json.original runtime/secrets/api-keys.json
+dune console reload
+```
+
+- **Policy file.** Restoring it drops any Access Control changes made since, and
+  gives each tier what that file grants on the earlier release. Without
+  restoring, v1.4.70 loads a policy saved by the newer release but refuses to
+  save it while it names actions v1.4.70 does not have.
+- **No policy file before the update.** If
+  `runtime/generated/iam-policies.json.no-original` exists, the newer console
+  created the policy file. Do not copy anything; remove `iam-policies.json` and
+  reload to use the earlier release's built-in policy.
+- **No copy and no marker.** The newer console did not rewrite the policy file.
+  Leave it as it is.
+- **API keys.** The copy replaces the whole key list: keys revoked since it was
+  made work again, and keys created since stop working. If you have revoked a key
+  since, do not restore the file; create new keys for the affected integrations
+  instead. Permissions removed by the newer console stay removed unless you
+  restore the copy.
+
+Because a copy is never replaced, move it somewhere else before updating again if
+you want the next update to take a fresh one. For the policy file, also delete
+`iam-policies.json.no-original` if it exists.
+
 ## If something goes wrong
 
 **I lost my phone but I have my recovery codes.** On the sign-in page, click
 *Lost access to your authenticator?*, enter your password and one recovery
 code. You will be taken straight back to the setup screen to pair a new phone
 and receive ten new codes. The old authenticator and the remaining old codes
-stop working **when you finish that setup** — until then they are still valid,
-so finish it. This is the normal path and needs nothing from the server.
+are replaced **when you finish that setup**; while it is unfinished they are
+refused for up to 10 minutes. If you are interrupted, sign in again with the
+same recovery code within those 10 minutes; after that the old authenticator
+and your other codes work again. This is the normal path and needs nothing from
+the server.
 
 **I still have my phone but lost the codes.** Sign in normally and use
 *Regenerate Recovery Codes* in Settings.
@@ -308,7 +378,7 @@ does **not** change password sign-in — it adds a second button.
   | Console tier | What it can do (default policy) | Comes from |
   |---|---|---|
   | Owner | **everything** — the only tier that can change Settings, rotate credentials (the Funcom token, passwords), change the server IP, apply updates, restore backups, install addons, run write SQL, or set the economy | the server's owner — automatic |
-  | Admin | **operate and moderate** — start/stop/restart the server and its map shards, kick/ban/teleport players, broadcast, take backups, and read everything (including read-only SQL) — but **cannot** change any config, apply updates, restore backups, install addons, run destructive SQL, or touch the economy | the role you map as Admin (required) |
+  | Admin | **operate and moderate** — start/stop/restart the server and its map shards, kick/ban/teleport players, broadcast, take backups, and read everything (including the database table browser; the SQL console is Owner only) — but **cannot** change any config, apply updates, restore backups, install addons, run destructive SQL, or touch the economy | the role you map as Admin (required) |
   | Moderator | read the live game world (server, players, guilds, bases, storage, blueprints, vehicles, exchange, landsraad, sietches, deep desert, live map, logs) and moderate individuals — kick, ban, teleport, broadcast, map chat; no database, backups, updates, addons or settings, no config, no economy | the role you map as Moderator |
   | Player | read-only and **own data only**: Home health, their own character, their guild and its roster, the bases, vehicles and storage they own (not ones they co-own or share), and nothing else (no Live Map). Never another player's information. Everything else (exchange, landsraad, settings, diagnostics, details and exports) is refused. If you saved a custom player policy, add `bases:read`, `vehicles:read` and `storage:read` to it for those pages to work; the route restrictions apply whatever the policy says | the role you map as Player |
 
@@ -477,10 +547,42 @@ has no two-factor enabled (and names the Discord setting to fix it).
 - **Upgrading from an earlier build that already had Discord sign-in:** your
   existing owner list and bootstrap setting keep working unchanged. Because
   the console now reads roles, Discord asks each person to authorize the
-  application once more. The 2FA requirement is off until you turn it on.
+  application once more.
+- **Discord 2FA is required for Owner and Admin by default.** If
+  `DISCORD_OAUTH_REQUIRE_MFA_TIERS` is unset or empty, an Owner or Admin whose
+  Discord account has no 2FA is refused Discord sign-in after updating. Enable
+  2FA on that Discord account, or set the value to `none` and run
+  `dune console restart`. Password sign-in is not affected.
 - **Running a companion bot with a signed tier handoff?** The bot stays the
   single source of truth; the role fields are ignored while the handoff is
-  configured.
+  configured. Whoever holds the handoff secret or runs that bot can grant any
+  tier, Owner included, so keep both as private as the admin password and keep
+  the Discord 2FA requirement on. Use an `https` bot URL unless the bot is
+  reached over loopback or a private network you control.
+- **Saved a Player policy earlier?** It keeps what it grants after the update.
+  Player sessions are also limited to a fixed list of console routes
+  (`console/api/src/playerScope.js`), whatever the policy allows.
+- **Using API keys in scripts or bots? Some calls are now refused.** No key,
+  whatever its scope, reaches an owner-only action. That includes giving,
+  editing or removing player items, player currency and progression changes,
+  giving, filling or adding items in storage and base containers, running a
+  care package cycle, care package grants and settings, exchange market
+  writes, and restoring, importing or deleting database backups. Check your
+  integrations before updating; see [API keys](api-keys.md).
+- **Owner-only actions can no longer be given to a lower tier.** These include
+  `settings:*`, `storage:mutate`, `bases:give-item`, `bases:fill-item`,
+  `bases:add-item`, `carepackage:scan`, `database:query` (the SQL console) and
+  `addons:bridge`. A saved policy that grants any of them to Admin, Moderator or
+  Player, by name or through a wildcard, gets an explicit Deny for just those
+  actions at startup, with a line in the console log. The rest of the tier stays
+  as you wrote it, and saving such a grant is refused. The file as it was is kept
+  beside it (see *Going back to an earlier release*).
+- **A saved policy file that does not pass validation** (for example an action
+  written with capital letters) is applied only as far as it can be read. Each
+  lower tier keeps only what its own entry grants: an unreadable Allow entry is
+  ignored, and a tier with an unreadable document or Deny gets nothing. Owner
+  uses the built-in owner policy. The console log names what was left out, and
+  the file is unchanged until you save Access Control.
 - **Upgrading a *hand-authored* IAM policy?** Player moderation was split into
   its own permissions: `players:moderate` (kick/ban) and `players:teleport`
   are now separate from `players:mutate` (give-item / add-currency /

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, resolveBootstrapTier, parseDiscordAllowlist, buildAuthorizeUrl, oauthError, createOAuthTierResolver, oauthStateCookie, clearOAuthStateCookie, oauthCallbackFailure } from "../src/integrations/discord/oauth.js";
+import { requiredMfaTiers } from "../src/integrations/discord/roleTiers.js";
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json" } });
@@ -394,6 +395,11 @@ test("fetchDiscordIdentity marks owned guilds and keeps guild names for the setu
 
 // ---- OAuth state cookie is always Secure (review finding) ----
 
+test("oauth state cookie carries the __Secure- prefix, set and cleared", () => {
+  assert.match(oauthStateCookie("abc123"), /^__Secure-discord_oauth_state=abc123;/);
+  assert.match(clearOAuthStateCookie(), /^__Secure-discord_oauth_state=;.*Max-Age=0; Secure$/);
+});
+
 test("oauth state cookie is always Secure: SameSite=None mandates Secure, independent of ADMIN_SECURE_COOKIES", () => {
   const set = oauthStateCookie("abc123");
   assert.match(set, /SameSite=None/);
@@ -466,4 +472,16 @@ test("constantTimeStringEqual is exported and behaves correctly", async () => {
   assert.equal(constantTimeStringEqual("abc", "abd"), false);
   assert.equal(constantTimeStringEqual("abc", "ab"), false);
   assert.equal(constantTimeStringEqual("", ""), false, "empty-vs-empty must be false, matching the real function's own left.length === 0 short-circuit");
+});
+
+test("mfa gate default: owner and admin once a home guild or the console authenticator is set up", () => {
+  const home = { homeGuildId: "111111111111111111" };
+  for (const value of [undefined, "", "  ", "nonsense"]) {
+    assert.deepEqual(requiredMfaTiers(value, home), ["owner", "admin"], String(value));
+    assert.deepEqual(requiredMfaTiers(value, { totpEnabled: true }), ["owner", "admin"], String(value));
+    assert.deepEqual(requiredMfaTiers(value, {}), [], String(value));
+  }
+  assert.deepEqual(requiredMfaTiers("none", { ...home, totpEnabled: true }), []);
+  assert.deepEqual(requiredMfaTiers(" None ", home), []);
+  assert.deepEqual(requiredMfaTiers("moderator", home), ["moderator"], "a listed value is taken as written");
 });
