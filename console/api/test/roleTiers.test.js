@@ -65,7 +65,12 @@ import { roleTierConflicts, describeRoleTierConflicts } from "../src/integration
 test("roleTierConflicts: a role under two tiers is reported with both tiers", () => {
   const dup = { admin: ["100000000000000002"], moderator: ["100000000000000002"], player: [] };
   assert.deepEqual(roleTierConflicts(dup), [{ roleId: "100000000000000002", tiers: ["admin", "moderator"] }]);
-  assert.equal(describeRoleTierConflicts(roleTierConflicts(dup)), "role 100000000000000002 is mapped to admin and moderator");
+  assert.equal(describeRoleTierConflicts(roleTierConflicts(dup)), "Admin Role ID and Moderator Role ID both contain 100000000000000002.");
+});
+
+test("describeRoleTierConflicts: names every colliding field, one sentence per role", () => {
+  const all = { admin: ["1", "2"], moderator: ["1", "2"], player: ["1"] };
+  assert.equal(describeRoleTierConflicts(roleTierConflicts(all)), "Admin Role ID, Moderator Role ID and Player Role ID all contain 1. Admin Role ID and Moderator Role ID both contain 2.");
 });
 
 test("roleTierConflicts: a sound mapping has none; the same role twice under ONE tier is not a conflict", () => {
