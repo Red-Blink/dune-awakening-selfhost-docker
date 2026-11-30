@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { Bell, ChevronDown, ChevronUp, KeyRound, Plug, Server, Settings2 } from "lucide-react";
 import { api, post } from "../../api/client";
 import { SecretInput } from "../../components/SecretInput";
 import { InfoTooltip, KeyValueGrid, StatusPill } from "../../components/common/DisplayPrimitives";
@@ -10,6 +10,29 @@ import { EncryptedApiSection } from "./EncryptedApiSection";
 import { WebhooksSection } from "./WebhooksSection";
 import { ConsoleAccessNotice, type ConsoleAccessStatus } from "./ConsoleAccessNotice";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
+import { useSkinConfig } from "../../skins/useSkinConfig";
+
+// Settings are grouped into tabs. Each tab lists the layout widgets it shows;
+// in the skin layout editor every widget stays visible so it can be arranged.
+type SettingsTabId = "general" | "security" | "api" | "notifications" | "system";
+const SETTINGS_TABS: { id: SettingsTabId; label: string; icon: typeof Settings2; widgets: string[] }[] = [
+  { id: "general", label: "General", icon: Settings2, widgets: ["settings.serverStartup", "settings.publicProfile", "settings.access"] },
+  { id: "security", label: "Security", icon: KeyRound, widgets: ["settings.password", "settings.webPort"] },
+  { id: "api", label: "API & Integrations", icon: Plug, widgets: ["settings.encryptedApi", "settings.apiKeys"] },
+  { id: "notifications", label: "Notifications", icon: Bell, widgets: ["settings.webhooks"] },
+  { id: "system", label: "System", icon: Server, widgets: ["settings.runtime"] }
+];
+const SETTINGS_TAB_STORAGE_KEY = "arrakis.settingsTab";
+
+function initialSettingsTab(): SettingsTabId {
+  try {
+    const stored = window.localStorage.getItem(SETTINGS_TAB_STORAGE_KEY);
+    if (SETTINGS_TABS.some((tab) => tab.id === stored)) return stored as SettingsTabId;
+  } catch {
+    // Storage blocked: start on the first tab.
+  }
+  return "general";
+}
 
 type SettingsTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
 type PublicDirectorySettings = {
@@ -52,21 +75,32 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
   const [serverListingSaving, setServerListingSaving] = useState(false);
   const [anonymousCountSaving, setAnonymousCountSaving] = useState(false);
   const [serverListingError, setServerListingError] = useState("");
-  const [publicProfileOpen, setPublicProfileOpen] = useState(false);
+  const [publicProfileOpen, setPublicProfileOpen] = useState(true);
   const [publicProfileSaving, setPublicProfileSaving] = useState(false);
   const [publicProfileResult, setPublicProfileResult] = useState<SettingsTaskResult | null>(null);
   const [claimCode, setClaimCode] = useState("");
-  const [loginPasswordOpen, setLoginPasswordOpen] = useState(false);
-  const [webPortOpen, setWebPortOpen] = useState(false);
+  const [loginPasswordOpen, setLoginPasswordOpen] = useState(true);
+  const [webPortOpen, setWebPortOpen] = useState(true);
   const [webPort, setWebPort] = useState("");
   const [webPortRedirectUrl, setWebPortRedirectUrl] = useState("");
   const [webPortRedirectCountdown, setWebPortRedirectCountdown] = useState<number | null>(null);
-  const [apiKeysOpen, setApiKeysOpen] = useState(false);
-  const [encryptedApiOpen, setEncryptedApiOpen] = useState(false);
-  const [webhooksOpen, setWebhooksOpen] = useState(false);
-  const [serverStartupOpen, setServerStartupOpen] = useState(false);
+  const [apiKeysOpen, setApiKeysOpen] = useState(true);
+  const [encryptedApiOpen, setEncryptedApiOpen] = useState(true);
+  const [webhooksOpen, setWebhooksOpen] = useState(true);
+  const [serverStartupOpen, setServerStartupOpen] = useState(true);
   const [serverStartupSaving, setServerStartupSaving] = useState(false);
   const [serverStartupResult, setServerStartupResult] = useState<SettingsTaskResult | null>(null);
+  const [activeTab, setActiveTab] = useState<SettingsTabId>(initialSettingsTab);
+  const [, layoutEditMode] = useSkinConfig();
+  const visibleWidgets = new Set(layoutEditMode
+    ? SETTINGS_TABS.flatMap((tab) => tab.widgets)
+    : SETTINGS_TABS.find((tab) => tab.id === activeTab)?.widgets || []);
+  const shows = (widgetId: string) => visibleWidgets.has(widgetId);
+
+  function selectTab(tab: SettingsTabId) {
+    setActiveTab(tab);
+    try { window.localStorage.setItem(SETTINGS_TAB_STORAGE_KEY, tab); } catch { /* per-viewer convenience only */ }
+  }
   async function refresh() {
     const nextSettings = await api<Record<string, unknown>>("/api/settings");
     setSettings(nextSettings);
@@ -271,8 +305,14 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
     {serverListingError && <p className="error settings-server-listing-error">{serverListingError}</p>}
     {serverListingVisible && serverListingEnabled && publicDirectory.probeError &&
       <p className="error settings-server-listing-error">Server listing issue: {publicDirectory.probeError}</p>}
+    {!layoutEditMode && <nav className="settings-page-tabs" role="tablist" aria-label="Settings sections">
+      {SETTINGS_TABS.map(({ id, label, icon: Icon }) => <button type="button" key={id} role="tab" id={`settings-tab-${id}`}
+        aria-selected={activeTab === id} aria-controls="settings-tab-panel" className={activeTab === id ? "active" : ""}
+        onClick={() => selectTab(id)}><Icon size={16} aria-hidden="true" /><span>{label}</span></button>)}
+    </nav>}
+    <div id="settings-tab-panel" role={layoutEditMode ? undefined : "tabpanel"} aria-labelledby={layoutEditMode ? undefined : `settings-tab-${activeTab}`}>
     <LayoutZone page="Settings" className="settings-section-stack">
-      <LayoutWidget id="settings.publicProfile" widgetTitle="Public Listing Profile">
+      {shows("settings.publicProfile") && <LayoutWidget id="settings.publicProfile" widgetTitle="Public Listing Profile">
         {serverListingVisible && <div className={`playerAdmin_toggle settings-public-profile-toggle ${publicProfileOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={publicProfileOpen ? "Collapse Public Listing Profile" : "Expand Public Listing Profile"} onClick={() => setPublicProfileOpen(!publicProfileOpen)}>
             {publicProfileOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
@@ -303,8 +343,8 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
             </div>
           </div>}
         </div>}
-      </LayoutWidget>
-      <LayoutWidget id="settings.serverStartup" widgetTitle="Server Startup">
+      </LayoutWidget>}
+      {shows("settings.serverStartup") && <LayoutWidget id="settings.serverStartup" widgetTitle="Server Startup">
         <div className={`playerAdmin_toggle settings-server-startup-toggle ${serverStartupOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={serverStartupOpen ? "Collapse Server Startup" : "Expand Server Startup"} onClick={() => setServerStartupOpen(!serverStartupOpen)}>
             {serverStartupOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
@@ -331,15 +371,15 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
             </span>}
           </div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.runtime" widgetTitle="Runtime Configuration & Files">
+      </LayoutWidget>}
+      {shows("settings.runtime") && <LayoutWidget id="settings.runtime" widgetTitle="Runtime Configuration & Files">
         <RuntimeSettingsSummary settings={settings} />
-      </LayoutWidget>
-      <LayoutWidget id="settings.access" widgetTitle="Console Access & Experimental Features">
+      </LayoutWidget>}
+      {shows("settings.access") && <LayoutWidget id="settings.access" widgetTitle="Console Access & Experimental Features">
         <ConsoleAccessNotice status={settings?.consoleAccess as ConsoleAccessStatus | undefined} confirmAction={confirmAction} onConfirmed={refresh} />
         <ExperimentalFeatures confirmAction={confirmAction} />
-      </LayoutWidget>
-      <LayoutWidget id="settings.webPort" widgetTitle="Web Console Port">
+      </LayoutWidget>}
+      {shows("settings.webPort") && <LayoutWidget id="settings.webPort" widgetTitle="Web Console Port">
         <div className={`playerAdmin_toggle settings-web-port-toggle ${webPortOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={webPortOpen ? "Collapse Web Console Port" : "Expand Web Console Port"} onClick={() => setWebPortOpen(!webPortOpen)}>{webPortOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Web Console Port</span></button>
           {webPortOpen && <div className="playerAdmin_toggleBody">
@@ -357,8 +397,8 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
             </div>
           </div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.password" widgetTitle="Login Password">
+      </LayoutWidget>}
+      {shows("settings.password") && <LayoutWidget id="settings.password" widgetTitle="Login Password">
         <div className={`playerAdmin_toggle settings-login-password-toggle ${loginPasswordOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={loginPasswordOpen ? "Collapse Login Password" : "Expand Login Password"} onClick={() => setLoginPasswordOpen(!loginPasswordOpen)}>{loginPasswordOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Login Password</span></button>
           {loginPasswordOpen && <div className="playerAdmin_toggleBody">
@@ -384,26 +424,27 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
             </div>
           </div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.encryptedApi" widgetTitle="Encrypted API Access">
+      </LayoutWidget>}
+      {shows("settings.encryptedApi") && <LayoutWidget id="settings.encryptedApi" widgetTitle="Encrypted API Access">
         <div className={`playerAdmin_toggle settings-encrypted-api-toggle ${encryptedApiOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={encryptedApiOpen ? "Collapse Encrypted API Access" : "Expand Encrypted API Access"} onClick={() => setEncryptedApiOpen(!encryptedApiOpen)}>{encryptedApiOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Encrypted API Access</span></button>
           {encryptedApiOpen && <div className="playerAdmin_toggleBody"><EncryptedApiSection /></div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.webhooks" widgetTitle="Webhooks">
+      </LayoutWidget>}
+      {shows("settings.webhooks") && <LayoutWidget id="settings.webhooks" widgetTitle="Webhooks">
         <div className={`playerAdmin_toggle settings-webhooks-toggle ${webhooksOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={webhooksOpen ? "Collapse Webhooks" : "Expand Webhooks"} onClick={() => setWebhooksOpen(!webhooksOpen)}>{webhooksOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Webhooks</span></button>
           {webhooksOpen && <div className="playerAdmin_toggleBody"><WebhooksSection /></div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.apiKeys" widgetTitle="API Keys">
+      </LayoutWidget>}
+      {shows("settings.apiKeys") && <LayoutWidget id="settings.apiKeys" widgetTitle="API Keys">
         <div className={`playerAdmin_toggle settings-api-keys-toggle ${apiKeysOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={apiKeysOpen ? "Collapse API Keys" : "Expand API Keys"} onClick={() => setApiKeysOpen(!apiKeysOpen)}>{apiKeysOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>API Keys</span></button>
           {apiKeysOpen && <div className="playerAdmin_toggleBody"><ApiKeysSection confirmAction={confirmAction} /></div>}
         </div>
-      </LayoutWidget>
+      </LayoutWidget>}
     </LayoutZone>
+    </div>
   </section>;
 }
 
