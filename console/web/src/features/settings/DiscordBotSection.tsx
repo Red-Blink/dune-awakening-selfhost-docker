@@ -6,6 +6,7 @@ import { ConfirmDialog, type ConfirmDialogRequest, type ConfirmDialogOutcome } f
 import { copyText } from "../../lib/clipboard";
 import { SecretInput } from "../../components/SecretInput";
 import { Cloud, Server } from "lucide-react";
+import { StatusPill } from "../../components/common/DisplayPrimitives";
 
 function BotHostingOptions({ selected, onSelect, disabled = false }: { selected: "hosted" | "self-hosted" | null; onSelect: (choice: "hosted" | "self-hosted") => void; disabled?: boolean }) {
   return <><div className="bot-hosting-options" role="group" aria-label="Bot Hosting">
@@ -199,6 +200,19 @@ function DiscordBotSectionContent() {
     } catch { /* The current form still works if browser storage is unavailable. */ }
   }, [phase, wizardStep, choice, playerRoleIds, moderatorRoleIds, adminRoleIds]);
   const [error, setError] = useState("");
+  // The error alert sits at the top of the section, often well above the button
+  // that caused it. When a message appears, bring it into view and focus it so
+  // a failed click is never silent.
+  const errorAlertRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const alert = errorAlertRef.current;
+    if (!error || !alert) return;
+    // Optional call: jsdom does not implement scrollIntoView.
+    alert.scrollIntoView?.({ block: "nearest" });
+    alert.focus({ preventScroll: true });
+  }, [error]);
+  // Shown after Save Roles succeeds; cleared as soon as a role field is edited.
+  const [rolesSaved, setRolesSaved] = useState(false);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmDialogRequest | null>(null);
   // Transient, in-memory only. never persisted to localStorage or logged
   // (Requirement 24). Holds the plaintext token exactly once, immediately
@@ -853,6 +867,7 @@ function DiscordBotSectionContent() {
     if (submitting) return;
     setSubmitting(true);
     setError("");
+    setRolesSaved(false);
     try {
       const outcome = await new Promise<ConfirmDialogOutcome>((resolve) => {
         setConfirmRequest({
@@ -878,6 +893,7 @@ function DiscordBotSectionContent() {
       }));
 
       await refresh();
+      setRolesSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -1206,7 +1222,7 @@ function DiscordBotSectionContent() {
           VehiclePermissionsTab, ServerHostnameSetting, BasesPanel all use
           role="alert" for their own error text). A screen reader user would
           never be told this error appeared at all. */}
-      {error && <div className="confirm-modal-warning" role="alert">{error}</div>}
+      {error && <div className="confirm-modal-warning" role="alert" tabIndex={-1} ref={errorAlertRef}>{error}</div>}
       {sharedTokenReplaced && <p className="muted" role="status">The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.</p>}
 
       {/* Finding 4 (final review): hoisted above the phase-specific
@@ -1344,9 +1360,9 @@ function DiscordBotSectionContent() {
               <h4>Access Roles</h4>
               <p className="muted">Choose which Discord roles can use bot commands. These fields are optional.</p>
               <div className="settings-bot-role-grid">
-              <label>Player Role ID (Optional)<input value={playerRoleIds} onChange={(event) => setPlayerRoleIds(event.target.value)} placeholder="Discord Role ID" /></label>
-              <label>Moderator Role ID (Optional)<input value={moderatorRoleIds} onChange={(event) => setModeratorRoleIds(event.target.value)} placeholder="Discord Role ID" /></label>
-              <label>Admin Role ID (Optional)<input value={adminRoleIds} onChange={(event) => setAdminRoleIds(event.target.value)} placeholder="Discord Role ID" /></label>
+              <label>Player Role ID (Optional)<input value={playerRoleIds} onChange={(event) => { setPlayerRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
+              <label>Moderator Role ID (Optional)<input value={moderatorRoleIds} onChange={(event) => { setModeratorRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
+              <label>Admin Role ID (Optional)<input value={adminRoleIds} onChange={(event) => { setAdminRoleIds(event.target.value); setRolesSaved(false); }} placeholder="Discord Role ID" /></label>
               </div>
               <div className="action-row">
               <button onClick={() => setWizardStep(1)}>Back</button>
@@ -1396,7 +1412,7 @@ function DiscordBotSectionContent() {
 
       {phase === "enabled" && state && (
         <>
-          <p>Enabled.</p>
+          <p><StatusPill value="Enabled" /></p>
           {/* Final integration review (Important #2): this toggle used to
               render only in phase === "disabled", so a console that was
               already enabled before this branch shipped had no UI to ever
@@ -1424,15 +1440,16 @@ function DiscordBotSectionContent() {
             </label>
           )}
           <div className="settings-bot-role-grid">
-            <label>Player Role ID<input value={playerRoleIds} onChange={(event) => setPlayerRoleIds(event.target.value)} /></label>
-            <label>Moderator Role ID<input value={moderatorRoleIds} onChange={(event) => setModeratorRoleIds(event.target.value)} /></label>
-            <label>Admin Role ID<input value={adminRoleIds} onChange={(event) => setAdminRoleIds(event.target.value)} /></label>
+            <label>Player Role ID<input value={playerRoleIds} onChange={(event) => { setPlayerRoleIds(event.target.value); setRolesSaved(false); }} /></label>
+            <label>Moderator Role ID<input value={moderatorRoleIds} onChange={(event) => { setModeratorRoleIds(event.target.value); setRolesSaved(false); }} /></label>
+            <label>Admin Role ID<input value={adminRoleIds} onChange={(event) => { setAdminRoleIds(event.target.value); setRolesSaved(false); }} /></label>
           </div>
           <div className="action-row">
             <PermissionGate action="updates:apply"><button disabled={submitting || autoInvitePending} onClick={() => { void handleUpdateRoleIds(); }}>Save Roles</button></PermissionGate>
             <PermissionGate action="settings:discord-bot-regenerate-token"><button disabled={submitting || autoInvitePending} onClick={() => { void handleRegenerate(); }}>Regenerate Token</button></PermissionGate>
             <PermissionGate action="settings:discord-bot-disable"><button className="danger" disabled={submitting || autoInvitePending} onClick={() => { void handleDisable(); }}>Disable Bot</button></PermissionGate>
           </div>
+          {rolesSaved && <p className="muted" role="status">Roles saved.</p>}
           {autoInvitePending && <p className="muted" role="status">Role/token actions are paused while a Discord connection request is in progress.</p>}
           {choice === "hosted" && (
             <>
