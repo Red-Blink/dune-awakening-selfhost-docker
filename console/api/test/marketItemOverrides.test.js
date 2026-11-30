@@ -169,7 +169,7 @@ test("saveMarketItemOverrides remaps legacy depth-2 ranged masks on new items", 
         }
       }
     });
-    assert.equal(saved.newItems.ChoamSda9.categoryMask, 0x01010200);
+    assert.equal(saved.newItems.ChoamSda9.categoryMask, 0x01010000);
     assert.equal(saved.newItems.ChoamSda9.categoryDepth, 3);
   });
 });

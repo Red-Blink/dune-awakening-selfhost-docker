@@ -257,13 +257,26 @@ left each ranged type as a depth-2 sibling (`pistol=2` … `lasgun=13`,
 Ranged Weapons (`0x0101xxxx`) was empty. Unique schematics already used
 folder 3 correctly (Maula patterns at `0x01030200`).
 
-The bundled seed plan, plus seed/buyback/CSV load, now nest those guessed
-gun types under Ranged Weapons at depth 3 (Maula `0x01010200`) and move
-ammunition to `0x01020000`. The gun remap applies only to `equippable`
+The legacy type codes are not the client's folder order either, so seed,
+buyback and CSV load map each one to its real depth-3 folder under Ranged
+Weapons (Maula `0x01010000`, Karpov `0x01010100`) and move ammunition to
+`0x01020000`. Every bundled row uses the folder the game itself assigns,
+checked against the client's category tree and a live exchange.
+
+The gun remap applies only to `equippable`
 rows, so a custom schematic sitting in Unique Schematics (`0x01030000`
 depth 2) is not pulled into Ranged Weapons subtype 3. This Console seeds
 from a static plan, so it corrects the map before use. A reseed is required
 for already-listed NPC orders to pick up the new masks.
+
+The game also appears to correct categories itself. Its
+`try_update_exchange_categories_hash` function compares a category hash with
+`dune_exchange_categories_hash` and, on a mismatch, returns every listed item's
+category so the server can rewrite it with `update_sell_orders_categories`. Each
+reseed sets that hash to 0, and listings on a live server had the corrected
+folders after its maps restarted. Masks in a custom plan exported before this
+change stay as written until then, so re-export the CSV from the bundled plan to
+pick up the corrected folders.
 
 ### In-game vehicle categories
 
