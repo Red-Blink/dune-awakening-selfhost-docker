@@ -113,4 +113,3 @@ test("tiers below admin get generic text for a database error", { timeout: 12000
     }
   });
 });
-

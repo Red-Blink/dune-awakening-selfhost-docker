@@ -478,4 +478,3 @@ test("mfa gate default: owner and admin once a home guild or the console authent
   assert.deepEqual(requiredMfaTiers(" None ", home), []);
   assert.deepEqual(requiredMfaTiers("moderator", home), ["moderator"], "a listed value is taken as written");
 });
-
