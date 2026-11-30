@@ -208,6 +208,9 @@ export function DiscordBotSection() {
   // a later GET (Design §3.1's "masked, with reveal/copy" requirement).
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
   const [tokenCopyResult, setTokenCopyResult] = useState("");
+  // Set when the server reports that it replaced the token the hosted bot
+  // service had been given, so the operator knows why their bot needs a new one.
+  const [sharedTokenReplaced, setSharedTokenReplaced] = useState(false);
   // Shared "any action in flight" guard (finding #5, Layer 3 review) --
   // Enable/Save Roles/Regenerate Token never render at the same time as
   // each other except Save Roles and Regenerate Token, which is fine to
@@ -618,11 +621,19 @@ export function DiscordBotSection() {
   // already-established, already-audited pattern (used by the wizard's
   // step-1 picker). persist immediately, so the UI is never ahead of
   // what the server will actually accept.
+  function noteSharedTokenReplaced(result: { tokenReplaced?: boolean } | undefined) {
+    if (!result?.tokenReplaced) return;
+    setSharedTokenReplaced(true);
+    // Both described the token that no longer works.
+    setRevealedToken(null);
+    setConnectedGuildName(null);
+  }
+
   async function updateChoiceAndPersist(value: Choice) {
     updateChoice(value);
     setError("");
     try {
-      await discordAdapterSettingsApi.setChoice(value === "hosted" ? "hosted" : "self-hosted");
+      noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice(value === "hosted" ? "hosted" : "self-hosted"));
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     }
@@ -652,7 +663,7 @@ export function DiscordBotSection() {
     }
     setError("");
     try {
-      await discordAdapterSettingsApi.setChoice(value === "hosted" ? "hosted" : "self-hosted");
+      noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice(value === "hosted" ? "hosted" : "self-hosted"));
       if (value === "hosted" && !state?.tokenConfigured) {
         setSilentEnabling(true);
         // Independent UI/UX review (CRITICAL C2): this used to also call
@@ -809,12 +820,14 @@ export function DiscordBotSection() {
       // mirrors every setting it touches straight into the running
       // process. there is no separate restart step anymore, so the
       // change is live the moment this call returns.
-      const { token } = await discordAdapterSettingsApi.enable({
+      const enabled = await discordAdapterSettingsApi.enable({
         playerRoleIds,
         moderatorRoleIds,
         adminRoleIds,
         deploymentChoice: choice
       });
+      noteSharedTokenReplaced(enabled);
+      const { token } = enabled;
       // token is absent (not just falsy) on the already-enabled/role-ids-
       // only path. see the type's own comment in discordAdapterSettings.ts.
       // Don't overwrite a still-relevant earlier reveal with undefined here;
@@ -857,12 +870,12 @@ export function DiscordBotSection() {
       // Maintainer review finding (upstream PR #215): role-ID changes
       // already mirror straight into the running process. no restart
       // needed, the change is live the moment this call returns.
-      await discordAdapterSettingsApi.updateRoleIds({
+      noteSharedTokenReplaced(await discordAdapterSettingsApi.updateRoleIds({
         playerRoleIds,
         moderatorRoleIds,
         adminRoleIds,
         deploymentChoice: choice
-      });
+      }));
 
       await refresh();
     } catch (err) {
@@ -958,6 +971,7 @@ export function DiscordBotSection() {
       if (outcome !== "confirm") return;
 
       const { token } = await discordAdapterSettingsApi.regenerateToken();
+      setSharedTokenReplaced(false);
       setRevealedToken(token);
       setTokenCopyResult("");
       await refresh();
@@ -1099,6 +1113,7 @@ export function DiscordBotSection() {
     }
     return (
       <div className="settings-auto-invite">
+        <p className="muted">Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.</p>
         <PermissionGate action="settings:discord-bot-hosted-oauth"><button type="button" disabled={submitting || autoInviteStatus === "awaiting-popup"} onClick={() => { void handleStartAutoInvite(); }}>
           {autoInviteStatus === "awaiting-popup" ? "Connecting…" : "Connect Bot"}
         </button></PermissionGate>
@@ -1192,6 +1207,7 @@ export function DiscordBotSection() {
           role="alert" for their own error text). A screen reader user would
           never be told this error appeared at all. */}
       {error && <div className="confirm-modal-warning" role="alert">{error}</div>}
+      {sharedTokenReplaced && <p className="muted" role="status">The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.</p>}
 
       {/* Finding 4 (final review): hoisted above the phase-specific
           branches below so it renders whenever a token was just revealed,

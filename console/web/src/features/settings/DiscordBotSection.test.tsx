@@ -666,6 +666,20 @@ describe("DiscordBotSection", () => {
     expect(screen.queryByRole("button", { name: /Enable Bot/i })).toBeNull();
   });
 
+  it("says that connecting shares the bot token, and that the token was replaced after switching to Self Hosted", async () => {
+    mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never);
+    mockPost.mockResolvedValue({ ok: true, tokenReplaced: true } as never);
+
+    render(<DiscordBotSection />);
+    expect(await screen.findByText(/Connecting sends this console's bot token to the hosted bot service/i)).toBeInTheDocument();
+    expect(screen.queryByText(/shared with the hosted bot service was replaced/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Self Hosted/i }));
+
+    expect(await screen.findByText(/shared with the hosted bot service was replaced/i)).toBeInTheDocument();
+    expect(mockPost).toHaveBeenCalledWith("/api/settings/discord-bot/choice", { deploymentChoice: "self-hosted" });
+  });
+
   // Real UAT finding (2026-09-09): "why can't we add [inviting the bot] to
   // the wizard? click the button, a window pops, add to discord happens,
   // window closes and back to wizard?" -- nothing in this wizard ever told

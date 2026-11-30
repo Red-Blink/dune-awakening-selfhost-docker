@@ -36,7 +36,10 @@ const MANAGED_ENV_KEYS = Object.freeze({
   // hosted bot for {name}" status survives a page reload instead of being
   // pure in-memory React state (see persistHostedBotConnectedGuild below).
   hostedBotConnectedGuildId: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID",
-  hostedBotConnectedGuildName: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME"
+  hostedBotConnectedGuildName: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME",
+  // "true" from the moment the current token is sent to the hosted bot
+  // service until it is replaced or deleted.
+  hostedBotTokenShared: "DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED"
 });
 
 // One queue for every function below that changes adapter state, so a check
@@ -239,6 +242,42 @@ async function clearConnectedGuildNow(config) {
   return { ok: true };
 }
 
+// markHostedBotTokenShared: call before the current token is sent to the
+// hosted bot service, so that it can be replaced later even if the console
+// stops while the request is in flight.
+export function markHostedBotTokenShared(config) {
+  return withStateLock(async () => {
+    await updateEnvFileValues(config.repoRoot, { [MANAGED_ENV_KEYS.hostedBotTokenShared]: "true" });
+    process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] = "true";
+  });
+}
+
+const hostedBotTokenShared = () => process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] === "true";
+const hostedBotConnected = () => Boolean(process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId]);
+
+// revokeUnconfirmedHostedBotToken: a connection attempt ended without a
+// confirmed connection, so the token it shared is replaced. An already
+// confirmed connection keeps its token.
+export function revokeUnconfirmedHostedBotToken(config) {
+  return withStateLock(async () => {
+    if (!hostedBotTokenShared() || hostedBotConnected()) return { tokenReplaced: false };
+    await regenerateTokenNow(config);
+    return { tokenReplaced: true };
+  });
+}
+
+// Switching to self-hosted ends any hosted bot connection. A token the hosted
+// service has been given is replaced; either way the connection shown in the
+// console is cleared. Returns whether the token was replaced.
+async function leaveHostedBotNow(config) {
+  if (!hostedBotTokenShared() && !hostedBotConnected()) {
+    await clearConnectedGuildNow(config);
+    return false;
+  }
+  await regenerateTokenNow(config);
+  return true;
+}
+
 // enableDiscordBotAdapter: validates role IDs, generates a fresh token
 // (Layer 1 Security Architect audit finding -- "Enable" always overwrites,
 // never conditionally reuses an abandoned manual attempt's file), writes
@@ -264,6 +303,7 @@ async function enableAdapterNow(config, roleIdsByTier, options) {
     // Clear any direct manual-setup token -- see MANAGED_ENV_KEYS.directToken's
     // own comment for why (audit finding #4).
     [MANAGED_ENV_KEYS.directToken, ""],
+    [MANAGED_ENV_KEYS.hostedBotTokenShared, ""],
     [MANAGED_ENV_KEYS.player, (roleIdsByTier.player || []).join(",")],
     [MANAGED_ENV_KEYS.moderator, (roleIdsByTier.moderator || []).join(",")],
     [MANAGED_ENV_KEYS.admin, (roleIdsByTier.admin || []).join(",")]
@@ -317,6 +357,7 @@ async function enableAdapterNow(config, roleIdsByTier, options) {
   process.env[MANAGED_ENV_KEYS.enabled] = "true";
   process.env[MANAGED_ENV_KEYS.directToken] = "";
   process.env[MANAGED_ENV_KEYS.tokenFile] = tokenFile;
+  process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
   process.env[MANAGED_ENV_KEYS.player] = (roleIdsByTier.player || []).join(",");
   process.env[MANAGED_ENV_KEYS.moderator] = (roleIdsByTier.moderator || []).join(",");
   process.env[MANAGED_ENV_KEYS.admin] = (roleIdsByTier.admin || []).join(",");
@@ -363,7 +404,8 @@ async function disableAdapterNow(config) {
     [MANAGED_ENV_KEYS.player]: "",
     [MANAGED_ENV_KEYS.moderator]: "",
     [MANAGED_ENV_KEYS.admin]: "",
-    [MANAGED_ENV_KEYS.deploymentChoice]: ""
+    [MANAGED_ENV_KEYS.deploymentChoice]: "",
+    [MANAGED_ENV_KEYS.hostedBotTokenShared]: ""
   });
 
   // Mirror into the RUNNING process too -- see enableDiscordBotAdapter()'s
@@ -376,6 +418,7 @@ async function disableAdapterNow(config) {
   process.env[MANAGED_ENV_KEYS.moderator] = "";
   process.env[MANAGED_ENV_KEYS.admin] = "";
   process.env[MANAGED_ENV_KEYS.deploymentChoice] = "";
+  process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
 
   // Any hosted-bot registration was keyed to the token/choice just wiped
   // above -- same reasoning as regenerateDiscordBotToken().
@@ -400,6 +443,7 @@ async function revertHostedBotSetupNow(config, { mintedToken = "", choiceChanged
     // left behind.
     unlinkSync(resolve(config.repoRoot, DEFAULT_TOKEN_FILE));
     entries[MANAGED_ENV_KEYS.enabled] = "false";
+    entries[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
   }
   if (choiceRestored) entries[MANAGED_ENV_KEYS.deploymentChoice] = normalizeDeploymentChoice(previousChoice) || "";
   if (disabled || choiceRestored) {
@@ -454,7 +498,7 @@ async function updateRoleIdsNow(config, roleIdsByTier, options) {
   // persisted "Connected to hosted bot for {name}" status is now a lie.
   // Clear it so "Connect to hosted bot" can reappear if they ever switch
   // back to "hosted".
-  if (normalizedChoice === "self-hosted") await clearConnectedGuildNow(config);
+  if (normalizedChoice === "self-hosted" && await leaveHostedBotNow(config)) return { ok: true, tokenReplaced: true };
   return { ok: true };
 }
 
@@ -480,7 +524,7 @@ async function setDeploymentChoiceNow(config, choice) {
   process.env[MANAGED_ENV_KEYS.deploymentChoice] = normalizedChoice;
   // Same reasoning as updateDiscordBotRoleIds() above -- switching to
   // self-hosted invalidates any existing hosted-bot connection.
-  if (normalizedChoice === "self-hosted") await clearConnectedGuildNow(config);
+  if (normalizedChoice === "self-hosted" && await leaveHostedBotNow(config)) return { ok: true, tokenReplaced: true };
   return { ok: true };
 }
 
@@ -524,7 +568,8 @@ async function regenerateTokenNow(config) {
   const token = randomBytes(32).toString("hex");
   const tokenFile = await writeTokenAndEnv(repoRoot, token, {
     [MANAGED_ENV_KEYS.directToken]: "",
-    [MANAGED_ENV_KEYS.tokenFile]: DEFAULT_TOKEN_FILE
+    [MANAGED_ENV_KEYS.tokenFile]: DEFAULT_TOKEN_FILE,
+    [MANAGED_ENV_KEYS.hostedBotTokenShared]: ""
   });
   // Mirror into the RUNNING process too -- see enableDiscordBotAdapter()'s
   // equivalent comment above for why. This function deliberately never
@@ -543,6 +588,7 @@ async function regenerateTokenNow(config) {
   // work by accident of the process's current working directory.
   process.env[MANAGED_ENV_KEYS.directToken] = "";
   process.env[MANAGED_ENV_KEYS.tokenFile] = tokenFile;
+  process.env[MANAGED_ENV_KEYS.hostedBotTokenShared] = "";
   // Fix round 2, Priority 2: mentat's own registration for this console is
   // keyed to the OLD token, which just became permanently invalid above --
   // any previously persisted "Connected to hosted bot for {name}" status is
@@ -581,7 +627,7 @@ export function applyDiscordBotEnableRequest(config, roleIdsByTier = {}, options
 async function applyEnableRequestNow(config, roleIdsByTier, options) {
   if (discordAdapterEnabled(config)) {
     const result = await updateRoleIdsNow(config, roleIdsByTier, options);
-    return { ok: result.ok, tokenMinted: false };
+    return { ok: result.ok, tokenMinted: false, ...(result.tokenReplaced ? { tokenReplaced: true } : {}) };
   }
   const result = await enableAdapterNow(config, roleIdsByTier, options);
   return { ok: result.ok, tokenMinted: true, token: result.token, tokenFile: result.tokenFile };

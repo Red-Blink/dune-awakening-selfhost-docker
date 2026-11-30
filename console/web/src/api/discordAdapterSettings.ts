@@ -51,12 +51,12 @@ export const discordAdapterSettingsApi = {
   // applyDiscordBotEnableRequest() -- see server.js's /enable handler,
   // which only sets `responseBody.token` when `result.tokenMinted`).
   enable: (roleIds: { playerRoleIds: string; moderatorRoleIds: string; adminRoleIds: string; deploymentChoice?: "hosted" | "self-hosted" | null }) =>
-    post<{ token?: string }>("/api/settings/discord-bot/enable", roleIds),
+    post<{ token?: string; tokenReplaced?: boolean }>("/api/settings/discord-bot/enable", roleIds),
   // Maintainer review finding (upstream PR #215): used to return a queued
   // container-recreate task -- now applies immediately (the role IDs are
   // mirrored straight into the running process), so this just returns ok.
   updateRoleIds: (roleIds: { playerRoleIds: string; moderatorRoleIds: string; adminRoleIds: string; deploymentChoice?: "hosted" | "self-hosted" | null }) =>
-    post<{ ok: boolean }>("/api/settings/discord-bot/role-ids", roleIds),
+    post<{ ok: boolean; tokenReplaced?: boolean }>("/api/settings/discord-bot/role-ids", roleIds),
   regenerateToken: () => post<{ ok: boolean; token: string }>("/api/settings/discord-bot/regenerate-token", {}),
   // Maintainer review finding (upstream PR #215): this used to trigger an
   // actual console restart that applied whatever /enable or /role-ids just
@@ -85,5 +85,5 @@ export const discordAdapterSettingsApi = {
   // Discord") needs deploymentChoice persisted immediately on picking
   // "Hosted bot" -- see server.js's own comment on this route for why.
   setChoice: (deploymentChoice: "hosted" | "self-hosted") =>
-    post<{ ok: boolean }>("/api/settings/discord-bot/choice", { deploymentChoice })
+    post<{ ok: boolean; tokenReplaced?: boolean }>("/api/settings/discord-bot/choice", { deploymentChoice })
 };
