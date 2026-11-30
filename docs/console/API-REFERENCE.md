@@ -911,6 +911,11 @@ to the combined marker response and the dedicated player, base, storage, spice,
 and POI responses, so announcement tools and bots do not need to duplicate the
 coordinate conversion.
 
+The routes need `maps:read`, except `teleport-player`, which needs `maps:teleport`. The four
+single-layer routes need a second permission as well: `players` also needs `players:read`,
+`bases` needs `bases:read`, `storage` needs `storage:read`, and `services` needs `server:read`.
+`markers`, `overlays` and `capabilities` leave out any of those layers the caller cannot read.
+
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | GET | `/api/map/capabilities` | Get map feature capabilities | None |

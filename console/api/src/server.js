@@ -75,7 +75,7 @@ import { handleDiscordAdapterRoute, isDiscordAdapterRoute } from "./integrations
 import { handleI18nRoute, isPublicOrMeshI18nRoute } from "./services/i18nService.js";
 import { discordAdapterEnabled } from "./integrations/discord/adapter.js";
 import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js";
-import { actionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
+import { actionForRoute, earlierActionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
 import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId, playerVehicleLimits } from "./playerScope.js";
 import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, publicMark } from "./errorDisclosure.js";
 // Merged during the 2026-09-21 upstream rebase: upstream/main independently
@@ -1618,6 +1618,10 @@ async function handleApi(req, res) {
   if (session.tier === "player" && !playerMayCall(req.method, path)) {
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
+  // A route that moved to another action still asks for the earlier one too
+  // (actions.js), from the policy engine and from a key's scopes alike.
+  const earlierAction = earlierActionForRoute(path, req.method);
+  if (earlierAction && !requireAction(req, res, earlierAction)) return;
   // The key's own scope grid, applied on top of the policy engine. This is the
   // check that actually constrains a key (see the tier comment in apiKeys.js).
   // settings:* and database:* are denied inside allows(), so a key can never

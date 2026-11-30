@@ -923,6 +923,38 @@ export const REMOVED_ACTION_ALIASES = Object.freeze({
   ])
 });
 
+// ---- Routes that moved to another action ----
+//
+// A route listed in v1.4.70 under one action and resolving to another now asks
+// for both. A stored policy or API key written for that release therefore never
+// reaches such a route without holding what the release asked for. The gate in
+// server.js checks this after the action actionForRoute returns.
+
+export const EARLIER_ROUTE_ACTIONS = Object.freeze({
+  "GET /api/map/players":                      "maps:read",
+  "GET /api/map/bases":                        "maps:read",
+  "GET /api/map/storage":                      "maps:read",
+  "GET /api/map/services":                     "maps:read",
+  "POST /api/setup/save-token":                "setup:write",
+  "POST /api/setup/save-oauth-secret":         "setup:write",
+  "POST /api/setup/write-oauth-config":        "setup:write",
+  "POST /api/server/funcom-token":             "server:write-config",
+  "POST /api/server/ip-change-restart":        "server:write-config",
+  "POST /api/server/ip-change-restart/check":  "server:write-config"
+});
+
+// Returns the second action a route asks for, or null when it has none.
+export function earlierActionForRoute(path, method) {
+  if (!path || !method) return null;
+  const routeMethod = String(method).toUpperCase();
+  const exactKey = `${routeMethod} ${path}`;
+  if (Object.hasOwn(EARLIER_ROUTE_ACTIONS, exactKey)) return EARLIER_ROUTE_ACTIONS[exactKey];
+  // Every PUT under a player asked for players:read, through the
+  // method-agnostic prefix below.
+  if (routeMethod === "PUT" && path.startsWith("/api/players/")) return "players:read";
+  return null;
+}
+
 // ---- Action resolution ----
 //
 // Returns the action string for a given route path and HTTP method.

@@ -93,6 +93,16 @@ A file that does not pass validation (not JSON, an unknown tier name, a malforme
 
 The Console logs what it left out and does not change the file until a save. Before the Console first rewrites an existing policy file it copies it to `iam-policies.json.original` (see [the upgrade guide](console/authentication-upgrade-guide.md#going-back-to-an-earlier-release)).
 
+A route that moved to another action since v1.4.70 asks for both the new action and the one it asked for then, so a stored policy or API key does not reach it through the new action alone:
+
+| Route | Asks for |
+|---|---|
+| `GET /api/map/players`, `/bases`, `/storage`, `/services` | `players:read`, `bases:read`, `storage:read`, `server:read`, each with `maps:read` |
+| `POST /api/server/funcom-token`, `/ip-change-restart`, `/ip-change-restart/check` | `server:write-credentials` with `server:write-config` |
+| `POST /api/setup/save-token` | `server:write-credentials` with `setup:write` |
+| `POST /api/setup/write-oauth-config`, `/save-oauth-secret` | `settings:write` with `setup:write` |
+| `PUT` under `/api/players/` | `players:unclassified` with `players:read` |
+
 `POST /api/settings/iam/policy/test` returns `known` alongside `allowed`. A misspelled action answers `allowed: false`, which reads as "my Deny works" — `known: false` is what distinguishes a real denial from a typo.
 
 The policy API is owner-only under the default policy:

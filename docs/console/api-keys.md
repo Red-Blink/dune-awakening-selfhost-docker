@@ -287,9 +287,10 @@ endpoint.` with no change to the stored key. If an integration depends on one of
 an owner session instead — the tightening is deliberate (they rewrite the deployment's
 credentials or its whole database) and there is no scope that re-grants them to a key.
 
-**Data-sensitivity note on `maps: read`.** A `maps: read` grant exposes the live-map endpoints
-(`GET /api/map/players`, `/bases`, `/storage`), which return real-time player character names,
-**Funcom/FLS platform IDs**, online status, and **exact world coordinates**. Grant `maps: read`
+**Data-sensitivity note on the live map.** `GET /api/map/players`, `/bases` and `/storage` need
+`maps: read` together with the matching `players`, `bases` or `storage` read, and `/services`
+needs `maps: read` with `server: read`. They return real-time player character names,
+**Funcom/FLS platform IDs**, online status, and **exact world coordinates**. Grant that pair
 only to integrations you would trust with live player-location and cross-platform-identity data;
 it is not "public map tiles". (The public server-listing/player-portal upload path is separately
 anonymized; this console endpoint is not.)
