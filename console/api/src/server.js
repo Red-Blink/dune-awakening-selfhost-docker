@@ -439,13 +439,13 @@ if (handoff.misconfigured) {
 if (config.discordConsoleRoleTierConflicts.length) {
   console.warn(
     `Discord role mapping is unsound. ${describeRoleTierConflicts(config.discordConsoleRoleTierConflicts)} ` +
-    "Discord sign-in is disabled until each role maps to exactly one tier. Fix DISCORD_CONSOLE_*_ROLE_IDS in .env (or Settings -> Discord OAuth) and restart. Password sign-in is unaffected."
+    "Discord sign-in is disabled until each role maps to exactly one tier. Fix DISCORD_CONSOLE_*_ROLE_IDS in .env (or Settings, then Discord Sign In) and restart. Password sign-in is unaffected."
   );
 }
 const roleMappingUnsound = () => config.discordConsoleRoleTierConflicts.length > 0;
 const roleMappingUnsoundPage = () => oauthErrorPage(
   `Discord sign-in is disabled because this console's role mapping gives one Discord role two different access levels. ${describeRoleTierConflicts(config.discordConsoleRoleTierConflicts)} ` +
-  "Each role must map to exactly one of Owner, Admin, Moderator or Player. If you administer this install, fix it under Settings, then Discord Sign In, and restart. Sign in with the admin password in the meantime.",
+  "Each role must map to exactly one of Owner, Admin, Moderator or Player. If you administer this install, open Settings, then Discord Sign In, correct the role IDs and restart the Console. Sign in with the admin password in the meantime.",
   "Discord Sign In Is Off"
 );
 const resolveOAuthTier = createOAuthTierResolver({
@@ -9320,7 +9320,7 @@ async function handleOAuthCallback(req, res) {
       // The account would have been granted `deniedTier`; recorded so an
       // operator can see who is being turned away by the 2FA gate.
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "mfa_required", userId: identity.userId, deniedTier: resolved.deniedTier });
-      return html(res, 403, oauthErrorPage(`This console requires two-factor authentication on your Discord account before granting ${resolved.deniedTier} access. Turn on two-factor authentication in Discord (User Settings, then My Account), then sign in again.`, "Two Factor Required"));
+      return html(res, 403, oauthErrorPage(`This console requires two-factor authentication on your Discord account before granting ${resolved.deniedTier} access. Turn on two-factor authentication in Discord under User Settings, My Account, and sign in again.`, "Two Factor Required"));
     }
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "not_authorized", userId: identity.userId });
     return html(res, 403, oauthErrorPage("Discord sign-in succeeded, but this account is not authorized to sign in to this console. If you believe it should be, contact this server's administrator.", "Not Authorized"));

@@ -515,11 +515,11 @@ substitute for. Results below are still blank pending that pass.
 1. Settings → Discord → Discord Sign-In: put the **same** role ID in *Admin Role* and *Moderator Role*.
 
 **Expected**
-- An inline message: *Each Discord role can map to only one access level — role <id> is mapped to admin and moderator. Owner is never a role…*; **Save Discord OAuth** is disabled.
+- An inline message: *Each Discord role can map to only one access level — Admin Role ID and Moderator Role ID both contain <id>. Owner is never a role…*; **Save Discord OAuth** is disabled.
 2. *Host:* edit `.env` by hand so `DISCORD_CONSOLE_MODERATOR_ROLE_IDS` equals `DISCORD_CONSOLE_ADMIN_ROLE_IDS`; `dune console restart`. Click **Sign in with Discord**.
 
 **Expected**
-- Refused immediately (no Discord round-trip) with *…gives one Discord role two different access levels (role <id> is mapped to admin and moderator)…* naming Settings. Password sign-in still works.
+- Refused immediately (no Discord round-trip) with *…gives one Discord role two different access levels (Admin Role ID and Moderator Role ID both contain <id>)…* naming Settings. Password sign-in still works.
 3. *Host:* restore the mapping; restart.
 
 ### T36 · Ownership follows Discord
