@@ -50,8 +50,8 @@ function startFakeMentatLinkStart(port, { status = 200, state = "mentat-minted-s
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve({ server, hits: () => hitCount, requests: () => requests })));
 }
 
-function startConsole(port, tempDir, extraEnv = {}) {
-  const child = spawn(process.execPath, ["server.js"], {
+function startConsole(port, tempDir, extraEnv = {}, nodeArgs = []) {
+  const child = spawn(process.execPath, [...nodeArgs, "server.js"], {
     cwd: apiRoot,
     env: {
       ...process.env,
@@ -729,18 +729,8 @@ test("GET .../auto-invite/confirmation-status forwards confirmationId to mentat-
 // a connection succeeded, and persisting it the same way the OLD flow's
 // own /register route already does.
 test("GET .../auto-invite/confirmation-status persists the connected guild via persistHostedBotConnectedGuild when mentat-link reports confirmed", async () => {
-  const port = await getFreePort();
-  const mentatLinkPort = await getFreePort();
-  const tempDir = mkdtempSync(join(tmpdir(), "auto-invite-routes-e2e-confirmation-status-confirmed-"));
-  const console_ = startConsole(port, tempDir, {
-    MENTAT_LINK_CONFIRMATION_STATUS_URL: `http://127.0.0.1:${mentatLinkPort}/api/consoles/auto-invite/confirmation-status`
-  });
-  const mentatLink = await startFakeMentatLinkConfirmationStatus(mentatLinkPort, { body: { status: "confirmed", guildId: "111111111111111111", guildName: "Fleetyard" } });
-  try {
-    await waitForHealth(port);
-    const session = await loginAsOwner(port);
-
-    const res = await api(port, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=abc123", { cookie: session.cookie, extraCookie: "auto_invite_confirmation_id=abc123" });
+  await withSharedToken("persist", { confirmation: { status: "confirmed", guildId: "111111111111111111", guildName: "Fleetyard" } }, async ({ call }) => {
+    const res = await call("/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=abc123", { extraCookie: "auto_invite_confirmation_id=abc123" });
     assert.equal(res.status, 200);
     const body = await res.json();
     assert.equal(body.status, "confirmed");
@@ -749,14 +739,10 @@ test("GET .../auto-invite/confirmation-status persists the connected guild via p
     // The real assertion: this actually reached persistHostedBotConnectedGuild(),
     // reflected on a subsequent settings read -- exactly the gap issue #876
     // exists to close.
-    const settings = await (await api(port, "/api/settings/discord-bot", { cookie: session.cookie })).json();
+    const settings = await (await call("/api/settings/discord-bot")).json();
     assert.equal(settings.hostedBotConnectedGuildId, "111111111111111111");
     assert.equal(settings.hostedBotConnectedGuildName, "Fleetyard");
-  } finally {
-    await stopProcess(console_.child);
-    await closeServer(mentatLink.server);
-    rmSync(tempDir, { recursive: true, force: true });
-  }
+  });
 });
 
 // Automated review finding on this PR's own first commit: guildId (unlike
@@ -955,26 +941,33 @@ async function tokenStatus(port, token) {
   return (await fetch(`http://127.0.0.1:${port}/api/integrations/discord/health`, { headers: { authorization: `Bearer ${token}` } })).status;
 }
 
-async function withSharedToken(label, { confirmation = { status: "pending" } } = {}, check) {
+async function withSharedToken(label, { confirmation = { status: "pending" }, nodeArgs = [] } = {}, check) {
   const port = await getFreePort();
   const startPort = await getFreePort();
   const statusPort = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), `auto-invite-routes-e2e-token-${label}-`));
-  const console_ = startConsole(port, tempDir, {
+  const env = {
     MENTAT_LINK_AUTO_INVITE_START_URL: `http://127.0.0.1:${startPort}/api/consoles/auto-invite/start`,
     MENTAT_LINK_CONFIRMATION_STATUS_URL: `http://127.0.0.1:${statusPort}/api/consoles/auto-invite/confirmation-status`
-  });
+  };
+  let console_ = startConsole(port, tempDir, env, nodeArgs);
   const startService = await startFakeMentatLinkStart(startPort, { state: "token-state-value" });
   const statusService = await startFakeMentatLinkConfirmationStatus(statusPort, { body: confirmation });
   try {
     await waitForHealth(port);
-    const session = await loginAsOwner(port);
+    let session = await loginAsOwner(port);
     const call = (path, options = {}) => api(port, path, { cookie: session.cookie, csrf: session.csrf, ...options });
+    const restart = async () => {
+      await stopProcess(console_.child);
+      console_ = startConsole(port, tempDir, env, nodeArgs);
+      await waitForHealth(port);
+      session = await loginAsOwner(port);
+    };
     const start = await call("/api/integrations/discord/hosted-bot/auto-invite/start", { body: { consoleUrl: "https://console.example.test" } });
     assert.equal(start.status, 200);
     const token = startService.requests()[0].adapterToken;
     assert.equal(await tokenStatus(port, token), 200, "sanity check: the shared token works while the attempt is open");
-    await check({ port, tempDir, call, token });
+    await check({ port, tempDir, call, token, restart });
   } finally {
     await stopProcess(console_.child);
     await closeServer(startService.server);
@@ -1064,4 +1057,85 @@ test("a failed attempt on an already enabled adapter replaces the token it sent 
     await closeServer(mentatLink.server);
     rmSync(tempDir, { recursive: true, force: true });
   }
+});
+
+// --- Attempts the console never hears the end of ---
+
+const modulePreload = (source) => ["--import", `data:text/javascript,${encodeURIComponent(source)}`];
+// Runs the 21 minute attempt window in three seconds.
+const ATTEMPT_WINDOW_MS = 3000;
+const shortAttemptWindow = modulePreload(`const real = globalThis.setTimeout;
+globalThis.setTimeout = (fn, ms, ...rest) => real(fn, ms === ${21 * 60 * 1000} ? ${ATTEMPT_WINDOW_MS} : ms, ...rest);`);
+const confirmedGuild = { status: "confirmed", guildId: "111111111111111111", guildName: "Fleetyard" };
+const confirmationPoll = ["/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=abc123", { extraCookie: "auto_invite_confirmation_id=abc123" }];
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitForRefusal(port, token) {
+  const deadline = Date.now() + ATTEMPT_WINDOW_MS + 6000;
+  while (Date.now() < deadline) {
+    if (await tokenStatus(port, token) === 401) return true;
+    await pause(200);
+  }
+  return false;
+}
+
+test("an attempt that is never heard of again stops the token it sent once its time is up", async () => {
+  await withSharedToken("abandoned", { nodeArgs: shortAttemptWindow }, async ({ port, tempDir, call, token }) => {
+    assert.equal(await waitForRefusal(port, token), true);
+    assert.deepEqual(replacementAudits(tempDir), ["hosted_bot_attempt_unconfirmed"]);
+    const settings = await (await call("/api/settings/discord-bot")).json();
+    assert.equal(settings.hostedBotConnectedGuildId, null);
+  });
+});
+
+test("an attempt left waiting for the owner's confirmation also ends when its time is up", async () => {
+  await withSharedToken("waiting", { nodeArgs: shortAttemptWindow }, async ({ port, call, token }) => {
+    const complete = await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=token-state-value&ok=true&confirmationId=abc123", { extraCookie: "auto_invite_state=token-state-value" });
+    assert.equal(complete.status, 200);
+    assert.equal(await tokenStatus(port, token), 200, "the token keeps working while the owner can still confirm");
+    assert.equal(await waitForRefusal(port, token), true);
+  });
+});
+
+test("a connection confirmed in time keeps its token after the attempt window", async () => {
+  await withSharedToken("in-time", { confirmation: confirmedGuild, nodeArgs: shortAttemptWindow }, async ({ port, call, token }) => {
+    await call(...confirmationPoll);
+    await pause(ATTEMPT_WINDOW_MS + 1000);
+    assert.equal(await tokenStatus(port, token), 200);
+  });
+});
+
+test("restarting the console during an attempt stops the token it sent", async () => {
+  await withSharedToken("restart", {}, async ({ port, tempDir, call, token, restart }) => {
+    await restart();
+    assert.equal(await tokenStatus(port, token), 401);
+    const complete = await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=token-state-value&ok=true&confirmationId=abc123", { extraCookie: "auto_invite_state=token-state-value" });
+    assert.equal(complete.status, 400);
+    assert.deepEqual(replacementAudits(tempDir), ["hosted_bot_attempt_unconfirmed"]);
+  });
+});
+
+test("a confirmed hosted connection is unchanged by a restart", async () => {
+  await withSharedToken("restart-confirmed", { confirmation: confirmedGuild }, async ({ port, tempDir, call, token, restart }) => {
+    await call(...confirmationPoll);
+    const saved = readFileSync(adapterTokenPath(tempDir), "utf8");
+    await restart();
+    assert.equal(await tokenStatus(port, token), 200);
+    assert.equal(readFileSync(adapterTokenPath(tempDir), "utf8"), saved);
+    const settings = await (await call("/api/settings/discord-bot")).json();
+    assert.equal(settings.hostedBotConnectedGuildId, "111111111111111111");
+    assert.equal(settings.hostedBotConnectedGuildName, "Fleetyard");
+    assert.deepEqual(replacementAudits(tempDir), []);
+  });
+});
+
+test("a confirmation that arrives after the token was replaced records no connection", async () => {
+  await withSharedToken("late-confirmation", { confirmation: confirmedGuild }, async ({ call, restart }) => {
+    await restart();
+    const poll = await call(...confirmationPoll);
+    assert.equal(poll.status, 200);
+    assert.deepEqual(await poll.json(), { status: "timed_out" });
+    const settings = await (await call("/api/settings/discord-bot")).json();
+    assert.equal(settings.hostedBotConnectedGuildId, null);
+  });
 });

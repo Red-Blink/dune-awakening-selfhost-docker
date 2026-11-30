@@ -209,6 +209,15 @@ async function clearConnectedGuildNow(config) {
   return { ok: true };
 }
 
+// Records a connection the hosted bot service reports as confirmed. Refused once
+// the token that service was given has been replaced or deleted: the connection
+// would be shown although it can no longer work.
+export function confirmHostedBotConnection(config, guild) {
+  return withStateLock(() => hostedBotTokenShared()
+    ? persistConnectedGuildNow(config, guild)
+    : { ok: false, reason: "token_replaced" });
+}
+
 // markHostedBotTokenShared: call before the current token is sent to the
 // hosted bot service, so that it can be replaced later even if the console
 // stops while the request is in flight.
