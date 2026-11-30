@@ -1139,3 +1139,46 @@ test("a confirmation that arrives after the token was replaced records no connec
     assert.equal(settings.hostedBotConnectedGuildId, null);
   });
 });
+
+// Makes the one .env write that records the share fail, as a full disk would.
+const shareRecordFails = modulePreload(`import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const real = fs.writeFileSync;
+fs.writeFileSync = (path, data, ...rest) => {
+  if (String(data).includes("DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED=true")) throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
+  return real(path, data, ...rest);
+};
+syncBuiltinESMExports();`);
+
+test("when the share cannot be recorded, nothing is sent and the setup is undone", async () => {
+  const port = await getFreePort();
+  const mentatLinkPort = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "auto-invite-routes-e2e-share-record-"));
+  const console_ = startConsole(port, tempDir, {
+    MENTAT_LINK_AUTO_INVITE_START_URL: `http://127.0.0.1:${mentatLinkPort}/api/consoles/auto-invite/start`
+  }, shareRecordFails);
+  const mentatLink = await startFakeMentatLinkStart(mentatLinkPort);
+  try {
+    await waitForHealth(port);
+    const session = await loginAsOwner(port);
+    const res = await api(port, "/api/integrations/discord/hosted-bot/auto-invite/start", {
+      method: "POST", cookie: session.cookie, csrf: session.csrf, body: { consoleUrl: "https://console.example.test" }
+    });
+    assert.equal(res.status, 500);
+    assert.equal(mentatLink.hits(), 0, "the token must not be sent");
+
+    const settings = await (await api(port, "/api/settings/discord-bot", { cookie: session.cookie })).json();
+    assert.equal(settings.enabled, false);
+    assert.equal(settings.tokenConfigured, false);
+    assert.equal(settings.deploymentChoice, null);
+    assert.equal(existsSync(adapterTokenPath(tempDir)), false);
+    assert.match(readFileSync(join(tempDir, ".env"), "utf8"), /^DUNE_DISCORD_ADAPTER_ENABLED=false$/m);
+    const rows = auditRows(tempDir);
+    assert.equal(rows.filter((row) => row.action === "settings.discord-bot.disabled").length, 1);
+    assert.equal(rows.filter((row) => row.action === "hosted-bot.auto-invite.start").at(-1).detail.reason, "token_share_not_recorded");
+  } finally {
+    await stopProcess(console_.child);
+    await closeServer(mentatLink.server);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});

@@ -423,8 +423,9 @@ async function revertHostedBotSetupNow(config, { mintedToken = "", choiceChanged
   }
   if (choiceRestored) entries[MANAGED_ENV_KEYS.deploymentChoice] = normalizeDeploymentChoice(previousChoice) || "";
   if (disabled || choiceRestored) {
-    await updateEnvFileValues(config.repoRoot, entries);
+    // The running console is put back even if .env cannot be written.
     Object.assign(process.env, entries);
+    await updateEnvFileValues(config.repoRoot, entries);
   }
   return { disabled, choiceRestored };
 }
