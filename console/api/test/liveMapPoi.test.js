@@ -69,7 +69,10 @@ test("Polar Sink shows its file locations and heat sources, and only on Polar Si
   assert.equal(post.type, "poi");
   assert.equal(post.map, "PolarCap_1");
   assert.equal(polar.rows.find((row) => row.subtypeLabel === "Katabic Gate").type, "enemy");
-  assert.equal(polar.rows.filter((row) => row.subtype === "HeatSource").length, 99);
+  assert.equal(polar.rows.filter((row) => row.subtype === "HeatSource").length, 141);
+  const camps = polar.rows.filter((row) => row.subtype === "EnemyCamp");
+  assert.equal(camps.length, 52);
+  assert.ok(camps.every((row) => row.type === "enemy" && row.subtypeLabel === "Enemy Camp"));
 
   for (const map of ["HaggaBasin", "DeepDesert", ""]) {
     assert.deepEqual((await liveMapPoi(null, map, { fetchCategory })).rows, []);
