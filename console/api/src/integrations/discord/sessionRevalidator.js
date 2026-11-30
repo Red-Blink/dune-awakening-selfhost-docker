@@ -24,6 +24,14 @@ export function createSessionRevalidator({
     if (sessionId && accessToken) tokens.set(sessionId, { accessToken, lastOkAt: now() });
   };
 
+  // A session re-issued under a new id keeps its token and its denial history.
+  const transfer = (fromId, toId) => {
+    const held = tokens.get(fromId);
+    if (!held) return;
+    tokens.delete(fromId);
+    tokens.set(toId, held);
+  };
+
   // oauth.js tags a Discord HTTP rejection with `upstreamStatus`; anything without it
   // (network error, timeout, malformed body) is treated as transient.
   const upstream = (error) => Number(error?.upstreamStatus);
@@ -100,5 +108,5 @@ export function createSessionRevalidator({
   }
   function stop() { if (timer) { clearTimer(timer); timer = null; } }
 
-  return { remember, sweep, start, stop, _tokens: tokens };
+  return { remember, transfer, sweep, start, stop, _tokens: tokens };
 }
