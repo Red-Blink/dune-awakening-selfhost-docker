@@ -30,6 +30,15 @@ describe("enrollment routes and session-expiry detection", () => {
     window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, expired);
   });
 
+  it("a 401 from /api/auth/logout means the session is already gone, not that it expired", async () => {
+    const expired = vi.fn();
+    window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, expired);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json(401, { error: "Your browser login session expired." })));
+    await expect(post("/api/auth/logout")).rejects.toThrow();
+    expect(expired).not.toHaveBeenCalled();
+    window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, expired);
+  });
+
   it("a 401 on any other route is still an expired session", async () => {
     const expired = vi.fn();
     window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, expired);

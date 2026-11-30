@@ -82,11 +82,26 @@ export function TotpSetupScreen({ mode, onComplete, onCancel, presentation = "pa
     } finally { setConfirming(false); }
   }
 
+  // Escape closes the setup dialog wherever focus is (a click on the backdrop
+  // or on plain text leaves it outside the dialog). cancel() ignores it once
+  // the recovery codes are showing, so those are never dismissed by accident.
+  const cancelRef = useRef(cancel);
+  cancelRef.current = cancel;
+  useEffect(() => {
+    if (!dialog) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      void cancelRef.current();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [dialog]);
+
   function layout(content: ReactNode) {
     if (!dialog) return <main className="login-screen">{content}</main>;
     return <div className="modal-overlay totp-enrollment-overlay">
       <section className="confirm-modal totp-enrollment-dialog" role="dialog" aria-modal="true" aria-labelledby="totp-dialog-title" ref={dialogRef} tabIndex={-1} onKeyDown={event => {
-        if (event.key === "Escape") { event.preventDefault(); void cancel(); }
         if (event.key === "Tab") {
           const controls = [...event.currentTarget.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), a[href]')];
           const first = controls[0], last = controls.at(-1);
@@ -183,7 +198,7 @@ export function TotpSetupScreen({ mode, onComplete, onCancel, presentation = "pa
         ) : !error ? (
           <p className="loading-dots">Loading setup</p>
         ) : null}
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
         {mode === "resetup" && (
           <p className="totp-setup-restart-note" role="note">
             Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.
