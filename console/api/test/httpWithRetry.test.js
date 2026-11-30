@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createServer } from "node:http";
 import { fetchWithTimeoutAndRetry, fetchJsonWithTimeoutAndRetry } from "../src/services/httpWithRetry.js";
 
 test("returns the response on a successful first attempt, no retry", async () => {
@@ -110,4 +111,55 @@ test("fetchJsonWithTimeoutAndRetry treats a malformed/non-JSON body as a soft nu
   const { response, json } = await fetchJsonWithTimeoutAndRetry("https://example.test", {}, { fetchImpl });
   assert.equal(response.status, 200);
   assert.equal(json, null);
+});
+
+for (const status of [301, 302, 303, 307, 308]) {
+  test(`a ${status} answer is not followed or retried, so the request body reaches one address once`, async () => {
+    const seen = [];
+    const server = createServer((req, res) => {
+      seen.push(`${req.method} ${req.url}`);
+      req.resume();
+      if (req.url === "/start") res.writeHead(status, { location: "/elsewhere" });
+      else res.writeHead(200, { "content-type": "application/json" });
+      res.end("{}");
+    });
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    try {
+      const { response } = await fetchJsonWithTimeoutAndRetry(
+        `http://127.0.0.1:${server.address().port}/start`,
+        { method: "POST", body: JSON.stringify({ value: "example" }) }
+      );
+      assert.equal(response.ok, false);
+      assert.equal(response.status, status);
+      assert.deepEqual(seen, ["POST /start"]);
+    } finally {
+      server.closeAllConnections();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+}
+
+function hangingFetch(counter) {
+  return (url, init) => new Promise((resolve, reject) => {
+    counter.calls += 1;
+    init.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
+  });
+}
+
+test("a POST that timed out is not sent a second time", async () => {
+  const counter = { calls: 0 };
+  await assert.rejects(
+    () => fetchWithTimeoutAndRetry("https://example.test", { method: "POST" }, { fetchImpl: hangingFetch(counter), timeoutMs: 10 }),
+    /aborted/
+  );
+  assert.equal(counter.calls, 1);
+});
+
+test("a GET that timed out is still retried once", async () => {
+  const counter = { calls: 0 };
+  await assert.rejects(
+    () => fetchWithTimeoutAndRetry("https://example.test", { method: "GET" }, { fetchImpl: hangingFetch(counter), timeoutMs: 10 }),
+    /aborted/
+  );
+  assert.equal(counter.calls, 2);
 });
