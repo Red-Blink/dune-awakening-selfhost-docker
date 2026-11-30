@@ -500,6 +500,19 @@ has no two-factor enabled (and names the Discord setting to fix it).
 - **Saved a Player policy earlier?** It keeps what it grants after the update.
   Player sessions are also limited to a fixed list of console routes
   (`console/api/src/playerScope.js`), whatever the policy allows.
+- **Using API keys in scripts or bots? Some calls are now refused.** No key,
+  whatever its scope, reaches an owner-only action. That includes giving,
+  editing or removing player items, player currency and progression changes,
+  giving, filling or adding items in storage and base containers, running a
+  care package cycle, care package grants and settings, exchange market
+  writes, and restoring, importing or deleting database backups. Check your
+  integrations before updating; see [API keys](api-keys.md).
+- **Some actions can no longer be given to the Admin or Moderator tier.** These
+  include `storage:mutate`, `bases:give-item`, `bases:fill-item`,
+  `bases:add-item`, `carepackage:scan`, `database:query` (the SQL console) and
+  `addons:bridge`. A saved policy that grants one of these to a lower tier gets
+  an explicit Deny for just those actions at startup, with a line in the console
+  log, and saving such a grant is refused.
 - **Upgrading a *hand-authored* IAM policy?** Player moderation was split into
   its own permissions: `players:moderate` (kick/ban) and `players:teleport`
   are now separate from `players:mutate` (give-item / add-currency /
