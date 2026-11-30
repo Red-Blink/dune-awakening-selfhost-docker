@@ -135,7 +135,8 @@ import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig
 import { readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
-import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, revokeUnconfirmedHostedBotToken } from "./integrations/discord/adapterSettings.js";
+import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings } from "./integrations/discord/adapterSettings.js";
+import { HOSTED_BOT_CLIENT_SECRET_KEY, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
 const consoleInstanceId = randomUUID();
@@ -2603,11 +2604,16 @@ async function handleApi(req, res) {
   // never actually made these settings take effect any faster, and a real
   // Docker Compose reproduction showed `--force-recreate` is not the atomic
   // swap this route used to assume -- a failed recreate could leave the
-  // console down entirely. Kept as a route (rather than removed outright)
-  // so the frontend's existing "apply" step still has something to call
-  // and audit, but it is now a confirmation no-op: nothing to queue,
-  // nothing to poll, nothing that can leave the console unreachable.
+  // console down entirely. It now applies the settings without one: the
+  // saved values are read again from .env, as they are when the console
+  // starts (see integrations/discord/managedEnv.js).
   if (path === "/api/settings/discord-bot/restart" && req.method === "POST") {
+    try {
+      await reloadDiscordBotSettings(config);
+    } catch {
+      audit(config, req, "settings.discord-bot.restart", { ok: false });
+      return json(res, 500, { error: "Failed to reload the Discord Bot settings. Check the console's filesystem permissions and try again." });
+    }
     audit(config, req, "settings.discord-bot.restart", {});
     return json(res, 200, { ok: true, applied: true });
   }
@@ -2739,6 +2745,10 @@ async function handleApi(req, res) {
     try {
       writeFileSync(secretPath, `${String(secret).trim()}\n`, { mode: 0o600 });
       chmodSync(secretPath, 0o600);
+      // A copy of the secret in .env would win over the file at the next start.
+      if (readEnvFileSettings(config.repoRoot).get(HOSTED_BOT_CLIENT_SECRET_KEY)?.value) {
+        await updateEnvFileValues({ [HOSTED_BOT_CLIENT_SECRET_KEY]: "" });
+      }
     } catch {
       return json(res, 500, { error: "Failed to save client secret." });
     }
@@ -2748,6 +2758,7 @@ async function handleApi(req, res) {
     // export_discord_hosted_bot_oauth_client_secret() re-export normally
     // does, but only on a restart/recreate this flow no longer performs.
     config.discordHostedBotOAuthClientSecret = String(secret).trim();
+    process.env[HOSTED_BOT_CLIENT_SECRET_KEY] = config.discordHostedBotOAuthClientSecret;
     audit(config, req, "settings.discord-bot.oauth-secret-updated", { secret: "<redacted>" });
     return json(res, 200, { ok: true });
   }

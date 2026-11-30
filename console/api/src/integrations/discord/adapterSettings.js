@@ -4,43 +4,10 @@ import { dirname, resolve } from "node:path";
 import { discordAdapterEnabled, discordRoleMappingFromEnv } from "./adapter.js";
 import { readDiscordBotApiToken } from "./routes.js";
 import { updateEnvFileValues } from "../../services/envFile.js";
+import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings } from "./managedEnv.js";
 
 const SNOWFLAKE_PATTERN = /^\d{15,21}$/;
 const DEFAULT_TOKEN_FILE = "runtime/secrets/discord-adapter-token.txt";
-
-// Global Constraint: this is the server-side hardcoded set of .env keys
-// this feature is ever allowed to write. The env-key name is never derived
-// from a request-body field name (Layer 1 Security Architect audit finding).
-const MANAGED_ENV_KEYS = Object.freeze({
-  enabled: "DUNE_DISCORD_ADAPTER_ENABLED",
-  tokenFile: "DUNE_DISCORD_ADAPTER_TOKEN_FILE",
-  // directToken: readDiscordBotApiToken() (routes.js) checks this direct
-  // value BEFORE the token file -- a real, documented manual-setup path.
-  // Audit finding #4 (HIGH): enableDiscordBotAdapter()/
-  // regenerateDiscordBotToken() must clear it whenever they mint a fresh
-  // file-based token, or an operator who set it directly would be shown a
-  // fresh, plausible-looking token that the live adapter never actually
-  // authenticates against, because the untouched direct var keeps winning.
-  directToken: "DUNE_DISCORD_ADAPTER_TOKEN",
-  player: "DISCORD_PLAYER_ROLE_IDS",
-  moderator: "DISCORD_MODERATOR_ROLE_IDS",
-  admin: "DISCORD_ADMIN_ROLE_IDS",
-  // Task 2 (hosted-bot console-initiated OAuth registration plan): the
-  // console's hosted/self-hosted `choice` toggle previously lived only in
-  // browser localStorage -- never sent to or read from the backend. This is
-  // the real, persisted, server-readable source of truth Task 6's /register
-  // route gates against.
-  deploymentChoice: "DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE",
-  // Final integration review (Important #5): which guild the hosted-bot
-  // /register route last successfully registered, so the "Connected to
-  // hosted bot for {name}" status survives a page reload instead of being
-  // pure in-memory React state (see persistHostedBotConnectedGuild below).
-  hostedBotConnectedGuildId: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID",
-  hostedBotConnectedGuildName: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME",
-  // "true" from the moment the current token is sent to the hosted bot
-  // service until it is replaced or deleted.
-  hostedBotTokenShared: "DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED"
-});
 
 // One queue for every function below that changes adapter state, so a check
 // ("is the adapter already enabled?") and the writes that depend on it cannot
@@ -599,6 +566,19 @@ async function regenerateTokenNow(config) {
   // registration flow at all.
   await clearConnectedGuildNow(config);
   return { ok: true, token };
+}
+
+// Re-reads the saved settings into the running console, in the same queue as
+// the writes above.
+export function reloadDiscordBotSettings(config) {
+  return withStateLock(() => {
+    applySavedDiscordSettings(config.repoRoot);
+    config.discordHostedBotOAuthClientId = process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID || "";
+    config.discordHostedBotOAuthRedirectUri = process.env.DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI || "";
+    const secret = String(process.env[HOSTED_BOT_CLIENT_SECRET_KEY] || "").trim();
+    if (secret) config.discordHostedBotOAuthClientSecret = secret;
+    return { ok: true };
+  });
 }
 
 // applyDiscordBotEnableRequest: the token-safety fix for the /enable
