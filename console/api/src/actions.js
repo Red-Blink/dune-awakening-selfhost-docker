@@ -878,7 +878,8 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
 //     resolves to the read-shaped database:query at the route level. Kept as
 //     its own action so that holding the route action never implies writes.
 //     Both are reserved for owner (policy.js). Selection is best-effort (see
-//     duneDb.runSql).
+//     duneDb.runSql); the read path is enforced by Postgres, not by this
+//     action.
 export const CONTENT_CONDITIONAL_ACTIONS = [
   "database:execute",
 ];
