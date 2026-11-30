@@ -2912,6 +2912,14 @@ async function handleApi(req, res) {
     const handleCookie = parseCookies(req.headers.cookie || "").get("hosted_bot_registration_handle") || "";
     const body = await readJson(req);
     const guildId = String(body.guildId || "");
+    // Same https:// rule as /auto-invite/start: the adapter token goes out with
+    // this URL. Checked before the pending registration is consumed, so a
+    // rejected URL does not force a new Discord sign-in.
+    const consoleUrl = String(body.consoleUrl || "");
+    if (!isHttpsUrl(consoleUrl)) {
+      audit(config, req, "hosted-bot.register", { ok: false, reason: "non_https_console_url" });
+      return json(res, 400, { error: "Console URL must use https://." });
+    }
     const consumed = hostedBotPendingRegistrations.consume(handleCookie, handleCookie);
     if (!consumed.ok) {
       // Fix round 1, Important #4: clear the handle cookie here too -- it's
@@ -2949,10 +2957,10 @@ async function handleApi(req, res) {
           body: JSON.stringify({
             guildId,
             discordAccessToken: consumed.entry.accessToken,
-            // consoleUrl's own format/reachability validation is
-            // deliberately mentat's responsibility (verifyAndRegisterConsole,
-            // Task 11), not this side's -- Core only forwards it verbatim.
-            consoleUrl: String(body.consoleUrl || ""),
+            // Reachability is mentat's responsibility
+            // (verifyAndRegisterConsole, Task 11); Core checks the scheme
+            // above and forwards the value verbatim.
+            consoleUrl,
             adapterToken
           })
         },
@@ -9750,6 +9758,14 @@ async function readJson(req) {
 // the hosted-bot call site its own clearly-named call, not to add logic.
 function readDiscordAdapterTokenForHostedBot(config) {
   return readDiscordBotApiToken(config);
+}
+
+function isHttpsUrl(value) {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 function mockCommand(operation) {

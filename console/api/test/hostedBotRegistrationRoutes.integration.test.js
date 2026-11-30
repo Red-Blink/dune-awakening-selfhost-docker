@@ -660,7 +660,7 @@ test("hosted-bot/register rejects a guildId the caller does not own with 403, an
         "x-csrf-token": session.csrf,
         "content-type": "application/json"
       },
-      body: JSON.stringify({ guildId: NOT_OWNED_GUILD })
+      body: JSON.stringify({ guildId: NOT_OWNED_GUILD, consoleUrl: "https://console.example.test" })
     });
     assert.equal(register.status, 403, "a guildId outside the caller's owned-guilds set must be rejected");
     const body = await register.json();
@@ -727,7 +727,7 @@ test("hosted-bot/register succeeds end-to-end: mentat-backend receives exactly t
     await enableHostedDeployment(consolePort, session);
     const handleCookie = await completeHostedBotOAuth(consolePort, session);
 
-    const consoleUrl = `http://127.0.0.1:${consolePort}`;
+    const consoleUrl = "https://console.example.test";
     const register = await fetch(`http://127.0.0.1:${consolePort}/api/integrations/discord/hosted-bot/register`, {
       method: "POST",
       headers: {
@@ -796,11 +796,58 @@ test("hosted-bot/register retries exactly once against mentat-backend on a 503, 
         "x-csrf-token": session.csrf,
         "content-type": "application/json"
       },
-      body: JSON.stringify({ guildId: OWNED_GUILD, guildName: "Owned Alpha", consoleUrl: `http://127.0.0.1:${consolePort}` })
+      body: JSON.stringify({ guildId: OWNED_GUILD, guildName: "Owned Alpha", consoleUrl: "https://console.example.test" })
     });
     assert.equal(register.status, 200, "the route must succeed once the retry gets a 200, not surface the first 503 to the browser");
     assert.deepEqual(await register.json(), { ok: true });
     assert.equal(mentat.hits(), 2, "must have retried exactly once after the initial 503 -- one failed attempt, one successful retry");
+  } finally {
+    await stopProcess(console_.child);
+    await closeServer(discordServer);
+    await closeServer(mentat.server);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("hosted-bot/register refuses a console URL that is not https://, sends nothing, and keeps the pending registration", async () => {
+  const consolePort = await getFreePort();
+  const discordPort = await getFreePort();
+  const mentatPort = await getFreePort();
+  const OWNED_GUILD = "333333333333333333";
+  const tempDir = mkdtempSync(join(tmpdir(), "hosted-bot-routes-e2e-register-https-"));
+  const console_ = startConsole(consolePort, tempDir, {
+    DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID: "client-id",
+    DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: "client-secret",
+    DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI: `http://127.0.0.1:${consolePort}/api/integrations/discord/hosted-bot/oauth/callback`,
+    DISCORD_OAUTH_BASE_URL: `http://127.0.0.1:${discordPort}`,
+    MENTAT_BACKEND_REGISTER_URL: `http://127.0.0.1:${mentatPort}/api/consoles/register`
+  });
+  const discordServer = await startHostedBotFakeDiscord(discordPort, {
+    guilds: [{ id: OWNED_GUILD, name: "Owned Alpha", owner: true }]
+  });
+  const mentat = await startFakeMentatBackend(mentatPort);
+  try {
+    await waitForHealth(consolePort);
+    const session = await loginAsOwner(consolePort);
+    await enableHostedDeployment(consolePort, session);
+    const handleCookie = await completeHostedBotOAuth(consolePort, session);
+    const register = (consoleUrl) => api(consolePort, "/api/integrations/discord/hosted-bot/register", {
+      method: "POST",
+      cookie: `${session.cookie}; hosted_bot_registration_handle=${handleCookie}`,
+      csrf: session.csrf,
+      body: { guildId: OWNED_GUILD, guildName: "Owned Alpha", consoleUrl }
+    });
+
+    for (const consoleUrl of ["http://console.example.test:8088", "console.example.test", "", undefined]) {
+      const refused = await register(consoleUrl);
+      assert.equal(refused.status, 400, `${consoleUrl} must be refused`);
+      assert.match((await refused.json()).error, /https:\/\//);
+    }
+    assert.equal(mentat.hits(), 0, "nothing may be sent for a refused console URL");
+
+    const accepted = await register("https://console.example.test");
+    assert.equal(accepted.status, 200, "the same sign-in must still be usable with an https:// URL");
+    assert.equal(mentat.hits(), 1);
   } finally {
     await stopProcess(console_.child);
     await closeServer(discordServer);
