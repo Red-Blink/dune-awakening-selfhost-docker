@@ -1,7 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { api } from "../../api/client";
 import { IamPolicyEditor } from "./IamPolicyEditor";
 // Vite raw-import suffix, resolved by Vite's transform pipeline at build/test
@@ -11,6 +9,7 @@ import { IamPolicyEditor } from "./IamPolicyEditor";
 // the moment the Vite 6 -> 8 upstream bump landed, since TS no longer errors
 // on this import at all).
 import iamPolicyEditorSource from "./IamPolicyEditor.tsx?raw";
+import stylesheet from "../../styles.css?raw";
 
 // Regression tests for three IAM-editor contract bugs found in review:
 //   (a) save issued POST {tier,statements} but the route is PUT {whole store}
@@ -371,8 +370,7 @@ describe("IamPolicyEditor: labels, one error message, sticky save bar (UI-7, UI-
   });
 
   it("keeps the Save bar in view with a sticky footer that covers the editor padding", () => {
-    const css = readFileSync(resolve(__dirname, "../../styles.css"), "utf8");
-    const rule = [...css.matchAll(/\.iam-policy-editor \.iam-editor-footer \{([^}]*)\}/g)].map((m) => m[1]).join(" ");
+    const rule = [...stylesheet.matchAll(/\.iam-policy-editor \.iam-editor-footer \{([^}]*)\}/g)].map((m) => m[1]).join(" ");
     expect(rule).toMatch(/position:\s*sticky/);
     expect(rule).toMatch(/bottom:\s*0/);
     expect(rule).toMatch(/background:/);

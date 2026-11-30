@@ -8629,6 +8629,9 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
   .theme-card-name { flex: 0 0 auto; }
 }
 
+/* Player Home: space between the status tiles and the map table. */
+.player-home .key-value-grid { margin-bottom: 14px; }
+
 /* ==========================================================================
    Dune Console Skin & Layout Studio System (src/skins)
    ========================================================================== */
