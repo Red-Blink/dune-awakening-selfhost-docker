@@ -178,6 +178,29 @@ describe("SettingsPanel: zero-2FA guard UI (#676 §7)", () => {
     await waitFor(() => expect(mockPostForResult).toHaveBeenCalledWith("/api/auth/2fa/disable", expect.objectContaining({ acknowledgeNoOtherFactor: true })));
   });
 
+  it("\"Disable anyway\" needs the shared password and code, so it cannot outlive them", async () => {
+    mockBackend({ discordOAuthConfigured: true }, { enrolled: true });
+    mockPostForResult.mockResolvedValue({ status: 409, body: { zeroFactorWarning: true } });
+    await openTwoFactorDisable();
+    const anyway = await screen.findByRole("button", { name: "Disable anyway" });
+    expect((anyway as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.change(screen.getByPlaceholderText("Current 6-digit code"), { target: { value: "" } });
+    expect((screen.getByRole("button", { name: "Disable anyway" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("starting Regenerate closes the zero-factor warning", async () => {
+    mockBackend({ discordOAuthConfigured: true }, { enrolled: true });
+    mockPostForResult.mockResolvedValue({ status: 409, body: { zeroFactorWarning: true } });
+    mockPost.mockResolvedValue({ ok: true, recoveryCodes: ["aaaa-bbbb"] } as never);
+    await openTwoFactorDisable();
+    await screen.findByRole("button", { name: "Disable anyway" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Regenerate Recovery Codes" }));
+
+    await waitFor(() => expect(screen.queryByText("Disable anyway")).toBeNull());
+  });
+
   it("no warning when the response is a plain success (Discord not configured, or its MFA already covers this tier)", async () => {
     mockBackend({}, { enrolled: true });
     mockPostForResult.mockResolvedValue({ status: 200, body: { ok: true, sessionsRevoked: 0 } });

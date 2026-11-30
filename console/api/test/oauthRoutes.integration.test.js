@@ -595,7 +595,7 @@ test("SoD: a hand-edited .env mapping one role to owner AND admin disables Disco
     assert.equal(start.status, 403, "must not even send the user to Discord");
     const body = await start.text();
     assert.match(body, /two different access levels/);
-    assert.match(body, new RegExp(`Admin Role ID and Moderator Role ID both contain ${ADMIN_ROLE}\.`));
+    assert.match(body, new RegExp(`Admin Role ID and Moderator Role ID both contain ${ADMIN_ROLE}\\.`));
     // Password sign-in is unaffected.
     const login = await fetch(`http://127.0.0.1:${consolePort}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "correct-password" }) });
     assert.equal(login.status, 200);
@@ -623,7 +623,7 @@ test("SoD: the settings API refuses to save a mapping that gives one role two ti
     assert.equal((await post({ DISCORD_CONSOLE_ADMIN_ROLE_IDS: ADMIN_ROLE })).status, 200);
     const partial = await post({ DISCORD_CONSOLE_MODERATOR_ROLE_IDS: ADMIN_ROLE });
     assert.equal(partial.status, 400, "a partial update must be checked against the fields it did not touch");
-    assert.match((await partial.json()).error, new RegExp(`Admin Role ID and Moderator Role ID both contain ${ADMIN_ROLE}\.`));
+    assert.match((await partial.json()).error, new RegExp(`Admin Role ID and Moderator Role ID both contain ${ADMIN_ROLE}\\.`));
 
     // A distinct moderator role is fine; an owner-role key is simply not a thing.
     assert.equal((await post({ DISCORD_CONSOLE_MODERATOR_ROLE_IDS: "400000000000000009" })).status, 200);

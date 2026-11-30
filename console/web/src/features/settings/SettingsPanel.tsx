@@ -311,6 +311,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
       setRegenerateResult({ status: "failed", title: "Regeneration Failed", message: "Enter your current authenticator code." });
       return;
     }
+    setTotpDisableZeroFactorWarning(false);
     setRegenerateSaving(true);
     setRegenerateResult({ status: "running", title: "Generating New Recovery Codes..." });
     try {
@@ -679,7 +680,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
             <p>Disabling this will leave your console with no two-factor authentication anywhere. Discord sign in does not require Discord 2FA for your role.</p>
             <p className="muted">You can turn on &ldquo;Require Discord two-factor for Owner and Admin&rdquo; under Discord → Discord Sign In (Change application credentials) to keep two-factor protection on your Discord login.</p>
             <div className="action-row">
-              <PermissionGate action="settings:disable-totp"><button className="danger" disabled={totpDisableSaving} onClick={() => { void disableTwoFactor(true); }}>{totpDisableSaving ? "Disabling..." : "Disable anyway"}</button></PermissionGate>
+              <PermissionGate action="settings:disable-totp"><button className="danger" disabled={regenerateSaving || totpDisableSaving || !regeneratePassword || !regenerateTotpCode.trim()} onClick={() => { void disableTwoFactor(true); }}>{totpDisableSaving ? "Disabling..." : "Disable anyway"}</button></PermissionGate>
               <button type="button" className="login-password-toggle" onClick={() => setTotpDisableZeroFactorWarning(false)}>Cancel</button>
             </div>
           </div>}
