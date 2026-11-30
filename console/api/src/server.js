@@ -9049,8 +9049,13 @@ function requireEnrollmentSession(req, res) {
   return session;
 }
 
-function oauthReturnPage() {
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Sign-in complete</title></head><body><noscript><a href="/">Return to the console</a></noscript><script>window.location.replace("/");</script></body></html>`;
+// Sends the browser back into the console after a successful callback. A
+// redirect needs no script, so it works under the console's script-src 'self'
+// policy. The SameSite=Lax session cookie set on this response is sent with the
+// top-level GET that follows.
+function oauthRedirect(res, location) {
+  res.writeHead(303, withSecurityHeaders({ location }));
+  res.end();
 }
 
 // The callback is reached by a top-level browser navigation (Discord
@@ -9066,7 +9071,7 @@ function oauthErrorPage(message) {
 
 // html/sessionCookieValue: local helpers for the OAuth callback route,
 // which needs to set two cookies in one response (the session cookie AND
-// clearOAuthStateCookie) and render a raw HTML redirect page -- neither
+// clearOAuthStateCookie) and render raw HTML error pages -- neither
 // need is shared with any other route. auth.js's exported html()/
 // sessionCookieValue() were removed upstream (fix 6dc988ab, "preserve
 // opaque sessions") since upstream has no route that needs them; kept
@@ -9248,7 +9253,7 @@ async function handleOAuthCallback(req, res) {
     ownerSession.pendingDiscordSetup = captured; // readSessionById returns the live object, so this sticks
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, purpose: "setup", userId: identity.userId, guilds: identity.guilds.length });
     res.setHeader("Set-Cookie", [clearOAuthStateCookie()]);
-    return html(res, 200, `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Discord connected</title></head><body><noscript><a href="/?discordSetup=done">Continue Discord setup</a></noscript><script>window.location.replace("/?discordSetup=done");</script></body></html>`);
+    return oauthRedirect(res, "/?discordSetup=done");
   }
   const resolved = await resolveOAuthTier(identity);
   if (!resolved.tier) {
@@ -9304,7 +9309,7 @@ async function handleOAuthCallback(req, res) {
   // added alongside for the same reason every failure branch names what it
   // can (deniedTier, reason): more to go on than "someone signed in."
   audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, tier: resolved.tier, userId: identity.userId, username: identity.username, source: resolved.source });
-  return html(res, 200, oauthReturnPage());
+  return oauthRedirect(res, "/");
 }
 
 function applyMutationRateLimit(req, res, scope) {

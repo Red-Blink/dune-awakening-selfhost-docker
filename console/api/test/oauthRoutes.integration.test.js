@@ -171,9 +171,10 @@ test("Discord OAuth sign-in flow works end-to-end through the real server", asyn
       `http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=validcode&state=${encodeURIComponent(pendingStateValue)}`,
       { redirect: "manual", headers: { cookie: `discord_oauth_state=${pendingStateValue}` } }
     );
-    assert.equal(callback.status, 200, "valid login should mint a session");
-    const callbackBody = await callback.text();
-    assert.match(callbackBody, /window\.location\.replace\("\/"\)/, "callback must return the HTML return page so the browser lands back on the console");
+    assert.equal(callback.status, 303, "valid login should mint a session");
+    assert.equal(callback.headers.get("location"), "/", "callback must redirect the browser back to the console");
+    assert.equal(await callback.text(), "", "the redirect carries no page, so nothing depends on an inline script");
+    assert.match(callback.headers.get("content-security-policy") || "", /script-src 'self'/);
     sessionValue = sessionCookieValue(callback.headers.getSetCookie(), "asc_session");
     assert.ok(sessionCookieValue, "callback must set the session cookie");
 
@@ -327,7 +328,7 @@ test("handoff configured with bootstrap disabled completes sign-in via the bot (
       `http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=validcode&state=${encodeURIComponent(pendingStateValue)}`,
       { redirect: "manual", headers: { cookie: `discord_oauth_state=${pendingStateValue}` } }
     );
-    assert.equal(callback.status, 200, "handoff-backed sign-in must complete without owner bootstrap");
+    assert.equal(callback.status, 303, "handoff-backed sign-in must complete without owner bootstrap");
     const sessionValue = sessionCookieValue(callback.headers.getSetCookie(), "asc_session");
     assert.ok(sessionValue, "callback must set the session cookie");
 
@@ -374,7 +375,7 @@ test("a working bot handoff is not blocked by a stale, unsound DISCORD_CONSOLE_*
       `http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=validcode&state=${encodeURIComponent(pendingStateValue)}`,
       { redirect: "manual", headers: { cookie: `discord_oauth_state=${pendingStateValue}` } }
     );
-    assert.equal(callback.status, 200, "handoff-backed sign-in must complete despite the stale role-mapping conflict");
+    assert.equal(callback.status, 303, "handoff-backed sign-in must complete despite the stale role-mapping conflict");
     const sessionValue = sessionCookieValue(callback.headers.getSetCookie(), "asc_session");
     assert.ok(sessionValue, "callback must set the session cookie");
     const me = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/me`, {
@@ -444,7 +445,7 @@ test("a map-only Player cannot fetch private map layers, hidden pages, or perfor
   try {
     await waitForHealth(consolePort);
     const login = await signInWithCode(consolePort, "player");
-    assert.equal(login.status, 200);
+    assert.equal(login.status, 303);
     const base = `http://127.0.0.1:${consolePort}`;
     const headers = { cookie: `asc_session=${login.sessionValue}` };
     const me = await (await fetch(`${base}/api/auth/me`, { headers })).json();
@@ -469,7 +470,7 @@ test("roles: a member holding the mapped moderator role signs in as moderator, a
   try {
     await waitForHealth(consolePort);
     const r = await signInWithCode(consolePort, "moderator");
-    assert.equal(r.status, 200, r.body.slice(0, 200));
+    assert.equal(r.status, 303, r.body.slice(0, 200));
     const me = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/me`, { headers: { cookie: `asc_session=${r.sessionValue}` } })).json();
     assert.equal(me.user.tier, "moderator");
     assert.ok(me.allowedActions.includes("players:read"));
@@ -488,7 +489,7 @@ test("roles: the highest mapped role wins (admin + player -> admin)", async () =
   try {
     await waitForHealth(consolePort);
     const r = await signInWithCode(consolePort, "admin");
-    assert.equal(r.status, 200, r.body.slice(0, 200));
+    assert.equal(r.status, 303, r.body.slice(0, 200));
     const me = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/me`, { headers: { cookie: `asc_session=${r.sessionValue}` } })).json();
     assert.equal(me.user.tier, "admin");
     // #584: a successful sign-in's audit row used to omit userId entirely --
@@ -529,12 +530,12 @@ test("2FA gate: opt-in; when set, an admin without Discord 2FA is refused and to
     assert.match(denied.body, /admin access/);
     assert.equal(denied.sessionValue, null);
     const admitted = await signInWithCode(consolePort, "mfa");        // admin role, mfa_enabled true
-    assert.equal(admitted.status, 200, admitted.body.slice(0, 200));
+    assert.equal(admitted.status, 303, admitted.body.slice(0, 200));
     const me = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/me`, { headers: { cookie: `asc_session=${admitted.sessionValue}` } })).json();
     assert.equal(me.user.tier, "admin");
     // Ungated tier is unaffected by the gate.
     const mod = await signInWithCode(consolePort, "moderator");
-    assert.equal(mod.status, 200);
+    assert.equal(mod.status, 303);
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
 
@@ -548,7 +549,7 @@ test("guild chosen, no roles mapped: only the server owner can sign in; a plain 
     const member = await signInWithCode(consolePort, "admin");
     assert.equal(member.status, 403); assert.match(member.body, /not authorized to sign in/);
     const owner = await signInWithCode(consolePort, "guildowner");
-    assert.equal(owner.status, 200, owner.body.slice(0, 200));
+    assert.equal(owner.status, 303, owner.body.slice(0, 200));
     const me = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/me`, { headers: { cookie: `asc_session=${owner.sessionValue}` } })).json();
     assert.equal(me.user.tier, "owner");
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
@@ -641,7 +642,7 @@ test("owner derivation: the server's owner is Owner even with only a player role
   try {
     await waitForHealth(consolePort);
     const r = await signInWithCode(consolePort, "guildowner");
-    assert.equal(r.status, 200, r.body.slice(0, 200));
+    assert.equal(r.status, 303, r.body.slice(0, 200));
     const me = await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/me`, { headers: { cookie: `asc_session=${r.sessionValue}` } })).json();
     assert.equal(me.user.tier, "owner");
     assert.ok(me.allowedActions.includes("settings:read"));
@@ -705,8 +706,9 @@ test("guided setup: an owner's setup-mode round-trip captures identity + guilds,
     assert.equal(start.status, 302);
     const state = sessionCookieValue(start.headers.getSetCookie(), "discord_oauth_state");
     const cb = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=guildowner&state=${encodeURIComponent(state)}`, { redirect: "manual", headers: { cookie: `discord_oauth_state=${state}` } });
-    assert.equal(cb.status, 200);
-    assert.match(await cb.text(), /discordSetup=done/);
+    assert.equal(cb.status, 303);
+    assert.equal(cb.headers.get("location"), "/?discordSetup=done");
+    assert.equal(await cb.text(), "");
     assert.equal(sessionCookieValue(cb.headers.getSetCookie(), "asc_session"), null, "setup mode must mint no session");
 
     const identity = await (await fetch(`http://127.0.0.1:${consolePort}/api/setup/discord-identity`, { headers: { cookie: owner.cookie } })).json();
@@ -732,7 +734,7 @@ test("guided setup: anonymous cannot start; the owner round-trip mints no sessio
     assert.equal(start.status, 302);
     const state = sessionCookieValue(start.headers.getSetCookie(), "discord_oauth_state");
     const cb = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=guildowner&state=${encodeURIComponent(state)}`, { redirect: "manual", headers: { cookie: `discord_oauth_state=${state}` } });
-    assert.equal(cb.status, 200);
+    assert.equal(cb.status, 303);
     assert.equal(sessionCookieValue(cb.headers.getSetCookie(), "asc_session"), null, "setup mode mints no session");
 
     const H = { cookie: owner.cookie, "x-csrf-token": owner.csrfToken, "content-type": "application/json" };
@@ -788,7 +790,7 @@ test("auth-config routes reject a non-owner Discord session (admin/moderator), o
   try {
     await waitForHealth(consolePort);
     const mod = await signInWithCode(consolePort, "moderator");
-    assert.equal(mod.status, 200);
+    assert.equal(mod.status, 303);
     const H = { cookie: `asc_session=${mod.sessionValue}`, "content-type": "application/json" };
     const csrf = (await (await fetch(`http://127.0.0.1:${consolePort}/api/auth/state`, { headers: H })).json()).csrfToken;
     const post = (path, body) => fetch(`http://127.0.0.1:${consolePort}${path}`, { method: "POST", headers: { ...H, "x-csrf-token": csrf }, body: JSON.stringify(body || {}) });
@@ -818,7 +820,7 @@ test("iam/policies returns the action catalog (policies + actions + actionMap + 
   try {
     await waitForHealth(consolePort);
     const owner = await signInWithCode(consolePort, "guildowner");
-    assert.equal(owner.status, 200);
+    assert.equal(owner.status, 303);
     const res = await fetch(`http://127.0.0.1:${consolePort}/api/settings/iam/policies`, { headers: { cookie: `asc_session=${owner.sessionValue}` } });
     assert.equal(res.status, 200);
     const body = await res.json();
@@ -869,7 +871,7 @@ test("guided setup saves credentials, authorizes the owner, and maps roles witho
     const cb = await fetch(`${base}/api/auth/discord/callback?code=guildowner-mfa&state=${encodeURIComponent(state)}`, {
       redirect: "manual", headers: { cookie: `${owner.cookie}; discord_oauth_state=${state}` }
     });
-    assert.equal(cb.status, 200);
+    assert.equal(cb.status, 303);
     assert.equal((await fetch(`${base}/api/auth/me`, { headers })).status, 200, "setup preserves the owner's authenticated session");
     const finish = await post("/api/setup/discord-finalize", { guildId: HOME_GUILD, adminRoleIds: ADMIN_ROLE, requireMfa: true });
     assert.equal(finish.status, 200, await finish.text());
@@ -888,7 +890,7 @@ test("guided setup saves credentials, authorizes the owner, and maps roles witho
     const freshCallback = await fetch(`${base}/api/auth/discord/callback?code=guildowner-mfa&state=${encodeURIComponent(freshState)}`, {
       redirect: "manual", headers: { cookie: `${owner.cookie}; discord_oauth_state=${freshState}` }
     });
-    assert.equal(freshCallback.status, 200);
+    assert.equal(freshCallback.status, 303);
     await post("/api/setup/save-oauth-secret", { secret: "synthetic-single-restart-client-secret", overwrite: true });
     const staleFinalize = await post("/api/setup/discord-finalize", { guildId: HOME_GUILD, adminRoleIds: ADMIN_ROLE, requireMfa: true });
     assert.equal(staleFinalize.status, 409);
@@ -908,7 +910,7 @@ test("guided setup: an owner WHOSE Discord account has 2FA may require it -- fin
     const state = sessionCookieValue(start.headers.getSetCookie(), "discord_oauth_state");
     // code "guildowner-mfa": owner of the home guild AND mfa_enabled=true.
     const cb = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=guildowner-mfa&state=${encodeURIComponent(state)}`, { redirect: "manual", headers: { cookie: `discord_oauth_state=${state}` } });
-    assert.equal(cb.status, 200);
+    assert.equal(cb.status, 303);
 
     const H = { cookie: owner.cookie, "x-csrf-token": owner.csrfToken, "content-type": "application/json" };
     const identity = await (await fetch(`http://127.0.0.1:${consolePort}/api/setup/discord-identity`, { headers: H })).json();
@@ -938,7 +940,7 @@ test("guided setup: finalize does not clobber an already-configured owner-bootst
     const start = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/start?setup=1`, { redirect: "manual", headers: { cookie: owner.cookie } });
     const state = sessionCookieValue(start.headers.getSetCookie(), "discord_oauth_state");
     const cb = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=guildowner&state=${encodeURIComponent(state)}`, { redirect: "manual", headers: { cookie: `discord_oauth_state=${state}` } });
-    assert.equal(cb.status, 200);
+    assert.equal(cb.status, 303);
     const H = { cookie: owner.cookie, "x-csrf-token": owner.csrfToken, "content-type": "application/json" };
     const r = await fetch(`http://127.0.0.1:${consolePort}/api/setup/discord-finalize`, { method: "POST", headers: H, body: JSON.stringify({ guildId: HOME_GUILD, adminRoleIds: ADMIN_ROLE, requireMfa: false }) });
     assert.equal(r.status, 200, await r.text());
@@ -1028,7 +1030,7 @@ test("guided setup's silent->interactive retry uses the SAVED setup application,
     const retryState = sessionCookieValue(retry.headers.getSetCookie(), "discord_oauth_state");
     const cb = await fetch(`${base}/api/auth/discord/callback?code=guildowner-mfa&state=${encodeURIComponent(retryState)}`,
       { redirect: "manual", headers: { cookie: `${owner.cookie}; discord_oauth_state=${retryState}` } });
-    assert.equal(cb.status, 200);
+    assert.equal(cb.status, 303);
     const finish = await post("/api/setup/discord-finalize", { guildId: HOME_GUILD, adminRoleIds: ADMIN_ROLE, requireMfa: true });
     assert.equal(finish.status, 200, await finish.text());
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
@@ -1152,8 +1154,8 @@ test("guided setup: an unsound role mapping does not block the setup-mode callba
     const state = sessionCookieValue(start.headers.getSetCookie(), "discord_oauth_state");
     const cb = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=guildowner&state=${encodeURIComponent(state)}`,
       { redirect: "manual", headers: { cookie: `discord_oauth_state=${state}` } });
-    assert.equal(cb.status, 200, "the wizard must be able to complete its round-trip to let the owner fix the conflict");
-    assert.match(await cb.text(), /discordSetup=done/);
+    assert.equal(cb.status, 303, "the wizard must be able to complete its round-trip to let the owner fix the conflict");
+    assert.equal(cb.headers.get("location"), "/?discordSetup=done");
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
 
@@ -1178,8 +1180,8 @@ test("guided setup: a half-configured bot handoff does not block the setup-mode 
     const state = sessionCookieValue(start.headers.getSetCookie(), "discord_oauth_state");
     const cb = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=guildowner&state=${encodeURIComponent(state)}`,
       { redirect: "manual", headers: { cookie: `discord_oauth_state=${state}` } });
-    assert.equal(cb.status, 200, "the wizard must be able to complete its round-trip even with a half-configured handoff");
-    assert.match(await cb.text(), /discordSetup=done/);
+    assert.equal(cb.status, 303, "the wizard must be able to complete its round-trip even with a half-configured handoff");
+    assert.equal(cb.headers.get("location"), "/?discordSetup=done");
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
 
@@ -1275,7 +1277,7 @@ test("a callback already waiting on Discord cannot issue a session after Disable
 
     // NOW the in-flight callback's (slow) token exchange finally resolves.
     const callback = await callbackPromise;
-    assert.notEqual(callback.status, 200, "an in-flight callback must not succeed once Discord sign-in was disabled during its own request");
+    assert.notEqual(callback.status, 303, "an in-flight callback must not succeed once Discord sign-in was disabled during its own request");
     assert.ok(
       !(callback.headers.getSetCookie() || []).some((c) => c.startsWith("asc_session=")),
       "an in-flight callback must not issue a session after a concurrent Disable succeeded"
