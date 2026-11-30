@@ -1,0 +1,58 @@
+// A player may read only their own character on the /api/players/<id> routes,
+// where <id> is a character actor id. Actor id, account id and FLS id all
+// differ here, and one character's account id equals another's actor id.
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import { startDiscordConsole } from "../test-support/discordConsole.js";
+import { databaseUrl, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
+
+const SCHEMA = `
+  create schema dune;
+  create table dune.actors (id bigint primary key, class text, map text, partition_id bigint, owner_account_id bigint);
+  create table dune.player_state (
+    id bigint, account_id bigint, player_controller_id bigint, player_pawn_id bigint,
+    character_name text, online_status text default 'Offline'
+  );
+  create table dune.accounts (id bigint primary key, "user" text, funcom_id text, platform_id text, platform_name text);
+  create table dune.discord_player_links (discord_user_id text primary key, player_controller_id text unique);
+`;
+
+const USER = "222222222222222201";
+const DUNCAN = { pawn: 21, controller: 11, account: 100, fls: "ABCDEF0123456789" };
+// No FLS id, and an account id that is also Gurney's actor id.
+const THUFIR = { pawn: 31, controller: 13, account: 22, fls: "" };
+const GURNEY = { pawn: 22, controller: 12, account: 200, fls: "FEDCBA9876543210" };
+
+async function seed(pool) {
+  await pool.query(SCHEMA);
+  for (const [name, player] of [["Duncan", DUNCAN], ["Thufir", THUFIR], ["Gurney", GURNEY]]) {
+    await pool.query("insert into dune.actors values ($1, 'BP_PlayerCharacter_C', 'Hagga', 1, $2)", [player.pawn, player.account]);
+    await pool.query("insert into dune.player_state values ($1, $2, $3, $4, $5)", [player.pawn, player.account, player.controller, player.pawn, name]);
+    await pool.query("insert into dune.accounts values ($1, $2, $3, '', '')", [player.account, player.fls, `${name}#0001`]);
+  }
+}
+
+test("a player reads their own character and no other, by actor id", { timeout: 120000 }, async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "player_own_record", unavailableLabel: "the own-record test" }, async (pool, database) => {
+    await seed(pool);
+    const consoleUnderTest = await startDiscordConsole({ env: { ADMIN_DATABASE_URL: databaseUrl(database) } });
+    try {
+      for (const own of [DUNCAN, THUFIR]) {
+        await pool.query("delete from dune.discord_player_links");
+        await pool.query("insert into dune.discord_player_links values ($1, $2)", [USER, String(own.controller)]);
+        const session = await consoleUnderTest.signIn();
+        for (const suffix of ["", "/currency"]) {
+          const mine = await consoleUnderTest.get(`/api/players/${own.pawn}${suffix}`, session);
+          assert.equal(mine.status, 200, `own actor id ${own.pawn}${suffix}: ${await mine.text()}`);
+          for (const id of [GURNEY.pawn, own.account, own.fls].filter(Boolean)) {
+            const response = await consoleUnderTest.get(`/api/players/${id}${suffix}`, session);
+            assert.equal(response.status, 403, `${own.pawn} must not read /api/players/${id}${suffix}: ${await response.text()}`);
+          }
+        }
+      }
+    } finally {
+      await consoleUnderTest.stop();
+    }
+  });
+});
