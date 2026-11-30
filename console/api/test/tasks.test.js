@@ -402,6 +402,44 @@ test("detached self-update stays running until durable helper status completes i
   }
 });
 
+test("the update helper is handed the hosted bot client secret by name, never by value", async () => {
+  const key = "DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET";
+  const previous = { project: process.env.DUNE_COMPOSE_PROJECT_NAME, secret: process.env[key] };
+  process.env.DUNE_COMPOSE_PROJECT_NAME = "dune-test";
+  try {
+    for (const secret of ["hosted-client-secret-value", ""]) {
+      process.env[key] = secret;
+      const calls = [];
+      const manager = new TaskManager({
+        repoRoot: mkdtempSync(join(tmpdir(), "arrakis-self-update-secret-")),
+        hostRepoRoot: "/host/repo",
+        taskRetention: 20,
+        commandTimeoutMs: 5000
+      }, {
+        runDockerCommand: async (args) => {
+          calls.push(args);
+          return { code: 0, stdout: args[0] === "ps" ? "" : "helper-id\n", stderr: "" };
+        }
+      });
+      const created = manager.create("updates", "selfUpdateApply", {});
+      for (let attempt = 0; attempt < 100 && manager.get(created.id)?.currentStep !== "Update helper running"; attempt += 1) {
+        await new Promise((resolveWait) => setTimeout(resolveWait, 5));
+      }
+      const run = calls.find((args) => args[0] === "run");
+      assert.ok(run, "the update helper was not started");
+      assert.equal(run.includes(key), secret !== "");
+      if (!secret) continue;
+      assert.equal(run[run.indexOf(key) - 1], "-e");
+      assert.ok(!run.some((arg) => arg.includes(secret)), "the secret value must not be on the command line");
+    }
+  } finally {
+    if (previous.project === undefined) delete process.env.DUNE_COMPOSE_PROJECT_NAME;
+    else process.env.DUNE_COMPOSE_PROJECT_NAME = previous.project;
+    if (previous.secret === undefined) delete process.env[key];
+    else process.env[key] = previous.secret;
+  }
+});
+
 test("repeated updateCheck tasks within the cache window reuse one SteamCMD invocation", async () => {
   const dir = mkdtempSync(join(tmpdir(), "arrakis-task-cache-"));
   let collectCount = 0;

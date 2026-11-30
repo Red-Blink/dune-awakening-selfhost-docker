@@ -673,6 +673,30 @@ function runShellFunction(functionsSource, callExpression, cwd) {
   return result.stdout.toString();
 }
 
+test("the detached rebuild helper is handed the hosted bot client secret by name, never by value", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = [
+    // The Console already holds the secret, so preparing the environment keeps it.
+    "prepare_web_console_rebuild_env() { :; }",
+    "self_update_build_timeout_seconds() { echo 60; }",
+    // Records the argument list, then the value Docker would copy for a bare -e NAME.
+    "docker() { printf 'arg=%s\\n' \"$@\"; printf 'client_env=%s\\n' \"$(printenv DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET)\"; }",
+    extractShellFunction(source, "rebuild_web_console_with_helper")
+  ].join("\n");
+
+  const output = runShellFunction(functionsSource, [
+    "export DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET=hosted-client-secret-value",
+    "DUNE_COMPOSE_PROJECT_NAME=dune-test HOST_ROOT_DIR=/host/repo rebuild_web_console_with_helper redblink-dune-docker-console"
+  ].join("\n"), repoRoot);
+
+  const args = output.split("\n").filter((line) => line.startsWith("arg=")).map((line) => line.slice(4));
+  const named = args.indexOf("DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET");
+  assert.ok(named > 0, "the helper must be given the variable");
+  assert.equal(args[named - 1], "-e");
+  assert.ok(!args.some((arg) => arg.includes("hosted-client-secret-value")), "the secret value must not be on the command line");
+  assert.match(output, /^client_env=hosted-client-secret-value$/m);
+});
+
 // Finding 1 (CRITICAL, final review): migrate_discord_role_ids_env() must
 // copy a legacy-only DISCORD_OBSERVER_ROLE_IDS value into the new
 // DISCORD_PLAYER_ROLE_IDS key in .env, once, so an existing operator who

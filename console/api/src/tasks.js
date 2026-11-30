@@ -258,7 +258,11 @@ export class TaskManager {
     const extraEnv = [
       `DUNE_SELF_UPDATE_RUN_ID=${task.id}`,
       `DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS=${boundedBuildTimeoutSeconds(process.env.DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS)}`,
-      ...(process.env.DUNE_SELF_UPDATE_TOKEN ? ["DUNE_SELF_UPDATE_TOKEN"] : [])
+      ...(process.env.DUNE_SELF_UPDATE_TOKEN ? ["DUNE_SELF_UPDATE_TOKEN"] : []),
+      // The rebuild runs inside this helper, which cannot decrypt a migrated
+      // secret itself. Name only: Docker copies the value from this process's
+      // environment, so it never appears in the argument list.
+      ...(process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET ? ["DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET"] : [])
     ];
     const logFile = "runtime/generated/web-self-update.log";
     // The "Starting" and "finished" lines must share one timestamp
