@@ -77,7 +77,7 @@ import { discordAdapterEnabled } from "./integrations/discord/adapter.js";
 import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js";
 import { actionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
 import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId, playerVehicleLimits } from "./playerScope.js";
-import { BACKEND_ERROR, PUBLIC_ERROR, isBackendError } from "./errorDisclosure.js";
+import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, publicMark } from "./errorDisclosure.js";
 // Merged during the 2026-09-21 upstream rebase: upstream/main independently
 // added the customization-grant exports below while this branch added
 // resolveAllowedActions -- both are genuinely used (by unrelated features),
@@ -1724,14 +1724,14 @@ async function handleApi(req, res) {
   if (path === "/api/updates/apply-stack" && req.method === "POST") return task(req, res, "updates", "selfUpdateApply", {});
   if (path === "/api/updates/qa/status") {
     try { return json(res, 200, await qaUpdates.status(req.authSession.id, { refresh: url.searchParams.get("refresh") === "1" })); }
-    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be checked.") }); }
+    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be checked."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/login" && req.method === "POST") {
     try {
       const result = await qaUpdates.start(req.authSession.id);
       audit(config, req, "updates.qa-login-started", { requestId: result.requestId });
       return json(res, 200, result);
-    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be started.") }); }
+    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "QA authorization could not be started."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/logout" && req.method === "POST") {
     await qaUpdates.logout(req.authSession.id);
@@ -1740,7 +1740,7 @@ async function handleApi(req, res) {
   }
   if (path === "/api/updates/qa/build") {
     try { return json(res, 200, await qaUpdates.build(req.authSession.id)); }
-    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The latest QA build could not be checked.") }); }
+    catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The latest QA build could not be checked."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/apply" && req.method === "POST") {
     try {
@@ -1749,14 +1749,14 @@ async function handleApi(req, res) {
       if (!build.updateAvailable) return json(res, 409, { error: "This Console already has the latest QA build." });
       audit(config, req, "updates.qa-apply", { commitSha: build.sha });
       return task(req, res, "updates", "selfUpdateQaApply", { sha: build.sha });
-    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The QA build could not be applied.") }); }
+    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The QA build could not be applied."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/qa/reinstall-release" && req.method === "POST") {
     try {
       await qaUpdates.requireAuthorized(req.authSession.id);
       audit(config, req, "updates.qa-reinstall-release");
       return task(req, res, "updates", "selfUpdateApply", {});
-    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The public release could not be reinstalled.") }); }
+    } catch (error) { return json(res, error?.statusCode || 502, { error: redact(error?.message || "The public release could not be reinstalled."), ...publicMark(error) }); }
   }
   if (path === "/api/updates/stack-progress") {
     try {
@@ -2088,6 +2088,7 @@ async function handleApi(req, res) {
   }
   if (session.tier === "player" && (path === "/api/bases" || path === "/api/vehicles" || path === "/api/storage")) return playerOwnedAssetsRoute(res, session, path, url);
   if (path === "/api/bases") return dbJson(res, () => duneDb.listBases(db, {
+    ...resultErrorText(session),
     q: url.searchParams.get("q") || "",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 50,
@@ -2132,6 +2133,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/bases\/[^/]+\/queued-delete$/) && req.method === "DELETE") return baseCancelQueuedDeleteRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+$/) && req.method === "DELETE") return baseDeleteRoute(req, res, path);
   if (path === "/api/vehicles") return dbJson(res, () => duneDb.listVehicles(db, {
+    ...resultErrorText(session),
     q: url.searchParams.get("q") || "",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 50,
@@ -2265,8 +2267,9 @@ async function handleApi(req, res) {
     ...await duneDb.playerJourney(database, playerId, journeyTagsData), unverifiedBuild: await unverifiedJourneyBuild()
   }));
   if (path.match(/^\/api\/players\/[^/]+\/inventory$/)) return dbPlayerRoute(req, res, path, duneDb.playerInventoryAll);
-  if (path.match(/^\/api\/players\/[^/]+\/vehicles$/) && req.method === "GET") return dbPlayerRoute(req, res, path, async (database, playerId) => ownedViewForSession(session, await duneDb.listVehicles(database, { playerId, pageSize: 200, access: effectiveAccess(session, playerAccessParam(url)), ...playerVehicleLimits(session) })));
+  if (path.match(/^\/api\/players\/[^/]+\/vehicles$/) && req.method === "GET") return dbPlayerRoute(req, res, path, async (database, playerId) => ownedViewForSession(session, await duneDb.listVehicles(database, { ...resultErrorText(session), playerId, pageSize: 200, access: effectiveAccess(session, playerAccessParam(url)), ...playerVehicleLimits(session) })));
   if (path.match(/^\/api\/players\/[^/]+\/bases$/) && req.method === "GET") return dbPlayerRoute(req, res, path, async (database, playerId) => ownedViewForSession(session, await duneDb.listBases(database, {
+    ...resultErrorText(session),
     playerId,
     q: url.searchParams.get("q") || "",
     page: 0,
@@ -2286,7 +2289,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerFactions(database, playerId, journeyTagsData));
   if (path.match(/^\/api\/players\/[^/]+\/intel$/)) return dbPlayerRoute(req, res, path, duneDb.playerIntel);
   if (path.match(/^\/api\/players\/[^/]+\/specs$/)) return dbPlayerRoute(req, res, path, duneDb.playerSpecs);
-  if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(req, res, path, duneDb.playerPosition);
+  if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerPosition(database, playerId, resultErrorText(session)));
   if (path.match(/^\/api\/players\/[^/]+\/progression$/)) return dbPlayerRoute(req, res, path, duneDb.playerProgression);
   if (path.match(/^\/api\/players\/[^/]+\/vitals$/)) return dbPlayerRoute(req, res, path, duneDb.playerVitals);
   if (path.match(/^\/api\/players\/[^/]+\/dungeons$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.playerDungeons);
@@ -2331,9 +2334,9 @@ async function handleApi(req, res) {
   if (path === "/api/map/teleport-player" && req.method === "POST") return liveMapTeleportPlayerRoute(req, res);
   if (path === "/api/map/partitions") return dbJson(res, () => duneDb.liveMapPartitions(db));
   if (path === "/api/map/markers") return liveMapMarkersRoute(req, res, url);
-  if (path === "/api/map/players") return dbJson(res, () => duneDb.liveMapPlayers(db, url.searchParams.get("map") || ""));
-  if (path === "/api/map/bases") return dbJson(res, () => duneDb.liveMapBases(db, url.searchParams.get("map") || ""));
-  if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || ""));
+  if (path === "/api/map/players") return dbJson(res, () => duneDb.liveMapPlayers(db, url.searchParams.get("map") || "", resultErrorText(session)));
+  if (path === "/api/map/bases") return dbJson(res, () => duneDb.liveMapBases(db, url.searchParams.get("map") || "", resultErrorText(session)));
+  if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || "", resultErrorText(session)));
   if (path === "/api/map/services") return dbJson(res, () => duneDb.liveMapServices(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/spice") return dbJson(res, () => liveMapSpice(db, config, url.searchParams.get("map") || "", { partitionId: url.searchParams.get("partitionId") || "" }));
   if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || ""));
@@ -2462,7 +2465,7 @@ async function handleApi(req, res) {
   if (path === "/api/settings/webhooks/test" && req.method === "POST") return webhookTestRoute(req, res);
   if (path === "/api/settings/experimental-tanks" && req.method === "GET") {
     const result = await runDune(config, buildDuneArgs("experimentalTanksStatus"));
-    if (result.code !== 0) return json(res, 503, { error: result.stderr || "Experimental Tank settings could not be read." });
+    if (result.code !== 0) return json(res, 503, { error: result.stderr || "Experimental Tank settings could not be read.", ...(result.stderr ? {} : { [PUBLIC_ERROR]: true }) });
     const queued = restartQueue.readState(config).entries.find((entry) => entry.operation === "experimentalTanksApply");
     return json(res, 200, { ...JSON.parse(result.stdout), queuedEntryId: queued?.id || null,
       queuedEnabled: typeof queued?.payload?.enabled === "boolean" ? queued.payload.enabled : null });
@@ -2887,7 +2890,7 @@ async function liveMapMarkersRoute(req, res, url) {
       deepDesertPartitionIds: (partitions.rows || []).filter((row) => String(row.map) === "DeepDesert").map((row) => row.partition_id)
     }).catch(() => ({ seed: null, nextCycleAt: null, layout: null }));
     const [markers, spice, poi] = await Promise.all([
-      duneDb.liveMapMarkers(db, activeMap),
+      duneDb.liveMapMarkers(db, activeMap, resultErrorText(req.authSession)),
       liveMapSpice(db, config, activeMap, { partitionId, includeStaticPool: includeStatic, resolveCycle: async () => cycle }).catch(() => ({ capabilities: { ...(includeStatic ? { spice: false } : {}), spice_active: false, flour_sand: false }, rows: [] })),
       includeStatic ? liveMapPoi(db, activeMap).catch(() => ({ capabilities: {}, rows: [] })) : Promise.resolve({ capabilities: {}, rows: [] })
     ]);
@@ -4145,7 +4148,7 @@ async function realtimeRoute(res, action) {
   try {
     return json(res, 200, await action(), { "cache-control": "no-store" });
   } catch (error) {
-    if (error instanceof RealtimeError) return json(res, error.status, { available: false, error: error.message });
+    if (error instanceof RealtimeError) return json(res, error.status, { available: false, error: error.message, [PUBLIC_ERROR]: true });
     throw error;
   }
 }
@@ -4154,7 +4157,7 @@ async function encryptedApiRoute(res, action) {
   try {
     return json(res, 200, await action(), { "cache-control": "no-store" });
   } catch (error) {
-    if (error instanceof EncryptedApiError) return json(res, error.status, { error: error.message });
+    if (error instanceof EncryptedApiError) return json(res, error.status, { error: error.message, [PUBLIC_ERROR]: true });
     throw error;
   }
 }
@@ -4225,7 +4228,7 @@ async function realtimeAgentRoute(res, action) {
   try {
     return json(res, 200, await action(), { "cache-control": "no-store" });
   } catch (error) {
-    if (error instanceof RealtimeAgentError) return json(res, error.status, { error: error.message });
+    if (error instanceof RealtimeAgentError) return json(res, error.status, { error: error.message, [PUBLIC_ERROR]: true });
     throw error;
   }
 }
@@ -4816,7 +4819,7 @@ function apiErrorPayload(error, fallbackStatus = 500) {
   const message = redact(friendlyJsonError(rawMessage));
   return {
     status: error?.statusCode || fallbackStatus,
-    body: { error: message, reason: message, ...(isBackendError(error) ? { [BACKEND_ERROR]: true } : {}) }
+    body: { error: message, reason: message, ...(isBackendError(error) ? { [BACKEND_ERROR]: true } : publicMark(error)) }
   };
 }
 
@@ -4854,7 +4857,7 @@ async function exportJson(res, filename, fn) {
     res.end(JSON.stringify(data, null, 2));
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -4898,6 +4901,11 @@ async function requireOwnPlayerAccess(req, res, playerId, refusal = "You can onl
     return false;
   }
   return true;
+}
+
+// Options for a database read that reports a caught error inside its result.
+function resultErrorText(session) {
+  return { errorText: (error) => errorTextForViewer(session, error, error.message) };
 }
 
 async function dbPlayerRoute(req, res, path, fn) {
@@ -5227,7 +5235,7 @@ async function characterTransferSettingsRoute(req, res) {
     audit(config, req, "admin.character-transfer-settings.save", { restoreDefaults: Boolean(body.restoreDefaults), settings: result.settings });
     return json(res, 200, { ok: true, ...result });
   } catch (error) {
-    return json(res, error.statusCode || 500, { error: redact(error?.message || "Unexpected error.") });
+    return json(res, error.statusCode || 500, { error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -5390,7 +5398,7 @@ async function mapCombatStateRoute(res, url) {
       alive: Boolean(row.alive),
       blocked: Boolean(row.blocked)
     }));
-    return resolveMapCombatState(config, map, partitionRows);
+    return resolveMapCombatState(config, map, partitionRows, resultErrorText(res.req?.authSession));
   });
 }
 
@@ -5586,7 +5594,7 @@ async function liveMapMemoryRoute(res) {
     const snapshot = await memoryBalancer.readLiveSnapshot();
     return json(res, 200, { rows: snapshot.rows, sampledAt: snapshot.sampledAt });
   } catch (error) {
-    return json(res, 200, { rows: [], sampledAt: new Date().toISOString(), error: redact(error?.message || "Unexpected error.") });
+    return json(res, 200, { rows: [], sampledAt: new Date().toISOString(), error: errorTextForViewer(res.req?.authSession, error) });
   }
 }
 
@@ -5845,7 +5853,7 @@ async function carePackageEligibleRoute(req, res) {
   try {
     const params = new URL(req.url, "http://localhost").searchParams;
     const players = await duneDb.listAllPlayers(db, {});
-    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable" });
+    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable", [PUBLIC_ERROR]: true });
     return json(res, 200, carePackageEligiblePlayers(config, players.rows || [], {
       ruleId: params.get("ruleId") || "",
       onlyEligible: params.get("onlyEligible") === "1"
@@ -5859,7 +5867,7 @@ async function carePackageEligibleRoute(req, res) {
 async function carePackageGrantEligibleRoute(req, res) {
   try {
     const players = await duneDb.listAllPlayers(db, {});
-    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable" });
+    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable", [PUBLIC_ERROR]: true });
     const result = await grantEligibleCarePackages(config, players.rows || [], await readJson(req), { db });
     audit(config, req, "care-package.grant-eligible", { supported: true, granted: result.granted, skipped: result.skipped, failed: result.failed });
     return json(res, result.failed ? 207 : 200, result);
@@ -5875,7 +5883,7 @@ async function carePackageRunRoute(req, res) {
   if (body.confirmation !== "RUN CARE PACKAGE SCAN") return json(res, 400, { error: "Confirmation phrase required: RUN CARE PACKAGE SCAN" });
   try {
     const players = await duneDb.listAllPlayers(db, {});
-    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable" });
+    if (players.capabilities?.players === false) return json(res, 501, { supported: false, reason: players.reason || "Player list is unavailable", [PUBLIC_ERROR]: true });
     const result = await runCarePackageAutoScan(config, players.rows || [], "manual-scan", { db });
     audit(config, req, "care-package.run", { supported: true, ...result, results: undefined });
     return json(res, result.failed ? 207 : 200, result);
@@ -6246,7 +6254,7 @@ async function blueprintExportRoute(req, res, path) {
     writeJsonAttachment(res, data, filename);
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -6261,7 +6269,7 @@ async function baseBlueprintDownloadRoute(req, res, path) {
     writeJsonAttachment(res, data, filename);
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -6418,7 +6426,8 @@ async function basePermissionsRoute(res, path) {
     return json(res, 200, { supported: true, ...(await duneDb.listBasePermissions(db, baseId)) });
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(res.req?.authSession, error);
+    return json(res, status, { supported: false, error: shown, reason: shown, ...publicMark(error) });
   }
 }
 
@@ -6431,11 +6440,8 @@ async function baseLandClaimRoute(res, path) {
     return json(res, 200, { supported: true, ...(await duneDb.getBaseLandClaim(db, baseId)) });
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
-    return json(res, status, {
-      supported: false,
-      error: redact(error?.message || "Unexpected error."),
-      reason: redact(error?.message || "Unexpected error.")
-    });
+    const shown = errorTextForViewer(res.req?.authSession, error);
+    return json(res, status, { supported: false, error: shown, reason: shown, ...publicMark(error) });
   }
 }
 
@@ -6462,7 +6468,8 @@ async function basePermissionCandidatesRoute(res, url) {
     return json(res, 200, { supported: true, rows });
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
-    return json(res, status, { supported: false, rows: [], error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(res.req?.authSession, error);
+    return json(res, status, { supported: false, rows: [], error: shown, reason: shown, ...publicMark(error) });
   }
 }
 
@@ -6956,7 +6963,8 @@ async function baseAutoRefillToggleRoute(req, res, path) {
   // automated refill would write straight into a possibly-live base.
   if (body.enabled && !(await duneDb.supportsGeneratorRefillQueue(db).catch(() => false))) {
     return json(res, 501, {
-      error: "Auto-refill needs the pending-refill queue, which requires dune.world_partition on this database."
+      error: "Auto-refill needs the pending-refill queue, which requires dune.world_partition on this database.",
+      [PUBLIC_ERROR]: true
     });
   }
   try {
@@ -7465,7 +7473,8 @@ async function baseAutoRefillWaterToggleRoute(req, res, path) {
   if (body.enabled && await baseBackedUp(baseId)) return json(res, 409, { error: BASE_BACKED_UP_MESSAGE });
   if (body.enabled && !(await duneDb.supportsWaterRefillQueue(db).catch(() => false))) {
     return json(res, 501, {
-      error: "Auto-refill needs the pending water-refill queue, which requires dune.world_partition on this database."
+      error: "Auto-refill needs the pending water-refill queue, which requires dune.world_partition on this database.",
+      [PUBLIC_ERROR]: true
     });
   }
   try {
@@ -7525,7 +7534,7 @@ async function blueprintBulkExportRoute(req, res) {
     res.end(archive);
   } catch (error) {
     const status = error.unsupported ? 501 : 500;
-    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { ok: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -7554,7 +7563,7 @@ async function blueprintImportRoute(req, res) {
     audit(config, req, "blueprints.import", { playerPawnId, result });
     return json(res, 200, result);
   } catch (error) {
-    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error.") });
+    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
     return json(res, 500, { ok: false, error: redact(error?.message || "Unexpected error.") });
   }
 }
@@ -7721,7 +7730,7 @@ async function communityBlueprintListRoute(res, url) {
     });
     return json(res, 200, result);
   } catch (error) {
-    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint catalog could not be reached.") });
+    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint catalog could not be reached."), ...publicMark(error) });
   }
 }
 
@@ -7737,7 +7746,7 @@ async function communityBlueprintPreviewRoute(res, path) {
     }));
     return res.end(preview.bytes);
   } catch (error) {
-    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint preview could not be loaded.") });
+    return json(res, Number(error?.statusCode) || 502, { error: redact(error?.message || "The Blueprint preview could not be loaded."), ...publicMark(error) });
   }
 }
 
@@ -7757,8 +7766,8 @@ async function communityBlueprintInstallRoute(req, res, path) {
     });
     return json(res, 200, { ...result, source: source.summary });
   } catch (error) {
-    if (error?.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Blueprint import is unavailable.") });
-    return json(res, Number(error?.statusCode) || 500, { error: redact(error?.message || "The community Blueprint could not be installed.") });
+    if (error?.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Blueprint import is unavailable."), ...publicMark(error) });
+    return json(res, Number(error?.statusCode) || 500, { error: redact(error?.message || "The community Blueprint could not be installed."), ...publicMark(error) });
   }
 }
 
@@ -7775,7 +7784,7 @@ async function blueprintsDeleteRoute(req, res, path) {
     audit(config, req, "blueprints.delete", { blueprintId: id, result });
     return json(res, result.ok ? 200 : 404, result);
   } catch (error) {
-    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error.") });
+    if (error.unsupported) return json(res, 501, { supported: false, error: redact(error?.message || "Unexpected error."), ...publicMark(error) });
     return json(res, 500, { ok: false, error: redact(error?.message || "Unexpected error.") });
   }
 }
@@ -7795,7 +7804,7 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
   } catch (error) {
     const status = error.unsupported ? 501 : 400;
     audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error.") });
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...publicMark(error) });
   }
 }
 
@@ -7816,7 +7825,7 @@ async function giveItemsRoute(req, res, path) {
     try {
       results.push({ index, ...(await grantPlayerItem(playerId, item, target)) });
     } catch (error) {
-      results.push({ index, ok: false, item, error: redact(error?.message || "Unexpected error.") });
+      results.push({ index, ok: false, item, error: errorTextForViewer(req.authSession, error) });
     }
   }
   const ok = results.every((result) => result.ok);
@@ -7935,7 +7944,7 @@ async function customizationGrantsRoute(req, res, path) {
       }))
     });
   } catch (error) {
-    return json(res, 400, { error: redact(error?.message || "Unexpected error.") });
+    return json(res, 400, { error: errorTextForViewer(req.authSession, error) });
   }
 }
 
@@ -7978,7 +7987,7 @@ async function customizationGrantRoute(req, res, path) {
             skipped: result.alreadyUnlocked, ownershipVerified: true });
         } catch (error) {
           results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId,
-            ok: false, status: customizationGrantStatus(item.itemId, state), error: redact(error?.message || "Unexpected error.") });
+            ok: false, status: customizationGrantStatus(item.itemId, state), error: errorTextForViewer(req.authSession, error) });
         }
         continue;
       }
@@ -8003,7 +8012,7 @@ async function customizationGrantRoute(req, res, path) {
           result
         });
       } catch (error) {
-        results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: false, status: "Available", error: redact(error?.message || "Unexpected error.") });
+        results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: false, status: "Available", error: errorTextForViewer(req.authSession, error) });
       }
     }
     const { ok, granted, requested, skipped, failed } = summarizeCustomizationGrantResults(results);
@@ -8127,7 +8136,8 @@ async function broadcastRoute(req, res) {
   } catch (error) {
     audit(config, req, "admin.broadcast", { supported: false, error: redact(error?.message || "Unexpected error.") });
     recordAdminHistory(config, { command: "web-broadcast", target: "all", friendly: body.title || "Broadcast", path: "rmq:heartbeats/notifications", result: "blocked", message });
-    return json(res, 400, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(req.authSession, error);
+    return json(res, 400, { supported: false, error: shown, reason: shown });
   }
 }
 
@@ -8146,7 +8156,8 @@ async function mapChatRoute(req, res) {
     const reason = redact(String(error?.message || "Unexpected error.").replaceAll("Care Package message whisper", "Map chat"));
     audit(config, req, "admin.map-chat", { supported: false, error: reason });
     recordAdminHistory(config, { command: "web-map-chat", target: `${mapName}.${dimension}`, friendly: "Map Chat", path: "rmq:chat.map", result: "blocked", message });
-    return json(res, 400, { supported: false, error: reason, reason });
+    const shown = errorTextForViewer(req.authSession, error, reason);
+    return json(res, 400, { supported: false, error: shown, reason: shown });
   }
 }
 
@@ -8212,8 +8223,8 @@ async function scheduledMapMessagesRoute(req, res) {
     }
     throw new Error("Scheduled message action must be save, delete, or run.");
   } catch (error) {
-    const reason = redact(String(error?.message || "Unexpected error."));
-    return json(res, 400, { error: reason, reason });
+    const shown = errorTextForViewer(req.authSession, error);
+    return json(res, 400, { error: shown, reason: shown });
   }
 }
 
@@ -8285,7 +8296,8 @@ async function shutdownBroadcastRoute(req, res) {
   } catch (error) {
     audit(config, req, "admin.broadcast-shutdown", { supported: false, error: redact(error?.message || "Unexpected error.") });
     recordAdminHistory(config, { command: "web-shutdown-broadcast", target: "all", friendly: "Shutdown broadcast publish test", path: "rmq:heartbeats/notifications", result: "blocked", message: `${body.shutdownType || "Restart"} in ${body.delayMinutes || 15} minutes` });
-    return json(res, 400, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    const shown = errorTextForViewer(req.authSession, error);
+    return json(res, 400, { supported: false, error: shown, reason: shown });
   }
 }
 
@@ -8337,7 +8349,7 @@ async function logsRoute(req, res, path) {
         }
       });
     } catch (error) {
-      if (!res.destroyed) res.write(`event: error\ndata: ${JSON.stringify({ error: redact(error.message) })}\n\n`);
+      if (!res.destroyed) res.write(`event: error\ndata: ${JSON.stringify({ error: errorTextForViewer(req.authSession, error) })}\n\n`);
     } finally {
       res.off("close", disconnected);
       if (!res.destroyed && !res.writableEnded) res.end();

@@ -42,6 +42,9 @@ import {
   xpToLevel
 } from "./duneDb/presentation.js";
 
+// How a result reports a caught error. A route passes its own `errorText` to
+// choose what the signed-in session is sent.
+const errorMessageOf = (error) => error.message;
 const MAX_INTEL_POINTS = 2779;
 const VITALITY_HEALTH_TIERS = [
   { level: 6, bonus: 15 },
@@ -3606,7 +3609,7 @@ export async function resetAllSpecializationKeystones(db, id) {
   });
 }
 
-export async function playerPosition(db, id) {
+export async function playerPosition(db, id, { errorText = errorMessageOf } = {}) {
   const actorId = intParam(id, "player id", 1);
   try {
     const result = await db.query(`
@@ -3638,7 +3641,7 @@ export async function playerPosition(db, id) {
       where id = $1 and transform is not null`, [actorId]);
     return { capabilities: { position: true }, position: result.rows[0] || null };
   } catch (error) {
-    return { capabilities: { position: false }, reason: "dune.actors transform composite columns were not available", error: error.message };
+    return { capabilities: { position: false }, reason: "dune.actors transform composite columns were not available", error: errorText(error) };
   }
 }
 
@@ -3773,7 +3776,7 @@ export async function liveMapPartitionRuntimeState(db, partitionId) {
   return { known: true, exists: true, alive: Boolean(result.rows[0].alive), ready: Boolean(result.rows[0].ready) };
 }
 
-export async function liveMapPlayers(db, map = "") {
+export async function liveMapPlayers(db, map = "", { errorText = errorMessageOf } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "player_state"))) return unsupportedMap("players", ["dune.actors", "dune.player_state"]);
   const hasWorldPartition = await tableExists(db, "world_partition");
   const values = [];
@@ -3802,7 +3805,7 @@ export async function liveMapPlayers(db, map = "") {
       order by coalesce(ps.online_status::text, '') desc, lower(coalesce(ps.character_name, ''))`, values);
     return { capabilities: { players: true }, rows: result.rows.map(normalizeMarker) };
   } catch (error) {
-    return { capabilities: { players: false }, rows: [], reason: `Player marker transform query is unsupported by this schema: ${error.message}` };
+    return { capabilities: { players: false }, rows: [], reason: `Player marker transform query is unsupported by this schema: ${errorText(error)}` };
   }
 }
 
@@ -4124,7 +4127,7 @@ async function vehicleLifecycleStateSql(db) {
   return `'Default'::text`;
 }
 
-export async function liveMapVehicles(db, map = "") {
+export async function liveMapVehicles(db, map = "", { errorText = errorMessageOf } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "vehicles"))) return unsupportedMap("vehicles", ["dune.actors", "dune.vehicles"]);
   const hasWorldPartition = await tableExists(db, "world_partition");
   const values = [];
@@ -4166,11 +4169,11 @@ export async function liveMapVehicles(db, map = "") {
       order by a.map, a.partition_id, a.id`, values);
     return { capabilities: { vehicles: true }, rows: result.rows.map((row) => ({ ...normalizeMarker(row), subtype: vehicleSubtypeFromClass(row.class) })) };
   } catch (error) {
-    return { capabilities: { vehicles: false }, rows: [], reason: `Vehicle marker transform query is unsupported by this schema: ${error.message}` };
+    return { capabilities: { vehicles: false }, rows: [], reason: `Vehicle marker transform query is unsupported by this schema: ${errorText(error)}` };
   }
 }
 
-export async function liveMapStorage(db, map = "") {
+export async function liveMapStorage(db, map = "", { errorText = errorMessageOf } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "placeables"))) return unsupportedMap("storage", ["dune.actors", "dune.placeables"]);
   const hasWorldPartition = await tableExists(db, "world_partition");
   // Picking up a base leaves every placeable and transform at its old location.
@@ -4224,11 +4227,11 @@ export async function liveMapStorage(db, map = "") {
       order by a.map, a.partition_id, p.id`, values);
     return { capabilities: { storage: true }, rows: result.rows.map(normalizeMarker) };
   } catch (error) {
-    return { capabilities: { storage: false }, rows: [], reason: `Storage marker transform query is unsupported by this schema: ${error.message}` };
+    return { capabilities: { storage: false }, rows: [], reason: `Storage marker transform query is unsupported by this schema: ${errorText(error)}` };
   }
 }
 
-export async function liveMapBases(db, map = "") {
+export async function liveMapBases(db, map = "", { errorText = errorMessageOf } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "buildings"))) return unsupportedMap("bases", ["dune.actors", "dune.buildings"]);
   const hasWorldPartition = await tableExists(db, "world_partition");
   const hasBaseBackups = await tableExists(db, "base_backup_linked_actors");
@@ -4272,7 +4275,7 @@ export async function liveMapBases(db, map = "") {
       order by a.map, a.partition_id, min(b.id)`, values);
     return { capabilities: { bases: true }, rows: result.rows.map(normalizeMarker) };
   } catch (error) {
-    return { capabilities: { bases: false }, rows: [], reason: `Base marker transform query is unsupported by this schema: ${error.message}` };
+    return { capabilities: { bases: false }, rows: [], reason: `Base marker transform query is unsupported by this schema: ${errorText(error)}` };
   }
 }
 
@@ -4532,12 +4535,12 @@ export async function liveMapPoiAllMarkers(db, map = "") {
   return { capabilities, byCategory };
 }
 
-export async function liveMapMarkers(db, map = "") {
+export async function liveMapMarkers(db, map = "", options = {}) {
   const [players, vehicles, bases, storage] = await Promise.all([
-    liveMapPlayers(db, map),
-    liveMapVehicles(db, map),
-    liveMapBases(db, map),
-    liveMapStorage(db, map)
+    liveMapPlayers(db, map, options),
+    liveMapVehicles(db, map, options),
+    liveMapBases(db, map, options),
+    liveMapStorage(db, map, options)
   ]);
   return {
     capabilities: await liveMapCapabilities(db),
@@ -6109,7 +6112,7 @@ export async function updateBaseLandClaim(db, baseId, { addSegments = [], vertic
   });
 }
 
-export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", includeGenerators = true, playerId = "", access = "all" } = {}) {
+export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", includeGenerators = true, playerId = "", access = "all", errorText = errorMessageOf } = {}) {
   const requiredTables = ["buildings", "building_instances", "actor_fgl_entities", "actors",
     ...(playerId ? ["permission_actor", "permission_actor_rank", "player_state"] : [])];
   // One round-trip each and none of them depends on another, so probe them
@@ -6393,7 +6396,7 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
       }))
     };
   } catch (error) {
-    return { capabilities: { bases: false, generatorRefill: false }, rows: [], totalCount: 0, totalBases: 0, totalOwned: 0, totalShared: 0, totalPieces: 0, totalPlaceables: 0, reason: `Base list query is unsupported by this schema: ${error.message}` };
+    return { capabilities: { bases: false, generatorRefill: false }, rows: [], totalCount: 0, totalBases: 0, totalOwned: 0, totalShared: 0, totalPieces: 0, totalPlaceables: 0, reason: `Base list query is unsupported by this schema: ${errorText(error)}` };
   }
 }
 
@@ -8874,7 +8877,7 @@ const VEHICLE_STATUS_FILTERS = {
 // callers are unchanged.
 // ownedOutright (the player tier): with a playerId, only vehicles that player
 // holds at rank 1, and neither search nor sort looks at owner names.
-export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all", ownedOutright = false } = {}) {
+export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all", ownedOutright = false, errorText = errorMessageOf } = {}) {
   const requiredTables = [
     "vehicles", "vehicle_modules", "actors", "permission_actor",
     "permission_actor_rank", "player_state", "actor_fgl_entities", "fgl_entities"
@@ -9110,7 +9113,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
     };
   } catch (error) {
     const result = unsupported("vehicles", requiredTables.map((t) => `dune.${t}`));
-    return { ...result, capabilities: { ...result.capabilities, vehiclePermissions: false, vehicleDelete: false, vehicleDeleteQueue: false, vehicleStorage: false, vehicleStoredDelete: false }, totalCount: 0, totalVehicles: 0, reason: `Vehicles query failed: ${error.message}` };
+    return { ...result, capabilities: { ...result.capabilities, vehiclePermissions: false, vehicleDelete: false, vehicleDeleteQueue: false, vehicleStorage: false, vehicleStoredDelete: false }, totalCount: 0, totalVehicles: 0, reason: `Vehicles query failed: ${errorText(error)}` };
   }
 }
 

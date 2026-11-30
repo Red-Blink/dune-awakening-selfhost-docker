@@ -5,6 +5,7 @@ import { createServer, request } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { join } from "node:path";
 import { writeJsonAtomic } from "../jsonStore.js";
+import { markPublicError } from "../errorDisclosure.js";
 
 // Official multi-architecture images verified on 2026-10-28: cloudflared
 // 2026.10.5, Tailscale 1.104.2, ngrok 3.39.13. Pin digests for repeatable setup.
@@ -18,7 +19,7 @@ export const HTTPS_PROVIDERS = {
 const OWNER_LABEL = "app.dunedocker.console-https";
 const HOP_HEADERS = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization", "te", "trailer", "transfer-encoding", "upgrade"];
 export class ConsoleHttpsError extends Error {
-  constructor(message, status = 409) { super(message); this.statusCode = status; }
+  constructor(message, status = 409) { super(message); this.statusCode = status; markPublicError(this); }
 }
 function output(command, args, { includeStderr = false, ...options } = {}) {
   return new Promise((resolve, reject) => execFile(command, args, { timeout: 15_000, maxBuffer: 512 * 1024, ...options }, (error, stdout, stderr) => error ? reject(error) : resolve(includeStderr ? stdout + stderr : stdout)));

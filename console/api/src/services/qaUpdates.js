@@ -1,8 +1,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { markPublicError } from "../errorDisclosure.js";
 
 const DEFAULT_BROKER_URL = "https://dunedocker.app/api/v1/qa";
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
+// A failure sentence written for any reader.
+const publicFailure = (message) => markPublicError(new Error(message));
 const sessions = new Map();
 
 export function createQaUpdates(config, options = {}) {
@@ -15,7 +18,7 @@ export function createQaUpdates(config, options = {}) {
     const token = cleanToken(result.token);
     const authorizeUrl = safeHttpsUrl(result.authorizeUrl);
     const requestId = cleanId(result.requestId);
-    if (!token || !authorizeUrl || !requestId) throw new Error("The QA authorization service returned an invalid response.");
+    if (!token || !authorizeUrl || !requestId) throw publicFailure("The QA authorization service returned an invalid response.");
     sessions.set(consoleSessionId, { token, requestId, expiresAt: now() + 10 * 60 * 1000, authorized: false, user: null });
     return { requestId, authorizeUrl, status: "pending" };
   }
@@ -43,7 +46,7 @@ export function createQaUpdates(config, options = {}) {
     const local = await requireAuthorized(consoleSessionId);
     const result = await request(fetchImpl, `${brokerUrl}/build`, { headers: { authorization: `Bearer ${local.token}` } });
     const sha = String(result.sha || "").toLowerCase();
-    if (!SHA_PATTERN.test(sha)) throw new Error("The QA authorization service returned an invalid build identifier.");
+    if (!SHA_PATTERN.test(sha)) throw publicFailure("The QA authorization service returned an invalid build identifier.");
     const channel = readQaChannel(config.repoRoot);
     return {
       sha,
@@ -98,10 +101,10 @@ async function request(fetchImpl, url, options = {}) {
     const text = await response.text();
     let body = {};
     try { body = text ? JSON.parse(text) : {}; } catch {}
-    if (!response.ok) throw Object.assign(new Error(String(body.error || "The QA authorization service is unavailable.")), { statusCode: response.status });
+    if (!response.ok) throw Object.assign(publicFailure(String(body.error || "The QA authorization service is unavailable.")), { statusCode: response.status });
     return body;
   } catch (error) {
-    if (error?.name === "AbortError") throw new Error("The QA authorization service timed out.");
+    if (error?.name === "AbortError") throw publicFailure("The QA authorization service timed out.");
     throw error;
   } finally {
     clearTimeout(timer);

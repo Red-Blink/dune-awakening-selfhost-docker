@@ -1,7 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { BACKEND_ERROR, GENERIC_ERROR_MESSAGE, PUBLIC_ERROR, bodyForViewer, isBackendError } from "../src/errorDisclosure.js";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import {
+  BACKEND_ERROR, GENERIC_ERROR_MESSAGE, PUBLIC_ERROR, bodyForViewer, errorTextForViewer, isBackendError,
+  markBackendError, markPublicError, publicMark
+} from "../src/errorDisclosure.js";
+import { submitTranslationCorrection } from "../src/services/translationSuggestions.js";
 
 const quiet = () => {};
 const raw = "relation \"dune.example\" does not exist";
@@ -47,4 +55,46 @@ test("database, system and command errors are recognised; validation errors are 
   assert.equal(isBackendError(Object.assign(new Error("open failed"), { errno: -2, syscall: "open" })), true);
   assert.equal(isBackendError(Object.assign(new Error("Command failed"), { stderr: "x" })), true);
   assert.equal(isBackendError(new Error("pageSize must be between 1 and 200")), false);
+});
+
+test("a marked error is a backend error after a rethrow that keeps only its message", () => {
+  assert.equal(isBackendError(new Error(raw)), false);
+  assert.equal(isBackendError(markBackendError(new Error(raw))), true);
+});
+
+test("each list entry built from a backend error is generic below admin", () => {
+  const failures = [markBackendError(new Error(raw)), new Error("Select a verified entry.")];
+  const entries = (session) => failures.map((error) => ({ ok: false, error: errorTextForViewer(session, error, undefined, quiet) }));
+  for (const tier of ["moderator", "player"]) {
+    assert.deepEqual(entries({ tier }).map((entry) => entry.error), [GENERIC_ERROR_MESSAGE, "Select a verified entry."]);
+  }
+  for (const session of [{ tier: "owner" }, { tier: "admin" }, undefined]) {
+    assert.deepEqual(entries(session).map((entry) => entry.error), [raw, "Select a verified entry."]);
+  }
+});
+
+test("only sentences written by the console are marked for any reader", () => {
+  const unsupported = Object.assign(new Error("Not supported by this database."), { unsupported: true });
+  for (const error of [unsupported, markPublicError(new Error("The service is restarting."))]) {
+    const body = { error: error.message, ...publicMark(error) };
+    assert.equal(bodyForViewer({ tier: "moderator" }, 501, body, quiet), body);
+  }
+  for (const error of [new Error("unlisted failure"), markBackendError(new Error(raw))]) {
+    assert.deepEqual(publicMark(error), {});
+  }
+});
+
+test("a translation suggestion failure keeps its message at 502", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "suggestion-"));
+  try {
+    const catalog = { sourceStrings: ["Save changes"], languages: [{ code: "DE" }] };
+    const fetchImpl = async () => ({ ok: false, status: 429, json: async () => ({}) });
+    const input = { lang: "DE", source: "Save changes", current: "Save changes", translation: "Speichern" };
+    const error = await submitTranslationCorrection(input, { secretsDir: dir }, catalog, { fetchImpl }).catch((cause) => cause);
+    assert.match(error.message, /Too many suggestions/);
+    const body = { error: error.message, ...publicMark(error) };
+    assert.equal(bodyForViewer({ tier: "player" }, 502, body, quiet).error, error.message);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
