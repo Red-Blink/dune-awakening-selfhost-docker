@@ -78,7 +78,20 @@ No route resolves to `players:reset-progression` — the route resolves to `play
 
 `GET /api/settings/iam/policies` returns an `actions` array alongside the policies: the full catalog, sorted (also duplicated under `allActions`, for the Access Control editor -- see below). Policies are hand-authored JSON with no editor UI otherwise, so that response is the vocabulary to author against.
 
-A file at `runtime/generated/iam-policies.json` that already names a dead action is **loaded, not discarded** — the Console logs one warning per pattern at startup and keeps the operator's policy in force. Rejecting the document would silently revert their whole policy to defaults, a bigger surprise than the dead pattern.
+A file at `runtime/generated/iam-policies.json` that already names a dead action is **loaded, not discarded** — the Console logs one warning per pattern at startup and keeps the operator's policy in force.
+
+### Loading a stored file
+
+At startup each lower tier of a stored file that reaches an owner-only action gets an explicit Deny for exactly those actions; the rest of its document applies as written.
+
+A file that does not pass validation (not JSON, an unknown tier name, a malformed document or statement, an action pattern with other characters) is applied only as far as it can be read:
+
+- an unreadable **Allow** entry is ignored;
+- a tier with a malformed document, an effect other than `Allow` or `Deny`, or a **Deny** entry that cannot be read gets no permissions;
+- a tier the file does not describe gets no permissions;
+- **owner** gets the built-in owner policy, so the file can be repaired from Access Control.
+
+The Console logs what it left out and does not change the file until a save. Before the Console first rewrites an existing policy file it copies it to `iam-policies.json.original` (see [the upgrade guide](console/authentication-upgrade-guide.md#going-back-to-an-earlier-release)).
 
 `POST /api/settings/iam/policy/test` returns `known` alongside `allowed`. A misspelled action answers `allowed: false`, which reads as "my Deny works" — `known: false` is what distinguishes a real denial from a typo.
 

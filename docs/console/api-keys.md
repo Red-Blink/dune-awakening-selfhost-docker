@@ -318,6 +318,10 @@ SHA-256 hash of the secret is stored, over a domain-separated input
 [rfc-console-auth.md](../rfc-console-auth.md) §2.3 — a password KDF is the wrong tool for a
 high-entropy bearer token.
 
+Before the Console first saves this file with a permission or key record left out, it copies
+it to `api-keys.json.original` beside it (mode `0600`, made once; see
+[the upgrade guide](authentication-upgrade-guide.md#going-back-to-an-earlier-release)).
+
 **The full key is displayed exactly once, at creation.** It cannot be recovered afterwards. A
 lost key must be revoked and replaced.
 
