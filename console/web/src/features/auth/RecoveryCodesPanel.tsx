@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Copy, Download } from "lucide-react";
+import { copyText } from "../../lib/clipboard";
+import { saveDownload } from "../bases/saveDownload";
 
 type RecoveryCodesPanelProps = {
   codes: string[];
@@ -39,6 +42,21 @@ export function RecoveryCodesPanel({
   headingLevel = "h1",
 }: RecoveryCodesPanelProps) {
   const Heading = headingLevel;
+  const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
+  const sheet = () => `Dune Docker Console recovery codes\n\n${codes.join("\n")}\n`;
+  async function copyCodes() {
+    try {
+      await copyText(codes.join("\n"));
+      setCopied(true);
+      setCopyFailed(false);
+    } catch {
+      // copyText throws when the browser blocks the clipboard (plain-HTTP LAN
+      // addresses, mostly). Say so rather than showing a Copied that is not true.
+      setCopied(false);
+      setCopyFailed(true);
+    }
+  }
   return (
     <>
       <Heading className="recovery-codes-heading">{heading}</Heading>
@@ -46,6 +64,11 @@ export function RecoveryCodesPanel({
       <ul className="totp-recovery-codes-list">
         {codes.map((recoveryCode) => <li key={recoveryCode}><code>{recoveryCode}</code></li>)}
       </ul>
+      <div className="action-row recovery-codes-actions">
+        <button type="button" onClick={() => { void copyCodes(); }}><Copy size={16} aria-hidden="true" /> {copied ? "Copied" : "Copy"}</button>
+        <button type="button" onClick={() => { void saveDownload(new Response(sheet(), { headers: { "content-type": "text/plain" } }), "dune-console-recovery-codes.txt"); }}><Download size={16} aria-hidden="true" /> Download</button>
+        {copyFailed && <span role="status" className="muted">Could not copy automatically. Select the codes and copy them by hand.</span>}
+      </div>
       <label className="totp-ack-checkbox">
         <input
           type="checkbox"

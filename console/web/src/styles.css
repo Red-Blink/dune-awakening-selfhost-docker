@@ -8017,6 +8017,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .totp-recovery-codes-panel { width: min(480px, calc(100vw - 32px)); }
 .totp-recovery-codes-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .totp-recovery-codes-list code { display: block; padding: 6px 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .85rem; }
+.recovery-codes-actions { margin: 0; }
 .totp-ack-checkbox { display: flex; align-items: center; gap: 8px; justify-content: center; font-size: .85rem; margin-top: 4px; }
 /* The recovery-codes block is rendered in two places with different chrome
    On the login screen .login-panel supplies the grid, gap and centring;
