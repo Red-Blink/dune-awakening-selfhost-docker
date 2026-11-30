@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,6 +12,21 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const envExample = readFileSync(resolve(root, ".env.example"), "utf8");
 const compose = readFileSync(resolve(root, "docker-compose.web.yml"), "utf8");
+
+// A documented setting that nothing reads looks configured while doing nothing.
+test("every DUNE_DISCORD_* variable in .env.example is read by the API, a runtime script or a compose file", () => {
+  const documented = [...new Set([...envExample.matchAll(/^#?\s*(DUNE_DISCORD_[A-Z0-9_]+)=/gm)].map((m) => m[1]))];
+  assert.ok(documented.length >= 3, `expected the documented Discord adapter variables, found ${documented.length}`);
+  const sources = [
+    compose,
+    ...["console/api/src", "runtime/scripts"].flatMap((directory) =>
+      readdirSync(resolve(root, directory), { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => readFileSync(resolve(entry.parentPath, entry.name), "utf8")))
+  ];
+  const unread = documented.filter((key) => !sources.some((text) => new RegExp(`\\b${key}\\b`).test(text)));
+  assert.deepEqual(unread, [], `documented in .env.example but never read: ${unread.join(", ")}`);
+});
 
 test("every DISCORD_* / CONSOLE_* variable in .env.example is passed through docker-compose.web.yml", () => {
   const documented = [...envExample.matchAll(/^#?\s*((?:DISCORD|CONSOLE)_[A-Z0-9_]+)=/gm)].map((m) => m[1]);
