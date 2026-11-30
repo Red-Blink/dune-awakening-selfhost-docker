@@ -1466,9 +1466,13 @@ prepare_web_console_rebuild_env() {
   # OAuth silently break on the very next self-update, since the
   # container's env var would go unset and config.js's
   # readInlineOrFile() falls back to a now-deleted file.
-  # shellcheck disable=SC1091
-  . runtime/scripts/lib/console-secrets-env.sh
-  export_discord_hosted_bot_oauth_client_secret
+  # This updater keeps running after it replaces the project files. A release
+  # from before this library does not have it and has nothing to resolve.
+  if [ -f runtime/scripts/lib/console-secrets-env.sh ]; then
+    # shellcheck disable=SC1091
+    . runtime/scripts/lib/console-secrets-env.sh
+    export_discord_hosted_bot_oauth_client_secret
+  fi
 }
 
 rebuild_web_console_now() {

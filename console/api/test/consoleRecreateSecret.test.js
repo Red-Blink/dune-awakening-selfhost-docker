@@ -17,12 +17,13 @@ const SECRET = "hosted-client-secret-value";
 
 // An installation whose hosted bot secret has been moved to the encrypted store,
 // on a machine without the key to read it.
-function installation() {
+function installation({ secretsLibrary = true } = {}) {
   const scratch = mkdtempSync(join(tmpdir(), "dune-console-reload-secret-"));
   const root = join(scratch, "install");
   const scripts = join(root, "runtime/scripts");
   const bin = join(scratch, "bin");
-  for (const name of ["dune", "console.sh", "compose-project.sh", "lib/console-secrets-env.sh", "lib/secrets.sh", "lib/secrets_aead.py"]) {
+  const library = secretsLibrary ? ["lib/console-secrets-env.sh"] : [];
+  for (const name of ["dune", "console.sh", "compose-project.sh", ...library, "lib/secrets.sh", "lib/secrets_aead.py"]) {
     mkdirSync(dirname(join(scripts, name)), { recursive: true });
     copyFileSync(join(repoRoot, "runtime/scripts", name), join(scripts, name));
     chmodSync(join(scripts, name), 0o755);
@@ -101,17 +102,30 @@ test("a reload started from the Console gives the recreated container the migrat
   }
 });
 
-test("a reload that cannot read the migrated secret stops before the Console is removed", () => {
-  const install = installation();
-  try {
-    const result = install.run("runtime/scripts/console.sh reload", {});
-    assert.notEqual(result.status, 0, result.stdout);
-    assert.match(result.stderr, /refusing plaintext fallback/);
-    assert.doesNotMatch(install.dockerCalls(), /^rm -f| up /m);
-  } finally {
-    install.cleanup();
-  }
-});
+for (const command of ["restart", "reload"]) {
+  test(`console ${command} stops before the Console is removed when the migrated secret cannot be read`, () => {
+    const install = installation();
+    try {
+      const result = install.run(`runtime/scripts/console.sh ${command}`, {});
+      assert.notEqual(result.status, 0, result.stdout);
+      assert.match(result.stderr, /refusing plaintext fallback/);
+      assert.doesNotMatch(install.dockerCalls(), /^rm -f| up | build /m);
+    } finally {
+      install.cleanup();
+    }
+  });
+
+  test(`console ${command} completes in an installation without the secrets library`, () => {
+    const install = installation({ secretsLibrary: false });
+    try {
+      const result = install.run(`runtime/scripts/console.sh ${command}`, {});
+      assert.equal(result.status, 0, result.stderr || result.stdout);
+      assert.match(install.dockerCalls(), /^compose -f docker-compose\.web\.yml up -d /m);
+    } finally {
+      install.cleanup();
+    }
+  });
+}
 
 test("the web port restart helper is handed the hosted bot client secret by name, never by value", async () => {
   const root = mkdtempSync(join(tmpdir(), "dune-web-port-secret-"));
