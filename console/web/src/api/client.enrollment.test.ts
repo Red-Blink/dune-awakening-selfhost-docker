@@ -39,6 +39,22 @@ describe("enrollment routes and session-expiry detection", () => {
     window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, expired);
   });
 
+  it("a 403 on logout from a stale CSRF token refreshes the token and retries, so the sign-out still ends the session", async () => {
+    const expired = vi.fn();
+    window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, expired);
+    setCsrfToken("stale");
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(json(403, { error: "Your browser login session expired." }))
+      .mockResolvedValueOnce(json(200, { authenticated: true, csrfToken: "fresh" }))
+      .mockResolvedValueOnce(json(200, { ok: true }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(post("/api/auth/logout")).resolves.toEqual({ ok: true });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(String(fetchMock.mock.calls[1][0])).toBe("/api/auth/state");
+    expect(expired).not.toHaveBeenCalled();
+    window.removeEventListener(AUTH_SESSION_EXPIRED_EVENT, expired);
+  });
+
   it("a 401 on any other route is still an expired session", async () => {
     const expired = vi.fn();
     window.addEventListener(AUTH_SESSION_EXPIRED_EVENT, expired);
