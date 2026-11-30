@@ -4660,7 +4660,7 @@ async function webPortRoute(req, res) {
   const host = webConsoleDisplayHost(req);
   // A managed tunnel keeps its own address; its local relay follows the new
   // listener on startup. Never send that browser to a public hostname:LAN-port.
-  const managedHttps = req.headers["x-dune-console-proxy"] === "1" && typeof req.headers["x-dune-tls-signature"] === "string";
+  const managedHttps = req.headers["x-dune-console-proxy"] === "1";
   const url = managedHttps ? `https://${host}` : `http://${host}:${port}`;
   await updateEnvFileValue("ADMIN_BIND_PORT", String(port));
   process.env.ADMIN_BIND_PORT = String(port);
@@ -8982,7 +8982,8 @@ function remoteIpOf(req) {
 
 // The caller's address for the allowlist, API-key audit entries and limiters. Precedence:
 // (1) a signed project-TLS identity (req.trustedClientAddress differs from the raw peer);
-// (2) "" for the write-bridge Unix socket (no peer address, never matches an allowlist);
+// (2) "" where the address is unknown, which never matches an allowlist: the
+//     write-bridge Unix socket and the managed HTTPS relay;
 // (3) otherwise resolveClientIp(), which honours X-Forwarded-For only from a
 // CONSOLE_TRUSTED_PROXY_IPS peer.
 function clientIpOf(req) {

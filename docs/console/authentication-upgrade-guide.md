@@ -172,6 +172,14 @@ trusted proxy appends to `X-Forwarded-For` (the real visitor), never the
 client-supplied leftmost value, so a visitor cannot spoof the header. Only a
 single trusted proxy hop is supported; chained proxies are out of scope.
 
+The HTTPS connection that **Settings** can create (Cloudflare Tunnel, Tailscale
+or ngrok) does not give the console a verified visitor address, so
+`ADMIN_ALLOWED_IPS` does not work through it: while that list is non-empty, every
+request arriving that way is refused, even if the list names `127.0.0.1`.
+API-key records show no address for such requests, and their per-address limits
+are shared by all visitors. If you need an address allowlist, use your own
+reverse proxy as above, or the [encrypted API](encrypted-api.md) container.
+
 ## Discord sign-in requires HTTPS
 
 Discord OAuth carries a one-time state cookie across the cross-site redirect
