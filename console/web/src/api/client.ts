@@ -172,6 +172,10 @@ function isSessionAuthFailure(status: number, message: string, path = "") {
   // A rejected login is not an expired session. Preserve the API's specific
   // error so the sign-in form reports an incorrect password accurately.
   if (path === "/api/auth/login") return false;
+  // Signing out of a session that is already gone is not an expiry either. The
+  // two-factor setup flow ends its session on the server before the client logs
+  // out, so this 401 is the expected answer and must not show the red notice.
+  if (path === "/api/auth/logout") return false;
   if (status === 401) return !ENROLLMENT_ROUTES.has(path);
   return status === 403 && /authentication required|csrf token|session expired|login session|sign in to begin/i.test(message);
 }
