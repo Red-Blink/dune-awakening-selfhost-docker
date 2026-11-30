@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { api } from "../../api/client";
 import { SettingsPanel } from "./SettingsPanel";
+import { setConsoleAccess } from "../../lib/consoleAccess";
 
 // #643: replaces SettingsPanel's old manual Discord OAuth form with the
 // embedded guided wizard. These tests cover SettingsPanel's OWN wiring to
