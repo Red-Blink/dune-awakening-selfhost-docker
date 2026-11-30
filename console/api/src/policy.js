@@ -24,10 +24,11 @@
 //   if action matches statement AND Effect=Allow → mark ALLOWED
 //   if no statement matched                        → DENY (default)
 
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { ROUTE_ACTIONS, REGEX_ACTIONS, REGEX_ACTIONS_BY_METHOD, REGEX_ACTIONS_BY_METHOD_PATTERN, CONTENT_CONDITIONAL_ACTIONS, REMOVED_ACTION_ALIASES } from "./actions.js";
 import { writeJsonAtomic } from "./jsonStore.js";
+import { keepOriginalCopy } from "./originalCopy.js";
 
 // ---- Policy evaluation ----
 
@@ -187,7 +188,7 @@ export function loadPolicies(repoRoot = null) {
         // restart until an operator happens to re-save via Access Control.
         // Best-effort: if the write fails, this boot is still correct
         // (parsed already has the fix applied), just not yet durable.
-        try { writeJsonAtomic(filePath, parsed, 0o600); } catch (err) {
+        try { writePolicyFile(filePath, parsed); } catch (err) {
           console.warn(`Could not persist the fixed IAM policy at ${filePath}: ${err instanceof Error ? err.message : "unknown error"}. It will be re-fixed (harmlessly) on the next restart.`);
         }
       }
@@ -267,6 +268,21 @@ function warnNarrowedTiers(filePath, narrowedTiers) {
       `added an explicit Deny to the "${tier}" tier. Its other permissions are unchanged.`
     );
   }
+}
+
+// The one place the policy file is written. The first rewrite of an existing
+// file keeps a copy of it. A file the console itself creates has no earlier
+// version, which the marker records so a later save is not mistaken for one.
+function writePolicyFile(filePath, docs) {
+  const noOriginalMarker = `${filePath}.no-original`;
+  if (!existsSync(filePath)) {
+    mkdirSync(dirname(filePath), { recursive: true });
+    writeFileSync(noOriginalMarker, "The console created iam-policies.json; there was no earlier file to copy.\n", { mode: 0o600 });
+  } else if (!existsSync(noOriginalMarker)) {
+    const copy = keepOriginalCopy(filePath);
+    if (copy) console.log(`Kept a copy of the original IAM policy file at ${copy} before rewriting it.`);
+  }
+  writeJsonAtomic(filePath, docs, 0o600);
 }
 
 let _allowedActions = {};
@@ -481,9 +497,9 @@ export function setPolicies(docs, repoRoot = null) {
   if (leak) {
     return { ok: false, error: `The ${leak.tier} policy would grant "${leak.action}", a crown-jewel action reserved for owner. Add an explicit Deny for it, or remove the Allow that reaches it.` };
   }
+  if (repoRoot) writePolicyFile(resolve(repoRoot, "runtime/generated/iam-policies.json"), docs);
   _policies = docs;
   _allowedActions = {};
-  if (repoRoot) writeJsonAtomic(resolve(repoRoot, "runtime/generated/iam-policies.json"), docs, 0o600);
   return { ok: true, policies: getAllPolicies() };
 }
 
