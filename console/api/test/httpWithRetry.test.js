@@ -163,3 +163,71 @@ test("a GET that timed out is still retried once", async () => {
   );
   assert.equal(counter.calls, 2);
 });
+
+// A local server that counts what reaches it, then answers as told.
+async function countingServer(answer, check) {
+  const seen = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (chunk) => { body += chunk; });
+    req.on("end", () => { seen.push(`${req.method} ${body}`); answer(req, res); });
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    await check(`http://127.0.0.1:${server.address().port}/`, seen);
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+for (const status of [500, 502, 503]) {
+  test(`a POST answered with ${status} is not sent a second time`, async () => {
+    await countingServer((req, res) => { res.writeHead(status); res.end(); }, async (url, seen) => {
+      const { response } = await fetchJsonWithTimeoutAndRetry(url, { method: "POST", body: "example" });
+      assert.equal(response.status, status);
+      assert.deepEqual(seen, ["POST example"]);
+    });
+  });
+}
+
+test("a POST whose connection is reset after delivery is not sent a second time", async () => {
+  await countingServer((req) => req.socket.resetAndDestroy(), async (url, seen) => {
+    await assert.rejects(() => fetchJsonWithTimeoutAndRetry(url, { method: "POST", body: "example" }));
+    assert.deepEqual(seen, ["POST example"]);
+  });
+});
+
+test("a GET whose connection is reset is still retried once", async () => {
+  await countingServer((req) => req.socket.resetAndDestroy(), async (url, seen) => {
+    await assert.rejects(() => fetchJsonWithTimeoutAndRetry(url, { method: "GET" }));
+    assert.equal(seen.length, 2);
+  });
+});
+
+test("a POST that could not connect is tried once more", async () => {
+  // A port that was free a moment ago, so connecting to it is refused.
+  const probe = createServer();
+  await new Promise((resolve) => probe.listen(0, "127.0.0.1", resolve));
+  const url = `http://127.0.0.1:${probe.address().port}/`;
+  await new Promise((resolve) => probe.close(resolve));
+  let calls = 0;
+  const fetchImpl = (...args) => { calls += 1; return fetch(...args); };
+  await assert.rejects(() => fetchWithTimeoutAndRetry(url, { method: "POST", body: "example" }, { fetchImpl }));
+  assert.equal(calls, 2);
+});
+
+for (const [label, cause, expected] of [
+  ["a name that did not resolve", { code: "ENOTFOUND", syscall: "getaddrinfo" }, 2],
+  ["a connect timeout", { code: "UND_ERR_CONNECT_TIMEOUT" }, 2],
+  ["every address refusing", { errors: [{ syscall: "connect" }, { syscall: "connect" }] }, 2],
+  ["a read that timed out", { code: "ETIMEDOUT", syscall: "read" }, 1],
+  ["a closed socket", { code: "UND_ERR_SOCKET" }, 1]
+]) {
+  test(`a POST is sent ${expected === 2 ? "again" : "only once"} after ${label}`, async () => {
+    let calls = 0;
+    const fetchImpl = async () => { calls += 1; throw Object.assign(new TypeError("fetch failed"), { cause }); };
+    await assert.rejects(() => fetchWithTimeoutAndRetry("https://example.test", { method: "POST" }, { fetchImpl }));
+    assert.equal(calls, expected);
+  });
+}

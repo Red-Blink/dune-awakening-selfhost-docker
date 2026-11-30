@@ -773,12 +773,12 @@ test("hosted-bot/register succeeds end-to-end: mentat-backend receives exactly t
   }
 });
 
-// Final integration review, Important I4 (retry path): exercises
-// fetchWithTimeoutAndRetry's retry-on-5xx behavior through this ACTUAL
-// route -- not just the helper's own standalone unit tests
-// (httpWithRetry.test.js) -- by making the fake mentat-backend listener
-// itself return 503 on the first hit and 200 on the second.
-test("hosted-bot/register retries exactly once against mentat-backend on a 503, then succeeds", async () => {
+// Final integration review, Important I4 (retry path): exercises the retry
+// policy of httpWithRetry.js through this ACTUAL route -- not just the
+// helper's own standalone unit tests (httpWithRetry.test.js). The fake
+// mentat-backend would answer 503 and then 200, and must be asked only once:
+// it may already have acted on the request it answered with 503.
+test("hosted-bot/register does not send the registration a second time after a 503", async () => {
   const consolePort = await getFreePort();
   const discordPort = await getFreePort();
   const mentatPort = await getFreePort();
@@ -810,9 +810,8 @@ test("hosted-bot/register retries exactly once against mentat-backend on a 503, 
       },
       body: JSON.stringify({ guildId: OWNED_GUILD, guildName: "Owned Alpha", consoleUrl: "https://console.example.test" })
     });
-    assert.equal(register.status, 200, "the route must succeed once the retry gets a 200, not surface the first 503 to the browser");
-    assert.deepEqual(await register.json(), { ok: true });
-    assert.equal(mentat.hits(), 2, "must have retried exactly once after the initial 503 -- one failed attempt, one successful retry");
+    assert.equal(register.status, 502);
+    assert.equal(mentat.hits(), 1);
   } finally {
     await stopProcess(console_.child);
     await closeServer(discordServer);

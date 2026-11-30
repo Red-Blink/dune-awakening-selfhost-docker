@@ -1,14 +1,22 @@
-// httpWithRetry.js -- a real timeout + single-retry-on-5xx-or-connection-
-// failure policy for outbound server-to-server calls. Verified during
-// planning: no existing helper in this codebase does this (addons.js's
+// httpWithRetry.js -- a real timeout + single-retry policy for outbound
+// server-to-server calls.
+// Verified during planning: no existing helper in this codebase does this (addons.js's
 // community-catalog fetch has a timeout but falls back to a stale cache on
 // failure, rather than retrying the request itself) -- this is new,
 // standalone code, reused wherever this exact policy is needed (currently:
 // Core's call to mentat-backend.darkdante.org for hosted-bot registration).
 const DEFAULT_TIMEOUT_MS = 15000;
 const METHODS_SAFE_TO_REPEAT = new Set(["GET", "HEAD", "OPTIONS"]);
-// Failures caused by this module's own timeout.
-const timedOutFailures = new WeakSet();
+
+// True only when no connection was established, so nothing can have been sent:
+// the name did not resolve, or connecting failed or timed out. fetch() reports
+// these as the error's cause, one per address when several were tried.
+function failedBeforeSending(error) {
+  const cause = error?.cause;
+  const failures = Array.isArray(cause?.errors) ? cause.errors : [cause];
+  return failures.length > 0 && failures.every((failure) =>
+    failure?.syscall === "connect" || failure?.syscall === "getaddrinfo" || failure?.code === "UND_ERR_CONNECT_TIMEOUT");
+}
 
 // #1339 (Layer 3 review): this used to clear the timer as soon as fetchImpl()
 // resolved headers, so a caller reading the body LATER (every real caller
@@ -29,17 +37,16 @@ async function attemptOnce(url, init, fetchImpl, timeoutMs) {
     response = await fetchImpl(url, { ...init, redirect: "manual", signal: controller.signal });
   } catch (error) {
     clearTimeout(timer);
-    if (controller.signal.aborted && error && typeof error === "object") timedOutFailures.add(error);
     throw error;
   }
   return { response, release: () => clearTimeout(timer) };
 }
 
-// fetchWithTimeoutAndRetry: exactly one retry, only on a 5xx response or a
-// connection-level failure (thrown error) -- never on a 3xx or 4xx, since
+// fetchWithTimeoutAndRetry: at most one retry, never on a 3xx or 4xx, since
 // retrying an already-rejected request wastes whatever rate-limit budget the
-// caller is trying to protect. A timeout is retried only for GET, HEAD and
-// OPTIONS: the server may already have acted on anything else.
+// caller is trying to protect. GET, HEAD and OPTIONS are retried on a 5xx
+// response or a thrown error. Any other method is retried only when the failure
+// shows that nothing was sent: after that, the server may already have acted.
 //
 // Layer 3 audit finding (HIGH): the previous version called the retry
 // attempt for a 5xx response INSIDE the same try block whose catch performs
@@ -58,10 +65,11 @@ async function attemptOnce(url, init, fetchImpl, timeoutMs) {
 // caller genuinely needs the raw Response (none currently do).
 const RELEASE_TIMEOUT = Symbol("releaseTimeout");
 export async function fetchWithTimeoutAndRetry(url, init = {}, { timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl = globalThis.fetch } = {}) {
+  const repeatable = METHODS_SAFE_TO_REPEAT.has(String(init.method || "GET").toUpperCase());
   let firstError;
   try {
     const first = await attemptOnce(url, init, fetchImpl, timeoutMs);
-    if (first.response.ok || first.response.status < 500) {
+    if (first.response.ok || first.response.status < 500 || !repeatable) {
       first.response[RELEASE_TIMEOUT] = first.release;
       return first.response;
     }
@@ -71,7 +79,7 @@ export async function fetchWithTimeoutAndRetry(url, init = {}, { timeoutMs = DEF
     // Nobody will read this response's body, so release its timer now.
     first.release();
   } catch (error) {
-    if (timedOutFailures.has(error) && !METHODS_SAFE_TO_REPEAT.has(String(init.method || "GET").toUpperCase())) throw error;
+    if (!repeatable && !failedBeforeSending(error)) throw error;
     firstError = error;
   }
   try {
