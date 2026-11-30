@@ -150,6 +150,26 @@ describe("SettingsPanel credential controls", () => {
       expect((screen.getByText("Done") as HTMLButtonElement).disabled).toBe(false);
     });
 
+    it("scrolls the new codes into view, since the card renders above the section that made them", async () => {
+      mockBackend({ enrolled: true });
+      mockPost.mockResolvedValue({ ok: true, recoveryCodes: ["aaaa-bbbb", "cccc-dddd"] } as never);
+      const scrollIntoView = vi.fn();
+      Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scrollIntoView });
+      try {
+        render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn()} onTotpEnrollmentStarted={vi.fn()} />);
+        fireEvent.click(await screen.findByLabelText("Expand Two-Factor Authentication"));
+        fireEvent.change(screen.getByPlaceholderText("Your login password"), { target: { value: "old-password" } });
+        fireEvent.change(screen.getByPlaceholderText("Current 6-digit code"), { target: { value: "654321" } });
+        expect(scrollIntoView).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByText("Regenerate Recovery Codes"));
+        await screen.findByText("aaaa-bbbb");
+        await waitFor(() => expect(scrollIntoView).toHaveBeenCalledTimes(1));
+        expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByText("aaaa-bbbb").closest(".playerAdmin_toggle"));
+      } finally {
+        delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+      }
+    });
+
     it("asks for the password and code once, and uses them for Disable too", async () => {
       mockBackend({ enrolled: true });
       mockPost.mockResolvedValue({ ok: true } as never);
