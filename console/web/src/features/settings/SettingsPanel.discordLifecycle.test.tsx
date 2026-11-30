@@ -151,8 +151,8 @@ describe("SettingsPanel: zero-2FA guard UI (#676 §7)", () => {
   async function openTwoFactorDisable() {
     render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
     fireEvent.click(await screen.findByLabelText("Expand Two Factor Authentication"));
-    fireEvent.change(screen.getByPlaceholderText("Your login password (to disable)"), { target: { value: "the-password" } });
-    fireEvent.change(screen.getByPlaceholderText("Current 6-digit code (to disable)"), { target: { value: "123456" } });
+    fireEvent.change(screen.getByPlaceholderText("Your login password"), { target: { value: "the-password" } });
+    fireEvent.change(screen.getByPlaceholderText("Current 6-digit code"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Disable Two Factor Authentication" }));
   }
 
