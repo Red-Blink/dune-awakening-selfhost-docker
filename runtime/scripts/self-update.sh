@@ -1511,6 +1511,7 @@ rebuild_web_console_with_helper() {
   local service="$1"
   local helper_name
   helper_name="dune-console-self-update-$(date +%s)"
+  WEB_CONSOLE_HELPER_NAME="$helper_name"
   local compose_project="$DUNE_COMPOSE_PROJECT_NAME"
   local helper_image="${DUNE_SYSTEMD_HELPER_IMAGE:-redblink-dune-docker-console:dev}"
 
@@ -1552,13 +1553,25 @@ rebuild_web_console_after_update() {
   echo
   echo "Rebuilding Dune Docker Console container: $service"
   if { [ -n "${DUNE_CONTAINER_REPO_ROOT:-}" ] || [ -f /.dockerenv ]; } && [ "${DUNE_WEB_SELF_UPDATE_HELPER:-0}" != "1" ]; then
-    echo "The rebuild will continue in a helper container because this update is running from the web console."
+    echo "The rebuild will run in a helper container because this update is running from the web console."
     echo "Rebuild log: $log_file"
     rebuild_web_console_with_helper "$service" >"$log_file" 2>&1 || {
       echo "Could not launch the Dune Docker Console rebuild helper."
       echo "Run this from the server folder if the web panel does not return:"
       echo "  dune console restart"
+      return 1
     }
+    # The helper is detached so that it survives replacing the Console, which
+    # may be where this script runs. Its exit status is the result of the update.
+    echo "Waiting for the rebuild. A session inside the Console container ends when the Console is replaced."
+    local helper_status
+    helper_status="$(docker wait "$WEB_CONSOLE_HELPER_NAME")" || helper_status=""
+    if [ "$helper_status" != "0" ]; then
+      echo "The Dune Docker Console rebuild did not succeed. Review $log_file, then run this from the server folder:"
+      echo "  dune console restart"
+      return 1
+    fi
+    echo "Dune Docker Console was rebuilt successfully."
   else
     rebuild_web_console_now "$service"
     echo "Dune Docker Console was rebuilt successfully."
