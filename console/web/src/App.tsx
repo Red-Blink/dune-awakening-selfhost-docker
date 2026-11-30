@@ -957,7 +957,7 @@ export function App() {
           <img className="login-logo" src="/dune-docker-logo.png" alt="Dune Docker Console logo" />
           <p>Beyond the Dunes, Every Choice Shapes the Future</p>
           {passwordFields}
-          {error && <p className="error">{error === AUTH_SESSION_EXPIRED_MESSAGE
+          {error && <p className="error" role="alert">{error === AUTH_SESSION_EXPIRED_MESSAGE
             ? <>Your browser login session expired.<br />Sign in again to continue.</>
             : error}</p>}
         </form>
