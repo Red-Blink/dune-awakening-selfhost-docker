@@ -22,7 +22,7 @@ describe("Chat history", () => {
     await waitFor(() => expect(chatApi.save).toHaveBeenCalledWith({ enabled: true, retentionDays: 7 }));
   });
   it("renders chat text as inert text and applies search, channel and row filters", async () => {
-    vi.mocked(chatApi.history).mockResolvedValue(response({ rows: [{ id: "fixture", capturedAt: "2026-11-13T00:00:00Z", channel: "Map", sender: "Fixture", senderName: "", context: "HaggaBasin.1", text: "<img src=x onerror=alert(1)>" }], total: 1 }));
+    vi.mocked(chatApi.history).mockResolvedValue(response({ rows: [{ id: "fixture", capturedAt: "2026-11-13T00:00:00Z", channel: "Map", sender: "Fixture", senderName: "", context: "HaggaBasin.1", contextName: "", text: "<img src=x onerror=alert(1)>" }], total: 1 }));
     const { container } = render(<ChatPanel onError={vi.fn()} />);
     await screen.findByText("<img src=x onerror=alert(1)>");
     expect(container.querySelector("img")).toBeNull();
@@ -33,6 +33,18 @@ describe("Chat history", () => {
     await waitFor(() => expect(chatApi.history).toHaveBeenLastCalledWith(expect.objectContaining({ q: "hello", page: 0 })));
     fireEvent.change(screen.getByLabelText("Chat rows"), { target: { value: "25" } });
     await waitFor(() => expect(chatApi.history).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 25 })));
+  });
+  it("shows guild and map names above their identifiers", async () => {
+    const row = { capturedAt: "2026-11-13T00:00:00Z", sender: "Fixture", senderName: "", text: "hello" };
+    vi.mocked(chatApi.history).mockResolvedValue(response({ rows: [
+      { ...row, id: "a", channel: "Guild", context: "1", contextName: "Fixture Guild" },
+      { ...row, id: "b", channel: "Map", context: "HaggaBasin.0", contextName: "Abbir" }
+    ], total: 2 }));
+    render(<ChatPanel onError={vi.fn()} />);
+    const guild = await screen.findByText("Fixture Guild");
+    expect(guild.closest("[data-no-translate]")).not.toBeNull();
+    expect(guild.nextElementSibling).toHaveTextContent("Guild 1");
+    expect(screen.getByText("Hagga Basin \u00b7 Abbir").nextElementSibling).toHaveTextContent("HaggaBasin.0");
   });
   it("does not offer whisper access or configuration without permissions", async () => {
     vi.mocked(chatApi.history).mockResolvedValue(response({ canConfigure: false }));
@@ -52,7 +64,7 @@ describe("Chat history", () => {
   });
   it("clears displayed history when access fails", async () => {
     const onError = vi.fn();
-    vi.mocked(chatApi.history).mockResolvedValueOnce(response({ rows: [{ id: "fixture", capturedAt: "2026-11-13T00:00:00Z", channel: "Guild", sender: "Fixture", senderName: "", context: "", text: "stored fixture text" }], total: 1 }));
+    vi.mocked(chatApi.history).mockResolvedValueOnce(response({ rows: [{ id: "fixture", capturedAt: "2026-11-13T00:00:00Z", channel: "Guild", sender: "Fixture", senderName: "", context: "", contextName: "", text: "stored fixture text" }], total: 1 }));
     render(<ChatPanel onError={onError} />);
     await screen.findByText("stored fixture text");
     vi.mocked(chatApi.history).mockRejectedValueOnce(new Error("Access denied"));

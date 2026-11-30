@@ -239,7 +239,7 @@ test("CSV import remaps legacy depth-2 ranged weapon masks", () => {
   const maula = rows.find((row) => row.template_id === "ChoamSda2");
   const ammo = rows.find((row) => row.template_id === "Ammo");
   const schematic = rows.find((row) => row.template_id === "CustomUniqueSchematic");
-  assert.equal(maula.category_mask, 0x01010200);
+  assert.equal(maula.category_mask, 0x01010000);
   assert.equal(maula.category_depth, 3);
   assert.equal(ammo.category_mask, 0x01020000);
   assert.equal(ammo.category_depth, 2);

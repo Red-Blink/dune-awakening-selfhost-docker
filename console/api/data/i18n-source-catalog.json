@@ -6828,7 +6828,7 @@
     "All Channels": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 83,
+        "line": 84,
         "nearby": [
           "Channel",
           "Chat channel",
@@ -7368,7 +7368,7 @@
     "Any map or guild": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "Map / Guild",
           "Map or guild",
@@ -10942,7 +10942,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 78,
+        "line": 79,
         "nearby": [
           "Delete all stored chat history? This cannot be undone.",
           "Delete All History",
@@ -11240,7 +11240,7 @@
     "Captured": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 91,
+        "line": 92,
         "nearby": [
           "Chat storage needs attention. Existing data has been preserved.",
           "Chat collection cannot connect to RabbitMQ. It will retry automatically.",
@@ -11250,7 +11250,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 93,
+        "line": 94,
         "nearby": [
           "Sender",
           "Message",
@@ -11779,7 +11779,7 @@
     "Channel": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 82,
+        "line": 83,
         "nearby": [
           "Search chat",
           "Message or sender",
@@ -11791,7 +11791,7 @@
     "Channel / Location": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 91,
+        "line": 92,
         "nearby": [
           "Chat collection cannot connect to RabbitMQ. It will retry automatically.",
           "Captured",
@@ -11801,7 +11801,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 93,
+        "line": 94,
         "nearby": [
           "Message",
           "Captured",
@@ -12002,7 +12002,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 63,
+        "line": 64,
         "nearby": [
           "Connection Unavailable",
           "Storage Needs Attention",
@@ -12014,7 +12014,7 @@
     "Chat channel": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 82,
+        "line": 83,
         "nearby": [
           "Message or sender",
           "Channel",
@@ -12026,7 +12026,7 @@
     "Chat Collection": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 71,
+        "line": 72,
         "nearby": [
           "Refresh",
           "Collection",
@@ -12038,7 +12038,7 @@
     "Chat collection cannot connect to RabbitMQ. It will retry automatically.": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 89,
+        "line": 90,
         "nearby": [
           "Collection is off. An owner can enable it under Collection. Previously stored history remains available until it expires or is cleared.",
           "Chat storage needs attention. Existing data has been preserved.",
@@ -12050,7 +12050,7 @@
     "Chat rows": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 101,
+        "line": 102,
         "nearby": [
           "of",
           "Rows",
@@ -12062,7 +12062,7 @@
     "Chat storage needs attention. Existing data has been preserved.": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 89,
+        "line": 90,
         "nearby": [
           "Search",
           "Collection is off. An owner can enable it under Collection. Previously stored history remains available until it expires or is cleared.",
@@ -13151,7 +13151,7 @@
     "Clear History": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 77,
+        "line": 78,
         "nearby": [
           "History is limited to 5,000 messages and 10 MiB. The oldest messages are removed first. Collection starts with new messages; earlier chat cannot be recovered.",
           "Save Collection Settings",
@@ -13819,7 +13819,7 @@
     "Collect new chat messages": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 72,
+        "line": 73,
         "nearby": [
           "Collection",
           "Chat Collection",
@@ -13831,7 +13831,7 @@
     "Collecting": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 6,
+        "line": 7,
         "nearby": [
           "Collection Off",
           "Connecting",
@@ -13843,7 +13843,7 @@
     "Collection": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 67,
+        "line": 68,
         "nearby": [
           "Refresh chat",
           "Refresh",
@@ -13855,7 +13855,7 @@
     "Collection includes map, guild and proximity messages. Private whispers never reach the recorder.": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 73,
+        "line": 74,
         "nearby": [
           "Chat Collection",
           "Collect new chat messages",
@@ -13867,7 +13867,7 @@
     "Collection is off. An owner can enable it under Collection. Previously stored history remains available until it expires or is cleared.": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 88,
+        "line": 89,
         "nearby": [
           "Any map or guild",
           "Search",
@@ -13879,7 +13879,7 @@
     "Collection Off": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 6,
+        "line": 7,
         "nearby": [
           "Connecting",
           "Collecting"
@@ -14476,7 +14476,7 @@
     "Connecting": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 6,
+        "line": 7,
         "nearby": [
           "Collection Off",
           "Collecting",
@@ -14519,7 +14519,7 @@
     "Connection Unavailable": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 6,
+        "line": 7,
         "nearby": [
           "Connecting",
           "Collecting",
@@ -16493,7 +16493,7 @@
     "days": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 74,
+        "line": 75,
         "nearby": [
           "Keep history for",
           "Retention days",
@@ -17033,7 +17033,7 @@
     "Delete All History": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 78,
+        "line": 79,
         "nearby": [
           "Clear History",
           "Delete all stored chat history? This cannot be undone.",
@@ -17066,7 +17066,7 @@
     "Delete all stored chat history? This cannot be undone.": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 78,
+        "line": 79,
         "nearby": [
           "Save Collection Settings",
           "Clear History",
@@ -22496,7 +22496,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 102,
+        "line": 103,
         "nearby": [
           "Rows",
           "Chat rows",
@@ -24708,7 +24708,7 @@
     "Guild": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 83,
+        "line": 84,
         "nearby": [
           "All Channels",
           "Map",
@@ -24966,7 +24966,7 @@
     "History is limited to 5,000 messages and 10 MiB. The oldest messages are removed first. Collection starts with new messages; earlier chat cannot be recovered.": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 75,
+        "line": 76,
         "nearby": [
           "Retention days",
           "days",
@@ -27136,7 +27136,7 @@
     "Keep history for": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 74,
+        "line": 75,
         "nearby": [
           "Collect new chat messages",
           "Collection includes map, guild and proximity messages. Private whispers never reach the recorder.",
@@ -27538,7 +27538,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 106,
+        "line": 107,
         "nearby": [
           "of",
           "Next",
@@ -28568,7 +28568,7 @@
     "Loading chat...": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 98,
+        "line": 99,
         "nearby": [
           "Sender",
           "Message",
@@ -29413,7 +29413,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 65,
+        "line": 66,
         "nearby": [
           "Search published in-game messages. Captured messages may be filtered before players receive them.",
           "Unavailable",
@@ -29975,7 +29975,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 83,
+        "line": 84,
         "nearby": [
           "Chat channel",
           "All Channels",
@@ -30017,7 +30017,7 @@
     "Map / Guild": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "Guild",
           "Proximity",
@@ -30152,7 +30152,7 @@
     "Map or guild": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "Proximity",
           "Map / Guild",
@@ -30919,7 +30919,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 91,
+        "line": 92,
         "nearby": [
           "Channel / Location",
           "Sender",
@@ -30928,7 +30928,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 95,
+        "line": 96,
         "nearby": [
           "Channel / Location",
           "Sender",
@@ -30998,7 +30998,7 @@
     "Message or sender": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 81,
+        "line": 82,
         "nearby": [
           "Search",
           "Search chat",
@@ -31814,7 +31814,7 @@
     "New messages will appear here after collection is enabled.": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 98,
+        "line": 99,
         "nearby": [
           "No Messages Found",
           "Try another search or channel.",
@@ -31974,7 +31974,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 105,
+        "line": 106,
         "nearby": [
           "Page",
           "of",
@@ -32907,7 +32907,7 @@
     "No Messages Found": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 98,
+        "line": 99,
         "nearby": [
           "Message",
           "Loading chat...",
@@ -34113,7 +34113,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 100,
+        "line": 101,
         "nearby": [
           "New messages will appear here after collection is enabled.",
           "Showing",
@@ -34123,7 +34123,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 104,
+        "line": 105,
         "nearby": [
           "Previous",
           "Page",
@@ -35661,7 +35661,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 104,
+        "line": 105,
         "nearby": [
           "First",
           "Previous",
@@ -37796,7 +37796,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 103,
+        "line": 104,
         "nearby": [
           "Chat rows",
           "First",
@@ -38139,7 +38139,7 @@
     "Proximity": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 83,
+        "line": 84,
         "nearby": [
           "Map",
           "Guild",
@@ -39967,7 +39967,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 66,
+        "line": 67,
         "nearby": [
           "Unavailable",
           "Refresh chat",
@@ -40083,7 +40083,7 @@
     "Refresh chat": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 66,
+        "line": 67,
         "nearby": [
           "Loading...",
           "Unavailable",
@@ -43131,7 +43131,7 @@
     "Retention days": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 74,
+        "line": 75,
         "nearby": [
           "Collection includes map, guild and proximity messages. Private whispers never reach the recorder.",
           "Keep history for",
@@ -43619,7 +43619,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 101,
+        "line": 102,
         "nearby": [
           "Showing",
           "of",
@@ -44581,7 +44581,7 @@
     "Save Collection Settings": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 76,
+        "line": 77,
         "nearby": [
           "days",
           "History is limited to 5,000 messages and 10 MiB. The oldest messages are removed first. Collection starts with new messages; earlier chat cannot be recovered.",
@@ -45848,7 +45848,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 81,
+        "line": 82,
         "nearby": [
           "Delete All History",
           "Cancel",
@@ -45858,7 +45858,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 86,
+        "line": 87,
         "nearby": [
           "Map or guild",
           "Any map or guild",
@@ -46028,7 +46028,7 @@
     "Search chat": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 81,
+        "line": 82,
         "nearby": [
           "Cancel",
           "Search",
@@ -46216,7 +46216,7 @@
     "Search published in-game messages. Captured messages may be filtered before players receive them.": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 63,
+        "line": 64,
         "nearby": [
           "Storage Needs Attention",
           "Chat",
@@ -46952,7 +46952,7 @@
     "Sender": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 91,
+        "line": 92,
         "nearby": [
           "Captured",
           "Channel / Location",
@@ -46961,7 +46961,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 94,
+        "line": 95,
         "nearby": [
           "Captured",
           "Channel / Location",
@@ -48110,7 +48110,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 100,
+        "line": 101,
         "nearby": [
           "Try another search or channel.",
           "New messages will appear here after collection is enabled.",
@@ -49939,7 +49939,7 @@
     "Storage Needs Attention": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 6,
+        "line": 7,
         "nearby": [
           "Collecting",
           "Connection Unavailable",
@@ -51975,7 +51975,7 @@
     "The newest page refreshes every five seconds. Whispers are never collected. Faction and party are not supported yet.": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 108,
+        "line": 109,
         "nearby": [
           "Next",
           "Last"
@@ -53813,7 +53813,7 @@
     "Try another search or channel.": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 98,
+        "line": 99,
         "nearby": [
           "Loading chat...",
           "No Messages Found",
@@ -54097,7 +54097,7 @@
       },
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
-        "line": 65,
+        "line": 66,
         "nearby": [
           "Chat",
           "Search published in-game messages. Captured messages may be filtered before players receive them.",
