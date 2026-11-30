@@ -51,8 +51,8 @@ test("role removal/demotion/ban reach a live Discord session within the sweep in
   const cookieValue = (list, name) => { const e = list.find((v) => v.startsWith(`${name}=`)); return e ? e.split(";")[0].slice(name.length + 1) : null; };
   const signIn = async () => {
     const start = await fetch(`${base}/api/auth/discord/start`, { redirect: "manual" });
-    const pending = cookieValue(start.headers.getSetCookie(), "discord_oauth_state");
-    const cb = await fetch(`${base}/api/auth/discord/callback?code=x&state=${encodeURIComponent(pending)}`, { redirect: "manual", headers: { cookie: `discord_oauth_state=${pending}` } });
+    const pending = cookieValue(start.headers.getSetCookie(), "__Secure-discord_oauth_state");
+    const cb = await fetch(`${base}/api/auth/discord/callback?code=x&state=${encodeURIComponent(pending)}`, { redirect: "manual", headers: { cookie: `__Secure-discord_oauth_state=${pending}` } });
     await cb.text();
     return `asc_session=${cookieValue(cb.headers.getSetCookie(), "asc_session")}`;
   };

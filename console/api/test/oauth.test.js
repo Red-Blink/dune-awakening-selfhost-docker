@@ -396,6 +396,11 @@ test("fetchDiscordIdentity marks owned guilds and keeps guild names for the setu
 
 // ---- OAuth state cookie is always Secure (review finding) ----
 
+test("oauth state cookie carries the __Secure- prefix, set and cleared", () => {
+  assert.match(oauthStateCookie("abc123"), /^__Secure-discord_oauth_state=abc123;/);
+  assert.match(clearOAuthStateCookie(), /^__Secure-discord_oauth_state=;.*Max-Age=0; Secure$/);
+});
+
 test("oauth state cookie is always Secure: SameSite=None mandates Secure, independent of ADMIN_SECURE_COOKIES", () => {
   const set = oauthStateCookie("abc123");
   assert.match(set, /SameSite=None/);
