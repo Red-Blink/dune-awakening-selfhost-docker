@@ -36,7 +36,7 @@ import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js
 import { createSecondFactorStore } from "./auth/secondFactorStore.js";
 import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
 import { createSessionRevalidator } from "./integrations/discord/sessionRevalidator.js";
-import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
+import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
 import { createHandoff } from "./integrations/discord/handoff.js";
 import { roleTiersConfigured, roleTierConflicts, describeRoleTierConflicts, parseRoleIdList } from "./integrations/discord/roleTiers.js";
 import { redact } from "./redact.js";
@@ -9077,7 +9077,7 @@ async function handleOAuthCallback(req, res) {
   const url = new URL(req.url || "", "http://localhost");
   const code = url.searchParams.get("code") || "";
   const state = url.searchParams.get("state") || "";
-  const cookieState = parseCookies(req.headers.cookie || "").get("discord_oauth_state") || "";
+  const cookieState = parseCookies(req.headers.cookie || "").get(OAUTH_STATE_COOKIE) || "";
   const rateKey = loginRateLimitKey(req);
   const rate = oauthCallbackRateLimiter.check(rateKey);
   if (!rate.allowed) {
