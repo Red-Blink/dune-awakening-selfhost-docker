@@ -1177,7 +1177,7 @@ export function App() {
               {!totpRequired && discordPendingRestart && <p className="muted">Restart the Console to enable Discord sign in.</p>}
             </>
           )}
-          {error && <p className="error">{error === AUTH_SESSION_EXPIRED_MESSAGE
+          {error && <p className="error" role="alert">{error === AUTH_SESSION_EXPIRED_MESSAGE
             ? <>Your browser login session expired.<br />Sign in again to continue.</>
             : error}</p>}
         </form>

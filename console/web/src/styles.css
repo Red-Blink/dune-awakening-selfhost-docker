@@ -8365,7 +8365,7 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
 @media (max-width: 900px) { .encrypted-api-details { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .encrypted-api-intro { flex-direction: column; align-items: stretch; gap: 12px; } }
 /* ---- Tier 3 second-factor UI (login code entry, TOTP setup, recovery codes) ---- */
-.login-password-toggle { background: none; border: none; color: #817763; cursor: pointer; font-size: .78rem; padding: 4px; justify-self: center; }
+.login-password-toggle { background: none; border: none; color: #a89a80; cursor: pointer; font-size: 14px; padding: 4px; justify-self: center; }
 .login-password-toggle:hover { color: #c6a56e; }
 .login-password-fields { display: grid; gap: 10px; margin-top: 8px; }
 .totp-setup-qr { width: 200px; height: 200px; justify-self: center; border-radius: 6px; background: #fff; padding: 8px; }
@@ -8383,6 +8383,7 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
 .totp-recovery-codes-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .totp-recovery-codes-list code { display: block; padding: 6px 8px; border-radius: 4px; background: rgba(0, 0, 0, .35); font-size: .85rem; }
 .totp-ack-checkbox { display: flex; align-items: center; gap: 8px; justify-content: flex-start; font-size: .85rem; margin-top: 4px; }
+.recovery-codes-actions { margin: 0; }
 /* The recovery-codes block is rendered in two places with different chrome
    On the login screen .login-panel supplies the grid, gap and centring;
    the settings section had none of that -- .totp-recovery-codes-panel set only
