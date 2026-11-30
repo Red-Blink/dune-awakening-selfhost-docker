@@ -234,6 +234,65 @@ Two different things can be turned off, and they're not the same:
   kept, so if you flip the flag back on later you do **not** set up again,
   and the Settings control just shows you as already enrolled.
 
+## Going back to an earlier release
+
+This section was checked against release **v1.4.70**. Other earlier releases
+were not checked.
+
+**On a release without two-factor support, such as v1.4.70, the owner signs in
+with the password alone until the newer release is installed again.** Restrict
+network access to the console (firewall, VPN or SSH tunnel) before you go back,
+and keep it restricted for that whole time.
+
+Leave `CONSOLE_TOTP_ENABLED` in `.env` and the `console-second-factor.json`
+files in `runtime/generated/` where they are. With both still in place, the newer
+release asks for a code again once you reinstall it.
+
+### Putting the earlier policy and API key files back
+
+The newer console copies each of these files aside before it first changes it:
+
+| Copy | Made before |
+|---|---|
+| `runtime/generated/iam-policies.json.original` | the first rewrite of an existing `iam-policies.json`, either at startup or by a save in Access Control |
+| `runtime/secrets/api-keys.json.original` | the first save of `api-keys.json` that leaves out a permission or key record the file held |
+
+A copy is readable by its owner only, is made once and is never replaced. The
+console log says where it is when it is made. A system backup includes it, as it
+includes the file itself; the update's own backup in
+`runtime/backups/self-update/` includes neither.
+
+After installing the earlier release, run these from the install directory as the
+user who owns the install, leaving out the line for any file you are not
+restoring:
+
+```bash
+docker stop redblink-dune-docker-console
+cp runtime/generated/iam-policies.json.original runtime/generated/iam-policies.json
+cp runtime/secrets/api-keys.json.original runtime/secrets/api-keys.json
+dune console reload
+```
+
+- **Policy file.** Restoring it drops any Access Control changes made since, and
+  gives each tier what that file grants on the earlier release. Without
+  restoring, v1.4.70 loads a policy saved by the newer release but refuses to
+  save it while it names actions v1.4.70 does not have.
+- **No policy file before the update.** If
+  `runtime/generated/iam-policies.json.no-original` exists, the newer console
+  created the policy file. Do not copy anything; remove `iam-policies.json` and
+  reload to use the earlier release's built-in policy.
+- **No copy and no marker.** The newer console did not rewrite the policy file.
+  Leave it as it is.
+- **API keys.** The copy replaces the whole key list: keys revoked since it was
+  made work again, and keys created since stop working. If you have revoked a key
+  since, do not restore the file; create new keys for the affected integrations
+  instead. Permissions removed by the newer console stay removed unless you
+  restore the copy.
+
+Because a copy is never replaced, move it somewhere else before updating again if
+you want the next update to take a fresh one. For the policy file, also delete
+`iam-policies.json.no-original` if it exists.
+
 ## If something goes wrong
 
 **I lost my phone but I have my recovery codes.** On the sign-in page, click
@@ -507,12 +566,20 @@ has no two-factor enabled (and names the Discord setting to fix it).
   care package cycle, care package grants and settings, exchange market
   writes, and restoring, importing or deleting database backups. Check your
   integrations before updating; see [API keys](api-keys.md).
-- **Some actions can no longer be given to the Admin or Moderator tier.** These
-  include `storage:mutate`, `bases:give-item`, `bases:fill-item`,
+- **Owner-only actions can no longer be given to a lower tier.** These include
+  `settings:*`, `storage:mutate`, `bases:give-item`, `bases:fill-item`,
   `bases:add-item`, `carepackage:scan`, `database:query` (the SQL console) and
-  `addons:bridge`. A saved policy that grants one of these to a lower tier gets
-  an explicit Deny for just those actions at startup, with a line in the console
-  log, and saving such a grant is refused.
+  `addons:bridge`. A saved policy that grants any of them to Admin, Moderator or
+  Player, by name or through a wildcard, gets an explicit Deny for just those
+  actions at startup, with a line in the console log. The rest of the tier stays
+  as you wrote it, and saving such a grant is refused. The file as it was is kept
+  beside it (see *Going back to an earlier release*).
+- **A saved policy file that does not pass validation** (for example an action
+  written with capital letters) is applied only as far as it can be read. Each
+  lower tier keeps only what its own entry grants: an unreadable Allow entry is
+  ignored, and a tier with an unreadable document or Deny gets nothing. Owner
+  uses the built-in owner policy. The console log names what was left out, and
+  the file is unchanged until you save Access Control.
 - **Upgrading a *hand-authored* IAM policy?** Player moderation was split into
   its own permissions: `players:moderate` (kick/ban) and `players:teleport`
   are now separate from `players:mutate` (give-item / add-currency /
