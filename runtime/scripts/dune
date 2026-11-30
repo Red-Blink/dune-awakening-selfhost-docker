@@ -269,6 +269,12 @@ EOF
 
   start)
     rm -f runtime/generated/manual-stop.env
+    # Read the hosted bot secret before anything is started, so a secret that
+    # cannot be read stops the command with the stack still down. A running
+    # Console keeps the secret it was created with.
+    if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx redblink-dune-docker-console; then
+      export_console_hosted_bot_secret
+    fi
     start_compose_service_if_available docker-compose.yml orchestrator
     start_compose_service_if_available docker-compose.web.yml redblink-dune-docker-console web
     DUNE_IGNORE_MANUAL_STOP=1 runtime/scripts/start-all.sh
