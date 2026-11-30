@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, statSync, chownSync } from "node:fs";
 import { parseRoleIdList, parseTierList, roleTierConflicts } from "./integrations/discord/roleTiers.js";
+import { loadSavedDiscordSettings } from "./integrations/discord/managedEnv.js";
 import { dirname, resolve } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
@@ -229,6 +230,9 @@ export function loadConfig() {
   mkdirSync(generatedDir, { recursive: true });
   mkdirSync(secretsDir, { recursive: true });
   repairRootOwnedHostState(repoRoot);
+  // Before anything below reads process.env: the container environment can be
+  // older than what Settings -> Discord Bot has saved since.
+  loadSavedDiscordSettings(repoRoot);
 
   const adminPasswordFile = resolve(secretsDir, "admin-web-password.txt");
   const adminPasswordEnvManaged = Boolean(process.env.ADMIN_PASSWORD);
