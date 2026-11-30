@@ -6,6 +6,9 @@
 // standalone code, reused wherever this exact policy is needed (currently:
 // Core's call to mentat-backend.darkdante.org for hosted-bot registration).
 const DEFAULT_TIMEOUT_MS = 15000;
+const METHODS_SAFE_TO_REPEAT = new Set(["GET", "HEAD", "OPTIONS"]);
+// Failures caused by this module's own timeout.
+const timedOutFailures = new WeakSet();
 
 // #1339 (Layer 3 review): this used to clear the timer as soon as fetchImpl()
 // resolved headers, so a caller reading the body LATER (every real caller
@@ -20,18 +23,23 @@ async function attemptOnce(url, init, fetchImpl, timeoutMs) {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let response;
   try {
-    response = await fetchImpl(url, { ...init, signal: controller.signal });
+    // Redirects are never followed: a 307 or 308 would resend the request body,
+    // secrets included, to wherever the redirect points. The caller receives
+    // the 3xx response itself, which is not ok.
+    response = await fetchImpl(url, { ...init, redirect: "manual", signal: controller.signal });
   } catch (error) {
     clearTimeout(timer);
+    if (controller.signal.aborted && error && typeof error === "object") timedOutFailures.add(error);
     throw error;
   }
   return { response, release: () => clearTimeout(timer) };
 }
 
 // fetchWithTimeoutAndRetry: exactly one retry, only on a 5xx response or a
-// connection-level failure (thrown error, including our own abort) -- never
-// on a 4xx, since retrying an already-rejected request wastes whatever
-// rate-limit budget the caller is trying to protect.
+// connection-level failure (thrown error) -- never on a 3xx or 4xx, since
+// retrying an already-rejected request wastes whatever rate-limit budget the
+// caller is trying to protect. A timeout is retried only for GET, HEAD and
+// OPTIONS: the server may already have acted on anything else.
 //
 // Layer 3 audit finding (HIGH): the previous version called the retry
 // attempt for a 5xx response INSIDE the same try block whose catch performs
@@ -53,7 +61,7 @@ export async function fetchWithTimeoutAndRetry(url, init = {}, { timeoutMs = DEF
   let firstError;
   try {
     const first = await attemptOnce(url, init, fetchImpl, timeoutMs);
-    if (first.response.ok || (first.response.status >= 400 && first.response.status < 500)) {
+    if (first.response.ok || first.response.status < 500) {
       first.response[RELEASE_TIMEOUT] = first.release;
       return first.response;
     }
@@ -63,6 +71,7 @@ export async function fetchWithTimeoutAndRetry(url, init = {}, { timeoutMs = DEF
     // Nobody will read this response's body, so release its timer now.
     first.release();
   } catch (error) {
+    if (timedOutFailures.has(error) && !METHODS_SAFE_TO_REPEAT.has(String(init.method || "GET").toUpperCase())) throw error;
     firstError = error;
   }
   try {
