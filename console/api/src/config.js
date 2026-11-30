@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, statSync, chownSync } from "node:fs";
 import { parseRoleIdList, requiredMfaTiers, roleTierConflicts } from "./integrations/discord/roleTiers.js";
-import { loadSavedDiscordSettings } from "./integrations/discord/managedEnv.js";
+import { loadSavedDiscordSettings, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 import { dirname, resolve } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
@@ -273,7 +273,7 @@ export function loadConfig() {
   // restarted (not recreated) keeps the environment it was created with. Either
   // source saying "1" keeps sign-in disabled.
   const discordOAuthDisabled = process.env.DISCORD_OAUTH_DISABLED === "1"
-    || readEnvFileValue(resolve(repoRoot, ".env"), "DISCORD_OAUTH_DISABLED") === "1";
+    || envFileDisablesDiscordOAuth(repoRoot);
   // Console-native role -> tier mapping (rfc-console-auth.md §2.1.1). Each key is
   // a comma-separated list of Discord role IDs; malformed entries are dropped,
   // never fatal. "player" maps to the console's player tier (the companion bot's
@@ -613,11 +613,14 @@ function updateEnvFileValue(path, key, value) {
 }
 
 // The value .env gives `key` (the last line wins, quotes removed), or "".
-function readEnvFileValue(path, key) {
-  let text = "";
-  try { text = readFileSync(path, "utf8"); } catch { return ""; }
-  const line = text.split(/\r?\n/).filter((entry) => envLineKey(entry) === key).at(-1);
-  return line ? line.slice(line.indexOf("=") + 1).trim().replace(/^(["'])(.*)\1$/, "$2") : "";
+// Read the way Compose and the Discord Bot settings read .env, so an "export"
+// prefix, quotes and a trailing comment do not hide the disable.
+function envFileDisablesDiscordOAuth(repoRoot) {
+  try {
+    return readEnvFileSettings(repoRoot).get("DISCORD_OAUTH_DISABLED")?.value === "1";
+  } catch {
+    return false;
+  }
 }
 
 function envLineKey(line) {
