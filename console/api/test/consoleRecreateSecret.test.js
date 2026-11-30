@@ -37,12 +37,14 @@ function installation({ secretsLibrary = true, migrated = true, legacySecret = n
   // `dune start` hands over to this once the Console is up.
   writeFileSync(join(scripts, "start-all.sh"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   writeFileSync(join(root, "docker-compose.web.yml"), "services: {}\n");
+  writeFileSync(join(root, "docker-compose.yml"), "services: {}\n");
   mkdirSync(bin);
   const calls = join(scratch, "docker-calls");
   writeFileSync(join(bin, "docker"), `#!/bin/sh
 printf '%s\\n' "$*" >> "$TEST_DOCKER_CALLS"
 case " $* " in
-  *" config --services "*) echo redblink-dune-docker-console ;;
+  *" config --services "*) printf 'orchestrator\\nredblink-dune-docker-console\\n' ;;
+  *" ps "*) printf '%s\\n' $TEST_DOCKER_RUNNING ;;
   *" up "*) printf 'up_secret=%s\\n' "$${KEY}" >> "$TEST_DOCKER_CALLS" ;;
 esac
 `, { mode: 0o755 });
@@ -52,7 +54,7 @@ esac
     timeout: 30000,
     env: {
       PATH: `${bin}${delimiter}${process.env.PATH}`, HOME: scratch, TEST_DOCKER_CALLS: calls,
-      DUNE_COMPOSE_PROJECT_NAME: "fixture-project", DUNE_SKIP_STACK_GIT_REPAIR: "1", ...env
+      DUNE_COMPOSE_PROJECT_NAME: "fixture-project", DUNE_SKIP_STACK_GIT_REPAIR: "1", TEST_DOCKER_RUNNING: "", ...env
     }
   });
   const dockerCalls = () => existsSync(calls) ? readFileSync(calls, "utf8") : "";
@@ -144,6 +146,31 @@ for (const command of ["start", "manager"]) {
     }
   });
 }
+
+test("dune start stops before the orchestrator is started when the migrated secret cannot be read", () => {
+  const install = installation();
+  try {
+    const result = install.run("runtime/scripts/dune start", {});
+    assert.notEqual(result.status, 0, result.stdout);
+    assert.match(result.stderr, /refusing plaintext fallback/);
+    assert.doesNotMatch(install.dockerCalls(), / up /, "nothing may be started");
+  } finally {
+    install.cleanup();
+  }
+});
+
+test("dune start does not need the secret when the Console is already running", () => {
+  const install = installation();
+  try {
+    const result = install.run("runtime/scripts/dune start", { TEST_DOCKER_RUNNING: "redblink-dune-docker-console" });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.doesNotMatch(result.stderr, /refusing plaintext fallback/);
+    assert.match(install.dockerCalls(), /up -d --build orchestrator/);
+    assert.doesNotMatch(install.dockerCalls(), /up -d --build redblink-dune-docker-console/);
+  } finally {
+    install.cleanup();
+  }
+});
 
 for (const command of ["restart", "reload"]) {
   test(`console ${command} stops before the Console is removed when the migrated secret cannot be read`, () => {
