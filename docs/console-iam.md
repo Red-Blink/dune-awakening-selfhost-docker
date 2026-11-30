@@ -224,9 +224,40 @@ moderator and player; the observer tier is editable only through
 - **observer** — minimal server-status viewer (`server:read`) — "is the server
   up?" A richer read-only ops/audit definition is tracked for revision.
 
-Moderator and player sessions receive one generic sentence in place of database,
-system and command error text (`console/api/src/errorDisclosure.js`); the details
-are written to the console log. Validation messages reach them unchanged.
+**Error text.** Moderator and player sessions receive one generic sentence in
+place of the text listed below (`console/api/src/errorDisclosure.js`); the real
+text is written to the console log. Owner and admin sessions, and API keys,
+receive responses unchanged. Validation messages and other sentences written by
+the console reach every role unchanged; a message raised by a database function
+counts as database text.
+
+Replaced for moderator and player:
+
+- the error message of a 5xx response, unless the console wrote it for any
+  reader, such as "not supported" (501), a request to try again later (503), or a
+  Blueprint catalog or translation service failure;
+- database, system and command errors in a 4xx response from the routes that use
+  the shared error handler, and from base permissions, land claim and permission
+  candidates, the player customization list, broadcast, shutdown broadcast, map
+  chat and scheduled map message actions;
+- the same errors inside a successful response from player position, the live
+  map's markers and overlays, the base and vehicle lists, combat state warnings,
+  live memory usage, and the per-item results of item and customization grants;
+- `stderr` of a failed command reported inside a successful response, unless the
+  command result is an entry of a list;
+- the error event of a log stream.
+
+Not replaced, so these roles can still receive database or command text there:
+
+- error text the console stores and returns later: queued and scheduled actions,
+  background workers such as the memory balancer, and task output;
+- command output: `stdout`, the `stderr` of a command that did not fail, and
+  command results inside a list;
+- log lines, including the Docker client's own lines in a log stream, and the
+  output of a failed log read;
+- the Discord adapter routes, which do not use console sessions;
+- error responses and result entries that any other route builds itself. Check a
+  route before widening a moderator or player policy to include it.
 
 Task output (`/api/setup/tasks`, needs `setup:read`) is filtered by tier. The
 owner reads every task. Other tiers read the tasks started by an action their own
