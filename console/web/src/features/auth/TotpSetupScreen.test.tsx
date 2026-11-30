@@ -163,4 +163,41 @@ describe("TotpSetupScreen", () => {
     await submitCode("000000");
     expect(await screen.findByRole("alert")).toHaveTextContent("That code was not accepted.");
   });
+
+  it("closes the setup dialog on Escape, from the code field", async () => {
+    const onCancel = vi.fn();
+    vi.mocked(post).mockResolvedValueOnce(SETUP_RESPONSE);
+    render(<TotpSetupScreen mode="enroll" presentation="dialog" onComplete={vi.fn()} onCancel={onCancel} />);
+    await screen.findByAltText(/authenticator qr code/i);
+    vi.mocked(post).mockResolvedValueOnce({ csrfToken: "rotated" });
+    fireEvent.keyDown(screen.getByPlaceholderText("6-digit code"), { key: "Escape" });
+    await waitFor(() => expect(onCancel).toHaveBeenCalledWith(true));
+    expect(post).toHaveBeenLastCalledWith("/api/auth/2fa/cancel");
+  });
+
+  it("closes the setup dialog on Escape even when focus has left it", async () => {
+    const onCancel = vi.fn();
+    vi.mocked(post).mockResolvedValueOnce(SETUP_RESPONSE);
+    render(<TotpSetupScreen mode="enroll" presentation="dialog" onComplete={vi.fn()} onCancel={onCancel} />);
+    await screen.findByAltText(/authenticator qr code/i);
+    vi.mocked(post).mockResolvedValueOnce({ csrfToken: "rotated" });
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    await waitFor(() => expect(onCancel).toHaveBeenCalledWith(true));
+  });
+
+  it("does not close the recovery-codes dialog on Escape", async () => {
+    vi.mocked(post).mockClear();
+    const onCancel = vi.fn();
+    vi.mocked(post).mockResolvedValueOnce(SETUP_RESPONSE);
+    render(<TotpSetupScreen mode="enroll" presentation="dialog" onComplete={vi.fn()} onCancel={onCancel} />);
+    await screen.findByAltText(/authenticator qr code/i);
+    vi.mocked(post).mockResolvedValueOnce({ authenticated: true, csrfToken: "rotated", recoveryCodes: ["aaaa-bbbb"] });
+    await submitCode("123456");
+    await screen.findByText("aaaa-bbbb");
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalledWith("/api/auth/2fa/cancel");
+    expect(screen.getByText("aaaa-bbbb")).toBeInTheDocument();
+  });
 });
