@@ -149,6 +149,11 @@ reload_console() {
   dune_persist_compose_project_name "$(pwd -P)" "$MAIN_PROJECT_NAME"
   prepare_docker_socket_gid
   prepare_host_user_ids
+  # Same step as restart_console(). It runs before the container is removed, so a
+  # migrated secret that cannot be read stops the reload with the Console running.
+  # shellcheck disable=SC1091
+  . runtime/scripts/lib/console-secrets-env.sh
+  export_discord_hosted_bot_oauth_client_secret
   export ADMIN_BIND_PORT="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
   mkdir -p runtime/generated
   echo "Recreating the Dune Docker Console container..."

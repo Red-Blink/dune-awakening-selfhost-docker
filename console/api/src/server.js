@@ -17,7 +17,7 @@ import { scopeCatalog } from "./apiKeyScopes.js";
 import { createBridgeRateLimiter } from "./bridgeRateLimit.js";
 import { createInFlightShare } from "./inFlightShare.js";
 import { bridgeActionStartsNewGeneration } from "./bridgeReadActions.js";
-import { buildSelfUpdateHelperDockerArgs, detectDockerSocketGid, mapWriteFlushTimeoutMs, TaskManager, publicTask } from "./tasks.js";
+import { buildSelfUpdateHelperDockerArgs, detectDockerSocketGid, hostedBotSecretEnv, mapWriteFlushTimeoutMs, TaskManager, publicTask } from "./tasks.js";
 import { preflight } from "./preflight.js";
 import { playerAccessParam } from "./playerAccessParam.js";
 import { buildDuneArgs, isDynamicServerService, parseVehicleList, runDockerLogs, runDune, validateLogServiceName } from "./runner.js";
@@ -5568,7 +5568,7 @@ function scheduleConsoleRestart(port) {
       hostUid,
       hostGid,
       dockerSocketGid,
-      extraEnv: [`ADMIN_BIND_PORT=${port}`, `CONSOLE_TOTP_ENABLED=${config.consoleTotpEnabled ? "1" : "0"}`],
+      extraEnv: [`ADMIN_BIND_PORT=${port}`, `CONSOLE_TOTP_ENABLED=${config.consoleTotpEnabled ? "1" : "0"}`, ...hostedBotSecretEnv()],
       command: script
     }), {
       cwd: config.repoRoot,
