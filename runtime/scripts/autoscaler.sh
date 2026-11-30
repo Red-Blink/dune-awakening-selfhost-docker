@@ -3,6 +3,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# Maps the autoscaler starts or stops are journaled as "Autoscaler" for
+# webhooks (map-instance-history.sh), even when the Console launched it.
+export DUNE_MAP_EVENT_SOURCE=Autoscaler
+
 # shellcheck source=runtime/scripts/lib/igw-socket-health.sh
 source runtime/scripts/lib/igw-socket-health.sh
 

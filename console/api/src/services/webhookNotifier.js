@@ -1,12 +1,19 @@
 // Outgoing webhook notifications (Discord or generic JSON).
 //
-// Three events:
+// Events:
 //   serverRestart  -- every row appended to restart-history.jsonl. That journal
 //                     is already written by every restart path (Console tasks,
 //                     restart-schedule.sh, update.sh, restart-game-farm.sh), so
 //                     following it covers manual and automatic restarts alike.
+//   mapStarted /   -- every row appended to map-instance-history.jsonl, which
+//   mapStopped        spawn-server.sh / despawn-server.sh write when a dynamic
+//                     map instance (Landsraad, dungeon, story, Deep Desert ...)
+//                     is started, fails to start, or is stopped.
 //   gameUpdate     -- the Steam update check reports a new build.
 //   consoleUpdate  -- the stack self-update check reports a new release.
+//
+// Each webhook filters further: restart scope, manual vs. automatic trigger,
+// failures only, map types; Discord webhooks can mention a role.
 //
 // Webhook URLs carry their own credential (a Discord webhook token), so they
 // are stored 0600 and never returned to the browser; the view exposes a hint.
@@ -19,11 +26,19 @@ import { resolve } from "node:path";
 import { redact } from "../redact.js";
 import { clampInt, writeJsonAtomic } from "../jsonStore.js";
 import { readRestartRowsSince } from "./restartHistory.js";
+import { readMapInstanceRowsSince } from "./mapInstanceHistory.js";
+import { MAP_CATEGORIES, MAP_CATEGORY_LABELS, friendlyMapName, mapCategory } from "./mapCatalog.js";
 
 const SETTINGS_PATH = "runtime/generated/webhook-settings.json";
 const STATE_PATH = "runtime/generated/webhook-state.json";
 
-const WEBHOOK_EVENTS = ["serverRestart", "gameUpdate", "consoleUpdate"];
+const WEBHOOK_EVENTS = ["serverRestart", "mapStarted", "mapStopped", "gameUpdate", "consoleUpdate"];
+// What a webhook gets when no event list was ever saved. Map instances start
+// and stop often, so they are opt-in.
+const DEFAULT_EVENTS = ["serverRestart", "gameUpdate", "consoleUpdate"];
+const RESTART_SCOPES = ["battlegroup", "map", "service"];
+const TRIGGER_KINDS = ["manual", "automatic"];
+const MENTION_MODES = ["never", "failures", "always"];
 const UPDATE_EVENTS = ["gameUpdate", "consoleUpdate"];
 const WEBHOOK_TYPES = ["discord", "generic"];
 const MAX_WEBHOOKS = 5;
@@ -37,13 +52,14 @@ const FIRST_UPDATE_CHECK_DELAY_MS = 2 * 60_000;
 const MAX_URL_LENGTH = 2048;
 const SIGNING_SECRET_MIN = 16;
 const SIGNING_SECRET_MAX = 256;
-// Restart messages that could not be delivered wait in a per-webhook queue
-// (oldest dropped beyond the cap) and are retried at most once a minute.
+// Journal messages (restarts, map instances) that could not be delivered wait
+// in a per-webhook queue (oldest dropped beyond the cap) and are retried at
+// most once a minute.
 const MAX_QUEUED_RESTARTS = 20;
 const RESTART_RETRY_MS = 60_000;
 const DELIVERY_TIMEOUT_MS = 10_000;
 const MAX_RETRY_AFTER_MS = 30_000;
-const COLORS = { ok: 0x2e9d5b, fail: 0xd64545, update: 0xe0a526, info: 0x4f7fd9 };
+const COLORS = { ok: 0x2e9d5b, fail: 0xd64545, update: 0xe0a526, info: 0x4f7fd9, mapUp: 0x3aa6a0, mapDown: 0x8a8f98 };
 // Discord fetches this for the webhook avatar and the card thumbnail. It is the
 // Console's own logo (console/web/public), served from the public repository.
 const DISCORD_LOGO_URL = "https://raw.githubusercontent.com/Red-Blink/dune-awakening-selfhost-docker/main/console/web/public/dune-docker-logo.png";
@@ -126,16 +142,32 @@ function urlHint(value) {
 
 // ---- Settings ----
 
+// Keeps the allowed values of `value` in their canonical order; `fallback`
+// when nothing was ever stored (a missing key, not an empty list).
+function subset(value, allowed, fallback) {
+  return Array.isArray(value) ? allowed.filter((entry) => value.includes(entry)) : [...fallback];
+}
+
 function normalizeWebhook(raw) {
   if (!raw || typeof raw !== "object") return null;
+  const type = WEBHOOK_TYPES.includes(raw.type) ? raw.type : "discord";
+  const roleId = typeof raw.discordMentionRoleId === "string" && /^\d{5,25}$/.test(raw.discordMentionRoleId) ? raw.discordMentionRoleId : "";
   return {
     id: typeof raw.id === "string" && /^[\w-]{1,64}$/.test(raw.id) ? raw.id : randomUUID(),
     name: String(raw.name || "").replace(/[\r\n\t]/g, " ").trim().slice(0, 60) || "Webhook",
-    type: WEBHOOK_TYPES.includes(raw.type) ? raw.type : "discord",
+    type,
     url: typeof raw.url === "string" ? raw.url : "",
     enabled: raw.enabled !== false,
-    events: Array.isArray(raw.events) ? WEBHOOK_EVENTS.filter((event) => raw.events.includes(event)) : [...WEBHOOK_EVENTS],
-    includeMapRestarts: raw.includeMapRestarts === true,
+    events: subset(raw.events, WEBHOOK_EVENTS, DEFAULT_EVENTS),
+    // Settings saved before these filters existed had one includeMapRestarts
+    // switch: off meant Battlegroup restarts only, on meant everything.
+    restartScopes: subset(raw.restartScopes, RESTART_SCOPES, raw.includeMapRestarts === true ? RESTART_SCOPES : ["battlegroup"]),
+    restartTriggers: subset(raw.restartTriggers, TRIGGER_KINDS, TRIGGER_KINDS),
+    restartFailuresOnly: raw.restartFailuresOnly === true,
+    mapCategories: subset(raw.mapCategories, MAP_CATEGORIES, MAP_CATEGORIES),
+    mapTriggers: subset(raw.mapTriggers, TRIGGER_KINDS, TRIGGER_KINDS),
+    discordMentionRoleId: type === "discord" ? roleId : "",
+    discordMentionOn: type === "discord" && roleId && MENTION_MODES.includes(raw.discordMentionOn) ? raw.discordMentionOn : "never",
     signingSecret: typeof raw.signingSecret === "string" ? raw.signingSecret : ""
   };
 }
@@ -160,7 +192,9 @@ function settingsView(settings, deliveries) {
     limits: {
       maxWebhooks: MAX_WEBHOOKS,
       updateCheckMinutes: { min: UPDATE_CHECK_MINUTES_MIN, max: UPDATE_CHECK_MINUTES_MAX }
-    }
+    },
+    // The map types the server recognises, in display order with labels.
+    mapCategories: MAP_CATEGORIES.map((id) => ({ id, label: MAP_CATEGORY_LABELS[id] }))
   };
 }
 
@@ -180,8 +214,17 @@ function validateSettings(payload, current) {
   const webhooks = payload.webhooks.map((raw) => {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw badRequest("Each webhook must be an object.");
     if (raw.type !== undefined && !WEBHOOK_TYPES.includes(raw.type)) throw badRequest("Webhook type must be discord or generic.");
-    if (raw.events !== undefined && (!Array.isArray(raw.events) || raw.events.some((event) => !WEBHOOK_EVENTS.includes(event)))) {
-      throw badRequest(`Webhook events must be any of: ${WEBHOOK_EVENTS.join(", ")}.`);
+    for (const [key, allowed] of [["events", WEBHOOK_EVENTS], ["restartScopes", RESTART_SCOPES], ["restartTriggers", TRIGGER_KINDS],
+      ["mapCategories", MAP_CATEGORIES], ["mapTriggers", TRIGGER_KINDS]]) {
+      if (raw[key] !== undefined && (!Array.isArray(raw[key]) || raw[key].some((value) => !allowed.includes(value)))) {
+        throw badRequest(`Webhook ${key} must be any of: ${allowed.join(", ")}.`);
+      }
+    }
+    if (raw.discordMentionOn !== undefined && !MENTION_MODES.includes(raw.discordMentionOn)) {
+      throw badRequest(`discordMentionOn must be one of: ${MENTION_MODES.join(", ")}.`);
+    }
+    if (raw.discordMentionRoleId !== undefined && raw.discordMentionRoleId !== "" && !/^\d{5,25}$/.test(String(raw.discordMentionRoleId))) {
+      throw badRequest("Discord role ID must be the numeric ID of the role (Server Settings → Roles → Copy Role ID).");
     }
     const previous = typeof raw.id === "string" ? existing.get(raw.id) : undefined;
     const hook = normalizeWebhook({ ...raw, id: previous?.id });
@@ -232,6 +275,7 @@ export function restartEvent(row) {
     icon: ok ? "🔄" : "⚠️",
     message: `${row.target}: ${row.reason}`,
     color: ok ? COLORS.ok : COLORS.fail,
+    failed: !ok,
     fields: [
       { name: "Trigger", value: RESTART_TRIGGERS[row.source] || row.source || "Unknown", icon: "🧭" },
       { name: "Scope", value: row.scope === "battlegroup" ? "Battlegroup" : row.scope === "map" ? "Map" : "Service", icon: "🗺️" },
@@ -241,6 +285,45 @@ export function restartEvent(row) {
     timestamp: row.finishedAt || new Date().toISOString(),
     id: `serverRestart:${row.id}`,
     data: { ...row }
+  };
+}
+
+// Console actions and shell commands are manual; the schedule, game updates,
+// recovery, the autoscaler and the Always On / Deep Desert managers are not.
+const MANUAL_SOURCES = new Set(["Console", "Runtime"]);
+
+export function triggerKind(source) {
+  return MANUAL_SOURCES.has(source) ? "manual" : "automatic";
+}
+
+const MAP_TRIGGERS = {
+  Autoscaler: "Automatic (autoscaler)",
+  "Map modes": "Automatic (Always On)",
+  "Deep Desert": "Automatic (Deep Desert)",
+  Console: "Manual (Console)",
+  Runtime: "Runtime (CLI or script)"
+};
+
+export function mapInstanceEvent(row) {
+  const failed = row.action === "start-failed";
+  const started = row.action === "started";
+  const name = friendlyMapName(row.map);
+  const instance = row.label && row.label !== name ? `${name} · ${row.label}` : name;
+  return {
+    type: row.action === "stopped" ? "mapStopped" : "mapStarted",
+    title: failed ? "Map failed to start" : started ? "Map started" : "Map stopped",
+    icon: failed ? "⚠️" : started ? "🟢" : "⚪",
+    message: row.partitionId ? `${instance} (partition ${row.partitionId})` : instance,
+    color: failed ? COLORS.fail : started ? COLORS.mapUp : COLORS.mapDown,
+    failed,
+    fields: [
+      { name: "Map type", value: MAP_CATEGORY_LABELS[mapCategory(row.map)], icon: "🗺️" },
+      { name: "Trigger", value: MAP_TRIGGERS[row.source] || row.source || "Unknown", icon: "🧭" },
+      ...(row.reason ? [{ name: "Reason", value: row.reason, icon: failed ? "❌" : "ℹ️" }] : [])
+    ],
+    timestamp: row.at || new Date().toISOString(),
+    id: `${row.action === "stopped" ? "mapStopped" : "mapStarted"}:${row.id}`,
+    data: { ...row, mapName: name, category: mapCategory(row.map) }
   };
 }
 
@@ -340,13 +423,16 @@ function escapeMarkdown(value) {
 // non-interactive components and link buttons, but only with
 // ?with_components=true (see discordUrl). IS_COMPONENTS_V2 replaces
 // content/embeds entirely, so everything is a component.
-function discordPayload(event, footer) {
+function discordPayload(event, footer, mentionRoleId = "") {
   const header = [
     { type: 10, content: `## ${event.icon ? `${event.icon} ` : ""}${escapeMarkdown(event.title)}`.slice(0, 300) },
     { type: 10, content: escapeMarkdown(event.message).slice(0, 1500) }
   ];
   if (event.highlight) header.push({ type: 10, content: `### ${event.highlight}` });
   const card = [{ type: 9, components: header, accessory: { type: 11, media: { url: DISCORD_LOGO_URL }, description: "Dune Docker" } }];
+  // A role mention lives in its own line above the card; only that role may
+  // be pinged (allowed_mentions below), never @everyone from journal text.
+  const mention = mentionRoleId ? [{ type: 10, content: `<@&${mentionRoleId}>` }] : [];
   // Update messages show the version change as their highlight; listing the
   // same two versions again as fields would only repeat it.
   if (event.fields.length && !event.highlight) {
@@ -364,9 +450,10 @@ function discordPayload(event, footer) {
     username: "Dune Docker",
     avatar_url: DISCORD_LOGO_URL,
     flags: IS_COMPONENTS_V2,
-    // Mentions are disabled: a map name or reason must never ping @everyone.
-    allowed_mentions: { parse: [] },
-    components: [{ type: 17, accent_color: event.color, components: card }]
+    // Mentions are disabled except the configured role: a map name or reason
+    // must never ping @everyone.
+    allowed_mentions: mentionRoleId ? { parse: [], roles: [mentionRoleId] } : { parse: [] },
+    components: [...mention, { type: 17, accent_color: event.color, components: card }]
   };
 }
 
@@ -374,8 +461,8 @@ function discordPayload(event, footer) {
 // which can be long before a retried delivery. `sentAt` is set on every
 // delivery attempt and is covered by the signature, so a receiver can reject
 // old (replayed) messages; `id` is stable across retries for deduplication.
-export function buildPayload(type, event, footer, sentAt = new Date().toISOString()) {
-  if (type === "discord") return discordPayload(event, footer);
+export function buildPayload(type, event, footer, sentAt = new Date().toISOString(), { mentionRoleId = "" } = {}) {
+  if (type === "discord") return discordPayload(event, footer, mentionRoleId);
   return {
     source: "dune-docker",
     id: event.id,
@@ -441,8 +528,17 @@ function postWebhook(url, { headers, body, signal }) {
   });
 }
 
+// The Discord role to ping for this message, if the webhook asks for one.
+// Failures are failed restarts and maps that failed to start; a test message
+// pings whenever a role is set, so the setting can be checked.
+export function mentionFor(hook, event) {
+  if (hook.type !== "discord" || !hook.discordMentionRoleId || hook.discordMentionOn === "never") return "";
+  if (hook.discordMentionOn === "always" || event.type === "test") return hook.discordMentionRoleId;
+  return event.failed ? hook.discordMentionRoleId : "";
+}
+
 export async function deliverWebhook(hook, event, { fetchImpl = postWebhook, footer = "Dune Docker", wait = sleep } = {}) {
-  const payload = buildPayload(hook.type, event, footer);
+  const payload = buildPayload(hook.type, event, footer, undefined, { mentionRoleId: mentionFor(hook, event) });
   const body = JSON.stringify(payload);
   let url;
   try {
@@ -500,6 +596,7 @@ export function createWebhookNotifier(options) {
   const settingsFile = resolve(options.repoRoot || "", SETTINGS_PATH);
   const stateFile = resolve(options.repoRoot || "", STATE_PATH);
   const restartHistoryFile = options.restartHistoryFile;
+  const mapInstanceHistoryFile = options.mapInstanceHistoryFile || resolve(options.repoRoot || "", "runtime/generated/map-instance-history.jsonl");
   const fetchImpl = options.fetchImpl || postWebhook;
   const now = options.now || Date.now;
   const footer = options.version ? `Dune Docker ${options.version}` : "Dune Docker";
@@ -518,7 +615,7 @@ export function createWebhookNotifier(options) {
   let persistedState;
   let stateMtime;
   let nextUpdateCheckAt = now() + (options.firstUpdateCheckDelayMs ?? FIRST_UPDATE_CHECK_DELAY_MS);
-  let restartPassRunning = false;
+  let journalPassRunning = false;
   let updatePass = null;
 
   function loadSettings() {
@@ -573,46 +670,87 @@ export function createWebhookNotifier(options) {
     return Boolean(a && b) && a.url === b.url && a.type === b.type;
   }
 
-  // ---- Restarts ----
+  // ---- Journal events (restarts, map instances) ----
   //
-  // New journal rows are first appended to each subscribed webhook's queue
-  // (state.restartQueue[id]) and the cursor and queues are saved together,
-  // before anything is sent. After each settled message the queue is saved
-  // again. A Console stop mid-delivery therefore loses nothing; at worst the
-  // one message in flight is sent twice, which beats losing it.
-  function enqueueRestarts(rows) {
-    const queues = state.restartQueue || {};
+  // New journal rows become queue items ({ event, row }) for every webhook
+  // whose filters want them, and the cursors and queues are saved together
+  // (state.journalQueue[id]) before anything is sent. After each settled
+  // message the queue is saved again. A Console stop mid-delivery therefore
+  // loses nothing; at worst the one message in flight is sent twice, which
+  // beats losing it.
+
+  function activeHook(id) {
+    const hook = settings.webhooks.find((entry) => entry.id === id);
+    return hook && isActive(hook) ? hook : null;
+  }
+
+  // A webhook's filters for one journal item, checked when queued and again
+  // right before sending (the settings may have changed in between).
+  function wants(hook, item) {
+    if (!hook || !hook.events.includes(item.event)) return false;
+    if (item.event === "serverRestart") {
+      return hook.restartScopes.includes(item.row.scope)
+        && hook.restartTriggers.includes(triggerKind(item.row.source))
+        && (!hook.restartFailuresOnly || item.row.result !== "Succeeded");
+    }
+    return hook.mapCategories.includes(mapCategory(item.row.map)) && hook.mapTriggers.includes(triggerKind(item.row.source));
+  }
+
+  function eventFor(item) {
+    return item.event === "serverRestart" ? restartEvent(item.row) : mapInstanceEvent(item.row);
+  }
+
+  // Before map events, the queue held restart rows only (state.restartQueue).
+  function migrateLegacyQueue() {
+    if (!state.restartQueue) return;
+    state.journalQueue ||= {};
+    for (const [id, queue] of Object.entries(state.restartQueue)) {
+      const items = (queue?.rows || []).map((row) => ({ event: "serverRestart", row, at: row.finishedAt }));
+      if (items.length && !state.journalQueue[id]) state.journalQueue[id] = { items, retryAt: queue.retryAt || 0 };
+    }
+    delete state.restartQueue;
+  }
+
+  function enqueue(items) {
+    migrateLegacyQueue();
+    const queues = state.journalQueue || {};
     const next = {};
     for (const hook of settings.webhooks) {
-      if (!currentHook(hook.id, "serverRestart")) continue; // queues of other hooks are dropped
-      const queued = queues[hook.id] || { rows: [], retryAt: 0 };
-      const wanted = rows.filter((row) => row.scope === "battlegroup" || hook.includeMapRestarts);
-      const pending = [...queued.rows, ...wanted].slice(-MAX_QUEUED_RESTARTS);
-      if (pending.length) next[hook.id] = { rows: pending, retryAt: queued.retryAt || 0 };
+      if (!isActive(hook)) continue; // queues of removed or disabled hooks are dropped
+      const queued = queues[hook.id] || { items: [], retryAt: 0 };
+      const pending = [...queued.items, ...items.filter((item) => wants(hook, item))].slice(-MAX_QUEUED_RESTARTS);
+      if (pending.length) next[hook.id] = { items: pending, retryAt: queued.retryAt || 0 };
     }
-    state.restartQueue = next;
+    state.journalQueue = next;
   }
 
   // Each webhook's queue is drained in journal order; webhooks run in
   // parallel so one slow endpoint cannot hold up the others. The live queue
   // is re-read before every message, because save() drops it when the
   // webhook's URL or type changes.
-  async function drainRestartQueue(id) {
+  async function drainQueue(id) {
     while (true) {
-      const queue = state.restartQueue?.[id];
-      const hook = currentHook(id, "serverRestart");
-      if (!queue?.rows.length || !hook) {
-        if (state.restartQueue && (!hook || !queue?.rows.length)) delete state.restartQueue[id];
+      const queue = state.journalQueue?.[id];
+      const hook = activeHook(id);
+      if (!hook || !queue?.items.length) {
+        if (state.journalQueue) delete state.journalQueue[id];
         persistState();
         return;
       }
       if (now() < (queue.retryAt || 0)) return;
-      const row = queue.rows[0];
-      const result = await send(hook, restartEvent(row));
-      const live = state.restartQueue?.[id];
+      const item = queue.items[0];
+      // Filters changed since it was queued (event switched off, map type
+      // deselected ...): the message is no longer wanted.
+      if (!wants(hook, item)) {
+        queue.items.shift();
+        persistState();
+        continue;
+      }
+      const result = await send(hook, eventFor(item));
+      const live = state.journalQueue?.[id];
       // Settings changed while sending (new URL/type dropped the queue, or
       // the hook was disabled): the next loop pass sorts that out.
-      if (!live || live.rows[0] !== row) continue;
+      if (!live || live.items[0] !== item) continue;
       if (isRetryable(result)) {
         live.retryAt = now() + RESTART_RETRY_MS;
         persistState();
@@ -621,25 +759,31 @@ export function createWebhookNotifier(options) {
       // Delivered, or a permanent error (e.g. 404 for a deleted Discord
       // webhook): either way the message is done and must not block the
       // ones behind it. send() has logged the warning.
-      live.rows.shift();
+      live.items.shift();
       live.retryAt = 0;
       persistState();
     }
   }
 
-  async function restartPass() {
-    if (restartPassRunning) return;
-    restartPassRunning = true;
+  async function journalPass() {
+    if (journalPassRunning) return;
+    journalPassRunning = true;
     try {
-      // The cursor advances even with no webhook configured, so enabling one
-      // later announces only restarts that happen from then on.
-      const { rows, cursor } = readRestartRowsSince(restartHistoryFile, state.restart);
-      enqueueRestarts(rows);
-      state.restart = cursor;
+      // The cursors advance even with no webhook configured, so enabling one
+      // later announces only what happens from then on.
+      const restarts = readRestartRowsSince(restartHistoryFile, state.restart);
+      const maps = readMapInstanceRowsSince(mapInstanceHistoryFile, state.mapInstances);
+      const items = [
+        ...restarts.rows.map((row) => ({ event: "serverRestart", row, at: row.finishedAt })),
+        ...maps.rows.map((row) => ({ event: row.action === "stopped" ? "mapStopped" : "mapStarted", row, at: row.at }))
+      ].sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));
+      enqueue(items);
+      state.restart = restarts.cursor;
+      state.mapInstances = maps.cursor;
       persistState();
-      await Promise.all(Object.keys(state.restartQueue).map((id) => drainRestartQueue(id)));
+      await Promise.all(Object.keys(state.journalQueue).map((id) => drainQueue(id)));
     } finally {
-      restartPassRunning = false;
+      journalPassRunning = false;
     }
   }
 
@@ -696,7 +840,7 @@ export function createWebhookNotifier(options) {
 
   async function tick() {
     reloadChangedFiles();
-    await Promise.all([restartPass(), startUpdatePass()]);
+    await Promise.all([journalPass(), startUpdatePass()]);
   }
 
   function view() {
@@ -716,6 +860,7 @@ export function createWebhookNotifier(options) {
       const before = previous.get(hook.id);
       if (!before || sameDestination(before, hook)) continue;
       for (const kind of UPDATE_EVENTS) delete state[kind]?.notified?.[hook.id];
+      delete state.journalQueue?.[hook.id];
       delete state.restartQueue?.[hook.id];
       newDestination = true;
     }

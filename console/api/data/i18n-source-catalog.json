@@ -65,6 +65,7 @@
     "A system backup bundles the database together with",
     "A system backup with that name is already stored on this host. Keep both by storing the upload under a new name, or replace the stored one.",
     "ABCD-EF12-3456",
+    "API & Integrations",
     "API Keys",
     "About Always-On host memory protection",
     "About Anonymous Count",
@@ -124,6 +125,7 @@
     "Add an item to this container",
     "Add as",
     "Add community-built tools into your Dune Docker Console. Discover addons created by the community, see what each one adds, review what it can access, and enable new features whenever you're ready to expand your console.",
+    "Add one to get notified in Discord or in your own tools.",
     "Add to Batch",
     "Add to Guild",
     "Add to container",
@@ -204,6 +206,7 @@
     "Already unlocked.",
     "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.",
     "Also requires updating the client's Engine.ini.",
+    "Always",
     "Always On",
     "Always-On Startup",
     "An existing token is already saved. Paste a new one only if you want to replace it.",
@@ -277,6 +280,7 @@
     "Auto-refill queued 3 refills without raising the",
     "Auto-refill settings",
     "Auto-refill state could not be read.",
+    "Automatic",
     "Automatic (",
     "Automatic (2 GB/Server)",
     "Automatic Backup",
@@ -673,6 +677,7 @@
     "Connected Players",
     "Connecting",
     "Connecting To Steam",
+    "Connection",
     "Connection Unavailable",
     "Console",
     "Console Access Review",
@@ -953,6 +958,7 @@
     "Discord",
     "Discord Integration",
     "Discord User",
+    "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
     "Disk",
     "Disk Safety Reserve",
     "Disk Usage",
@@ -1107,7 +1113,9 @@
     "Estimated Rows",
     "Estimated from multiple observed vehicles with the same component type.",
     "Estonian",
+    "Event",
     "Event cosmetics were unlocked for the character. They will be available at the next login.",
+    "Events",
     "Every Map Transfer",
     "Every active sietch already has this trade-center terminal.",
     "Every database write is preceded by a backup.",
@@ -1299,6 +1307,7 @@
     "Gameplay Toggles",
     "Gateway",
     "Gateway DB monitoring not recently observed",
+    "General",
     "Generated Claim Code",
     "Generator data is currently unavailable.",
     "Generator data is unavailable",
@@ -1678,6 +1687,7 @@
     "Macedonian",
     "Malay",
     "Managed Swap",
+    "Manual",
     "Manual Backup",
     "Manual Grant",
     "Manual Template",
@@ -1692,10 +1702,14 @@
     "Map Status Summary",
     "Map View",
     "Map configuration is being updated.",
+    "Map instances",
     "Map list could not be loaded.",
     "Map mode guide",
     "Map mode saved successfully.",
     "Map or guild",
+    "Map started",
+    "Map stopped",
+    "Map types",
     "Map, autoscaler, memory, Sietch, or Deep Desert state is loading or unavailable.",
     "MapViewer3D",
     "Maps",
@@ -1741,6 +1755,8 @@
     "Memory settings saved successfully.",
     "Mentat",
     "Mentat starter skills",
+    "Mention role (ID, optional)",
+    "Mention the role",
     "Mesh Enrollment Failed",
     "Mesh Enrollment Secret Saved",
     "Message",
@@ -1905,6 +1921,7 @@
     "No matching rows found.",
     "No matching tables found.",
     "No matching tables or columns found.",
+    "No message sent since the Console started.",
     "No modifiers available for this target.",
     "No modifiers match your filter.",
     "No offline players were found.",
@@ -1969,6 +1986,7 @@
     "Nothing eligible; no backup was taken.",
     "Nothing is written yet. Press Save to apply, or Discard Changes to undo.",
     "Notification time must be between 1 and 1440 minutes.",
+    "Notifications",
     "Null",
     "Nullable",
     "Number",
@@ -1985,12 +2003,14 @@
     "Offline coordinate teleport can move the player between Hagga Basin and Deep Desert partitions. The saved location is applied on their next login.",
     "Offline teleport is not supported by this database.",
     "On",
+    "On failures",
     "Once Per Day",
     "Once Per Login",
     "One item per line: item name or raw item ID, quantity. Extra legacy grade or augment columns are ignored for Care Packages.",
     "Online",
     "Online Players",
     "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.",
+    "Only failed restarts",
     "Only this phrase, your correction, and the optional credit name will be sent to DuneDocker for review.",
     "Only weapons and clothing can be augmented.",
     "Open",
@@ -2102,6 +2122,8 @@
     "Personal DeepL API Key (AES-256-GCM Encrypted Host Vault)",
     "Phrases",
     "Physical RAM Reserve",
+    "Pick at least one map type and one trigger, or no map message is sent.",
+    "Pick at least one scope and one trigger, or no restart is sent.",
     "Pick from the item catalog. Buildings, contracts, emotes, and unsafe items are not selectable.",
     "Picked Location",
     "Picked location",
@@ -2160,6 +2182,7 @@
     "Portuguese (Brazil)",
     "Position",
     "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
+    "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.",
     "Postgres",
     "Postgres is not running or is restarting. Wait for the database service to come back online, then refresh.",
     "Postgres version",
@@ -2620,6 +2643,7 @@
     "Save changes",
     "Save or discard your changes before leaving Bot Items.",
     "Save or revert roster changes first",
+    "Save this webhook to send a test.",
     "Save your changes first.",
     "Saved",
     "Saved Map Data",
@@ -2670,6 +2694,7 @@
     "Schematic",
     "Schematics",
     "Schematics cannot be augmented.",
+    "Scope",
     "Scrip",
     "Scrollable data table",
     "Search",
@@ -2774,6 +2799,7 @@
     "Server details are still loading.",
     "Server listing issue:",
     "Server restart",
+    "Server restarts",
     "Server status is unavailable.",
     "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
     "Server status unavailable",
@@ -2809,6 +2835,7 @@
     "Settings Saved Successfully",
     "Settings Saved — Battlegroup Restart Required",
     "Settings schema is loading.",
+    "Settings sections",
     "Settings → Experimental Features → Regis Tanks. Enable and wait for Hagga to finish restarting.",
     "Setting…",
     "Setup",
@@ -2871,6 +2898,7 @@
     "Smoky slate with pale apricot and lavender.",
     "Smoky violet with pearl lavender and sand.",
     "Smuggler's Run stays Dynamic so its instance is retired as soon as it becomes empty and the next visit starts with fresh vehicle permissions.",
+    "Social Hub",
     "Soft dark taupe with limestone and sage blue.",
     "Solari",
     "Solari Coin",
@@ -2949,6 +2977,7 @@
     "Stored as",
     "Stored for Recovery",
     "Stored in the console only. No game data is changed. Blacklisted IDs are hidden from the market on every view.",
+    "Story",
     "Story Limit",
     "Sub-Fief",
     "Sub-Fief Permissions",
@@ -2979,6 +3008,7 @@
     "Sync All Languages",
     "Syncing New Strings...",
     "Syncing...",
+    "System",
     "System & Maintenance",
     "System Backup Failed",
     "System Backup File (.tar or .tar.gz.enc)",
@@ -3223,6 +3253,7 @@
     "Transport Ornithopter",
     "Travel-ready: the map has a server ID, endpoint, and farm readiness.",
     "Treadwheel",
+    "Trigger",
     "Triple",
     "Trooper",
     "Trooper starter skills",
@@ -3413,6 +3444,7 @@
     "Weapons",
     "Web Console Port",
     "Web Console Port Saved",
+    "Webhook",
     "Webhook URL",
     "Webhooks",
     "Weekly",
@@ -3492,6 +3524,8 @@
     "dw.LandsraadMissionRewardMultiplierSpecializationXP",
     "dw.VehicleDurabilityDamageMultiplier",
     "e.g. Map Viewer",
+    "event",
+    "events",
     "events.",
     "fail",
     "failed to connect to the docker API at unix:///Users/stefanschaefer/.docker/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /Users/stefanschaefer/.docker/run/docker.sock: connect: no such file or directory",
@@ -3998,7 +4032,7 @@
     ", then paste it below.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 284,
+        "line": 324,
         "nearby": [
           "[Your Server Page]",
           "Generated Claim Code",
@@ -4090,7 +4124,7 @@
     ". Open the new address shown in the result message.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 347,
+        "line": 387,
         "nearby": [
           "Change the browser port used by this web console.",
           "After saving, this page will stop responding on port",
@@ -4150,7 +4184,7 @@
     ". Update the environment value to change it.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 366,
+        "line": 406,
         "nearby": [
           "Change the password used to sign in to this web console.",
           "The login password is managed by",
@@ -4376,7 +4410,7 @@
     "[Your Server Page]": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 284,
+        "line": 324,
         "nearby": [
           "Public Listing Profile",
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from",
@@ -4385,7 +4419,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 283,
+        "line": 323,
         "nearby": [
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from",
           ", then paste it below.",
@@ -5086,7 +5120,7 @@
     "ABCD-EF12-3456": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 291,
+        "line": 331,
         "nearby": [
           ", then paste it below.",
           "Generated Claim Code",
@@ -5110,7 +5144,7 @@
     "About Anonymous Count": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 247,
+        "line": 281,
         "nearby": [
           "Listing Claim Failed",
           "Settings",
@@ -6023,6 +6057,18 @@
         ]
       }
     ],
+    "Add one to get notified in Discord or in your own tools.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 235,
+        "nearby": [
+          "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.",
+          "No webhooks configured yet.",
+          "Webhook",
+          "event"
+        ]
+      }
+    ],
     "Add Owner ID": [
       {
         "file": "console/web/src/features/exchange/ExchangeConfigOverlay.tsx",
@@ -6096,12 +6142,12 @@
     "Add Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 206,
+        "line": 359,
         "nearby": [
+          "Send Test",
           "Remove",
           "Update check interval (minutes)",
-          "Saving...",
-          "Save Webhooks"
+          "Unsaved changes"
         ]
       }
     ],
@@ -6366,7 +6412,7 @@
     "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 166,
+        "line": 278,
         "nearby": [
           "Generic JSON",
           "Webhook URL",
@@ -6643,7 +6689,7 @@
     "After saving, this page will stop responding on port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 347,
+        "line": 387,
         "nearby": [
           "Web Console Port",
           "Change the browser port used by this web console.",
@@ -7131,6 +7177,18 @@
         ]
       }
     ],
+    "Always": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 23,
+        "nearby": [
+          "Never",
+          "On failures",
+          "Landsraad",
+          "Dungeon"
+        ]
+      }
+    ],
     "Always On": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -7286,7 +7344,7 @@
     "Anonymous Count:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 255,
+        "line": 289,
         "nearby": [
           "About Anonymous Count",
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.",
@@ -7319,10 +7377,22 @@
         ]
       }
     ],
+    "API & Integrations": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 21,
+        "nearby": [
+          "General",
+          "Security",
+          "Notifications",
+          "System"
+        ]
+      }
+    ],
     "API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 402,
+        "line": 442,
         "nearby": [
           "Collapse API Keys",
           "Expand API Keys",
@@ -7840,7 +7910,7 @@
     "At Least 13 Characters": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 369,
+        "line": 409,
         "nearby": [
           "Current password",
           "New Password",
@@ -7850,7 +7920,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 427,
+        "line": 468,
         "nearby": [
           "Expand API Keys",
           "API Keys",
@@ -7862,12 +7932,12 @@
     "At least 16 characters": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 168,
+        "line": 280,
         "nearby": [
           "Signing secret (optional)",
           "Saved. Leave empty to keep it.",
-          "Enabled",
-          "By default only Battlegroup restarts are announced."
+          "Remove signing secret",
+          "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on)."
         ]
       }
     ],
@@ -8412,6 +8482,18 @@
         ]
       }
     ],
+    "Automatic": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 22,
+        "nearby": [
+          "Services",
+          "Manual",
+          "Never",
+          "On failures"
+        ]
+      }
+    ],
     "Automatic (": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -8542,7 +8624,7 @@
     "Automatic Startup:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 325,
+        "line": 365,
         "nearby": [
           "Start Battlegroup Automatically",
           "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
@@ -9718,6 +9800,14 @@
           "Download",
           "Download backup"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 21,
+        "nearby": [
+          "Maps",
+          "Services"
+        ]
       }
     ],
     "Battlegroup ID": [
@@ -10789,18 +10879,6 @@
         ]
       }
     ],
-    "By default only Battlegroup restarts are announced.": [
-      {
-        "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 179,
-        "nearby": [
-          "At least 16 characters",
-          "Enabled",
-          "Include map and service restarts",
-          "Remove signing secret"
-        ]
-      }
-    ],
     "Cancel": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -11538,7 +11616,7 @@
     "Change Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 379,
+        "line": 419,
         "nearby": [
           "Password requirements",
           "Saving...",
@@ -11570,7 +11648,7 @@
     "Change the browser port used by this web console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 346,
+        "line": 386,
         "nearby": [
           "Expand Web Console Port",
           "Web Console Port",
@@ -11594,7 +11672,7 @@
     "Change the password used to sign in to this web console.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 365,
+        "line": 405,
         "nearby": [
           "Expand Login Password",
           "Login Password",
@@ -11654,7 +11732,7 @@
     "Changing Login Password...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 128,
+        "line": 162,
         "nearby": [
           "Password Change Failed",
           "New password and confirmation do not match.",
@@ -13537,7 +13615,7 @@
     "Collapse API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 402,
+        "line": 442,
         "nearby": [
           "Expand Webhooks",
           "Webhooks",
@@ -13609,7 +13687,7 @@
     "Collapse Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 390,
+        "line": 430,
         "nearby": [
           "Saving...",
           "Change Password",
@@ -13645,7 +13723,7 @@
     "Collapse Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 363,
+        "line": 403,
         "nearby": [
           "Saving...",
           "Save And Restart Console",
@@ -13669,10 +13747,10 @@
     "Collapse Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 277,
+        "line": 317,
         "nearby": [
-          "Refresh",
           "Server listing issue:",
+          "Settings sections",
           "Expand Public Listing Profile",
           "Public Listing Profile"
         ]
@@ -13705,7 +13783,7 @@
     "Collapse Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 309,
+        "line": 349,
         "nearby": [
           "Verifying...",
           "Verify Generated Code",
@@ -13717,7 +13795,7 @@
     "Collapse Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 344,
+        "line": 384,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -13729,7 +13807,7 @@
     "Collapse Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 396,
+        "line": 436,
         "nearby": [
           "Expand Encrypted API Access",
           "Encrypted API Access",
@@ -14266,7 +14344,7 @@
     "Confirm new password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 370,
+        "line": 410,
         "nearby": [
           "Matches",
           "Passwords do not match",
@@ -14278,7 +14356,7 @@
     "Confirm New Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 370,
+        "line": 410,
         "nearby": [
           "New Password",
           "At Least 13 Characters",
@@ -14418,6 +14496,26 @@
         ]
       }
     ],
+    "Connection": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 260,
+        "nearby": [
+          "Generic JSON",
+          "Enabled",
+          "Name"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 261,
+        "nearby": [
+          "Enabled",
+          "Name",
+          "Type"
+        ]
+      }
+    ],
     "Connection Unavailable": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
@@ -14505,7 +14603,7 @@
     "Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 349,
+        "line": 389,
         "nearby": [
           "After saving, this page will stop responding on port",
           ". Open the new address shown in the result message.",
@@ -14566,12 +14664,12 @@
     "Console update available": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 11,
+        "line": 336,
         "nearby": [
-          "Server restart",
+          "Updates",
           "Game update available",
-          "Could not load webhook settings:",
-          "Loading webhooks..."
+          "No message sent since the Console started.",
+          "Save this webhook to send a test."
         ]
       }
     ],
@@ -15267,12 +15365,12 @@
     "Could not load webhook settings:": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 139,
+        "line": 220,
         "nearby": [
-          "Game update available",
-          "Console update available",
+          "Event",
+          "Other",
           "Loading webhooks...",
-          "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available."
+          "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters."
         ]
       }
     ],
@@ -15757,7 +15855,7 @@
     "Current password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 368,
+        "line": 408,
         "nearby": [
           ". Update the environment value to change it.",
           "Current Password",
@@ -15769,7 +15867,7 @@
     "Current Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 368,
+        "line": 408,
         "nearby": [
           "The login password is managed by",
           ". Update the environment value to change it.",
@@ -16522,6 +16620,16 @@
           "Care Package",
           "Exchange",
           "Guilds"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 28,
+        "nearby": [
+          "Dungeon",
+          "Story",
+          "Social Hub",
+          "Overland"
         ]
       }
     ],
@@ -18541,7 +18649,17 @@
     "Discord": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 157,
+        "line": 253,
+        "nearby": [
+          "event",
+          "events",
+          "Generic JSON",
+          "Enabled"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 270,
         "nearby": [
           "Name",
           "Type",
@@ -18559,6 +18677,18 @@
           "Updates",
           "QA Tester",
           "Logout"
+        ]
+      }
+    ],
+    "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 288,
+        "nearby": [
+          "At least 16 characters",
+          "Remove signing secret",
+          "Mention role (ID, optional)",
+          "Mention the role"
         ]
       }
     ],
@@ -19356,6 +19486,16 @@
       }
     ],
     "Dungeon": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 27,
+        "nearby": [
+          "Always",
+          "Landsraad",
+          "Story",
+          "Deep Desert"
+        ]
+      },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
         "line": 216,
@@ -20312,7 +20452,7 @@
     "Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 390,
+        "line": 430,
         "nearby": [
           "Collapse Encrypted API Access",
           "Expand Encrypted API Access",
@@ -20381,7 +20521,7 @@
     "Enter a port number between 1 and 65535.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 145,
+        "line": 179,
         "nearby": [
           "Password Change Failed",
           "Port Change Failed",
@@ -20508,8 +20648,9 @@
     "Enter your current login password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 116,
+        "line": 150,
         "nearby": [
+          "System",
           "Password Change Failed",
           "New password must meet all password requirements."
         ]
@@ -20613,6 +20754,30 @@
         ]
       }
     ],
+    "event": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 251,
+        "nearby": [
+          "Add one to get notified in Discord or in your own tools.",
+          "Webhook",
+          "events",
+          "Discord"
+        ]
+      }
+    ],
+    "Event": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 29,
+        "nearby": [
+          "Social Hub",
+          "Overland",
+          "Other",
+          "Could not load webhook settings:"
+        ]
+      }
+    ],
     "Event cosmetics were unlocked for the character. They will be available at the next login.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
@@ -20621,6 +20786,38 @@
           "Requires",
           "Dune accepted the delivery request, but persistent ownership cannot be verified. The player may need to relog.",
           "Token delivery was verified, but persistent ownership requires the player's account entitlement and cannot be verified by the Console."
+        ]
+      }
+    ],
+    "events": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 251,
+        "nearby": [
+          "Webhook",
+          "event",
+          "Discord",
+          "Generic JSON"
+        ]
+      }
+    ],
+    "Events": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 304,
+        "nearby": [
+          "Mention role (ID, optional)",
+          "Mention the role",
+          "Server restarts"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 305,
+        "nearby": [
+          "Mention the role",
+          "Server restarts",
+          "Server restart"
         ]
       }
     ],
@@ -20982,7 +21179,7 @@
     "Expand API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 402,
+        "line": 442,
         "nearby": [
           "Webhooks",
           "Collapse API Keys",
@@ -21054,7 +21251,7 @@
     "Expand Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 390,
+        "line": 430,
         "nearby": [
           "Change Password",
           "Collapse Encrypted API Access",
@@ -21090,7 +21287,7 @@
     "Expand Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 363,
+        "line": 403,
         "nearby": [
           "Save And Restart Console",
           "Collapse Login Password",
@@ -21114,9 +21311,9 @@
     "Expand Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 277,
+        "line": 317,
         "nearby": [
-          "Server listing issue:",
+          "Settings sections",
           "Collapse Public Listing Profile",
           "Public Listing Profile",
           "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from"
@@ -21150,7 +21347,7 @@
     "Expand Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 309,
+        "line": 349,
         "nearby": [
           "Verify Generated Code",
           "Collapse Server Startup",
@@ -21162,7 +21359,7 @@
     "Expand Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 344,
+        "line": 384,
         "nearby": [
           "Disabled",
           "Collapse Web Console Port",
@@ -21174,7 +21371,7 @@
     "Expand Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 396,
+        "line": 436,
         "nearby": [
           "Encrypted API Access",
           "Collapse Webhooks",
@@ -21649,7 +21846,7 @@
     "Files Checklist": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 453,
+        "line": 494,
         "nearby": [
           "Special Character",
           "Runtime Configuration",
@@ -22810,7 +23007,7 @@
     "Found": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 454,
+        "line": 495,
         "nearby": [
           "Runtime Configuration",
           "Files Checklist",
@@ -23279,11 +23476,12 @@
     "Game update available": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 10,
+        "line": 335,
         "nearby": [
-          "Server restart",
+          "Pick at least one map type and one trigger, or no map message is sent.",
+          "Updates",
           "Console update available",
-          "Could not load webhook settings:"
+          "No message sent since the Console started."
         ]
       }
     ],
@@ -23484,10 +23682,20 @@
         ]
       }
     ],
+    "General": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 19,
+        "nearby": [
+          "Security",
+          "API & Integrations"
+        ]
+      }
+    ],
     "Generated Claim Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 286,
+        "line": 326,
         "nearby": [
           "[Your Server Page]",
           ", then paste it below.",
@@ -23569,7 +23777,17 @@
     "Generic JSON": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 158,
+        "line": 253,
+        "nearby": [
+          "events",
+          "Discord",
+          "Enabled",
+          "Connection"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 270,
         "nearby": [
           "Type",
           "Discord",
@@ -24689,7 +24907,7 @@
     "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 247,
+        "line": 281,
         "nearby": [
           "Settings",
           "About Anonymous Count",
@@ -25702,18 +25920,6 @@
           "Active",
           "Automatic System Backups",
           "Save a passphrase first"
-        ]
-      }
-    ],
-    "Include map and service restarts": [
-      {
-        "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 181,
-        "nearby": [
-          "Enabled",
-          "By default only Battlegroup restarts are announced.",
-          "Remove signing secret",
-          "Save your changes first."
         ]
       }
     ],
@@ -27264,6 +27470,16 @@
           "Current Term",
           "Loading..."
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 27,
+        "nearby": [
+          "On failures",
+          "Always",
+          "Dungeon",
+          "Story"
+        ]
       }
     ],
     "Landsraad Modifiers": [
@@ -27908,7 +28124,7 @@
     "Listing Claim Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 228,
+        "line": 262,
         "nearby": [
           "Verifying Listing Claim...",
           "Public Listing Claimed",
@@ -29135,11 +29351,11 @@
     "Loading webhooks...": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 140,
+        "line": 221,
         "nearby": [
-          "Console update available",
+          "Other",
           "Could not load webhook settings:",
-          "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
+          "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.",
           "No webhooks configured yet."
         ]
       }
@@ -29453,7 +29669,7 @@
     "Login Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 363,
+        "line": 403,
         "nearby": [
           "Collapse Login Password",
           "Expand Login Password",
@@ -29465,7 +29681,7 @@
     "Login Password Changed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 134,
+        "line": 168,
         "nearby": [
           "New password and confirmation do not match.",
           "Changing Login Password...",
@@ -29559,7 +29775,7 @@
     "Lowercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 428,
+        "line": 469,
         "nearby": [
           "API Keys",
           "At Least 13 Characters",
@@ -29637,6 +29853,18 @@
           "GB",
           "About managed swap",
           "This is the additional host swap file created and managed by the Console. Existing host swap is counted first, so this can be 0 GB when the host already has enough swap."
+        ]
+      }
+    ],
+    "Manual": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 22,
+        "nearby": [
+          "Maps",
+          "Services",
+          "Automatic",
+          "Never"
         ]
       }
     ],
@@ -29873,6 +30101,18 @@
         ]
       }
     ],
+    "Map instances": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 319,
+        "nearby": [
+          "Only failed restarts",
+          "Pick at least one scope and one trigger, or no restart is sent.",
+          "Map started",
+          "Map stopped"
+        ]
+      }
+    ],
     "Map list could not be loaded.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -29942,6 +30182,18 @@
         ]
       }
     ],
+    "Map started": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 321,
+        "nearby": [
+          "Pick at least one scope and one trigger, or no restart is sent.",
+          "Map instances",
+          "Map stopped",
+          "Map types"
+        ]
+      }
+    ],
     "Map Status Summary": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -29951,6 +30203,30 @@
           "Unknown",
           "Map Command Result",
           "Map, autoscaler, memory, Sietch, or Deep Desert state is loading or unavailable."
+        ]
+      }
+    ],
+    "Map stopped": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 322,
+        "nearby": [
+          "Map instances",
+          "Map started",
+          "Map types",
+          "Trigger"
+        ]
+      }
+    ],
+    "Map types": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 325,
+        "nearby": [
+          "Map started",
+          "Map stopped",
+          "Trigger",
+          "Pick at least one map type and one trigger, or no map message is sent."
         ]
       }
     ],
@@ -30048,6 +30324,15 @@
           "Players",
           "Live Map",
           "Bases"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 21,
+        "nearby": [
+          "Battlegroup",
+          "Services",
+          "Manual"
         ]
       }
     ],
@@ -30219,7 +30504,7 @@
     "Matches": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 370,
+        "line": 410,
         "nearby": [
           "At Least 13 Characters",
           "Confirm New Password",
@@ -30588,6 +30873,29 @@
         ]
       }
     ],
+    "Mention role (ID, optional)": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 288,
+        "nearby": [
+          "Remove signing secret",
+          "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
+          "Mention the role",
+          "Events"
+        ]
+      }
+    ],
+    "Mention the role": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 293,
+        "nearby": [
+          "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
+          "Mention role (ID, optional)",
+          "Events"
+        ]
+      }
+    ],
     "Message": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -30808,7 +31116,7 @@
     "Missing": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 454,
+        "line": 495,
         "nearby": [
           "Files Checklist",
           "Found",
@@ -31089,6 +31397,15 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 263,
+        "nearby": [
+          "Connection",
+          "Type",
+          "Discord"
+        ]
+      },
+      {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 2419,
         "nearby": [
@@ -31144,16 +31461,6 @@
           "Name the key, choose its limits, then select its permissions.",
           "e.g. Map Viewer",
           "The tool or service that will use this key."
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 152,
-        "nearby": [
-          "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
-          "No webhooks configured yet.",
-          "Type",
-          "Discord"
         ]
       }
     ],
@@ -31428,6 +31735,16 @@
     ],
     "Never": [
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 23,
+        "nearby": [
+          "Manual",
+          "Automatic",
+          "On failures",
+          "Always"
+        ]
+      },
+      {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
         "line": 414,
         "nearby": [
@@ -31567,7 +31884,7 @@
     "New Password": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 369,
+        "line": 409,
         "nearby": [
           "Current Password",
           "Current password",
@@ -31589,7 +31906,7 @@
     "New password and confirmation do not match.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 124,
+        "line": 158,
         "nearby": [
           "New password must meet all password requirements.",
           "Password Change Failed",
@@ -31601,7 +31918,7 @@
     "New password must meet all password requirements.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 120,
+        "line": 154,
         "nearby": [
           "Enter your current login password.",
           "Password Change Failed",
@@ -32575,6 +32892,18 @@
         ]
       }
     ],
+    "No message sent since the Console started.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 345,
+        "nearby": [
+          "Game update available",
+          "Console update available",
+          "Save this webhook to send a test.",
+          "Save your changes first."
+        ]
+      }
+    ],
     "No Messages Found": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
@@ -33219,12 +33548,12 @@
     "No webhooks configured yet.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 148,
+        "line": 234,
         "nearby": [
           "Loading webhooks...",
-          "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.",
-          "Name",
-          "Type"
+          "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.",
+          "Add one to get notified in Discord or in your own tools.",
+          "Webhook"
         ]
       }
     ],
@@ -33659,6 +33988,18 @@
         ]
       }
     ],
+    "Notifications": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 22,
+        "nearby": [
+          "Security",
+          "API & Integrations",
+          "System",
+          "Password Change Failed"
+        ]
+      }
+    ],
     "NPC Broker": [
       {
         "file": "console/web/src/features/exchange/ExchangeTransactionsTab.tsx",
@@ -33720,7 +34061,7 @@
     "Number": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 430,
+        "line": 471,
         "nearby": [
           "Lowercase Letter",
           "Uppercase Letter",
@@ -34239,6 +34580,18 @@
         ]
       }
     ],
+    "On failures": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 23,
+        "nearby": [
+          "Automatic",
+          "Never",
+          "Always",
+          "Landsraad"
+        ]
+      }
+    ],
     "on your router.": [
       {
         "file": "console/web/src/features/database/DatabasePanel.tsx",
@@ -34340,6 +34693,18 @@
           "Automatic archives stored: {count0}. The next run removes {count1} and keeps {count2}",
           "Saved Passphrase",
           "Saved"
+        ]
+      }
+    ],
+    "Only failed restarts": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 314,
+        "nearby": [
+          "Scope",
+          "Trigger",
+          "Pick at least one scope and one trigger, or no restart is sent.",
+          "Map instances"
         ]
       }
     ],
@@ -34710,6 +35075,16 @@
     ],
     "Other": [
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 29,
+        "nearby": [
+          "Overland",
+          "Event",
+          "Could not load webhook settings:",
+          "Loading webhooks..."
+        ]
+      },
+      {
         "file": "console/web/src/features/bases/BaseChildPermissionsTab.tsx",
         "line": 48,
         "nearby": [
@@ -34776,6 +35151,16 @@
           "Deep Desert (Default, 0 Online)",
           "Hydrate All",
           "Grant Item"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 28,
+        "nearby": [
+          "Deep Desert",
+          "Social Hub",
+          "Event",
+          "Other"
         ]
       }
     ],
@@ -35639,14 +36024,16 @@
     "Password Change Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 116,
+        "line": 150,
         "nearby": [
+          "Notifications",
+          "System",
           "Enter your current login password."
         ]
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 120,
+        "line": 154,
         "nearby": [
           "Enter your current login password.",
           "New password must meet all password requirements."
@@ -35654,7 +36041,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 124,
+        "line": 158,
         "nearby": [
           "New password must meet all password requirements.",
           "New password and confirmation do not match.",
@@ -35663,7 +36050,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 137,
+        "line": 171,
         "nearby": [
           "Login Password Changed",
           "Signing you out so you can log back in with the new password.",
@@ -35728,7 +36115,7 @@
     "Password requirements": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 374,
+        "line": 414,
         "nearby": [
           "Confirm new password",
           "Password Requirements",
@@ -35740,7 +36127,7 @@
     "Password Requirements": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 373,
+        "line": 413,
         "nearby": [
           "Passwords do not match",
           "Confirm new password",
@@ -35764,7 +36151,7 @@
     "Passwords do not match": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 370,
+        "line": 410,
         "nearby": [
           "Confirm New Password",
           "Matches",
@@ -36110,6 +36497,30 @@
           "OFF",
           "Automatic (",
           "GB)"
+        ]
+      }
+    ],
+    "Pick at least one map type and one trigger, or no map message is sent.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 329,
+        "nearby": [
+          "Map types",
+          "Trigger",
+          "Updates",
+          "Game update available"
+        ]
+      }
+    ],
+    "Pick at least one scope and one trigger, or no restart is sent.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 315,
+        "nearby": [
+          "Trigger",
+          "Only failed restarts",
+          "Map instances",
+          "Map started"
         ]
       }
     ],
@@ -36882,7 +37293,7 @@
     "Port Change Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 145,
+        "line": 179,
         "nearby": [
           "Signing you out so you can log back in with the new password.",
           "Password Change Failed",
@@ -36892,7 +37303,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 165,
+        "line": 199,
         "nearby": [
           "Saving Web Console Port...",
           "Web Console Port Saved",
@@ -36990,15 +37401,15 @@
         ]
       }
     ],
-    "Post a message to Discord or any HTTPS endpoint when the server restarts (manually or automatically) or when a game or Console update is available.": [
+    "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 145,
+        "line": 230,
         "nearby": [
           "Could not load webhook settings:",
           "Loading webhooks...",
           "No webhooks configured yet.",
-          "Name"
+          "Add one to get notified in Discord or in your own tools."
         ]
       }
     ],
@@ -37772,7 +38183,7 @@
     "Public descriptions, community links, recruitment details, and Player Portal settings are managed on DuneDocker.app. Generate a claim code from": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 282,
+        "line": 322,
         "nearby": [
           "Expand Public Listing Profile",
           "Public Listing Profile",
@@ -37826,7 +38237,7 @@
     "Public Listing Claimed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 221,
+        "line": 255,
         "nearby": [
           "Server Startup Save Failed",
           "Verifying Listing Claim...",
@@ -37838,7 +38249,7 @@
     "Public Listing Profile": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 279,
+        "line": 319,
         "nearby": [
           "Collapse Public Listing Profile",
           "Expand Public Listing Profile",
@@ -40235,6 +40646,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 350,
+        "nearby": [
+          "Save your changes first.",
+          "Send Test",
+          "Add Webhook",
+          "Update check interval (minutes)"
+        ]
+      },
+      {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 2766,
         "nearby": [
@@ -40261,16 +40682,6 @@
           "Augments:",
           "Delete Stack",
           "Enter an amount between 1 and"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 193,
-        "nearby": [
-          "Save your changes first.",
-          "Send Test",
-          "Update check interval (minutes)",
-          "Add Webhook"
         ]
       },
       {
@@ -40452,12 +40863,12 @@
     "Remove signing secret": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 185,
+        "line": 284,
         "nearby": [
-          "By default only Battlegroup restarts are announced.",
-          "Include map and service restarts",
-          "Save your changes first.",
-          "Send Test"
+          "Saved. Leave empty to keep it.",
+          "At least 16 characters",
+          "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
+          "Mention role (ID, optional)"
         ]
       }
     ],
@@ -43648,7 +44059,7 @@
     "Runtime Configuration": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 440,
+        "line": 481,
         "nearby": [
           "Number",
           "Special Character",
@@ -43660,7 +44071,7 @@
     "Runtime file checks have not loaded yet.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 455,
+        "line": 496,
         "nearby": [
           "Found",
           "Missing",
@@ -44052,7 +44463,7 @@
     "Save And Restart Console": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 352,
+        "line": 392,
         "nearby": [
           "Console Port",
           "Saving...",
@@ -44454,6 +44865,18 @@
         ]
       }
     ],
+    "Save this webhook to send a test.": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 345,
+        "nearby": [
+          "Console update available",
+          "No message sent since the Console started.",
+          "Save your changes first.",
+          "Send Test"
+        ]
+      }
+    ],
     "Save Token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -44469,9 +44892,9 @@
     "Save Webhooks": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 207,
+        "line": 369,
         "nearby": [
-          "Add Webhook",
+          "Unsaved changes",
           "Saving..."
         ]
       }
@@ -44479,10 +44902,10 @@
     "Save your changes first.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 190,
+        "line": 347,
         "nearby": [
-          "Include map and service restarts",
-          "Remove signing secret",
+          "No message sent since the Console started.",
+          "Save this webhook to send a test.",
           "Send Test",
           "Remove"
         ]
@@ -44557,12 +44980,12 @@
     "Saved. Leave empty to keep it.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 168,
+        "line": 280,
         "nearby": [
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
           "Signing secret (optional)",
           "At least 16 characters",
-          "Enabled"
+          "Remove signing secret"
         ]
       }
     ],
@@ -44579,7 +45002,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 256,
+        "line": 290,
         "nearby": [
           "Helps us understand how many Dune Docker servers are in use, including local and unlisted installations. Only anonymous server presence is reported—never your server name, IP address, players, or configuration. These statistics help demonstrate project usage and guide future development.",
           "Anonymous Count:",
@@ -44589,7 +45012,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 267,
+        "line": 301,
         "nearby": [
           "Disabled",
           "Server Listing:",
@@ -44598,7 +45021,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 326,
+        "line": 366,
         "nearby": [
           "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
           "Automatic Startup:",
@@ -44813,7 +45236,7 @@
     "Saving Server Startup...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 196,
+        "line": 230,
         "nearby": [
           "Web Console Port Saved",
           "Port Change Failed",
@@ -44881,7 +45304,7 @@
     "Saving Web Console Port...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 151,
+        "line": 185,
         "nearby": [
           "Port Change Failed",
           "Enter a port number between 1 and 65535.",
@@ -44937,6 +45360,15 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 369,
+        "nearby": [
+          "Update check interval (minutes)",
+          "Unsaved changes",
+          "Save Webhooks"
+        ]
+      },
+      {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 2345,
         "nearby": [
@@ -44958,7 +45390,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 352,
+        "line": 392,
         "nearby": [
           ". Open the new address shown in the result message.",
           "Console Port",
@@ -44968,7 +45400,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 379,
+        "line": 419,
         "nearby": [
           "Password Requirements",
           "Password requirements",
@@ -44984,15 +45416,6 @@
           "OFF",
           "Save Schedule",
           "Cancel"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 207,
-        "nearby": [
-          "Update check interval (minutes)",
-          "Add Webhook",
-          "Save Webhooks"
         ]
       },
       {
@@ -45366,6 +45789,18 @@
           "The player must be offline so live server state cannot overwrite this database edit.",
           "Only weapons and clothing can be augmented.",
           "No matching augments for this item type."
+        ]
+      }
+    ],
+    "Scope": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 310,
+        "nearby": [
+          "Server restarts",
+          "Server restart",
+          "Trigger",
+          "Only failed restarts"
         ]
       }
     ],
@@ -45891,6 +46326,17 @@
           "Overlay",
           "Elevation Lines",
           "Terrain"
+        ]
+      }
+    ],
+    "Security": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 20,
+        "nearby": [
+          "General",
+          "API & Integrations",
+          "Notifications"
         ]
       }
     ],
@@ -46494,12 +46940,12 @@
     "Send Test": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 191,
+        "line": 348,
         "nearby": [
-          "Remove signing secret",
+          "Save this webhook to send a test.",
           "Save your changes first.",
           "Remove",
-          "Update check interval (minutes)"
+          "Add Webhook"
         ]
       }
     ],
@@ -46736,19 +47182,19 @@
     "Server listing issue:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 273,
+        "line": 307,
         "nearby": [
           "Disabled",
           "Refresh",
-          "Collapse Public Listing Profile",
-          "Expand Public Listing Profile"
+          "Settings sections",
+          "Collapse Public Listing Profile"
         ]
       }
     ],
     "Server Listing:": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 266,
+        "line": 300,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -46783,17 +47229,30 @@
     "Server restart": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 9,
+        "line": 308,
         "nearby": [
-          "Game update available",
-          "Console update available"
+          "Events",
+          "Server restarts",
+          "Scope",
+          "Trigger"
+        ]
+      }
+    ],
+    "Server restarts": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 307,
+        "nearby": [
+          "Events",
+          "Server restart",
+          "Scope"
         ]
       }
     ],
     "Server Startup": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 311,
+        "line": 351,
         "nearby": [
           "Collapse Server Startup",
           "Expand Server Startup",
@@ -46805,7 +47264,7 @@
     "Server Startup Save Failed": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 208,
+        "line": 242,
         "nearby": [
           "The Battlegroup will start automatically after the Linux host boots.",
           "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
@@ -46817,7 +47276,7 @@
     "Server Startup Saved": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 202,
+        "line": 236,
         "nearby": [
           "Port Change Failed",
           "Saving Server Startup...",
@@ -46947,6 +47406,16 @@
           "Maps",
           "Refreshing",
           "Refresh"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 21,
+        "nearby": [
+          "Battlegroup",
+          "Maps",
+          "Manual",
+          "Automatic"
         ]
       },
       {
@@ -47304,7 +47773,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 245,
+        "line": 279,
         "nearby": [
           "Public Listing Claimed",
           "Listing Claim Failed",
@@ -47395,6 +47864,18 @@
           "Empty for none",
           "No modifiers available for this target.",
           "No modifiers match your filter."
+        ]
+      }
+    ],
+    "Settings sections": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 308,
+        "nearby": [
+          "Refresh",
+          "Server listing issue:",
+          "Collapse Public Listing Profile",
+          "Expand Public Listing Profile"
         ]
       }
     ],
@@ -48083,7 +48564,7 @@
     "Signing secret (optional)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 166,
+        "line": 278,
         "nearby": [
           "Webhook URL",
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
@@ -48095,7 +48576,7 @@
     "Signing you out so you can log back in with the new password.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 134,
+        "line": 168,
         "nearby": [
           "Changing Login Password...",
           "Login Password Changed",
@@ -48376,6 +48857,18 @@
         ]
       }
     ],
+    "Social Hub": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 28,
+        "nearby": [
+          "Story",
+          "Deep Desert",
+          "Overland",
+          "Event"
+        ]
+      }
+    ],
     "Soft dark taupe with limestone and sage blue.": [
       {
         "file": "console/web/src/themes/consolePalettes.ts",
@@ -48583,7 +49076,7 @@
     "Special Character": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 431,
+        "line": 472,
         "nearby": [
           "Uppercase Letter",
           "Number",
@@ -48811,7 +49304,7 @@
     "Start Battlegroup Automatically": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 315,
+        "line": 355,
         "nearby": [
           "Expand Server Startup",
           "Server Startup",
@@ -49536,6 +50029,18 @@
         ]
       }
     ],
+    "Story": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 27,
+        "nearby": [
+          "Landsraad",
+          "Dungeon",
+          "Deep Desert",
+          "Social Hub"
+        ]
+      }
+    ],
     "Story Limit": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
@@ -49860,6 +50365,18 @@
           "Bene Gesserit starter skills",
           "Restore Starter Skills",
           "Restore"
+        ]
+      }
+    ],
+    "System": [
+      {
+        "file": "console/web/src/features/settings/SettingsPanel.tsx",
+        "line": 23,
+        "nearby": [
+          "API & Integrations",
+          "Notifications",
+          "Password Change Failed",
+          "Enter your current login password."
         ]
       }
     ],
@@ -50929,7 +51446,7 @@
     "The Battlegroup will start automatically after the Linux host boots.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 204,
+        "line": 238,
         "nearby": [
           "Saving Server Startup...",
           "Server Startup Saved",
@@ -50965,7 +51482,7 @@
     "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 316,
+        "line": 356,
         "nearby": [
           "Server Startup",
           "Start Battlegroup Automatically",
@@ -51047,7 +51564,7 @@
     "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 205,
+        "line": 239,
         "nearby": [
           "Server Startup Saved",
           "The Battlegroup will start automatically after the Linux host boots.",
@@ -51318,7 +51835,7 @@
     "The login password is managed by": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 366,
+        "line": 406,
         "nearby": [
           "Login Password",
           "Change the password used to sign in to this web console.",
@@ -53182,6 +53699,28 @@
         ]
       }
     ],
+    "Trigger": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 312,
+        "nearby": [
+          "Server restart",
+          "Scope",
+          "Only failed restarts",
+          "Pick at least one scope and one trigger, or no restart is sent."
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 327,
+        "nearby": [
+          "Map stopped",
+          "Map types",
+          "Pick at least one map type and one trigger, or no map message is sent.",
+          "Updates"
+        ]
+      }
+    ],
     "Triple": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -53367,6 +53906,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 267,
+        "nearby": [
+          "Connection",
+          "Name",
+          "Discord",
+          "Generic JSON"
+        ]
+      },
+      {
         "file": "console/web/src/features/bases/BaseChildPermissionsTab.tsx",
         "line": 307,
         "nearby": [
@@ -53374,16 +53923,6 @@
           "not Sub-Fief",
           "All Types",
           "Clear"
-        ]
-      },
-      {
-        "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 155,
-        "nearby": [
-          "No webhooks configured yet.",
-          "Name",
-          "Discord",
-          "Generic JSON"
         ]
       },
       {
@@ -54106,6 +54645,16 @@
     ],
     "Unsaved changes": [
       {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 368,
+        "nearby": [
+          "Add Webhook",
+          "Update check interval (minutes)",
+          "Saving...",
+          "Save Webhooks"
+        ]
+      },
+      {
         "file": "console/web/src/features/bases/BaseChildPermissionsTab.tsx",
         "line": 380,
         "nearby": [
@@ -54409,11 +54958,11 @@
     "Update check interval (minutes)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 199,
+        "line": 363,
         "nearby": [
-          "Send Test",
           "Remove",
           "Add Webhook",
+          "Unsaved changes",
           "Saving..."
         ]
       }
@@ -54626,6 +55175,16 @@
           "Discord User",
           "QA Tester"
         ]
+      },
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 333,
+        "nearby": [
+          "Trigger",
+          "Pick at least one map type and one trigger, or no map message is sent.",
+          "Game update available",
+          "Console update available"
+        ]
       }
     ],
     "Updating": [
@@ -54809,7 +55368,7 @@
     "Uppercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 429,
+        "line": 470,
         "nearby": [
           "At Least 13 Characters",
           "Lowercase Letter",
@@ -55422,7 +55981,7 @@
     "Verify Generated Code": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 297,
+        "line": 337,
         "nearby": [
           "ABCD-EF12-3456",
           "Verifying...",
@@ -55458,7 +56017,7 @@
     "Verifying Listing Claim...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 215,
+        "line": 249,
         "nearby": [
           "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
           "Server Startup Save Failed",
@@ -55516,7 +56075,7 @@
     "Verifying...": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 297,
+        "line": 337,
         "nearby": [
           "Generated Claim Code",
           "ABCD-EF12-3456",
@@ -56126,7 +56685,7 @@
     "Web Console Port": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 344,
+        "line": 384,
         "nearby": [
           "Collapse Web Console Port",
           "Expand Web Console Port",
@@ -56138,7 +56697,7 @@
     "Web Console Port Saved": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 159,
+        "line": 193,
         "nearby": [
           "Enter a port number between 1 and 65535.",
           "Saving Web Console Port...",
@@ -56147,10 +56706,22 @@
         ]
       }
     ],
+    "Webhook": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 250,
+        "nearby": [
+          "No webhooks configured yet.",
+          "Add one to get notified in Discord or in your own tools.",
+          "event",
+          "events"
+        ]
+      }
+    ],
     "Webhook URL": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 161,
+        "line": 273,
         "nearby": [
           "Discord",
           "Generic JSON",
@@ -56162,7 +56733,7 @@
     "Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 396,
+        "line": 436,
         "nearby": [
           "Collapse Webhooks",
           "Expand Webhooks",
