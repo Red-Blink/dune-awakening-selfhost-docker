@@ -888,10 +888,10 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
           <div className="settings-account-group-options">
             {discordOAuthSection}
             {discordOAuthConfigured && <div className="settings-access-link"><ShieldCheck size={18} aria-hidden="true" /><div><strong>Manage Member Access</strong><p>Choose what admins, moderators, and players can do in the Console.</p><a href="?tab=Access%20Control" onClick={onOpenAccessControl ? (event) => { event.preventDefault(); onOpenAccessControl(); } : undefined}>Open Access Control</a></div></div>}
-            <div className={`playerAdmin_toggle ${discordBotOpen ? "open" : ""}`}>
+            <PermissionGate action="settings:discord-bot-read"><div className={`playerAdmin_toggle ${discordBotOpen ? "open" : ""}`}>
               <button className="playerAdmin_toggleHeader" aria-label={discordBotOpen ? "Collapse Server Bot" : "Expand Server Bot"} aria-expanded={discordBotOpen} onClick={() => setDiscordBotOpen(!discordBotOpen)}><Bot size={20} aria-hidden="true" /><span className="settings-option-copy"><span>Server Bot</span><small>Commands and notifications in your Discord server.</small></span>{discordBotOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>
               {discordBotOpen && <DiscordBotSection />}
-            </div>
+            </div></PermissionGate>
           </div>
         </section>
       </LayoutWidget>
