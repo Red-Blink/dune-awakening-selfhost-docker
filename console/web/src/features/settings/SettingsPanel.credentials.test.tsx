@@ -150,6 +150,30 @@ describe("SettingsPanel credential controls", () => {
       expect((screen.getByText("Done") as HTMLButtonElement).disabled).toBe(false);
     });
 
+    it("asks for the password and code once, and uses them for Disable too", async () => {
+      mockBackend({ enrolled: true });
+      mockPost.mockResolvedValue({ ok: true } as never);
+      const confirmAction = vi.fn().mockResolvedValue(true);
+      render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
+      fireEvent.click(await screen.findByLabelText("Expand Two-Factor Authentication"));
+
+      expect(document.querySelectorAll("#settings-regen-password, #settings-regen-totp")).toHaveLength(2);
+      expect(document.getElementById("settings-totp-disable-password")).toBeNull();
+      expect(document.getElementById("settings-totp-disable-code")).toBeNull();
+      const disable = screen.getByRole("button", { name: "Disable Two-Factor Authentication" }) as HTMLButtonElement;
+      expect(disable.disabled).toBe(true);
+
+      fireEvent.change(screen.getByPlaceholderText("Your login password"), { target: { value: "old-password" } });
+      fireEvent.change(screen.getByPlaceholderText("Current 6-digit code"), { target: { value: "654321" } });
+      expect(disable.disabled).toBe(false);
+      fireEvent.click(disable);
+
+      await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
+        "/api/auth/2fa/disable",
+        { currentPassword: "old-password", totpCode: "654321" }
+      ));
+    });
+
     it("surfaces a rejection and clears the code without showing any codes", async () => {
       mockBackend({ enrolled: true });
       mockPost.mockRejectedValue(new Error("Current password is incorrect."));

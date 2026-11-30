@@ -71,8 +71,6 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
   const [totpEnablePassword, setTotpEnablePassword] = useState("");
   const [totpEnableSaving, setTotpEnableSaving] = useState(false);
   const [totpEnableResult, setTotpEnableResult] = useState<SettingsTaskResult | null>(null);
-  const [totpDisablePassword, setTotpDisablePassword] = useState("");
-  const [totpDisableTotpCode, setTotpDisableTotpCode] = useState("");
   const [totpDisableSaving, setTotpDisableSaving] = useState(false);
   const [totpDisableResult, setTotpDisableResult] = useState<SettingsTaskResult | null>(null);
   const [regeneratePassword, setRegeneratePassword] = useState("");
@@ -266,11 +264,11 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
     }
   }
   async function disableTwoFactor() {
-    if (!totpDisablePassword) {
+    if (!regeneratePassword) {
       setTotpDisableResult({ status: "failed", title: "Disable Failed", message: "Enter your current login password." });
       return;
     }
-    if (!totpDisableTotpCode.trim()) {
+    if (!regenerateTotpCode.trim()) {
       setTotpDisableResult({ status: "failed", title: "Disable Failed", message: "Enter your current authenticator code." });
       return;
     }
@@ -282,13 +280,13 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
     setTotpDisableSaving(true);
     setTotpDisableResult({ status: "running", title: "Disabling Two-Factor Authentication..." });
     try {
-      await post("/api/auth/2fa/disable", { currentPassword: totpDisablePassword, totpCode: totpDisableTotpCode.trim() });
-      setTotpDisablePassword("");
-      setTotpDisableTotpCode("");
+      await post("/api/auth/2fa/disable", { currentPassword: regeneratePassword, totpCode: regenerateTotpCode.trim() });
+      setRegeneratePassword("");
+      setRegenerateTotpCode("");
       setTotpDisableResult({ status: "succeeded", title: "Two-Factor Authentication Disabled" });
       await refreshCredentialState();
     } catch (error) {
-      setTotpDisableTotpCode("");
+      setRegenerateTotpCode("");
       setTotpDisableResult({ status: "failed", title: "Disable Failed", message: error instanceof Error ? error.message : String(error) });
     } finally {
       setTotpDisableSaving(false);
@@ -595,14 +593,13 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
             {!secondFactorEnrolled && <span className="theme-note"> (off)</span>}
           </button>
           {twoFactorOpen && (secondFactorEnrolled ? <div className="playerAdmin_toggleBody">
-            <p className="muted">Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.</p>
-            <p className="attention-text">Your existing recovery codes stop working the moment new ones are issued.</p>
+            <p className="muted">Both actions below ask for your password and a current authenticator code. Enter them once here.</p>
             <div className="settings-password-grid">
-              <label htmlFor="settings-regen-password">Password (to confirm it&apos;s you)<SecretInput id="settings-regen-password" name="settings-regen-password" disabled={regenerateSaving} value={regeneratePassword} onChange={(event) => setRegeneratePassword(event.target.value)} placeholder="Your login password" /></label>
+              <label htmlFor="settings-regen-password">Password (to confirm it&apos;s you)<SecretInput id="settings-regen-password" name="settings-regen-password" disabled={regenerateSaving || totpDisableSaving} value={regeneratePassword} onChange={(event) => setRegeneratePassword(event.target.value)} placeholder="Your login password" /></label>
               <label htmlFor="settings-regen-totp">Authenticator Code (to confirm it&apos;s you)<input
                 id="settings-regen-totp"
                 name="settings-regen-totp"
-                disabled={regenerateSaving}
+                disabled={regenerateSaving || totpDisableSaving}
                 value={regenerateTotpCode}
                 onChange={(event) => setRegenerateTotpCode(stripCodeWhitespace(event.target.value))}
                 inputMode="numeric"
@@ -610,8 +607,10 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
                 placeholder="Current 6-digit code"
               /></label>
             </div>
+            <p className="muted">Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.</p>
+            <p className="attention-text">Your existing recovery codes stop working the moment new ones are issued.</p>
             <div className="action-row">
-              <button disabled={regenerateSaving || !regeneratePassword || !regenerateTotpCode.trim()} onClick={() => { void regenerateRecoveryCodes(); }}>{regenerateSaving ? "Generating..." : "Regenerate Recovery Codes"}</button>
+              <button disabled={regenerateSaving || totpDisableSaving || !regeneratePassword || !regenerateTotpCode.trim()} onClick={() => { void regenerateRecoveryCodes(); }}>{regenerateSaving ? "Generating..." : "Regenerate Recovery Codes"}</button>
               {regenerateResult && <span className={`inline-task-result result-${regenerateResult.status === "succeeded" ? "ok" : regenerateResult.status === "failed" ? "fail" : "running"}`}>
                 <strong className={regenerateResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(regenerateResult.title, regenerateResult.status === "running")}</strong>
                 {regenerateResult.message && <span className="inline-task-message">{formatResultMessage(regenerateResult.message)}</span>}
@@ -620,21 +619,8 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
             <hr className="auto-update-settings-divider" />
             <h4>Disable Two-Factor Authentication</h4>
             <p className="attention-text">Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.</p>
-            <div className="settings-password-grid">
-              <label htmlFor="settings-totp-disable-password">Password (to confirm it&apos;s you)<SecretInput id="settings-totp-disable-password" name="settings-totp-disable-password" disabled={totpDisableSaving} value={totpDisablePassword} onChange={(event) => setTotpDisablePassword(event.target.value)} placeholder="Your login password (to disable)" /></label>
-              <label htmlFor="settings-totp-disable-code">Authenticator Code (to confirm it&apos;s you)<input
-                id="settings-totp-disable-code"
-                name="settings-totp-disable-code"
-                disabled={totpDisableSaving}
-                value={totpDisableTotpCode}
-                onChange={(event) => setTotpDisableTotpCode(stripCodeWhitespace(event.target.value))}
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                placeholder="Current 6-digit code (to disable)"
-              /></label>
-            </div>
             <div className="action-row">
-              <button disabled={totpDisableSaving || !totpDisablePassword || !totpDisableTotpCode.trim()} onClick={() => { void disableTwoFactor(); }}>{totpDisableSaving ? "Disabling..." : "Disable Two-Factor Authentication"}</button>
+              <button disabled={regenerateSaving || totpDisableSaving || !regeneratePassword || !regenerateTotpCode.trim()} onClick={() => { void disableTwoFactor(); }}>{totpDisableSaving ? "Disabling..." : "Disable Two-Factor Authentication"}</button>
               {totpDisableResult && <span className={`inline-task-result result-${totpDisableResult.status === "succeeded" ? "ok" : totpDisableResult.status === "failed" ? "fail" : "running"}`}>
                 <strong className={totpDisableResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(totpDisableResult.title, totpDisableResult.status === "running")}</strong>
                 {totpDisableResult.message && <span className="inline-task-message">{formatResultMessage(totpDisableResult.message)}</span>}
