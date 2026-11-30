@@ -54,6 +54,7 @@ test("the exact documented example is now refused", () => {
   assert.equal(result.ok, false);
   assert.match(result.error, /do not exist/);
   assert.match(result.error, /players:reset-progression/);
+  assert.doesNotMatch(result.error, /\/api\//,"the message is shown to people in the Console, so it must not point at an API route");
   assert.deepEqual(result.unknownActions, [{ tier: "admin", pattern: "players:reset-progression" }]);
   restoreDefaults();
 });

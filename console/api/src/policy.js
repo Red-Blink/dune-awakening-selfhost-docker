@@ -454,7 +454,7 @@ export function setPolicies(docs, repoRoot = null) {
     const listed = dead.map(({ tier, pattern }) => `${tier}: ${pattern}`).join(", ");
     return {
       ok: false,
-      error: `These actions do not exist and would have no effect: ${listed}. Check GET /api/settings/iam/policies for the full list of valid actions.`,
+      error: `These actions do not exist and would have no effect: ${listed}. The Permissions tab lists every valid action.`,
       unknownActions: dead
     };
   }
