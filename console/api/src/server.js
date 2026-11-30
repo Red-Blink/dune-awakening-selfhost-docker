@@ -190,6 +190,9 @@ function waitPhrase(seconds) {
 function midRecoveryMessage(retryAfterSeconds) {
   return `This console is mid-recovery. Finish the two-factor reset, or restart it by signing in with your password and the same recovery code. Otherwise your previous authenticator works again in ${waitPhrase(retryAfterSeconds)}.`;
 }
+function codeLimitMessage(retryAfterSeconds) {
+  return `Too many incorrect authenticator codes. Wait ${waitPhrase(retryAfterSeconds)}, then try again.`;
+}
 // Restricted second-factor setup scopes (RFC §4 enrollment, §2.3 recovery
 // re-setup). They differ only in how /2fa/confirm persists (enroll = if-absent,
 // resetup = overwrite an existing factor whose device was lost).
@@ -322,6 +325,9 @@ async function requireFreshTier3Proof(req, res, body, { auditUrl, action, actor 
     // (finish or restart the resetup, or wait for it to expire).
     if (verify.reason === "recovery_pending") {
       return deny(400, { totpRequired: true, error: midRecoveryMessage(verify.retryAfterSeconds) }, "totp_recovery_pending");
+    }
+    if (verify.reason === "locked") {
+      return deny(429, { totpRequired: true, error: codeLimitMessage(verify.retryAfterSeconds) }, "totp_locked", { "retry-after": String(verify.retryAfterSeconds) });
     }
     // A replay is the code you just signed in with -- the default first attempt
     // from the settings form. "Check your clock" sent operators hunting a
@@ -1078,6 +1084,9 @@ async function handleApi(req, res) {
         // recovery field stays available: the code that started the reset
         // restarts it.
         return json(res, 401, { totpRequired: true, recoveryAvailable: true, error: midRecoveryMessage(verify.retryAfterSeconds) });
+      }
+      if (verify.reason === "locked") {
+        return json(res, 429, { totpRequired: true, recoveryAvailable: true, error: `${codeLimitMessage(verify.retryAfterSeconds)} A recovery code also works.` }, { "retry-after": String(verify.retryAfterSeconds) });
       }
       if (verify.reason === "replay") {
         // #596: the sibling requireFreshTier3Proof already splits this reason

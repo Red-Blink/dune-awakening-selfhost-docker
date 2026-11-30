@@ -27,6 +27,8 @@
 //     "totp": { "secret": "<base64 raw bytes>", "lastUsedCounter": <int> },
 //     "recoveryCodes": ["<64-hex digest>", ...],
 //     "epoch": <int>, "factorVersion": <int> }
+// After wrong codes "totp" also carries "failedAttempts" and, once the limit is
+// reached, "lockedUntil" (ms). A correct code or a new factor clears both.
 // While a recovery is in progress the file also carries
 //   "recoveryPending": true, "recoveryCodes": [],
 //   "recovery": { "expiresAt": <ms>, "startedWith": "<digest>", "setAside": ["<digest>", ...] }
@@ -87,6 +89,12 @@ import { verifyTotpMatch, TOTP_SECRET_BYTES } from "./totp.js";
 export const SECOND_FACTOR_VERSION = 1;
 const NO_COUNTER = -1; // lastUsedCounter sentinel: no TOTP code consumed yet
 export const RECOVERY_WINDOW_MS = 10 * 60 * 1000;
+// Per-account limit on code attempts: after TOTP_ATTEMPT_LIMIT wrong codes in a
+// row, codes are not checked for TOTP_LOCK_BASE_MS, doubling with each further
+// wrong code up to TOTP_LOCK_MAX_MS. Recovery codes are not affected.
+export const TOTP_ATTEMPT_LIMIT = 5;
+export const TOTP_LOCK_BASE_MS = 30 * 1000;
+export const TOTP_LOCK_MAX_MS = 15 * 60 * 1000;
 
 function isDigestList(value) {
   return Array.isArray(value) && value.every((d) => typeof d === "string");
@@ -210,6 +218,11 @@ export function createSecondFactorStore({ filePath, watermarkFilePath, recoveryW
     const totp = parsed.totp;
     if (!totp || typeof totp.secret !== "string" || !Number.isInteger(totp.lastUsedCounter)) {
       throw new SecondFactorCorruptError("second-factor store TOTP section is malformed");
+    }
+    for (const field of [totp.failedAttempts, totp.lockedUntil]) {
+      if (field !== undefined && !(Number.isSafeInteger(field) && field >= 0)) {
+        throw new SecondFactorCorruptError("second-factor store TOTP attempt state is malformed");
+      }
     }
     // The secret must be valid base64 decoding to EXACTLY the length the
     // write path ever produces (assertSecretBytes/TOTP_SECRET_BYTES below) --
@@ -444,8 +457,13 @@ export function createSecondFactorStore({ filePath, watermarkFilePath, recoveryW
   // Verify a TOTP token with replay prevention: accept only if valid AND its
   // matched step counter is strictly greater than the last consumed one, then
   // persist the new counter. Returns { ok, reason }: reason is "not_configured",
-  // "invalid" (no step matched), "replay" (matched an already-used step), or
-  // "recovery_pending" (with retryAfterSeconds).
+  // "invalid" (no step matched), "replay" (matched an already-used step),
+  // "recovery_pending" or "locked" (both with retryAfterSeconds).
+  //
+  // The per-account limit on code attempts is checked, counted and persisted in
+  // the same critical section as the verification. While locked the code is not
+  // looked at and nothing is counted, so further attempts do not lengthen the
+  // lock. Callers reach this only after the password has been verified.
   function verifyTotpToken(token, timeSeconds, options = {}) {
     return runExclusive(async () => {
       const state = await loadRaw();
@@ -455,11 +473,30 @@ export function createSecondFactorStore({ filePath, watermarkFilePath, recoveryW
       // 2026-09-08) -- checked before even attempting to verify the token, so
       // a still-valid old code can never succeed during the pending window.
       if (state.recoveryPending) return recoveryPendingResult(state);
+      const lockedUntil = state.totp.lockedUntil ?? 0;
+      if (lockedUntil > now() + TOTP_LOCK_MAX_MS) {
+        // Written under a clock that has since been set back.
+        state.totp.lockedUntil = now() + TOTP_LOCK_MAX_MS;
+        await persist(state);
+      }
+      if (state.totp.lockedUntil > now()) {
+        return { ok: false, reason: "locked", retryAfterSeconds: secondsUntil(state.totp.lockedUntil) };
+      }
       const secretBytes = Buffer.from(state.totp.secret, "base64");
       const { valid, counter } = verifyTotpMatch(secretBytes, token, timeSeconds, options);
-      if (!valid) return { ok: false, reason: "invalid" };
+      if (!valid) {
+        const failures = (state.totp.failedAttempts ?? 0) + 1;
+        state.totp.failedAttempts = failures;
+        if (failures >= TOTP_ATTEMPT_LIMIT) {
+          state.totp.lockedUntil = now() + Math.min(TOTP_LOCK_BASE_MS * 2 ** (failures - TOTP_ATTEMPT_LIMIT), TOTP_LOCK_MAX_MS);
+        }
+        await persist(state);
+        return { ok: false, reason: "invalid" };
+      }
       if (counter <= state.totp.lastUsedCounter) return { ok: false, reason: "replay" };
       state.totp.lastUsedCounter = counter;
+      delete state.totp.failedAttempts;
+      delete state.totp.lockedUntil;
       await persist(state);
       return { ok: true };
     });
