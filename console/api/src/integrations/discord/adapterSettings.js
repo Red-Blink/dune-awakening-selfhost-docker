@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, writeFileSync, chmodSync, unlinkSync } from "node:fs";
+import { mkdirSync, writeFileSync, chmodSync, chownSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { discordAdapterEnabled, discordRoleMappingFromEnv } from "./adapter.js";
 import { readDiscordBotApiToken } from "./routes.js";
@@ -38,6 +38,38 @@ const MANAGED_ENV_KEYS = Object.freeze({
   hostedBotConnectedGuildId: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID",
   hostedBotConnectedGuildName: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME"
 });
+
+// One queue for every function below that changes adapter state, so a check
+// ("is the adapter already enabled?") and the writes that depend on it cannot
+// interleave with another request's. The exported functions take the queue;
+// the *Now functions assume the caller already holds it.
+let stateQueue = Promise.resolve();
+
+function withStateLock(change) {
+  const result = stateQueue.then(change);
+  stateQueue = result.then(() => undefined, () => undefined);
+  return result;
+}
+
+// Replaces the token file and the matching .env keys as one change. The new
+// token is staged beside the file and only renamed over it once .env has been
+// written, so a failed write leaves the previous token in force.
+async function writeTokenAndEnv(repoRoot, token, entries) {
+  const tokenFile = resolve(repoRoot, DEFAULT_TOKEN_FILE);
+  mkdirSync(dirname(tokenFile), { recursive: true });
+  const stagedFile = `${tokenFile}.${randomBytes(6).toString("hex")}.tmp`;
+  try {
+    writeFileSync(stagedFile, `${token}\n`, { mode: 0o600, flag: "wx" });
+    try { chmodSync(stagedFile, 0o600); } catch {}
+    // Keep the existing file's owner: a rename would otherwise change it.
+    try { const current = statSync(tokenFile); chownSync(stagedFile, current.uid, current.gid); } catch {}
+    await updateEnvFileValues(repoRoot, entries);
+    renameSync(stagedFile, tokenFile);
+  } finally {
+    rmSync(stagedFile, { force: true });
+  }
+  return tokenFile;
+}
 
 // Server-side allowlist for the persisted deployment choice -- never trust
 // a request-body value verbatim into .env (same discipline as
@@ -155,7 +187,11 @@ function sanitizeEnvDisplayValue(value) {
   return value.replace(/[^\p{L}\p{N} .,'!?_-]/gu, "");
 }
 
-export async function persistHostedBotConnectedGuild(config, { guildId, guildName } = {}) {
+export function persistHostedBotConnectedGuild(config, guild) {
+  return withStateLock(() => persistConnectedGuildNow(config, guild));
+}
+
+async function persistConnectedGuildNow(config, { guildId, guildName } = {}) {
   const safeGuildId = String(guildId || "").trim();
   const safeGuildName = sanitizeEnvDisplayValue(String(guildName || "").trim()).slice(0, 100) || safeGuildId;
   if (!safeGuildId) return { ok: false };
@@ -187,7 +223,11 @@ export async function persistHostedBotConnectedGuild(config, { guildId, guildNam
 // this file's existing directToken-clearing convention), which
 // readDiscordBotSettingsState()'s `|| null` reads treat identically to
 // never having been set.
-export async function clearHostedBotConnectedGuild(config) {
+export function clearHostedBotConnectedGuild(config) {
+  return withStateLock(() => clearConnectedGuildNow(config));
+}
+
+async function clearConnectedGuildNow(config) {
   await updateEnvFileValues(config.repoRoot, {
     [MANAGED_ENV_KEYS.hostedBotConnectedGuildId]: "",
     [MANAGED_ENV_KEYS.hostedBotConnectedGuildName]: ""
@@ -202,8 +242,7 @@ export async function clearHostedBotConnectedGuild(config) {
 // enableDiscordBotAdapter: validates role IDs, generates a fresh token
 // (Layer 1 Security Architect audit finding -- "Enable" always overwrites,
 // never conditionally reuses an abandoned manual attempt's file), writes
-// the secret file, then flushes every managed .env key in one atomic
-// updateEnvFileValues() call. Does NOT launch the recreate helper itself --
+// the secret file and every managed .env key through writeTokenAndEnv(). Does NOT launch the recreate helper itself --
 // the caller (the route handler) does that via tasks.create(), after this
 // function returns successfully, matching the "write everything, then
 // launch" ordering the design requires. Returns the plaintext token so the
@@ -211,13 +250,13 @@ export async function clearHostedBotConnectedGuild(config) {
 // after generation (Design §3.1's "masked, with reveal/copy" requirement)
 // -- readDiscordBotSettingsState() never returns it on subsequent reads,
 // since the token file's own content is the only persistent copy.
-export async function enableDiscordBotAdapter(config, roleIdsByTier = {}, options = {}) {
+export function enableDiscordBotAdapter(config, roleIdsByTier = {}, options = {}) {
+  return withStateLock(() => enableAdapterNow(config, roleIdsByTier, options));
+}
+
+async function enableAdapterNow(config, roleIdsByTier, options) {
   const repoRoot = config.repoRoot;
-  const tokenFile = resolve(repoRoot, DEFAULT_TOKEN_FILE);
   const token = randomBytes(32).toString("hex");
-  mkdirSync(dirname(tokenFile), { recursive: true });
-  writeFileSync(tokenFile, `${token}\n`, { mode: 0o600 });
-  try { chmodSync(tokenFile, 0o600); } catch {}
 
   const entries = [
     [MANAGED_ENV_KEYS.enabled, "true"],
@@ -234,7 +273,7 @@ export async function enableDiscordBotAdapter(config, roleIdsByTier = {}, option
   // persisted untouched, rather than clobbering it with an empty string.
   const normalizedChoice = normalizeDeploymentChoice(options.deploymentChoice);
   if (normalizedChoice) entries.push([MANAGED_ENV_KEYS.deploymentChoice, normalizedChoice]);
-  await updateEnvFileValues(repoRoot, Object.fromEntries(entries));
+  const tokenFile = await writeTokenAndEnv(repoRoot, token, Object.fromEntries(entries));
 
   // Mirror the two values every other part of this feature reads directly
   // from process.env into the RUNNING process too. Writing .env on disk
@@ -291,7 +330,7 @@ export async function enableDiscordBotAdapter(config, roleIdsByTier = {}, option
   // clear, but it's included for the same reason updateDiscordBotRoleIds
   // below needs it -- both functions persist deploymentChoice, and neither
   // should be a hole this fix misses.
-  if (normalizedChoice === "self-hosted") await clearHostedBotConnectedGuild(config);
+  if (normalizedChoice === "self-hosted") await clearConnectedGuildNow(config);
 
   return { ok: true, tokenFile: DEFAULT_TOKEN_FILE, token };
 }
@@ -306,7 +345,11 @@ export async function enableDiscordBotAdapter(config, roleIdsByTier = {}, option
 // matching what a fresh install looks like. Does NOT launch the recreate
 // helper itself -- same convention as enableDiscordBotAdapter(), the caller
 // (the route handler) does that via tasks.create().
-export async function disableDiscordBotAdapter(config) {
+export function disableDiscordBotAdapter(config) {
+  return withStateLock(() => disableAdapterNow(config));
+}
+
+async function disableAdapterNow(config) {
   const repoRoot = config.repoRoot;
   const tokenFile = resolve(repoRoot, DEFAULT_TOKEN_FILE);
   // Best-effort: the token file may already be missing (never enabled, or a
@@ -336,7 +379,7 @@ export async function disableDiscordBotAdapter(config) {
 
   // Any hosted-bot registration was keyed to the token/choice just wiped
   // above -- same reasoning as regenerateDiscordBotToken().
-  await clearHostedBotConnectedGuild(config);
+  await clearConnectedGuildNow(config);
   return { ok: true };
 }
 
@@ -351,7 +394,11 @@ export async function disableDiscordBotAdapter(config) {
 // token on every role-ID edit). Still triggers the recreate helper (the
 // caller does that, same as enableDiscordBotAdapter) because role IDs are
 // only read from the environment at container start.
-export async function updateDiscordBotRoleIds(config, roleIdsByTier = {}, options = {}) {
+export function updateDiscordBotRoleIds(config, roleIdsByTier = {}, options = {}) {
+  return withStateLock(() => updateRoleIdsNow(config, roleIdsByTier, options));
+}
+
+async function updateRoleIdsNow(config, roleIdsByTier, options) {
   const entries = [
     [MANAGED_ENV_KEYS.player, (roleIdsByTier.player || []).join(",")],
     [MANAGED_ENV_KEYS.moderator, (roleIdsByTier.moderator || []).join(",")],
@@ -381,7 +428,7 @@ export async function updateDiscordBotRoleIds(config, roleIdsByTier = {}, option
   // persisted "Connected to hosted bot for {name}" status is now a lie.
   // Clear it so "Connect to hosted bot" can reappear if they ever switch
   // back to "hosted".
-  if (normalizedChoice === "self-hosted") await clearHostedBotConnectedGuild(config);
+  if (normalizedChoice === "self-hosted") await clearConnectedGuildNow(config);
   return { ok: true };
 }
 
@@ -396,14 +443,18 @@ export async function updateDiscordBotRoleIds(config, roleIdsByTier = {}, option
 // only gates the hosted-bot OAuth routes, which read it directly from
 // process.env, mirrored below same as every other setter in this file), so
 // there is nothing here a container recreate would need to apply.
-export async function setDeploymentChoice(config, choice) {
+export function setDeploymentChoice(config, choice) {
+  return withStateLock(() => setDeploymentChoiceNow(config, choice));
+}
+
+async function setDeploymentChoiceNow(config, choice) {
   const normalizedChoice = normalizeDeploymentChoice(choice);
   if (!normalizedChoice) return { ok: false };
   await updateEnvFileValues(config.repoRoot, { [MANAGED_ENV_KEYS.deploymentChoice]: normalizedChoice });
   process.env[MANAGED_ENV_KEYS.deploymentChoice] = normalizedChoice;
   // Same reasoning as updateDiscordBotRoleIds() above -- switching to
   // self-hosted invalidates any existing hosted-bot connection.
-  if (normalizedChoice === "self-hosted") await clearHostedBotConnectedGuild(config);
+  if (normalizedChoice === "self-hosted") await clearConnectedGuildNow(config);
   return { ok: true };
 }
 
@@ -438,14 +489,14 @@ export async function setDeploymentChoice(config, choice) {
 //
 // Returns the plaintext token for the same one-time-display reason as
 // enableDiscordBotAdapter() above.
-export async function regenerateDiscordBotToken(config) {
+export function regenerateDiscordBotToken(config) {
+  return withStateLock(() => regenerateTokenNow(config));
+}
+
+async function regenerateTokenNow(config) {
   const repoRoot = config.repoRoot;
-  const tokenFile = resolve(repoRoot, DEFAULT_TOKEN_FILE);
-  if (!existsSync(dirname(tokenFile))) mkdirSync(dirname(tokenFile), { recursive: true });
   const token = randomBytes(32).toString("hex");
-  writeFileSync(tokenFile, `${token}\n`, { mode: 0o600 });
-  try { chmodSync(tokenFile, 0o600); } catch {}
-  await updateEnvFileValues(repoRoot, {
+  const tokenFile = await writeTokenAndEnv(repoRoot, token, {
     [MANAGED_ENV_KEYS.directToken]: "",
     [MANAGED_ENV_KEYS.tokenFile]: DEFAULT_TOKEN_FILE
   });
@@ -474,7 +525,7 @@ export async function regenerateDiscordBotToken(config) {
   // "Connect to hosted bot" button back into view. Without this, an
   // operator who regenerates their token has no way back into the
   // registration flow at all.
-  await clearHostedBotConnectedGuild(config);
+  await clearConnectedGuildNow(config);
   return { ok: true, token };
 }
 
@@ -497,12 +548,16 @@ export async function regenerateDiscordBotToken(config) {
 // (from disabled) still goes through enableDiscordBotAdapter() and
 // mints a token. tokenMinted tells the route handler whether to include
 // `token` in its response.
-export async function applyDiscordBotEnableRequest(config, roleIdsByTier = {}, options = {}) {
+export function applyDiscordBotEnableRequest(config, roleIdsByTier = {}, options = {}) {
+  return withStateLock(() => applyEnableRequestNow(config, roleIdsByTier, options));
+}
+
+async function applyEnableRequestNow(config, roleIdsByTier, options) {
   if (discordAdapterEnabled(config)) {
-    const result = await updateDiscordBotRoleIds(config, roleIdsByTier, options);
+    const result = await updateRoleIdsNow(config, roleIdsByTier, options);
     return { ok: result.ok, tokenMinted: false };
   }
-  const result = await enableDiscordBotAdapter(config, roleIdsByTier, options);
+  const result = await enableAdapterNow(config, roleIdsByTier, options);
   return { ok: result.ok, tokenMinted: true, token: result.token, tokenFile: result.tokenFile };
 }
 

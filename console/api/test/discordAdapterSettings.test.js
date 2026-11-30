@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, statSync } from "node:fs";
+import { mkdtempSync, writeFileSync, readFileSync, existsSync, mkdirSync, statSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
@@ -770,4 +770,51 @@ test("updateDiscordBotRoleIds does NOT clear a persisted hosted-bot connection w
 
   delete process.env.DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID;
   delete process.env.DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME;
+});
+
+function clearAdapterEnv() {
+  for (const key of ["DUNE_DISCORD_ADAPTER_ENABLED", "DUNE_DISCORD_ADAPTER_TOKEN", "DUNE_DISCORD_ADAPTER_TOKEN_FILE", "DUNE_BOT_API_TOKEN_FILE", "DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE"]) delete process.env[key];
+}
+
+test("two first-time enables at once mint one token, and it is the live one", async () => {
+  clearAdapterEnv();
+  const config = { repoRoot: mkdtempSync(join(tmpdir(), "discord-adapter-concurrent-")) };
+  const results = await Promise.all([
+    applyDiscordBotEnableRequest(config, {}),
+    applyDiscordBotEnableRequest(config, {})
+  ]);
+  const minted = results.filter((result) => result.tokenMinted);
+  assert.equal(minted.length, 1, "only one of the two requests may mint a token");
+  assert.equal(readDiscordBotApiToken(config), minted[0].token);
+});
+
+for (const [name, change] of [["regenerate", (config) => regenerateDiscordBotToken(config)], ["enable", (config) => enableDiscordBotAdapter(config, {})]]) {
+  test(`${name}: a failed .env write leaves the previous token in place and no staged file behind`, async () => {
+    clearAdapterEnv();
+    const dir = mkdtempSync(join(tmpdir(), `discord-adapter-envfail-${name}-`));
+    const secrets = join(dir, "runtime", "secrets");
+    mkdirSync(secrets, { recursive: true });
+    const tokenFile = join(secrets, "discord-adapter-token.txt");
+    writeFileSync(tokenFile, "previous-example-token\n", { mode: 0o600 });
+    process.env.DUNE_DISCORD_ADAPTER_TOKEN_FILE = tokenFile;
+    // A directory where .env belongs makes every .env write fail.
+    mkdirSync(join(dir, ".env"));
+
+    await assert.rejects(() => change({ repoRoot: dir }));
+
+    assert.equal(readFileSync(tokenFile, "utf8"), "previous-example-token\n");
+    assert.equal(readDiscordBotApiToken({ repoRoot: dir }), "previous-example-token");
+    assert.deepEqual(readdirSync(secrets), ["discord-adapter-token.txt"]);
+  });
+}
+
+test("a failed change does not block the changes queued after it", async () => {
+  clearAdapterEnv();
+  const dir = mkdtempSync(join(tmpdir(), "discord-adapter-queue-"));
+  mkdirSync(join(dir, ".env"));
+  const failing = regenerateDiscordBotToken({ repoRoot: dir });
+  const next = mkdtempSync(join(tmpdir(), "discord-adapter-queue-next-"));
+  const following = regenerateDiscordBotToken({ repoRoot: next });
+  await assert.rejects(() => failing);
+  assert.equal((await following).ok, true);
 });
