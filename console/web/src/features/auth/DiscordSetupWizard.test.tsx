@@ -373,17 +373,29 @@ describe("DiscordSetupWizard: already-active state, no identity for this session
     expect(screen.getByText("Edit App")).toBeTruthy();
   });
 
-  it("groups the three short actions together and cancels without starting Discord authorization", async () => {
+  it("groups the two short actions together and shows no idle Cancel inside Settings (UI-17)", async () => {
     stubFullyActiveNoIdentity();
     const onCancel = vi.fn();
     render(<DiscordSetupWizard embedded onDone={() => {}} onCancel={onCancel} />);
     const actions = await screen.findByRole("group", { name: "Discord Settings Actions" });
-    expect([...actions.querySelectorAll("a,button")].map(element => element.textContent)).toEqual(["Edit Access", "Edit App", "Cancel"]);
-    expect(screen.getAllByRole("button", { name: "Cancel" })).toHaveLength(1);
+    expect([...actions.querySelectorAll("a,button")].map(element => element.textContent)).toEqual(["Edit Access", "Edit App"]);
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(screen.getByRole("link", { name: "Edit Access" })).toHaveAttribute("href", "/api/auth/discord/start?setup=1");
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(mockPost).not.toHaveBeenCalled();
+  });
+
+  it("does not repeat the card's own 'Discord Sign In' heading inside Settings, but the full-page flow keeps its heading and Cancel (UI-17)", async () => {
+    stubFullyActiveNoIdentity();
+    const { unmount } = render(<DiscordSetupWizard embedded onDone={() => {}} onCancel={() => {}} />);
+    await screen.findByRole("group", { name: "Discord Settings Actions" });
+    expect(screen.queryByRole("heading", { name: "Discord Sign In" })).toBeNull();
+    unmount();
+    const onCancel = vi.fn();
+    render(<DiscordSetupWizard onDone={() => {}} onCancel={onCancel} />);
+    expect(await screen.findByRole("heading", { name: "Discord Sign In", level: 1 })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(onCancel).toHaveBeenCalledOnce();
-    expect(mockPost).not.toHaveBeenCalled();
   });
 
   it("the mapping-update link still sets the embedded return marker like the authorize step's own link does", async () => {

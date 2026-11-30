@@ -294,7 +294,8 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
 
   const body = (
     <>
-        <Heading>{step === "active" ? "Discord Sign In" : "Set Up Discord Sign In"}</Heading>
+        {/* Inside Settings the card header above already says "Discord Sign In". */}
+        {!(embedded && step === "active") && <Heading>{step === "active" ? "Discord Sign In" : "Set Up Discord Sign In"}</Heading>}
 
         {step === "loading" && <p className="loading-dots">Checking this console&apos;s Discord configuration</p>}
 
@@ -367,7 +368,8 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
               }}
             >Edit Access</a>
             <button type="button" className="settings-link-action" onClick={() => { setAppSaved(false); setAppPath("have-app"); setForceReconfigure(true); }}>Edit App</button>
-            <button type="button" className="login-password-toggle" onClick={onCancel}>Cancel</button>
+            {/* Nothing is being edited here, so Cancel only makes sense on the full-page flow. In Settings the card header collapses this panel. */}
+            {!embedded && <button type="button" className="login-password-toggle" onClick={onCancel}>Cancel</button>}
             </div>
           </>
         )}
