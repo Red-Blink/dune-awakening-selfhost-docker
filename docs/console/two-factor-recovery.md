@@ -52,9 +52,23 @@ Use one at the login screen.
 
 That code is consumed and you are dropped into a forced re-enrollment: scan
 a new QR, confirm a code, and you are issued a fresh set of 10 codes. Save
-those too. **The old authenticator and the remaining old codes stop working
-the moment that re-enrollment is confirmed** — not before. Until you finish,
-the old set is still valid, so do not walk away from the setup screen.
+those too. **The old authenticator and the remaining old codes are replaced
+the moment that re-enrollment is confirmed.**
+
+Between using the code and confirming, the recovery is pending for 10 minutes.
+During that time the old authenticator and the other old codes are refused, and
+so are the Settings actions that ask for an authenticator code (change
+password, regenerate recovery codes, disable two-factor).
+
+If you do not finish (you sign out, close the tab, or the console restarts or
+updates):
+
+- **Within the 10 minutes:** sign in again with your password and the **same**
+  recovery code. This opens a new setup screen and closes the earlier one. It
+  does not add time to the 10 minutes.
+- **After the 10 minutes:** the previous factor is back. Your old authenticator
+  and your other unused codes work again. The code you used stays spent, unless
+  it was the only one left, in which case it can be used again.
 
 This is deliberate. A recovery code is a one-shot escape hatch that always
 lands you in a re-setup, never in a normal session — so a leaked code sheet
@@ -169,6 +183,31 @@ else's session, this is Case 3 — follow the reset above. If it does not
 line up with anything you can account for, treat the shared
 `ADMIN_PASSWORD` as compromised: rotate it *first*, then do the reset, then
 enroll.
+
+## Limit on authenticator code attempts
+
+There is a per-account limit on authenticator code attempts. Only attempts that
+gave the correct password count. After 5 wrong codes in a row, codes are not
+checked for 30 seconds. Each further wrong code doubles the wait, up to 15
+minutes. A correct code clears the count, and so does setting up a new
+authenticator. The count survives a console restart.
+
+While the wait is running, you can still sign in with your password and a
+recovery code. If you did not type those wrong codes yourself, someone else
+knows your password: change it.
+
+## Every new code is reported as already used
+
+The console accepts a code only if it is newer than the last one it accepted.
+If a code was accepted while the console host and your authenticator both had a
+clock set ahead, then after the clocks are corrected, new codes are reported as
+already used until real time passes the time of that accepted code. These
+attempts do not count toward the limit above. You can:
+
+- wait until then;
+- sign in with your password and a recovery code, and set up two-factor again
+  (Case 1); or
+- reset it from the host (Case 3).
 
 ## A note on rate limiting
 

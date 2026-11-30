@@ -3084,6 +3084,7 @@
     "Signed in with Discord as",
     "Signed-in Account",
     "Signing in...",
+    "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.",
     "Signing secret (optional)",
     "Signing you out so you can log back in with the new password.",
     "Single",
@@ -9543,9 +9544,9 @@
     "Back to sign in": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 187,
+        "line": 192,
         "nearby": [
-          "Loading setup",
+          "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.",
           "Cancel",
           "Sign In Again"
         ]
@@ -15429,7 +15430,7 @@
           "Authenticator Code",
           "6-digit code",
           "Loading setup",
-          "Cancel"
+          "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again."
         ]
       }
     ],
@@ -31718,8 +31719,8 @@
         "nearby": [
           "6-digit code",
           "Confirm",
-          "Cancel",
-          "Back to sign in"
+          "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.",
+          "Cancel"
         ]
       }
     ],
@@ -52082,7 +52083,7 @@
     "Sign In Again": [
       {
         "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
-        "line": 188,
+        "line": 193,
         "nearby": [
           "Cancel",
           "Back to sign in"
@@ -52166,6 +52167,18 @@
           "Open navigation",
           "Administrator",
           "Role:"
+        ]
+      }
+    ],
+    "Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.": [
+      {
+        "file": "console/web/src/features/auth/TotpSetupScreen.tsx",
+        "line": 189,
+        "nearby": [
+          "Confirm",
+          "Loading setup",
+          "Cancel",
+          "Back to sign in"
         ]
       }
     ],
