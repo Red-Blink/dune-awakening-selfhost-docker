@@ -1611,6 +1611,7 @@ async function handleApi(req, res) {
   if (!action || !evaluate(session, action)) {
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
+  req.authAction = action;
   // Second gate for the `player` tier (#1276): deny by default, independent of
   // the stored IAM policy. Everything listed in playerScope.js is scoped to the
   // caller in its own handler; nothing else is reachable.
@@ -1652,7 +1653,7 @@ async function handleApi(req, res) {
   }
   if (path === "/api/setup/write-oauth-config" && req.method === "POST") return writeOAuthConfig(req, res);
   if (path === "/api/setup/init" && req.method === "POST") return task(req, res, "setup", "init", {});
-  if (path === "/api/setup/tasks") return json(res, 200, { tasks: tasks.list().map(publicTask) });
+  if (path === "/api/setup/tasks") return json(res, 200, { tasks: tasks.list().filter((entry) => mayReadTask(req, entry)).map(publicTask) });
   if (path === "/api/public-directory/status") return json(res, 200, publicDirectory.publicState());
   if (path.startsWith("/api/setup/tasks/")) return taskRoute(req, res, path);
 
@@ -2944,7 +2945,7 @@ async function liveMapTeleportPlayerRoute(req, res) {
       buildDuneArgs("adminTeleport", taskPayload);
       if (!applyMutationRateLimit(req, res, "live-map.teleport.live")) return;
       audit(config, req, "live-map.teleport.live", { playerId: resolved.playerId, x: payload.x, y: payload.y, z: payload.z, partitionId: resolved.partitionId });
-      return json(res, 202, { path: "live", task: tasks.create("admin", "adminTeleport", taskPayload) });
+      return json(res, 202, { path: "live", task: startTask(req, "admin", "adminTeleport", taskPayload) });
     } catch (error) {
       const failure = apiErrorPayload(error, 400);
       return json(res, failure.status, failure.body);
@@ -3992,7 +3993,7 @@ async function databasePasswordRoute(req, res) {
   db = createDb(config);
   try { await previousDb.close(); } catch {}
   audit(config, req, "database.change-password", { user: "dune", password: "<redacted>" });
-  return json(res, 202, { ok: true, user: "dune", task: tasks.create("server", "restartAll", {}) });
+  return json(res, 202, { ok: true, user: "dune", task: startTask(req, "server", "restartAll", {}) });
 }
 
 function validateDatabasePassword(value) {
@@ -4917,6 +4918,17 @@ async function dbPlayerUnsupported(req, res, path, feature) {
   });
 }
 
+// Starts a task for a request and records which action authorized it.
+function startTask(req, type, operation, payload, options = {}) {
+  return tasks.create(type, operation, payload, { ...options, requiredAction: req.authAction });
+}
+
+// The owner reads every task. Other tiers read the tasks started by an action
+// their own policy permits, so a task with no recorded action is owner-only.
+function mayReadTask(req, entry) {
+  return req.authSession?.tier === "owner" || Boolean(entry.requiredAction && principalMay(req, entry.requiredAction));
+}
+
 async function task(req, res, type, operation, payload, options = {}) {
   try {
     buildDuneArgs(operation, payload);
@@ -4929,7 +4941,7 @@ async function task(req, res, type, operation, payload, options = {}) {
   // Only `payload` is audited. Secrets travel in options.env, which is never
   // written to the audit log nor stored on the task -- keep it that way.
   audit(config, req, `task.${operation}`, payload);
-  return json(res, 202, { task: tasks.create(type, operation, payload, options) });
+  return json(res, 202, { task: startTask(req, type, operation, payload, options) });
 }
 
 // Restart Queue gate. When the queue is enabled and real players are online, a
@@ -5402,7 +5414,7 @@ async function mapSettingsRoute(req, res) {
     ...(restart ? restartPayload("map", map, partitionId) : { restartMode: "none", restartLabel: map })
   };
   audit(config, req, "maps.settings.save", { map, partitionId, modeChanged, memoryChanged, restartMode: payload.restartMode });
-  return json(res, 202, { task: tasks.create("maps", "mapsApplySettings", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "mapsApplySettings", payload) });
 }
 
 async function userSettingsSchemaRoute(res) {
@@ -5466,7 +5478,7 @@ async function userSettingsSaveRoute(req, res) {
   audit(config, req, "maps.user-settings.save", { scope: payload.scope, map: payload.map, partitionId: payload.partitionId, restartMode: payload.restartMode });
   if (body.deferRestart === true) markDeferredRestartPending(config, deferredRestartLabel(payload));
   if (await maybeQueueRestart(req, res, "maps", "userSettingsSaveAndRestart", payload)) return;
-  return json(res, 202, { task: tasks.create("maps", "userSettingsSaveAndRestart", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "userSettingsSaveAndRestart", payload) });
 }
 
 async function userSettingsResetRoute(req, res) {
@@ -5476,7 +5488,7 @@ async function userSettingsResetRoute(req, res) {
   audit(config, req, "maps.user-settings.reset", { scope: payload.scope, map: payload.map, partitionId: payload.partitionId, restartMode: payload.restartMode });
   if (body.deferRestart === true) markDeferredRestartPending(config, deferredRestartLabel(payload));
   if (await maybeQueueRestart(req, res, "maps", "userSettingsResetAndRestart", payload)) return;
-  return json(res, 202, { task: tasks.create("maps", "userSettingsResetAndRestart", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "userSettingsResetAndRestart", payload) });
 }
 
 async function userSettingsRawWriteRoute(req, res) {
@@ -5485,7 +5497,7 @@ async function userSettingsRawWriteRoute(req, res) {
   audit(config, req, "maps.user-settings.raw-write", { scope: payload.scope, map: payload.map, partitionId: payload.partitionId, restartMode: payload.restartMode });
   if (body.deferRestart === true) markDeferredRestartPending(config, deferredRestartLabel(payload));
   if (await maybeQueueRestart(req, res, "maps", "userSettingsRawAndRestart", payload)) return;
-  return json(res, 202, { task: tasks.create("maps", "userSettingsRawAndRestart", payload) });
+  return json(res, 202, { task: startTask(req, "maps", "userSettingsRawAndRestart", payload) });
 }
 
 function userSettingsTaskPayload(body) {
@@ -5675,7 +5687,7 @@ async function playerTeleportRoute(req, res, path) {
     }
     buildDuneArgs("adminTeleport", payload);
     audit(config, req, "task.adminTeleport", { ...payload, playerId: redact(payload.playerId) });
-    return json(res, 202, { task: tasks.create("admin", "adminTeleport", payload), message: payload.message });
+    return json(res, 202, { task: startTask(req, "admin", "adminTeleport", payload), message: payload.message });
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
@@ -8281,7 +8293,7 @@ function taskRoute(req, res, path) {
   const parts = path.split("/");
   const id = parts[4];
   const taskObj = tasks.get(id);
-  if (!taskObj) return json(res, 404, { error: "Task not found" });
+  if (!taskObj || !mayReadTask(req, taskObj)) return json(res, 404, { error: "Task not found" });
   if (parts[5] === "stream") {
     res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache", connection: "keep-alive" });
     res.write(`data: ${JSON.stringify(publicTask(taskObj))}\n\n`);
@@ -8953,7 +8965,7 @@ async function saveServerFuncomToken(req, res) {
   const body = await readJson(req);
   writeFuncomToken(config, body.token);
   audit(config, req, "server.save-funcom-token", { token: "<redacted>" });
-  return json(res, 202, { task: tasks.create("server", "restartAll", {}) });
+  return json(res, 202, { task: startTask(req, "server", "restartAll", {}) });
 }
 
 async function funcomTokenCheckRoute(req, res, url) {
