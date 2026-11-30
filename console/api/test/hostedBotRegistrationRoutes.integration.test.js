@@ -281,6 +281,8 @@ test("hosted-bot/register requires owner tier -- an admin-tier session gets a re
     // admin-tier harness.
     DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP: "",
     DISCORD_OAUTH_OWNER_ALLOWLIST: "",
+    // This admin signs in without Discord two-factor, which the default now requires.
+    DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none",
     // Test-only override (config.js, fix round 1) -- points the route's
     // outbound call at our own local listener instead of the real, live
     // mentat-backend.darkdante.org, so "zero hits" below is a real,
@@ -294,13 +296,13 @@ test("hosted-bot/register requires owner tier -- an admin-tier session gets a re
     await waitForHealth(consolePort);
 
     const start = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/start`, { redirect: "manual" });
-    const pendingStateValue = cookieFrom(start.headers.getSetCookie() || [], "discord_oauth_state");
+    const pendingStateValue = cookieFrom(start.headers.getSetCookie() || [], "__Secure-discord_oauth_state");
 
     const callback = await fetch(
       `http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=validcode&state=${encodeURIComponent(pendingStateValue)}`,
-      { redirect: "manual", headers: { cookie: `discord_oauth_state=${pendingStateValue}` } }
+      { redirect: "manual", headers: { cookie: `__Secure-discord_oauth_state=${pendingStateValue}` } }
     );
-    assert.equal(callback.status, 200, "handoff-backed sign-in must complete");
+    assert.equal(callback.status, 303, "handoff-backed sign-in must complete");
     const sessionValue = cookieFrom(callback.headers.getSetCookie(), "asc_session");
     assert.ok(sessionValue, "callback must mint a real session cookie");
 

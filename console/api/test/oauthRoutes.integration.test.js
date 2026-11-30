@@ -1376,13 +1376,13 @@ test("admin-tier session gets a real 403 changing Discord admin role IDs via POS
   try {
     await waitForHealth(consolePort);
     const start = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/start`, { redirect: "manual" });
-    const pendingStateValue = sessionCookieValue(start.headers.getSetCookie() || [], "discord_oauth_state");
+    const pendingStateValue = sessionCookieValue(start.headers.getSetCookie() || [], "__Secure-discord_oauth_state");
 
     const callback = await fetch(
       `http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=validcode&state=${encodeURIComponent(pendingStateValue)}`,
-      { redirect: "manual", headers: { cookie: `discord_oauth_state=${pendingStateValue}` } }
+      { redirect: "manual", headers: { cookie: `__Secure-discord_oauth_state=${pendingStateValue}` } }
     );
-    assert.equal(callback.status, 200, "handoff-backed sign-in must complete");
+    assert.equal(callback.status, 303, "handoff-backed sign-in must complete");
     const sessionValue = sessionCookieValue(callback.headers.getSetCookie(), "asc_session");
     assert.ok(sessionValue, "callback must mint a real session cookie");
 
@@ -1479,10 +1479,10 @@ register(${JSON.stringify(`data:text/javascript,${encodeURIComponent(OPEN_UPDATE
   try {
     await waitForHealth(consolePort);
     const start = await fetch(`${base}/api/auth/discord/start`, { redirect: "manual" });
-    const pendingState = sessionCookieValue(start.headers.getSetCookie() || [], "discord_oauth_state");
+    const pendingState = sessionCookieValue(start.headers.getSetCookie() || [], "__Secure-discord_oauth_state");
     const callback = await fetch(
       `${base}/api/auth/discord/callback?code=validcode&state=${encodeURIComponent(pendingState)}`,
-      { redirect: "manual", headers: { cookie: `discord_oauth_state=${pendingState}` } }
+      { redirect: "manual", headers: { cookie: `__Secure-discord_oauth_state=${pendingState}` } }
     );
     const cookie = `asc_session=${sessionCookieValue(callback.headers.getSetCookie(), "asc_session")}`;
     const state = await (await fetch(`${base}/api/auth/state`, { headers: { cookie } })).json();
@@ -1535,13 +1535,13 @@ test("admin-tier session gets a real 403 disabling the Discord Bot adapter via P
   try {
     await waitForHealth(consolePort);
     const start = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/start`, { redirect: "manual" });
-    const pendingStateValue = sessionCookieValue(start.headers.getSetCookie() || [], "discord_oauth_state");
+    const pendingStateValue = sessionCookieValue(start.headers.getSetCookie() || [], "__Secure-discord_oauth_state");
 
     const callback = await fetch(
       `http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=validcode&state=${encodeURIComponent(pendingStateValue)}`,
-      { redirect: "manual", headers: { cookie: `discord_oauth_state=${pendingStateValue}` } }
+      { redirect: "manual", headers: { cookie: `__Secure-discord_oauth_state=${pendingStateValue}` } }
     );
-    assert.equal(callback.status, 200, "handoff-backed sign-in must complete");
+    assert.equal(callback.status, 303, "handoff-backed sign-in must complete");
     const sessionValue = sessionCookieValue(callback.headers.getSetCookie(), "asc_session");
     assert.ok(sessionValue, "callback must mint a real session cookie");
 
