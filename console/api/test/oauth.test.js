@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, resolveBootstrapTier, parseDiscordAllowlist, buildAuthorizeUrl, oauthError, createOAuthTierResolver, oauthStateCookie, clearOAuthStateCookie, oauthCallbackFailure } from "../src/integrations/discord/oauth.js";
+import { requiredMfaTiers } from "../src/integrations/discord/roleTiers.js";
 
 function jsonResponse(payload, status = 200) {
   return new Response(JSON.stringify(payload), { status, headers: { "content-type": "application/json" } });
@@ -460,3 +461,16 @@ test("pending state: anonymous (unowned) issuing still cannot grow past maxEntri
   for (let i = 0; i < 10; i += 1) store.issue();
   assert.equal(store.size(), 4);
 });
+
+test("mfa gate default: owner and admin once a home guild or the console authenticator is set up", () => {
+  const home = { homeGuildId: "111111111111111111" };
+  for (const value of [undefined, "", "  ", "nonsense"]) {
+    assert.deepEqual(requiredMfaTiers(value, home), ["owner", "admin"], String(value));
+    assert.deepEqual(requiredMfaTiers(value, { totpEnabled: true }), ["owner", "admin"], String(value));
+    assert.deepEqual(requiredMfaTiers(value, {}), [], String(value));
+  }
+  assert.deepEqual(requiredMfaTiers("none", { ...home, totpEnabled: true }), []);
+  assert.deepEqual(requiredMfaTiers(" None ", home), []);
+  assert.deepEqual(requiredMfaTiers("moderator", home), ["moderator"], "a listed value is taken as written");
+});
+

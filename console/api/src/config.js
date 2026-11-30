@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, statSync, chownSync } from "node:fs";
-import { parseRoleIdList, parseTierList, roleTierConflicts } from "./integrations/discord/roleTiers.js";
+import { parseRoleIdList, requiredMfaTiers, roleTierConflicts } from "./integrations/discord/roleTiers.js";
 import { dirname, resolve } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
@@ -372,11 +372,13 @@ export function loadConfig() {
     // mapping is unsound and Discord sign-in is refused until it is fixed.
     discordConsoleRoleTierConflicts: roleTierConflicts(discordConsoleRoleTiers),
     // Tiers that require the Discord ACCOUNT to have 2FA enabled (§2.1.1 item 4).
-    // Unset or empty -> gate off (opt-in). A value like "owner,admin" enables it.
-    // Opt-in: an existing operator whose Discord account has no
-    // 2FA must not lose sign-in on upgrade. The settings form suggests
-    // "owner,admin"; nothing is enforced until the operator saves a value.
-    discordOAuthRequireMfaTiers: parseTierList(process.env.DISCORD_OAUTH_REQUIRE_MFA_TIERS),
+    // Unset or empty -> owner and admin, once a home guild is configured or the
+    // console's authenticator is enabled. "none" turns the gate off; password
+    // sign-in is not affected either way.
+    discordOAuthRequireMfaTiers: requiredMfaTiers(process.env.DISCORD_OAUTH_REQUIRE_MFA_TIERS, {
+      homeGuildId: oauthHomeGuildId,
+      totpEnabled: process.env.CONSOLE_TOTP_ENABLED === "1"
+    }),
     // Optional signed handoff to a companion bot (§2.1). When configured it is
     // the authoritative tier source and the role mapping above is not used.
     discordBotHandoffSecret: readInlineOrFile(process.env.DISCORD_BOT_HANDOFF_SECRET, resolve(secretsDir, "discord-bot-handoff-secret.txt")),

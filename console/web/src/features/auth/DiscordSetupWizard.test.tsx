@@ -544,7 +544,7 @@ describe("DiscordSetupWizard: role/MFA pre-fill on the map step (§4.3)", () => 
             DISCORD_CONSOLE_ADMIN_ROLE_IDS: "111111111111111111",
             DISCORD_CONSOLE_MODERATOR_ROLE_IDS: "",
             DISCORD_CONSOLE_PLAYER_ROLE_IDS: "222222222222222222",
-            DISCORD_OAUTH_REQUIRE_MFA_TIERS: "",
+            DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none",
           },
           config: { discordOAuthAppConfigured: true },
         } as never);
@@ -563,9 +563,29 @@ describe("DiscordSetupWizard: role/MFA pre-fill on the map step (§4.3)", () => 
     await waitFor(() => expect(adminInput.value).toBe("111111111111111111"));
     const playerInput = screen.getByLabelText(/player role/i) as HTMLInputElement;
     expect(playerInput.value).toBe("222222222222222222");
-    // Saved config had no MFA requirement -- the checkbox must reflect that,
+    // Saved config turned the MFA requirement off -- the checkbox must reflect that,
     // not silently default to checked (the real bug this pre-fill fixes).
     const mfaCheckbox = screen.getByLabelText(/Require Discord 2FA For Owners And Admins/i) as HTMLInputElement;
     expect(mfaCheckbox.checked).toBe(false);
+  });
+
+  it("ticks the MFA requirement when the saved value is empty, which means required", async () => {
+    mockApi.mockImplementation((path: string) => {
+      if (path === "/api/settings") {
+        return Promise.resolve({
+          serverConfig: { DISCORD_OAUTH_CLIENT_ID: "123456789012345678", DISCORD_CONSOLE_ADMIN_ROLE_IDS: "111111111111111111", DISCORD_OAUTH_REQUIRE_MFA_TIERS: "" },
+          config: { discordOAuthAppConfigured: true },
+        } as never);
+      }
+      if (path === "/api/setup/discord-identity") {
+        return Promise.resolve({ user: { id: "u1", username: "owner", mfaEnabled: true }, guilds: [{ id: "333333333333333333", name: "My Server", owner: true }] } as never);
+      }
+      return Promise.reject(new Error(`unexpected api call: ${path}`));
+    });
+    render(<DiscordSetupWizard onDone={() => {}} onCancel={() => {}} />);
+    const adminInput = await screen.findByLabelText(/admin role/i) as HTMLInputElement;
+    await waitFor(() => expect(adminInput.value).toBe("111111111111111111"));
+    const mfaCheckbox = screen.getByLabelText(/Require Discord 2FA For Owners And Admins/i) as HTMLInputElement;
+    expect(mfaCheckbox.checked).toBe(true);
   });
 });

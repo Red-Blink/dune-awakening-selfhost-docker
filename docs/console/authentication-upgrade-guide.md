@@ -485,7 +485,12 @@ has no two-factor enabled (and names the Discord setting to fix it).
 - **Upgrading from an earlier build that already had Discord sign-in:** your
   existing owner list and bootstrap setting keep working unchanged. Because
   the console now reads roles, Discord asks each person to authorize the
-  application once more. The 2FA requirement is off until you turn it on.
+  application once more.
+- **Discord 2FA is required for Owner and Admin by default.** If
+  `DISCORD_OAUTH_REQUIRE_MFA_TIERS` is unset or empty, an Owner or Admin whose
+  Discord account has no 2FA is refused Discord sign-in after updating. Enable
+  2FA on that Discord account, or set the value to `none` and run
+  `dune console restart`. Password sign-in is not affected.
 - **Running a companion bot with a signed tier handoff?** The bot stays the
   single source of truth; the role fields are ignored while the handoff is
   configured.

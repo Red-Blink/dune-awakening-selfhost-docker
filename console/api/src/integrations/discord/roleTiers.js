@@ -61,6 +61,16 @@ export function parseTierList(value) {
   return [...new Set(String(value || "").split(",").map((t) => t.trim().toLowerCase()).filter((t) => TIER_ORDER.includes(t)))];
 }
 
+// The tiers whose Discord account must have 2FA. "none" turns the gate off.
+// With no valid tier listed, owner and admin are gated wherever a home guild is
+// configured or the console's own authenticator is enabled.
+export function requiredMfaTiers(value, { homeGuildId = "", totpEnabled = false } = {}) {
+  if (String(value || "").trim().toLowerCase() === "none") return [];
+  const listed = parseTierList(value);
+  if (listed.length) return listed;
+  return homeGuildId || totpEnabled ? ["owner", "admin"] : [];
+}
+
 // Separation of duties: one Discord role may map to ONE console tier. A role
 // listed under two tiers (Sentinel's own data has the same role as both owner
 // and admin) would silently make every holder the higher tier -- with the

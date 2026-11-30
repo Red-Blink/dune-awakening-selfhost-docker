@@ -404,7 +404,7 @@ describe("Discord OAuth disable / enable / forget (#676 §6)", { concurrency: 4 
     test("refuses with a distinguishable warning when Discord's own MFA does not cover the acting tier", async () => {
       const port = await getFreePort();
       const tempDir = mkdtempSync(join(tmpdir(), "discord-zerofa-warn-"));
-      const consoleProc = startConsole(port, tempDir, { ...DISCORD_ENV, CONSOLE_TOTP_ENABLED: "1", DISCORD_OAUTH_REQUIRE_MFA_TIERS: "" });
+      const consoleProc = startConsole(port, tempDir, { ...DISCORD_ENV, CONSOLE_TOTP_ENABLED: "1", DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none" });
       try {
         await waitForHealth(port, 20000, consoleProc.logs);
         const password = readGeneratedPassword(tempDir);
@@ -480,7 +480,7 @@ describe("Discord OAuth disable / enable / forget (#676 §6)", { concurrency: 4 
     test("does not warn when Discord OAuth was just disabled in-process, before any restart", async () => {
       const port = await getFreePort();
       const tempDir = mkdtempSync(join(tmpdir(), "discord-zerofa-inprocess-disabled-"));
-      const consoleProc = startConsole(port, tempDir, { ...DISCORD_ENV, CONSOLE_TOTP_ENABLED: "1", DISCORD_OAUTH_REQUIRE_MFA_TIERS: "" });
+      const consoleProc = startConsole(port, tempDir, { ...DISCORD_ENV, CONSOLE_TOTP_ENABLED: "1", DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none" });
       try {
         await waitForHealth(port, 20000, consoleProc.logs);
         const password = readGeneratedPassword(tempDir);

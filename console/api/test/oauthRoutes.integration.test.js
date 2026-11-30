@@ -99,6 +99,8 @@ function startConsole(consolePort, discordPort, tempDir, extraEnv = {}) {
       DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP: "1",
       DISCORD_OAUTH_OWNER_ALLOWLIST: USER_ID,
       DISCORD_HOME_GUILD_ID: HOME_GUILD,
+      // Most identities here have no Discord 2FA; the gate has its own tests.
+      DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none",
       ...extraEnv
     },
     stdio: ["ignore", "pipe", "pipe"]
@@ -517,7 +519,23 @@ test("roles: a home-guild member with no mapped role is denied, with no session"
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
 
-test("2FA gate: opt-in; when set, an admin without Discord 2FA is refused and told why, and one with it is admitted", async () => {
+test("2FA gate: on for admin when the setting is empty; \"none\" turns it off", async () => {
+  for (const [value, status] of [["", 403], ["none", 303]]) {
+    const consolePort = await getFreePort(); const discordPort = await getFreePort();
+    const tempDir = mkdtempSync(join(tmpdir(), "oauth-mfa-default-"));
+    const console = startConsole(consolePort, discordPort, tempDir, { ...ROLE_ENV, DISCORD_OAUTH_REQUIRE_MFA_TIERS: value });
+    const discordServer = await startFakeDiscord(discordPort);
+    try {
+      await waitForHealth(consolePort);
+      const admin = await signInWithCode(consolePort, "admin"); // admin role, mfa_enabled false
+      assert.equal(admin.status, status, `value "${value}": ${admin.body.slice(0, 200)}`);
+      const moderator = await signInWithCode(consolePort, "moderator");
+      assert.equal(moderator.status, 303, "tiers below admin are not gated by default");
+    } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
+  }
+});
+
+test("2FA gate: when set, an admin without Discord 2FA is refused and told why, and one with it is admitted", async () => {
   const consolePort = await getFreePort(); const discordPort = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "oauth-mfa-"));
   const console = startConsole(consolePort, discordPort, tempDir, { ...ROLE_ENV, DISCORD_OAUTH_REQUIRE_MFA_TIERS: "owner,admin" });
@@ -768,7 +786,7 @@ test("guided setup: anonymous cannot start; the owner round-trip mints no sessio
     const env = readFileSync(join(tempDir, ".env"), "utf8");
     assert.match(env, new RegExp(`^DISCORD_HOME_GUILD_ID="?${HOME_GUILD}"?$`, "m"));
     assert.match(env, new RegExp(`^DISCORD_CONSOLE_ADMIN_ROLE_IDS="?${ADMIN_ROLE}"?$`, "m"));
-    assert.match(env, /^DISCORD_OAUTH_REQUIRE_MFA_TIERS=""?$/m, "an owner without Discord 2FA cannot require it");
+    assert.match(env, /^DISCORD_OAUTH_REQUIRE_MFA_TIERS="?none"?$/m, "an owner without Discord 2FA cannot require it");
     // The captured identity is consumed; the owner session itself lives on.
     assert.equal((await fetch(`http://127.0.0.1:${consolePort}/api/setup/discord-identity`, { headers: H })).status, 404);
     assert.equal((await fetch(`http://127.0.0.1:${consolePort}/api/auth/me`, { headers: H })).status, 200);
