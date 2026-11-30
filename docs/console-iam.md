@@ -224,6 +224,10 @@ moderator and player; the observer tier is editable only through
 - **observer** — minimal server-status viewer (`server:read`) — "is the server
   up?" A richer read-only ops/audit definition is tracked for revision.
 
+Moderator and player sessions receive one generic sentence in place of database,
+system and command error text (`console/api/src/errorDisclosure.js`); the details
+are written to the console log. Validation messages reach them unchanged.
+
 Two catalog details make the admin/moderator line enforceable rather than
 all-or-nothing:
 

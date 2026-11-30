@@ -77,6 +77,7 @@ import { discordAdapterEnabled } from "./integrations/discord/adapter.js";
 import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js";
 import { actionForRoute, ROUTE_ACTIONS, NAMESPACES } from "./actions.js";
 import { playerMayCall, guildRosterForSession, playerOwnedAssetsBody, effectiveAccess, ownedViewForSession, statusBodyForSession, isOwnCharacterId } from "./playerScope.js";
+import { BACKEND_ERROR, PUBLIC_ERROR, isBackendError } from "./errorDisclosure.js";
 // Merged during the 2026-09-21 upstream rebase: upstream/main independently
 // added the customization-grant exports below while this branch added
 // resolveAllowedActions -- both are genuinely used (by unrelated features),
@@ -4808,13 +4809,13 @@ function apiErrorPayload(error, fallbackStatus = 500) {
   if (isPostgresUnavailableError(error, rawMessage)) {
     return {
       status: 503,
-      body: { error: POSTGRES_UNAVAILABLE_MESSAGE, reason: POSTGRES_UNAVAILABLE_MESSAGE }
+      body: { error: POSTGRES_UNAVAILABLE_MESSAGE, reason: POSTGRES_UNAVAILABLE_MESSAGE, [PUBLIC_ERROR]: true }
     };
   }
   const message = redact(friendlyJsonError(rawMessage));
   return {
     status: error?.statusCode || fallbackStatus,
-    body: { error: message, reason: message }
+    body: { error: message, reason: message, ...(isBackendError(error) ? { [BACKEND_ERROR]: true } : {}) }
   };
 }
 

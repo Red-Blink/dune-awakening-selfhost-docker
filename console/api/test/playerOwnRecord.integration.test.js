@@ -4,6 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import { GENERIC_ERROR_MESSAGE } from "../src/errorDisclosure.js";
 import { startDiscordConsole } from "../test-support/discordConsole.js";
 import { databaseUrl, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 
@@ -80,6 +81,33 @@ test("a player's list totals count only their own player and guild", { timeout: 
       const moderator = await consoleUnderTest.signIn();
       assert.equal((await (await consoleUnderTest.get("/api/players", moderator)).json()).totalPlayers, 3);
       assert.equal((await (await consoleUnderTest.get("/api/guilds", moderator)).json()).totalGuilds, 3);
+    } finally {
+      await consoleUnderTest.stop();
+    }
+  });
+});
+
+test("tiers below admin get generic text for a database error", { timeout: 120000 }, async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "player_db_error", unavailableLabel: "the error-text test" }, async (pool, database) => {
+    await seed(pool);
+    // A player's own-record lookup now fails, and so does any player list.
+    await pool.query("drop table dune.discord_player_links");
+    await pool.query("drop table dune.accounts");
+    await pool.query("create view dune.accounts as select (1/0)::bigint as id, ''::text as \"user\", ''::text as funcom_id, ''::text as platform_id, ''::text as platform_name");
+    const consoleUnderTest = await startDiscordConsole({ env: { ADMIN_DATABASE_URL: databaseUrl(database) } });
+    try {
+      for (const [tier, path] of [["player", "/api/players"], ["player", `/api/players/${DUNCAN.pawn}`], ["moderator", "/api/players"]]) {
+        consoleUnderTest.discord.tier = tier;
+        const response = await consoleUnderTest.get(path, await consoleUnderTest.signIn());
+        const text = await response.text();
+        assert.equal(response.status, 500, `${tier} ${path}: ${text}`);
+        assert.equal(JSON.parse(text).error, GENERIC_ERROR_MESSAGE, `${tier} ${path}: ${text}`);
+        assert.doesNotMatch(text, /discord_player_links|division by zero/);
+      }
+      assert.match(consoleUnderTest.logs(), /discord_player_links/);
+      consoleUnderTest.discord.tier = "admin";
+      const admin = await consoleUnderTest.get("/api/players", await consoleUnderTest.signIn());
+      assert.match(await admin.text(), /division by zero/);
     } finally {
       await consoleUnderTest.stop();
     }
