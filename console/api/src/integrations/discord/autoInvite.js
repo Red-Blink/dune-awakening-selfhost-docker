@@ -164,33 +164,33 @@ export function clearAutoInviteConfirmationIdCookie(secure = true) {
 // leg must close the popup and hand the outcome back to the opener, not
 // navigate the popup itself anywhere.
 //
-// Uses postMessage rather than openBotInviteWindow()'s existing bare
-// `.closed`-poll pattern -- that mechanism can only tell the opener "the
-// popup closed," with no way to carry WHICH outcome (ok/guildName/reason/
-// reclaimed) occurred. The visible on-page text is deliberately a FIXED,
-// generic string (never guildName/reason interpolated into raw HTML) --
-// the real outcome data only ever reaches the opener via the JSON-encoded
-// postMessage payload, which Core's own React app renders using JSX's own
-// auto-escaping, sidestepping any HTML-escaping-discipline risk here
-// entirely rather than relying on getting it right in this template
-// string. postMessage's targetOrigin is this page's own window.location.origin
-// (never "*") -- the opener is always this exact same console origin.
+// The outcome goes to the console over a BroadcastChannel, which only pages
+// of this console's own origin can join. The popup has no window.opener: it
+// travels through other sites, which must not be able to reach back into the
+// console tab. A channel also reaches the console when the page was opened
+// from the click-through link shown for a blocked popup.
+//
+// The visible on-page text is deliberately a FIXED, generic string (never
+// guildName/reason interpolated into raw HTML). The outcome travels in a JSON
+// data block, and Core's own React app renders it using JSX's own
+// auto-escaping. The script is a constant so that the response can permit
+// exactly it by hash (http/inlineScriptPolicy.js).
 // Round 4 (dune-awakening-selfhost-docker#876, design doc §13, issue #879):
-// confirmationId added to this postMessage payload -- this popup self-closes
-// ~1.2s after loading, so this is the ONLY hop where the opener window can
+// confirmationId added to this payload -- this popup self-closes
+// ~1.2s after loading, so this is the ONLY hop where the console window can
 // ever pick up the value it needs to later poll
 // /api/integrations/discord/hosted-bot/auto-invite/confirmation-status.
+export const AUTO_INVITE_COMPLETE_SCRIPT = `try {
+  var result = JSON.parse(document.getElementById("hosted-bot-auto-invite-result").textContent);
+  var channel = new BroadcastChannel("hosted-bot-auto-invite");
+  channel.postMessage({ type: "hosted-bot-auto-invite-complete", result: result });
+  channel.close();
+} catch (e) {}
+setTimeout(function () { window.close(); }, 1200);`;
+
 export function autoInviteCompletePage({ ok, guildName = "", reason = "", reclaimed = false, confirmationId = "" }) {
   const payload = { ok: Boolean(ok), guildName: String(guildName), reason: String(reason), reclaimed: Boolean(reclaimed), confirmationId: String(confirmationId) };
   const safeJson = JSON.stringify(payload).replace(/</g, "\\u003c");
   const message = ok ? "Request sent — check Discord to confirm the connection." : "Could not connect. Check the console for details.";
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Connecting…</title></head><body><p>${message}</p><noscript><p>Close this window and return to the console.</p></noscript><script>
-var result = ${safeJson};
-try {
-  if (window.opener) {
-    window.opener.postMessage({ type: "hosted-bot-auto-invite-complete", result: result }, window.location.origin);
-  }
-} catch (e) {}
-setTimeout(function () { window.close(); }, 1200);
-</script></body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Connecting…</title></head><body><p>${message}</p><noscript><p>Close this window and return to the console.</p></noscript><script type="application/json" id="hosted-bot-auto-invite-result">${safeJson}</script><script>${AUTO_INVITE_COMPLETE_SCRIPT}</script></body></html>`;
 }

@@ -105,20 +105,18 @@ function centeredPopupFeatures(width: number, height: number): string {
 // operator never loses their place in this wizard. Discord's own
 // bot-invite consent flow needs no redirect_uri at all. approving (or
 // cancelling) lands on Discord's own confirmation page inside the popup,
-// which the operator closes themselves. Polling `.closed` (there is no
-// cross-origin way to observe the popup's own navigation or get a
-// postMessage from Discord's page) is what lets the wizard notice the
-// operator is back without requiring them to click anything else here.
-function openBotInviteWindow(clientId: string, onClosed: () => void) {
-  const popup = window.open(buildMentatBotInviteUrl(clientId), "discord-bot-invite", centeredPopupFeatures(DISCORD_POPUP_WIDTH, DISCORD_POPUP_HEIGHT));
-  if (!popup) return; // popup blocked. the link below still works as a normal click-through
-  const timer = window.setInterval(() => {
-    if (popup.closed) {
-      window.clearInterval(timer);
-      onClosed();
-    }
-  }, 500);
+// which the operator closes themselves. The popup is opened with noopener,
+// so the pages in it cannot reach back into this tab. That also leaves no
+// handle to watch, so the wizard notices the operator is back when this
+// window next receives focus.
+function openBotInviteWindow(clientId: string, onReturn: () => void) {
+  window.addEventListener("focus", onReturn, { once: true });
+  window.open(buildMentatBotInviteUrl(clientId), "_blank", `${centeredPopupFeatures(DISCORD_POPUP_WIDTH, DISCORD_POPUP_HEIGHT)},noopener`);
 }
+
+// The channel autoInviteCompletePage() (console/api's autoInvite.js) posts
+// the outcome of a connection attempt on.
+const AUTO_INVITE_CHANNEL = "hosted-bot-auto-invite";
 
 type Choice = "hosted" | "self-hosted" | null;
 type Phase = "loading" | "disabled" | "enabled" | "failed";
@@ -272,8 +270,8 @@ export function DiscordBotSection() {
   // "confirm you've invited the bot" checkbox/copy for a connection that
   // was never a manual invite.
   const [connectedViaAutoInvite, setConnectedViaAutoInvite] = useState(false);
-  // Set once the "Add to Discord" popup closes (see openBotInviteWindow
-  // above). purely a UI acknowledgement so the operator gets some
+  // Set once the operator returns from the "Add to Discord" popup (see
+  // openBotInviteWindow above). purely a UI acknowledgement so the operator gets some
   // feedback that they're back, since there's no reliable cross-origin
   // way to confirm the invite actually succeeded from here.
   const [botInviteWindowClosed, setBotInviteWindowClosed] = useState(false);
@@ -405,25 +403,25 @@ export function DiscordBotSection() {
   // guild is never a safe combination.
   const autoInvitePending = autoInviteStatus === "awaiting-popup" || autoInviteBlockUntil !== null;
 
-  // Listens for the popup's own autoInviteCompletePage() postMessage
-  // (autoInvite.js, Core's /auto-invite/complete route). targetOrigin is
-  // always window.location.origin there (never "*"), so this handler only
-  // ever needs to trust same-origin messages, matching that page's own
-  // documented contract.
+  // Listens for the outcome autoInviteCompletePage() (autoInvite.js, Core's
+  // /auto-invite/complete route) broadcasts. Only pages of this console's own
+  // origin can join the channel, and no link back from the popup is needed.
   useEffect(() => {
-    function onMessage(event: MessageEvent) {
-      if (event.origin !== window.location.origin) return;
+    if (typeof BroadcastChannel !== "function") return undefined;
+    const channel = new BroadcastChannel(AUTO_INVITE_CHANNEL);
+    channel.onmessage = (event: MessageEvent) => {
       const data = event.data as { type?: string; result?: { ok?: boolean; guildName?: string; reason?: string; reclaimed?: boolean; confirmationId?: string } } | null;
       if (!data || data.type !== "hosted-bot-auto-invite-complete" || !data.result) return;
+      setAutoInvitePopupBlockedUrl(null);
       if (data.result.ok) {
         setAutoInviteStatus("waiting-for-owner");
         setAutoInviteReclaimed(Boolean(data.result.reclaimed));
         setAutoInviteBlockUntil(Date.now() + AUTO_INVITE_BLOCK_MS);
         setConfirmationPollOutcome("");
         setConfirmationPollElapsedMs(0);
-        // Round 4 (issue #879, hop 3 of 3): confirmationId arrives here via
-        // the popup's own postMessage payload. the popup itself is gone
-        // ~1.2s after loading, so this is the only place the opener can
+        // Round 4 (issue #879, hop 3 of 3): confirmationId arrives here in
+        // the popup's own broadcast. the popup itself is gone
+        // ~1.2s after loading, so this is the only place the console can
         // ever pick it up. Without it, there is nothing to poll with.
         // Layer 2 audit finding: always clear any STALE prior poll entry
         // first, unconditionally. without this, a genuine new attempt
@@ -441,16 +439,14 @@ export function DiscordBotSection() {
         setAutoInviteStatus("failed");
         setAutoInviteFailureReason(data.result.reason || "");
       }
-    }
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    };
+    return () => channel.close();
   }, []);
 
   // Detects the operator closing the popup themselves before any outcome
   // ever arrives (design doc §6: "normal abandonment, not a failure") --
-  // the postMessage listener above can't distinguish "still working" from
-  // "gave up," so this is the only signal for that case, mirroring
-  // openBotInviteWindow's own existing `.closed`-poll pattern.
+  // the channel listener above can't distinguish "still working" from
+  // "gave up," so this is the only signal for that case.
   useEffect(() => {
     if (autoInviteStatus !== "awaiting-popup") return undefined;
     const timer = window.setInterval(() => {
@@ -581,7 +577,11 @@ export function DiscordBotSection() {
     // now and setting its location once startAutoInvite() resolves
     // preserves activation, unlike the old (buggy) ordering that opened
     // the popup only after the await.
-    const popup = window.open("", "discord-auto-invite", centeredPopupFeatures(DISCORD_POPUP_WIDTH, DISCORD_POPUP_HEIGHT));
+    const popup = window.open("", "_blank", centeredPopupFeatures(DISCORD_POPUP_WIDTH, DISCORD_POPUP_HEIGHT));
+    // The popup leaves for other sites, which must not be able to reach back
+    // into this tab. Passing noopener to window.open() would return no handle
+    // to navigate, so the link is cut here, before it goes anywhere.
+    if (popup) popup.opener = null;
     try {
       const { authorizeUrl } = await discordHostedBotApi.startAutoInvite(window.location.origin);
       if (!popup || popup.closed) {

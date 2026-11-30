@@ -72,8 +72,9 @@ import { updateEnvFileValue as updateEnvValue, updateEnvFileValues as updateEnvV
 import { funcomAuthMismatchDetected, matchingFuncomAuthLines, saveFuncomTokenValue as writeFuncomToken, validDockerSince } from "./services/funcomAuth.js";
 import { readCharacterTransferSettingsStatus, saveAndApplyCharacterTransferSettings } from "./services/characterTransferSettings.js";
 import { handleDiscordAdapterRoute, isDiscordAdapterRoute, readDiscordBotApiToken } from "./integrations/discord/routes.js";
-import { fetchOwnedDiscordGuilds, createPendingRegistrationStore, hostedBotOAuthStateCookie, clearHostedBotOAuthStateCookie, hostedBotRegistrationHandleCookie, clearHostedBotRegistrationHandleCookie, hostedBotOAuthReturnPage } from "./integrations/discord/hostedBotOAuth.js";
-import { buildAutoInviteAuthorizeUrl, createAutoInvitePendingStateStore, autoInviteStateCookie, clearAutoInviteStateCookie, autoInviteCompletePage, autoInviteConfirmationIdCookie, clearAutoInviteConfirmationIdCookie } from "./integrations/discord/autoInvite.js";
+import { fetchOwnedDiscordGuilds, createPendingRegistrationStore, hostedBotOAuthStateCookie, clearHostedBotOAuthStateCookie, hostedBotRegistrationHandleCookie, clearHostedBotRegistrationHandleCookie, hostedBotOAuthReturnPage, HOSTED_BOT_OAUTH_RETURN_SCRIPT } from "./integrations/discord/hostedBotOAuth.js";
+import { buildAutoInviteAuthorizeUrl, createAutoInvitePendingStateStore, autoInviteStateCookie, clearAutoInviteStateCookie, autoInviteCompletePage, AUTO_INVITE_COMPLETE_SCRIPT, autoInviteConfirmationIdCookie, clearAutoInviteConfirmationIdCookie } from "./integrations/discord/autoInvite.js";
+import { inlineScriptHeaders } from "./http/inlineScriptPolicy.js";
 import { fetchJsonWithTimeoutAndRetry } from "./services/httpWithRetry.js";
 import { handleI18nRoute, isPublicOrMeshI18nRoute } from "./services/i18nService.js";
 import { discordAdapterEnabled } from "./integrations/discord/adapter.js";
@@ -2902,7 +2903,7 @@ async function handleApi(req, res) {
     }
     res.setHeader("Set-Cookie", [hostedBotRegistrationHandleCookie(pending.handle, config.secureCookies), clearHostedBotOAuthStateCookie()]);
     audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/callback"), "hosted-bot.oauth.callback", { ok: true, ownedGuildCount: owned.guilds.length });
-    return html(res, 200, hostedBotOAuthReturnPage(owned.guilds));
+    return html(res, 200, hostedBotOAuthReturnPage(owned.guilds), inlineScriptHeaders(HOSTED_BOT_OAUTH_RETURN_SCRIPT));
   }
 
   if (path === "/api/integrations/discord/hosted-bot/register" && req.method === "POST") {
@@ -3175,7 +3176,7 @@ async function handleApi(req, res) {
     if (!consumed.ok) {
       res.setHeader("Set-Cookie", clearAutoInviteStateCookie(config.secureCookies));
       audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"), "hosted-bot.auto-invite.complete", { ok: false, reason: consumed.reason });
-      return html(res, 400, autoInviteCompletePage({ ok: false, reason: "expired" }));
+      return html(res, 400, autoInviteCompletePage({ ok: false, reason: "expired" }), inlineScriptHeaders(AUTO_INVITE_COMPLETE_SCRIPT));
     }
 
     // ok:true here means "a connection request was successfully staged and
@@ -3204,7 +3205,7 @@ async function handleApi(req, res) {
     res.setHeader("Set-Cookie", cookiesToSet);
     audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"), "hosted-bot.auto-invite.complete", { ok, reason: ok ? undefined : reason, reclaimed });
     if (!ok) await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"));
-    return html(res, 200, autoInviteCompletePage({ ok, guildName, reason, reclaimed, confirmationId }));
+    return html(res, 200, autoInviteCompletePage({ ok, guildName, reason, reclaimed, confirmationId }), inlineScriptHeaders(AUTO_INVITE_COMPLETE_SCRIPT));
   }
 
   // Round 4 (dune-awakening-selfhost-docker#876, design doc §13): the

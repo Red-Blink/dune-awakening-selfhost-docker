@@ -14,6 +14,7 @@ import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
 
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 const ADMIN_PASSWORD = "correct-password";
@@ -435,6 +436,16 @@ test("POST .../auto-invite/start returns 502 when mentat-link's response body ha
   }
 });
 
+// The browser runs a page's inline script only if the response's policy names
+// its hash. Type="application/json" blocks are data and are never run.
+function assertInlineScriptPermitted(response, page) {
+  const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+  assert.equal(scripts.length, 1, "the page must carry exactly one script");
+  const hash = createHash("sha256").update(scripts[0], "utf8").digest("base64");
+  const directive = (response.headers.get("content-security-policy") || "").split(";").map((part) => part.trim()).find((part) => part.startsWith("script-src "));
+  assert.equal(directive, `script-src 'self' 'sha256-${hash}'`);
+}
+
 test("GET .../auto-invite/complete requires no session (reached via a plain top-level browser navigation, not an authenticated API call)", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "auto-invite-routes-e2e-complete-noauth-"));
@@ -465,6 +476,7 @@ test("GET .../auto-invite/complete rejects a state/cookie mismatch with 400 and 
       headers: { cookie: `asc_session=${session.cookie}; auto_invite_state=bogus-state` }
     });
     assert.equal(res.status, 400, "an unrecognized state must be rejected -- no real /start call ever issued this state");
+    assertInlineScriptPermitted(res, await res.text());
     assert.match(res.headers.get("content-type") || "", /text\/html/, "this is a top-level browser navigation, must return real HTML");
     const cleared = (res.headers.getSetCookie() || []).some((c) => c.startsWith("auto_invite_state=;"));
     assert.ok(cleared, "the auto_invite_state cookie must be cleared on a failed consume");
@@ -474,7 +486,7 @@ test("GET .../auto-invite/complete rejects a state/cookie mismatch with 400 and 
   }
 });
 
-test("auto-invite/start -> auto-invite/complete round trip succeeds and renders the real outcome via postMessage, without touching persistHostedBotConnectedGuild", async () => {
+test("auto-invite/start -> auto-invite/complete round trip succeeds and renders the real outcome on the return page, without touching persistHostedBotConnectedGuild", async () => {
   const port = await getFreePort();
   const mentatLinkPort = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "auto-invite-routes-e2e-roundtrip-"));
@@ -506,6 +518,7 @@ test("auto-invite/start -> auto-invite/complete round trip succeeds and renders 
     );
     assert.equal(complete.status, 200);
     const text = await complete.text();
+    assertInlineScriptPermitted(complete, text);
     assert.match(text, /Request sent — check Discord to confirm the connection\./);
     assert.match(text, /"guildName":"Fleetyard"/);
     assert.match(text, /"ok":true/);
@@ -563,6 +576,7 @@ test("auto-invite/complete renders ok:false with the caller's reason when mentat
     );
     assert.equal(complete.status, 200, "a signaled ok:false outcome still gets a normal 200 render -- the 400 status is reserved for THIS route's own state-consume failure, not an upstream-reported failure");
     const text = await complete.text();
+    assertInlineScriptPermitted(complete, text);
     assert.match(text, /Could not connect\. Check the console for details\./);
     assert.match(text, /"ok":false/);
     assert.match(text, /"reason":"owner_changed"/);

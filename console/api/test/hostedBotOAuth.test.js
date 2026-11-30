@@ -185,4 +185,7 @@ test("hostedBotOAuthReturnPage embeds the owned-guilds list as JSON the SPA can 
   assert.doesNotMatch(page, /window\.__hostedBotOwnedGuilds__/, "must not use the old, broken window-property mechanism");
   assert.match(page, /Test Guild/);
   assert.doesNotMatch(page, /accessToken|access_token/i, "the return page must never embed the raw Discord token");
+  // The list sits in a data block, so the script is the same for every response.
+  const scripts = (html) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+  assert.deepEqual(scripts(page), scripts(hostedBotOAuthReturnPage([])));
 });

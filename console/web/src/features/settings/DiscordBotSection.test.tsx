@@ -3,6 +3,10 @@ import { act, render, screen, fireEvent, waitFor } from "@testing-library/react"
 import { StrictMode } from "react";
 import { api, post } from "../../api/client";
 import { discordHostedBotApi } from "../../api/discordHostedBotApi";
+// Deliberate cross-package import, as in discordHostedBotApi.test.ts: the
+// connection tests run the REAL return page the console serves to the popup.
+// @ts-expect-error -- plain JS module with no type declarations.
+import { autoInviteCompletePage } from "../../../../api/src/integrations/discord/autoInvite.js";
 import { DiscordBotSection } from "./DiscordBotSection";
 
 vi.mock("../../api/client", () => ({
@@ -26,14 +30,31 @@ function seedOwnedGuilds(guilds: Array<{ id: string; name: string; owner: true }
   window.sessionStorage.setItem("hostedBotOwnedGuilds", JSON.stringify(guilds));
 }
 
+// An in-memory BroadcastChannel that delivers at once, so the tests can run
+// with fake timers.
+class TestChannel {
+  static open = new Set<TestChannel>();
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  constructor(readonly name: string) { TestChannel.open.add(this); }
+  postMessage(data: unknown) {
+    for (const other of TestChannel.open) {
+      if (other !== this && other.name === this.name) other.onmessage?.(new MessageEvent("message", { data }));
+    }
+  }
+  close() { TestChannel.open.delete(this); }
+}
+
 describe("DiscordBotSection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
     window.sessionStorage.clear();
+    TestChannel.open.clear();
+    vi.stubGlobal("BroadcastChannel", TestChannel);
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
     vi.useRealTimers();
     window.localStorage.clear();
     window.sessionStorage.clear();
@@ -696,11 +717,10 @@ describe("DiscordBotSection", () => {
   // raw picker -- reaching it requires picking "Hosted bot" first, which
   // silently persists the choice and mints the adapter token in the
   // background before this content renders.
-  it("opens the real Discord bot-invite link in a popup from wizard step 1's Add bot to Discord content, and shows a welcome-back message once it closes", async () => {
+  it("opens the real Discord bot-invite link in a popup from wizard step 1's Add bot to Discord content, and shows a welcome-back message once the operator returns", async () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false } as never);
     mockPost.mockResolvedValue({ ok: true, token: "abc" } as never);
-    const fakePopup = { closed: false };
-    const openSpy = vi.spyOn(window, "open").mockReturnValue(fakePopup as never);
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
     vi.useFakeTimers();
 
     render(<DiscordBotSection />);
@@ -715,20 +735,18 @@ describe("DiscordBotSection", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Add to Discord$/i }));
     expect(openSpy).toHaveBeenCalledWith(
       expect.stringContaining("https://discord.com/oauth2/authorize?client_id="),
-      "discord-bot-invite",
-      expect.any(String)
+      "_blank",
+      expect.stringContaining("noopener")
     );
     expect(screen.queryByText(/Welcome back/i)).toBeNull();
 
-    fakePopup.closed = true;
-    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    act(() => { window.dispatchEvent(new Event("focus")); });
     expect(screen.getByText(/Welcome back/i)).toBeInTheDocument();
   });
 
   it("also offers Add to Discord alongside Authorize once the adapter is enabled", async () => {
     mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never);
-    const fakePopup = { closed: false };
-    const openSpy = vi.spyOn(window, "open").mockReturnValue(fakePopup as never);
+    const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
     vi.useFakeTimers();
 
     render(<DiscordBotSection />);
@@ -738,8 +756,7 @@ describe("DiscordBotSection", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Add to Discord$/i }));
     expect(openSpy).toHaveBeenCalled();
 
-    fakePopup.closed = true;
-    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    act(() => { window.dispatchEvent(new Event("focus")); });
     expect(screen.getByText(/Welcome back/i)).toBeInTheDocument();
   });
 
@@ -765,11 +782,13 @@ describe("DiscordBotSection", () => {
       await act(async () => {}); // flush the silent enable() call's own await chain
     }
 
-    function postMessageFromPopup(result: { ok: boolean; guildName?: string; reason?: string; reclaimed?: boolean; confirmationId?: string }) {
-      window.dispatchEvent(new MessageEvent("message", {
-        origin: window.location.origin,
-        data: { type: "hosted-bot-auto-invite-complete", result }
-      }));
+    // Runs the script of the real return page the way the popup does: with no
+    // window.opener, since the console cuts that link before the popup leaves.
+    function finishInPopup(result: { ok: boolean; guildName?: string; reason?: string; reclaimed?: boolean; confirmationId?: string }) {
+      const page = new DOMParser().parseFromString(autoInviteCompletePage(result), "text/html");
+      const script = page.querySelector("script:not([type])")!.textContent!;
+      // nosemgrep: javascript.browser.security.eval-detected.eval-detected
+      new Function("document", "window", "setTimeout", script)(page, { opener: null, close: () => {} }, () => 0);
     }
 
     it("shows the new Connect Bot button as the primary step-1 action, with the old flow reachable only behind Advanced", async () => {
@@ -795,7 +814,7 @@ describe("DiscordBotSection", () => {
       // browsers block it as if it were programmatic. Asserting the blank
       // open happens with no prior await (no waitFor needed here) locks
       // in that ordering.
-      expect(openSpy).toHaveBeenCalledWith("", "discord-auto-invite", expect.any(String));
+      expect(openSpy).toHaveBeenCalledWith("", "_blank", expect.any(String));
       await waitFor(() => expect(mockPost).toHaveBeenCalledWith(
         "/api/integrations/discord/hosted-bot/auto-invite/start",
         { consoleUrl: window.location.origin }
@@ -804,13 +823,13 @@ describe("DiscordBotSection", () => {
       expect(await screen.findByRole("button", { name: /Connecting…/i })).toBeInTheDocument();
     });
 
-    it("transitions to the waiting-for-owner state on a successful postMessage, and unlocks Continue without the old flow's checkbox", async () => {
+    it("transitions to the waiting-for-owner state when the return page reports success, and unlocks Continue without the old flow's checkbox", async () => {
       vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
       await reachStep1HostedBranch();
       fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
       await screen.findByRole("button", { name: /Connecting…/i });
 
-      act(() => { postMessageFromPopup({ ok: true, guildName: "Fleetyard", reclaimed: false }); });
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", reclaimed: false }); });
 
       await screen.findByText(/Request sent. check Discord to confirm the connection\./i);
       // ok:true here means "staged, owner notified," not "connected" --
@@ -846,11 +865,11 @@ describe("DiscordBotSection", () => {
       // findBy's real-timer-based polling, matching this file's own
       // established convention (see the "opens the real Discord
       // bot-invite link..." test) -- so that the 15-minute block set by
-      // the postMessage below is scheduled against the SAME fake clock
+      // the result delivered below is scheduled against the SAME fake clock
       // advanceTimersByTimeAsync controls, not a real setTimeout that
       // would be unaffected by it.
       vi.useFakeTimers();
-      act(() => { postMessageFromPopup({ ok: true, guildName: "Fleetyard", reclaimed: false }); });
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", reclaimed: false }); });
       expect(screen.getByText(/Request sent. check Discord to confirm the connection\./i)).toBeInTheDocument();
       expect(screen.getByRole("button", { name: /^Regenerate Token$/i })).toBeDisabled();
 
@@ -874,18 +893,18 @@ describe("DiscordBotSection", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
       await screen.findByRole("button", { name: /Connecting…/i });
 
-      act(() => { postMessageFromPopup({ ok: true, guildName: "Fleetyard", reclaimed: true }); });
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", reclaimed: true }); });
 
       await screen.findByText(/previously connected to a different console/i);
     });
 
-    it("shows an explicit, reason-specific message on a failed postMessage outcome, and Continue stays locked", async () => {
+    it("shows an explicit, reason-specific message on a failed outcome, and Continue stays locked", async () => {
       vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
       await reachStep1HostedBranch();
       fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
       await screen.findByRole("button", { name: /Connecting…/i });
 
-      act(() => { postMessageFromPopup({ ok: false, reason: "not_owner" }); });
+      act(() => { finishInPopup({ ok: false, reason: "not_owner" }); });
 
       await screen.findByText(/Discord says you don't own this server/i);
       expect(screen.getByRole("button", { name: /^Continue$/i })).toBeDisabled();
@@ -910,7 +929,7 @@ describe("DiscordBotSection", () => {
       });
 
       vi.useFakeTimers();
-      act(() => { postMessageFromPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
       expect(screen.getByText(/Request sent. check Discord to confirm the connection\./i)).toBeInTheDocument();
 
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
@@ -938,7 +957,7 @@ describe("DiscordBotSection", () => {
       });
 
       vi.useFakeTimers();
-      act(() => { postMessageFromPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
 
       // Still on step 1 -- confirmed, but auto-advance was skipped because
@@ -960,7 +979,7 @@ describe("DiscordBotSection", () => {
       });
 
       vi.useFakeTimers();
-      act(() => { postMessageFromPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
       await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
 
       expect(screen.getByText(/The server owner denied the request on Discord/i)).toBeInTheDocument();
@@ -980,7 +999,7 @@ describe("DiscordBotSection", () => {
       });
 
       vi.useFakeTimers();
-      act(() => { postMessageFromPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
 
       // 20 minutes at a 10-second interval -- still pending throughout,
       // must not give up early.
@@ -1011,7 +1030,7 @@ describe("DiscordBotSection", () => {
       await act(async () => {});
       fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
       await screen.findByRole("button", { name: /Connecting…/i });
-      act(() => { postMessageFromPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
       await screen.findByText(/Request sent. check Discord to confirm the connection\./i);
 
       expect(window.localStorage.getItem(CONFIRMATION_POLL_KEY)).toBeTruthy();
@@ -1043,7 +1062,7 @@ describe("DiscordBotSection", () => {
       await act(async () => {});
       fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
       await screen.findByRole("button", { name: /Connecting…/i });
-      act(() => { postMessageFromPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard", confirmationId: "confirmation-abc" }); });
       await screen.findByText(/Request sent. check Discord to confirm the connection\./i);
       expect(window.localStorage.getItem(CONFIRMATION_POLL_KEY)).toBeTruthy();
 
@@ -1061,21 +1080,39 @@ describe("DiscordBotSection", () => {
       expect(screen.queryByText(/Request sent. check Discord to confirm the connection\./i)).toBeNull();
     });
 
-    it("ignores a postMessage from a different origin", async () => {
+    it("ignores a window message: the outcome only arrives on this origin's channel", async () => {
       vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
       await reachStep1HostedBranch();
       fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
       await screen.findByRole("button", { name: /Connecting…/i });
 
+      // Any page holding a reference to this window can send it a message.
       act(() => {
-        window.dispatchEvent(new MessageEvent("message", {
-          origin: "https://attacker.example.com",
-          data: { type: "hosted-bot-auto-invite-complete", result: { ok: true, guildName: "Evil" } }
-        }));
+        for (const origin of [window.location.origin, "https://other.example.com"]) {
+          window.dispatchEvent(new MessageEvent("message", {
+            origin,
+            data: { type: "hosted-bot-auto-invite-complete", result: { ok: true, guildName: "Other" } }
+          }));
+        }
       });
 
-      // Still awaiting -- a cross-origin message must never be trusted.
       expect(screen.getByRole("button", { name: /Connecting…/i })).toBeInTheDocument();
+    });
+
+    it("cuts the popup's link to this tab before sending it to Discord", async () => {
+      let openerWhenNavigated: unknown = "never navigated";
+      const popup = {
+        opener: window as unknown,
+        closed: false,
+        close: vi.fn(),
+        location: { set href(_url: string) { openerWhenNavigated = popup.opener; } }
+      };
+      vi.spyOn(window, "open").mockReturnValue(popup as never);
+      await reachStep1HostedBranch();
+      fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
+      await screen.findByRole("button", { name: /Connecting…/i });
+
+      expect(openerWhenNavigated).toBeNull();
     });
 
     it("resets to idle, with no error, when the operator closes the popup before any outcome arrives (abandonment, not a failure)", async () => {
@@ -1106,6 +1143,12 @@ describe("DiscordBotSection", () => {
       await waitFor(() => expect(screen.getByText(/Your browser blocked the popup/i)).toBeInTheDocument());
       const link = screen.getByRole("link", { name: /Click here to continue in a new tab/i });
       expect(link).toHaveAttribute("href", expect.stringContaining("https://discord.com/oauth2/authorize"));
+      expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
+
+      // A page opened from that link has no opener either, and still reports.
+      act(() => { finishInPopup({ ok: true, guildName: "Fleetyard" }); });
+      await screen.findByText(/Request sent. check Discord to confirm the connection\./i);
+      expect(screen.queryByText(/Your browser blocked the popup/i)).toBeNull();
     });
 
     it("the old, advanced flow is still fully reachable and functional behind the disclosure", async () => {
@@ -1142,7 +1185,7 @@ describe("DiscordBotSection", () => {
       openSpy.mockReturnValueOnce({ closed: false, close: vi.fn(), location: { href: "" } } as never);
       fireEvent.click(screen.getByRole("button", { name: /^Connect Bot$/i }));
       await screen.findByRole("button", { name: /Connecting…/i });
-      act(() => { postMessageFromPopup({ ok: false, reason: "not_owner" }); });
+      act(() => { finishInPopup({ ok: false, reason: "not_owner" }); });
       await screen.findByText(/Discord says you don't own this server/i);
 
       openSpy.mockReturnValueOnce(null);
