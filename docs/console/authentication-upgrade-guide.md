@@ -493,7 +493,13 @@ has no two-factor enabled (and names the Discord setting to fix it).
   `dune console restart`. Password sign-in is not affected.
 - **Running a companion bot with a signed tier handoff?** The bot stays the
   single source of truth; the role fields are ignored while the handoff is
-  configured.
+  configured. Whoever holds the handoff secret or runs that bot can grant any
+  tier, Owner included, so keep both as private as the admin password and keep
+  the Discord 2FA requirement on. Use an `https` bot URL unless the bot is
+  reached over loopback or a private network you control.
+- **Saved a Player policy earlier?** It keeps what it grants after the update.
+  Player sessions are also limited to a fixed list of console routes
+  (`console/api/src/playerScope.js`), whatever the policy allows.
 - **Upgrading a *hand-authored* IAM policy?** Player moderation was split into
   its own permissions: `players:moderate` (kick/ban) and `players:teleport`
   are now separate from `players:mutate` (give-item / add-currency /
