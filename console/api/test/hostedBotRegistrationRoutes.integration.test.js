@@ -29,6 +29,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { signPayload } from "../src/integrations/discord/handoff.js";
+import { createHash } from "node:crypto";
 
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 const ADMIN_PASSWORD = "correct-password";
@@ -682,6 +683,16 @@ test("hosted-bot/register rejects a guildId the caller does not own with 403, an
 // for the two success-path tests below (final integration review, I4),
 // which otherwise duplicate every line of this already-covered-elsewhere
 // round trip.
+// The browser runs a page's inline script only if the response's policy names
+// its hash. Type="application/json" blocks are data and are never run.
+function assertInlineScriptPermitted(response, page) {
+  const scripts = [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+  assert.equal(scripts.length, 1, "the page must carry exactly one script");
+  const hash = createHash("sha256").update(scripts[0], "utf8").digest("base64");
+  const directive = (response.headers.get("content-security-policy") || "").split(";").map((part) => part.trim()).find((part) => part.startsWith("script-src "));
+  assert.equal(directive, `script-src 'self' 'sha256-${hash}'`);
+}
+
 async function completeHostedBotOAuth(consolePort, session) {
   const start = await fetch(`http://127.0.0.1:${consolePort}/api/integrations/discord/hosted-bot/oauth/start`, {
     redirect: "manual",
@@ -695,6 +706,7 @@ async function completeHostedBotOAuth(consolePort, session) {
   assert.equal(callback.status, 200, "the OAuth round trip itself must succeed before a /register test can proceed");
   const handleCookie = cookieFrom(callback.headers.getSetCookie() || [], "hosted_bot_registration_handle");
   assert.ok(handleCookie, "callback must set a real registration-handle cookie");
+  assertInlineScriptPermitted(callback, await callback.text());
   return handleCookie;
 }
 

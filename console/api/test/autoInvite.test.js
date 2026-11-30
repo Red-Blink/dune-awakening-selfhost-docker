@@ -5,7 +5,8 @@ import {
   createAutoInvitePendingStateStore,
   autoInviteStateCookie,
   clearAutoInviteStateCookie,
-  autoInviteCompletePage
+  autoInviteCompletePage,
+  AUTO_INVITE_COMPLETE_SCRIPT
 } from "../src/integrations/discord/autoInvite.js";
 
 test("buildAutoInviteAuthorizeUrl embeds the caller-supplied client_id, redirectUri/state, and the single-consent-screen scope", () => {
@@ -148,7 +149,7 @@ test("autoInviteStateCookie omits Secure when secureCookies is false", () => {
   assert.doesNotMatch(cookie, /Secure/);
 });
 
-test("autoInviteCompletePage never interpolates guildName/reason into the visible page text -- only into the JSON postMessage payload", () => {
+test("autoInviteCompletePage never interpolates guildName/reason into the visible page text -- only into the JSON payload", () => {
   const page = autoInviteCompletePage({ ok: true, guildName: "Fleetyard <script>alert(1)</script>", reason: "", reclaimed: false });
   // The visible <p> text must be the fixed, generic string -- never the
   // caller-supplied guildName -- so there is no HTML-escaping-discipline
@@ -166,10 +167,20 @@ test("autoInviteCompletePage escapes '<' inside the JSON payload so it can never
   assert.match(page, /\\u003c\/script>/, "the '<' must be escaped so the HTML tokenizer can never recognize a real closing </script> tag");
 });
 
-test("autoInviteCompletePage posts to window.location.origin, never a wildcard '*' targetOrigin", () => {
+test("autoInviteCompletePage reports on this origin's channel and never needs window.opener", () => {
   const page = autoInviteCompletePage({ ok: true, guildName: "Fleetyard" });
-  assert.match(page, /postMessage\(\{[^}]*\},\s*window\.location\.origin\)/s);
-  assert.doesNotMatch(page, /postMessage\([^)]*["']\*["']\)/);
+  assert.match(page, /new BroadcastChannel\("hosted-bot-auto-invite"\)/);
+  assert.doesNotMatch(page, /window\.opener|window\.parent/);
+});
+
+test("autoInviteCompletePage keeps the outcome in a data block, so its script never varies", () => {
+  const scripts = (page) => [...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
+  const first = autoInviteCompletePage({ ok: true, guildName: "Fleetyard", confirmationId: "one" });
+  const second = autoInviteCompletePage({ ok: false, reason: "denied" });
+  assert.deepEqual(scripts(first), [AUTO_INVITE_COMPLETE_SCRIPT]);
+  assert.deepEqual(scripts(second), [AUTO_INVITE_COMPLETE_SCRIPT]);
+  const data = first.match(/<script type="application\/json" id="hosted-bot-auto-invite-result">([\s\S]*?)<\/script>/);
+  assert.equal(JSON.parse(data[1]).confirmationId, "one");
 });
 
 test("autoInviteCompletePage renders a distinct message for ok:false vs ok:true", () => {

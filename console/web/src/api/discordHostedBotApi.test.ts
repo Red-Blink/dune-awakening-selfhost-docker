@@ -61,8 +61,9 @@ describe("hostedBotOAuthReturnPage -> discordHostedBotApi.readOwnedGuilds crosse
     // see after the navigation completes.
     const replaceCalls: string[] = [];
     const fakeWindow = { location: { replace: (url: string) => { replaceCalls.push(url); } } };
-    const runCallbackPageScript = new Function("window", scriptBody);
-    runCallbackPageScript(fakeWindow);
+    const callbackDocument = new DOMParser().parseFromString(returnPageHtml, "text/html");
+    const runCallbackPageScript = new Function("window", "document", scriptBody);
+    runCallbackPageScript(fakeWindow, callbackDocument);
 
     expect(replaceCalls, "the callback page must navigate to \"/\" exactly once").toEqual(["/"]);
 

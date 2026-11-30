@@ -195,11 +195,11 @@ export function clearHostedBotRegistrationHandleCookie(secure = true) {
 // the fix: it's keyed by origin, not by `window`, so it survives a
 // same-origin navigation like this one. It still never carries the Discord
 // access token or the registration handle -- only the same safe
-// {id,name,owner} list the old mechanism carried. The value is assigned to
-// a local variable first and re-serialized via the browser's own
-// JSON.stringify before being handed to sessionStorage.setItem (which only
-// accepts strings) -- this avoids manually double-escaping `safeJson`
-// (already a JSON string) into a second string literal.
+// {id,name,owner} list the old mechanism carried. The list travels in a JSON
+// data block, and the script parses it and re-serializes it with the
+// browser's own JSON.stringify before handing it to sessionStorage.setItem.
+// The script is a constant so that the response can permit exactly it by
+// hash (http/inlineScriptPolicy.js).
 //
 // Fix round 2 (Priority 3): the sessionStorage.setItem call itself is
 // wrapped in try/catch, matching the guard readOwnedGuilds() (the read
@@ -214,7 +214,9 @@ export function clearHostedBotRegistrationHandleCookie(secure = true) {
 // regardless of whether the stash succeeded; readOwnedGuilds() already
 // degrades to [] on a missing/malformed value, so a failed stash here just
 // means an empty guild picker on the other side, not a stranded page.
+export const HOSTED_BOT_OAUTH_RETURN_SCRIPT = 'try { var data = document.getElementById("hosted-bot-owned-guilds"); sessionStorage.setItem("hostedBotOwnedGuilds", JSON.stringify(JSON.parse(data.textContent))); } catch (e) {} window.location.replace("/");';
+
 export function hostedBotOAuthReturnPage(ownedGuilds) {
   const safeJson = JSON.stringify(ownedGuilds || []).replace(/</g, "\\u003c");
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Connect to hosted bot</title></head><body><noscript><a href="/">Return to the console</a></noscript><script>var hostedBotOwnedGuilds = ${safeJson}; try { sessionStorage.setItem("hostedBotOwnedGuilds", JSON.stringify(hostedBotOwnedGuilds)); } catch (e) {} window.location.replace("/");</script></body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Connect to hosted bot</title></head><body><noscript><a href="/">Return to the console</a></noscript><script type="application/json" id="hosted-bot-owned-guilds">${safeJson}</script><script>${HOSTED_BOT_OAUTH_RETURN_SCRIPT}</script></body></html>`;
 }
