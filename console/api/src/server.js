@@ -1627,7 +1627,7 @@ async function handleApi(req, res) {
     apiKeys.recordUse(bearer.key.id, remoteIpOf(req));
   }
 
-  if (path === "/api/setup/state") return json(res, 200, await setupState());
+  if (path === "/api/setup/state") return json(res, 200, await setupState(undefined, { includeDiscordSettings: principalMay(req, "settings:read") }));
   if (path === "/api/setup/preflight" && req.method === "POST") return json(res, 200, await preflight(config));
   if (path === "/api/setup/write-config" && req.method === "POST") return writeConfig(req, res);
   if (path === "/api/setup/save-token" && req.method === "POST") return saveToken(req, res);
@@ -8351,14 +8351,18 @@ function readLogs(service, options) {
   return runDockerLogs(service, options);
 }
 
-async function setupState(clientIp) {
+async function setupState(clientIp, { includeDiscordSettings = true } = {}) {
   const env = existsSync(resolve(config.repoRoot, ".env"));
   const token = existsSync(resolve(config.secretsDir, "funcom-token.txt"));
   const battlegroup = existsSync(resolve(config.generatedDir, "battlegroup.env"));
   const initialized = await isInitializedStackPresent();
   return {
     config: { ...publicConfig(config), discordSetupApplicationReady: readDiscordSetupApplication().ready },
-    serverConfig: readSetupConfigValues(),
+    // The Discord sign-in settings (server, roles, owner allowlist) are settings
+    // reads; setup:read alone does not include them.
+    serverConfig: includeDiscordSettings
+      ? readSetupConfigValues()
+      : Object.fromEntries(Object.entries(readSetupConfigValues()).filter(([key]) => !/^_?discord/i.test(key))),
     publicDirectory: publicDirectorySettings(),
     serverStartup: serverStartupSettingsView(config.repoRoot),
     consoleAccess: consoleAccess.status(clientIp),

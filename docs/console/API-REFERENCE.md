@@ -52,7 +52,7 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | GET | `/api/auth/discord/start` | Begin Discord sign-in (302 to Discord; sets the PKCE state cookie). With `?setup=1` (owner session required — the admin password comes first) the round-trip is *setup mode*: the callback captures identity + guild list for the wizard and mints no session | `setup` (query, optional) |
 | GET | `/api/auth/discord/callback` | Discord redirects here; resolves the tier — the home server's owner is Owner, else the highest mapped role (or the owner allowlist when bootstrap is on); with a bot handoff configured the handoff is authoritative — applies the Discord-2FA gate, and sets the session cookie. Failures render an HTML page with a link back to sign-in and set no cookie | `code`, `state` (query) |
 | GET | `/api/health` | Health check | None |
-| GET | `/api/setup/state` | Get setup completion state | None |
+| GET | `/api/setup/state` | Get setup completion state. The saved Discord sign-in settings are included only for callers with `settings:read` | None |
 | POST | `/api/setup/preflight` | Run preflight checks | None |
 | POST | `/api/setup/write-config` | Write setup config | `SERVER_IP?`, `SERVER_IP_MODE?`, `SERVER_TITLE?`, `SERVER_REGION?`, `HOST_DATACENTER_ID?` (letters, digits, dots and hyphens, max 253; 400 if invalid), `SERVER_PROVIDER?`, `STEAM_APP_ID?`, `BATTLEGROUP_ID?`. Other keys are ignored |
 | POST | `/api/setup/save-token` | Save Funcom token | `token` (string, at least 20 characters) |
