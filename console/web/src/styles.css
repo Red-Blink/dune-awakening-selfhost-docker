@@ -7718,7 +7718,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .bot-items-table-wrap.table-wrap { max-height: none; overflow-x: auto; }
 
 /* ---- Tier 3 second-factor UI (login code entry, TOTP setup, recovery codes) ---- */
-.login-password-toggle { background: none; border: none; color: #817763; cursor: pointer; font-size: .78rem; padding: 4px; justify-self: center; }
+.login-password-toggle { background: none; border: none; color: #a89a80; cursor: pointer; font-size: 14px; padding: 4px; justify-self: center; }
 .login-password-toggle:hover { color: #c6a56e; }
 .login-password-fields { display: grid; gap: 10px; margin-top: 8px; }
 .totp-setup-qr { width: 200px; height: 200px; justify-self: center; border-radius: 6px; background: #fff; padding: 8px; }
