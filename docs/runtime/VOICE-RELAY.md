@@ -208,8 +208,8 @@ running and once the player's chat is ready.
 - **Joined notice** (on by default): tells a player the server sees them on the relay. *First join and
   recoveries* sends it the first time an account joins, and at the first login that works after one that
   didn't. *Every login* sends it once per login, not on map changes. A voice-blocked player is told that instead.
-- **Setup tip** (off by default): sent each login to a player who has been in game for 3 minutes, isn't
-  on the relay and has never joined it, until they answer the whisper with `voice off` (`voice on` brings it
+- **Setup tip** (off by default): sent each login to a player who has been in game for 90 seconds and
+  hasn't joined the relay in that login, until they answer the whisper with `voice off` (`voice on` brings it
   back). The message says so, and the answer is confirmed. If answers can't be read (RabbitMQ in `exec` mode, or
   its management API unreachable), it is sent once per account instead. It isn't sent while the relay can't vouch for that: up for
   less than 3 minutes, unhealthy, paused, BattlEye on, unsigned tokens, or presence not live. A player whose login was refused has

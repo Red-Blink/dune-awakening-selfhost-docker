@@ -92,7 +92,7 @@ export function VoiceNotices({ confirmAction }: { confirmAction: ConfirmAction }
           <input type="checkbox" checked={draft.tipEnabled} disabled={Boolean(busy)} onChange={(event) => change({ tipEnabled: event.target.checked })} />
           <strong>Send a setup tip</strong>
         </label>
-        <p className="muted">Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.</p>
+        <p className="muted">Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first.</p>
         <p className="muted">It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.</p>
         <label>
           <span className="voice-block-label"><span>Message</span><span className="muted" data-no-translate>{draft.tipText.length}/{notices.maxTipLength}</span></span>

@@ -3709,7 +3709,7 @@
     "1 opted out",
     "Clear Opt-Outs",
     "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.",
-    "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+    "Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first.",
     "Until removed",
     "Block Voice",
     "Unblock Voice",

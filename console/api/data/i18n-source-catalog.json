@@ -3533,7 +3533,7 @@
     "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
     "Whisper Message",
     "Whispers a player that the server sees them on the relay.",
-    "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+    "Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first.",
     "Why Listings Were Not Bought",
     "WilliamDG",
     "Windtraps",
@@ -26837,7 +26837,7 @@
         "line": 96,
         "nearby": [
           "Send a setup tip",
-          "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+          "Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first.",
           "Message",
           "Placeholders:"
         ]
@@ -27351,7 +27351,7 @@
         "nearby": [
           "Whispers a player that the server sees them on the relay.",
           "Send a setup tip",
-          "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first."
+          "Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first."
         ]
       }
     ],
@@ -31247,7 +31247,7 @@
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
         "line": 98,
         "nearby": [
-          "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+          "Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first.",
           "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player.",
           "Placeholders:",
           "Setup address"
@@ -47447,7 +47447,7 @@
         "nearby": [
           "Whispers a player that the server sees them on the relay.",
           "Joined notice",
-          "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.",
+          "Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first.",
           "It's sent every login until the player replies voice off; the message says so. If replies can't be read, it's sent once per player."
         ]
       }
@@ -57944,7 +57944,7 @@
         ]
       }
     ],
-    "Whispers players who have never joined the relay, three minutes after they log in. It tells them to install a modified game file, so check the text first.": [
+    "Whispers players who aren't on the relay, 90 seconds after they log in. It tells them to install a modified game file, so check the text first.": [
       {
         "file": "console/web/src/features/settings/VoiceNotices.tsx",
         "line": 95,

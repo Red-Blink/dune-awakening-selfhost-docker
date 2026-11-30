@@ -13,7 +13,8 @@ export const JOINED_MODES = Object.freeze(["off", "first", "every"]);
 export const MAX_TIP_LENGTH = 400;
 const MAX_URL_LENGTH = 100;
 const MAX_ACCOUNTS = 5000;
-const TIP_AFTER_MS = 3 * 60 * 1000;
+// The client joins about 10 s after login; this leaves room for a slow first connection.
+const TIP_AFTER_MS = 90_000;
 // As for Message of the Day: map travel drops a player from the roster briefly, so a shorter
 // absence is the same login.
 const SAME_LOGIN_MS = 5 * 60 * 1000;
@@ -226,7 +227,7 @@ export function createVoiceNotices({ repoRoot, whisper, blockFor = () => null, c
         if (age < MIN_WHISPER_SESSION_AGE_MS || login.attempts >= MAX_ATTEMPTS) continue;
         // Without a working way to stop it, the tip is sent once, ever.
         const reply = canReply();
-        const tip = tipDue && state.settings.tipEnabled && !account.optOut && !account.joinedEver && !primed
+        const tip = tipDue && state.settings.tipEnabled && !account.optOut && !primed
           && (reply ? !login.tipped : !account.tipSent);
         // Told only while still connected, so it's true when it's read.
         const notice = login.pending && joined && state.settings.joined !== "off";

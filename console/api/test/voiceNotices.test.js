@@ -99,12 +99,12 @@ test("a blocked player is told that, not that others can hear them", async () =>
   assert.match(joinedMessage({ block: { until: "" } }), /until an admin removes the block/);
 });
 
-test("the setup tip: once per account, three minutes in, only to players not on the relay", async () => {
+test("the setup tip: once per account, 90 seconds in, only to players not on the relay", async () => {
   const r = rig({ settings: { ...base, tipEnabled: true } });
   r.session = null;
-  await r.scan(2 * MIN);
+  await r.scan(89_000);
   assert.equal(r.sent.length, 0);
-  await r.scan(MIN);
+  await r.scan(1_000);
   assert.equal(r.sent.length, 1);
   assert.ok(r.sent[0].includes(DEFAULT_URL) && r.sent[0].includes("never official ones") && !r.sent[0].includes("{"));
   for (let i = 0; i < 3; i += 1) {
@@ -162,6 +162,17 @@ test("while players can reply, the tip comes every login until they say stop", a
   assert.equal(r.sent.length, 5);
 });
 
+test("a player who had voice before and lost the client gets the tip too", async () => {
+  // A game update or a file check puts the game's own file back.
+  const r = rig({ settings: { ...base, joined: "off", tipEnabled: true }, reply: true });
+  await r.scan(MIN);
+  await r.relog(null);
+  await r.scan(MIN);
+  await r.scan(3 * MIN);
+  assert.equal(r.sent.length, 1);
+  assert.ok(r.sent[0].endsWith("reply: voice off"));
+});
+
 test("a player nobody has scanned yet can opt out, and an offline one isn't whispered", async () => {
   const r = rig({ settings: { ...base, tipEnabled: true }, reply: true });
   assert.equal(await r.notices.setOptOut("ABCDEF1234567890", true, undefined), true);
@@ -198,11 +209,11 @@ test("no setup tip when it would be wrong or the owner didn't ask", async () => 
   off.session = null;
   await off.scan(10 * MIN);
   assert.equal(off.sent.length, 0);
-  // Has joined before: has the client.
+  // Was on voice earlier in this login.
   const dropped = rig({ settings: { ...base, joined: "off", tipEnabled: true } });
   await dropped.scan(MIN);
   dropped.session = null;
-  await dropped.scan(5 * MIN);
+  for (let i = 0; i < 5; i += 1) await dropped.scan(MIN);
   assert.equal(dropped.sent.length, 0);
 });
 
