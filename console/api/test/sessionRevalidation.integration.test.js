@@ -36,7 +36,7 @@ test("role removal/demotion/ban reach a live Discord session within the sweep in
     cwd: apiRoot,
     env: {
       PATH: dirname(process.execPath), HOME: dir, DUNE_DOCKER_DIR: dir, ADMIN_BIND_PORT: String(port), ADMIN_PASSWORD: "correct-password",
-      ADMIN_SECURE_COOKIES: "0", ADMIN_MOCK_MODE: "1", DISCORD_SESSION_REVALIDATE_SECONDS: "5",
+      ADMIN_SECURE_COOKIES: "0", ADMIN_MOCK_MODE: "1", DISCORD_SESSION_REVALIDATE_SECONDS: "5", DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none",
       DISCORD_OAUTH_CLIENT_ID: "c", DISCORD_OAUTH_CLIENT_SECRET: "s",
       DISCORD_OAUTH_REDIRECT_URI: `http://127.0.0.1:${port}/api/auth/discord/callback`,
       DISCORD_OAUTH_BASE_URL: `http://127.0.0.1:${discordPort}`, DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP: "0", DISCORD_OAUTH_OWNER_ALLOWLIST: "",

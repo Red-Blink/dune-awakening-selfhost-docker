@@ -8452,7 +8452,7 @@ async function discordSetupFinalize(req, res, session) {
     DISCORD_CONSOLE_ADMIN_ROLE_IDS: String(body.adminRoleIds || "").trim(),
     DISCORD_CONSOLE_MODERATOR_ROLE_IDS: String(body.moderatorRoleIds || "").trim(),
     DISCORD_CONSOLE_PLAYER_ROLE_IDS: String(body.playerRoleIds || "").trim(),
-    DISCORD_OAUTH_REQUIRE_MFA_TIERS: wantMfaRequirement ? "owner,admin" : "",
+    DISCORD_OAUTH_REQUIRE_MFA_TIERS: wantMfaRequirement ? "owner,admin" : "none",
   };
   for (const [key, value] of Object.entries(fields)) {
     const error = validateOAuthWriteConfigKey(key, value);
@@ -8536,6 +8536,7 @@ function validateOAuthWriteConfigKey(key, value) {
       break;
     }
     case "DISCORD_OAUTH_REQUIRE_MFA_TIERS": {
+      if (v.trim().toLowerCase() === "none") break;
       const bad = v.split(",").map((item) => item.trim().toLowerCase()).filter(Boolean).filter((t) => !["owner","admin","moderator","player"].includes(t));
       if (bad.length) return `${key} may only list tiers (owner, admin, moderator, player)`;
       break;
