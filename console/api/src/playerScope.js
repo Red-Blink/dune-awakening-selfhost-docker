@@ -122,6 +122,13 @@ export function ownPawnId(linked) {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+// Whether `pathId` from /api/players/<id>/... names the linked player's own
+// character. Those routes read the id as a character actor id.
+export function isOwnCharacterId(linked, pathId) {
+  const own = ownPawnId(linked);
+  return own !== null && String(own) === String(pathId);
+}
+
 // Options for duneDb.listBases / listVehicles for a player session. Everything
 // the client could use to widen the scope (playerId, access) is fixed here;
 // only paging, sort and search pass through, and page size is capped.
