@@ -1407,4 +1407,17 @@ describe("DiscordBotSection", () => {
     await screen.findByText(/Enabled/i);
     expect(screen.getByDisplayValue("https://reverse-proxy.example.com/api/integrations/discord/hosted-bot/oauth/callback")).toBeInTheDocument();
   });
+
+  // The settings it reads are for the owner only.
+  it.each([
+    ["an admin", "admin", ["settings:read", "updates:read"]],
+    ["a moderator", "moderator", ["players:read"]],
+  ])("shows nothing and requests nothing for %s", async (_label, tier, actions) => {
+    setConsoleAccess("ready", { username: "member", displayName: "Member", tier }, actions);
+    const { container } = render(<DiscordBotSection />);
+    await act(async () => { await Promise.resolve(); });
+    expect(container).toBeEmptyDOMElement();
+    expect(mockApi).not.toHaveBeenCalled();
+    expect(screen.queryByText(/Could not load Discord Bot settings/i)).toBeNull();
+  });
 });

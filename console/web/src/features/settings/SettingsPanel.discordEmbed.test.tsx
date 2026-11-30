@@ -91,4 +91,13 @@ describe("SettingsPanel: embedded Discord OAuth wizard (#643)", () => {
     expect(screen.queryByTestId("discord-setup-wizard-stub")).toBeNull();
     expect(onAutoOpened).not.toHaveBeenCalled();
   });
+
+  it("a session that cannot read the Discord Bot settings gets no Server Bot section and no request for them", async () => {
+    setConsoleAccess("ready", { username: "member", displayName: "Member", tier: "admin" }, ["settings:read", "settings:write"]);
+    mockBackend();
+    render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={vi.fn()} onTotpEnrollmentStarted={vi.fn()} />);
+    await screen.findByLabelText("Expand Discord Sign In");
+    expect(screen.queryByLabelText("Expand Server Bot")).toBeNull();
+    expect(mockApi).not.toHaveBeenCalledWith("/api/settings/discord-bot");
+  });
 });

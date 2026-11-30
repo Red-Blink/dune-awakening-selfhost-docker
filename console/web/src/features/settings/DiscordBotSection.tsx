@@ -153,7 +153,7 @@ function persistChoice(value: Choice) {
   }
 }
 
-export function DiscordBotSection() {
+function DiscordBotSectionContent() {
   const [setupDraft] = useState(() => {
     try {
       const draft = JSON.parse(window.localStorage.getItem("dune-console:bot-setup-draft") || "null");
@@ -1465,4 +1465,11 @@ export function DiscordBotSection() {
       <ConfirmDialog request={confirmRequest} onClose={(outcome) => confirmRequest?.resolve(outcome)} />
     </div>
   );
+}
+
+// What this section shows is read by the owner only (settings:discord-bot-read).
+// For any other session it is left out and nothing is requested, rather than
+// showing a failed load.
+export function DiscordBotSection() {
+  return <PermissionGate action="settings:discord-bot-read"><DiscordBotSectionContent /></PermissionGate>;
 }

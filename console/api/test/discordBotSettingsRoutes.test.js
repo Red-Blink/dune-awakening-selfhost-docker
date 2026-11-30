@@ -71,10 +71,8 @@ test("the /role-ids route requires owner tier to change admin-tier Discord role 
   assert.match(body, /403/, "/role-ids must reject a non-owner admin role-ID change with 403");
 });
 
-// Audit finding #6 (LOW): GET must use updates:read (verified against the
-// real actions.js mapping in discordAdapterSettingsPolicy.test.js) so
-// admin -- who can already mutate this feature's state via updates:apply
-// -- can also read it back.
+// Who may read the state is decided by the action the route maps to (see
+// discordAdapterSettingsPolicy.test.js), not by a check inside the route.
 test("the GET route is dispatched before the general session/action IAM gate would otherwise be needed for its own POST siblings", () => {
   // Sanity check only: confirm the GET handler itself doesn't hardcode a
   // second, redundant tier check -- the IAM gate (actions.js + policy.js)
@@ -85,5 +83,5 @@ test("the GET route is dispatched before the general session/action IAM gate wou
   assert.notEqual(start, -1);
   const next = serverSource.indexOf("\n  if (path ===", start + 10);
   const body = serverSource.slice(start, next);
-  assert.doesNotMatch(body, /session\.tier/, "GET must rely on the IAM action gate (updates:read), not an ad hoc in-route tier check");
+  assert.doesNotMatch(body, /session\.tier/, "GET must rely on the IAM action gate, not an ad hoc in-route tier check");
 });

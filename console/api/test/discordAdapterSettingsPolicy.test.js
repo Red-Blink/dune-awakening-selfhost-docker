@@ -4,12 +4,9 @@ import { actionForRoute } from "../src/actions.js";
 import { evaluate } from "../src/policy.js";
 
 test("Discord Bot settings routes resolve to the expected actions", () => {
-  // Audit finding #6 (LOW): GET must resolve to an action admin already
-  // holds via an existing wildcard (updates:*), not settings:read (denied
-  // to admin by the settings:* Deny wildcard) -- otherwise admin can
-  // blindly mutate this feature's state via the POST routes below but
-  // can never read it back first.
-  assert.equal(actionForRoute("/api/settings/discord-bot", "GET"), "updates:read");
+  // The state read back includes the role IDs of every tier, the token status
+  // and the hosted bot connection, so it has its own owner-only action.
+  assert.equal(actionForRoute("/api/settings/discord-bot", "GET"), "settings:discord-bot-read");
   assert.equal(actionForRoute("/api/settings/discord-bot/enable", "POST"), "updates:apply");
   assert.equal(actionForRoute("/api/settings/discord-bot/role-ids", "POST"), "updates:apply");
   assert.equal(actionForRoute("/api/settings/discord-bot/regenerate-token", "POST"), "settings:discord-bot-regenerate-token");
@@ -65,9 +62,11 @@ test("admin cannot disable the Discord adapter (settings:* denied, same as regen
   assert.equal(evaluate({ tier: "admin" }, "settings:discord-bot-disable"), false);
 });
 
-test("admin can read the Discord Bot settings state (updates:* Allow wildcard), unlike settings:read which is denied", () => {
-  assert.equal(evaluate({ tier: "admin" }, "updates:read"), true);
-  assert.equal(evaluate({ tier: "admin" }, "settings:read"), false);
+test("only the owner can read the Discord Bot settings state", () => {
+  for (const tier of ["admin", "moderator", "player"]) {
+    assert.equal(evaluate({ tier }, "settings:discord-bot-read"), false, tier);
+  }
+  assert.equal(evaluate({ tier: "owner" }, "settings:discord-bot-read"), true);
 });
 
 test("owner can do both", () => {

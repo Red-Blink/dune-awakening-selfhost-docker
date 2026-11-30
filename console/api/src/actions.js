@@ -227,36 +227,12 @@ export const ROUTE_ACTIONS = {
   "GET /api/settings/experimental-tanks":      "settings:read",
   "POST /api/settings/experimental-tanks":     "settings:write",
   // --- Discord Bot Adapter Settings ---
-  // GET uses updates:read, not settings:read -- audit finding #6 (LOW):
-  // admin is denied settings:* (see the Deny wildcard in policy.js) but IS
-  // allowed updates:read (self-update already reaches this class of
-  // capability), so admin at least gets read-only visibility into this
-  // feature's state. updates:read requires zero DEFAULT_POLICIES changes,
-  // matching this feature's existing pattern of reusing an existing
-  // wildcard rather than editing policies.
-  //
-  // Upstream-port correction (tier1-upstream base, confirmed directly via
-  // `evaluate({tier:"admin"}, "updates:apply")` -> false): this comment
-  // previously went on to claim admin can also reach the POST routes below
-  // ("an admin who can mutate this feature's state must also be able to
-  // read it back first") on the premise that updates:apply is admin-
-  // reachable the same way updates:read/check/self-check are. That premise
-  // holds on fork main, but tier1-upstream's own policy.js lists
-  // updates:apply/fix/repair in CROWN_JEWEL_DENY_ACTIONS ("deploying /
-  // altering the running code" -- a real, deliberate, stricter posture
-  // already established there, not something this port should weaken --
-  // see oauthRoutes.integration.test.js's "admin-tier session gets a real
-  // 403..." test for the same conclusion reached independently). The net
-  // effect: on this branch, admin can see this feature's state (GET) but
-  // cannot change it (every POST route below is owner-only in practice,
-  // same as regenerate-token/disable/oauth-config/oauth-secret further
-  // down) -- there is currently no route in this file where a non-owner
-  // session can mutate Discord Bot settings. Reusing updates:apply here
-  // instead of a dedicated action name was still the right call: adding a
-  // new admin-reachable action would be widening a currently owner-only
-  // surface, which needs its own explicit design decision, not a side
-  // effect of a doc-accuracy fix.
-  "GET /api/settings/discord-bot":              "updates:read",
+  // The state this route returns includes the role IDs mapped to each tier, the
+  // token status and the hosted bot connection details, so it is read by the
+  // owner only: its own action under settings:*, which every tier below owner
+  // is denied and no API key can reach. The routes below that change this
+  // feature's state are owner-only for the same reason.
+  "GET /api/settings/discord-bot":              "settings:discord-bot-read",
   // Real UAT finding (2026-09-10): the 3-step wizard's early choice-persist
   // -- no restart, so same tier as enable/role-ids (see the correction
   // above: that tier is owner-only on this branch, not admin-reachable).
@@ -306,11 +282,6 @@ export const ROUTE_ACTIONS = {
   "POST /api/settings/discord-bot/oauth-secret": "settings:discord-bot-oauth-secret",
 
   // --- Hosted Bot Registration ---
-  // start/callback use updates:read (the same real precedent as
-  // GET /api/settings/discord-bot -- NOT settings:read, which does not
-  // exist as a mapped action for this section and would strand every
-  // admin-tier operator; verified against the sibling feature's own
-  // ROUTE_ACTIONS entries during this plan's own research).
   // dune-awakening-selfhost-docker#861: previously updates:read
   // (admin-reachable). Only the owner can ever complete the downstream
   // /register call this OAuth round trip exists for -- letting a non-owner
