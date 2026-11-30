@@ -2,8 +2,9 @@
 //
 // Implements: Deny > Allow > default Deny with wildcard matching.
 // Policies are loaded from runtime/generated/iam-policies.json at
-// startup; if the file is missing or invalid, hardcoded defaults
-// (equivalent to the current CAPABILITY_BY_TIER model) are used.
+// startup; if the file is missing, hardcoded defaults (equivalent to the
+// current CAPABILITY_BY_TIER model) are used. For a file that does not pass
+// validation see loadReadableParts().
 //
 // Policy document format (per tier):
 //   { "version": 1, "tier": "moderator",
@@ -136,18 +137,9 @@ export function resolveSessionTier(session) {
 
 // Tier names this console used to support but has since retired -- "observer"
 // was folded into "player" (ce5c44a2, folding decision: Player already
-// covered everything Observer could reach). validPolicyStore() rejects ANY
-// unrecognized tier key in the WHOLE document, so a policy file written
-// before the fold still carrying its own "observer" document used to make
-// the entire file fail validation, silently reverting EVERY tier -- including
-// an operator's genuinely customized admin/moderator/player restrictions --
-// to the (more permissive) hardcoded defaults on the next boot. Reproduced
-// live by the upstream maintainer (review finding, PR #202, 2026-09-06): an
-// admin hand-restricted to server:read regained server:stop purely because
-// the same file also still had a leftover "observer" document.
-// migrateObsoleteTiers() strips just the obsolete document before validation,
-// so every OTHER tier's real, operator-authored policy survives the upgrade
-// unchanged.
+// covered everything Observer could reach). validPolicyStore() rejects an
+// unrecognized tier key, so migrateObsoleteTiers() strips the obsolete
+// document before validation and every other tier loads as authored.
 const OBSOLETE_TIERS = new Set(["observer"]);
 
 // Returns { migrated, removedTiers }: a shallow copy of `value` with any
@@ -167,6 +159,8 @@ function migrateObsoleteTiers(value) {
 
 // ---- Policy store ----
 
+const LOWER_TIERS = ["admin", "moderator", "player"];
+
 let _policies = null;
 
 export function loadPolicies(repoRoot = null) {
@@ -180,90 +174,99 @@ export function loadPolicies(repoRoot = null) {
     try {
       const raw = readFileSync(filePath, "utf8");
       const { migrated: parsed, removedTiers: migratedTiers } = migrateObsoleteTiers(JSON.parse(raw));
-      if (validPolicyStore(parsed)) {
-        // #711: setPolicies() refuses to ever SAVE a crown-jewel leak, but a
-        // file written before that backstop existed (or hand-edited around
-        // it) was trusted here with no check at all. Apply the identical
-        // backstop at load time.
-        //
-        // SURGICAL, not wholesale (review finding, before this ever shipped):
-        // an earlier version of this fix fell back to DEFAULT_POLICIES
-        // entirely the moment ANY ONE tier leaked -- silently discarding
-        // EVERY tier's stored customization, including tiers with no leak at
-        // all. That is exactly the "whole document destroyed by one bad
-        // tier" failure mode migrateObsoleteTiers() above already exists to
-        // avoid for a different cause (an obsolete tier document), and the
-        // same "discarding the document is a bigger surprise than the
-        // narrow problem" reasoning the unknownActions() report below
-        // already follows. An operator who saved policies under older,
-        // pre-crown-jewel-protection defaults (this fork's own upgrade
-        // guide documents that the shipped Admin default used to grant
-        // server:*/backups:*/players:* wildcards) would have lost their
-        // moderator/player customizations too, not just admin's. Reset ONLY
-        // the leaking tier(s) to their default document; every other tier's
-        // stored policy is preserved exactly as authored.
-        const narrowedTiers = denyNewlyReservedActions(parsed);
-        for (const { tier, actions } of narrowedTiers) {
-          console.warn(
-            `Stored IAM policy at ${filePath} grants "${actions.join('", "')}" to the "${tier}" tier, now reserved for owner -- ` +
-            `added an explicit Deny to the "${tier}" tier. Its other permissions are unchanged.`
-          );
+      if (!validPolicyStore(parsed)) return loadReadableParts(filePath, parsed, "failed validation");
+      // setPolicies() refuses to save an owner-only grant to a lower tier, and
+      // a stored file is held to the same list: each such tier gets a Deny for
+      // exactly those actions and keeps the rest of its document as written.
+      const narrowedTiers = denyOwnerOnlyActions(parsed);
+      warnNarrowedTiers(filePath, narrowedTiers);
+      _policies = parsed;
+      if (migratedTiers.length || narrowedTiers.length) {
+        // Fixed on disk too, not just in memory -- otherwise the same
+        // stale document reappears (and re-logs this notice) on every
+        // restart until an operator happens to re-save via Access Control.
+        // Best-effort: if the write fails, this boot is still correct
+        // (parsed already has the fix applied), just not yet durable.
+        try { writeJsonAtomic(filePath, parsed, 0o600); } catch (err) {
+          console.warn(`Could not persist the fixed IAM policy at ${filePath}: ${err instanceof Error ? err.message : "unknown error"}. It will be re-fixed (harmlessly) on the next restart.`);
         }
-        const crownJewelLeaks = crownJewelLeakingTiers(parsed);
-        for (const { tier } of crownJewelLeaks) parsed[tier] = DEFAULT_POLICIES[tier];
-        for (const { tier, action } of crownJewelLeaks) {
-          console.warn(
-            `Stored IAM policy at ${filePath} grants "${action}" to the "${tier}" tier, a crown-jewel action reserved for owner -- ` +
-            `resetting ONLY the "${tier}" tier to its default policy (every other tier's stored policy is unaffected). This tier's document likely ` +
-            "predates crown-jewel protection (or was hand-edited around it) and still carries a wildcard/legacy grant. Review Access Control and " +
-            `re-save the "${tier}" tier after this restart if it had intentional customizations.`
-          );
-        }
-        _policies = parsed;
-        if (migratedTiers.length || narrowedTiers.length || crownJewelLeaks.length) {
-          // Fixed on disk too, not just in memory -- otherwise the same
-          // stale document reappears (and re-logs this notice) on every
-          // restart until an operator happens to re-save via Access Control.
-          // Best-effort: if the write fails, this boot is still correct
-          // (parsed already has the fix applied), just not yet durable.
-          try { writeJsonAtomic(filePath, parsed, 0o600); } catch (err) {
-            console.warn(`Could not persist the fixed IAM policy at ${filePath}: ${err instanceof Error ? err.message : "unknown error"}. It will be re-fixed (harmlessly) on the next restart.`);
-          }
-        }
-        // Reported, not rejected: discarding the document would silently
-        // revert the operator's whole policy to defaults, a bigger surprise
-        // than the dead pattern. setPolicies refuses these on save, so a stored
-        // file can only acquire one by hand-editing. The caller logs this.
-        return { source: "file", path: filePath, unknownActions: unknownActions(parsed), deprecatedActions: deprecatedActions(parsed), migratedTiers, crownJewelLeaks, narrowedTiers };
       }
-      _policies = DEFAULT_POLICIES;
-      // A stored file that fails validation (e.g. an action pattern that
-      // predates the ACTION_PATTERN tightening) used to fall through to the
-      // defaults with no trace of it happening -- an operator's hand-authored
-      // policy could be silently discarded on upgrade, replaced by whatever
-      // this version's defaults are, and nothing would say so (review
-      // finding). Fail loud, not silent.
-      console.warn(
-        `Stored IAM policy at ${filePath} failed validation and was NOT loaded -- ` +
-        "falling back to the default policies. This usually means an action pattern " +
-        "in the file predates a schema change (only lowercase letters, digits, ':', " +
-        "'-' and '*' are valid). Check Access Control after this restart."
-      );
-      return { source: "defaults", path: filePath, invalid: true, unknownActions: [], deprecatedActions: [], migratedTiers: [] };
+      // Dead patterns are reported, not rejected, so the operator's document
+      // stays in force. setPolicies refuses them on save, so a stored file can
+      // only acquire one by hand-editing. The caller logs this.
+      return { source: "file", path: filePath, unknownActions: unknownActions(parsed), deprecatedActions: deprecatedActions(parsed), migratedTiers, narrowedTiers };
     } catch (err) {
-      _policies = DEFAULT_POLICIES;
       const reason = err instanceof Error ? err.message : "unreadable or malformed";
-      console.warn(
-        `Stored IAM policy at ${filePath} could not be read (${reason}) -- ` +
-        "falling back to the default policies. Check Access Control after this restart."
-      );
-      return { source: "defaults", path: filePath, invalid: true, unknownActions: [], deprecatedActions: [], migratedTiers: [] };
+      return loadReadableParts(filePath, null, `could not be read (${reason})`);
     }
   }
 
   // Hardcoded fallback defaults
   _policies = DEFAULT_POLICIES;
   return { source: "defaults", unknownActions: [], deprecatedActions: [], migratedTiers: [] };
+}
+
+// Puts in force what can safely be read from a stored file that does not pass
+// validation (`value` is null when nothing could be parsed). A lower tier never
+// gets more than its own readable statements (readableTier()); owner gets the
+// built-in owner policy, so the file can be repaired from Access Control. The
+// file itself is left as it is until an operator saves.
+function loadReadableParts(filePath, value, problem) {
+  const docs = { owner: DEFAULT_POLICIES.owner };
+  const notes = [];
+  for (const tier of LOWER_TIERS) {
+    const { statements, note } = readableTier(value?.[tier], tier);
+    docs[tier] = { version: 1, tier, statements };
+    if (note) notes.push(`"${tier}" ${note}`);
+  }
+  const names = value && !Array.isArray(value) ? Object.keys(value) : [];
+  for (const name of names.filter((name) => name !== "owner" && !LOWER_TIERS.includes(name))) {
+    notes.push(`"${name}" is not a recognised tier and was ignored`);
+  }
+  const narrowedTiers = denyOwnerOnlyActions(docs);
+  const report = { unknownActions: unknownActions(docs), deprecatedActions: deprecatedActions(docs) };
+  console.warn(
+    `Stored IAM policy at ${filePath} ${problem}. Owner uses the built-in owner policy. ` +
+    "Every other tier has only what could be read from its own stored document, and nothing if it has none. " +
+    `${notes.length ? `Details: ${notes.join("; ")}. ` : ""}` +
+    "The file has not been changed. Sign in as owner, then review and save Access Control."
+  );
+  warnNarrowedTiers(filePath, narrowedTiers);
+  _policies = docs;
+  return { source: "partial", path: filePath, invalid: true, ...report, migratedTiers: [], narrowedTiers };
+}
+
+// The statements of one lower tier's stored document that can be honoured
+// without guessing, plus a note for the log when something was left out. An
+// unreadable Allow pattern is dropped. A malformed document, or a statement
+// that might restrict the tier and cannot be read (any effect other than Allow
+// or Deny, or a Deny with an unreadable pattern), leaves the tier with nothing.
+function readableTier(document, tier) {
+  if (document === undefined) return { statements: [] };
+  const nothing = { statements: [], note: "has no permissions because its document or one of its restrictions is unreadable" };
+  if (!document || document.tier !== tier || !Array.isArray(document.statements)) return nothing;
+  const statements = [];
+  const dropped = [];
+  for (const statement of document.statements) {
+    const effect = statement?.Effect;
+    if (effect !== "Allow" && effect !== "Deny") return nothing;
+    const patterns = Array.isArray(statement.Action) ? statement.Action : [statement.Action];
+    const readable = patterns.filter(isActionPattern);
+    const unreadable = patterns.filter((pattern) => !isActionPattern(pattern));
+    if (effect === "Deny" && unreadable.length) return nothing;
+    dropped.push(...unreadable);
+    if (readable.length) statements.push({ Effect: effect, Action: readable });
+  }
+  return { statements, note: dropped.length ? `lost these unreadable Allow entries: ${JSON.stringify(dropped)}` : "" };
+}
+
+function warnNarrowedTiers(filePath, narrowedTiers) {
+  for (const { tier, actions } of narrowedTiers) {
+    console.warn(
+      `Stored IAM policy at ${filePath} grants "${actions.join('", "')}" to the "${tier}" tier, which is reserved for owner -- ` +
+      `added an explicit Deny to the "${tier}" tier. Its other permissions are unchanged.`
+    );
+  }
 }
 
 let _allowedActions = {};
@@ -487,16 +490,20 @@ export function setPolicies(docs, repoRoot = null) {
 function validPolicyStore(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const tiers = Object.keys(value);
-  if (!tiers.length || tiers.some((tier) => !["owner", "admin", "moderator", "player"].includes(tier))) return false;
+  if (!tiers.length || tiers.some((tier) => tier !== "owner" && !LOWER_TIERS.includes(tier))) return false;
   return tiers.every((tier) => {
     const document = value[tier];
     if (!document || document.tier !== tier || !Array.isArray(document.statements)) return false;
     return document.statements.every((statement) => {
       if (!statement || !["Allow", "Deny"].includes(statement.Effect)) return false;
       const actions = Array.isArray(statement.Action) ? statement.Action : [statement.Action];
-      return actions.length > 0 && actions.every((action) => typeof action === "string" && ACTION_PATTERN.test(action));
+      return actions.length > 0 && actions.every(isActionPattern);
     });
   });
+}
+
+function isActionPattern(value) {
+  return typeof value === "string" && ACTION_PATTERN.test(value);
 }
 
 // ---- Default policies (mirror the CAPABILITY_BY_TIER ladder) ----
@@ -618,23 +625,15 @@ export function isCrownJewelAction(action) {
   return crownJewelActionSet().has(action);
 }
 
-// Actions that joined the list above after a stored policy document could
-// already grant them (database:query was part of the default admin document).
-// At load, a stored lower tier that reaches one gets an explicit Deny for just
-// those actions, so the rest of its customisation survives. Reaching any other
-// owner-only action still resets the tier (see loadPolicies()).
-const DENY_ON_LOAD_ACTIONS = [
-  "database:query", "addons:bridge", "storage:mutate",
-  "bases:give-item", "bases:fill-item", "bases:add-item", "carepackage:scan",
-];
-
-// Appends that Deny to each affected tier of `docs` (in place) and returns
-// [{ tier, actions }] for the tiers it changed.
-function denyNewlyReservedActions(docs) {
+// Appends a Deny to each lower tier of `docs` (in place) that reaches an
+// owner-only action, naming exactly the actions it reaches, and returns
+// [{ tier, actions }] for the tiers it changed. Used on load; a save is refused
+// instead (crownJewelLeak()).
+function denyOwnerOnlyActions(docs) {
   const changed = [];
-  for (const tier of ["admin", "moderator", "player"]) {
+  for (const tier of LOWER_TIERS) {
     if (!docs[tier]) continue;
-    const actions = DENY_ON_LOAD_ACTIONS.filter((action) => evaluate({ tier }, action, docs));
+    const actions = [...crownJewelActionSet()].filter((action) => evaluate({ tier }, action, docs));
     if (!actions.length) continue;
     docs[tier] = { ...docs[tier], statements: [...docs[tier].statements, { Effect: "Deny", Action: actions }] };
     changed.push({ tier, actions });
@@ -643,39 +642,15 @@ function denyNewlyReservedActions(docs) {
 }
 
 // The first crown-jewel action a non-owner tier's OWN statements resolve to
-// allowed, or null. Shared by setPolicies() (an operator-initiated save) and
-// loadPolicies() (an operator-authored file trusted as-is at boot) so the two
-// checks cannot drift -- #711 found loadPolicies() skipping this entirely: a
-// pre-existing iam-policies.json written before crown-jewel protection
-// existed was trusted at boot with zero check, silently reviving old
-// wildcard admin grants (backups:restore, players:give-item, etc.) on every
-// restart until an operator happened to diff the file or attempt a save.
+// allowed, or null. setPolicies() refuses such a save.
 function crownJewelLeak(docs) {
-  for (const tier of ["admin", "moderator", "player"]) {
+  for (const tier of LOWER_TIERS) {
     if (!docs[tier]) continue;
     for (const action of crownJewelActionSet()) {
       if (evaluate({ tier }, action, docs)) return { tier, action };
     }
   }
   return null;
-}
-
-// Every tier with at least one crown-jewel leak, as [{ tier, action }] (one
-// example action per tier, not every leaking action). Used by loadPolicies()
-// to reset ONLY the affected tier(s) -- see its own comment for why a leak in
-// one tier must not discard every other tier's genuine customization.
-function crownJewelLeakingTiers(docs) {
-  const leaks = [];
-  for (const tier of ["admin", "moderator", "player"]) {
-    if (!docs[tier]) continue;
-    for (const action of crownJewelActionSet()) {
-      if (evaluate({ tier }, action, docs)) {
-        leaks.push({ tier, action });
-        break;
-      }
-    }
-  }
-  return leaks;
 }
 
 // Exported so a test can assert what the tier ladder SHIPS, independently of

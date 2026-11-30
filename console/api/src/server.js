@@ -175,7 +175,7 @@ try {
 }
 const policyLoad = loadPolicies(config.repoRoot);
 if (policyLoad.invalid) {
-  console.warn(`IAM policy file at ${policyLoad.path} is not a valid policy store; using built-in defaults.`);
+  console.warn(`IAM policy file at ${policyLoad.path} is not a valid policy store; only its readable parts are in force.`);
 }
 for (const tier of policyLoad.migratedTiers || []) {
   // Every OTHER tier's stored policy loaded and applied as-authored -- see
