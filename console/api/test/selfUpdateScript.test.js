@@ -697,6 +697,42 @@ test("the detached rebuild helper is handed the hosted bot client secret by name
   assert.match(output, /^client_env=hosted-client-secret-value$/m);
 });
 
+for (const [label, docker, succeeds] of [
+  ["the rebuild helper succeeds", 'case "$1" in run) echo helper-id ;; wait) echo 0 ;; esac', true],
+  ["the rebuild helper fails", 'case "$1" in run) echo helper-id ;; wait) echo 1 ;; esac', false],
+  ["the rebuild helper cannot be started", 'case "$1" in run) return 125 ;; wait) echo 0 ;; esac', false],
+  ["the rebuild helper's result is unknown", 'case "$1" in run) echo helper-id ;; wait) return 1 ;; esac', false]
+]) {
+  test(`an update run inside a container ${succeeds ? "succeeds" : "fails"} when ${label}`, () => {
+    const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+    const dir = mkdtempSync(join(tmpdir(), "arrakis-nested-rebuild-"));
+    try {
+      const script = [
+        "set -euo pipefail",
+        `cd ${JSON.stringify(dir)}`,
+        "web_console_service_name() { echo redblink-dune-docker-console; }",
+        "prepare_web_console_rebuild_env() { :; }",
+        "self_update_build_timeout_seconds() { echo 60; }",
+        `docker() { ${docker}; }`,
+        extractShellFunction(source, "rebuild_web_console_with_helper"),
+        extractShellFunction(source, "rebuild_web_console_after_update"),
+        "rebuild_web_console_after_update",
+        // Stands for the caller recording the update as successful.
+        "echo update-recorded-as-successful"
+      ].join("\n");
+      const result = spawnSync("bash", ["-c", script], {
+        encoding: "utf8",
+        timeout: 30000,
+        env: { ...process.env, DUNE_CONTAINER_REPO_ROOT: "/repo", DUNE_WEB_SELF_UPDATE_HELPER: "0", DUNE_COMPOSE_PROJECT_NAME: "dune-test", HOST_ROOT_DIR: "/host/repo" }
+      });
+      assert.equal(result.status === 0, succeeds, result.stdout + result.stderr);
+      assert.equal(result.stdout.includes("update-recorded-as-successful"), succeeds, result.stdout);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
 // Finding 1 (CRITICAL, final review): migrate_discord_role_ids_env() must
 // copy a legacy-only DISCORD_OBSERVER_ROLE_IDS value into the new
 // DISCORD_PLAYER_ROLE_IDS key in .env, once, so an existing operator who
