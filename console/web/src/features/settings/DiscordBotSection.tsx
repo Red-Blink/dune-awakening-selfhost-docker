@@ -200,13 +200,15 @@ function DiscordBotSectionContent() {
     } catch { /* The current form still works if browser storage is unavailable. */ }
   }, [phase, wizardStep, choice, playerRoleIds, moderatorRoleIds, adminRoleIds]);
   const [error, setError] = useState("");
+  const LOAD_ERROR = "Could not load Discord Bot settings.";
   // The error alert sits at the top of the section, often well above the button
   // that caused it. When a message appears, bring it into view and focus it so
   // a failed click is never silent.
   const errorAlertRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const alert = errorAlertRef.current;
-    if (!error || !alert) return;
+    // The failed first load is announced by role="alert" without moving focus or the page.
+    if (!error || !alert || error === LOAD_ERROR) return;
     // Optional call: jsdom does not implement scrollIntoView.
     alert.scrollIntoView?.({ block: "nearest" });
     alert.focus({ preventScroll: true });
@@ -799,7 +801,7 @@ function DiscordBotSectionContent() {
 
   useEffect(() => {
     refresh().catch(() => {
-      setError("Could not load Discord Bot settings.");
+      setError(LOAD_ERROR);
       // Without this, phase stays stuck at "loading" forever. there is
       // no render branch for it and no way forward short of a full page
       // reload (finding #2, Layer 3 review).
@@ -908,6 +910,7 @@ function DiscordBotSectionContent() {
     if (submitting) return;
     setSubmitting(true);
     setError("");
+    setRolesSaved(false);
     try {
       const outcome = await new Promise<ConfirmDialogOutcome>((resolve) => {
         setConfirmRequest({
@@ -972,6 +975,7 @@ function DiscordBotSectionContent() {
     if (submitting) return;
     setSubmitting(true);
     setError("");
+    setRolesSaved(false);
     try {
       const outcome = await new Promise<ConfirmDialogOutcome>((resolve) => {
         setConfirmRequest({
