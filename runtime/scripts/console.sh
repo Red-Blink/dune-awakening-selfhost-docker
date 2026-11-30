@@ -113,9 +113,11 @@ restart_console() {
   # comment on export_discord_hosted_bot_oauth_client_secret() for why
   # this can't happen container-side, and why self-update.sh's own
   # console-recreation paths need the identical call.
-  # shellcheck disable=SC1091
-  . runtime/scripts/lib/console-secrets-env.sh
-  export_discord_hosted_bot_oauth_client_secret
+  if [ -f runtime/scripts/lib/console-secrets-env.sh ]; then
+    # shellcheck disable=SC1091
+    . runtime/scripts/lib/console-secrets-env.sh
+    export_discord_hosted_bot_oauth_client_secret
+  fi
   export ADMIN_BIND_PORT="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
   mkdir -p runtime/generated
   previous_image_id="$(docker image inspect --format '{{.Id}}' redblink-dune-docker-console:dev 2>/dev/null || true)"
@@ -151,9 +153,11 @@ reload_console() {
   prepare_host_user_ids
   # Same step as restart_console(). It runs before the container is removed, so a
   # migrated secret that cannot be read stops the reload with the Console running.
-  # shellcheck disable=SC1091
-  . runtime/scripts/lib/console-secrets-env.sh
-  export_discord_hosted_bot_oauth_client_secret
+  if [ -f runtime/scripts/lib/console-secrets-env.sh ]; then
+    # shellcheck disable=SC1091
+    . runtime/scripts/lib/console-secrets-env.sh
+    export_discord_hosted_bot_oauth_client_secret
+  fi
   export ADMIN_BIND_PORT="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
   mkdir -p runtime/generated
   echo "Recreating the Dune Docker Console container..."

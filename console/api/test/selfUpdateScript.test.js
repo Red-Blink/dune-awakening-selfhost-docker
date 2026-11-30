@@ -480,6 +480,119 @@ exit 0
   }
 });
 
+// The updater keeps running after it replaces the project files, so its later
+// steps meet whatever the installed release contains. This runs the real script
+// from an installation whose hosted bot secret is migrated but cannot be read.
+async function updateToRelease({ targetHasSecretsLibrary }) {
+  const root = mkdtempSync(join(tmpdir(), "arrakis-self-update-target-"));
+  const installDir = join(root, "install");
+  const candidate = join(root, "staging", "candidate");
+  const fakeBin = join(root, "bin");
+  const archive = join(root, "candidate.tar.gz");
+  const calls = join(root, "docker-calls");
+  const target = "v0.0.2";
+  const library = "runtime/scripts/lib/console-secrets-env.sh";
+  const shared = [
+    "docker-compose.web.yml",
+    "runtime/scripts/self-update.sh",
+    "runtime/scripts/compose-project.sh",
+    "runtime/scripts/http-rate-limit.py",
+    "runtime/scripts/lib/secrets.sh",
+    "runtime/scripts/lib/secrets_aead.py"
+  ];
+  const releases = [
+    [installDir, "v0.0.1", [...shared, library]],
+    [candidate, target, targetHasSecretsLibrary ? [...shared, library] : shared]
+  ];
+  for (const [dir, version, files] of releases) {
+    for (const file of files) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      copyFileSync(join(repoRoot, file), join(dir, file));
+      chmodSync(join(dir, file), 0o755);
+    }
+    writeFileSync(join(dir, "VERSION"), `${version}\n`);
+  }
+  mkdirSync(join(installDir, "runtime/generated/.secrets-migrated"), { recursive: true });
+  writeFileSync(join(installDir, "runtime/generated/.secrets-migrated/discord-hosted-bot-oauth-client-secret.done"), "");
+  const packed = spawnSync("tar", ["-czf", archive, "-C", join(root, "staging"), "candidate"]);
+  assert.equal(packed.status, 0, packed.stderr?.toString());
+  mkdirSync(fakeBin);
+  writeFileSync(join(fakeBin, "docker"), `#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$TEST_DOCKER_CALLS"
+if [ "\${1:-}" = "compose" ] && [[ " $* " == *" config --services "* ]]; then
+  echo redblink-dune-docker-console
+fi
+exit 0
+`, { mode: 0o755 });
+
+  const archiveBody = readFileSync(archive);
+  const server = createServer((req, res) => {
+    if (req.url === `/repos/Red-Blink/dune-awakening-selfhost-docker/releases/tags/${target}`) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ tag_name: target, tarball_url: `http://127.0.0.1:${server.address().port}/candidate.tar.gz` }));
+      return;
+    }
+    if (req.url === "/candidate.tar.gz") {
+      res.writeHead(200, { "content-type": "application/gzip", "content-length": archiveBody.length });
+      res.end(archiveBody);
+      return;
+    }
+    res.writeHead(404, { "content-type": "application/json" });
+    res.end(JSON.stringify({ message: "not found" }));
+  });
+  await new Promise((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+
+  try {
+    const result = await runProcess("bash", ["runtime/scripts/self-update.sh", "install", target], {
+      cwd: installDir,
+      timeout: 60000,
+      env: {
+        ...process.env,
+        PATH: `${fakeBin}:${process.env.PATH}`,
+        TEST_DOCKER_CALLS: calls,
+        DUNE_SELF_UPDATE_API_BASE: `http://127.0.0.1:${server.address().port}`,
+        DUNE_SELF_UPDATE_REPO: "Red-Blink/dune-awakening-selfhost-docker",
+        DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS: "60",
+        // Rebuild in this process, whether or not the tests run in a container.
+        DUNE_WEB_SELF_UPDATE_HELPER: "1",
+        DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: "",
+        DUNE_KEK_FILE: "",
+        DUNE_AGE_IDENTITY_FILE: "",
+        NO_PROXY: "127.0.0.1,localhost",
+        no_proxy: "127.0.0.1,localhost"
+      }
+    });
+    return {
+      result,
+      target,
+      installedVersion: readFileSync(join(installDir, "VERSION"), "utf8").trim(),
+      libraryInstalled: existsSync(join(installDir, library)),
+      dockerCalls: existsSync(calls) ? readFileSync(calls, "utf8") : ""
+    };
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolveClose) => server.close(resolveClose));
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("a running update rebuilds and restarts a release that has no Console secrets library", async () => {
+  const update = await updateToRelease({ targetHasSecretsLibrary: false });
+  assert.equal(update.result.status, 0, update.result.stderr || update.result.stdout);
+  assert.equal(update.installedVersion, update.target);
+  assert.equal(update.libraryInstalled, false);
+  assert.match(update.dockerCalls, /^compose -f docker-compose\.web\.yml build redblink-dune-docker-console$/m);
+  assert.match(update.dockerCalls, /^compose -f docker-compose\.web\.yml up -d --force-recreate redblink-dune-docker-console$/m);
+  assert.match(update.result.stdout, /Dune Docker Console was rebuilt successfully\./);
+});
+
+test("a running update stops before rebuilding when the release's secrets library cannot read a migrated secret", async () => {
+  const update = await updateToRelease({ targetHasSecretsLibrary: true });
+  assert.notEqual(update.result.status, 0, update.result.stdout);
+  assert.match(update.result.stderr, /refusing plaintext fallback/);
+  assert.doesNotMatch(update.dockerCalls, / build | up |^rm -f/m);
+});
+
 test("self-update preserves a confirmed GitHub limit across the parent exit trap", async () => {
   const root = mkdtempSync(join(tmpdir(), "arrakis-self-update-http-limit-"));
   const runId = "123e4567-e89b-42d3-a456-426614174005";
