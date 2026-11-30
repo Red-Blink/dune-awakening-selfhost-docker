@@ -27,6 +27,13 @@
 //     "totp": { "secret": "<base64 raw bytes>", "lastUsedCounter": <int> },
 //     "recoveryCodes": ["<64-hex digest>", ...],
 //     "epoch": <int>, "factorVersion": <int> }
+// While a recovery is in progress the file also carries
+//   "recoveryPending": true, "recoveryCodes": [],
+//   "recovery": { "expiresAt": <ms>, "startedWith": "<digest>", "setAside": ["<digest>", ...] }
+// Until expiresAt only the code that started the recovery is accepted, and only
+// to restart it. A completed re-setup (commit()) replaces everything. After
+// expiresAt the previous factor is back: the TOTP secret plus the set-aside
+// codes, or the starting code when it was the only one left.
 // factorVersion is distinct from epoch (below): epoch advances on every
 // mutating op (including recovery-code consumption/regeneration, for
 // rollback detection); factorVersion advances ONLY when the TOTP secret
@@ -73,11 +80,17 @@ import { writeJsonAtomicAsync } from "../jsonStore.js";
 import {
   generateRecoveryCodes,
   consumeRecoveryCode as consumeRecoveryCodePure,
+  digestFromInput,
 } from "./recoveryCodes.js";
 import { verifyTotpMatch, TOTP_SECRET_BYTES } from "./totp.js";
 
 export const SECOND_FACTOR_VERSION = 1;
 const NO_COUNTER = -1; // lastUsedCounter sentinel: no TOTP code consumed yet
+export const RECOVERY_WINDOW_MS = 10 * 60 * 1000;
+
+function isDigestList(value) {
+  return Array.isArray(value) && value.every((d) => typeof d === "string");
+}
 
 // Thrown when the store file exists but cannot be parsed/validated. Callers on
 // the auth path MUST treat this as "cannot verify the second factor" -> deny,
@@ -107,7 +120,7 @@ export class SecondFactorVersionError extends Error {
 // enforced one rather than a comment a future wiring change could silently break.
 const openPaths = new Set();
 
-export function createSecondFactorStore({ filePath, watermarkFilePath }) {
+export function createSecondFactorStore({ filePath, watermarkFilePath, recoveryWindowMs = RECOVERY_WINDOW_MS, now = Date.now }) {
   if (!filePath) throw new Error("createSecondFactorStore requires a filePath");
   const resolvedWatermarkPath = watermarkFilePath || `${filePath}.watermark`;
   const key = resolvePath(filePath);
@@ -238,15 +251,47 @@ export function createSecondFactorStore({ filePath, watermarkFilePath }) {
     }
     parsed.factorVersion = Number.isInteger(parsed.factorVersion) ? parsed.factorVersion : 0;
     // recoveryPending (review finding, upstream PR #201, 2026-09-08): set the
-    // instant a recovery code is consumed, cleared only by a successful
-    // commit() (a fresh makeState() never carries it forward). Missing field
-    // means false, same backward-compatibility pattern as epoch/factorVersion
-    // -- a file written before this existed has no in-progress recovery.
+    // instant a recovery code is consumed, cleared by a successful commit() (a
+    // fresh makeState() never carries it forward) or by the recovery expiring.
+    // Missing field means false, same backward-compatibility pattern as
+    // epoch/factorVersion -- a file written before this existed has no
+    // in-progress recovery.
     if (parsed.recoveryPending !== undefined && typeof parsed.recoveryPending !== "boolean") {
       throw new SecondFactorCorruptError("second-factor store recoveryPending is malformed");
     }
     parsed.recoveryPending = Boolean(parsed.recoveryPending);
+    const recovery = parsed.recovery;
+    if (recovery !== undefined && (!Number.isSafeInteger(recovery?.expiresAt)
+      || (recovery.startedWith !== null && typeof recovery.startedWith !== "string")
+      || !isDigestList(recovery.setAside))) {
+      throw new SecondFactorCorruptError("second-factor store recovery section is malformed");
+    }
+    // An expiry far beyond the window was written under a clock that has since
+    // been set back; waiting for it would lock the operator out again.
+    const timeLeft = recovery ? recovery.expiresAt - now() : 0;
+    if (parsed.recoveryPending && !(timeLeft > 0 && timeLeft <= 2 * recoveryWindowMs)) endRecovery(parsed);
     return parsed;
+  }
+
+  // An unfinished recovery that has expired gives the previous factor back. A
+  // pending mark with no recovery section carries no expiry, so it counts as
+  // expired. Applied on read; the next write persists it.
+  function endRecovery(state) {
+    const { setAside = [], startedWith = null } = state.recovery || {};
+    // Never end up with fewer than one code: an operator without the
+    // authenticator must still be able to start over.
+    if (setAside.length) state.recoveryCodes = setAside;
+    else if (startedWith) state.recoveryCodes = [startedWith];
+    state.recoveryPending = false;
+    delete state.recovery;
+  }
+
+  function secondsUntil(timestamp) {
+    return Math.max(1, Math.ceil((timestamp - now()) / 1000));
+  }
+
+  function recoveryPendingResult(state) {
+    return { ok: false, reason: "recovery_pending", retryAfterSeconds: secondsUntil(state.recovery.expiresAt) };
   }
 
   function assertSecretBytes(secretBytes) {
@@ -399,7 +444,8 @@ export function createSecondFactorStore({ filePath, watermarkFilePath }) {
   // Verify a TOTP token with replay prevention: accept only if valid AND its
   // matched step counter is strictly greater than the last consumed one, then
   // persist the new counter. Returns { ok, reason }: reason is "not_configured",
-  // "invalid" (no step matched), or "replay" (matched an already-used step).
+  // "invalid" (no step matched), "replay" (matched an already-used step), or
+  // "recovery_pending" (with retryAfterSeconds).
   function verifyTotpToken(token, timeSeconds, options = {}) {
     return runExclusive(async () => {
       const state = await loadRaw();
@@ -408,7 +454,7 @@ export function createSecondFactorStore({ filePath, watermarkFilePath }) {
       // has been started against it (review finding, upstream PR #201,
       // 2026-09-08) -- checked before even attempting to verify the token, so
       // a still-valid old code can never succeed during the pending window.
-      if (state.recoveryPending) return { ok: false, reason: "recovery_pending" };
+      if (state.recoveryPending) return recoveryPendingResult(state);
       const secretBytes = Buffer.from(state.totp.secret, "base64");
       const { valid, counter } = verifyTotpMatch(secretBytes, token, timeSeconds, options);
       if (!valid) return { ok: false, reason: "invalid" };
@@ -419,9 +465,12 @@ export function createSecondFactorStore({ filePath, watermarkFilePath }) {
     });
   }
 
-  // Consume a recovery code (single-use). On success the digest is removed and
-  // the reduced set persisted, all inside the critical section so the same code
-  // cannot be spent twice by concurrent logins. Returns { ok, reason, remaining }.
+  // Consume a recovery code. The first success starts a recovery (see the file
+  // shape in the module header), all inside the critical section so only one code
+  // can ever start it. While it is pending, that same code is accepted again to
+  // restart it (resumed: true) without extending the window. Returns
+  // { ok, reason, remaining }, plus factorVersion, expiresAt and resumed on
+  // success.
   //
   // Rollback check happens here, not on every read: this is the one
   // operation a resurrected old code could exploit, so it's the one place the
@@ -437,16 +486,21 @@ export function createSecondFactorStore({ filePath, watermarkFilePath }) {
       const watermarkEpoch = await loadWatermarkEpoch();
       if (state.epoch < watermarkEpoch) {
         state.recoveryCodes = [];
+        // Nothing from the restored file may restart a recovery or come back
+        // when one expires.
+        if (state.recovery) state.recovery = { ...state.recovery, startedWith: null, setAside: [] };
         state.epoch = watermarkEpoch + 1;
         await persistAndBumpWatermark(state);
         return { ok: false, reason: "reset_detected", remaining: 0 };
       }
       // A recovery already in progress (review finding, upstream PR #201,
-      // 2026-09-08): the first successful consumption below already wiped
-      // every sibling code, so any further code would fail as "unknown"
-      // regardless -- checked explicitly here only so the caller can give an
-      // accurate "recovery already started" message instead of "wrong code".
-      if (state.recoveryPending) return { ok: false, reason: "recovery_pending" };
+      // 2026-09-08): every other code stays refused until it ends. Only the
+      // code that started it can restart it, so an abandoned or interrupted
+      // re-setup is not a dead end.
+      if (state.recoveryPending) {
+        if (!consumeRecoveryCodePure(code, [state.recovery.startedWith]).ok) return recoveryPendingResult(state);
+        return { ok: true, remaining: 0, factorVersion: state.factorVersion, expiresAt: state.recovery.expiresAt, resumed: true };
+      }
       const result = consumeRecoveryCodePure(code, state.recoveryCodes);
       if (!result.ok) return { ok: false, reason: result.reason };
       // Atomic invalidation on the FIRST successful consumption (review
@@ -455,10 +509,12 @@ export function createSecondFactorStore({ filePath, watermarkFilePath }) {
       // previously only honored at commit() time, leaving a window where
       // sibling codes could start a second resetup session and the old TOTP
       // secret still logged in normally). Rather than keep `result.remaining`
-      // (only the submitted code removed), wipe the WHOLE set and mark the
-      // existing factor recovery-pending in the same persisted write --
-      // durable across a restart, since this is the same JSON file/write path
-      // every other mutation here already uses.
+      // usable (only the submitted code removed), empty the WHOLE set, set the
+      // others aside and mark the existing factor recovery-pending in the same
+      // persisted write -- durable across a restart, since this is the same
+      // JSON file/write path every other mutation here already uses.
+      const expiresAt = now() + recoveryWindowMs;
+      state.recovery = { expiresAt, startedWith: digestFromInput(code), setAside: result.remaining };
       state.recoveryCodes = [];
       state.recoveryPending = true;
       state.epoch += 1;
@@ -468,7 +524,7 @@ export function createSecondFactorStore({ filePath, watermarkFilePath }) {
       // starting a resetup session against" and hand it back to commit() as
       // expectedFactorVersion, closing the concurrent-recovery-session gap
       // described on commit() above.
-      return { ok: true, remaining: 0, factorVersion: state.factorVersion };
+      return { ok: true, remaining: 0, factorVersion: state.factorVersion, expiresAt, resumed: false };
     });
   }
 

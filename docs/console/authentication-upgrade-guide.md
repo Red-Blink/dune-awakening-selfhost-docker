@@ -172,8 +172,11 @@ Two different things can be turned off, and they're not the same:
 *Lost access to your authenticator?*, enter your password and one recovery
 code. You will be taken straight back to the setup screen to pair a new phone
 and receive ten new codes. The old authenticator and the remaining old codes
-stop working **when you finish that setup** — until then they are still valid,
-so finish it. This is the normal path and needs nothing from the server.
+are replaced **when you finish that setup**; while it is unfinished they are
+refused for up to 10 minutes. If you are interrupted, sign in again with the
+same recovery code within those 10 minutes; after that the old authenticator
+and your other codes work again. This is the normal path and needs nothing from
+the server.
 
 **I still have my phone but lost the codes.** Sign in normally and use
 *Regenerate Recovery Codes* in Settings.

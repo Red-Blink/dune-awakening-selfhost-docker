@@ -126,11 +126,14 @@ test("consumeRecoveryCode accepts a code once, atomically wipes every sibling, a
     assert.equal(r1.ok, true);
     assert.equal(r1.remaining, 0, "every sibling code is wiped in the same atomic write, not just the submitted one");
     assert.equal(await store.remainingRecoveryCodes(), 0);
-    // Reusing the very code just consumed is rejected the same as any other
-    // now-invalid code -- but with reason recovery_pending, not "unknown",
-    // since a recovery is already in progress against this factor.
-    const r2 = await store.consumeRecoveryCode(codes[3]);
-    assert.deepEqual(r2, { ok: false, reason: "recovery_pending" });
+    // Any other code is refused while the recovery is pending -- with reason
+    // recovery_pending, not "unknown".
+    const r2 = await store.consumeRecoveryCode(codes[4]);
+    assert.equal(r2.reason, "recovery_pending");
+    // The code that started it only restarts that same recovery.
+    const r3 = await store.consumeRecoveryCode(codes[3]);
+    assert.equal(r3.resumed, true);
+    assert.equal(r3.expiresAt, r1.expiresAt);
   } finally { cleanup(dir); }
 });
 
@@ -149,13 +152,14 @@ test("consumeRecoveryCode distinguishes malformed / unknown / not_configured", a
   } finally { cleanup(dir); }
 });
 
-test("CONCURRENCY: N simultaneous consumptions of the same recovery code -> exactly one succeeds (no double-spend)", async () => {
+test("CONCURRENCY: N simultaneous consumptions of the same recovery code start exactly one recovery (no double-spend)", async () => {
   const { store, dir } = freshStore();
   try {
     const { codes } = await store.commit(SECRET);
     const results = await Promise.all(Array.from({ length: 8 }, () => store.consumeRecoveryCode(codes[0])));
-    const ok = results.filter((r) => r.ok).length;
-    assert.equal(ok, 1, "a single-use code cannot be spent twice under concurrency");
+    const started = results.filter((r) => r.ok && !r.resumed).length;
+    assert.equal(started, 1, "a code cannot start two recoveries under concurrency");
+    assert.equal(new Set(results.map((r) => r.expiresAt)).size, 1, "restarting never extends the window");
     assert.equal(await store.remainingRecoveryCodes(), 0, "the winning consumption already wipes every sibling too");
   } finally { cleanup(dir); }
 });
@@ -373,7 +377,8 @@ test("consumeRecoveryCode reports the current factorVersion, unchanged by the co
     // first one is consumed, so this now proves the REJECTION instead of the
     // old (pre-fix) "both succeed with the same factorVersion" behavior.
     const secondResult = await store.consumeRecoveryCode(codes[1]);
-    assert.deepEqual(secondResult, { ok: false, reason: "recovery_pending" });
+    assert.equal(secondResult.ok, false);
+    assert.equal(secondResult.reason, "recovery_pending");
   } finally { cleanup(dir); }
 });
 
