@@ -20,7 +20,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -852,6 +852,51 @@ test("hosted-bot/register refuses a console URL that is not https://, sends noth
     await stopProcess(console_.child);
     await closeServer(discordServer);
     await closeServer(mentat.server);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+// node:http rather than fetch(): the Sec-Fetch-* headers must arrive exactly as
+// written here.
+function getWithHeaders(port, path, headers) {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest({ host: "127.0.0.1", port, path, headers }, (res) => {
+      res.resume();
+      res.on("end", () => resolve({ status: res.statusCode, setCookie: res.headers["set-cookie"] || [] }));
+    });
+    request.on("error", reject);
+    request.end();
+  });
+}
+
+test("GET .../hosted-bot/oauth/start refuses a navigation that another site started", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "hosted-bot-routes-e2e-fetchsite-"));
+  const console_ = startConsole(port, tempDir, {
+    DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID: "client-id",
+    DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: "client-secret",
+    DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI: `http://127.0.0.1:${port}/api/integrations/discord/hosted-bot/oauth/callback`
+  });
+  try {
+    await waitForHealth(port);
+    const session = await loginAsOwner(port);
+    await enableHostedDeployment(port, session);
+    const start = (site) => getWithHeaders(port, "/api/integrations/discord/hosted-bot/oauth/start", {
+      cookie: `asc_session=${session.cookie}`,
+      ...(site ? { "sec-fetch-site": site } : {})
+    });
+
+    for (const site of ["cross-site", "same-site"]) {
+      const refused = await start(site);
+      assert.equal(refused.status, 403, `a ${site} navigation must be refused`);
+      assert.equal(cookieFrom(refused.setCookie, "hosted_bot_oauth_state"), null, "no sign-in may be started");
+    }
+    for (const site of ["same-origin", "none", ""]) {
+      const served = await start(site);
+      assert.equal(served.status, 302, `a navigation with Sec-Fetch-Site "${site}" must be served`);
+    }
+  } finally {
+    await stopProcess(console_.child);
     rmSync(tempDir, { recursive: true, force: true });
   }
 });

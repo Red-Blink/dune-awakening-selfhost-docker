@@ -2755,21 +2755,17 @@ async function handleApi(req, res) {
     // finding): this GET route is exempt from CSRF-token enforcement
     // (auth.js's requireAuth() only checks x-csrf-token on non-GET/HEAD/
     // OPTIONS methods, app-wide) and SameSite=Lax still permits it on a
-    // top-level cross-site navigation. A malicious page a logged-in
-    // operator visits in another tab could force-navigate their browser
-    // here, consuming one slot of the pending-state pool and triggering
-    // an unsolicited Discord consent redirect. Explicitly accepted,
-    // reasoned residual risk, not an oversight: (1) this is now owner-tier
-    // gated (see actions.js), so it can never be used to escalate a
-    // non-owner session's privilege, only to nuisance-trigger the owner's
-    // own already-privileged session; (2) the pending-state store is
-    // capacity-capped/TTL-bound (existing hardening); (3) downstream
-    // ownership verification independently re-checks Discord ownership
-    // regardless of how this leg was triggered. Moving this behind a
-    // POST-with-CSRF-token would require redesigning the click-to-open-
-    // popup UX (a GET-triggered top-level/popup navigation can't easily
-    // carry a CSRF header) for a residual risk this limited -- not judged
-    // worth it, revisit if that calculus changes.
+    // top-level cross-site navigation, so a page in another tab could send a
+    // logged-in operator's browser here. Browsers label such a navigation in
+    // Sec-Fetch-Site, which a page cannot set, so it is refused. A request
+    // without the header (an older browser, or plain http) is still served;
+    // the route stays owner-only, the pending-state store is capacity-capped
+    // and TTL-bound, and Discord ownership is re-checked downstream.
+    const fetchSite = String(req.headers["sec-fetch-site"] || "");
+    if (fetchSite === "cross-site" || fetchSite === "same-site") {
+      audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/start"), "hosted-bot.oauth.start", { ok: false, reason: "cross_site_navigation" });
+      return html(res, 403, oauthErrorPage("Start this connection from the console's Settings page."));
+    }
     //
     // Fail-closed, cheapest check first -- matches /register's own
     // ordering discipline (fix round 1, Important #2): a console that has
