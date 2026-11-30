@@ -188,6 +188,19 @@ While the wait is running, you can still sign in with your password and a
 recovery code. If you did not type those wrong codes yourself, someone else
 knows your password: change it.
 
+## Every new code is reported as already used
+
+The console accepts a code only if it is newer than the last one it accepted.
+If a code was accepted while the console host and your authenticator both had a
+clock set ahead, then after the clocks are corrected, new codes are reported as
+already used until real time passes the time of that accepted code. These
+attempts do not count toward the limit above. You can:
+
+- wait until then;
+- sign in with your password and a recovery code, and set up two-factor again
+  (Case 1); or
+- reset it from the host (Case 3).
+
 ## A note on rate limiting
 
 Failed login attempts are rate-limited (8 per address, then a 15-minute
