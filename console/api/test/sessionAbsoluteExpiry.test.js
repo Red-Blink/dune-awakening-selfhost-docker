@@ -84,3 +84,16 @@ test("listSessions hides dead sessions; invalidateDiscordSessions ends only Disc
     assert.equal(again.readSessionById(d2.id), null, "removal reached the persisted store");
   } finally { rmSync(h.dir, { recursive: true, force: true }); }
 });
+
+test("re-issuing a session under a new id keeps its absolute cap", () => {
+  const h = harness();
+  try {
+    const first = h.auth.makeSession({ tier: "owner", userId: "u1", username: "n", guildId: "g" });
+    h.advance(20 * 60 * 1000);
+    const parent = h.auth.readSessionById(first.id);
+    h.auth.invalidateSession(parent.id);
+    const resumed = h.auth.makeSession(parent);
+    assert.notEqual(resumed.id, first.id);
+    assert.equal(resumed.absoluteExpiresAt, first.absoluteExpiresAt);
+  } finally { rmSync(h.dir, { recursive: true, force: true }); }
+});

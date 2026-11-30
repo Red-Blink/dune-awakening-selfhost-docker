@@ -168,11 +168,13 @@ export function createAuth(config) {
   // re-checked by commit() at confirm time so a stale/concurrent resetup
   // session can't overwrite an authenticator a different session already
   // replaced (review finding, upstream PR #201, 2026-09-06).
-  function makeSession({ tier = "owner", userId = "", username = "", displayName = "", guildId = "", scope = null, ttlMs = DEFAULT_TTL_MS, renewable = true, expectedFactorVersion = null } = {}) {
+  // absoluteExpiresAt: given when an existing session is re-issued under a new
+  // id (leaving 2FA setup), so that its cap carries over instead of restarting.
+  function makeSession({ tier = "owner", userId = "", username = "", displayName = "", guildId = "", scope = null, ttlMs = DEFAULT_TTL_MS, renewable = true, expectedFactorVersion = null, absoluteExpiresAt: carriedAbsoluteExpiresAt = null } = {}) {
     const id = randomBytes(32).toString("base64url");
     const csrf = randomBytes(24).toString("base64url");
     const expiresAt = now() + ttlMs;
-    const absoluteExpiresAt = absoluteExpiryFor(userId, scope);
+    const absoluteExpiresAt = carriedAbsoluteExpiresAt || absoluteExpiryFor(userId, scope);
     const session = { id, csrf, expiresAt, tier, userId, username, displayName, guildId, scope, renewable, expectedFactorVersion, ...(absoluteExpiresAt ? { absoluteExpiresAt } : {}) };
     sessions.set(id, session);
     if (!scope) persistSessions(true);

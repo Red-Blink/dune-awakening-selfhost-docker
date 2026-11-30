@@ -1282,6 +1282,7 @@ async function handleApi(req, res) {
     auth.invalidateSession(session.id);
     auth.invalidateSession(parent.id);
     const resumed = auth.makeSession(parent);
+    sessionRevalidator.transfer(parent.id, resumed.id);
     setSessionCookie(res, resumed, config);
     audit(config, req, "auth.2fa.cancel", { ok: true });
     return json(res, 200, { authenticated: true, csrfToken: resumed.csrf }, { "cache-control": "no-store" });
@@ -1387,6 +1388,7 @@ async function handleApi(req, res) {
     if (parent) {
       auth.invalidateSession(parent.id);
       resumed = auth.makeSession(parent);
+      sessionRevalidator.transfer(parent.id, resumed.id);
       setSessionCookie(res, resumed, config);
     } else {
       clearSessionCookie(res, config);

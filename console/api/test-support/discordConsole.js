@@ -19,17 +19,17 @@ export const ROLE_IDS = Object.freeze({
 });
 export const OWNER_PASSWORD = "correct-password";
 
-// `discord` is mutable: change tier or userId between sign-ins.
+// `discord` is mutable: change tier, userId or guildOwner between sign-ins.
 export async function startDiscordConsole({ env = {} } = {}) {
   const tempDir = mkdtempSync(join(tmpdir(), "discord-console-"));
-  const discord = { tier: "player", userId: "222222222222222201" };
+  const discord = { tier: "player", userId: "222222222222222201", guildOwner: false };
   const server = createServer((req, res) => {
     const path = new URL(req.url, "http://localhost").pathname;
     const reply = (body, status = 200) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
     if (path === "/oauth2/token") { req.resume(); req.on("end", () => reply({ access_token: "token", token_type: "Bearer", expires_in: 604800 })); return; }
     if (path === "/users/@me") return reply({ id: discord.userId, username: "member", mfa_enabled: true });
-    if (path === "/users/@me/guilds") return reply([{ id: GUILD_ID, name: "Guild", owner: false }]);
-    if (path === `/users/@me/guilds/${GUILD_ID}/member`) return reply({ user: { id: discord.userId }, roles: [ROLE_IDS[discord.tier]] });
+    if (path === "/users/@me/guilds") return reply([{ id: GUILD_ID, name: "Guild", owner: discord.guildOwner }]);
+    if (path === `/users/@me/guilds/${GUILD_ID}/member`) return reply({ user: { id: discord.userId }, roles: ROLE_IDS[discord.tier] ? [ROLE_IDS[discord.tier]] : [] });
     return reply({}, 404);
   });
   const discordPort = await getFreePort();
@@ -67,6 +67,11 @@ export async function startDiscordConsole({ env = {} } = {}) {
   }
 
   const get = (path, session) => fetch(base + path, { redirect: "manual", headers: session ? { cookie: session.cookie } : {} });
+  const post = (path, session, body = {}) => fetch(base + path, {
+    method: "POST", redirect: "manual",
+    headers: { "content-type": "application/json", cookie: session.cookie, "x-csrf-token": session.csrf },
+    body: JSON.stringify(body)
+  });
   // Signs in through the stand-in Discord as the current `discord` identity.
   const signIn = async () => {
     const start = await fetch(`${base}/api/auth/discord/start`, { redirect: "manual" });
@@ -76,7 +81,9 @@ export async function startDiscordConsole({ env = {} } = {}) {
     const callback = await fetch(`${base}/api/auth/discord/callback?code=code&state=${encodeURIComponent(state)}`, { redirect: "manual", headers: { cookie: stateCookie || "" } });
     const session = cookieFrom(callback);
     if (!session) throw new Error(`Discord sign-in failed (${callback.status}): ${await callback.text()}\n${logs}`);
-    return { cookie: `asc_session=${session}` };
+    const cookie = `asc_session=${session}`;
+    const authState = await (await get("/api/auth/state", { cookie })).json();
+    return { cookie, csrf: authState.csrfToken };
   };
-  return { base, tempDir, discord, get, signIn, logs: () => logs, stop };
+  return { base, tempDir, discord, get, post, signIn, logs: () => logs, stop };
 }
