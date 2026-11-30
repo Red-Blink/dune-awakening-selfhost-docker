@@ -156,4 +156,11 @@ describe("TotpSetupScreen", () => {
     await renderReadyScreen();
     expect(screen.queryByRole("note")).toBeNull();
   });
+
+  it("announces a rejected code to screen readers", async () => {
+    await renderReadyScreen();
+    vi.mocked(post).mockRejectedValueOnce(new Error("That code was not accepted."));
+    await submitCode("000000");
+    expect(await screen.findByRole("alert")).toHaveTextContent("That code was not accepted.");
+  });
 });

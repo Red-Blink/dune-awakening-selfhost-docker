@@ -183,7 +183,7 @@ export function TotpSetupScreen({ mode, onComplete, onCancel, presentation = "pa
         ) : !error ? (
           <p className="loading-dots">Loading setup</p>
         ) : null}
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" role="alert">{error}</p>}
         {mode === "resetup" && (
           <p className="totp-setup-restart-note" role="note">
             Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.
