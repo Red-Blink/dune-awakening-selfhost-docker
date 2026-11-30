@@ -202,15 +202,17 @@ test("POST .../auto-invite/start is owner-only -- an admin-tier session gets a r
     DISCORD_BOT_HANDOFF_URL: `http://127.0.0.1:${botPort}`,
     DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP: "",
     DISCORD_OAUTH_OWNER_ALLOWLIST: "",
+    // This admin signs in without Discord two-factor, which the default now requires.
+    DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none",
     MENTAT_LINK_AUTO_INVITE_START_URL: `http://127.0.0.1:${mentatLinkPort}/api/consoles/auto-invite/start`
   });
   try {
     await waitForHealth(consolePort);
     const start = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/start`, { redirect: "manual" });
-    const pendingStateValue = cookieFrom(start.headers.getSetCookie() || [], "discord_oauth_state");
+    const pendingStateValue = cookieFrom(start.headers.getSetCookie() || [], "__Secure-discord_oauth_state");
     const callback = await fetch(
       `http://127.0.0.1:${consolePort}/api/auth/discord/callback?code=validcode&state=${encodeURIComponent(pendingStateValue)}`,
-      { redirect: "manual", headers: { cookie: `discord_oauth_state=${pendingStateValue}` } }
+      { redirect: "manual", headers: { cookie: `__Secure-discord_oauth_state=${pendingStateValue}` } }
     );
     const sessionValue = cookieFrom(callback.headers.getSetCookie(), "asc_session");
     assert.ok(sessionValue, "callback must mint a real session cookie");
