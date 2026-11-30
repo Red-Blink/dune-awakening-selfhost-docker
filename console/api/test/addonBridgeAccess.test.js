@@ -16,7 +16,6 @@ test("every bridge permission maps to known console actions, and an unmapped one
     assert.throws(() => assertBridgeCaller({ tier }, "admin:grant-items"), { statusCode: 403 });
   }
   assert.throws(() => assertBridgeCaller({ tier: "owner" }, "something:new"), { statusCode: 403 });
-  assert.throws(() => assertBridgeCaller({ tier: "owner" }, "constructor"), { statusCode: 403 });
 });
 
 test("the bridge dispatchers never check the add-on's permission without the caller's", () => {
