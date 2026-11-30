@@ -534,10 +534,14 @@
     "Change the browser port used by this web console.",
     "Change the default database password before connecting an external database tool.",
     "Change the password used to sign in to this web console.",
+    "Changes Console settings, access rules, API keys and webhooks.",
     "Changes apply to every map after a battlegroup restart.",
     "Changes apply to everyone with",
     "Changes care package economy configuration.",
+    "Changes chat settings and clears the chat history.",
+    "Changes the admin password used to sign in to the Console.",
     "Changes the character's personal allegiance. Faction reputation is managed separately in Quick Rewards.",
+    "Changes the port the Console listens on.",
     "Changing Docker to use the backup battlegroup ID.",
     "Changing Login Password...",
     "Changing Password...",
@@ -823,6 +827,7 @@
     "Created when HTTPS API access is first enabled.",
     "Created with love by RedBlink ·",
     "Creates a fresh world and a new Battlegroup identity.",
+    "Creates a new bot token. The old token stops working.",
     "Creates an in-game care package and its contents.",
     "Creating Backup...",
     "Creating Package...",
@@ -956,6 +961,11 @@
     "Deleted Characters",
     "Deleted In FLS",
     "Deleted character to recover",
+    "Deletes a whole base.",
+    "Deletes a whole vehicle.",
+    "Deletes one item from a base container.",
+    "Deletes one item from a vehicle's cargo.",
+    "Deletes the saved Discord application details. Discord Sign In has to be set up again.",
     "Deleting Backup...",
     "Deleting…",
     "Delivered",
@@ -1712,7 +1722,9 @@
     "Less than 1m",
     "Let external tools read the Console API over HTTPS using an API key. Your Console login stays at its current address.",
     "Let members use their Discord account to access the Console.",
+    "Lets a signed-in player suggest a better translation for a word or phrase.",
     "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes.",
+    "Lets the Console receive live updates from the game server.",
     "Level",
     "Light Ornithopter",
     "List",
@@ -2182,6 +2194,7 @@
     "Open this section to load Landsraad data.",
     "Opening the finish step.",
     "Opening the full console in",
+    "Opens Settings and shows the current setup, access rules, API key names and webhooks.",
     "Operation Log",
     "Ops Read",
     "Optional Datacenter ID for server-browser ping. Use a hostname pointing to your public IP, without https:// or a port, or keep your existing ID. Falls back to SERVER_PROVIDER when unset. Saving the hostname alone does not restart services; apply it at your next Battlegroup restart. Funcom controls whether ping appears.",
@@ -2548,6 +2561,7 @@
     "Regis Tanks in Hagga Basin",
     "Regis Tanks in the desert",
     "Regis Tanks restore:",
+    "Registers your Discord server with the hosted bot.",
     "Reinstall Game Files",
     "Reinstall latest public release",
     "Relinking restored characters to current Docker player identities.",
@@ -2601,6 +2615,8 @@
     "Replace any authenticator entry from an earlier setup attempt with the QR code shown here.",
     "Replaces",
     "Replaces only the bot's NPC sell listings from the active seed plan. Each write run creates a backup (when Safety Backups are on), clears the bot listings on the selected exchange, and seeds fresh stock; player listings are never touched. Augments use bottom-of-range rolls, with either discounted or original plan pricing.",
+    "Replaces the Discord application the Server Bot connects with.",
+    "Replaces the Two Factor recovery codes. The old codes stop working.",
     "Replacing it does not re-encrypt older archives. They still need the passphrase they were made with.",
     "Report Issues",
     "Request failed.",
@@ -2845,6 +2861,7 @@
     "Saved translations are included with project updates. An optional DeepL API key makes DeepL the preferred provider for missing translations, with Google Translate as a fallback. Peer sharing requires explicit opt-in and trust enrollment.",
     "Saved. Leave empty to keep it.",
     "Saved/Config/LinuxServer/ServerCustomSettings.ini",
+    "Saves the client secret for the Server Bot's Discord application.",
     "Saving",
     "Saving Auto Grant...",
     "Saving Auto Updates",
@@ -3059,6 +3076,8 @@
     "Showing {count0}-{count1} of {count2} items ({count3} total).",
     "Showing {count0}-{count1} of {count2} items.",
     "Shown as a private in-game message",
+    "Shows the Server Bot status and setup.",
+    "Shows the in-game chat history.",
     "Shutdown Protection Install Failed",
     "Shutdown Protection Remove Failed",
     "Shutdown Protection Removed",
@@ -3157,6 +3176,7 @@
     "Starting...",
     "Starts",
     "Starts On Demand",
+    "Starts the Discord connection for a hosted bot.",
     "Startup Setting Failed",
     "Startup Setting Not Saved",
     "Startup Settings Saved",
@@ -3484,6 +3504,11 @@
     "Turn On",
     "Turn off automatic system backups first",
     "Turning Off Schedule",
+    "Turns Discord Sign In back on after it was turned off.",
+    "Turns Discord Sign In off. Password sign-in still works.",
+    "Turns off Two Factor sign-in, so the password alone signs in.",
+    "Turns on Two Factor sign-in for the Console.",
+    "Turns the Server Bot off.",
     "Turns two-factor off entirely and deletes every remaining recovery code. Signing in goes back to password-only until you enable it again.",
     "Two Factor Authentication",
     "Two Factor Authentication Disabled",
@@ -4308,7 +4333,7 @@
     ", which you own. That makes you the console": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 401,
+        "line": 406,
         "nearby": [
           "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup.",
           "Connecting",
@@ -4320,7 +4345,7 @@
     "; everyone else's access comes from the roles below.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 401,
+        "line": 406,
         "nearby": [
           ", which you own. That makes you the console",
           "Owner",
@@ -4687,7 +4712,7 @@
     "(Optional)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 412,
+        "line": 417,
         "nearby": [
           "Discord Role ID",
           "Moderator Role ID",
@@ -4698,7 +4723,7 @@
     "(Recommended)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 413,
+        "line": 418,
         "nearby": [
           "Discord Role ID",
           "Player Role ID",
@@ -4721,7 +4746,7 @@
     "(Required)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 411,
+        "line": 416,
         "nearby": [
           "To copy a role ID, turn on Developer Mode in Discord (User Settings &rarr; Advanced), then right-click the role &rarr; Copy Role ID. To give several roles the same access, separate their IDs with commas.",
           "Admin Role ID",
@@ -4733,7 +4758,7 @@
     "(saved)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 331,
+        "line": 335,
         "nearby": [
           "Discord application client ID",
           "Client Secret",
@@ -5760,7 +5785,7 @@
     "Access": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 434,
+        "line": 488,
         "nearby": [
           "Choose what each access level can do. Assign people to these levels using Discord roles.",
           "Policy tier",
@@ -5792,7 +5817,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 426,
+        "line": 480,
         "nearby": [
           "Retry",
           "Loading policies",
@@ -5814,7 +5839,7 @@
     "access.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 544,
+        "line": 598,
         "nearby": [
           "Check Again",
           "Changes apply to everyone with",
@@ -6579,7 +6604,7 @@
     "Add the redirect URI shown below to the Redirects list.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 324,
+        "line": 328,
         "nearby": [
           "and generate/copy a",
           "Client Secret",
@@ -6591,7 +6616,7 @@
     "Add this address to your application's OAuth2 redirects.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 333,
+        "line": 337,
         "nearby": [
           "Redirect URI",
           "Copy Redirect URI",
@@ -7023,7 +7048,7 @@
     "Admin Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 411,
+        "line": 416,
         "nearby": [
           "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.",
           "To copy a role ID, turn on Developer Mode in Discord (User Settings &rarr; Advanced), then right-click the role &rarr; Copy Role ID. To give several roles the same access, separate their IDs with commas.",
@@ -7137,7 +7162,7 @@
     "Advanced JSON": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 438,
+        "line": 492,
         "nearby": [
           "Policy editor view",
           "Permissions",
@@ -7149,7 +7174,7 @@
     "Advanced JSON contains invalid JSON. Correct it before changing permissions.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 460,
+        "line": 514,
         "nearby": [
           "Clear search",
           "Show Technical Names",
@@ -7332,7 +7357,7 @@
     "All Categories": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 454,
+        "line": 508,
         "nearby": [
           "Search permissions...",
           "Permission Category",
@@ -7649,7 +7674,7 @@
     "Allowed": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 434,
+        "line": 488,
         "nearby": [
           "Permission",
           "Permissions",
@@ -7658,7 +7683,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 471,
+        "line": 525,
         "nearby": [
           "Advanced JSON contains invalid JSON. Correct it before changing permissions.",
           "No permissions match your search.",
@@ -7667,7 +7692,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 525,
+        "line": 579,
         "nearby": [
           "Check Permissions",
           "Denied",
@@ -7922,7 +7947,7 @@
     "and generate/copy a": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 323,
+        "line": 327,
         "nearby": [
           "Copy the",
           "Client ID",
@@ -8042,7 +8067,7 @@
     "Application Saved. Continue with Discord to choose your server and access roles.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 374,
+        "line": 379,
         "nearby": [
           "Edit App",
           "Cancel",
@@ -8996,7 +9021,7 @@
     "Authorize Discord to choose a server you own and configure member access. You can also sign in with your Console password.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 375,
+        "line": 380,
         "nearby": [
           "Cancel",
           "Application Saved. Continue with Discord to choose your server and access roles.",
@@ -9509,7 +9534,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 347,
+        "line": 351,
         "nearby": [
           "Saving...",
           "Save",
@@ -9532,7 +9557,7 @@
     "Back To Settings": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 465,
+        "line": 470,
         "nearby": [
           "Restart Console",
           "Restart From Terminal",
@@ -9555,7 +9580,7 @@
     "Back To Sign In": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 465,
+        "line": 470,
         "nearby": [
           "Restart From Terminal",
           "Back To Settings",
@@ -12510,7 +12535,7 @@
     "Changes apply to everyone with": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 544,
+        "line": 598,
         "nearby": [
           "Denied",
           "Check Again",
@@ -12542,6 +12567,42 @@
         ]
       }
     ],
+    "Changes chat settings and clears the chat history.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 133,
+        "nearby": [
+          "Deletes one item from a vehicle's cargo.",
+          "Shows the in-game chat history.",
+          "Lets the Console receive live updates from the game server.",
+          "Lets a signed-in player suggest a better translation for a word or phrase."
+        ]
+      }
+    ],
+    "Changes Console settings, access rules, API keys and webhooks.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 112,
+        "nearby": [
+          "Reference skill-module catalog used by Character Admin's skill editor.",
+          "Opens Settings and shows the current setup, access rules, API key names and webhooks.",
+          "Changes the admin password used to sign in to the Console.",
+          "Changes the port the Console listens on."
+        ]
+      }
+    ],
+    "Changes the admin password used to sign in to the Console.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 113,
+        "nearby": [
+          "Opens Settings and shows the current setup, access rules, API key names and webhooks.",
+          "Changes Console settings, access rules, API keys and webhooks.",
+          "Changes the port the Console listens on.",
+          "Turns on Two Factor sign-in for the Console."
+        ]
+      }
+    ],
     "Changes the character's personal allegiance. Faction reputation is managed separately in Quick Rewards.": [
       {
         "file": "console/web/src/features/players/PlayerFactionAssignment.tsx",
@@ -12551,6 +12612,18 @@
           "Faction Assignment",
           "Current:",
           "Neutral"
+        ]
+      }
+    ],
+    "Changes the port the Console listens on.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 114,
+        "nearby": [
+          "Changes Console settings, access rules, API keys and webhooks.",
+          "Changes the admin password used to sign in to the Console.",
+          "Turns on Two Factor sign-in for the Console.",
+          "Turns off Two Factor sign-in, so the password alone signs in."
         ]
       }
     ],
@@ -12934,7 +13007,7 @@
     "Check Again": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 536,
+        "line": 590,
         "nearby": [
           "Allowed",
           "Denied",
@@ -13058,7 +13131,7 @@
     "Check Permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 520,
+        "line": 574,
         "nearby": [
           "No permissions match your search.",
           "Allowed",
@@ -13315,7 +13388,7 @@
     "Checking this console's Discord configuration": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 296,
+        "line": 300,
         "nearby": [
           "Discord Sign In",
           "Set Up Discord Sign In",
@@ -13598,7 +13671,7 @@
     "Choose an application just for your Console so members can recognize its name and icon when they sign in.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 329,
+        "line": 333,
         "nearby": [
           "Add the redirect URI shown below to the Redirects list.",
           "Your application is ready. Add its Client ID and Client Secret below to connect it.",
@@ -13747,7 +13820,7 @@
     "Choose what each access level can do. Assign people to these levels using Discord roles.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 426,
+        "line": 480,
         "nearby": [
           "Loading policies",
           "Access Control",
@@ -13771,7 +13844,7 @@
     "Choose Your Server": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 402,
+        "line": 407,
         "nearby": [
           "Owner",
           "; everyone else's access comes from the roles below.",
@@ -13783,7 +13856,7 @@
     "Choose…": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 403,
+        "line": 408,
         "nearby": [
           "; everyone else's access comes from the roles below.",
           "Choose Your Server",
@@ -14176,7 +14249,7 @@
     "Clear search": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 456,
+        "line": 510,
         "nearby": [
           "Permission Category",
           "All Categories",
@@ -14224,7 +14297,7 @@
     "Click": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 320,
+        "line": 324,
         "nearby": [
           "On",
           "Discord's Developer Portal",
@@ -14270,7 +14343,7 @@
     "Client ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 323,
+        "line": 327,
         "nearby": [
           "tab.",
           "Copy the",
@@ -14280,7 +14353,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 330,
+        "line": 334,
         "nearby": [
           "Your application is ready. Add its Client ID and Client Secret below to connect it.",
           "Choose an application just for your Console so members can recognize its name and icon when they sign in.",
@@ -14292,7 +14365,7 @@
     "Client secret": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 331,
+        "line": 335,
         "nearby": [
           "(saved)",
           "Paste a new one to replace",
@@ -14304,7 +14377,7 @@
     "Client Secret": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 323,
+        "line": 327,
         "nearby": [
           "Client ID",
           "and generate/copy a",
@@ -14314,7 +14387,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 331,
+        "line": 335,
         "nearby": [
           "Client ID",
           "Discord application client ID",
@@ -15602,7 +15675,7 @@
     "Connect securely before continuing setup.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 301,
+        "line": 305,
         "nearby": [
           "Checking this console's Discord configuration",
           "Discord sign in requires HTTPS.",
@@ -15626,7 +15699,7 @@
     "Connect your Discord application, or create one to get started.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 307,
+        "line": 311,
         "nearby": [
           "Connect securely before continuing setup.",
           "Set Up HTTPS",
@@ -15659,7 +15732,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 401,
+        "line": 406,
         "nearby": [
           "Your Server",
           "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup.",
@@ -16214,7 +16287,7 @@
     "Continue With Discord": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 387,
+        "line": 392,
         "nearby": [
           "Application Saved. Continue with Discord to choose your server and access roles.",
           "Authorize Discord to choose a server you own and configure member access. You can also sign in with your Console password.",
@@ -16468,7 +16541,7 @@
     "Copy Redirect URI": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 333,
+        "line": 337,
         "nearby": [
           "Client secret",
           "Redirect URI",
@@ -16480,7 +16553,7 @@
     "Copy the": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 323,
+        "line": 327,
         "nearby": [
           "OAuth2",
           "tab.",
@@ -16599,10 +16672,10 @@
     "Could Not Load Access Rules": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 284,
+        "line": 338,
         "nearby": [
-          "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.",
-          "Reference skill-module catalog used by Character Admin's skill editor.",
+          "Lets the Console receive live updates from the game server.",
+          "Lets a signed-in player suggest a better translation for a word or phrase.",
           "Retry",
           "Loading policies"
         ]
@@ -16816,7 +16889,7 @@
     "Create App": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 310,
+        "line": 314,
         "nearby": [
           "Connect your Discord application, or create one to get started.",
           "Existing App",
@@ -16971,6 +17044,18 @@
           "Deploy a New Server",
           "Restore a Dune Docker System Backup",
           "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar."
+        ]
+      }
+    ],
+    "Creates a new bot token. The old token stops working.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 123,
+        "nearby": [
+          "Shows the Server Bot status and setup.",
+          "Turns the Server Bot off.",
+          "Replaces the Discord application the Server Bot connects with.",
+          "Saves the client secret for the Server Bot's Discord application."
         ]
       }
     ],
@@ -18978,6 +19063,66 @@
         ]
       }
     ],
+    "Deletes a whole base.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 128,
+        "nearby": [
+          "Starts the Discord connection for a hosted bot.",
+          "Registers your Discord server with the hosted bot.",
+          "Deletes one item from a base container.",
+          "Deletes a whole vehicle."
+        ]
+      }
+    ],
+    "Deletes a whole vehicle.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 130,
+        "nearby": [
+          "Deletes a whole base.",
+          "Deletes one item from a base container.",
+          "Deletes one item from a vehicle's cargo.",
+          "Shows the in-game chat history."
+        ]
+      }
+    ],
+    "Deletes one item from a base container.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 129,
+        "nearby": [
+          "Registers your Discord server with the hosted bot.",
+          "Deletes a whole base.",
+          "Deletes a whole vehicle.",
+          "Deletes one item from a vehicle's cargo."
+        ]
+      }
+    ],
+    "Deletes one item from a vehicle's cargo.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 131,
+        "nearby": [
+          "Deletes one item from a base container.",
+          "Deletes a whole vehicle.",
+          "Shows the in-game chat history.",
+          "Changes chat settings and clears the chat history."
+        ]
+      }
+    ],
+    "Deletes the saved Discord application details. Discord Sign In has to be set up again.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 120,
+        "nearby": [
+          "Turns Discord Sign In back on after it was turned off.",
+          "Turns Discord Sign In off. Password sign-in still works.",
+          "Shows the Server Bot status and setup.",
+          "Turns the Server Bot off."
+        ]
+      }
+    ],
     "Deleting Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -19129,7 +19274,7 @@
     "Denied": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 526,
+        "line": 580,
         "nearby": [
           "Check Permissions",
           "Allowed",
@@ -20374,7 +20519,7 @@
     "Discord application client ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 330,
+        "line": 334,
         "nearby": [
           "Choose an application just for your Console so members can recognize its name and icon when they sign in.",
           "Client ID",
@@ -20386,7 +20531,7 @@
     "Discord Connected": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 436,
+        "line": 441,
         "nearby": [
           "Saving...",
           "Enable Discord Sign In",
@@ -20395,7 +20540,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 437,
+        "line": 442,
         "nearby": [
           "Enable Discord Sign In",
           "is connected.",
@@ -20406,7 +20551,7 @@
     "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 408,
+        "line": 413,
         "nearby": [
           "Choose…",
           "Member Access",
@@ -20418,7 +20563,7 @@
     "Discord Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 411,
+        "line": 416,
         "nearby": [
           "Admin Role ID",
           "(Required)",
@@ -20428,7 +20573,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 412,
+        "line": 417,
         "nearby": [
           "Moderator Role ID",
           "(Optional)",
@@ -20438,7 +20583,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 413,
+        "line": 418,
         "nearby": [
           "Player Role ID",
           "(Recommended)",
@@ -20450,7 +20595,7 @@
     "Discord Settings Actions": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 354,
+        "line": 358,
         "nearby": [
           "Back",
           "Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.",
@@ -20482,7 +20627,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 294,
+        "line": 298,
         "nearby": [
           "Set Up Discord Sign In",
           "Checking this console's Discord configuration"
@@ -20492,7 +20637,7 @@
     "Discord sign in requires HTTPS.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 301,
+        "line": 305,
         "nearby": [
           "Set Up Discord Sign In",
           "Checking this console's Discord configuration",
@@ -20526,7 +20671,7 @@
     "Discord's Developer Portal": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 318,
+        "line": 322,
         "nearby": [
           "Create App",
           "On",
@@ -21733,7 +21878,7 @@
     "Edit Access": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 365,
+        "line": 369,
         "nearby": [
           "Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.",
           "Discord Settings Actions",
@@ -21745,7 +21890,7 @@
     "Edit App": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 366,
+        "line": 370,
         "nearby": [
           "Discord Settings Actions",
           "Edit Access",
@@ -21755,7 +21900,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 388,
+        "line": 393,
         "nearby": [
           "Authorize Discord to choose a server you own and configure member access. You can also sign in with your Console password.",
           "Continue With Discord",
@@ -21765,7 +21910,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 395,
+        "line": 400,
         "nearby": [
           "Signed in with Discord as",
           "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below.",
@@ -22130,7 +22275,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 431,
+        "line": 436,
         "nearby": [
           "on the host.",
           "Saving...",
@@ -23123,7 +23268,7 @@
     "Existing App": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 309,
+        "line": 313,
         "nearby": [
           "Set Up HTTPS",
           "Connect your Discord application, or create one to get started.",
@@ -26161,7 +26306,7 @@
     "Give the application your server or Console name so members recognize it.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 321,
+        "line": 325,
         "nearby": [
           "Click",
           "New Application",
@@ -27085,7 +27230,7 @@
     "has owner access.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 438,
+        "line": 443,
         "nearby": [
           "Discord Connected",
           "is connected.",
@@ -27641,7 +27786,7 @@
     "I know this console's admin password": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 426,
+        "line": 431,
         "nearby": [
           "Recommended",
           "Owners and admins must enable two factor authentication on their Discord accounts before they can sign in. Discord performs this check. Your Console password and its authenticator settings are managed separately in Account Security.",
@@ -28901,7 +29046,7 @@
     "is connected.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 438,
+        "line": 443,
         "nearby": [
           "Discord Connected",
           "has owner access.",
@@ -29677,7 +29822,7 @@
     "Keep your Console password available so you can sign in if Discord is unavailable. Confirm that you or your server operator can access it. The initial password is stored in": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 427,
+        "line": 432,
         "nearby": [
           "Owners and admins must enable two factor authentication on their Discord accounts before they can sign in. Discord performs this check. Your Console password and its authenticator settings are managed separately in Account Security.",
           "I know this console's admin password",
@@ -30438,6 +30583,18 @@
         ]
       }
     ],
+    "Lets a signed-in player suggest a better translation for a word or phrase.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 135,
+        "nearby": [
+          "Changes chat settings and clears the chat history.",
+          "Lets the Console receive live updates from the game server.",
+          "Could Not Load Access Rules",
+          "Retry"
+        ]
+      }
+    ],
     "Lets an add-on page act with the add-on's approved permissions, which can include item grants and database writes.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
@@ -30446,6 +30603,18 @@
           "Direct edits to database tables.",
           "Runs raw SQL against the game database.",
           "Gives items, vehicles, or augments into the world (economy-inflation risk)."
+        ]
+      }
+    ],
+    "Lets the Console receive live updates from the game server.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 134,
+        "nearby": [
+          "Shows the in-game chat history.",
+          "Changes chat settings and clears the chat history.",
+          "Lets a signed-in player suggest a better translation for a word or phrase.",
+          "Could Not Load Access Rules"
         ]
       }
     ],
@@ -31621,7 +31790,7 @@
     "Loading policies": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 285,
+        "line": 339,
         "nearby": [
           "Could Not Load Access Rules",
           "Retry",
@@ -31669,12 +31838,12 @@
     "Loading server status…": [
       {
         "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 37,
+        "line": 38,
         "nearby": [
           "Server status",
           "Server status is unavailable right now.",
-          "Status",
-          "Unknown"
+          "Map",
+          "Status"
         ]
       }
     ],
@@ -32603,10 +32772,10 @@
       },
       {
         "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 48,
+        "line": 49,
         "nearby": [
-          "Mode",
-          "Players online",
+          "Server status is unavailable right now.",
+          "Loading server status…",
           "Status",
           "Uptime"
         ]
@@ -33202,7 +33371,7 @@
     "Member Access": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 407,
+        "line": 412,
         "nearby": [
           "Choose Your Server",
           "Choose…",
@@ -33226,7 +33395,7 @@
     "Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 353,
+        "line": 357,
         "nearby": [
           "Save",
           "Back",
@@ -33717,16 +33886,6 @@
           "Dynamic",
           "Always On"
         ]
-      },
-      {
-        "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 42,
-        "nearby": [
-          "Unknown",
-          "Region",
-          "Players online",
-          "Map"
-        ]
       }
     ],
     "Mode and memory settings saved successfully.": [
@@ -33744,7 +33903,7 @@
     "Moderator Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 412,
+        "line": 417,
         "nearby": [
           "(Required)",
           "Discord Role ID",
@@ -34356,7 +34515,7 @@
     "New Application": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 320,
+        "line": 324,
         "nearby": [
           "Discord's Developer Portal",
           "Click",
@@ -35669,7 +35828,7 @@
     "No permissions match your search.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 464,
+        "line": 518,
         "nearby": [
           "Show Technical Names",
           "Advanced JSON contains invalid JSON. Correct it before changing permissions.",
@@ -36749,7 +36908,7 @@
     "OAuth2": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 322,
+        "line": 326,
         "nearby": [
           "Give the application your server or Console name so members recognize it.",
           "Open the",
@@ -37172,7 +37331,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 318,
+        "line": 322,
         "nearby": [
           "Existing App",
           "Create App",
@@ -37327,7 +37486,7 @@
     "on the host.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 427,
+        "line": 432,
         "nearby": [
           "I know this console's admin password",
           "Keep your Console password available so you can sign in if Discord is unavailable. Confirm that you or your server operator can access it. The initial password is stored in",
@@ -37431,7 +37590,7 @@
     "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 399,
+        "line": 404,
         "nearby": [
           "Edit App",
           "Your Server",
@@ -37650,7 +37809,7 @@
     "Open the": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 322,
+        "line": 326,
         "nearby": [
           "New Application",
           "Give the application your server or Console name so members recognize it.",
@@ -37702,6 +37861,18 @@
         "nearby": [
           "Update Available",
           "Latest"
+        ]
+      }
+    ],
+    "Opens Settings and shows the current setup, access rules, API key names and webhooks.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 111,
+        "nearby": [
+          "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.",
+          "Reference skill-module catalog used by Character Admin's skill editor.",
+          "Changes Console settings, access rules, API keys and webhooks.",
+          "Changes the admin password used to sign in to the Console."
         ]
       }
     ],
@@ -38162,7 +38333,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 401,
+        "line": 406,
         "nearby": [
           "Connecting",
           ", which you own. That makes you the console",
@@ -38262,7 +38433,7 @@
     "Owners and admins must enable two factor authentication on their Discord accounts before they can sign in. Discord performs this check. Your Console password and its authenticator settings are managed separately in Account Security.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 419,
+        "line": 424,
         "nearby": [
           "Require Discord 2FA For Owners And Admins",
           "Recommended",
@@ -38986,7 +39157,7 @@
     "Paste a new one to replace": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 331,
+        "line": 335,
         "nearby": [
           "Client Secret",
           "(saved)",
@@ -39251,7 +39422,7 @@
     "Permission": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 434,
+        "line": 488,
         "nearby": [
           "Policy tier",
           "Access",
@@ -39268,7 +39439,7 @@
     "Permission Category": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 454,
+        "line": 508,
         "nearby": [
           "Search permissions",
           "Search permissions...",
@@ -39290,7 +39461,7 @@
     "Permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 434,
+        "line": 488,
         "nearby": [
           "Access",
           "Permission",
@@ -39300,7 +39471,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 437,
+        "line": 491,
         "nearby": [
           "Allowed",
           "Policy editor view",
@@ -39899,7 +40070,7 @@
     "Player Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 413,
+        "line": 418,
         "nearby": [
           "(Optional)",
           "Discord Role ID",
@@ -40079,16 +40250,6 @@
           "UserEngine settings",
           "Custom settings"
         ]
-      },
-      {
-        "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 43,
-        "nearby": [
-          "Region",
-          "Mode",
-          "Map",
-          "Status"
-        ]
       }
     ],
     "Players Shown": [
@@ -40143,7 +40304,7 @@
     "Policy editor view": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 436,
+        "line": 490,
         "nearby": [
           "Permissions",
           "Allowed",
@@ -40154,7 +40315,7 @@
     "Policy tier": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 427,
+        "line": 481,
         "nearby": [
           "Access Control",
           "Choose what each access level can do. Assign people to these levels using Discord roles.",
@@ -40619,7 +40780,7 @@
     "Preview": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 439,
+        "line": 493,
         "nearby": [
           "Permissions",
           "Advanced JSON",
@@ -42246,7 +42407,7 @@
     "Rebuilding Console. This page will reconnect when it is ready.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 441,
+        "line": 446,
         "nearby": [
           "has owner access.",
           "Restart the Console to show Sign In With Discord on the login page. You can also use your Console password.",
@@ -42380,7 +42541,7 @@
     "Recommended": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 418,
+        "line": 423,
         "nearby": [
           "Discord Role ID",
           "Require Discord 2FA For Owners And Admins",
@@ -42684,7 +42845,7 @@
     "Redirect URI": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 332,
+        "line": 336,
         "nearby": [
           "Paste a new one to replace",
           "Client secret",
@@ -42746,8 +42907,8 @@
         "nearby": [
           "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.",
           "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.",
-          "Could Not Load Access Rules",
-          "Retry"
+          "Opens Settings and shows the current setup, access rules, API key names and webhooks.",
+          "Changes Console settings, access rules, API keys and webhooks."
         ]
       }
     ],
@@ -42759,7 +42920,7 @@
           "Seeds or alters the player-market economy.",
           "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.",
           "Reference skill-module catalog used by Character Admin's skill editor.",
-          "Could Not Load Access Rules"
+          "Opens Settings and shows the current setup, access rules, API key names and webhooks."
         ]
       }
     ],
@@ -43490,16 +43651,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 41,
-        "nearby": [
-          "Status",
-          "Unknown",
-          "Mode",
-          "Players online"
-        ]
-      },
-      {
         "file": "console/web/src/components/SetupWizard.tsx",
         "line": 571,
         "nearby": [
@@ -43595,6 +43746,18 @@
           "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.",
           "Save Auto Updates",
           "Enabled"
+        ]
+      }
+    ],
+    "Registers your Discord server with the hosted bot.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 127,
+        "nearby": [
+          "Saves the client secret for the Server Bot's Discord application.",
+          "Starts the Discord connection for a hosted bot.",
+          "Deletes a whole base.",
+          "Deletes one item from a base container."
         ]
       }
     ],
@@ -44549,6 +44712,30 @@
         ]
       }
     ],
+    "Replaces the Discord application the Server Bot connects with.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 124,
+        "nearby": [
+          "Turns the Server Bot off.",
+          "Creates a new bot token. The old token stops working.",
+          "Saves the client secret for the Server Bot's Discord application.",
+          "Starts the Discord connection for a hosted bot."
+        ]
+      }
+    ],
+    "Replaces the Two Factor recovery codes. The old codes stop working.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 117,
+        "nearby": [
+          "Turns on Two Factor sign-in for the Console.",
+          "Turns off Two Factor sign-in, so the password alone signs in.",
+          "Turns Discord Sign In back on after it was turned off.",
+          "Turns Discord Sign In off. Password sign-in still works."
+        ]
+      }
+    ],
     "replaces this server's": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -44629,7 +44816,7 @@
     "Require Discord 2FA For Owners And Admins": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 418,
+        "line": 423,
         "nearby": [
           "(Recommended)",
           "Discord Role ID",
@@ -45142,7 +45329,7 @@
     "Restart Console": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 459,
+        "line": 464,
         "nearby": [
           "Restart the Console to show Sign In With Discord on the login page. You can also use your Console password.",
           "Rebuilding Console. This page will reconnect when it is ready.",
@@ -45174,7 +45361,7 @@
     "Restart From Terminal": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 460,
+        "line": 465,
         "nearby": [
           "Rebuilding Console. This page will reconnect when it is ready.",
           "Restart Console",
@@ -45542,7 +45729,7 @@
     "Restart the Console to show Sign In With Discord on the login page. You can also use your Console password.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 439,
+        "line": 444,
         "nearby": [
           "is connected.",
           "has owner access.",
@@ -46468,9 +46655,9 @@
     "Retry": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 284,
+        "line": 338,
         "nearby": [
-          "Reference skill-module catalog used by Character Admin's skill editor.",
+          "Lets a signed-in player suggest a better translation for a word or phrase.",
           "Could Not Load Access Rules",
           "Loading policies",
           "Access Control"
@@ -48284,7 +48471,7 @@
     "Saved": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 547,
+        "line": 601,
         "nearby": [
           "access.",
           "Saving..."
@@ -48364,6 +48551,18 @@
           "Signing secret (optional)",
           "At least 16 characters",
           "Enabled"
+        ]
+      }
+    ],
+    "Saves the client secret for the Server Bot's Discord application.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 125,
+        "nearby": [
+          "Creates a new bot token. The old token stops working.",
+          "Replaces the Discord application the Server Bot connects with.",
+          "Starts the Discord connection for a hosted bot.",
+          "Registers your Discord server with the hosted bot."
         ]
       }
     ],
@@ -48729,7 +48928,7 @@
     "Saving...": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 547,
+        "line": 601,
         "nearby": [
           "Changes apply to everyone with",
           "access.",
@@ -48807,7 +49006,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 335,
+        "line": 339,
         "nearby": [
           "Copy Redirect URI",
           "Add this address to your application's OAuth2 redirects.",
@@ -48817,7 +49016,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 431,
+        "line": 436,
         "nearby": [
           "Keep your Console password available so you can sign in if Discord is unavailable. Confirm that you or your server operator can access it. The initial password is stored in",
           "on the host.",
@@ -49611,7 +49810,7 @@
     "Search permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 449,
+        "line": 503,
         "nearby": [
           "Advanced JSON",
           "Preview",
@@ -49633,7 +49832,7 @@
     "Search permissions...": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 450,
+        "line": 504,
         "nearby": [
           "Preview",
           "Search permissions",
@@ -50735,14 +50934,14 @@
     "Server status": [
       {
         "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 34,
+        "line": 35,
         "nearby": [
           "Server status is unavailable right now."
         ]
       },
       {
         "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 35,
+        "line": 36,
         "nearby": [
           "Server status is unavailable right now.",
           "Loading server status…"
@@ -50752,11 +50951,11 @@
     "Server status is unavailable right now.": [
       {
         "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 36,
+        "line": 37,
         "nearby": [
           "Server status",
           "Loading server status…",
-          "Status"
+          "Map"
         ]
       }
     ],
@@ -51133,7 +51332,7 @@
     "Set Up Discord Sign In": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 294,
+        "line": 298,
         "nearby": [
           "Discord Sign In",
           "Checking this console's Discord configuration",
@@ -51144,7 +51343,7 @@
     "Set Up HTTPS": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 302,
+        "line": 306,
         "nearby": [
           "Discord sign in requires HTTPS.",
           "Connect securely before continuing setup.",
@@ -51611,7 +51810,7 @@
     "Show Technical Names": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 459,
+        "line": 513,
         "nearby": [
           "All Categories",
           "Clear search",
@@ -51824,6 +52023,30 @@
           "Unsaved changes: Message of the Day",
           ". Use",
           "to include the recipient's character name. Funcom chat does not support manual line breaks, so messages are saved and sent as a single line. Saving does not send it immediately to players who are already online."
+        ]
+      }
+    ],
+    "Shows the in-game chat history.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 132,
+        "nearby": [
+          "Deletes a whole vehicle.",
+          "Deletes one item from a vehicle's cargo.",
+          "Changes chat settings and clears the chat history.",
+          "Lets the Console receive live updates from the game server."
+        ]
+      }
+    ],
+    "Shows the Server Bot status and setup.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 121,
+        "nearby": [
+          "Turns Discord Sign In off. Password sign-in still works.",
+          "Deletes the saved Discord application details. Discord Sign In has to be set up again.",
+          "Turns the Server Bot off.",
+          "Creates a new bot token. The old token stops working."
         ]
       }
     ],
@@ -52150,7 +52373,7 @@
     "Signed in with Discord as": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 394,
+        "line": 399,
         "nearby": [
           "Continue With Discord",
           "Edit App",
@@ -53177,6 +53400,18 @@
         ]
       }
     ],
+    "Starts the Discord connection for a hosted bot.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 126,
+        "nearby": [
+          "Replaces the Discord application the Server Bot connects with.",
+          "Saves the client secret for the Server Bot's Discord application.",
+          "Registers your Discord server with the hosted bot.",
+          "Deletes a whole base."
+        ]
+      }
+    ],
     "Startup Setting Failed": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -53283,25 +53518,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 40,
-        "nearby": [
-          "Server status is unavailable right now.",
-          "Loading server status…",
-          "Unknown",
-          "Region"
-        ]
-      },
-      {
-        "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 48,
-        "nearby": [
-          "Players online",
-          "Map",
-          "Uptime"
-        ]
-      },
-      {
         "file": "console/web/src/components/PortChecklist.tsx",
         "line": 15,
         "nearby": [
@@ -53319,6 +53535,15 @@
           "Checking...",
           "SSH Tunnel Access",
           "Change Database Password"
+        ]
+      },
+      {
+        "file": "console/web/src/features/home/PlayerHome.tsx",
+        "line": 49,
+        "nearby": [
+          "Loading server status…",
+          "Map",
+          "Uptime"
         ]
       }
     ],
@@ -54214,7 +54439,7 @@
     "tab.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 322,
+        "line": 326,
         "nearby": [
           "Open the",
           "OAuth2",
@@ -56464,7 +56689,7 @@
     "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 394,
+        "line": 399,
         "nearby": [
           "Edit App",
           "Signed in with Discord as",
@@ -57043,7 +57268,7 @@
     "To copy a role ID, turn on Developer Mode in Discord (User Settings &rarr; Advanced), then right-click the role &rarr; Copy Role ID. To give several roles the same access, separate their IDs with commas.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 409,
+        "line": 414,
         "nearby": [
           "Member Access",
           "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.",
@@ -57696,6 +57921,66 @@
           "Schedule Not Saved",
           "Saving Schedule",
           "Schedule Saved"
+        ]
+      }
+    ],
+    "Turns Discord Sign In back on after it was turned off.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 118,
+        "nearby": [
+          "Turns off Two Factor sign-in, so the password alone signs in.",
+          "Replaces the Two Factor recovery codes. The old codes stop working.",
+          "Turns Discord Sign In off. Password sign-in still works.",
+          "Deletes the saved Discord application details. Discord Sign In has to be set up again."
+        ]
+      }
+    ],
+    "Turns Discord Sign In off. Password sign-in still works.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 119,
+        "nearby": [
+          "Replaces the Two Factor recovery codes. The old codes stop working.",
+          "Turns Discord Sign In back on after it was turned off.",
+          "Deletes the saved Discord application details. Discord Sign In has to be set up again.",
+          "Shows the Server Bot status and setup."
+        ]
+      }
+    ],
+    "Turns off Two Factor sign-in, so the password alone signs in.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 116,
+        "nearby": [
+          "Changes the port the Console listens on.",
+          "Turns on Two Factor sign-in for the Console.",
+          "Replaces the Two Factor recovery codes. The old codes stop working.",
+          "Turns Discord Sign In back on after it was turned off."
+        ]
+      }
+    ],
+    "Turns on Two Factor sign-in for the Console.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 115,
+        "nearby": [
+          "Changes the admin password used to sign in to the Console.",
+          "Changes the port the Console listens on.",
+          "Turns off Two Factor sign-in, so the password alone signs in.",
+          "Replaces the Two Factor recovery codes. The old codes stop working."
+        ]
+      }
+    ],
+    "Turns the Server Bot off.": [
+      {
+        "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
+        "line": 122,
+        "nearby": [
+          "Deletes the saved Discord application details. Discord Sign In has to be set up again.",
+          "Shows the Server Bot status and setup.",
+          "Creates a new bot token. The old token stops working.",
+          "Replaces the Discord application the Server Bot connects with."
         ]
       }
     ],
@@ -59288,7 +59573,7 @@
       },
       {
         "file": "console/web/src/features/home/PlayerHome.tsx",
-        "line": 48,
+        "line": 49,
         "nearby": [
           "Map",
           "Status"
@@ -61183,7 +61468,7 @@
     "Your application is ready. Add its Client ID and Client Secret below to connect it.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 326,
+        "line": 330,
         "nearby": [
           "Client Secret",
           "Add the redirect URI shown below to the Redirects list.",
@@ -61422,7 +61707,7 @@
     "Your Server": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 397,
+        "line": 402,
         "nearby": [
           "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below.",
           "Edit App",
