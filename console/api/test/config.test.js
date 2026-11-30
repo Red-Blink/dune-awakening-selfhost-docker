@@ -501,3 +501,38 @@ test("the documented restore preview window is forwarded into the console contai
   assert.match(compose, /^\s+ADMIN_RESTORE_PREVIEW_TTL_MS:\s+"\$\{ADMIN_RESTORE_PREVIEW_TTL_MS:-900000\}"$/m);
   assert.match(envExample, /^ADMIN_RESTORE_PREVIEW_TTL_MS=900000$/m);
 });
+
+// "Disable Discord sign-in" is written to .env, and a container that was only
+// restarted still carries the value it was created with.
+test("a Discord sign-in disable in .env is read in every form Compose accepts", () => {
+  const forms = [
+    ["DISCORD_OAUTH_DISABLED=1", true],
+    ['DISCORD_OAUTH_DISABLED="1"', true],
+    ["DISCORD_OAUTH_DISABLED='1'", true],
+    ["export DISCORD_OAUTH_DISABLED=1", true],
+    ["  export   DISCORD_OAUTH_DISABLED = 1", true],
+    ["DISCORD_OAUTH_DISABLED=1 # note", true],
+    ['DISCORD_OAUTH_DISABLED="1" # note', true],
+    ["export DISCORD_OAUTH_DISABLED=1 # note", true],
+    ["DISCORD_OAUTH_DISABLED=0\nDISCORD_OAUTH_DISABLED=1", true],
+    ["DISCORD_OAUTH_DISABLED=1\nDISCORD_OAUTH_DISABLED=0", false],
+    ["DISCORD_OAUTH_DISABLED=0 # note", false],
+    ["# DISCORD_OAUTH_DISABLED=1", false],
+    ["DISCORD_OAUTH_DISABLED_NOTE=1", false],
+    ["", false]
+  ];
+  const previous = { ...process.env };
+  for (const [text, disabled] of forms) {
+    const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-disable-"));
+    process.env.DUNE_DOCKER_DIR = repoRoot;
+    // The container was created before the disable was saved.
+    process.env.DISCORD_OAUTH_DISABLED = "0";
+    try {
+      writeFileSync(join(repoRoot, ".env"), `${text}\n`);
+      assert.equal(loadConfig().discordOAuthDisabled, disabled, JSON.stringify(text));
+    } finally {
+      process.env = { ...previous };
+      rmSync(repoRoot, { recursive: true, force: true });
+    }
+  }
+});
