@@ -226,8 +226,8 @@ moderator and player; the observer tier is editable only through
 
 **Error text.** Moderator and player sessions receive one generic sentence in
 place of the text listed below (`console/api/src/errorDisclosure.js`); the real
-text is written to the console log. Owner and admin sessions, and API keys,
-receive responses unchanged. Validation messages and other sentences written by
+text is written to the console log. Owner and admin sessions receive responses
+unchanged. Validation messages and other sentences written by
 the console reach every role unchanged; a message raised by a database function
 counts as database text.
 
@@ -247,17 +247,10 @@ Replaced for moderator and player:
   command result is an entry of a list;
 - the error event of a log stream.
 
-Not replaced, so these roles can still receive database or command text there:
-
-- error text the console stores and returns later: queued and scheduled actions,
-  background workers such as the memory balancer, and task output;
-- command output: `stdout`, the `stderr` of a command that did not fail, and
-  command results inside a list;
-- log lines, including the Docker client's own lines in a log stream, and the
-  output of a failed log read;
-- the Discord adapter routes, which do not use console sessions;
-- error responses and result entries that any other route builds itself. Check a
-  route before widening a moderator or player policy to include it.
+This list is not exhaustive. Stored error text returned later (queued actions,
+background workers, task output), command output, log lines and routes not named
+above can still carry database or command text to these roles. Check a route
+before widening a moderator or player policy to include it.
 
 Task output (`/api/setup/tasks`, needs `setup:read`) is filtered by tier. The
 owner reads every task. Other tiers read the tasks started by an action their own
