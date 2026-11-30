@@ -3563,6 +3563,14 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
     rgba(198, 139, 74, .75) 4px 5px);
   flex: 0 0 24px;
 }
+.live-map-regions-swatch {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  border: 2px dashed rgba(255, 214, 140, .9);
+  border-radius: 4px;
+  flex: 0 0 24px;
+}
 .live-map-ice-shelf-swatch {
   width: 24px;
   min-width: 24px;
@@ -3633,6 +3641,20 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 /* Sits between the map and the markers. Drawn in map-pixel space via viewBox,
    so one stroke-width follows the zoom instead of needing per-frame maths. */
 .live-map-sector-grid { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; overflow: visible; }
+/* Region outlines cross both dark tundra and white ice: a light dash over a dark halo reads on each. */
+.live-map-regions { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; overflow: hidden; max-width: none; }
+.live-map-regions polygon { fill: none; stroke: rgba(255, 214, 140, .95); stroke-width: 1.5; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+.live-map-regions polygon.halo { stroke: rgba(16, 11, 4, .65); stroke-width: 4; stroke-dasharray: none; }
+.live-map-regions text {
+  fill: #ffe3b0;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: rgba(16, 11, 4, .85);
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
+}
 /* non-scaling-stroke means these widths are screen pixels, not viewBox units,
    so the grid stays the same weight at every zoom rather than thickening as you
    zoom in. Kept hairline-thin and dark: it is a reference overlay, and terrain

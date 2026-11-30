@@ -104,3 +104,20 @@ test("Polar Sink locations are inside the map and far enough apart to match by p
     }
   });
 });
+
+test("Polar Sink regions hold the locations they should, and their own labels", async () => {
+  const { POLAR_SINK_REGIONS } = await import("../src/polarSinkRegions.js");
+  const inside = ([px, py], points) => points.reduce((odd, [x1, y1], index) => {
+    const [x2, y2] = points[(index + 1) % points.length];
+    return (y1 > py) !== (y2 > py) && px < (x2 - x1) * (py - y1) / (y2 - y1) + x1 ? !odd : odd;
+  }, false);
+  const regionOf = (name) => {
+    const marker = POLAR_SINK_MARKERS.find((row) => row[1] === name);
+    return POLAR_SINK_REGIONS.find((region) => inside([marker[2], marker[3]], region.points))?.name;
+  };
+  assert.deepEqual(POLAR_SINK_REGIONS.map((region) => [region.areaId, region.name]), [[1, "Ice Cap"], [2, "Polar Tundra"], [3, "Shakkad's Concession"]]);
+  assert.equal(regionOf("Ice Processing Quarry"), "Ice Cap");
+  assert.equal(regionOf("Bewt Mansion"), "Polar Tundra");
+  assert.equal(regionOf("Breakers Yard"), "Shakkad's Concession");
+  for (const region of POLAR_SINK_REGIONS) assert.ok(inside(region.label, region.points), region.name);
+});

@@ -53,6 +53,11 @@ release:
   POIs. Pieces using a tundra rock material and the out-of-bounds `Vista`
   scenery are left out. Pieces in the `heightmap_x*_y*` levels are tile-local,
   so each tile's offset is added. Switch it off to see what is under the ice.
+- **Regions:** Ice Cap, Polar Tundra and Shakkad's Concession
+  (`polarSinkRegions.js`), outlined and named, switched by **Regions** in the
+  legend (on by default). From the test client's region splines and shape
+  meshes; region ids match the area ids the map's markers are expected to
+  carry, so `hagga-regions.json` also labels vehicles by them.
 - **Markers:** `DT_PolarCap_FullscreenMapMarkers` adds `PolarCave` and
   `Dungeon` (POI's) and `GlacialIce`, `SalvagedPlastic` and `IrradiatedParts`
   (Ores & Metals, matched by exact name since they have no Ore/Pickup/Rock

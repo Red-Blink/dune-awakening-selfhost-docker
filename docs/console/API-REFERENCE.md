@@ -619,8 +619,8 @@ from account ownership and permission rank: `Owner`, `Co-Owner`, `Associate`, or
 `Rank N` for a future/unknown nonstandard rank.
 
 Each row also carries a `region` sub-region name where the map has a region table
-(`runtime/data/hagga-regions.json`, extracted from the game paks; Hagga Basin is
-covered). It is resolved from the nearest `dune.markers.area_id` and is best-effort
+(`runtime/data/hagga-regions.json`, extracted from the game paks; Hagga Basin and
+Polar Sink are covered). It is resolved from the nearest `dune.markers.area_id` and is best-effort
 — absent when marker data is unavailable. Deep Desert instead exposes its A–I/1–9
 sector grid as the `sector` field, derived from each row's coordinates.
 `partition_id` remains null when Funcom has not deployed the vehicle into a

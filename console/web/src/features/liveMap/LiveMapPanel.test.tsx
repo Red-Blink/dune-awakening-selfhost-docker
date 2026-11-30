@@ -650,6 +650,27 @@ it("draws the Polar Sink ice shelf over the map and lets the legend switch it of
   expect(images()).toHaveLength(2);
 });
 
+it("outlines the Polar Sink regions and lets the legend switch them off", async () => {
+  const regionMap = { ...polarSink, regions: [{ areaId: 1, name: "Ice Cap", label: [0, 0], points: [[-100, -100], [100, -100], [0, 100]] }] };
+  const base = await vi.mocked(liveMapApi.markers)() as unknown as Record<string, unknown>;
+  vi.mocked(liveMapApi.markers).mockImplementation(async (key) => ({
+    ...base,
+    map: key === "PolarCap" ? regionMap : map,
+    maps: { HaggaBasin: map, PolarCap: regionMap },
+    partitions: [...(base.partitions as unknown[]), { map: "PolarCap_1", partition_id: 70, name: "Polar Sink", marker_count: 0 }]
+  }) as never);
+  const { container } = renderPanel();
+  const tab = await screen.findByRole("button", { name: "Polar Sink" });
+  expect(screen.queryByRole("checkbox", { name: "Regions" })).toBeNull();
+
+  fireEvent.click(tab);
+  const toggle = await screen.findByRole("checkbox", { name: "Regions" });
+  expect(toggle).toBeChecked();
+  expect(container.querySelector(".live-map-regions text")?.textContent).toBe("Ice Cap");
+  fireEvent.click(toggle);
+  expect(container.querySelector(".live-map-regions")).toBeNull();
+});
+
 it("labels an offline dynamic Deep Desert as saved data and keeps teleport unavailable", async () => {
   useDeepDesert({
     partitions: [{ map: "DeepDesert", partition_id: 8, name: "PvP", marker_count: 1, alive: false, ready: false }]

@@ -22,6 +22,15 @@ export type LiveMapMarker = {
   [key: string]: unknown;
 };
 
+export type LiveMapRegion = {
+  areaId: number;
+  name: string;
+  /** World position of the region's label. */
+  label: [number, number];
+  /** Outline in world coordinates. */
+  points: [number, number][];
+};
+
 export type LiveMapConfig = {
   key: string;
   label: string;
@@ -29,6 +38,8 @@ export type LiveMapConfig = {
   image: string;
   /** Transparent layer the legend can switch on and off, same extent as `image`. */
   iceShelfImage?: string;
+  /** Named regions the legend can outline. */
+  regions?: LiveMapRegion[];
   width: number;
   height: number;
   minX: number;

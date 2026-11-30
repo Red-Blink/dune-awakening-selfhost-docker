@@ -10,6 +10,7 @@ import { clampInt, writeJsonAtomic } from "./jsonStore.js";
 import { isFiefClaimPlaceable } from "./blueprintSafety.js";
 import { journeyCards, planJourneyChange } from "./duneDb/journeyProgress.js";
 import { withLiveMapSector } from "./liveMapSector.js";
+import { POLAR_SINK_REGIONS } from "./polarSinkRegions.js";
 import { renderPlayerMessageTemplate } from "./services/messageTemplate.js";
 import { CARE_PACKAGE_SERVER_PERSONA, FUNCOM_GM_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 import {
@@ -3651,6 +3652,7 @@ const LIVE_MAP_CONFIGS = {
     actorMap: "PolarCap_1",
     image: "/images/maps/polar-sink.webp",
     iceShelfImage: "/images/maps/polar-sink-ice-shelf.webp",
+    regions: POLAR_SINK_REGIONS,
     width: 4096,
     height: 4096,
     minX: -203200,
