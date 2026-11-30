@@ -3096,6 +3096,7 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .bot-item-field-dirty { border-color: var(--accent); }
 .bot-item-badge { display: inline-block; font-size: 10px; letter-spacing: .04em; text-transform: uppercase; border-radius: 999px; padding: 2px 7px; vertical-align: middle; }
 .bot-item-badge-unsafe { background: var(--surface-ao, #2b1414); border: 1px solid var(--surface-ap, #5a2b2b); color: var(--ink-bp, #e29a9a); }
+.bot-item-badge-off { background: var(--surface-i, #171a1f); border: 1px solid var(--surface-aq, #40382e); color: var(--ink-bs, #dfceb0); }
 .bot-item-badge-new { background: var(--surface-u, #13212b); border: 1px solid var(--surface-l, #33556a); color: var(--ink-ai, #a9d0e6); }
 .bot-items-unsaved-bar { position: sticky; bottom: 10px; z-index: 12; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; border: 1px solid var(--tint-by, rgba(214, 164, 77, .68)); border-radius: 9px; padding: 11px 13px; background: var(--tint-bz, rgba(27, 24, 19, .97)); box-shadow: 0 10px 28px rgba(0, 0, 0, .42); backdrop-filter: blur(8px); }
 .bot-items-unsaved-copy { display: grid; gap: 2px; min-width: 0; }

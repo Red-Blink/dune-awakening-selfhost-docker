@@ -11,7 +11,7 @@
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { readMarketItemOverrides, mergeMarketSeedPlanWithOverrides, readUnsafeTemplateIds } from "./services/marketItemOverrides.js";
+import { readMarketItemOverrides, mergeMarketSeedPlanWithOverrides, readExcludedTemplateIds } from "./services/marketItemOverrides.js";
 import { applyExchangeCategoryToSeedRow } from "./services/exchangeCategoryMask.js";
 import { resolveActiveMarketSeedPlanPath, resolveShippedMarketSeedPlanPath } from "./services/marketSeedPlans.js";
 import { marketBotSafetyBackupsEnabled, SAFETY_BACKUP_SKIPPED_NOTE } from "./services/marketBotSettings.js";
@@ -500,8 +500,7 @@ SELECT r.status, r.exchange_id, r.access_point_id, r.owner_id, r.inventory_id, S
 export async function executeSeedRun(config, db, schedule, { runDuneImpl, buildDuneArgs, runSql }) {
   const basePlan = loadMarketSeedPlan(config);
   const overrides = readMarketItemOverrides(config.repoRoot);
-  const unsafeIds = readUnsafeTemplateIds(config.repoRoot);
-  const plan = mergeMarketSeedPlanWithOverrides(basePlan, overrides, unsafeIds);
+  const plan = mergeMarketSeedPlanWithOverrides(basePlan, overrides, readExcludedTemplateIds(config));
   if (typeof db?.transaction !== "function") {
     throw new Error("Exchange seed requires database transaction support.");
   }
