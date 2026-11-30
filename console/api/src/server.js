@@ -471,14 +471,15 @@ if (handoff.misconfigured) {
 // sign-in is disabled until the mapping is sound, never silently resolved.
 if (config.discordConsoleRoleTierConflicts.length) {
   console.warn(
-    `Discord role mapping is unsound (${describeRoleTierConflicts(config.discordConsoleRoleTierConflicts)}) -- ` +
+    `Discord role mapping is unsound. ${describeRoleTierConflicts(config.discordConsoleRoleTierConflicts)} ` +
     "Discord sign-in is disabled until each role maps to exactly one tier. Fix DISCORD_CONSOLE_*_ROLE_IDS in .env (or Settings -> Discord OAuth) and restart. Password sign-in is unaffected."
   );
 }
 const roleMappingUnsound = () => config.discordConsoleRoleTierConflicts.length > 0;
 const roleMappingUnsoundPage = () => oauthErrorPage(
-  `Discord sign-in is disabled because this console's role mapping gives one Discord role two different access levels (${describeRoleTierConflicts(config.discordConsoleRoleTierConflicts)}). ` +
-  "Each role must map to exactly one of Owner, Admin, Moderator or Player. If you administer this install, fix it under Settings -> Discord OAuth and restart. Sign in with the admin password in the meantime."
+  `Discord sign-in is disabled because this console's role mapping gives one Discord role two different access levels. ${describeRoleTierConflicts(config.discordConsoleRoleTierConflicts)} ` +
+  "Each role must map to exactly one of Owner, Admin, Moderator or Player. If you administer this install, fix it under Settings, then Discord Sign In, and restart. Sign in with the admin password in the meantime.",
+  "Discord Sign In Is Off"
 );
 const resolveOAuthTier = createOAuthTierResolver({
   bootstrap: {
@@ -1569,7 +1570,7 @@ async function handleApi(req, res) {
       // Don't send the user on a Discord round-trip the callback will
       // refuse anyway (half-configured handoff -- see handleOAuthCallback).
       audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: false, reason: "handoff_misconfigured" });
-      return html(res, 403, oauthErrorPage("Discord sign-in is disabled because this console's bot handoff is only partially configured. If you administer this install, check the console logs for the missing value, then either complete or remove the handoff configuration. Sign in with the admin password in the meantime."));
+      return html(res, 403, oauthErrorPage("Discord sign-in is disabled because this console's bot handoff is only partially configured. If you administer this install, check the console logs for the missing value, then either complete or remove the handoff configuration. Sign in with the admin password in the meantime.", "Discord Sign In Is Off"));
     }
     // With a configured handoff, the bot is the sole tier source and the role
     // mapping env vars are documented as ignored entirely (.env.example) --
@@ -9362,7 +9363,7 @@ async function discordSetupFinalize(req, res, session) {
     moderator: parseRoleIdList(fields.DISCORD_CONSOLE_MODERATOR_ROLE_IDS),
     player: parseRoleIdList(fields.DISCORD_CONSOLE_PLAYER_ROLE_IDS),
   });
-  if (conflicts.length) return deny(400, { error: `Each Discord role can map to only one access level -- ${describeRoleTierConflicts(conflicts)}.` }, "role_mapping_unsound");
+  if (conflicts.length) return deny(400, { error: `Each Discord role can map to only one access level. ${describeRoleTierConflicts(conflicts)}` }, "role_mapping_unsound");
   await updateEnvFileValues(fields);
   // A live marker so the sign-in page can say "configured, restart pending"
   // instead of showing the setup entry again (which loops). config reads .env
@@ -9479,7 +9480,7 @@ async function writeOAuthConfig(req, res) {
   });
   if (conflicts.length) {
     audit(config, req, "setup.write-oauth-config", { ok: false, reason: "role_mapping_unsound", conflicts: conflicts.map((c) => c.roleId) });
-    return json(res, 400, { error: `Each Discord role can map to only one access level -- ${describeRoleTierConflicts(conflicts)}. Owner is never a role: it is the Discord server's owner.` });
+    return json(res, 400, { error: `Each Discord role can map to only one access level. ${describeRoleTierConflicts(conflicts)} Owner is never a role: it is the Discord server's owner.` });
   }
   const changes = [];
   const oauthFields = {};
@@ -10000,10 +10001,21 @@ function oauthRedirect(res, location) {
 // HTML with a way back to the sign-in screen -- a JSON body would be
 // rendered raw by the browser with no path to the password fallback the
 // message text offers (rfc-console-auth.md §2.1).
-function oauthErrorPage(message) {
-  const safe = String(message)
+function oauthErrorPage(message, title = "Discord Could Not Connect") {
+  const escape = (value) => String(value)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Discord Could Not Connect</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101113;color:#e7dfd2;font:16px/1.6 system-ui,sans-serif}main{box-sizing:border-box;width:min(480px,calc(100% - 32px));padding:28px;border:1px solid #494034;border-radius:10px;background:#191a1c}h1{margin:0 0 14px;color:#d4b57e;font-size:22px}p{margin:0 0 22px;overflow-wrap:anywhere}a{display:inline-block;padding:9px 14px;border-radius:6px;background:#c6a56e;color:#1b1712;font-weight:600;text-decoration:none}a:focus-visible{outline:2px solid #fff;outline-offset:4px}</style></head><body><main><h1>Discord Could Not Connect</h1><p>${safe}</p><a href="/">Back To Console</a></main></body></html>`;
+  // Same look as the console sign-in screen (background, logo, panel, gold
+  // heading, gold button). Everything is inline CSS or same-origin images, so
+  // it works under the console's script-src 'self' policy; no script is needed.
+  const css = "body{margin:0;min-height:100vh;display:grid;place-items:center;position:relative;background:#0d0f12 url(/assets/dune/login_background.png) center/cover no-repeat fixed;color:#f3efe7;font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif}"
+    + "body::before{content:'';position:absolute;inset:0;background:rgba(0,0,0,.72)}"
+    + "main{position:relative;z-index:1;box-sizing:border-box;width:min(440px,calc(100vw - 32px));display:grid;gap:14px;padding:20px;border:1px solid #312a22;border-radius:8px;background:rgba(17,19,22,.84);box-shadow:0 16px 60px rgba(0,0,0,.35);text-align:center}"
+    + "img{display:block;width:clamp(100px,24vw,136px);height:auto;margin:0 auto;object-fit:contain}"
+    + "h1{margin:0;color:#ffd08a;font-size:clamp(1.35rem,1.1rem + .75vw,2rem);line-height:1.2}"
+    + "p{margin:0;overflow-wrap:anywhere}"
+    + "a{justify-self:center;padding:12px 18px;border-radius:6px;background:#c6a56e;color:#1b1712;font-weight:600;text-decoration:none}"
+    + "a:hover{background:#d4b57e}a:focus-visible{outline:2px solid #fff;outline-offset:4px}";
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title><style>${css}</style></head><body><main><img src="/dune-docker-logo.png" alt="Dune Docker Console logo"><h1>${escape(title)}</h1><p>${escape(message)}</p><a href="/">Back To Console</a></main></body></html>`;
 }
 
 // html/sessionCookieValue: local helpers for the OAuth callback route,
@@ -10033,7 +10045,7 @@ async function handleOAuthCallback(req, res) {
   const rateKey = loginRateLimitKey(req);
   const rate = oauthCallbackRateLimiter.check(rateKey);
   if (!rate.allowed) {
-    return html(res, 429, oauthErrorPage("Too many sign-in attempts. Please wait a few minutes, then try again."), { "retry-after": String(rate.retryAfterSeconds) });
+    return html(res, 429, oauthErrorPage("Too many sign-in attempts. Please wait a few minutes, then try again.", "Too Many Attempts"), { "retry-after": String(rate.retryAfterSeconds) });
   }
   const consumed = oauthPendingStates.consume(state, cookieState);
   // Silent (prompt=none) outcome handling. When Discord cannot satisfy a
@@ -10067,7 +10079,7 @@ async function handleOAuthCallback(req, res) {
       const isSetupRetry = consumed.purpose === "setup";
       const retryApplication = isSetupRetry ? readDiscordSetupApplication() : null;
       const retry = oauthPendingStates.issue(undefined, { purpose: consumed.purpose, sessionId: consumed.sessionId, owner: rateKey, applicationVersion: consumed.applicationVersion });
-      if (!retry) return html(res, 429, oauthErrorPage("Too many Discord sign-in sessions in progress. Try again in a moment."));
+      if (!retry) return html(res, 429, oauthErrorPage("Too many Discord sign-in sessions in progress. Try again in a moment.", "Too Many Attempts"));
       res.setHeader("Set-Cookie", oauthStateCookie(retry.state));
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: `silent_${oauthError}`, retry: "interactive", purpose: consumed.purpose });
       res.writeHead(302, { Location: buildAuthorizeUrl({
@@ -10084,7 +10096,7 @@ async function handleOAuthCallback(req, res) {
     const msg = oauthError === "access_denied"
       ? "Discord sign-in was cancelled. Return to the console and try again, or sign in with the admin password."
       : `Discord sign-in failed (${oauthError}). Return to the console and try again, or sign in with the admin password.`;
-    return html(res, 403, oauthErrorPage(msg));
+    return html(res, 403, oauthErrorPage(msg, oauthError === "access_denied" ? "Discord Sign In Cancelled" : "Discord Could Not Connect"));
   }
   // A half-configured handoff is refused outright: the operator
   // demonstrably intended handoff-authoritative auth, so silently
@@ -10111,7 +10123,7 @@ async function handleOAuthCallback(req, res) {
   if (!consumed.ok) {
     oauthCallbackRateLimiter.recordFailure(rateKey);
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: consumed.reason });
-    return html(res, 400, oauthErrorPage("Discord sign-in could not be completed. The request was invalid or expired — return to the console and start again."));
+    return html(res, 400, oauthErrorPage("Discord sign-in could not be completed. The request was invalid or expired — return to the console and start again.", "Sign In Expired"));
   }
   const isSetupCallback = consumed.purpose === "setup";
   const application = isSetupCallback ? readDiscordSetupApplication() : {
@@ -10121,12 +10133,12 @@ async function handleOAuthCallback(req, res) {
   if (isSetupCallback && (!application.ready || (consumed.applicationVersion && consumed.applicationVersion !== application.version))) {
     oauthCallbackRateLimiter.recordFailure(rateKey);
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "application_changed" });
-    return html(res, 400, oauthErrorPage("The application settings changed during authorization. Return to the Console and connect with Discord again."));
+    return html(res, 400, oauthErrorPage("The application settings changed during authorization. Return to the Console and connect with Discord again.", "Discord Settings Changed"));
   }
   if (!isSetupCallback && handoff.misconfigured) {
     oauthCallbackRateLimiter.recordFailure(rateKey);
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "handoff_misconfigured" });
-    return html(res, 403, oauthErrorPage("Discord sign-in is disabled because this console's bot handoff is only partially configured. If you administer this install, check the console logs for the missing value, then either complete or remove the handoff configuration. Sign in with the admin password in the meantime."));
+    return html(res, 403, oauthErrorPage("Discord sign-in is disabled because this console's bot handoff is only partially configured. If you administer this install, check the console logs for the missing value, then either complete or remove the handoff configuration. Sign in with the admin password in the meantime.", "Discord Sign In Is Off"));
   }
   // With a configured handoff, the bot is the tier source and owner
   // bootstrap is not required. Without one, bootstrap is the only
@@ -10142,7 +10154,7 @@ async function handleOAuthCallback(req, res) {
   if (consumed.purpose !== "setup" && !discordTierSourceConfigured()) {
     oauthCallbackRateLimiter.recordFailure(rateKey);
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "no_tier_source" });
-    return html(res, 403, oauthErrorPage("Discord sign-in is not finished being set up: no Discord server has been chosen, so the console cannot decide what a Discord user may do. If you administer this install, sign in with the admin password and finish Discord setup (choose the server and map an Admin role)."));
+    return html(res, 403, oauthErrorPage("Discord sign-in is not finished being set up: no Discord server has been chosen, so the console cannot decide what a Discord user may do. If you administer this install, sign in with the admin password and finish Discord setup (choose the server and map an Admin role).", "Discord Sign In Is Not Set Up"));
   }
   let token;
   let identity;
@@ -10164,7 +10176,7 @@ async function handleOAuthCallback(req, res) {
       upstreamStatus: error.upstreamStatus,
       upstreamOperation: error.upstreamOperation
     });
-    return html(res, failure.status, oauthErrorPage(failure.message));
+    return html(res, failure.status, oauthErrorPage(failure.message, failure.title));
   }
   if (consumed.purpose === "setup") {
     // Setup mode: no tier, no session. Hand the operator's identity and guild
@@ -10185,7 +10197,7 @@ async function handleOAuthCallback(req, res) {
       // the same limiter every sibling denial contributes to.
       oauthCallbackRateLimiter.recordFailure(rateKey);
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, purpose: "setup", reason: "owner_session_gone" });
-      return html(res, 403, oauthErrorPage("Your console session ended while Discord was authorizing. Sign in with the admin password and start Discord setup again."));
+      return html(res, 403, oauthErrorPage("Your console session ended while Discord was authorizing. Sign in with the admin password and start Discord setup again.", "Session Ended"));
     }
     ownerSession.pendingDiscordSetup = captured; // readSessionById returns the live object, so this sticks
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, purpose: "setup", userId: identity.userId, guilds: identity.guilds.length });
@@ -10203,16 +10215,16 @@ async function handleOAuthCallback(req, res) {
       // public Discord snowflake, included so a bad_signature or
       // user_mismatch row identifies the subject, not just a remote IP.
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.handoff-denied", { ok: false, reason: resolved.reason, userId: identity.userId });
-      return html(res, 403, oauthErrorPage("The console could not verify your current Discord role, so sign-in was denied. If you administer this install, check that the companion bot is running and reachable, then try again in a few minutes — or sign in with the admin password. If you're a player, contact this server's administrator for console access."));
+      return html(res, 403, oauthErrorPage("The console could not verify your current Discord role, so sign-in was denied. If you administer this install, check that the companion bot is running and reachable, then try again in a few minutes — or sign in with the admin password. If you're a player, contact this server's administrator for console access.", "Could Not Check Your Role"));
     }
     if (resolved.reason === "mfa_required") {
       // The account would have been granted `deniedTier`; recorded so an
       // operator can see who is being turned away by the 2FA gate.
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "mfa_required", userId: identity.userId, deniedTier: resolved.deniedTier });
-      return html(res, 403, oauthErrorPage(`This console requires two-factor authentication on your Discord account before granting ${resolved.deniedTier} access. Enable 2FA in Discord (User Settings -> My Account), then sign in again.`));
+      return html(res, 403, oauthErrorPage(`This console requires two-factor authentication on your Discord account before granting ${resolved.deniedTier} access. Turn on two-factor authentication in Discord (User Settings, then My Account), then sign in again.`, "Two Factor Required"));
     }
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "not_authorized", userId: identity.userId });
-    return html(res, 403, oauthErrorPage("Discord sign-in succeeded, but this account is not authorized to sign in to this console. If you believe it should be, contact this server's administrator."));
+    return html(res, 403, oauthErrorPage("Discord sign-in succeeded, but this account is not authorized to sign in to this console. If you believe it should be, contact this server's administrator.", "Not Authorized"));
   }
   // Re-check disable/forget state ONE MORE TIME, immediately before minting a
   // session (review finding, upstream PR #202, 2026-09-06). The route-dispatch
@@ -10231,7 +10243,7 @@ async function handleOAuthCallback(req, res) {
   if (config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess) {
     oauthCallbackRateLimiter.recordFailure(rateKey);
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "disabled_in_flight", userId: identity.userId });
-    return html(res, 403, oauthErrorPage("Discord sign-in was disabled while this sign-in was in progress. Return to the console and sign in with the admin password, or ask an administrator to re-enable Discord sign-in."));
+    return html(res, 403, oauthErrorPage("Discord sign-in was disabled while this sign-in was in progress. Return to the console and sign in with the admin password, or ask an administrator to re-enable Discord sign-in.", "Discord Sign In Is Off"));
   }
   // A successful Discord sign-in relieves this client's OAuth rate-limit
   // bucket (symmetric with the password-login route), so transient denials

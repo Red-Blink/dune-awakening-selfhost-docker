@@ -70,4 +70,25 @@ describe("Login: transitioning to the TOTP step is not shown as a failure", () =
     await waitFor(() => expect(document.querySelector("p.error")).toBeTruthy());
     expect(screen.getByText(/authenticator code was not accepted/i)).toBeTruthy();
   });
+
+  it("keeps the instruction line when a code is rejected, so the panel does not jump (UI-10)", async () => {
+    stubLoggedOut([
+      { status: 401, body: { totpRequired: true, recoveryAvailable: true, error: "Enter your authenticator code, or use a recovery code if you have lost your device." } },
+      { status: 401, body: { totpRequired: true, recoveryAvailable: true, error: "That authenticator code was not accepted. Check your device's clock and enter the current code." } },
+    ]);
+    render(<App />);
+
+    fireEvent.change(await screen.findByLabelText("Admin password"), { target: { value: "correct-password" } });
+    fireEvent.click(screen.getByText("Sign In"));
+    const codeInput = await screen.findByLabelText("Authenticator code");
+    fireEvent.change(codeInput, { target: { value: "000000" } });
+    fireEvent.click(screen.getByText("Sign In"));
+
+    await waitFor(() => expect(document.querySelector("p.error")).toBeTruthy());
+    const hint = document.querySelector("p.login-totp-hint");
+    expect(hint?.textContent).toBe("Enter the code from your authenticator app to finish signing in.");
+    const error = document.querySelector("p.error")!;
+    // The error sits below the hint.
+    expect(hint!.compareDocumentPosition(error) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });

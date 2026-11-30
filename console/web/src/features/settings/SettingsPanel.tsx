@@ -1,5 +1,5 @@
 import { PermissionGate } from "../../lib/consoleAccess";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bot, ChevronDown, ChevronUp, LogIn, ShieldCheck } from "lucide-react";
 import { api, post, postForResult, setCsrfToken } from "../../api/client";
 import { SecretInput } from "../../components/SecretInput";
@@ -100,8 +100,6 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   const [totpEnablePassword, setTotpEnablePassword] = useState("");
   const [totpEnableSaving, setTotpEnableSaving] = useState(false);
   const [totpEnableResult, setTotpEnableResult] = useState<SettingsTaskResult | null>(null);
-  const [totpDisablePassword, setTotpDisablePassword] = useState("");
-  const [totpDisableTotpCode, setTotpDisableTotpCode] = useState("");
   const [totpDisableSaving, setTotpDisableSaving] = useState(false);
   const [totpDisableResult, setTotpDisableResult] = useState<SettingsTaskResult | null>(null);
   const [regeneratePassword, setRegeneratePassword] = useState("");
@@ -110,6 +108,14 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   const [regenerateResult, setRegenerateResult] = useState<SettingsTaskResult | null>(null);
   const [regeneratedCodes, setRegeneratedCodes] = useState<string[] | null>(null);
   const [regenerateAcknowledged, setRegenerateAcknowledged] = useState(false);
+  const regeneratedCodesRef = useRef<HTMLDivElement>(null);
+  // The codes card sits above the settings sections. Someone who ran Regenerate
+  // from further down the page would never see it, so bring it into view.
+  useEffect(() => {
+    if (!regeneratedCodes) return;
+    regeneratedCodesRef.current?.scrollIntoView?.({ block: "start" });
+    regeneratedCodesRef.current?.focus({ preventScroll: true });
+  }, [regeneratedCodes]);
   // Discord OAuth (Tier 1) -- #643: the embedded DiscordSetupWizard now owns
   // all of this, replacing the manual per-field form that used to live here.
   //
@@ -351,11 +357,11 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   // was shown and the operator chose "Disable anyway" -- the guard itself is
   // entirely server-side (totpDisableRoute); this only reacts to its 409.
   async function disableTwoFactor(acknowledged = false) {
-    if (!totpDisablePassword) {
+    if (!regeneratePassword) {
       setTotpDisableResult({ status: "failed", title: "Disable Failed", message: "Enter your current login password." });
       return;
     }
-    if (!totpDisableTotpCode.trim()) {
+    if (!regenerateTotpCode.trim()) {
       setTotpDisableResult({ status: "failed", title: "Disable Failed", message: "Enter your current authenticator code." });
       return;
     }
@@ -371,8 +377,8 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
     setTotpDisableResult({ status: "running", title: "Disabling Two Factor Authentication..." });
     try {
       const { status, body } = await postForResult<{ error?: string; zeroFactorWarning?: boolean }>("/api/auth/2fa/disable", {
-        currentPassword: totpDisablePassword,
-        totpCode: totpDisableTotpCode.trim(),
+        currentPassword: regeneratePassword,
+        totpCode: regenerateTotpCode.trim(),
         ...(acknowledged ? { acknowledgeNoOtherFactor: true } : {}),
       });
       if (status === 409 && body.zeroFactorWarning) {
@@ -381,12 +387,12 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
         return;
       }
       if (status < 200 || status >= 300) throw new Error(body.error || `Request failed: ${status}`);
-      setTotpDisablePassword("");
-      setTotpDisableTotpCode("");
+      setRegeneratePassword("");
+      setRegenerateTotpCode("");
       setTotpDisableResult({ status: "succeeded", title: "Two Factor Authentication Disabled" });
       await refreshCredentialState();
     } catch (error) {
-      setTotpDisableTotpCode("");
+      setRegenerateTotpCode("");
       setTotpDisableResult({ status: "failed", title: "Disable Failed", message: error instanceof Error ? error.message : String(error) });
     } finally {
       setTotpDisableSaving(false);
@@ -643,14 +649,13 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
           <span className={`settings-option-status ${secondFactorEnrolled ? "is-on" : "is-off"}`}>{secondFactorEnrolled ? "On" : "Off"}</span>{twoFactorOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
         </button>
         {twoFactorOpen && (secondFactorEnrolled ? <div className="playerAdmin_toggleBody">
-          <p className="muted">Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.</p>
-          <p className="attention-text">Your existing recovery codes stop working the moment new ones are issued.</p>
+          <p className="muted">Both actions below ask for your password and a current authenticator code. Enter them once here.</p>
           <div className="settings-password-grid">
-            <label htmlFor="settings-regen-password">Current Console Password<SecretInput id="settings-regen-password" name="settings-regen-password" disabled={regenerateSaving} value={regeneratePassword} onChange={(event) => setRegeneratePassword(event.target.value)} placeholder="Your login password" /></label>
+            <label htmlFor="settings-regen-password">Current Console Password<SecretInput id="settings-regen-password" name="settings-regen-password" disabled={regenerateSaving || totpDisableSaving} value={regeneratePassword} onChange={(event) => setRegeneratePassword(event.target.value)} placeholder="Your login password" /></label>
             <label htmlFor="settings-regen-totp">Authenticator Code<input
               id="settings-regen-totp"
               name="settings-regen-totp"
-              disabled={regenerateSaving}
+              disabled={regenerateSaving || totpDisableSaving}
               value={regenerateTotpCode}
               onChange={(event) => setRegenerateTotpCode(stripCodeWhitespace(event.target.value))}
               inputMode="numeric"
@@ -658,8 +663,10 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
               placeholder="Current 6-digit code"
             /></label>
           </div>
+          <p className="muted">Generate a fresh set of 10 recovery codes. Your authenticator is unchanged, and you stay signed in everywhere.</p>
+          <p className="attention-text">Your existing recovery codes stop working the moment new ones are issued.</p>
           <div className="action-row">
-            <PermissionGate action="settings:regenerate-recovery-codes"><button disabled={regenerateSaving || !regeneratePassword || !regenerateTotpCode.trim()} onClick={() => { void regenerateRecoveryCodes(); }}>{regenerateSaving ? "Generating..." : "Regenerate Recovery Codes"}</button></PermissionGate>
+            <PermissionGate action="settings:regenerate-recovery-codes"><button disabled={regenerateSaving || totpDisableSaving || !regeneratePassword || !regenerateTotpCode.trim()} onClick={() => { void regenerateRecoveryCodes(); }}>{regenerateSaving ? "Generating..." : "Regenerate Recovery Codes"}</button></PermissionGate>
             {regenerateResult && <span className={`inline-task-result result-${regenerateResult.status === "succeeded" ? "ok" : regenerateResult.status === "failed" ? "fail" : "running"}`}>
               <strong className={regenerateResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(regenerateResult.title, regenerateResult.status === "running")}</strong>
               {regenerateResult.message && <span className="inline-task-message">{formatResultMessage(regenerateResult.message)}</span>}
@@ -676,21 +683,8 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
               <button type="button" className="login-password-toggle" onClick={() => setTotpDisableZeroFactorWarning(false)}>Cancel</button>
             </div>
           </div>}
-          <div className="settings-password-grid">
-            <label htmlFor="settings-totp-disable-password">Current Console Password<SecretInput id="settings-totp-disable-password" name="settings-totp-disable-password" disabled={totpDisableSaving} value={totpDisablePassword} onChange={(event) => setTotpDisablePassword(event.target.value)} placeholder="Your login password (to disable)" /></label>
-            <label htmlFor="settings-totp-disable-code">Authenticator Code<input
-              id="settings-totp-disable-code"
-              name="settings-totp-disable-code"
-              disabled={totpDisableSaving}
-              value={totpDisableTotpCode}
-              onChange={(event) => setTotpDisableTotpCode(stripCodeWhitespace(event.target.value))}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="Current 6-digit code (to disable)"
-            /></label>
-          </div>
           <div className="action-row">
-            <PermissionGate action="settings:disable-totp"><button disabled={totpDisableSaving || !totpDisablePassword || !totpDisableTotpCode.trim()} onClick={() => { void disableTwoFactor(); }}>{totpDisableSaving ? "Disabling..." : "Disable Two Factor Authentication"}</button></PermissionGate>
+            <PermissionGate action="settings:disable-totp"><button disabled={regenerateSaving || totpDisableSaving || !regeneratePassword || !regenerateTotpCode.trim()} onClick={() => { void disableTwoFactor(); }}>{totpDisableSaving ? "Disabling..." : "Disable Two Factor Authentication"}</button></PermissionGate>
             {totpDisableResult && <span className={`inline-task-result result-${totpDisableResult.status === "succeeded" ? "ok" : totpDisableResult.status === "failed" ? "fail" : "running"}`}>
               <strong className={totpDisableResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(totpDisableResult.title, totpDisableResult.status === "running")}</strong>
               {totpDisableResult.message && <span className="inline-task-message">{formatResultMessage(totpDisableResult.message)}</span>}
@@ -846,7 +840,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
           is already invalidated server-side and only digests persist. Gating them
           on a flag that any /api/auth/me re-read can flip to false would let the
           panel's own Refresh button, a few rows above, destroy them. */}
-      {regeneratedCodes && <div className="playerAdmin_toggle open">
+      {regeneratedCodes && <div className="playerAdmin_toggle open" ref={regeneratedCodesRef} tabIndex={-1}>
         <div className="playerAdmin_toggleBody">
           <div className="settings-recovery-codes">
             <RecoveryCodesPanel

@@ -1106,11 +1106,9 @@ export function App() {
   if (!auth) {
     const passwordFields = totpRequired ? (
       <div className="login-password-fields">
-        {!error && (
-          <p className="login-totp-hint muted">
-            {useRecoveryCode ? "Enter one of your saved recovery codes." : "Enter the code from your authenticator app to finish signing in."}
-          </p>
-        )}
+        <p className="login-totp-hint muted">
+          {useRecoveryCode ? "Enter one of your saved recovery codes." : "Enter the code from your authenticator app to finish signing in."}
+        </p>
         {useRecoveryCode ? (
           <input
             type="text"
@@ -1179,7 +1177,7 @@ export function App() {
               {!totpRequired && discordPendingRestart && <p className="muted">Restart the Console to enable Discord sign in.</p>}
             </>
           )}
-          {error && <p className="error">{error === AUTH_SESSION_EXPIRED_MESSAGE
+          {error && <p className="error" role="alert">{error === AUTH_SESSION_EXPIRED_MESSAGE
             ? <>Your browser login session expired.<br />Sign in again to continue.</>
             : error}</p>}
         </form>

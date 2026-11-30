@@ -515,6 +515,7 @@ test("roles: a home-guild member with no mapped role is denied, with no session"
     const r = await signInWithCode(consolePort, "norole");
     assert.equal(r.status, 403);
     assert.match(r.body, /not authorized to sign in/);
+    assert.match(r.body, /<h1>Not Authorized<\/h1>/);
     assert.equal(r.sessionValue, null);
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
@@ -546,6 +547,14 @@ test("2FA gate: when set, an admin without Discord 2FA is refused and told why, 
     assert.equal(denied.status, 403);
     assert.match(denied.body, /two-factor authentication on your Discord account/);
     assert.match(denied.body, /admin access/);
+    // The page matches the sign-in screen and names the cause (UI-5).
+    assert.match(denied.body, /<h1>Two Factor Required<\/h1>/);
+    assert.match(denied.body, /<title>Two Factor Required<\/title>/);
+    assert.match(denied.body, /User Settings, then My Account/);
+    assert.doesNotMatch(denied.body, /->|<script/i);
+    assert.match(denied.body, /\/dune-docker-logo\.png/);
+    assert.match(denied.body, /\/assets\/dune\/login_background\.png/);
+    assert.doesNotMatch(denied.body, /Discord Could Not Connect/);
     assert.equal(denied.sessionValue, null);
     const admitted = await signInWithCode(consolePort, "mfa");        // admin role, mfa_enabled true
     assert.equal(admitted.status, 303, admitted.body.slice(0, 200));
@@ -586,7 +595,7 @@ test("SoD: a hand-edited .env mapping one role to owner AND admin disables Disco
     assert.equal(start.status, 403, "must not even send the user to Discord");
     const body = await start.text();
     assert.match(body, /two different access levels/);
-    assert.match(body, new RegExp(`role ${ADMIN_ROLE} is mapped to admin and moderator`));
+    assert.match(body, new RegExp(`Admin Role ID and Moderator Role ID both contain ${ADMIN_ROLE}\.`));
     // Password sign-in is unaffected.
     const login = await fetch(`http://127.0.0.1:${consolePort}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "correct-password" }) });
     assert.equal(login.status, 200);
@@ -614,7 +623,7 @@ test("SoD: the settings API refuses to save a mapping that gives one role two ti
     assert.equal((await post({ DISCORD_CONSOLE_ADMIN_ROLE_IDS: ADMIN_ROLE })).status, 200);
     const partial = await post({ DISCORD_CONSOLE_MODERATOR_ROLE_IDS: ADMIN_ROLE });
     assert.equal(partial.status, 400, "a partial update must be checked against the fields it did not touch");
-    assert.match((await partial.json()).error, new RegExp(`role ${ADMIN_ROLE} is mapped to admin and moderator`));
+    assert.match((await partial.json()).error, new RegExp(`Admin Role ID and Moderator Role ID both contain ${ADMIN_ROLE}\.`));
 
     // A distinct moderator role is fine; an owner-role key is simply not a thing.
     assert.equal((await post({ DISCORD_CONSOLE_MODERATOR_ROLE_IDS: "400000000000000009" })).status, 200);
@@ -692,6 +701,7 @@ test("invalid Discord client credentials show an owner repair message without a 
     assert.match(body, /Change Application Credentials/);
     assert.match(body, /same Discord application/);
     assert.match(body, /Back To Console/);
+    assert.match(body, /<h1>Discord Application Needs Updating<\/h1>/);
     assert.doesNotMatch(body, /synthetic-private-provider-diagnostic|client-secret/);
     assert.equal(sessionCookieValue(response.headers.getSetCookie(), "asc_session"), null);
     const audit = readFileSync(join(tempDir, "runtime/generated/web-admin-audit.jsonl"), "utf8").trim().split("\n").map(JSON.parse);
@@ -998,7 +1008,9 @@ test("Discord sign-in attempts silently (prompt=none) and, when interaction is n
     const denied = await fetch(`http://127.0.0.1:${consolePort}/api/auth/discord/callback?error=access_denied&state=${encodeURIComponent(state2)}`,
       { redirect: "manual", headers: { cookie: `__Secure-discord_oauth_state=${state2}` } });
     assert.equal(denied.status, 403, "an explicit decline is a loud 403");
-    assert.match((await denied.text()).toLowerCase(), /cancel|admin password/, "loud, actionable error page");
+    const deniedBody = await denied.text();
+    assert.match(deniedBody.toLowerCase(), /cancel|admin password/, "loud, actionable error page");
+    assert.match(deniedBody, /<h1>Discord Sign In Cancelled<\/h1>/);
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
 

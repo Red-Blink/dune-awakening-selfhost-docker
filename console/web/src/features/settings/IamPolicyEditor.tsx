@@ -108,6 +108,31 @@ const ACTION_DESCRIPTIONS: Record<string, string> = {
   "admin:items:read": "Reference item-type catalog used by Character Admin's give-item tool. This does not show live inventory.",
   "admin:vehicles:read": "Reference vehicle-type catalog used by Character Admin. Use \"Vehicles: Read\" for vehicles in the game world.",
   "admin:skills:read": "Reference skill-module catalog used by Character Admin's skill editor.",
+  "settings:read": "Opens Settings and shows the current setup, access rules, API key names and webhooks.",
+  "settings:write": "Changes Console settings, access rules, API keys and webhooks.",
+  "settings:change-password": "Changes the admin password used to sign in to the Console.",
+  "settings:change-port": "Changes the port the Console listens on.",
+  "settings:enable-totp": "Turns on Two Factor sign-in for the Console.",
+  "settings:disable-totp": "Turns off Two Factor sign-in, so the password alone signs in.",
+  "settings:regenerate-recovery-codes": "Replaces the Two Factor recovery codes. The old codes stop working.",
+  "settings:enable-discord-oauth": "Turns Discord Sign In back on after it was turned off.",
+  "settings:disable-discord-oauth": "Turns Discord Sign In off. Password sign-in still works.",
+  "settings:forget-discord-oauth": "Deletes the saved Discord application details. Discord Sign In has to be set up again.",
+  "settings:discord-bot-read": "Shows the Server Bot status and setup.",
+  "settings:discord-bot-disable": "Turns the Server Bot off.",
+  "settings:discord-bot-regenerate-token": "Creates a new bot token. The old token stops working.",
+  "settings:discord-bot-oauth-config": "Replaces the Discord application the Server Bot connects with.",
+  "settings:discord-bot-oauth-secret": "Saves the client secret for the Server Bot's Discord application.",
+  "settings:discord-bot-hosted-oauth": "Starts the Discord connection for a hosted bot.",
+  "settings:discord-bot-hosted-register": "Registers your Discord server with the hosted bot.",
+  "bases:delete": "Deletes a whole base.",
+  "bases:delete-item": "Deletes one item from a base container.",
+  "vehicles:delete": "Deletes a whole vehicle.",
+  "vehicles:delete-item": "Deletes one item from a vehicle's cargo.",
+  "chat:read": "Shows the in-game chat history.",
+  "chat:configure": "Changes chat settings and clears the chat history.",
+  "realtime:read": "Lets the Console receive live updates from the game server.",
+  "community:suggest-translation": "Lets a signed-in player suggest a better translation for a word or phrase.",
 };
 
 // A few actions' mechanical label (the bare last path segment, title-cased --
@@ -124,7 +149,36 @@ const ACTION_LABEL_OVERRIDES: Record<string, string> = {
   "admin:items:read": "Item Catalog",
   "admin:vehicles:read": "Vehicle Catalog",
   "admin:skills:read": "Skill Catalog",
+  // Two Factor and Discord Sign In are what the rest of the Console calls these.
+  "settings:read": "View Settings",
+  "settings:write": "Change Settings",
+  "settings:enable-totp": "Turn On Two Factor",
+  "settings:disable-totp": "Turn Off Two Factor",
+  "settings:enable-discord-oauth": "Turn On Discord Sign In",
+  "settings:disable-discord-oauth": "Turn Off Discord Sign In",
+  "settings:forget-discord-oauth": "Remove Discord Sign In Setup",
+  "settings:discord-bot-read": "View Server Bot",
+  "settings:discord-bot-disable": "Disable Server Bot",
+  "settings:discord-bot-regenerate-token": "Regenerate Server Bot Token",
+  "settings:discord-bot-oauth-config": "Edit Server Bot Application",
+  "settings:discord-bot-oauth-secret": "Set Server Bot Client Secret",
+  "settings:discord-bot-hosted-oauth": "Connect Hosted Bot",
+  "settings:discord-bot-hosted-register": "Register Hosted Bot",
+  // "Delete" and "Delete Item" do not say what is deleted.
+  "bases:delete": "Delete Base",
+  "bases:delete-item": "Delete Container Item",
+  "vehicles:delete": "Delete Vehicle",
+  "vehicles:delete-item": "Delete Cargo Item",
+  // The Other group has two bare "Read" rows.
+  "chat:read": "Read Chat History",
+  "chat:configure": "Configure Chat",
+  "realtime:read": "Read Live Updates",
+  "community:suggest-translation": "Suggest Translation",
 };
+
+function displayLabel(action: string): string {
+  return ACTION_LABEL_OVERRIDES[action] || actionLabel(action);
+}
 
 function actionDescription(action: string): string {
   return ACTION_DESCRIPTIONS[action] || "";
@@ -259,7 +313,7 @@ export function IamPolicyEditor() {
     for (const [ns, actions] of Object.entries(groupedActions)) {
       if (category !== "all" && ns !== category) continue;
       const matching = actions.filter(a =>
-        a.toLowerCase().includes(q) || actionLabel(a).toLowerCase().includes(q)
+        a.toLowerCase().includes(q) || displayLabel(a).toLowerCase().includes(q)
       );
       if (matching.length) result[ns] = matching;
     }
@@ -479,12 +533,12 @@ export function IamPolicyEditor() {
                           <input
                             type="checkbox"
                             checked={allowedActions.has(action)}
-                            aria-label={`${namespaceLabel(ns)}: ${ACTION_LABEL_OVERRIDES[action] || actionLabel(action)}`}
+                            aria-label={`${namespaceLabel(ns)}: ${displayLabel(action)}`}
                             disabled={draftInvalid || saving}
                             onChange={() => toggleAction(action)}
                           />
                           <span className="iam-perm-label" title={actionDescription(action) || undefined}>
-                            {ACTION_LABEL_OVERRIDES[action] || actionLabel(action)}
+                            {displayLabel(action)}
                             {actionDescription(action) && <small className="iam-perm-description">{actionDescription(action)}</small>}
                           </span>
                           {lock && <LockKeyhole className="iam-perm-lock" size={14} aria-hidden="true" />}
@@ -509,7 +563,7 @@ export function IamPolicyEditor() {
               spellCheck={false}
               disabled={saving}
             />
-            {jsonError && <p className="iam-json-error">{jsonError}</p>}
+            {jsonError && <p className="iam-json-error" role="alert">{jsonError}</p>}
           </div>
         )}
 
@@ -542,7 +596,7 @@ export function IamPolicyEditor() {
 
       <div className="iam-editor-footer">
         <p className="muted">Changes apply to everyone with {capitalize(selectedTier)} access.</p>
-        {jsonError && <p className="iam-json-error" style={{ marginBottom: "8px" }}>{jsonError}</p>}
+        {jsonError && editorTab !== "json" && <p className="iam-json-error" role="alert">{jsonError}</p>}
         <PermissionGate action="settings:write"><button className="stable-action-button" onClick={savePolicy} disabled={saving || (editorTab === "json" && !!jsonError)}>
           {saved ? <CheckCircle2 size={16} aria-hidden="true" /> : <Save size={16} aria-hidden="true" />}{saving ? "Saving..." : saved ? "Saved" : `Save ${capitalize(selectedTier)} Access`}
         </button></PermissionGate>

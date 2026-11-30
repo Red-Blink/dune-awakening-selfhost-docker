@@ -92,6 +92,9 @@ test("rejected application credentials produce an actionable callback page inste
   assert.doesNotMatch(login.message, /Change Application Credentials/);
   assert.equal(oauthCallbackFailure({ code: "oauth_upstream_error", upstreamOperation: "identity", upstreamStatus: 401, statusCode: 502 }).status, 503, "identity failures must not be misclassified as a rejected client");
   assert.equal(oauthCallbackFailure({ code: "oauth_upstream_error", upstreamOperation: "token", upstreamStatus: 400, statusCode: 502 }).reason, "discord_authorization_rejected");
+  assert.equal(owner.title, "Discord Application Needs Updating");
+  assert.equal(oauthCallbackFailure({ code: "oauth_upstream_error", upstreamOperation: "token", upstreamStatus: 400, statusCode: 502 }).title, "Discord Declined The Request");
+  assert.equal(oauthCallbackFailure({ statusCode: 502 }).title, "Discord Could Not Connect");
 });
 
 test("token exchange: unreachable host yields tied-down error, not a throw", async () => {
