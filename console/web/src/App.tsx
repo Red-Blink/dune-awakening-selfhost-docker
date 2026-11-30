@@ -1106,11 +1106,9 @@ export function App() {
   if (!auth) {
     const passwordFields = totpRequired ? (
       <div className="login-password-fields">
-        {!error && (
-          <p className="login-totp-hint muted">
-            {useRecoveryCode ? "Enter one of your saved recovery codes." : "Enter the code from your authenticator app to finish signing in."}
-          </p>
-        )}
+        <p className="login-totp-hint muted">
+          {useRecoveryCode ? "Enter one of your saved recovery codes." : "Enter the code from your authenticator app to finish signing in."}
+        </p>
         {useRecoveryCode ? (
           <input
             type="text"
