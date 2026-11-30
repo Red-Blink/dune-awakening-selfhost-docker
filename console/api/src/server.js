@@ -135,7 +135,7 @@ import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig
 import { readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
-import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice } from "./integrations/discord/adapterSettings.js";
+import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup } from "./integrations/discord/adapterSettings.js";
 
 const config = loadConfig();
 const consoleInstanceId = randomUUID();
@@ -423,6 +423,7 @@ const hostedBotOAuthPendingStates = createPendingStateStore();
 // Option B). See autoInvite.js's own header comment for why this store
 // doesn't reuse createPendingStateStore()'s PKCE-shaped API.
 const hostedBotAutoInvitePendingStates = createAutoInvitePendingStateStore();
+let hostedBotAutoInviteStartInFlight = false;
 const handoff = createHandoff({
   secret: config.discordBotHandoffSecret,
   botUrl: config.discordBotHandoffUrl,
@@ -3015,9 +3016,40 @@ async function handleApi(req, res) {
     // silently enable() -- mint adapter token (unchanged, existing)"). Both
     // calls are the SAME already-shipped mechanism the old wizard's own
     // step 1 uses -- no new logic, just triggered from this new route too.
+    // One attempt at a time: a failed attempt undoes its own setup below, which
+    // must not pull the adapter out from under a second attempt.
+    if (hostedBotAutoInviteStartInFlight) {
+      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "already_starting" });
+      return json(res, 409, { error: "A connection attempt is already starting. Try again in a moment." });
+    }
+    hostedBotAutoInviteStartInFlight = true;
+    try {
+      return await startHostedBotAutoInvite(req, res, consoleUrl);
+    } finally {
+      hostedBotAutoInviteStartInFlight = false;
+    }
+  }
+
+  async function startHostedBotAutoInvite(req, res, consoleUrl) {
     const currentState = readDiscordBotSettingsState(config);
+    // What this attempt changes, so that a failure can put it back.
+    const setup = { mintedToken: "", choiceChanged: false, previousChoice: currentState.deploymentChoice };
+    const undoSetup = async () => {
+      const reverted = await revertHostedBotSetup(config, setup);
+      const detail = { reason: "auto_invite_start_failed" };
+      if (reverted.disabled) audit(config, req, "settings.discord-bot.disabled", detail);
+      if (reverted.choiceRestored) audit(config, req, "settings.discord-bot.choice-updated", { ...detail, deploymentChoice: setup.previousChoice });
+    };
+    const fail = async (status, error, detail) => {
+      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, ...detail });
+      await undoSetup();
+      return json(res, status, { error });
+    };
+
     if (currentState.deploymentChoice !== "hosted") {
       await setDeploymentChoice(config, "hosted");
+      setup.choiceChanged = true;
+      audit(config, req, "settings.discord-bot.choice-updated", { deploymentChoice: "hosted" });
     }
     if (!currentState.tokenConfigured) {
       // CRITICAL fix (Layer 2 audit, #866): tokenConfigured and role-ID
@@ -3032,12 +3064,20 @@ async function handleApi(req, res) {
       // current values, matching the only other call site (the
       // /api/settings/discord-bot/enable route above) which always
       // supplies real current values, never a bare {}.
-      await applyDiscordBotEnableRequest(config, currentState.roleIds);
+      let enabled;
+      try {
+        enabled = await applyDiscordBotEnableRequest(config, currentState.roleIds);
+      } catch (error) {
+        await undoSetup();
+        throw error;
+      }
+      if (enabled.tokenMinted) setup.mintedToken = enabled.token;
+      const { player, moderator, admin } = currentState.roleIds;
+      audit(config, req, "settings.discord-bot.enable", { playerCount: player.length, moderatorCount: moderator.length, adminCount: admin.length, tokenMinted: enabled.tokenMinted });
     }
     const adapterToken = readDiscordAdapterTokenForHostedBot(config);
     if (!adapterToken) {
-      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "no_adapter_token" });
-      return json(res, 500, { error: "Could not prepare this console's adapter token." });
+      return fail(500, "Could not prepare this console's adapter token.", { reason: "no_adapter_token" });
     }
 
     // Calls mentat-LINK's proxy (not mentat-backend directly, unlike
@@ -3060,17 +3100,14 @@ async function handleApi(req, res) {
         { timeoutMs: 15000 }
       ));
     } catch {
-      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "mentat_unreachable" });
-      return json(res, 502, { error: "Couldn't reach the hosted bot service. Try again in a moment." });
+      return fail(502, "Couldn't reach the hosted bot service. Try again in a moment.", { reason: "mentat_unreachable" });
     }
     if (!mentatLinkResponse.ok) {
-      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "mentat_rejected", status: mentatLinkResponse.status });
-      return json(res, 502, { error: "Could not start the connection. Try again in a moment." });
+      return fail(502, "Could not start the connection. Try again in a moment.", { reason: "mentat_rejected", status: mentatLinkResponse.status });
     }
     const mentatState = String(mentatLinkJson?.state || "");
     if (!mentatState) {
-      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "mentat_bad_response" });
-      return json(res, 502, { error: "Could not start the connection. Try again in a moment." });
+      return fail(502, "Could not start the connection. Try again in a moment.", { reason: "mentat_bad_response" });
     }
 
     // Records mentat's OWN state value as Core's pending entry -- see
@@ -3079,8 +3116,7 @@ async function handleApi(req, res) {
     // minting a second, unrelated value.
     const pendingState = hostedBotAutoInvitePendingStates.issue(mentatState);
     if (!pendingState) {
-      audit(config, req, "hosted-bot.auto-invite.start", { ok: false, reason: "too_many_pending" });
-      return json(res, 429, { error: "Too many connection attempts in progress. Try again in a moment." });
+      return fail(429, "Too many connection attempts in progress. Try again in a moment.", { reason: "too_many_pending" });
     }
     res.setHeader("Set-Cookie", autoInviteStateCookie(mentatState, config.secureCookies));
     const authorizeUrl = buildAutoInviteAuthorizeUrl({ redirectUri: config.autoInviteDiscordRedirectUri, state: mentatState, clientId: config.autoInviteDiscordClientId });

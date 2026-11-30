@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -842,6 +842,93 @@ test("GET .../auto-invite/confirmation-status returns 502 when mentat-link is un
     assert.equal(res.status, 502);
   } finally {
     await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+function auditRows(tempDir) {
+  try {
+    return readFileSync(join(tempDir, "runtime", "generated", "web-admin-audit.jsonl"), "utf8").trim().split("\n").filter(Boolean).map((line) => JSON.parse(line));
+  } catch {
+    return [];
+  }
+}
+
+const adapterTokenPath = (tempDir) => join(tempDir, "runtime", "secrets", "discord-adapter-token.txt");
+
+for (const [outcome, response] of [
+  ["is unreachable", null],
+  ["rejects the request", { status: 401, body: { error: "refused" } }],
+  ["answers without a state", { body: { unexpected: "shape" } }]
+]) {
+  test(`a failed .../auto-invite/start leaves a fresh console as it was, and audits what it did (service ${outcome})`, async () => {
+    const port = await getFreePort();
+    const mentatLinkPort = await getFreePort();
+    const tempDir = mkdtempSync(join(tmpdir(), "auto-invite-routes-e2e-rollback-"));
+    const console_ = startConsole(port, tempDir, {
+      MENTAT_LINK_AUTO_INVITE_START_URL: `http://127.0.0.1:${mentatLinkPort}/api/consoles/auto-invite/start`,
+      DISCORD_PLAYER_ROLE_IDS: "111111111111111111"
+    });
+    const mentatLink = response ? await startFakeMentatLinkStart(mentatLinkPort, response) : null;
+    try {
+      await waitForHealth(port);
+      const session = await loginAsOwner(port);
+      const res = await api(port, "/api/integrations/discord/hosted-bot/auto-invite/start", {
+        method: "POST", cookie: session.cookie, csrf: session.csrf, body: { consoleUrl: "https://console.example.test" }
+      });
+      assert.equal(res.status, 502);
+
+      const settings = await (await api(port, "/api/settings/discord-bot", { cookie: session.cookie })).json();
+      assert.equal(settings.enabled, false, "the adapter this attempt enabled must be disabled again");
+      assert.equal(settings.tokenConfigured, false);
+      assert.equal(settings.deploymentChoice, null);
+      assert.deepEqual(settings.roleIds.player, ["111111111111111111"], "role IDs are kept");
+      assert.equal(existsSync(adapterTokenPath(tempDir)), false, "the minted token must be deleted");
+
+      const rows = auditRows(tempDir);
+      const details = (action) => rows.filter((row) => row.action === action).map((row) => row.detail);
+      assert.deepEqual(details("settings.discord-bot.enable").map((detail) => detail.tokenMinted), [true]);
+      assert.deepEqual(details("settings.discord-bot.choice-updated").map((detail) => detail.deploymentChoice), ["hosted", null]);
+      assert.equal(details("settings.discord-bot.disabled").length, 1);
+      assert.equal(details("hosted-bot.auto-invite.start").at(-1).ok, false);
+    } finally {
+      await stopProcess(console_.child);
+      if (mentatLink) await closeServer(mentatLink.server);
+      rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+}
+
+test("a second .../auto-invite/start is refused while one is still waiting for the service", async () => {
+  const port = await getFreePort();
+  const mentatLinkPort = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "auto-invite-routes-e2e-overlap-"));
+  const console_ = startConsole(port, tempDir, {
+    MENTAT_LINK_AUTO_INVITE_START_URL: `http://127.0.0.1:${mentatLinkPort}/api/consoles/auto-invite/start`
+  });
+  let answer;
+  let received;
+  const arrived = new Promise((resolve) => { received = resolve; });
+  const held = createServer((req, res) => {
+    req.resume();
+    answer = () => { res.writeHead(200, { "content-type": "application/json" }); res.end(JSON.stringify({ state: "held-state" })); };
+    received();
+  });
+  await new Promise((resolve) => held.listen(mentatLinkPort, "127.0.0.1", resolve));
+  try {
+    await waitForHealth(port);
+    const session = await loginAsOwner(port);
+    const start = () => api(port, "/api/integrations/discord/hosted-bot/auto-invite/start", {
+      method: "POST", cookie: session.cookie, csrf: session.csrf, body: { consoleUrl: "https://console.example.test" }
+    });
+    const first = start();
+    await arrived;
+    assert.equal((await start()).status, 409);
+    answer();
+    assert.equal((await first).status, 200);
+  } finally {
+    await stopProcess(console_.child);
+    await closeServer(held);
     rmSync(tempDir, { recursive: true, force: true });
   }
 });

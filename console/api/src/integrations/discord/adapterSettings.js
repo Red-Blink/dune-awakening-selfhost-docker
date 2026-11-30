@@ -383,6 +383,32 @@ async function disableAdapterNow(config) {
   return { ok: true };
 }
 
+// revertHostedBotSetup: undoes what a failed one-click connection attempt
+// changed on its own: an adapter it enabled is disabled again and the token it
+// minted is deleted, and a deployment choice it switched is put back. Role IDs
+// are left alone. Anything changed by someone else since is left as it is.
+export function revertHostedBotSetup(config, setup) {
+  return withStateLock(() => revertHostedBotSetupNow(config, setup));
+}
+
+async function revertHostedBotSetupNow(config, { mintedToken = "", choiceChanged = false, previousChoice = null } = {}) {
+  const disabled = Boolean(mintedToken) && readDiscordBotApiToken(config) === mintedToken;
+  const choiceRestored = choiceChanged && process.env[MANAGED_ENV_KEYS.deploymentChoice] === "hosted";
+  const entries = {};
+  if (disabled) {
+    // Delete the token first: if the .env write below fails, no credential is
+    // left behind.
+    unlinkSync(resolve(config.repoRoot, DEFAULT_TOKEN_FILE));
+    entries[MANAGED_ENV_KEYS.enabled] = "false";
+  }
+  if (choiceRestored) entries[MANAGED_ENV_KEYS.deploymentChoice] = normalizeDeploymentChoice(previousChoice) || "";
+  if (disabled || choiceRestored) {
+    await updateEnvFileValues(config.repoRoot, entries);
+    Object.assign(process.env, entries);
+  }
+  return { disabled, choiceRestored };
+}
+
 // updateDiscordBotRoleIds: writes ONLY the 3 role-ID env keys, via the
 // same atomic updateEnvFileValues() call, and never touches the token file
 // or the enabled flag. This is deliberately a separate function from
