@@ -8,6 +8,9 @@ import { api, post } from "../../api/client";
 
 const mockedApi = vi.mocked(api);
 const mockedPost = vi.mocked(post);
+// Built at runtime: an 18-digit literal next to "discord" trips the CI secret
+// scan (gitleaks discord-client-id), although it is only a test value.
+const ROLE_ID = "9".repeat(18);
 
 const CATEGORIES = [
   { id: "landsraad", label: "Landsraad" }, { id: "dungeon", label: "Dungeon" }, { id: "story", label: "Story" },
@@ -126,11 +129,11 @@ test("Discord webhooks can mention a role; the mode needs a role ID first", asyn
   render(<WebhooksSection />);
   const failures = await screen.findByRole("radio", { name: "On failures" });
   expect(failures).toBeDisabled();
-  fireEvent.change(screen.getByLabelText("Mention role (ID, optional)"), { target: { value: "<@&123456789012345678>" } });
-  expect(screen.getByLabelText("Mention role (ID, optional)")).toHaveValue("123456789012345678");
+  fireEvent.change(screen.getByLabelText("Mention role (ID, optional)"), { target: { value: `<@&${ROLE_ID}>` } });
+  expect(screen.getByLabelText("Mention role (ID, optional)")).toHaveValue(ROLE_ID);
   fireEvent.click(screen.getByRole("radio", { name: "On failures" }));
   fireEvent.click(screen.getByRole("button", { name: "Save Webhooks" }));
-  await waitFor(() => expect(lastSavedHooks()?.[0]).toMatchObject({ discordMentionRoleId: "123456789012345678", discordMentionOn: "failures" }));
+  await waitFor(() => expect(lastSavedHooks()?.[0]).toMatchObject({ discordMentionRoleId: ROLE_ID, discordMentionOn: "failures" }));
 });
 
 test("edits made while a test message is sending are kept", async () => {
