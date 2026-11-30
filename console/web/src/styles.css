@@ -8573,7 +8573,7 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
 .settings-account-group .settings-hosted-guild-picker ul { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 0; }
 
 /* Access Control uses the same panels, accents and control sizes as Settings. */
-.iam-policy-editor { display: grid; gap: 16px; min-width: 0; padding: 22px; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; }
+.iam-policy-editor { --iam-pad: 22px; display: grid; gap: 16px; min-width: 0; padding: var(--iam-pad); background: var(--panel); border: 1px solid var(--border-strong); border-radius: 10px; }
 .iam-page-heading { display: flex; align-items: flex-start; gap: 10px; }
 .iam-page-heading > svg { flex: 0 0 24px; color: var(--accent-strong); margin-top: 3px; }
 .iam-page-heading h2 { margin: 0; color: var(--title); font-size: 22px; }
@@ -8609,9 +8609,13 @@ button.login-discord-button { border: none; cursor: pointer; font: inherit; font
 .iam-policy-editor .iam-perm-lock { color: var(--muted); flex: 0 0 14px; }
 .iam-policy-editor .iam-json-textarea { box-sizing: border-box; width: 100%; min-width: 0; border-radius: 8px; padding: 14px; }
 .iam-policy-editor .iam-editor-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 14px; border-top: 1px solid var(--border-strong); }
+/* The Permissions tab is thousands of pixels tall, so the Save button stays in
+   view at the bottom of the screen. The negative margins stretch the bar across
+   the editor's padding so nothing shows through at the sides. */
+.iam-policy-editor .iam-editor-footer { position: sticky; bottom: 0; z-index: 3; margin: 0 calc(var(--iam-pad) * -1) calc(var(--iam-pad) * -1); padding: 12px var(--iam-pad); background: var(--panel); border-radius: 0 0 10px 10px; }
 .iam-policy-editor .iam-editor-footer > button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; width: auto; padding: 8px 12px; border: 1px solid #6a553a; border-radius: 6px; color: #d4b57e; }
 @media (max-width: 560px) {
-  .iam-policy-editor { padding: 14px; }
+  .iam-policy-editor { --iam-pad: 14px; }
   .iam-policy-editor .iam-tier-selector { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .iam-policy-editor .iam-tier-selector button { width: 100%; min-width: 0; }
   .iam-policy-editor .iam-editor-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
