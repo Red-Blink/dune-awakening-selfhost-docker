@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -216,9 +216,28 @@ test("map journal follower starts at the end and returns new rows", () => {
   let { rows, cursor } = readMapInstanceRowsSince(maps, {});
   assert.deepEqual(rows, []);
   appendMap(maps, mapRow({ map: "SH_Arrakeen", action: "bogus\nvalue" }));
+  appendMap(maps, mapRow({ map: "CB_Overland_S_08" }));
   ({ rows } = readMapInstanceRowsSince(maps, cursor));
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].action, "stopped", "unknown actions are normalized");
+  assert.equal(rows[0].map, "CB_Overland_S_08", "invalid actions are skipped");
+});
+
+test("an unreadable map journal keeps its cursor and does not block restarts", async () => {
+  const { history, maps, calls, notifier } = harness();
+  notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://hooks.example.com/o", events: ["serverRestart", "mapStarted"] }] });
+  appendMap(maps, mapRow());
+  await notifier.tick();
+  renameSync(maps, `${maps}.saved`);
+  mkdirSync(maps);
+  appendRestartHistory(history, restartRow("restart-during-restore"));
+  await notifier.tick();
+  assert.deepEqual(calls.map((call) => call.body.event), ["serverRestart"]);
+  rmdirSync(maps);
+  renameSync(`${maps}.saved`, maps);
+  appendMap(maps, mapRow({ map: "CB_Overland_S_08" }));
+  await notifier.tick();
+  assert.deepEqual(calls.map((call) => call.body.event), ["serverRestart", "mapStarted"]);
+  assert.equal(calls[1].body.data.map, "CB_Overland_S_08");
 });
 
 test("map-instance-history.sh writes one clean 0600 row per call", { skip: process.platform === "win32" }, () => {
@@ -228,6 +247,7 @@ test("map-instance-history.sh writes one clean 0600 row per call", { skip: proce
   assert.equal(run(["started", "CB_Overland_S_07", "31", "Wind Pass", "Autoscaler", ""]).status, 0);
   assert.equal(run(["stopped", "Line\nBreak", "32", "", "", "Idle shutdown"]).status, 0);
   assert.notEqual(run(["started", "too", "few"]).status, 0);
+  assert.notEqual(run(["unknown", "SH_Arrakeen", "33", "", "", ""]).status, 0);
   const rows = readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line));
   assert.equal(rows.length, 2);
   assert.equal(rows[0].action, "started");

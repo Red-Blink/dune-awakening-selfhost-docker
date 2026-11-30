@@ -20,6 +20,10 @@ usage() {
 
 record() {
   [ "$#" -eq 6 ] || usage
+  case "$1" in
+    started|stopped|start-failed) ;;
+    *) usage ;;
+  esac
   mkdir -p "$(dirname "$HISTORY_FILE")"
   local writer=(python3 - "$HISTORY_FILE" "$@")
   if command -v flock >/dev/null 2>&1; then
@@ -42,7 +46,7 @@ at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 row = {
     "id": f"map-{os.getpid()}-{at}",
     "at": at,
-    "action": action if action in {"started", "stopped", "start-failed"} else "stopped",
+    "action": action,
     "map": clean(map_name, 100) or "Unknown",
     "partitionId": clean(partition_id, 30),
     "label": clean(label, 160),

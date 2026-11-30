@@ -616,6 +616,7 @@ export function createWebhookNotifier(options) {
   let stateMtime;
   let nextUpdateCheckAt = now() + (options.firstUpdateCheckDelayMs ?? FIRST_UPDATE_CHECK_DELAY_MS);
   let journalPassRunning = false;
+  let mapJournalReadFailed = false;
   let updatePass = null;
 
   function loadSettings() {
@@ -772,7 +773,16 @@ export function createWebhookNotifier(options) {
       // The cursors advance even with no webhook configured, so enabling one
       // later announces only what happens from then on.
       const restarts = readRestartRowsSince(restartHistoryFile, state.restart);
-      const maps = readMapInstanceRowsSince(mapInstanceHistoryFile, state.mapInstances);
+      let maps = { rows: [], cursor: state.mapInstances };
+      try {
+        maps = readMapInstanceRowsSince(mapInstanceHistoryFile, state.mapInstances);
+        mapJournalReadFailed = false;
+      } catch (error) {
+        // The runtime writes this file independently. A permissions problem
+        // or a replacement during restore must not hold up restart webhooks.
+        if (!mapJournalReadFailed) console.warn(`Map instance journal could not be read: ${redact(error?.message || "Unexpected error.")}`);
+        mapJournalReadFailed = true;
+      }
       const items = [
         ...restarts.rows.map((row) => ({ event: "serverRestart", row, at: row.finishedAt })),
         ...maps.rows.map((row) => ({ event: row.action === "stopped" ? "mapStopped" : "mapStarted", row, at: row.at }))

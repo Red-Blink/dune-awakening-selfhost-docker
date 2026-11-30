@@ -10,10 +10,11 @@ function safe(value, max) {
 }
 
 export function normalizeMapInstanceRow(row = {}) {
+  if (!MAP_INSTANCE_ACTIONS.includes(row?.action)) throw new Error("Invalid map instance action.");
   return {
     id: safe(row.id, 100),
     at: safe(row.at, 40),
-    action: MAP_INSTANCE_ACTIONS.includes(row.action) ? row.action : "stopped",
+    action: row.action,
     map: safe(row.map, 100) || "Unknown",
     partitionId: safe(row.partitionId, 30),
     label: safe(row.label, 160),
