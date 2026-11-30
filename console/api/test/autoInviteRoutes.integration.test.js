@@ -932,3 +932,121 @@ test("a second .../auto-invite/start is refused while one is still waiting for t
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+// ─── The adapter token sent to the hosted service stops working when a
+// connection ends without being confirmed, or when the console leaves it. ───
+
+async function tokenStatus(port, token) {
+  return (await fetch(`http://127.0.0.1:${port}/api/integrations/discord/health`, { headers: { authorization: `Bearer ${token}` } })).status;
+}
+
+async function withSharedToken(label, { confirmation = { status: "pending" } } = {}, check) {
+  const port = await getFreePort();
+  const startPort = await getFreePort();
+  const statusPort = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), `auto-invite-routes-e2e-token-${label}-`));
+  const console_ = startConsole(port, tempDir, {
+    MENTAT_LINK_AUTO_INVITE_START_URL: `http://127.0.0.1:${startPort}/api/consoles/auto-invite/start`,
+    MENTAT_LINK_CONFIRMATION_STATUS_URL: `http://127.0.0.1:${statusPort}/api/consoles/auto-invite/confirmation-status`
+  });
+  const startService = await startFakeMentatLinkStart(startPort, { state: "token-state-value" });
+  const statusService = await startFakeMentatLinkConfirmationStatus(statusPort, { body: confirmation });
+  try {
+    await waitForHealth(port);
+    const session = await loginAsOwner(port);
+    const call = (path, options = {}) => api(port, path, { cookie: session.cookie, csrf: session.csrf, ...options });
+    const start = await call("/api/integrations/discord/hosted-bot/auto-invite/start", { body: { consoleUrl: "https://console.example.test" } });
+    assert.equal(start.status, 200);
+    const token = startService.requests()[0].adapterToken;
+    assert.equal(await tokenStatus(port, token), 200, "sanity check: the shared token works while the attempt is open");
+    await check({ port, tempDir, call, token });
+  } finally {
+    await stopProcess(console_.child);
+    await closeServer(startService.server);
+    await closeServer(statusService.server);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+const replacementAudits = (tempDir) => auditRows(tempDir).filter((row) => row.action === "settings.discord-bot.token-regenerated").map((row) => row.detail.reason);
+
+for (const [route, body] of [
+  ["/api/settings/discord-bot/choice", { deploymentChoice: "self-hosted" }],
+  ["/api/settings/discord-bot/role-ids", { deploymentChoice: "self-hosted" }],
+  ["/api/settings/discord-bot/enable", { deploymentChoice: "self-hosted" }]
+]) {
+  test(`switching to self-hosted through ${route} refuses the token sent to the hosted service`, async () => {
+    await withSharedToken("switch", {}, async ({ port, tempDir, call, token }) => {
+      const switched = await call(route, { body });
+      assert.equal(switched.status, 200);
+      assert.equal((await switched.json()).tokenReplaced, true);
+      assert.equal(await tokenStatus(port, token), 401);
+      assert.deepEqual(replacementAudits(tempDir), ["left_hosted_bot"]);
+    });
+  });
+}
+
+test("an attempt that comes back from the hosted service as failed refuses the token it sent", async () => {
+  await withSharedToken("complete-failed", {}, async ({ port, tempDir, call, token }) => {
+    const complete = await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=token-state-value&ok=false&reason=denied", { extraCookie: "auto_invite_state=token-state-value" });
+    assert.equal(complete.status, 200);
+    assert.equal(await tokenStatus(port, token), 401);
+    assert.deepEqual(replacementAudits(tempDir), ["hosted_bot_attempt_unconfirmed"]);
+  });
+});
+
+test("a completion request with an unknown state leaves the token alone", async () => {
+  await withSharedToken("complete-unknown", {}, async ({ port, call, token }) => {
+    const complete = await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=unknown&ok=false", { extraCookie: "auto_invite_state=unknown" });
+    assert.equal(complete.status, 400);
+    assert.equal(await tokenStatus(port, token), 200);
+  });
+});
+
+for (const [status, expected] of [["denied", 401], ["owner_changed", 401], ["timed_out", 401], ["pending", 200], ["not_found", 200]]) {
+  test(`a confirmation status of ${status} ${expected === 401 ? "refuses" : "keeps"} the shared token`, async () => {
+    await withSharedToken(`status-${status}`, { confirmation: { status } }, async ({ port, call, token }) => {
+      const poll = await call("/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=abc123", { extraCookie: "auto_invite_confirmation_id=abc123" });
+      assert.equal(poll.status, 200);
+      assert.equal(await tokenStatus(port, token), expected);
+    });
+  });
+}
+
+test("a confirmed connection keeps its token, also when a later attempt is reported as denied", async () => {
+  await withSharedToken("confirmed", { confirmation: { status: "confirmed", guildId: "111111111111111111", guildName: "Fleetyard" } }, async ({ port, call, token }) => {
+    await call("/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=abc123", { extraCookie: "auto_invite_confirmation_id=abc123" });
+    assert.equal(await tokenStatus(port, token), 200);
+    await call("/api/integrations/discord/hosted-bot/auto-invite/complete?state=token-state-value&ok=false&reason=denied", { extraCookie: "auto_invite_state=token-state-value" });
+    assert.equal(await tokenStatus(port, token), 200);
+  });
+});
+
+test("a failed attempt on an already enabled adapter replaces the token it sent and says so", async () => {
+  const port = await getFreePort();
+  const mentatLinkPort = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "auto-invite-routes-e2e-token-enabled-"));
+  const console_ = startConsole(port, tempDir, {
+    MENTAT_LINK_AUTO_INVITE_START_URL: `http://127.0.0.1:${mentatLinkPort}/api/consoles/auto-invite/start`
+  });
+  const mentatLink = await startFakeMentatLinkStart(mentatLinkPort, { status: 401 });
+  try {
+    await waitForHealth(port);
+    const session = await loginAsOwner(port);
+    const call = (path, body) => api(port, path, { cookie: session.cookie, csrf: session.csrf, body });
+    const { token } = await (await call("/api/settings/discord-bot/enable", { deploymentChoice: "self-hosted" })).json();
+    assert.equal(await tokenStatus(port, token), 200);
+
+    const start = await call("/api/integrations/discord/hosted-bot/auto-invite/start", { consoleUrl: "https://console.example.test" });
+    assert.equal(start.status, 502);
+    assert.match((await start.json()).error, /Regenerate Token/);
+    assert.equal(await tokenStatus(port, token), 401);
+    const settings = await (await api(port, "/api/settings/discord-bot", { cookie: session.cookie })).json();
+    assert.equal(settings.enabled, true, "an adapter that was already enabled stays enabled");
+    assert.equal(settings.deploymentChoice, "self-hosted");
+  } finally {
+    await stopProcess(console_.child);
+    await closeServer(mentatLink.server);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});

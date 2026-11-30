@@ -167,6 +167,7 @@ services:
       DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE: "${DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE:-}"
       DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID: "${DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID:-}"
       DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME: "${DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME:-}"
+      DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED: "${DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED:-}"
       # Redirect URI for the hosted-bot "Advanced: use my own Discord
       # Application" fallback flow -- a FULLY INDEPENDENT Discord
       # Application from the one used for console sign-in, not a second

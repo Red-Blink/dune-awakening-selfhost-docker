@@ -900,3 +900,44 @@ test("GET .../hosted-bot/oauth/start refuses a navigation that another site star
     rmSync(tempDir, { recursive: true, force: true });
   }
 });
+
+test("a registration the hosted service rejects refuses the token that was sent", async () => {
+  const consolePort = await getFreePort();
+  const discordPort = await getFreePort();
+  const mentatPort = await getFreePort();
+  const OWNED_GUILD = "333333333333333333";
+  const tempDir = mkdtempSync(join(tmpdir(), "hosted-bot-routes-e2e-register-revoke-"));
+  const console_ = startConsole(consolePort, tempDir, {
+    DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID: "client-id",
+    DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: "client-secret",
+    DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI: `http://127.0.0.1:${consolePort}/api/integrations/discord/hosted-bot/oauth/callback`,
+    DISCORD_OAUTH_BASE_URL: `http://127.0.0.1:${discordPort}`,
+    MENTAT_BACKEND_REGISTER_URL: `http://127.0.0.1:${mentatPort}/api/consoles/register`
+  });
+  const discordServer = await startHostedBotFakeDiscord(discordPort, {
+    guilds: [{ id: OWNED_GUILD, name: "Owned Alpha", owner: true }]
+  });
+  const mentat = await startFakeMentatBackend(mentatPort, { status: 403 });
+  try {
+    await waitForHealth(consolePort);
+    const session = await loginAsOwner(consolePort);
+    await enableHostedDeployment(consolePort, session);
+    const handleCookie = await completeHostedBotOAuth(consolePort, session);
+    const register = await api(consolePort, "/api/integrations/discord/hosted-bot/register", {
+      method: "POST",
+      cookie: `${session.cookie}; hosted_bot_registration_handle=${handleCookie}`,
+      csrf: session.csrf,
+      body: { guildId: OWNED_GUILD, consoleUrl: "https://console.example.test" }
+    });
+    assert.equal(register.status, 502);
+    assert.match((await register.json()).error, /Regenerate Token/);
+    const [forwarded] = mentat.requests();
+    const health = await fetch(`http://127.0.0.1:${consolePort}/api/integrations/discord/health`, { headers: { authorization: `Bearer ${forwarded.adapterToken}` } });
+    assert.equal(health.status, 401);
+  } finally {
+    await stopProcess(console_.child);
+    await closeServer(discordServer);
+    await closeServer(mentat.server);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});

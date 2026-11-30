@@ -818,3 +818,23 @@ test("a failed change does not block the changes queued after it", async () => {
   await assert.rejects(() => failing);
   assert.equal((await following).ok, true);
 });
+
+test("switching to self-hosted keeps a token that was never sent to the hosted service", async () => {
+  clearAdapterEnv();
+  delete process.env.DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED;
+  delete process.env.DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID;
+  const config = { repoRoot: mkdtempSync(join(tmpdir(), "discord-adapter-never-shared-")) };
+  const { token } = await enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted" });
+  assert.deepEqual(await setDeploymentChoice(config, "self-hosted"), { ok: true });
+  assert.equal(readDiscordBotApiToken(config), token);
+});
+
+test("switching to self-hosted replaces the token of a connection recorded without the shared marker", async () => {
+  clearAdapterEnv();
+  delete process.env.DUNE_DISCORD_HOSTED_BOT_TOKEN_SHARED;
+  const config = { repoRoot: mkdtempSync(join(tmpdir(), "discord-adapter-connected-only-")) };
+  const { token } = await enableDiscordBotAdapter(config, {}, { deploymentChoice: "hosted" });
+  await persistHostedBotConnectedGuild(config, { guildId: "111111111111111111", guildName: "Fleetyard" });
+  assert.deepEqual(await setDeploymentChoice(config, "self-hosted"), { ok: true, tokenReplaced: true });
+  assert.notEqual(readDiscordBotApiToken(config), token);
+});

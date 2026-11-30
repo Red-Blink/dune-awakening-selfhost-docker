@@ -135,7 +135,7 @@ import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig
 import { readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
-import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup } from "./integrations/discord/adapterSettings.js";
+import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, revokeUnconfirmedHostedBotToken } from "./integrations/discord/adapterSettings.js";
 
 const config = loadConfig();
 const consoleInstanceId = randomUUID();
@@ -424,6 +424,9 @@ const hostedBotOAuthPendingStates = createPendingStateStore();
 // doesn't reuse createPendingStateStore()'s PKCE-shaped API.
 const hostedBotAutoInvitePendingStates = createAutoInvitePendingStateStore();
 let hostedBotAutoInviteStartInFlight = false;
+// Confirmation statuses that end a connection attempt without a connection.
+const HOSTED_BOT_ENDED_UNCONFIRMED = new Set(["denied", "owner_changed", "timed_out"]);
+const HOSTED_BOT_TOKEN_REPLACED_MESSAGE = "The bot token that was shared with the service has been replaced. To use your own bot, select Regenerate Token to get a new one.";
 const handoff = createHandoff({
   secret: config.discordBotHandoffSecret,
   botUrl: config.discordBotHandoffUrl,
@@ -2525,9 +2528,10 @@ async function handleApi(req, res) {
     if (body.deploymentChoice !== "hosted" && body.deploymentChoice !== "self-hosted") {
       return json(res, 400, { error: "deploymentChoice must be \"hosted\" or \"self-hosted\"" });
     }
-    await setDeploymentChoice(config, body.deploymentChoice);
+    const result = await setDeploymentChoice(config, body.deploymentChoice);
     audit(config, req, "settings.discord-bot.choice-updated", { deploymentChoice: body.deploymentChoice });
-    return json(res, 200, { ok: true });
+    if (result.tokenReplaced) auditHostedBotTokenReplaced(req, "left_hosted_bot");
+    return json(res, 200, result.tokenReplaced ? { ok: true, tokenReplaced: true } : { ok: true });
   }
   if (path === "/api/settings/discord-bot/enable" && req.method === "POST") {
     const body = normalizeSettingsBody(await readJson(req));
@@ -2584,6 +2588,10 @@ async function handleApi(req, res) {
     // operator decide when the restart happens.
     const responseBody = {};
     if (result.tokenMinted) responseBody.token = result.token;
+    if (result.tokenReplaced) {
+      auditHostedBotTokenReplaced(req, "left_hosted_bot");
+      responseBody.tokenReplaced = true;
+    }
     return json(res, 200, responseBody);
   }
   // Maintainer review finding (upstream PR #215): this route used to queue
@@ -2623,15 +2631,16 @@ async function handleApi(req, res) {
       return json(res, 403, { error: "Changing admin-tier Discord role mappings requires owner access." });
     }
 
-    await updateDiscordBotRoleIds(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice });
+    const result = await updateDiscordBotRoleIds(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice });
     audit(config, req, "settings.discord-bot.role-ids-updated", { playerCount: player.roleIds.length, moderatorCount: moderator.roleIds.length, adminCount: admin.roleIds.length });
+    if (result.tokenReplaced) auditHostedBotTokenReplaced(req, "left_hosted_bot");
     // Maintainer review finding (upstream PR #215): updateDiscordBotRoleIds()
     // already mirrors these role IDs into the running process's own
     // process.env (see its own comment) -- no container recreate was ever
     // needed to make this take effect, only to make a GET of the settings
     // state in a DIFFERENT process reflect it, which a live-running
     // single-instance console never has. No task to queue.
-    return json(res, 200, { ok: true });
+    return json(res, 200, result.tokenReplaced ? { ok: true, tokenReplaced: true } : { ok: true });
   }
   if (path === "/api/settings/discord-bot/regenerate-token" && req.method === "POST") {
     const { token } = await regenerateDiscordBotToken(config);
@@ -2937,6 +2946,7 @@ async function handleApi(req, res) {
       return json(res, 403, { error: "Could not verify you own that Discord server -- please try connecting again." });
     }
     const adapterToken = readDiscordAdapterTokenForHostedBot(config);
+    await markHostedBotTokenShared(config);
     let mentatResponse;
     try {
       // #1339 (Layer 3 review): fetchJsonWithTimeoutAndRetry() keeps the
@@ -2965,12 +2975,16 @@ async function handleApi(req, res) {
     } catch {
       res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
       audit(config, req, "hosted-bot.register", { ok: false, reason: "mentat_unreachable" });
-      return json(res, 502, { error: "Couldn't reach the hosted bot service. Your console's own settings are unaffected -- try again in a moment." });
+      const replaced = await revokeAfterUnconfirmedAttempt(req);
+      return json(res, 502, { error: replaced
+        ? `Couldn't reach the hosted bot service. ${HOSTED_BOT_TOKEN_REPLACED_MESSAGE}`
+        : "Couldn't reach the hosted bot service. Your console's own settings are unaffected -- try again in a moment." });
     }
     if (!mentatResponse.ok) {
       res.setHeader("Set-Cookie", clearHostedBotRegistrationHandleCookie(config.secureCookies));
       audit(config, req, "hosted-bot.register", { ok: false, reason: "mentat_rejected", status: mentatResponse.status });
-      return json(res, 502, { error: "Could not verify you own that Discord server -- please try connecting again." });
+      const replaced = await revokeAfterUnconfirmedAttempt(req);
+      return json(res, 502, { error: `Could not verify you own that Discord server -- please try connecting again.${replaced ? ` ${HOSTED_BOT_TOKEN_REPLACED_MESSAGE}` : ""}` });
     }
     // Final integration review (Important #5): persist which guild this
     // console is now connected to, so "Connected to hosted bot for {name}"
@@ -3043,7 +3057,9 @@ async function handleApi(req, res) {
     const fail = async (status, error, detail) => {
       audit(config, req, "hosted-bot.auto-invite.start", { ok: false, ...detail });
       await undoSetup();
-      return json(res, status, { error });
+      // A token this attempt did not mint, but may have sent, is still in force.
+      const replaced = await revokeAfterUnconfirmedAttempt(req);
+      return json(res, status, { error: replaced ? `${error} ${HOSTED_BOT_TOKEN_REPLACED_MESSAGE}` : error });
     };
 
     if (currentState.deploymentChoice !== "hosted") {
@@ -3080,6 +3096,7 @@ async function handleApi(req, res) {
       return fail(500, "Could not prepare this console's adapter token.", { reason: "no_adapter_token" });
     }
 
+    await markHostedBotTokenShared(config);
     // Calls mentat-LINK's proxy (not mentat-backend directly, unlike
     // /register above) -- mentat-link's proxyRequest() attaches the
     // X-Mentat-Proxy-Secret hop-auth header automatically; Core itself
@@ -3175,6 +3192,7 @@ async function handleApi(req, res) {
     if (ok && confirmationId) cookiesToSet.push(autoInviteConfirmationIdCookie(confirmationId, config.secureCookies));
     res.setHeader("Set-Cookie", cookiesToSet);
     audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"), "hosted-bot.auto-invite.complete", { ok, reason: ok ? undefined : reason, reclaimed });
+    if (!ok) await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"));
     return html(res, 200, autoInviteCompletePage({ ok, guildName, reason, reclaimed, confirmationId }));
   }
 
@@ -3254,6 +3272,9 @@ async function handleApi(req, res) {
       }
     }
     audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), "hosted-bot.auto-invite.confirmation-status", { ok: true, status });
+    // "pending" and "not_found" (also the default for an unreadable answer) do
+    // not say the attempt is over.
+    if (HOSTED_BOT_ENDED_UNCONFIRMED.has(status)) await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"));
     return json(res, 200, { status, guildName: status === "confirmed" ? String(statusBody?.guildName || "") : undefined });
   }
 
@@ -9789,6 +9810,16 @@ async function readJson(req) {
 // the hosted-bot call site its own clearly-named call, not to add logic.
 function readDiscordAdapterTokenForHostedBot(config) {
   return readDiscordBotApiToken(config);
+}
+
+function auditHostedBotTokenReplaced(req, reason) {
+  audit(config, req, "settings.discord-bot.token-regenerated", { reason });
+}
+
+async function revokeAfterUnconfirmedAttempt(req) {
+  const { tokenReplaced } = await revokeUnconfirmedHostedBotToken(config);
+  if (tokenReplaced) auditHostedBotTokenReplaced(req, "hosted_bot_attempt_unconfirmed");
+  return tokenReplaced;
 }
 
 function isHttpsUrl(value) {
