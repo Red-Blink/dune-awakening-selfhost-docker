@@ -30,27 +30,33 @@ partition for it, so a map can be configured before a game update ships it.
 Polar Sink's entry was built from the 1.6.0 test client, ahead of the server
 release:
 
-- **Image:** `polar-sink.webp` (4096 px) is stitched from the level's
+- **Image:** `polar-sink.webp` (4096 px, shrunk from an 8192 px master) is
+  the ground with the level's own rocks, buildings, camps, gates and wreck
+  drawn on it from above. The ground is stitched from the level's
   landscape HLOD colour bakes, `T_LANDSCAPE_heightmap_x*_y*_LOD1_Packed_D`
   (512 px per tile). The tiles form a 10x10 grid over +/-254,000 uu; tile
   (x, y) sits at column x, row 9 - y, and the inner 8x8 is the map square.
   Holes in the landscape (cave mouths, transparent and black in the bakes)
-  are filled from the surrounding ground and darkened. Relief is baked in as
-  hill shading from the level's landscape heightmaps (`heightmap_x*_y*`
-  sublevels; the first 512x512 BGRA8 block of each `.ubulk`, height in R/G),
-  lit from the north-west with 2x vertical exaggeration. On the ice cap the
-  shading is damped, because its cliffs are separate meshes sitting on rough
-  ground. The game map's six POI meshes (`SM_PolarcapPoi_*`: Bewt Mansion,
-  Plantation, Trade Post, Shipwreck, Quarry, Ramp Gates) are drawn on top, in
-  world coordinates. Their colour is `MI_UiMap_POIs` (damaged lead, grey-green
-  `ColorTint` applied at its 0.729 alpha, an assumption: the cooked shader is
-  not readable). They are lit like the terrain, cast shadows, and are hidden
-  where they run under the ground. Smaller camps and rocks do not appear.
+  are filled from the surrounding ground and darkened. Relief is hill shading
+  from the landscape heightmaps (`heightmap_x*_y*` sublevels; the first
+  512x512 BGRA8 block of each `.ubulk`, height in R/G), lit from the
+  north-west. Each tile is 4x4 subsections of 128 texels that repeat their
+  shared edge, so the repeats are dropped (509 vertices) or they show as a grid.
+- **Structures:** the static meshes placed in the PolarCap_1 levels, with the
+  132 terrain blocks (`BP_TerrainBlockActor`) expanded, drawn at 16 samples
+  per master pixel with the game's base colour textures and tints. Interiors,
+  pieces under 120 uu, loose rocks, scree, foliage and decals are left out, and
+  so is anything that runs under the ground. Colours are scaled per material
+  to the game's baked far copies (`SM_PROXY_*`, `T_PROXY_*`); wear,
+  dirt and frost layers are not reproduced, because the cooked shaders are not
+  readable. The wreck's hull takes one shared colour from those copies, with
+  the wear painted on its vertices and some of their staining.
 - **Ice shelf:** `polar-sink-ice-shelf.webp` (`iceShelfImage`) is a transparent
   layer of the same extent, switched by **Ice Shelf** in the legend (on by
   default). It is the level's own `SM_Env_Mineral_Polar_{Cliffs,Kitbash}_*`
   placements seen from above, where they are higher than the terrain and the
-  POIs. Pieces using a tundra rock material and the out-of-bounds `Vista`
+  structures, with the ice material's own normal maps for surface detail.
+  Pieces using a tundra rock material and the out-of-bounds `Vista`
   scenery are left out. Pieces in the `heightmap_x*_y*` levels are tile-local,
   so each tile's offset is added. Switch it off to see what is under the ice.
 - **Regions:** Ice Cap, Polar Tundra and Shakkad's Concession
