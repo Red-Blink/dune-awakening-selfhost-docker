@@ -16,6 +16,8 @@ const SCHEMA = `
   );
   create table dune.accounts (id bigint primary key, "user" text, funcom_id text, platform_id text, platform_name text);
   create table dune.discord_player_links (discord_user_id text primary key, player_controller_id text unique);
+  create table dune.guilds (guild_id bigint primary key, guild_name text);
+  create table dune.guild_members (guild_id bigint, player_id bigint);
 `;
 
 const USER = "222222222222222201";
@@ -56,3 +58,31 @@ test("a player reads their own character and no other, by actor id", { timeout: 
     }
   });
 });
+
+test("a player's list totals count only their own player and guild", { timeout: 120000 }, async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "player_own_totals", unavailableLabel: "the own-totals test" }, async (pool, database) => {
+    await seed(pool);
+    await pool.query("insert into dune.guilds values (1, 'Atreides'), (2, 'Harkonnen'), (3, 'Corrino')");
+    await pool.query("insert into dune.guild_members values (1, $1), (2, $2)", [DUNCAN.controller, GURNEY.controller]);
+    await pool.query("insert into dune.discord_player_links values ($1, $2)", [USER, String(DUNCAN.controller)]);
+    const consoleUnderTest = await startDiscordConsole({ env: { ADMIN_DATABASE_URL: databaseUrl(database) } });
+    try {
+      const session = await consoleUnderTest.signIn();
+      const read = async (path) => (await consoleUnderTest.get(path, session)).json();
+      const players = await read("/api/players");
+      assert.equal(players.rows.length, 1, JSON.stringify(players));
+      assert.equal(players.totalPlayers, 1);
+      const guilds = await read("/api/guilds");
+      assert.deepEqual(guilds.rows.map((row) => row.guild_name), ["Atreides"], JSON.stringify(guilds));
+      assert.equal(guilds.totalGuilds, 1);
+      // Other tiers keep the server-wide totals.
+      consoleUnderTest.discord.tier = "moderator";
+      const moderator = await consoleUnderTest.signIn();
+      assert.equal((await (await consoleUnderTest.get("/api/players", moderator)).json()).totalPlayers, 3);
+      assert.equal((await (await consoleUnderTest.get("/api/guilds", moderator)).json()).totalGuilds, 3);
+    } finally {
+      await consoleUnderTest.stop();
+    }
+  });
+});
+

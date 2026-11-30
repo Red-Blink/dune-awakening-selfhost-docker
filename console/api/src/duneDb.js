@@ -1944,6 +1944,8 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
     if (where === baseWhere && result.rows[0] && result.rows[0].actor_id !== null && result.rows[0].actor_id !== undefined) {
       totalsResult = { rows: [{ total_players: Number(result.rows[0].total_count || 0) }] };
     } else {
+      // A caller scoped to one player counts only that player, not the server.
+      const ownOnly = onlyPlayerControllerId !== null && onlyPlayerControllerId !== undefined;
       totalsResult = await db.query(`
         with player_rows as (
           select coalesce(nullif(ps.player_controller_id, 0), nullif(a.owner_account_id, 0), a.id) as dedupe_key
@@ -1951,10 +1953,10 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
           left join dune.player_state ps on ps.account_id = a.owner_account_id
           left join dune.accounts ac on ac.id = a.owner_account_id
           ${encryptedAccountsJoin}
-          where ${baseWhere}
+          where ${baseWhere}${ownOnly ? " and ps.player_controller_id::text = $1" : ""}
         )
         select count(distinct dedupe_key)::int as total_players
-        from player_rows`);
+        from player_rows`, ownOnly ? [String(onlyPlayerControllerId)] : []);
     }
   }
 
@@ -2444,7 +2446,10 @@ export async function listGuilds(db, { q = "", page = 0, pageSize = 50, sortColu
     ) paged on true
     order by ${pagedOrder}`, values);
 
-  const totalsResult = await db.query("select count(*)::int as total_guilds from dune.guilds");
+  // A caller scoped to one guild counts only that guild, not the server.
+  const totalsResult = onlyGuildId
+    ? await db.query(`select count(*)::int as total_guilds from dune.guilds g where g.${quoteIdentifier(guildIdColumn)}::text = $1`, [String(onlyGuildId)])
+    : await db.query("select count(*)::int as total_guilds from dune.guilds");
 
   const rows = result.rows
     .filter((row) => row.guild_id !== null && row.guild_id !== undefined)
