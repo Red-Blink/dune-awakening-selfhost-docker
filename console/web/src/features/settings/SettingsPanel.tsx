@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { api, post, setCsrfToken } from "../../api/client";
 import { SecretInput } from "../../components/SecretInput";
@@ -79,6 +79,14 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
   const [regenerateResult, setRegenerateResult] = useState<SettingsTaskResult | null>(null);
   const [regeneratedCodes, setRegeneratedCodes] = useState<string[] | null>(null);
   const [regenerateAcknowledged, setRegenerateAcknowledged] = useState(false);
+  const regeneratedCodesRef = useRef<HTMLDivElement>(null);
+  // The codes card sits above the settings sections. Someone who ran Regenerate
+  // from further down the page would never see it, so bring it into view.
+  useEffect(() => {
+    if (!regeneratedCodes) return;
+    regeneratedCodesRef.current?.scrollIntoView?.({ block: "start" });
+    regeneratedCodesRef.current?.focus({ preventScroll: true });
+  }, [regeneratedCodes]);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordResult, setPasswordResult] = useState<SettingsTaskResult | null>(null);
@@ -432,7 +440,7 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
           is already invalidated server-side and only digests persist. Gating them
           on a flag that any /api/auth/me re-read can flip to false would let the
           panel's own Refresh button, a few rows above, destroy them. */}
-      {regeneratedCodes && <div className="playerAdmin_toggle open">
+      {regeneratedCodes && <div className="playerAdmin_toggle open" ref={regeneratedCodesRef} tabIndex={-1}>
         <div className="playerAdmin_toggleBody">
           <div className="settings-recovery-codes">
             <RecoveryCodesPanel
