@@ -181,18 +181,20 @@ export function oauthCallbackFailure(error, { setup = false } = {}) {
     return {
       status: 400,
       reason: "discord_client_rejected",
+      title: "Discord Application Needs Updating",
       message: setup
         ? "Discord did not accept the saved application credentials. In Settings, open Discord Sign In and choose Change Application Credentials. Copy the Client ID and the current Client Secret from the same Discord application, save them, and restart the Console before trying again."
         : "Discord sign in is unavailable because the application credentials need updating. Use your Console password or contact your server administrator."
     };
   }
   if (error?.code === "oauth_upstream_error" && error.upstreamOperation === "token" && error.upstreamStatus === 400) {
-    return { status: 400, reason: "discord_authorization_rejected", message: "Discord could not accept this authorization request. Return to the Console and start again. If this continues, check the application's credentials and redirect address." };
+    return { status: 400, reason: "discord_authorization_rejected", title: "Discord Declined The Request", message: "Discord could not accept this authorization request. Return to the Console and start again. If this continues, check the application's credentials and redirect address." };
   }
   const status = Number(error?.statusCode);
   return {
     status: status >= 500 && status <= 599 ? 503 : status >= 400 && status < 500 ? status : 400,
     reason: typeof error?.code === "string" ? error.code : "oauth_error",
+    title: "Discord Could Not Connect",
     message: status >= 500 ? "Discord could not complete this connection. Try again shortly, or use your Console password." : "Discord sign in could not be completed. Return to the Console and try again."
   };
 }

@@ -88,6 +88,13 @@ export function roleTierConflicts(roleTiers) {
   return [...seen.entries()].filter(([, tiers]) => tiers.length > 1).map(([roleId, tiers]) => ({ roleId, tiers }));
 }
 
+// One sentence per offending role, naming the form fields that collide, e.g.
+// "Admin Role ID and Moderator Role ID both contain 123." Field names match the
+// Discord Sign In setup form, so the reader knows which two boxes to fix.
 export function describeRoleTierConflicts(conflicts) {
-  return conflicts.map((c) => `role ${c.roleId} is mapped to ${c.tiers.join(" and ")}`).join("; ");
+  return conflicts.map((c) => {
+    const fields = c.tiers.map((tier) => `${tier.charAt(0).toUpperCase()}${tier.slice(1)} Role ID`);
+    const names = fields.length > 2 ? `${fields.slice(0, -1).join(", ")} and ${fields[fields.length - 1]}` : fields.join(" and ");
+    return `${names} ${fields.length > 2 ? "all" : "both"} contain ${c.roleId}.`;
+  }).join(" ");
 }
