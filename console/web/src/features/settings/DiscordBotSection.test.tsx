@@ -8,6 +8,7 @@ import { discordHostedBotApi } from "../../api/discordHostedBotApi";
 // @ts-expect-error -- plain JS module with no type declarations.
 import { autoInviteCompletePage } from "../../../../api/src/integrations/discord/autoInvite.js";
 import { DiscordBotSection } from "./DiscordBotSection";
+import { setConsoleAccess } from "../../lib/consoleAccess";
 
 vi.mock("../../api/client", () => ({
   api: vi.fn(),
