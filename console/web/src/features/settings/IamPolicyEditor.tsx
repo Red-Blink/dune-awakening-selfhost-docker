@@ -158,7 +158,7 @@ const ACTION_LABEL_OVERRIDES: Record<string, string> = {
   "settings:disable-discord-oauth": "Turn Off Discord Sign In",
   "settings:forget-discord-oauth": "Remove Discord Sign In Setup",
   "settings:discord-bot-read": "View Server Bot",
-  "settings:discord-bot-disable": "Disable Server Bot",
+  "settings:discord-bot-disable": "Turn Off Server Bot",
   "settings:discord-bot-regenerate-token": "Regenerate Server Bot Token",
   "settings:discord-bot-oauth-config": "Edit Server Bot Application",
   "settings:discord-bot-oauth-secret": "Set Server Bot Client Secret",
