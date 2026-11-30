@@ -176,6 +176,18 @@ line up with anything you can account for, treat the shared
 `ADMIN_PASSWORD` as compromised: rotate it *first*, then do the reset, then
 enroll.
 
+## Limit on authenticator code attempts
+
+There is a per-account limit on authenticator code attempts. Only attempts that
+gave the correct password count. After 5 wrong codes in a row, codes are not
+checked for 30 seconds. Each further wrong code doubles the wait, up to 15
+minutes. A correct code clears the count, and so does setting up a new
+authenticator. The count survives a console restart.
+
+While the wait is running, you can still sign in with your password and a
+recovery code. If you did not type those wrong codes yourself, someone else
+knows your password: change it.
+
 ## A note on rate limiting
 
 Failed login attempts are rate-limited (8 per address, then a 15-minute
