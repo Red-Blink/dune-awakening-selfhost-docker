@@ -136,7 +136,7 @@ import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig
 import { readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
-import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings } from "./integrations/discord/adapterSettings.js";
+import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings } from "./integrations/discord/adapterSettings.js";
 import { HOSTED_BOT_CLIENT_SECRET_KEY, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
@@ -429,6 +429,11 @@ let hostedBotAutoInviteStartInFlight = false;
 // Confirmation statuses that end a connection attempt without a connection.
 const HOSTED_BOT_ENDED_UNCONFIRMED = new Set(["denied", "owner_changed", "timed_out"]);
 const HOSTED_BOT_TOKEN_REPLACED_MESSAGE = "The bot token that was shared with the service has been replaced. To use your own bot, select Regenerate Token to get a new one.";
+// How long a connection attempt may stay unconfirmed: the 20 minutes allowed
+// for the Discord sign-in, and again for the owner's confirmation, plus a margin.
+const HOSTED_BOT_ATTEMPT_TTL_MS = 21 * 60 * 1000;
+const HOSTED_BOT_ATTEMPT_RETRY_MS = 60 * 1000;
+let hostedBotAttemptTimer = null;
 const handoff = createHandoff({
   secret: config.discordBotHandoffSecret,
   botUrl: config.discordBotHandoffUrl,
@@ -663,6 +668,10 @@ const scheduledMapMessages = createScheduledMapMessageScheduler(config, {
 process.on("unhandledRejection", (error) => {
   console.error(`Unhandled background rejection: ${redact(error?.message || "Unexpected error.")}`);
 });
+
+// A connection attempt does not carry over a restart. Done before listening, so
+// that no request is accepted with a token this replaces.
+await endUnconfirmedHostedBotAttempt();
 
 const logRequestTiming = createRequestTimingLogger();
 const server = createServer(async (req, res) => {
@@ -2958,7 +2967,7 @@ async function handleApi(req, res) {
       return json(res, 403, { error: "Could not verify you own that Discord server -- please try connecting again." });
     }
     const adapterToken = readDiscordAdapterTokenForHostedBot(config);
-    await markHostedBotTokenShared(config);
+    await recordHostedBotTokenShared();
     let mentatResponse;
     try {
       // #1339 (Layer 3 review): fetchJsonWithTimeoutAndRetry() keeps the
@@ -3108,7 +3117,7 @@ async function handleApi(req, res) {
       return fail(500, "Could not prepare this console's adapter token.", { reason: "no_adapter_token" });
     }
 
-    await markHostedBotTokenShared(config);
+    await recordHostedBotTokenShared();
     // Calls mentat-LINK's proxy (not mentat-backend directly, unlike
     // /register above) -- mentat-link's proxyRequest() attaches the
     // X-Mentat-Proxy-Secret hop-auth header automatically; Core itself
@@ -3204,7 +3213,9 @@ async function handleApi(req, res) {
     if (ok && confirmationId) cookiesToSet.push(autoInviteConfirmationIdCookie(confirmationId, config.secureCookies));
     res.setHeader("Set-Cookie", cookiesToSet);
     audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"), "hosted-bot.auto-invite.complete", { ok, reason: ok ? undefined : reason, reclaimed });
-    if (!ok) await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"));
+    // The wait for the owner's confirmation starts here.
+    if (ok) watchHostedBotAttempt();
+    else await revokeAfterUnconfirmedAttempt(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/complete"));
     return html(res, 200, autoInviteCompletePage({ ok, guildName, reason, reclaimed, confirmationId }), inlineScriptHeaders(AUTO_INVITE_COMPLETE_SCRIPT));
   }
 
@@ -3250,7 +3261,7 @@ async function handleApi(req, res) {
       audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), "hosted-bot.auto-invite.confirmation-status", { ok: false, reason: "mentat_rejected", status: mentatLinkResponse.status });
       return json(res, 502, { error: "Could not check the connection status. Try again in a moment." });
     }
-    const status = String(statusBody?.status || "not_found");
+    let status = String(statusBody?.status || "not_found");
     // On "confirmed", persist the connection locally -- the same function
     // the OLD, advanced flow's own handleRegisterGuild() already calls
     // (server.js's existing persistHostedBotConnectedGuild() call site),
@@ -3278,7 +3289,12 @@ async function handleApi(req, res) {
       // comment used to claim. Use DISCORD_SNOWFLAKE_RE directly, which is
       // already the single-value check this file uses elsewhere.
       if (guildId && DISCORD_SNOWFLAKE_RE.test(guildId)) {
-        await persistHostedBotConnectedGuild(config, { guildId, guildName });
+        const recorded = await confirmHostedBotConnection(config, { guildId, guildName });
+        if (recorded.reason === "token_replaced") {
+          audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), "hosted-bot.auto-invite.confirmation-status", { ok: false, reason: recorded.reason });
+          // Tells the page that the attempt is over, so it offers to start again.
+          status = "timed_out";
+        }
       } else if (guildId) {
         audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), "hosted-bot.auto-invite.confirmation-status", { ok: false, reason: "invalid_guild_id_from_mentat" });
       }
@@ -9832,6 +9848,29 @@ async function revokeAfterUnconfirmedAttempt(req) {
   const { tokenReplaced } = await revokeUnconfirmedHostedBotToken(config);
   if (tokenReplaced) auditHostedBotTokenReplaced(req, "hosted_bot_attempt_unconfirmed");
   return tokenReplaced;
+}
+
+// Call before the current token is sent to the hosted bot service.
+async function recordHostedBotTokenShared() {
+  await markHostedBotTokenShared(config);
+  watchHostedBotAttempt();
+}
+
+// An attempt can end without the console hearing of it: the sign-in window or
+// the console tab is closed, or the sign-in expires. This ends it from here.
+function watchHostedBotAttempt(delayMs = HOSTED_BOT_ATTEMPT_TTL_MS) {
+  clearTimeout(hostedBotAttemptTimer);
+  hostedBotAttemptTimer = setTimeout(() => { void endUnconfirmedHostedBotAttempt(); }, delayMs);
+  hostedBotAttemptTimer.unref?.();
+}
+
+async function endUnconfirmedHostedBotAttempt() {
+  try {
+    await revokeAfterUnconfirmedAttempt(null);
+  } catch (error) {
+    console.warn(`[discord] WARNING: the token shared with the hosted bot service could not be replaced (${error.code || "write failed"}); trying again shortly.`);
+    watchHostedBotAttempt(HOSTED_BOT_ATTEMPT_RETRY_MS);
+  }
 }
 
 function isHttpsUrl(value) {
