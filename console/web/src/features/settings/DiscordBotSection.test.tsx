@@ -1463,6 +1463,15 @@ describe("DiscordBotSection", () => {
       expect(scrollIntoView.mock.instances).toContain(alert);
     });
 
+    it("announces a failed first load but leaves focus and scroll alone", async () => {
+      mockApi.mockRejectedValue(new Error("down"));
+      render(<DiscordBotSection />);
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Could not load Discord Bot settings.");
+      expect(document.activeElement).not.toBe(alert);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+
     it("shows no alert and scrolls nothing when there is no error", async () => {
       mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never);
       render(<DiscordBotSection />);
@@ -1493,6 +1502,18 @@ describe("DiscordBotSection", () => {
 
       fireEvent.change(screen.getByLabelText(/Moderator Role ID/i), { target: { value: "2" } });
       expect(screen.queryByText("Roles saved.")).toBeNull();
+    });
+
+    it("drops the old status when Regenerate Token starts, so it does not sit next to an unrelated result", async () => {
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: ["1"], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "self-hosted" } as never);
+      mockPost.mockResolvedValue({ ok: true } as never);
+      render(<DiscordBotSection />);
+      await screen.findByLabelText(/Player Role ID/i);
+      await saveRoles();
+      await screen.findByText("Roles saved.");
+
+      fireEvent.click(screen.getByRole("button", { name: /^Regenerate Token$/i }));
+      await waitFor(() => expect(screen.queryByText("Roles saved.")).toBeNull());
     });
 
     it("shows no success status when the save fails", async () => {
