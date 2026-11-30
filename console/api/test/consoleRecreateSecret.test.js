@@ -17,7 +17,7 @@ const SECRET = "hosted-client-secret-value";
 
 // An installation whose hosted bot secret has been moved to the encrypted store,
 // on a machine without the key to read it.
-function installation({ secretsLibrary = true } = {}) {
+function installation({ secretsLibrary = true, migrated = true, legacySecret = null } = {}) {
   const scratch = mkdtempSync(join(tmpdir(), "dune-console-reload-secret-"));
   const root = join(scratch, "install");
   const scripts = join(root, "runtime/scripts");
@@ -29,13 +29,20 @@ function installation({ secretsLibrary = true } = {}) {
     chmodSync(join(scripts, name), 0o755);
   }
   mkdirSync(join(root, "runtime/generated/.secrets-migrated"), { recursive: true });
-  writeFileSync(join(root, "runtime/generated/.secrets-migrated/discord-hosted-bot-oauth-client-secret.done"), "");
+  if (migrated) writeFileSync(join(root, "runtime/generated/.secrets-migrated/discord-hosted-bot-oauth-client-secret.done"), "");
+  if (legacySecret !== null) {
+    mkdirSync(join(root, "runtime/secrets"), { recursive: true });
+    writeFileSync(join(root, "runtime/secrets/discord-hosted-bot-oauth-client-secret.txt"), legacySecret);
+  }
+  // `dune start` hands over to this once the Console is up.
+  writeFileSync(join(scripts, "start-all.sh"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
   writeFileSync(join(root, "docker-compose.web.yml"), "services: {}\n");
   mkdirSync(bin);
   const calls = join(scratch, "docker-calls");
   writeFileSync(join(bin, "docker"), `#!/bin/sh
 printf '%s\\n' "$*" >> "$TEST_DOCKER_CALLS"
 case " $* " in
+  *" config --services "*) echo redblink-dune-docker-console ;;
   *" up "*) printf 'up_secret=%s\\n' "$${KEY}" >> "$TEST_DOCKER_CALLS" ;;
 esac
 `, { mode: 0o755 });
@@ -101,6 +108,42 @@ test("a reload started from the Console gives the recreated container the migrat
     else process.env[KEY] = previous.secret;
   }
 });
+
+for (const command of ["start", "manager"]) {
+  test(`dune ${command} gives the Console it starts the hosted bot secret from a plaintext secret file`, () => {
+    const install = installation({ migrated: false, legacySecret: SECRET });
+    try {
+      const result = install.run(`runtime/scripts/dune ${command}`, {});
+      assert.equal(result.status, 0, result.stderr || result.stdout);
+      assert.match(install.dockerCalls(), new RegExp(`^up_secret=${SECRET}$`, "m"));
+    } finally {
+      install.cleanup();
+    }
+  });
+
+  test(`dune ${command} stops before the Console is started when the migrated secret cannot be read`, () => {
+    const install = installation();
+    try {
+      const result = install.run(`runtime/scripts/dune ${command}`, {});
+      assert.notEqual(result.status, 0, result.stdout);
+      assert.match(result.stderr, /refusing plaintext fallback/);
+      assert.doesNotMatch(install.dockerCalls(), / up /);
+    } finally {
+      install.cleanup();
+    }
+  });
+
+  test(`dune ${command} starts the Console in an installation without the secrets library`, () => {
+    const install = installation({ secretsLibrary: false });
+    try {
+      const result = install.run(`runtime/scripts/dune ${command}`, {});
+      assert.equal(result.status, 0, result.stderr || result.stdout);
+      assert.match(install.dockerCalls(), /^compose -f docker-compose\.web\.yml up -d --build /m);
+    } finally {
+      install.cleanup();
+    }
+  });
+}
 
 for (const command of ["restart", "reload"]) {
   test(`console ${command} stops before the Console is removed when the migrated secret cannot be read`, () => {
