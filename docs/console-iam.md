@@ -228,6 +228,11 @@ Moderator and player sessions receive one generic sentence in place of database,
 system and command error text (`console/api/src/errorDisclosure.js`); the details
 are written to the console log. Validation messages reach them unchanged.
 
+Task output (`/api/setup/tasks`, needs `setup:read`) is filtered by tier. The
+owner reads every task. Other tiers read the tasks started by an action their own
+policy permits; tasks the console starts itself, such as a queued restart, are
+owner-only.
+
 Two catalog details make the admin/moderator line enforceable rather than
 all-or-nothing:
 
