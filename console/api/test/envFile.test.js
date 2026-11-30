@@ -240,3 +240,14 @@ test("updateEnvFileValues: a chmodSync failure on the temp file does not prevent
   assert.deepEqual(leftoverTempFiles, [], "the rename must still have run, leaving no orphaned temp file");
   rmSync(dir, { recursive: true, force: true });
 });
+
+test("updateEnvFileValues: every line of a duplicated key takes the new value", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "envfile-duplicate-"));
+  try {
+    writeFileSync(join(dir, ".env"), "FLAG=1\nOTHER=x\nFLAG=1\n");
+    await updateEnvFileValues(dir, { FLAG: "0", ADDED: "2" });
+    assert.equal(readFileSync(join(dir, ".env"), "utf8"), "FLAG=0\nOTHER=x\nFLAG=0\nADDED=2\n");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
