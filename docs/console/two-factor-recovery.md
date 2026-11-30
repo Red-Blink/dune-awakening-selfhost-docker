@@ -44,9 +44,23 @@ Use one at the login screen.
 
 That code is consumed and you are dropped into a forced re-enrollment: scan
 a new QR, confirm a code, and you are issued a fresh set of 10 codes. Save
-those too. **The old authenticator and the remaining old codes stop working
-the moment that re-enrollment is confirmed** — not before. Until you finish,
-the old set is still valid, so do not walk away from the setup screen.
+those too. **The old authenticator and the remaining old codes are replaced
+the moment that re-enrollment is confirmed.**
+
+Between using the code and confirming, the recovery is pending for 10 minutes.
+During that time the old authenticator and the other old codes are refused, and
+so are the Settings actions that ask for an authenticator code (change
+password, regenerate recovery codes, disable two-factor).
+
+If you do not finish (you sign out, close the tab, or the console restarts or
+updates):
+
+- **Within the 10 minutes:** sign in again with your password and the **same**
+  recovery code. This opens a new setup screen and closes the earlier one. It
+  does not add time to the 10 minutes.
+- **After the 10 minutes:** the previous factor is back. Your old authenticator
+  and your other unused codes work again. The code you used stays spent, unless
+  it was the only one left, in which case it can be used again.
 
 This is deliberate. A recovery code is a one-shot escape hatch that always
 lands you in a re-setup, never in a normal session — so a leaked code sheet

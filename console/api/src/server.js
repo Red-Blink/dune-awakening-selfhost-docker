@@ -180,8 +180,16 @@ for (const { tier, pattern } of policyLoad.unknownActions) {
 const auth = createAuth(config);
 // One second-factor store instance for the process (the store enforces this;
 // constructing a second one for the same file would defeat serialization).
-const secondFactor = createSecondFactorStore({ filePath: config.secondFactorFile });
+// A recovery stays pending as long as the re-setup session it hands out lives.
+const secondFactor = createSecondFactorStore({ filePath: config.secondFactorFile, recoveryWindowMs: config.enrollmentSessionTtlMs });
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+function waitPhrase(seconds) {
+  const [count, unit] = seconds < 60 ? [seconds, "second"] : [Math.ceil(seconds / 60), "minute"];
+  return `${count} ${unit}${count === 1 ? "" : "s"}`;
+}
+function midRecoveryMessage(retryAfterSeconds) {
+  return `This console is mid-recovery. Finish the two-factor reset, or restart it by signing in with your password and the same recovery code. Otherwise your previous authenticator works again in ${waitPhrase(retryAfterSeconds)}.`;
+}
 // Restricted second-factor setup scopes (RFC §4 enrollment, §2.3 recovery
 // re-setup). They differ only in how /2fa/confirm persists (enroll = if-absent,
 // resetup = overwrite an existing factor whose device was lost).
@@ -311,9 +319,9 @@ async function requireFreshTier3Proof(req, res, body, { auditUrl, action, actor 
     // factor -- see the login route's own identical branch) fell through to
     // the generic clock-skew message below, sending the operator down a
     // futile troubleshooting path instead of toward the actual situation
-    // (finish the resetup they started, or use the host-level reset).
+    // (finish or restart the resetup, or wait for it to expire).
     if (verify.reason === "recovery_pending") {
-      return deny(400, { totpRequired: true, error: "This console is mid-recovery. Finish the two-factor reset you started, or if that session expired, see the recovery guide to reset from the host." }, "totp_recovery_pending");
+      return deny(400, { totpRequired: true, error: midRecoveryMessage(verify.retryAfterSeconds) }, "totp_recovery_pending");
     }
     // A replay is the code you just signed in with -- the default first attempt
     // from the settings form. "Check your clock" sent operators hunting a
@@ -1032,13 +1040,12 @@ async function handleApi(req, res) {
         }
         if (consumed.reason === "recovery_pending") {
           // A recovery was already started from a different code (review
-          // finding, upstream PR #201, 2026-09-08) -- every sibling code was
-          // wiped atomically the moment the first one was consumed, so this
-          // is never "wrong code", it's "recovery already in progress
-          // elsewhere". Named separately so the operator isn't told to
-          // "check for typos" against a code that can never work again.
+          // finding, upstream PR #201, 2026-09-08) -- every sibling code is
+          // refused while it is pending, so this is not "wrong code", it's
+          // "recovery already in progress". Named separately so the operator
+          // isn't told to "check for typos" against a code that may be fine.
           audit(config, loginUrl, "auth.login", { ok: false, reason: "recovery_pending" });
-          return json(res, 401, { recoveryFailed: true, error: "A recovery was already started with a different code. Finish that reset, or if it expired, see the recovery guide to reset from the host." });
+          return json(res, 401, { recoveryFailed: true, error: `A recovery was already started with a different code. Sign in with that code to restart it, or wait ${waitPhrase(consumed.retryAfterSeconds)} for it to expire, then try again.` });
         }
         audit(config, loginUrl, "auth.login", { ok: false, reason: `recovery_${consumed.reason}` });
         return json(res, 401, { recoveryFailed: true, error: "That recovery code was not accepted. Check for typos, or use a different unused code." });
@@ -1048,9 +1055,12 @@ async function handleApi(req, res) {
       // allowed to replace -- see auth.js's makeSession doc and
       // secondFactorStore.js's commit() for why this must be factorVersion,
       // not epoch (review finding, upstream PR #201, 2026-09-06).
-      const session = auth.makeSession({ tier: "enroll", scope: "resetup", ttlMs: config.enrollmentSessionTtlMs, renewable: false, expectedFactorVersion: consumed.factorVersion });
-      setSessionCookie(res, session, config, { maxAgeSeconds: Math.floor(config.enrollmentSessionTtlMs / 1000) });
-      audit(config, loginUrl, "auth.recovery-code-consumed", { ok: true });
+      // One re-setup session at a time, and none that outlives the recovery.
+      auth.invalidateResetupSessions();
+      const ttlMs = Math.min(consumed.expiresAt - Date.now(), config.enrollmentSessionTtlMs);
+      const session = auth.makeSession({ tier: "enroll", scope: "resetup", ttlMs, renewable: false, expectedFactorVersion: consumed.factorVersion });
+      setSessionCookie(res, session, config, { maxAgeSeconds: Math.ceil(ttlMs / 1000) });
+      audit(config, loginUrl, "auth.recovery-code-consumed", { ok: true, resumed: consumed.resumed });
       return json(res, 200, { resetupRequired: true, csrfToken: session.csrf });
     }
     let verify;
@@ -1064,11 +1074,10 @@ async function handleApi(req, res) {
       loginRateLimiter.recordFailure(rateKey);
       audit(config, loginUrl, "auth.login", { ok: false, reason: `totp_${verify.reason}` });
       if (verify.reason === "recovery_pending") {
-        // The old authenticator is dead and every recovery code was already
-        // spent starting this reset -- offering "recoveryAvailable" here
-        // would send the operator into a dead end (review finding, upstream
-        // PR #201, 2026-09-08).
-        return json(res, 401, { totpRequired: true, recoveryAvailable: false, error: "This console is mid-recovery. Finish the two-factor reset you started, or if that session expired, see the recovery guide to reset from the host." });
+        // The old authenticator is refused while a reset is pending. The
+        // recovery field stays available: the code that started the reset
+        // restarts it.
+        return json(res, 401, { totpRequired: true, recoveryAvailable: true, error: midRecoveryMessage(verify.retryAfterSeconds) });
       }
       if (verify.reason === "replay") {
         // #596: the sibling requireFreshTier3Proof already splits this reason

@@ -184,6 +184,11 @@ export function TotpSetupScreen({ mode, onComplete, onCancel, presentation = "pa
           <p className="loading-dots">Loading setup</p>
         ) : null}
         {error && <p className="error">{error}</p>}
+        {mode === "resetup" && (
+          <p className="totp-setup-restart-note" role="note">
+            Signing out now leaves the reset unfinished. To return to this step, sign in with your password and the same recovery code within 10 minutes of first using it. After that, your previous authenticator and your other recovery codes work again.
+          </p>
+        )}
         <button type="button" className="login-password-toggle" disabled={confirming} onClick={() => { void cancel(); }}>{dialog ? "Cancel" : "Back to sign in"}</button>
         {dialog && /sign in again|no longer signed in|session expired/i.test(error) && <button type="button" onClick={() => onCancel(false)}>Sign In Again</button>}
       </form>
