@@ -2683,25 +2683,24 @@ async function handleApi(req, res) {
     // settings without a container recreate at all (see the removed
     // recreate_discord_adapter_env() for the full history of why a
     // recreate was never actually the right fix).
-    // #1338 (Layer 3 review): both writes are awaited and `config` is only
-    // mutated after each write actually lands -- the previous, unawaited
+    // #1338 (Layer 3 review): the write is awaited and `config` is only
+    // mutated after it actually lands -- the previous, unawaited
     // form mutated `config` and returned 200 immediately, so a rejected
     // write (EACCES, ENOSPC, read-only mount) was silently dropped (only
     // seen by the global unhandledRejection handler) while the operator was
     // told it saved; the credential then reverted on the next restart with
-    // no error ever surfaced.
+    // no error ever surfaced. Both values go out in one write, so a failure
+    // can never leave one saved without the other.
+    const changed = {};
+    if (body.clientId !== undefined) changed.DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID = String(body.clientId);
+    if (body.redirectUri !== undefined) changed.DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI = String(body.redirectUri);
     try {
-      if (body.clientId !== undefined) {
-        await updateEnvFileValue("DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID", String(body.clientId));
-        config.discordHostedBotOAuthClientId = String(body.clientId);
-      }
-      if (body.redirectUri !== undefined) {
-        await updateEnvFileValue("DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI", String(body.redirectUri));
-        config.discordHostedBotOAuthRedirectUri = String(body.redirectUri);
-      }
+      if (Object.keys(changed).length) await updateEnvFileValues(changed);
     } catch {
       return json(res, 500, { error: "Failed to save the Discord Bot OAuth configuration. Check the console's filesystem permissions and try again." });
     }
+    if (body.clientId !== undefined) config.discordHostedBotOAuthClientId = String(body.clientId);
+    if (body.redirectUri !== undefined) config.discordHostedBotOAuthRedirectUri = String(body.redirectUri);
     audit(config, req, "settings.discord-bot.oauth-config-updated", {});
     return json(res, 200, { ok: true });
   }

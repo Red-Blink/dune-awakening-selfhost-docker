@@ -10,10 +10,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, readFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 const ADMIN_PASSWORD = "correct-password";
@@ -26,8 +26,8 @@ function getFreePort() {
   });
 }
 
-function startConsole(port, tempDir) {
-  const child = spawn(process.execPath, ["server.js"], {
+function startConsole(port, tempDir, nodeArgs = []) {
+  const child = spawn(process.execPath, [...nodeArgs, "server.js"], {
     cwd: apiRoot,
     env: {
       ...process.env,
@@ -242,6 +242,45 @@ test("both new routes reject an unauthenticated request", async () => {
       const res = await api(port, path, { method: "POST", body: {} });
       assert.equal(res.status, 401, `${path} must reject an unauthenticated request`);
     }
+  } finally {
+    await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+// Preloaded into the console: the first replacement of .env succeeds and every
+// later one fails, so a request that saves in two steps is left half done.
+const ONE_ENV_WRITE_ONLY = `
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const rename = fs.renameSync;
+let written = 0;
+fs.renameSync = (from, to) => {
+  if (String(to).endsWith(".env") && ++written > 1) throw Object.assign(new Error("disk full"), { code: "ENOSPC" });
+  return rename(from, to);
+};
+syncBuiltinESMExports();
+`;
+
+test("POST /api/settings/discord-bot/oauth-config saves the client ID and redirect URI together or not at all", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-config-onewrite-"));
+  const preload = join(tempDir, "one-env-write.mjs");
+  writeFileSync(preload, ONE_ENV_WRITE_ONLY);
+  const console_ = startConsole(port, tempDir, ["--import", pathToFileURL(preload).href]);
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+    const write = await api(port, "/api/settings/discord-bot/oauth-config", {
+      method: "POST",
+      cookie: session.cookie,
+      csrf: session.csrf,
+      body: { clientId: "999999999999999999", redirectUri: "https://console.example.com/callback" }
+    });
+    assert.equal(write.status, 200, "saving both values must take a single write");
+    const saved = readFileSync(join(tempDir, ".env"), "utf8");
+    assert.match(saved, /^DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID=999999999999999999$/m);
+    assert.match(saved, /^DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI="https:\/\/console\.example\.com\/callback"$/m);
   } finally {
     await stopProcess(console_.child);
     rmSync(tempDir, { recursive: true, force: true });
