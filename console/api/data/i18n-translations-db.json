@@ -4023,6 +4023,7 @@
     "Zoom Out",
     "Collapse Webhooks",
     "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.",
+    "Roles saved.",
     "Expand Webhooks",
     "Webhooks",
     "Add Webhook",

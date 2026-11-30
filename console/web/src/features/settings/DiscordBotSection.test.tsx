@@ -1421,4 +1421,110 @@ describe("DiscordBotSection", () => {
     expect(mockApi).not.toHaveBeenCalled();
     expect(screen.queryByText(/Could not load Discord Bot settings/i)).toBeNull();
   });
+
+  // Visual pass finding UI-2: every failure lands in the one alert at the top
+  // of the section, which can be far above the button that caused it. The
+  // alert is now scrolled into view and focused when it appears.
+  describe("error alert placement", () => {
+    let scrollIntoView: ReturnType<typeof vi.fn>;
+    beforeEach(() => {
+      scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView as never;
+    });
+    afterEach(() => {
+      delete (Element.prototype as unknown as { scrollIntoView?: unknown }).scrollIntoView;
+    });
+
+    it("scrolls the alert into view and focuses it when Save Connection fails", async () => {
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedBotOAuthRedirectUri: "https://example.com/callback" } as never);
+      mockPost.mockRejectedValue(new Error("Client secret is too short."));
+      render(<DiscordBotSection />);
+      await screen.findByText(/Application Details/i);
+      fireEvent.change(screen.getByPlaceholderText(/Discord application client secret/i), { target: { value: "short" } });
+      fireEvent.click(screen.getByRole("button", { name: /^Save Connection$/i }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Client secret is too short.");
+      await waitFor(() => expect(document.activeElement).toBe(alert));
+      expect(scrollIntoView.mock.instances).toContain(alert);
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    });
+
+    it("does the same when Connect Bot fails", async () => {
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never);
+      mockPost.mockRejectedValue(new Error("Console URL must use https://."));
+      vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
+      render(<DiscordBotSection />);
+      fireEvent.click(await screen.findByRole("button", { name: /^Connect Bot$/i }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Console URL must use https://.");
+      await waitFor(() => expect(document.activeElement).toBe(alert));
+      expect(scrollIntoView.mock.instances).toContain(alert);
+    });
+
+    it("shows no alert and scrolls nothing when there is no error", async () => {
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never);
+      render(<DiscordBotSection />);
+      await screen.findByRole("button", { name: /^Connect Bot$/i });
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    });
+  });
+
+  // Visual pass finding UI-3: Save Roles used to give no result at all.
+  describe("Save Roles result", () => {
+    async function saveRoles() {
+      fireEvent.click(screen.getByRole("button", { name: /^Save Roles$/i }));
+      await screen.findByText(/This takes effect immediately/i);
+      fireEvent.click(screen.getByRole("button", { name: /^Save$/i }));
+    }
+
+    it("shows a status after a successful save and clears it when a role field is edited", async () => {
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: ["1"], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "self-hosted" } as never);
+      mockPost.mockResolvedValue({ ok: true } as never);
+      render(<DiscordBotSection />);
+      await screen.findByLabelText(/Player Role ID/i);
+      expect(screen.queryByText("Roles saved.")).toBeNull();
+
+      await saveRoles();
+      const status = await screen.findByText("Roles saved.");
+      expect(status).toHaveAttribute("role", "status");
+
+      fireEvent.change(screen.getByLabelText(/Moderator Role ID/i), { target: { value: "2" } });
+      expect(screen.queryByText("Roles saved.")).toBeNull();
+    });
+
+    it("shows no success status when the save fails", async () => {
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "self-hosted" } as never);
+      mockPost.mockRejectedValue(new Error("Role IDs must be numbers."));
+      render(<DiscordBotSection />);
+      await screen.findByLabelText(/Player Role ID/i);
+
+      await saveRoles();
+      await screen.findByRole("alert");
+      expect(screen.queryByText("Roles saved.")).toBeNull();
+    });
+
+    it("shows the status after the hosted wizard's final Save Roles too", async () => {
+      mockApi
+        .mockResolvedValueOnce({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never)
+        .mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never);
+      mockPost.mockResolvedValue({ ok: true } as never);
+      window.localStorage.setItem("dune-console:bot-setup-draft", JSON.stringify({ step: 3, choice: "hosted", player: "", moderator: "", admin: "" }));
+      render(<DiscordBotSection />);
+      await screen.findByRole("button", { name: /^Save Roles$/i });
+      await saveRoles();
+      await screen.findByText("Roles saved.");
+    });
+  });
+
+  describe("status line", () => {
+    it("shows the Enabled state as a status pill like the other settings sections", async () => {
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true } as never);
+      render(<DiscordBotSection />);
+      const pill = await screen.findByText("Enabled");
+      expect(pill).toHaveClass("badge", "badge-pass");
+    });
+  });
 });
