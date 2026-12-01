@@ -626,7 +626,7 @@ describe("HomePanel status freshness", () => {
     // Swapping the prop alone changes nothing -- the mount effect has already
     // run. Clear it the way an operator would, via Refresh Status.
     rerenderWithLoad(vi.fn().mockResolvedValue(loadResult({ sampledAtMs: Date.now() })));
-    screen.getByRole("button", { name: /Refresh Status/i }).click();
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh Status" }));
 
     await waitFor(() => expect(container.querySelector(".home-freshness.stale")).toBeNull());
     expect(container.querySelector(".home-freshness")?.textContent).toMatch(/^Updated /);
@@ -650,10 +650,10 @@ describe("HomePanel cache bypass", () => {
   it("forces a fresh read when the operator asks for one", async () => {
     const onLoad = vi.fn().mockResolvedValue(loadResult());
     renderHome({ onLoad });
-    await waitFor(() => expect(onLoad).toHaveBeenCalled());
+    const refreshButton = await screen.findByRole("button", { name: "Refresh Status" });
     onLoad.mockClear();
 
-    screen.getByRole("button", { name: /Refresh Status/i }).click();
+    fireEvent.click(refreshButton);
     await waitFor(() => expect(onLoad).toHaveBeenCalled());
     expect(freshFlags(onLoad).every(Boolean)).toBe(true);
   });
