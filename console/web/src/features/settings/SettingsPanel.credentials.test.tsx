@@ -25,7 +25,8 @@ function mockBackend({ enrolled, unavailable = false }: { enrolled: boolean; una
 }
 
 async function openLoginPasswordSection() {
-  fireEvent.click(await screen.findByLabelText("Expand Login Password"));
+  // The Security tab is where these controls live; its sections start open.
+  await screen.findByLabelText("Collapse Login Password");
 }
 
 function fillPasswordFields() {
@@ -37,6 +38,7 @@ function fillPasswordFields() {
 describe("SettingsPanel credential controls", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    window.localStorage.setItem("arrakis.settingsTab", "security");
   });
 
   describe("password change with no second factor enrolled", () => {
@@ -121,7 +123,7 @@ describe("SettingsPanel credential controls", () => {
     it("is hidden entirely when no second factor is enrolled", async () => {
       mockBackend({ enrolled: false });
       render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn()} onTotpEnrollmentStarted={vi.fn()} />);
-      await screen.findByLabelText("Expand Login Password");
+      await screen.findByLabelText("Collapse Login Password");
 
       expect(screen.queryByLabelText("Expand Two-Factor Authentication")).toBeNull();
     });
