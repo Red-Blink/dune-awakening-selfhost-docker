@@ -12,7 +12,7 @@ import {
   readExcludedTemplateIds,
   readUnsafeTemplateIds
 } from "../src/services/marketItemOverrides.js";
-import { MARKET_CONTENT_PACKS } from "../src/services/marketContentPacks.js";
+import { MARKET_CONTENT_PACKS, marketCategoryMaskForBuild } from "../src/services/marketContentPacks.js";
 import { actionForRoute } from "../src/actions.js";
 import { importMarketSeedPlanFromCsv, marketBotStatus, saveMarketSeedSchedule } from "../src/services/exchangeMarket.js";
 import {
@@ -36,6 +36,8 @@ const SAMPLE_PLAN = {
 function makeRepoRoot() {
   const repoRoot = mkdtempSync(join(tmpdir(), "dune-market-bot-settings-"));
   mkdirSync(join(repoRoot, "runtime/data"), { recursive: true });
+  mkdirSync(join(repoRoot, "runtime/generated"));
+  writeFileSync(join(repoRoot, "runtime/generated/image-tags.env"), "DUNE_WORLD_IMAGE_TAG=2194562-0-shipping\n");
   writeFileSync(join(repoRoot, "runtime/data/market-seed-plan.json"), JSON.stringify(SAMPLE_PLAN));
   return repoRoot;
 }
@@ -149,6 +151,18 @@ test("a custom plan without a content column follows the switch", withRepo((conf
   assert.deepEqual(ids(), ["WaterBottle"]);
   saveMarketBotSettings(config, { contentPacks: ["1.6.0"] });
   assert.deepEqual(ids(), ["PolarThing", "WaterBottle"]);
+}));
+
+test("older builds keep the pre-expansion categories and exclusions despite a saved opt-in", withRepo((config) => {
+  saveMarketBotSettings(config, { contentPacks: ["1.6.0"] });
+  const planPath = join(config.repoRoot, "runtime/data/market-seed-plan.json");
+  writeFileSync(planPath, JSON.stringify({ ...SAMPLE_PLAN, unsafe_before_1_6: ["LegacyUnsafe"] }));
+  writeFileSync(join(config.repoRoot, "runtime/generated/image-tags.env"), "DUNE_WORLD_IMAGE_TAG=2181988-0-shipping\n");
+  assert.deepEqual(readExcludedTemplateIds(config).sort(), ["LegacyUnsafe", "PolarThing"]);
+  assert.deepEqual(marketContentPackStatus(config), []);
+  assert.equal(marketCategoryMaskForBuild("T6_Augment_Example_Schematic", "schematic", 0x04060000, false), 0x04040000);
+  assert.equal(marketCategoryMaskForBuild("T6_Augment_Example", "equippable", 0x04050000, false), 0x04030000);
+  assert.equal(marketCategoryMaskForBuild("T6_Augment_Example_Schematic", "schematic", 0x04060000, true), 0x04060000);
 }));
 
 test("switching a pack off and on keeps per-item overrides", withRepo((config) => {

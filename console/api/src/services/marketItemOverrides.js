@@ -16,7 +16,7 @@ import { resolve } from "node:path";
 import { writeJsonAtomic, clampInt } from "../jsonStore.js";
 import { applyExchangeCategoryToSeedRow } from "./exchangeCategoryMask.js";
 import { validateTemplateId } from "../duneDb/presentation.js";
-import { MARKET_CONTENT_PACKS } from "./marketContentPacks.js";
+import { MARKET_CONTENT_PACKS, marketSupportsBloodAndIce } from "./marketContentPacks.js";
 import { readMarketBotSettings } from "./marketBotSettings.js";
 import { listCatalogItems } from "../adminCatalog.js";
 
@@ -133,8 +133,14 @@ export function readContentByTemplate(repoRoot) {
 // Every template the bot must leave out of reseeds and buyback: the unsafe list
 // plus content packs that are switched off.
 export function readExcludedTemplateIds(config) {
-  const enabled = new Set(readMarketBotSettings(config).contentPacks);
+  const supportsBloodAndIce = marketSupportsBloodAndIce(config.repoRoot);
+  const enabled = new Set(supportsBloodAndIce ? readMarketBotSettings(config).contentPacks : []);
   const excluded = readUnsafeTemplateIds(config.repoRoot);
+  if (!supportsBloodAndIce) {
+    const path = resolveSeedPlanFile(config.repoRoot);
+    const legacyUnsafe = path ? readSeedPlanCached(path)?.unsafe_before_1_6 : null;
+    if (Array.isArray(legacyUnsafe)) excluded.push(...legacyUnsafe.map(String));
+  }
   for (const [templateId, pack] of readContentByTemplate(config.repoRoot)) {
     if (!enabled.has(pack)) excluded.push(templateId);
   }
@@ -142,6 +148,7 @@ export function readExcludedTemplateIds(config) {
 }
 
 export function marketContentPackStatus(config) {
+  if (!marketSupportsBloodAndIce(config.repoRoot)) return [];
   const enabled = new Set(readMarketBotSettings(config).contentPacks);
   const counts = new Map();
   for (const pack of readContentByTemplate(config.repoRoot).values()) counts.set(pack, (counts.get(pack) || 0) + 1);
