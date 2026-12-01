@@ -1599,9 +1599,9 @@ from template;
 
 select dune.update_partition_labels(true);
 " >/dev/null
-    if [ "$map" = "DeepDesert_1" ]; then
-      normalize_deepdesert_labels
-    fi
+    # update_partition_labels(true) rewrites every map's labels, so the Deep
+    # Desert PvP/PvE labels are restored no matter which map changed (#1386).
+    normalize_deepdesert_labels
     current=$((current + 1))
     next_dim=$((next_dim + 1))
     ENSURE_MAP_PARTITIONS_CHANGED=1
@@ -1838,9 +1838,8 @@ where wp.partition_id = ranked.partition_id
 
 select dune.update_partition_labels(true);
 " >/dev/null
-      if [ "$map" = "DeepDesert_1" ]; then
-        normalize_deepdesert_labels
-      fi
+      # The relabel above touched every map; restore Deep Desert (#1386).
+      normalize_deepdesert_labels
     else
       echo "Preserving inactive $map partition rows because the active target was not explicitly saved."
     fi
@@ -1996,6 +1995,8 @@ set label = null
 where partition_id = ${partition_id};
 select dune.update_partition_labels(true);
 " >/dev/null
+  # The relabel above touched every map; restore Deep Desert (#1386).
+  normalize_deepdesert_labels
 }
 
 partition_map_name() {
