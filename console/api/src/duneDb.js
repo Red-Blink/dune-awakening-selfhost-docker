@@ -1911,10 +1911,11 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
       order by dedupe_key, row_priority, online_priority, actor_id desc
     ),
     totals as (
-      select count(*)::int as total_count
+      select count(*)::int as total_count,
+             count(*) filter (where online_status = 'Online')::int as online_count
       from deduped_players
     )
-    select paged.*, totals.total_count
+    select paged.*, totals.total_count, totals.online_count
     from totals
     left join lateral (
       select *
@@ -1953,10 +1954,13 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
       inactiveWeeks: safeInactiveWeeks
     },
     totalCount: result.rows[0] ? Number(result.rows[0].total_count) : 0,
+    onlineCount: hasOnlineStatus && !q && (status === "all" || status === "online")
+      ? Number(result.rows[0]?.online_count ?? 0)
+      : undefined,
     totalPlayers: totalsResult ? (totalsResult.rows[0] ? Number(totalsResult.rows[0].total_players) : 0) : undefined,
     rows: result.rows
       .filter((row) => row.actor_id !== null && row.actor_id !== undefined)
-      .map(({ total_count, partition_map, dimension_index, ...row }) => ({
+      .map(({ total_count, online_count, partition_map, dimension_index, ...row }) => ({
         ...row,
         partition_id: Number(row.partition_id || 0),
         partitionMap: String(partition_map || ""),
