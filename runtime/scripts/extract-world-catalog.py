@@ -28,12 +28,15 @@ def apply_expansion_maps(partitions, sets, version, upgrade_script):
             partitions.append({"map": name, "partitions": [
                 {"id": None, "dimension": 0, "disable": False, "minX": 0, "minY": 0, "maxX": 1, "maxY": 1},
             ]})
-        if any(entry.get("map") == name for entry in sets):
+        official = next((entry for entry in sets if entry.get("map") == name), None)
+        if official is not None:
+            if name == "PolarCap_1":
+                official["dedicatedScaling"] = False
             continue
         entry = deepcopy(source)
         entry.pop("name", None)
         entry.pop("metadata", None)
-        entry.update(map=name, replicas=0, dedicatedScaling=True)
+        entry.update(map=name, replicas=0, dedicatedScaling=name != "PolarCap_1")
         entry.setdefault("resources", {}).setdefault("limits", {})["memory"] = declared[name]
         sets.append(entry)
 

@@ -600,12 +600,15 @@ for name in order:
     partition_rows = grouped[name]
     catalog_max = len(partition_rows)
     map_config = config.get("maps", {}).get(name, {})
-    max_dimensions = int(map_config.get("max_dimensions") or catalog_max)
+    max_dimensions = int(map_config.get("max_dimensions") or (1 if name == "PolarCap_1" else catalog_max))
     raw = server_by_map.get(name, {}).get("raw", {})
     dedicated = bool(raw.get("dedicatedScaling"))
     if name == "Overmap":
         active_dimensions = "1"
         kind = "Always-On"
+    elif name == "PolarCap_1":
+        active_dimensions = str(int(map_config.get("active_dimensions") or 1))
+        kind = "Shared Worlds"
     elif dedicated and name != "DeepDesert_1":
         active_dimensions = "Managed"
         kind = "Dedicated Scaling"
@@ -699,10 +702,13 @@ rows = maps[name]
 raw = server_by_map.get(name, {}).get("raw", {})
 dedicated = bool(raw.get("dedicatedScaling"))
 map_config = config.get("maps", {}).get(name, {})
-max_dimensions = int(map_config.get("max_dimensions") or len(rows))
+max_dimensions = int(map_config.get("max_dimensions") or (1 if name == "PolarCap_1" else len(rows)))
 if name == "Overmap":
     kind = "Always-On"
     active = "1"
+elif name == "PolarCap_1":
+    kind = "Shared Worlds"
+    active = str(int(map_config.get("active_dimensions") or 1))
 elif dedicated and name != "DeepDesert_1":
     kind = "Dedicated Scaling"
     active = "Managed"
@@ -814,11 +820,14 @@ rows.sort(key=lambda row: (int(row.get("dimension", 0)), int(row.get("id", 0))))
 server_by_map = {str(s.get("map", "")): s for s in servers if s.get("map")}
 raw = server_by_map.get(rows[0].get("map"), {}).get("raw", {})
 dedicated = bool(raw.get("dedicatedScaling"))
-map_config = config.get("maps", {}).get(rows[0].get("map"), {})
+map_name = rows[0].get("map")
+map_config = config.get("maps", {}).get(map_name, {})
 max_dimensions = int(map_config.get("max_dimensions") or len(rows))
-if rows[0].get("map") == "Overmap":
+if map_name == "Overmap":
     active_dimensions = 1
-elif dedicated and rows[0].get("map") != "DeepDesert_1":
+elif map_name == "PolarCap_1":
+    active_dimensions = int(map_config.get("active_dimensions") or 1)
+elif dedicated and map_name != "DeepDesert_1":
     active_dimensions = len(rows)
 else:
     active_dimensions = int(map_config.get("active_dimensions") or min(max_dimensions, len(rows)))
@@ -928,16 +937,19 @@ if not name:
 catalog_max = len(maps[name])
 maps_cfg = config.setdefault("maps", {})
 entry = maps_cfg.setdefault(name, {})
-max_dimensions = int(entry.get("max_dimensions") or catalog_max)
+max_dimensions = int(entry.get("max_dimensions") or (1 if name == "PolarCap_1" else catalog_max))
 raw = next((server.get("raw", {}) for server in servers if str(server.get("map", "")).lower() == name.lower()), {})
 if name == "Overmap":
     print("Overmap must remain at one dimension.", file=sys.stderr)
     raise SystemExit(1)
 if key == "active_dimensions":
-    if raw.get("dedicatedScaling") and name != "DeepDesert_1":
+    if raw.get("dedicatedScaling") and name not in {"DeepDesert_1", "PolarCap_1"}:
         print(f"{name} has dedicated scaling enabled; active dimensions are managed at runtime.", file=sys.stderr)
         raise SystemExit(1)
-can_create_dimensions = name in {"Survival_1", "DeepDesert_1"} or bool(raw.get("dedicatedScaling"))
+can_create_dimensions = name in {"Survival_1", "DeepDesert_1", "PolarCap_1"} or bool(raw.get("dedicatedScaling"))
+if name == "PolarCap_1" and value > 64:
+    print("Polar Sink supports up to 64 configured worlds.", file=sys.stderr)
+    raise SystemExit(1)
 if value > catalog_max and not (
     (key == "max_dimensions" and can_create_dimensions)
     or (key == "active_dimensions" and can_create_dimensions and value <= max_dimensions)
@@ -953,7 +965,7 @@ if key == "active_dimensions":
     entry["active_dimensions_explicit"] = True
 entry[key] = value
 if key == "max_dimensions":
-    active = int(entry.get("active_dimensions") or min(value, catalog_max))
+    active = int(entry.get("active_dimensions") or (1 if name == "PolarCap_1" else min(value, catalog_max)))
     if active > value:
         entry["active_dimensions"] = value
 config_path.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n")
@@ -2214,6 +2226,12 @@ case "$cmd" in
     [ "$#" -eq 3 ] || { usage; exit 2; }
     count="$(sanitize_positive_integer_arg "$3")"
     validate_positive_integer "$count" || { echo "Max dimensions must be a positive integer."; exit 1; }
+    if [ "${2,,}" = "polarcap_1" ]; then
+      docker_postgres_running || { echo "Start PostgreSQL before changing Polar Sink world limits."; exit 1; }
+      mkdir -p runtime/generated
+      exec 8>runtime/generated/dynamic-instance-pool-polarcap-1.lock
+      flock 8
+    fi
     set_map_value "$2" max_dimensions "$count"
     if docker_postgres_running; then
       ensure_map_partitions "$2" "$count"
@@ -2222,6 +2240,9 @@ case "$cmd" in
       echo "dune-postgres is not running; saved max dimensions and will create missing rows on next start/reconcile."
     fi
     echo "Max dimensions for $2 set to $count."
+    if [ "${2,,}" = "polarcap_1" ] && [ "${ENSURE_MAP_PARTITIONS_CHANGED:-0}" -eq 1 ]; then
+      echo "Restart the Director to register new Polar Sink worlds for player travel."
+    fi
     ;;
   ensure-pool)
     [ "$#" -eq 3 ] || { usage; exit 2; }
@@ -2233,9 +2254,19 @@ case "$cmd" in
     [ "$#" -eq 3 ] || { [ "$#" -eq 4 ] && [ "$4" = "--defer-start" ]; } || { usage; exit 2; }
     count="$(sanitize_positive_integer_arg "$3")"
     validate_positive_integer "$count" || { echo "Active dimensions must be a positive integer."; exit 1; }
+    if [ "${2,,}" = "polarcap_1" ]; then
+      docker_postgres_running || { echo "Start PostgreSQL before changing Polar Sink world limits."; exit 1; }
+      mkdir -p runtime/generated
+      exec 8>runtime/generated/dynamic-instance-pool-polarcap-1.lock
+      flock 8
+    fi
     set_map_value "$2" active_dimensions "$count"
     if docker_postgres_running; then
-      if [ "${4:-}" = "--defer-start" ]; then
+      if [ "${2,,}" = "polarcap_1" ]; then
+        # Always On reconciliation starts the pinned worlds. Leave existing
+        # partitions intact when the target goes down.
+        ensure_map_partitions "$2" "$count"
+      elif [ "${4:-}" = "--defer-start" ]; then
         ensure_map_partitions "$2" "$count"
       else
         reconcile_map_dimensions "$2"

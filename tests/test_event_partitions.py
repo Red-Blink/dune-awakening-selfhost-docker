@@ -39,7 +39,8 @@ class ExpansionPartitionsTest(unittest.TestCase):
         self.assertEqual(self.sets[1]["resources"]["limits"]["memory"], "14Gi")
         self.assertEqual(self.sets[2]["resources"]["limits"]["memory"], "2Gi")
         self.assertEqual(self.sets[0]["resources"]["limits"]["memory"], "2Gi")
-        self.assertTrue(all(row["dedicatedScaling"] for row in self.sets[1:]))
+        self.assertFalse(self.sets[1]["dedicatedScaling"])
+        self.assertTrue(self.sets[2]["dedicatedScaling"])
         self.assertEqual(self.sets[1]["arguments"], self.sets[0]["arguments"])
 
     def test_old_build_or_missing_declarations_do_not_add_maps(self):

@@ -14,6 +14,8 @@ source runtime/scripts/container-issue-scan.sh
 source runtime/scripts/game-server-roster.sh
 # shellcheck source=runtime/scripts/lib/postgres.sh
 source runtime/scripts/lib/postgres.sh
+# shellcheck source=runtime/scripts/lib/polar-worlds.sh
+source runtime/scripts/lib/polar-worlds.sh
 # shellcheck source=runtime/scripts/lib/rabbitmq.sh
 source runtime/scripts/lib/rabbitmq.sh
 
@@ -572,11 +574,17 @@ game_server_always_on="$(printf '%s\n' "$game_server_roster_raw" | awk '$1 == "m
 # filters them out, and copying that would drop Survival_1's second partition --
 # the very server the two hardcoded rows used to hide.
 if is_running dune-postgres; then
+  polar_pinned="$(polar_world_count active_dimensions)"
   game_server_partitions="$(dune_psql_app -At -F '|' -c "
     select wp.map, wp.partition_id
     from dune.world_partition wp
     where coalesce(wp.blocked, false) = false
       and coalesce(wp.map, '') <> ''
+      and (wp.map <> 'PolarCap_1' or wp.partition_id in (
+        select partition_id from dune.world_partition
+        where map = 'PolarCap_1' and not coalesce(blocked, false)
+        order by dimension_index, partition_id limit $polar_pinned
+      ))
     order by wp.map, wp.partition_id;
   " 2>/dev/null || true)"
 fi

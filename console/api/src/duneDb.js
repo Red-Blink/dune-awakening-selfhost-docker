@@ -8804,18 +8804,22 @@ const VEHICLE_MODULE_KNOWN_MAXIMA_SQL = `known_template_maxima(template_id, max_
     ('ornithoptermediumgenerator_6'::text, 2000::numeric)
 )`;
 
+// The 1.6 save schema adds quality_level. Older servers still have ungraded
+// modules, which share the baseline durability of grade zero.
+const VEHICLE_MODULE_GRADE_SQL = `coalesce((to_jsonb(vm)->>'quality_level')::integer, 0)`;
+
 const VEHICLE_STATUS_CTES_SQL = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, module_raw as (
-  select vm.id, vm.vehicle_id, vm.template_id,
+  select vm.id, vm.vehicle_id, vm.template_id, ${VEHICLE_MODULE_GRADE_SQL} as grade,
     (vm.stats->'FVehicleModuleDurabilityStats'->1->>'CurrentDurability')::numeric own_current,
     nullif((vm.stats->'FVehicleModuleDurabilityStats'->1->>'DecayedMaxDurability')::numeric, 0) own_decayed,
     nullif((vm.stats->'FVehicleModuleDurabilityStats'->1->>'MaxDurability')::numeric, 0) own_max,
     known.max_durability known_max
   from dune.vehicle_modules vm
-  left join known_template_maxima known on known.template_id=lower(vm.template_id)
+  left join known_template_maxima known on known.template_id=lower(vm.template_id) and ${VEHICLE_MODULE_GRADE_SQL} = 0
 ), module_observed as (
   select module_raw.*,
-    count(own_current) over(partition by template_id)::int current_samples,
-    max(own_current) over(partition by template_id) observed_max
+    count(own_current) over(partition by template_id, grade)::int current_samples,
+    max(own_current) over(partition by template_id, grade) observed_max
   from module_raw
 ), module_durability as (
   select id, vehicle_id, template_id,
@@ -14707,12 +14711,12 @@ export async function repairGear(db, id) {
 // Vehicle-module rows in current dedicated-server databases commonly omit
 // MaxDurability altogether. Prefer a verified game maximum, then a stored
 // maximum for the exact module; otherwise infer a conservative cap only when
-// at least two modules of that template provide a positive current or
+// at least two modules of that template and grade provide a positive current or
 // decayed-cap sample.
 // Both repair queries use this CTE so their eligibility and reported counts
 // cannot disagree.
 const VEHICLE_REPAIR_TEMPLATE_MAXIMA_CTE = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, module_samples as (
-  select vm.template_id,
+  select vm.template_id, ${VEHICLE_MODULE_GRADE_SQL} as grade,
          case
            when (durability->>'CurrentDurability') ~ '^[0-9]+(\\.[0-9]+)?$'
              then (durability->>'CurrentDurability')::numeric
@@ -14727,13 +14731,13 @@ const VEHICLE_REPAIR_TEMPLATE_MAXIMA_CTE = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, 
          end as stored_max_durability,
          known.max_durability as known_max_durability
   from dune.vehicle_modules vm
-  left join known_template_maxima known on known.template_id=lower(vm.template_id)
+  left join known_template_maxima known on known.template_id=lower(vm.template_id) and ${VEHICLE_MODULE_GRADE_SQL} = 0
   cross join lateral (select vm.stats->'FVehicleModuleDurabilityStats'->1 as durability) d
   where jsonb_typeof(vm.stats->'FVehicleModuleDurabilityStats') = 'array'
     and jsonb_array_length(vm.stats->'FVehicleModuleDurabilityStats') >= 2
     and jsonb_typeof(durability) = 'object'
 ), template_maxima as (
-  select template_id,
+  select template_id, grade,
          coalesce(
            max(known_max_durability),
            max(stored_max_durability),
@@ -14746,8 +14750,10 @@ const VEHICLE_REPAIR_TEMPLATE_MAXIMA_CTE = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, 
          ) as max_durability,
          max(known_max_durability) as known_max_durability
   from module_samples
-  group by template_id
+  group by template_id, grade
 )`;
+
+const VEHICLE_REPAIR_MAXIMA_JOIN = `left join template_maxima tm on tm.template_id = vm.template_id and tm.grade = ${VEHICLE_MODULE_GRADE_SQL}`;
 
 const VEHICLE_REPAIR_EFFECTIVE_MAX_SQL = `coalesce(
   tm.known_max_durability,
@@ -14794,7 +14800,7 @@ export async function inspectVehicleDecayRepair(db, id, { thresholdPercent = 50 
              coalesce(a.partition_id, 0)::int as partition_id
       from dune.vehicle_modules vm
       join dune.actors a on a.id = vm.vehicle_id
-      left join template_maxima tm on tm.template_id = vm.template_id
+      ${VEHICLE_REPAIR_MAXIMA_JOIN}
       cross join lateral (select vm.stats->'FVehicleModuleDurabilityStats'->1 as durability) d
       where (
           a.owner_account_id = $1
@@ -14880,7 +14886,7 @@ export async function repairVehicleDecay(db, id, { thresholdPercent = 50 } = {})
                ) as effective_max
         from dune.vehicle_modules vm
         join dune.actors a on a.id = vm.vehicle_id
-        left join template_maxima tm on tm.template_id = vm.template_id
+        ${VEHICLE_REPAIR_MAXIMA_JOIN}
         where (
             a.owner_account_id = $1
             ${permissionOwnershipClause}
@@ -14914,7 +14920,7 @@ export async function repairVehicleDecay(db, id, { thresholdPercent = 50 } = {})
                ${VEHICLE_REPAIR_EFFECTIVE_MAX_SQL} as max_durability
         from dune.vehicle_modules vm
         join dune.actors a on a.id = vm.vehicle_id
-        left join template_maxima tm on tm.template_id = vm.template_id
+        ${VEHICLE_REPAIR_MAXIMA_JOIN}
         cross join lateral (
           select vm.stats->'FVehicleModuleDurabilityStats'->1 as durability
         ) d
