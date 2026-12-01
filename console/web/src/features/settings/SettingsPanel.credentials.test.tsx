@@ -398,4 +398,50 @@ describe("fork sections in the Settings tabs", () => {
     fireEvent.click(screen.getByRole("tab", { name: "General" }));
     expect(screen.getByText("aaaa-bbbb")).toBeTruthy();
   });
+
+  // The server never returns the Discord bot token again, and the section holding
+  // it is mounted only on the API & Integrations tab, so leaving that tab must not
+  // unmount it while the token is on screen.
+  it("keeps a revealed Discord bot token on screen when another tab is selected", async () => {
+    window.localStorage.setItem("arrakis.settingsTab", "api");
+    mockApi.mockImplementation((path: string) => {
+      if (path === "/api/auth/me") return Promise.resolve({ secondFactorEnrolled: false } as never);
+      if (path === "/api/settings/discord-bot") {
+        return Promise.resolve({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true } as never);
+      }
+      return Promise.resolve({ config: { port: 8088 }, publicDirectory: {}, serverConfig: {} } as never);
+    });
+    mockPost.mockResolvedValue({ ok: true, token: "one-time-bot-token" } as never);
+    render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn().mockResolvedValue(true)} />);
+    fireEvent.click(await screen.findByLabelText("Expand Discord Bot"));
+    fireEvent.click(await screen.findByRole("button", { name: /Regenerate Token/i }));
+    await screen.findByText(/cannot be undone/i);
+    fireEvent.click(screen.getByRole("button", { name: /Regenerate$/i }));
+    expect(await screen.findByDisplayValue("one-time-bot-token")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "General" }));
+    expect(screen.getByDisplayValue("one-time-bot-token")).toBeTruthy();
+  });
+
+  it("drops the Discord bot section from other tabs again when no token is on screen", async () => {
+    window.localStorage.setItem("arrakis.settingsTab", "api");
+    mockBackend({ enrolled: false });
+    render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn().mockResolvedValue(true)} />);
+    expect(await screen.findByLabelText("Expand Discord Bot")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "General" }));
+    expect(screen.queryByLabelText("Expand Discord Bot")).toBeNull();
+  });
+
+  // The default tab is General, so the banner cannot live on the Security tab only.
+  it("shows the unreadable two-factor warning on every tab", async () => {
+    mockBackend({ enrolled: false, unavailable: true });
+    render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn().mockResolvedValue(true)} />);
+    expect(await screen.findByText(/two-factor state could not be read/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "General" }));
+    expect(screen.getByText(/two-factor state could not be read/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "API & Integrations" }));
+    expect(screen.getByText(/two-factor state could not be read/i)).toBeTruthy();
+  });
 });

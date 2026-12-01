@@ -81,6 +81,9 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
   const [discordOAuthOpen, setDiscordOAuthOpen] = useState(false);
   const [discordOAuthSaving, setDiscordOAuthSaving] = useState(false);
   const [discordBotOpen, setDiscordBotOpen] = useState(false);
+  // True while DiscordBotSection shows its one-time token: the section then stays
+  // mounted on every tab, because the server never returns the token again.
+  const [discordBotTokenRevealed, setDiscordBotTokenRevealed] = useState(false);
   const [discordOAuthResult, setDiscordOAuthResult] = useState<SettingsTaskResult | null>(null);
   const [discordClientId, setDiscordClientId] = useState("");
   const [discordRedirectUri, setDiscordRedirectUri] = useState("");
@@ -586,7 +589,9 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
           </div>
         </div>
       </LayoutCompanion>}
-      {secondFactorUnavailable && shows("settings.twoFactor") && <LayoutCompanion widgetId="settings.twoFactor" as="p" className="wide attention-text">
+      {/* Like the recovery codes above, not tied to a tab: the default tab is General,
+          and an operator must see that two-factor could not be read wherever they are. */}
+      {secondFactorUnavailable && <LayoutCompanion widgetId="settings.twoFactor" as="p" className="wide attention-text">
         This console&apos;s two-factor state could not be read, so password changes and
         recovery-code regeneration are unavailable right now. Do not delete
         <code> runtime/generated/console-second-factor.json</code> &mdash; see the sign-in
@@ -651,10 +656,10 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
           </div>}
         </div>
       </LayoutWidget>}
-      {shows("settings.discordBot") && <LayoutWidget id="settings.discordBot" widgetTitle="Discord Bot">
+      {(shows("settings.discordBot") || discordBotTokenRevealed) && <LayoutWidget id="settings.discordBot" widgetTitle="Discord Bot">
         <div className={`playerAdmin_toggle ${discordBotOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={discordBotOpen ? "Collapse Discord Bot" : "Expand Discord Bot"} onClick={() => setDiscordBotOpen(!discordBotOpen)}>{discordBotOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Discord Bot</span></button>
-          {discordBotOpen && <DiscordBotSection />}
+          {discordBotOpen && <DiscordBotSection onTokenRevealedChange={setDiscordBotTokenRevealed} />}
         </div>
       </LayoutWidget>}
       {shows("settings.encryptedApi") && <LayoutWidget id="settings.encryptedApi" widgetTitle="Encrypted API Access">

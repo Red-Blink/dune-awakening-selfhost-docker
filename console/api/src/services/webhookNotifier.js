@@ -617,6 +617,7 @@ export function createWebhookNotifier(options) {
   let nextUpdateCheckAt = now() + (options.firstUpdateCheckDelayMs ?? FIRST_UPDATE_CHECK_DELAY_MS);
   let journalPassRunning = false;
   let mapJournalReadFailed = false;
+  let restartHistoryReadFailed = false;
   let updatePass = null;
 
   function loadSettings() {
@@ -772,7 +773,17 @@ export function createWebhookNotifier(options) {
     try {
       // The cursors advance even with no webhook configured, so enabling one
       // later announces only what happens from then on.
-      const restarts = readRestartRowsSince(restartHistoryFile, state.restart);
+      let restarts = { rows: [], cursor: state.restart };
+      try {
+        restarts = readRestartRowsSince(restartHistoryFile, state.restart);
+        restartHistoryReadFailed = false;
+      } catch (error) {
+        // Same as the map journal below: an unreadable restart history (for
+        // example root-owned) keeps its cursor and must not stop map webhooks
+        // or the queue draining.
+        if (!restartHistoryReadFailed) console.warn(`Restart history could not be read: ${redact(error?.message || "Unexpected error.")}`);
+        restartHistoryReadFailed = true;
+      }
       let maps = { rows: [], cursor: state.mapInstances };
       try {
         maps = readMapInstanceRowsSince(mapInstanceHistoryFile, state.mapInstances);

@@ -240,6 +240,24 @@ test("an unreadable map journal keeps its cursor and does not block restarts", a
   assert.equal(calls[1].body.data.map, "CB_Overland_S_08");
 });
 
+test("an unreadable restart history keeps its cursor and does not block map webhooks", async () => {
+  const { history, maps, calls, notifier } = harness();
+  notifier.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://hooks.example.com/o", events: ["serverRestart", "mapStarted"] }] });
+  appendRestartHistory(history, restartRow("before-restore"));
+  await notifier.tick();
+  assert.deepEqual(calls.map((call) => call.body.event), []);
+  renameSync(history, `${history}.saved`);
+  mkdirSync(history);
+  appendMap(maps, mapRow());
+  await notifier.tick();
+  assert.deepEqual(calls.map((call) => call.body.event), ["mapStarted"], "the map pass still runs");
+  rmdirSync(history);
+  renameSync(`${history}.saved`, history);
+  appendRestartHistory(history, restartRow("after-restore"));
+  await notifier.tick();
+  assert.deepEqual(calls.map((call) => call.body.event), ["mapStarted", "serverRestart"], "the cursor stayed, so the later restart is announced");
+});
+
 test("map-instance-history.sh writes one clean 0600 row per call", { skip: process.platform === "win32" }, () => {
   const file = join(mkdtempSync(join(tmpdir(), "map-history-script-")), "history.jsonl");
   const script = resolve("../../runtime/scripts/map-instance-history.sh");
