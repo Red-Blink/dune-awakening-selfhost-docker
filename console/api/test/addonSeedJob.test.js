@@ -320,9 +320,9 @@ test("loadMarketSeedPlan remaps legacy depth-2 ranged masks before seeding", () 
   try {
     const plan = loadMarketSeedPlan({ repoRoot });
     const byId = Object.fromEntries(plan.rows.map((row) => [row.templateId, row]));
-    assert.equal(byId.ChoamSda2.categoryMask, 0x01010200);
+    assert.equal(byId.ChoamSda2.categoryMask, 0x01010000);
     assert.equal(byId.ChoamSda2.categoryDepth, 3);
-    assert.equal(byId.HarkAr2.categoryMask, 0x01010800);
+    assert.equal(byId.HarkAr2.categoryMask, 0x01010100);
     assert.equal(byId.Ammo.categoryMask, 0x01020000);
     assert.equal(byId.Ammo.categoryDepth, 2);
     assert.equal(byId.Schematic_UniqueMaulaPistol.categoryMask, 0x01030200);

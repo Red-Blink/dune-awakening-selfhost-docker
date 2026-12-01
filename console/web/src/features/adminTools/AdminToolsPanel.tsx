@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ArrowLeftRight, CalendarClock, ChevronDown, ChevronUp, History, Radio } from "lucide-react";
+import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { adminApi } from "../../api/admin";
 import { liveMapApi } from "../../api/liveMap";
 import { mapsApi } from "../../api/maps";
@@ -31,6 +32,14 @@ type AdminToolsPanelProps = {
 
 const DEFAULT_PLAYER_JOIN_MESSAGE = "{playerName} has entered {mapName}, their trail fresh upon the sands.";
 const DEFAULT_PLAYER_LEAVE_MESSAGE = "{playerName} has vanished from {mapName}, their tracks swallowed by the dunes.";
+
+// Admin Tools sections as page tabs (components/common/PageTabs.tsx).
+const ADMIN_TOOLS_TABS: PageTab[] = [
+  { id: "live", label: "Live Tools", icon: Radio, widgets: ["admin.liveTools"] },
+  { id: "schedule", label: "Restart Schedule", icon: CalendarClock, widgets: ["admin.schedule"] },
+  { id: "transfer", label: "Character Transfer", icon: ArrowLeftRight, widgets: ["admin.transfer"] },
+  { id: "history", label: "Command History", icon: History, widgets: ["admin.history"] }
+];
 
 export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps) {
   const [players, setPlayers] = useState<Record<string, unknown>[]>([]);
@@ -712,9 +721,12 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     </label>;
   };
 
+  const adminTabs = usePageTabs("arrakis.adminToolsTab", ADMIN_TOOLS_TABS);
+  const shows = adminTabs.shows;
   return <LayoutZone page="Admin Tools" className="panel admin-tools-panel">
     <h2 className="wide">Admin Tools</h2>
-    <LayoutWidget id="admin.liveTools" widgetTitle="Global Live Tools (Broadcast, MOTD, Chat)">
+    {!adminTabs.layoutEditMode && <PageTabBar tabs={ADMIN_TOOLS_TABS} active={adminTabs.active} onSelect={adminTabs.select} label="Admin Tools sections" idPrefix="admin-tools-tab" />}
+    {shows("admin.liveTools") && <LayoutWidget id="admin.liveTools" widgetTitle="Global Live Tools (Broadcast, MOTD, Chat)">
     <div className={`playerAdmin_toggle ${liveToolsOpen ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" aria-label={liveToolsOpen ? "Collapse Global Live Tools" : "Expand Global Live Tools"} onClick={() => setLiveToolsOpen(!liveToolsOpen)}>{liveToolsOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Global Live Tools</span></button>
       {liveToolsOpen && <div className="playerAdmin_toggleBody"><div className="global-live-tools">
@@ -792,8 +804,8 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
         </div>
       </div></div>}
     </div>
-    </LayoutWidget>
-    <LayoutWidget id="admin.schedule" widgetTitle="Schedule Server Restart & Queue">
+    </LayoutWidget>}
+    {shows("admin.schedule") && <LayoutWidget id="admin.schedule" widgetTitle="Schedule Server Restart & Queue">
     <div className={`playerAdmin_toggle ${scheduleOpen ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" aria-label={scheduleOpen ? "Collapse Schedule Server Restart" : "Expand Schedule Server Restart"} onClick={() => setScheduleOpen(!scheduleOpen)}>{scheduleOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Schedule Server Restart</span></button>
       {scheduleOpen && <div className="playerAdmin_toggleBody">
@@ -897,8 +909,8 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
         {shutdownProtectionResult?.status === "failed" && shutdownProtectionValues.manual_install_command && <p className="danger-note">If automatic install is not available in this environment, run this on the Linux host: <code>{shutdownProtectionValues.manual_install_command}</code></p>}
       </div>}
     </div>
-    </LayoutWidget>
-    <LayoutWidget id="admin.transfer" widgetTitle="Character Transfer Settings">
+    </LayoutWidget>}
+    {shows("admin.transfer") && <LayoutWidget id="admin.transfer" widgetTitle="Character Transfer Settings">
     <div className={`playerAdmin_toggle ${transferOpen ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" aria-label={transferOpen ? "Collapse Character Transfer Settings" : "Expand Character Transfer Settings"} onClick={() => setTransferOpen(!transferOpen)}>{transferOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Character Transfer Settings</span></button>
       {transferOpen && <div className="playerAdmin_toggleBody">
@@ -927,8 +939,8 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
         {transferResult?.status === "failed" && transferResult.details && <p className="danger-note" role="alert">{transferResult.details}</p>}
       </div>}
     </div>
-    </LayoutWidget>
-    <LayoutWidget id="admin.history" widgetTitle="Admin Command History">
+    </LayoutWidget>}
+    {shows("admin.history") && <LayoutWidget id="admin.history" widgetTitle="Admin Command History">
     <div className={`playerAdmin_toggle admin-history-toggle-panel ${historyOpen ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" aria-label={historyOpen ? "Collapse Command History" : "Expand Command History"} onClick={() => setHistoryOpen(!historyOpen)}>{historyOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Command History</span></button>
       {historyOpen && <div className="playerAdmin_toggleBody"><div className="admin-history-content">
@@ -937,7 +949,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
         {history && <TechnicalDetails title="Advanced history output" text={history} />}
       </div></div>}
     </div>
-    </LayoutWidget>
+    </LayoutWidget>}
   </LayoutZone>;
 }
 

@@ -219,6 +219,13 @@ reserve_port_pair() {
 }
 
 spawn_cleanup() {
+  local rc=$?
+  # A start that got as far as `docker run` and then failed is worth knowing
+  # about (webhooks report it); earlier refusals (disabled map, busy lock) are not.
+  if [ "$SPAWN_SUCCESS" -ne 1 ] && [ "${DOCKER_RUN_ATTEMPTED:-0}" = "1" ] && [ "$rc" -ne 0 ]; then
+    runtime/scripts/map-instance-history.sh record start-failed "${MAP_NAME:-}" "${PARTITION_ID:-}" "${LABEL:-}" \
+      "${DUNE_MAP_EVENT_SOURCE:-Runtime}" "Start failed (exit $rc)" >/dev/null 2>&1 || true
+  fi
   if [ "$SPAWN_SUCCESS" -eq 1 ] || [ "$PORTS_RESERVED" -eq 0 ]; then
     return 0
   fi
@@ -563,6 +570,7 @@ mapfile -t MEMORY_SWAP_ARGS < <(memory_swap_docker_args "$MEMORY")
 mapfile -t GAME_CONTAINER_SECURITY_ARGS < <(game_container_security_args)
 GAME_SECRET_ENV_FILE="$(prepare_game_container_secret_file "$safe_name")"
 
+DOCKER_RUN_ATTEMPTED=1
 docker run -d \
   "${DUNE_DOCKER_LOG_ARGS[@]}" \
   --name "$CONTAINER_NAME" \
@@ -680,3 +688,7 @@ if [ "$MAP_NAME" != "Survival_1" ]; then
 fi
 
 SPAWN_SUCCESS=1
+# Journal for Console webhooks. DUNE_MAP_EVENT_SOURCE says who asked
+# (Autoscaler, Console); a bare `dune spawn` from a shell is "Runtime".
+runtime/scripts/map-instance-history.sh record started "$MAP_NAME" "$PARTITION_ID" "$LABEL" \
+  "${DUNE_MAP_EVENT_SOURCE:-Runtime}" "${DUNE_MAP_EVENT_REASON:-}" >/dev/null 2>&1 || true

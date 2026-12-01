@@ -772,19 +772,17 @@ test("player portal snapshot bases report generatorUnstockedCount and generatorA
         const isRequired = requiredForBases.some(table => tableName.includes(table));
         return { rows: [{ exists: isRequired }] };
       }
-      // listBases totals query (with total_bases calculation)
-      if (text.includes("with valid_claims as") || text.includes("total_bases")) {
-        return { rows: [{ total_bases: "1", total_pieces: "100", total_placeables: "50" }] };
-      }
-      // listBases main query (with matched CTE)
-      if (text.includes("with matched as")) {
+      if (text.includes("from owned_claims c") && !text.includes("owned_containers as")) {
+        assert.deepEqual(values, ["55"]);
+        assert.match(text, /par\.player_id = \$1 and par\.rank = 1/);
+        assert.match(text, /a\.partition_id > 0/);
         return { rows: [{
           base_id: "1006",
           name: "Test Base",
           base_type: "Sub-Fief",
           owner_name: "Test Player",
           map: "TheDeepDesert",
-          partition_id: "0",
+          partition_id: "3",
           x: "100",
           y: "200",
           z: "30",
@@ -873,6 +871,9 @@ test("player portal snapshot bases report generatorUnstockedCount and generatorA
   const base = result[0].data.bases[0];
   assert.equal(base.id, "1006", "base id should match");
   assert.equal(base.name, "Test Base", "base name should match");
+  assert.equal(base.ownership, "Owned");
+  assert.equal(base.ownerId, "55");
+  assert.equal(base.ownerName, "Test Player");
   assert.equal(base.generatorUnstockedCount, 1, "base should report the count with no queued fuel");
   assert.equal(base.generatorAllUnstocked, false, "not all generators are unstocked");
   assert.equal(base.waterSupported, true);
@@ -909,18 +910,34 @@ test("player portal prefers custom vehicle names and ignores internal labels", a
 
 test("player portal storage returns only the already ownership-scoped aggregate rows", async () => {
   const calls = [];
+  const container = { container_id: "11", container_name: "Workshop Chest", building_type: "MediumStorageContainer_Placeable",
+    base_id: "92", base_name: "Workshop", partition_id: 3, map: "Hagga Basin",
+    item_types: 3, container_quantity: "57", total_item_rows: 3, total_containers: 2, total_quantity: "57" };
   const db = { query: async (sql, values) => {
     calls.push({ sql, values });
     return { rows: [
-      { container_id: "11", container_name: "Workshop", map: "Hagga Basin", template_id: "Iron_Ingot", quality_level: 0, stack_count: 2, quantity: "45" },
-      { container_id: "11", container_name: "Workshop", map: "Hagga Basin", template_id: "Copper_Ingot", quality_level: 0, stack_count: 1, quantity: "12" }
+      { ...container, template_id: "iron_ingot", original_template_id: "Iron_Ingot", quality_level: 0, stack_count: 2, quantity: "45" },
+      { ...container, template_id: "ph_generator", original_template_id: "PH_Generator", quality_level: 0, stack_count: 1, quantity: "6" }
     ] };
   } };
-  const result = await portalStorage(db, 123);
-  assert.deepEqual(calls[0].values, [123]);
-  assert.match(calls[0].sql, /par\.player_id=\$1 and par\.rank=1/);
+  const result = await portalStorage(db, 123, "Test Player");
+  assert.deepEqual(calls[0].values, [123, 2000]);
+  assert.match(calls[0].sql, /par\.player_id = \$1 and par\.rank = 1/);
+  assert.match(calls[0].sql, /a\.partition_id > 0/);
+  assert.match(calls[0].sql, /pa\.actor_id=p\.id/);
+  assert.match(calls[0].sql, /lower\(i\.template_id\)/);
+  assert.match(calls[0].sql, /order by row_in_container, base_id, id, template_id, quality_level limit \$2/);
   assert.equal(result.containers[0].totalQuantity, 57);
-  assert.equal(result.items[0].containerName, "Workshop");
+  assert.equal(result.containers[0].baseId, "92");
+  assert.equal(result.containers[0].baseName, "Workshop");
+  assert.equal(result.containers[0].ownerId, "123");
+  assert.equal(result.containers[0].ownerName, "Test Player");
+  assert.equal(result.items[0].containerName, "Workshop Chest");
+  assert.equal(result.items[1].displayName, "Generator");
+  assert.equal(result.omittedItemRows, 1);
+  assert.equal(result.omittedContainers, 1);
+  assert.equal(result.totalQuantity, 57);
+  assert.equal(result.truncated, true);
   assert.equal(JSON.stringify(result).includes("player_id"), false);
 });
 

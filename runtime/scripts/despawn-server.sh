@@ -274,6 +274,11 @@ despawn_container() {
   echo "Despawning: $container"
   dune_container_removal_hook "$container" despawn-server
   docker rm -f "$container"
+  # Journal for Console webhooks (best effort, never blocks a stop).
+  local stop_reason="Stopped"
+  if [ "$FORCE" = "1" ]; then stop_reason="Forced stop"; elif [ "$CHECK_RECENT_ACTIVITY" = "0" ]; then stop_reason="Idle shutdown"; fi
+  runtime/scripts/map-instance-history.sh record stopped "${container_map:-${container#dune-server-}}" "$partition_id" "" \
+    "${DUNE_MAP_EVENT_SOURCE:-Runtime}" "${DUNE_MAP_EVENT_REASON:-$stop_reason}" >/dev/null 2>&1 || true
   ensure_runtime_state_file "$PORT_LOCK_FILE" "spawn port reservation lock"
   exec 9>"$PORT_LOCK_FILE"
   flock 9

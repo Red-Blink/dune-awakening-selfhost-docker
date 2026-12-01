@@ -401,7 +401,7 @@ test("the restart retry queue is capped and dropped for disabled webhooks", asyn
   for (let index = 0; index < 25; index += 1) appendRestartHistory(history, restartRow(`row-${index}`));
   await notifier.tick();
   const state = () => JSON.parse(readFileSync(join(root, "runtime/generated/webhook-state.json"), "utf8"));
-  const queued = state().restartQueue[view.webhooks[0].id].rows;
+  const queued = state().journalQueue[view.webhooks[0].id].items.map((item) => item.row);
   assert.equal(queued.length, 20);
   assert.equal(queued[0].id, "row-5", "oldest rows are dropped first");
 
@@ -410,7 +410,7 @@ test("the restart retry queue is capped and dropped for disabled webhooks", asyn
   calls.length = 0;
   await notifier.tick();
   assert.deepEqual(calls, []);
-  assert.deepEqual(state().restartQueue, {});
+  assert.deepEqual(state().journalQueue, {});
 });
 
 test("pointing a webhook at a new URL announces a pending update there", async () => {
@@ -493,7 +493,7 @@ test("a permanent error drops the restart message instead of blocking the queue"
   await notifier.tick();
   assert.deepEqual(calls, ["gone", "after"], "the 404 is not retried and does not hold back the next restart");
   const state = JSON.parse(readFileSync(join(root, "runtime/generated/webhook-state.json"), "utf8"));
-  assert.deepEqual(state.restartQueue, {});
+  assert.deepEqual(state.journalQueue, {});
   assert.equal(notifier.view().webhooks[0].lastDelivery.ok, true);
 });
 
@@ -714,7 +714,7 @@ test("cursor and queue are saved before sending, so a stop mid-delivery loses no
   void first.tick();
   await new Promise((done) => setTimeout(done, 20));
   assert.equal(seenOnDisk.restart.lastKey, "mid|" + restartRow("mid").finishedAt, "cursor saved");
-  assert.deepEqual(seenOnDisk.restartQueue[view.webhooks[0].id].rows.map((row) => row.id), ["mid"], "queued together with it");
+  assert.deepEqual(seenOnDisk.journalQueue[view.webhooks[0].id].items.map((item) => item.row.id), ["mid"], "queued together with it");
 
   // A fresh Console process picks the message up from the saved queue.
   hang = false;
@@ -722,7 +722,7 @@ test("cursor and queue are saved before sending, so a stop mid-delivery loses no
   const restarted = notifierFor(root, history, { fetchImpl });
   await restarted.tick();
   assert.deepEqual(calls, ["mid"]);
-  assert.deepEqual(JSON.parse(readFileSync(stateFile, "utf8")).restartQueue, {});
+  assert.deepEqual(JSON.parse(readFileSync(stateFile, "utf8")).journalQueue, {});
 });
 
 test("generic messages carry a stable id and a sentAt set on every delivery attempt", async () => {

@@ -47,6 +47,8 @@ describe("SettingsPanel under a custom skin", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
+    // Settings are in tabs; two-factor sits with the password on Security.
+    window.localStorage.setItem("arrakis.settingsTab", "security");
     saveAndApplySkin({ ...createDefaultSkinProfile(), id: "custom-test", name: "Custom Test" });
   });
 
@@ -59,7 +61,7 @@ describe("SettingsPanel under a custom skin", () => {
     mockBackend({ secondFactorEnrolled: false });
     renderPanel();
 
-    await screen.findByLabelText("Expand Login Password");
+    await screen.findByLabelText("Collapse Login Password");
     expect(widget("settings.password")).not.toBeNull();
     expect(widget("settings.twoFactor")).toBeNull();
   });
@@ -87,6 +89,8 @@ describe("SettingsPanel under a custom skin", () => {
     // Seventh in the default Settings layout, between Login Password and Discord OAuth.
     expect(warning.style.order).toBe("60");
     expect(widget("settings.password")!.style.order).toBe("50");
+    // Discord OAuth is on the API & Integrations tab; its place in the layout is the same.
+    fireEvent.click(screen.getByRole("tab", { name: "API & Integrations" }));
     expect(widget("settings.discordOAuth")!.style.order).toBe("70");
     expect(scrolled).toEqual([]);
   });
@@ -116,6 +120,7 @@ describe("SettingsPanel under the default appearance", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
+    window.localStorage.setItem("arrakis.settingsTab", "security");
     clearSkinDomOverrides();
     saveAndApplySkin(createDefaultSkinProfile());
   });

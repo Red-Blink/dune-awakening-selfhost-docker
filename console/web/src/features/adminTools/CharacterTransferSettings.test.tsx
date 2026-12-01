@@ -29,12 +29,15 @@ const settings: CharacterTransferSettings = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.clear();
   vi.mocked(adminApi.characterTransferSettings).mockResolvedValue({ settings, defaults: settings, policies: [{ value: 0, label: "Accept All Incoming" }], customized: false, path: "test.ini", applied: true });
 });
 
 async function openSettings() {
   const confirmAction = vi.fn(async (_message: string) => true);
   render(<AdminToolsPanel onError={vi.fn()} confirmAction={confirmAction} />);
+  // Admin Tools is split into page tabs.
+  fireEvent.click(screen.getByRole("tab", { name: "Character Transfer" }));
   fireEvent.click(screen.getByRole("button", { name: "Expand Character Transfer Settings" }));
   await screen.findByLabelText("Export timeout, seconds");
   const panel = screen.getByLabelText("Export timeout, seconds").closest(".playerAdmin_toggleBody") as HTMLElement;

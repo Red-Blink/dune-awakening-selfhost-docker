@@ -128,6 +128,121 @@ test("filtering, pagination and bounded retention keep newest rows", async t => 
   assert.ok(statSync(file).size < 10 * 1024 * 1024);
 });
 
+test("guild and map names are saved at capture and survive renames, disbands and restarts", async t => {
+  let names = { guilds: new Map([["7", "First Name"]]), maps: new Map([["HaggaBasin.1", "Alraab"]]) };
+  const f = fixture(t, { loadNames: async () => names });
+  const guild = id => { const m = message("Guild", id); m.properties.headers.redirect_exchange = "chat.guild.7"; return m; };
+  await f.service.save(enabled);
+  f.send(guild("one"), message("Map", "two"), message("Proximity", "three")); await f.service.tick();
+  const byChannel = () => Object.fromEntries(f.service.read().rows.map(row => [row.channel, row.contextName]));
+  assert.deepEqual(byChannel(), { Guild: "First Name", Map: "Alraab", Proximity: "" });
+  names = { guilds: new Map([["7", "Renamed"]]), maps: new Map() };
+  f.advance(31000); await f.service.refreshNames();
+  assert.deepEqual(byChannel(), { Guild: "First Name", Map: "Alraab", Proximity: "" });
+  const restarted = createChatHistory(f.config, { request: f.request, now: () => Date.parse("2026-11-13T00:01:00Z") });
+  assert.equal(restarted.read({ channel: "Guild" }).rows[0].contextName, "First Name");
+  f.send(guild("four")); await f.service.tick();
+  assert.equal(f.service.read({ channel: "Guild" }).rows[0].contextName, "Renamed");
+  // The id stays the stored context, so a rename cannot defeat deduplication.
+  f.send(guild("one")); await f.service.tick();
+  assert.equal(f.service.read({ channel: "Guild" }).total, 2);
+});
+
+test("a guild missing from cached names triggers one immediate reload", async t => {
+  let loads = 0, names = { guilds: new Map(), maps: new Map() };
+  const f = fixture(t, { loadNames: async () => { loads++; return names; } });
+  await f.service.save(enabled); await f.service.refreshNames();
+  names = { guilds: new Map([["fixture", "New Guild"]]), maps: new Map() };
+  f.send(message("Guild")); await f.service.tick();
+  assert.equal(f.service.read().rows[0].contextName, "New Guild");
+  assert.equal(loads, 2);
+});
+
+test("older rows are named when displayed and can be filtered by name or id", async t => {
+  const f = fixture(t, { loadNames: async () => ({ guilds: new Map([["7", "Spice & Sand"]]), maps: new Map([["HaggaBasin.0", "Abbir"]]) }) });
+  const row = { capturedAt: "2026-11-13T00:00:00Z", sender: "S", senderName: "", text: "x" };
+  writeFileSync(join(f.root, "chat-history.json"), JSON.stringify({ settings: enabled, rows: [
+    { ...row, id: "1".repeat(64), channel: "Guild", context: "7" }, { ...row, id: "2".repeat(64), channel: "Guild", context: "77" },
+    { ...row, id: "3".repeat(64), channel: "Map", context: "HaggaBasin.0" }, { ...row, id: "4".repeat(64), channel: "Proximity", context: "" }
+  ] }));
+  await f.service.refreshNames();
+  const found = context => f.service.read({ context }).rows.map(r => r.id[0]).sort().join("");
+  assert.equal(found(""), "1234");
+  assert.equal(found("spice"), "1");
+  assert.equal(found("Spice Sand"), "1");
+  assert.equal(found("Guild 7"), "1");
+  assert.equal(found("Hagga Basin \u00b7 Abbir"), "3");
+  assert.equal(found("haggabasin.0"), "3");
+  assert.equal(found("7"), "12");
+  assert.equal(found("\u00b7"), "");
+});
+
+test("a reused guild id never renames stored rows, including rows with no known guild", async t => {
+  let names = { guilds: new Map([["7", "Original"]]), maps: new Map() };
+  const f = fixture(t, { loadNames: async () => names });
+  const row = { capturedAt: "2026-11-13T00:00:00Z", sender: "S", senderName: "", channel: "Guild", text: "x" };
+  const file = join(f.root, "chat-history.json");
+  writeFileSync(file, JSON.stringify({ settings: enabled, rows: [
+    { ...row, id: "1".repeat(64), context: "7" }, { ...row, id: "2".repeat(64), context: "8" }
+  ] }));
+  await f.service.refreshNames();
+  assert.deepEqual(JSON.parse(readFileSync(file)).rows.map(r => r.contextName), ["Original", ""]);
+  names = { guilds: new Map([["7", "Impostor"], ["8", "Impostor"]]), maps: new Map() };
+  f.advance(31000); await f.service.refreshNames();
+  assert.deepEqual(f.service.read().rows.map(r => r.contextName), ["", "Original"]);
+  const restarted = createChatHistory(f.config, { request: f.request, now: () => Date.parse("2026-11-13T00:02:00Z"), loadNames: async () => names });
+  await restarted.refreshNames();
+  assert.deepEqual(restarted.read().rows.map(r => r.contextName), ["", "Original"]);
+});
+
+test("stale, failed or partial lookups never name a row; a later fresh lookup does", async t => {
+  let load = async () => ({ guilds: new Map([["fixture", "Before Restore"]]), maps: new Map() });
+  const f = fixture(t, { loadNames: () => load() });
+  await f.service.save(enabled); await f.service.refreshNames();
+  for (const [id, next] of [["failed", async () => { throw new Error("fixture-db-down"); }], ["partial", async () => ({ guilds: null, maps: null })]]) {
+    load = next; f.advance(31000);
+    f.send(message("Guild", id)); await f.service.tick();
+    assert.ok(f.service.read().rows.every(r => r.contextName === ""), id);
+  }
+  assert.equal(JSON.parse(readFileSync(join(f.root, "chat-history.json"))).rows[0].contextName, null);
+  load = async () => ({ guilds: new Map([["fixture", "After Restore"]]), maps: new Map() });
+  f.advance(31000); await f.service.tick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(f.service.read().rows.map(r => r.contextName), ["After Restore", "After Restore"]);
+});
+
+test("an expired name cache is not used while its refresh hangs", async t => {
+  let load = async () => ({ guilds: new Map([["fixture", "Before Restore"]]), maps: new Map() });
+  const f = fixture(t, { loadNames: () => load(), namesTimeoutMs: 20 });
+  await f.service.save(enabled); await f.service.refreshNames();
+  load = () => new Promise(() => {}); f.advance(31000);
+  f.send(message("Guild")); await f.service.tick();
+  assert.equal(f.service.read().rows[0].contextName, "");
+});
+
+test("failed or hung name lookups never lose messages, and clearing still wins", async t => {
+  const failing = fixture(t, { loadNames: async () => { throw new Error("fixture-db-down"); } });
+  await failing.service.save(enabled); failing.send(message("Guild")); await failing.service.tick();
+  assert.equal(failing.service.status().state, "recording");
+  assert.equal(failing.service.read().rows[0].context, "fixture");
+  assert.equal(failing.service.read().rows[0].contextName, "");
+
+  const hung = fixture(t, { loadNames: () => new Promise(() => {}), namesTimeoutMs: 20 });
+  await hung.service.save(enabled); hung.send(message("Guild")); await hung.service.tick();
+  assert.equal(hung.service.read().total, 1);
+
+  let release;
+  const slow = fixture(t, { loadNames: () => new Promise(resolve => { release = resolve; }), namesTimeoutMs: 5000 });
+  await slow.service.save(enabled); slow.send(message("Guild"));
+  const capturing = slow.service.tick();
+  while (!release) await new Promise(resolve => setImmediate(resolve));
+  const clearing = slow.service.clear();
+  await new Promise(resolve => setImmediate(resolve));
+  release({ guilds: new Map([["fixture", "Late"]]), maps: new Map() });
+  await Promise.all([capturing, clearing]);
+  assert.equal(slow.service.read().total, 0);
+});
+
 test("disabling during capture and clearing do not resurrect in-flight messages", async t => {
   let release;
   const calls = [];

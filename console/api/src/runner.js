@@ -453,7 +453,9 @@ export function runDune(config, args, options = {}) {
       cwd: config.repoRoot,
       shell: false,
       detached: true,
-      env: { ...process.env, ...(options.env || {}), DUNE_ADMIN_ASSUME_YES: "1", DUNE_DB_ASSUME_YES: "1", DUNE_MEMORY_ASSUME_YES: "1" }
+      // DUNE_MAP_EVENT_SOURCE: map starts/stops caused by a Console action are
+      // journaled as "Console" for webhooks (runtime/scripts/map-instance-history.sh).
+      env: { ...process.env, DUNE_MAP_EVENT_SOURCE: "Console", ...(options.env || {}), DUNE_ADMIN_ASSUME_YES: "1", DUNE_DB_ASSUME_YES: "1", DUNE_MEMORY_ASSUME_YES: "1" }
     });
     const timeout = setTimeout(() => killProcessTree(child), options.timeoutMs || config.commandTimeoutMs);
     let stdout = "";
@@ -707,7 +709,7 @@ function validateItemName(value) {
 
 function validateItemId(value) {
   const raw = String(value || "").trim();
-  if (/^[A-Za-z0-9_./:-]{1,240}$/.test(raw)) return raw;
+  if (/^[A-Za-z0-9_./:&-]{1,240}$/.test(raw)) return raw;
   throw new Error("Invalid item id");
 }
 
