@@ -185,7 +185,7 @@ test("all supported native Custom Settings are public, bounded by the explicit a
     writeFileSync(path, [header, ...fields.map(([, key, value]) => `${key}=${value === "True" ? "False" : value === "False" ? "True" : enums[value] || Number(value) + 1}`), "DifficultyLevel=Custom", "Bgd.ServerLoginPassword=private", "UnknownSecret=private"].join("\n"));
     const metadata = readPublicModifierMetadata(path);
     assert.equal(Object.keys(metadata.modifiers).length, fields.length);
-    assert.equal(fields.length, 45);
+    assert.equal(fields.length, 47);
     assert.equal(metadata.modifierGroups[0].label, "Global");
     assert.equal(JSON.stringify(metadata).includes("private"), false);
   } finally {
