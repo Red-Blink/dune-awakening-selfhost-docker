@@ -1,0 +1,50 @@
+import { useState } from "react";
+import type { LucideIcon } from "lucide-react";
+import { useSkinConfig } from "../../skins/useSkinConfig";
+
+// Page-level tabs over a page's layout widgets (the Settings design, shared by
+// every page with several sections). Each tab lists the LayoutWidget ids it
+// shows. In the skin layout editor every widget stays visible, and the tab bar
+// is hidden, so widgets can still be arranged across the whole page.
+export type PageTab = { id: string; label: string; icon: LucideIcon; widgets: string[] };
+
+function readStoredTab(storageKey: string, tabs: PageTab[]) {
+  try {
+    const stored = window.localStorage.getItem(storageKey);
+    if (tabs.some((tab) => tab.id === stored)) return stored as string;
+  } catch {
+    // Storage blocked: start on the first tab.
+  }
+  return tabs[0]?.id || "";
+}
+
+export function usePageTabs(storageKey: string, tabs: PageTab[]) {
+  const [active, setActive] = useState(() => readStoredTab(storageKey, tabs));
+  const [, layoutEditMode] = useSkinConfig();
+  const visible = new Set(layoutEditMode
+    ? tabs.flatMap((tab) => tab.widgets)
+    : tabs.find((tab) => tab.id === active)?.widgets || []);
+
+  function select(id: string) {
+    setActive(id);
+    try { window.localStorage.setItem(storageKey, id); } catch { /* per-viewer convenience only */ }
+  }
+
+  return { active, select, layoutEditMode, shows: (widgetId: string) => visible.has(widgetId) };
+}
+
+export function PageTabBar({ tabs, active, onSelect, label, idPrefix, panelId }: {
+  tabs: PageTab[];
+  active: string;
+  onSelect: (id: string) => void;
+  label: string;
+  idPrefix: string;
+  // The element the tabs control, when the page wraps its widgets in one.
+  panelId?: string;
+}) {
+  return <nav className="page-tabs" role="tablist" aria-label={label}>
+    {tabs.map(({ id, label: tabLabel, icon: Icon }) => <button type="button" key={id} role="tab" id={`${idPrefix}-${id}`}
+      aria-selected={active === id} aria-controls={panelId} className={active === id ? "active" : ""}
+      onClick={() => onSelect(id)}><Icon size={16} aria-hidden="true" /><span>{tabLabel}</span></button>)}
+  </nav>;
+}

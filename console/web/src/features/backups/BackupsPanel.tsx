@@ -11,7 +11,8 @@ import { formatUiSentence } from "../../lib/display";
 import { conciseTaskError, funcomTokenMismatchDetected } from "../../lib/taskDisplay";
 import { gameAssetsMissingInText } from "../updates/updateUtils";
 import { SystemBackupScheduleCard } from "./SystemBackupScheduleCard";
-import { SegmentedControl, type SegmentOption } from "../../components/common/SegmentedControl";
+import { Database, ShieldCheck } from "lucide-react";
+import { PageTabBar, type PageTab } from "../../components/common/PageTabs";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
 
 type BackupResult = { status: "running" | "succeeded" | "failed"; title: string; message?: string; details?: string; detailsOpen?: boolean; detailsTitle?: string; tone?: "danger" | "attention"; action?: { label: string; onClick: () => void } };
@@ -42,9 +43,11 @@ type BackupsPanelProps = {
 
 type BackupsView = "funcom" | "system";
 const BACKUPS_VIEW_KEY = "dune-console.backups.view";
-const BACKUPS_VIEW_OPTIONS: SegmentOption<BackupsView>[] = [
-  { value: "funcom", label: "Funcom Backups" },
-  { value: "system", label: "System Backups" }
+// The page tab design (components/common/PageTabs.tsx). The two groups are
+// hidden, not unmounted, so they are switched here rather than by widget ids.
+const BACKUPS_VIEW_TABS: PageTab[] = [
+  { id: "funcom", label: "Funcom Backups", icon: Database, widgets: [] },
+  { id: "system", label: "System Backups", icon: ShieldCheck, widgets: [] }
 ];
 
 // A per-browser convenience only, so a blocked or empty storage just means
@@ -648,14 +651,8 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   return (
     <section className="panel backups-panel">
       <div className="panel-title"><h2>Backups</h2></div>
-      <SegmentedControl
-        name="backups-view"
-        ariaLabel="Backup type"
-        value={backupsView}
-        options={BACKUPS_VIEW_OPTIONS}
-        onChange={chooseBackupsView}
-        groupClassName="segmented-control backups-view-tabs"
-      />
+      <PageTabBar tabs={BACKUPS_VIEW_TABS} active={backupsView} onSelect={(view) => chooseBackupsView(view === "system" ? "system" : "funcom")}
+        label="Backup type" idPrefix="backups-tab" />
       {backupRestoreTask ? <BackupResultCard result={backupRestoreTaskResult(backupRestoreTask)} /> : backupResult && <BackupResultCard result={backupResult} />}
       {/* Hidden, not unmounted, so half-typed edits on the other tab survive a switch. */}
       <div className="backups-tab-group" hidden={backupsView !== "funcom"}>

@@ -1,5 +1,5 @@
 {
-  "_comment": "Map area_id -> sub-region display name, keyed by dune.actors.map. Extracted from the game client paks (BP_FogOfWarAreaDefineSpline_C actors in Maps/Arrakis/SOC_1/SubLevels/Survival_1_AreaDefinedSplines: m_AreaId.m_Id -> m_AreaName). The area_id space matches dune.markers.area_id, so a vehicle is labelled by the nearest marker's area.",
+  "_comment": "Map area_id -> sub-region display name, keyed by dune.actors.map. Extracted from the game client paks (BP_FogOfWarAreaDefineSpline_C actors in Maps/Arrakis/SOC_1/SubLevels/Survival_1_AreaDefinedSplines: m_AreaId.m_Id -> m_AreaName). The area_id space matches dune.markers.area_id, so a vehicle is labelled by the nearest marker's area. PolarCap_1 is from the 1.6.0 test client (PolarCap_1_AreaDefinedSplines).",
   "HaggaBasin": {
     "2": "Western Vermillius Gap",
     "3": "Hagga Rift",
@@ -13,5 +13,10 @@
     "13": "Jabal Eifrit Al-sharq",
     "14": "Eastern Vermillius Gap",
     "16": "Jabal Eifrit Al-gharb"
+  },
+  "PolarCap_1": {
+    "1": "Ice Cap",
+    "2": "Polar Tundra",
+    "3": "Shakkad's Concession"
   }
 }

@@ -10,6 +10,7 @@ import { clampInt, writeJsonAtomic } from "./jsonStore.js";
 import { isFiefClaimPlaceable } from "./blueprintSafety.js";
 import { journeyCards, planJourneyChange } from "./duneDb/journeyProgress.js";
 import { withLiveMapSector } from "./liveMapSector.js";
+import { POLAR_SINK_REGIONS } from "./polarSinkRegions.js";
 import { renderPlayerMessageTemplate } from "./services/messageTemplate.js";
 import { CARE_PACKAGE_SERVER_PERSONA, FUNCOM_GM_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 import {
@@ -3636,6 +3637,31 @@ const LIVE_MAP_CONFIGS = {
     maxY: 1165416,
     flipY: false,
     defaultPartitionId: 8
+  },
+  // Game update 1.6.0. From the 1.6.0 test client: the image is the inner 8x8
+  // landscape HLOD colour bakes (T_LANDSCAPE_heightmap_x*_y*_LOD1_Packed_D,
+  // 512 px each, hill-shaded from the landscape heightmaps), which cover exactly DA_PolarCap_1_FullscreenMapData's
+  // Extents +/-203200 around (0,0); static markers land on the matching
+  // roads and cave mouths. DT_MapsInfo
+  // names the map "PolarCap_1", so actors are expected to carry that name; not
+  // yet confirmed against a 1.6.0 server. requiresPartition hides the tab until
+  // a PolarCap_1 partition exists.
+  PolarCap: {
+    key: "PolarCap",
+    label: "Polar Sink",
+    actorMap: "PolarCap_1",
+    image: "/images/maps/polar-sink.webp",
+    iceShelfImage: "/images/maps/polar-sink-ice-shelf.webp",
+    regions: POLAR_SINK_REGIONS,
+    width: 4096,
+    height: 4096,
+    minX: -203200,
+    maxX: 203200,
+    minY: -203200,
+    maxY: 203200,
+    flipY: false,
+    defaultPartitionId: 0,
+    requiresPartition: true
   }
 };
 
@@ -3679,7 +3705,8 @@ export async function liveMapPartitions(db) {
       -- the same translation in the other direction) -- without this, a
       -- partition sourced from world_partition would never match either
       -- map tab.
-      coalesce(case lower(wp.map) when 'deepdesert_1' then 'DeepDesert' when 'survival_1' then 'HaggaBasin' else wp.map end, '') as map,
+      -- PolarCap_1 has no separate friendly name (DT_MapsInfo row = instance name).
+      coalesce(case lower(wp.map) when 'deepdesert_1' then 'DeepDesert' when 'survival_1' then 'HaggaBasin' when 'polarcap_1' then 'PolarCap_1' else wp.map end, '') as map,
       wp.partition_id,
       coalesce(nullif(wp.label, ''), nullif(wp.map, ''), 'Partition ' || wp.partition_id::text) as name,
       ${hasActors ? "count(a.id) filter (where a.transform is not null)::int" : "0"} as marker_count,
@@ -3692,9 +3719,9 @@ export async function liveMapPartitions(db) {
     -- CB_Ecolab_*, CB_Overland_*, Overmap, ...) carry a real, non-null
     -- server_id too -- they are genuinely running server processes, just
     -- not ones the Live Map exposes a tab for. nullif(server_id, '') alone
-    -- does not exclude them; only the two instance names the map-name
+    -- does not exclude them; only the instance names the map-name
     -- translation above actually understands are real Live Map partitions.
-    where wp.partition_id > 0 and lower(wp.map) in ('deepdesert_1', 'survival_1')
+    where wp.partition_id > 0 and lower(wp.map) in ('deepdesert_1', 'survival_1', 'polarcap_1')
     group by wp.partition_id, wp.map, wp.label
     order by map, wp.partition_id`);
   return { rows: result.rows.map((row) => ({ ...row, partition_id: Number(row.partition_id || 0), marker_count: Number(row.marker_count || 0), alive: row.alive == null ? null : Boolean(row.alive), ready: row.ready == null ? null : Boolean(row.ready) })) };
@@ -4368,7 +4395,9 @@ export async function liveMapFlourSandFieldRows(db, map = "") {
 // matching the suffix instead both fixes that false positive and is what
 // the live map's Ore/Pickup sub-grouping keys off of.
 const POI_CATEGORY_PATTERNS = {
-  ore: ["%Ore", "%Pickup", "%Rock"],
+  // Polar Sink (1.6.0) resource nodes have no suffix; matched by exact name
+  // (DT_PolarCap_FullscreenMapMarkers rows).
+  ore: ["%Ore", "%Pickup", "%Rock", "GlacialIce", "SalvagedPlastic", "IrradiatedParts"],
   scrap: ["%scrap%", "%fuelcell%"],
   flora: ["%bush%", "%primrose%", "%saguaro%"],
   hazard: ["%hazard%"],
@@ -4386,7 +4415,9 @@ const POI_CATEGORY_PATTERNS = {
   poi: [
     "%cave%", "%ecolab%", "%sietch%",
     "%dojo%", "%vendor%", "%choam%", "%bank%", "%tradingpost%",
-    "%taxi%", "%imperialconsulate%", "%shipwreck%"
+    "%taxi%", "%imperialconsulate%", "%shipwreck%",
+    // Exact, so Overmap_Poi_Dungeon stays out. PolarCave already matches %cave%.
+    "Dungeon"
   ]
 };
 
@@ -9698,7 +9729,11 @@ const FUEL_BURN_SECONDS = {
   windtrapfilter1: 3 * 60 * 60,
   windtrapfilter2: 8 * 60 * 60,
   windtrapfilter3: 12 * 60 * 60,
-  windtrapfilter4: 24 * 60 * 60
+  windtrapfilter4: 24 * 60 * 60,
+  // 1.6.0, not measured: SolidFuelStats.BurnTime in DT_ItemTableSolidFuel from
+  // the public test client. That table matches every measured value above.
+  isotopefuel: 2 * 60 * 60,
+  processedice: 2.5
 };
 
 // Funcom's 1.4.10.2 hotfix applies a temporary 2x uptime multiplier to
@@ -9751,6 +9786,20 @@ const GENERATOR_TYPES = {
     buildingTypes: ["spicegenerator_placeable"],
     refill: { templateId: "SpicedFuelCell", stackSize: 499, maxStacks: 1, totalCap: 499 }
   },
+  // 1.6.0, from the public test client: BP_IsotopeGenerator_Placeable has the
+  // same 5-slot / 100-volume inventory as the fuel generator, but Isotope Fuel
+  // is volume 0.27, so 370 units should fill it. No refill until a 1.6.0 server
+  // confirms that: it is listed but never written. Both building_type spellings
+  // are listed, as for the 1.6.0 entries in BASE_INVENTORY_TYPES. The 2026
+  // uptime event ended before it existed, so the event never covers it.
+  isotope: {
+    name: "Isotope Generator",
+    fuelName: "Isotope Fuel",
+    fuels: ["isotopefuel"],
+    buildingTypes: ["isotopegenerator_placeable", "c4isotopegenerator_placeable"],
+    uptimeEvent: false,
+    refill: null
+  },
   windTurbineOmni: {
     name: "Omnidirectional Wind Turbine",
     fuelName: "Low-grade Lubricant",
@@ -9801,10 +9850,23 @@ const GENERATOR_TYPES = {
     windtrap: true,
     volumeCap: 5,
     refill: { templateId: "WindTrapFilter4", stackSize: 5, maxStacks: 1, totalCap: 5 }
+  },
+  // 1.6.0, from the public test client. Burns Processed Ice to speed up
+  // refineries and draws 400 power, so like a windtrap it stays out of the
+  // base-level generator totals. Its 5 slots / volume 25 should hold 25,000 ice
+  // (17h 21m), but no refill until a 1.6.0 server confirms that.
+  coolingSystem: {
+    name: "Industrial Cooling System",
+    fuelName: "Processed Ice",
+    fuels: ["processedice"],
+    buildingTypes: ["supercooler_placeable", "c4supercooler_placeable"],
+    uptimeEvent: false,
+    consumer: true,
+    refill: null
   }
 };
 
-const GENERATOR_TYPE_ORDER = ["fuel", "spice", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap"];
+const GENERATOR_TYPE_ORDER = ["fuel", "spice", "isotope", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap", "coolingSystem"];
 
 // Flattened (generator_type, template_id) pairs and (template_id, seconds) pairs,
 // shaped for unnest() so the query never interpolates a fuel name.
@@ -9837,6 +9899,8 @@ function refillCaps(repoRoot) {
   const caps = {};
   for (const type of GENERATOR_TYPE_ORDER) {
     const defaults = GENERATOR_TYPES[type].refill;
+    // No shipped cap means no refill, and an override cannot enable one.
+    if (!defaults) continue;
     const merged = { ...defaults, ...(overrides[type] || {}) };
     merged.templateId = defaults.templateId;
     merged.stackSize = clampInt(merged.stackSize, defaults.stackSize, 1, 10000);
@@ -9964,10 +10028,10 @@ export async function portalGeneratorFuel(db, baseIds, { now = new Date() } = {}
       uptimeEventEndsAt: uptimePolicy.endsAt,
       generators: []
     };
-    // Windtraps get their own card (generators[]) and count, but stay out of
-    // the base-level power totals below.
-    if (GENERATOR_TYPES[type].windtrap) {
-      current.windtrapCount += detail.generatorCount;
+    // Windtraps and cooling systems get their own card (generators[]), but stay
+    // out of the base-level power totals below.
+    if (GENERATOR_TYPES[type].windtrap || GENERATOR_TYPES[type].consumer) {
+      if (GENERATOR_TYPES[type].windtrap) current.windtrapCount += detail.generatorCount;
       current.generators.push(detail);
       current.generators.sort((left, right) =>
         GENERATOR_TYPE_ORDER.indexOf(left.type) - GENERATOR_TYPE_ORDER.indexOf(right.type));
@@ -11821,7 +11885,9 @@ export async function refillBaseGenerators(db, repoRoot, baseId) {
   return db.transaction(async (tx) => {
     if (await baseIsBackedUp(tx, target)) throw new Error(BASE_REFILL_BACKED_UP_MESSAGE);
     const itemColumns = await columnsFor(tx, "items");
-    const devices = await baseGenerators(tx, target);
+    // Types without a cap are not refillable; a base with nothing else has
+    // nothing to do, which also lets a queued entry for it be dropped.
+    const devices = (await baseGenerators(tx, target)).filter((device) => caps[device.generator_type]);
     if (!devices.length) throw new Error(NO_POWER_DEVICES_MESSAGE);
 
     const refilled = [];
@@ -12796,6 +12862,17 @@ const WATER_TYPES = {
     buildingTypes: ["largewatercistern_placeable"],
     capacity: 100000
   },
+  // 1.6.0, not live-confirmed: m_WaterCapacity from the public test client's
+  // DT_PlaceableData_Functional_PolarCap. The same field gives exactly the
+  // confirmed capacities above. Its asset is DA_BLD_B1C4_WaterTower_Placeable,
+  // so both spellings are listed. Refill stays off until a 1.6.0 server
+  // confirms the capacity.
+  waterTower: {
+    name: "Water Tower",
+    buildingTypes: ["watertower_placeable", "b1c4_watertower_placeable"],
+    capacity: 750000,
+    refillable: false
+  },
   windtrap: {
     name: "Windtrap",
     buildingTypes: ["windtrap_placeable"],
@@ -12829,7 +12906,7 @@ const WATER_TYPES = {
 };
 
 const WATER_TYPE_ORDER = [
-  "waterCistern", "mediumWaterCistern", "largeWaterCistern",
+  "waterCistern", "mediumWaterCistern", "largeWaterCistern", "waterTower",
   "windtrap", "largeWindtrap", "bloodWaterExtractor", "bloodWaterExtractorAdvanced"
 ];
 
@@ -12939,7 +13016,7 @@ export async function baseWater(db, baseId) {
   return { supported: true, baseId: target, containers };
 }
 
-// Every water device at a base, individually. Refill and the auto-refill scan
+// Every refillable water device at a base, individually. Refill and the auto-refill scan
 // (like baseGeneratorFuelLevels) need to see and write each one, not just a
 // per-type total -- entity_id is resolved here through the same guarded
 // lateral used by baseWater, so reading and writing can never disagree about
@@ -12973,7 +13050,7 @@ export async function baseWaterDevices(db, baseId) {
       limit 1
     ) entity on true
     order by placeable_id`, [target, types, buildingTypes]);
-  return result.rows;
+  return result.rows.filter((row) => WATER_TYPES[row.water_type]?.refillable !== false);
 }
 
 export async function supportsWaterRefill(db) {
@@ -13147,7 +13224,23 @@ const BASE_INVENTORY_TYPES = {
       // asset name shipped in the paks. Both are listed so a rename in a
       // future patch cannot silently empty the tab.
       spicesilo_placeable: "Small Storage Container",
-      smallstoragecontainer_placeable: "Small Storage Container"
+      smallstoragecontainer_placeable: "Small Storage Container",
+      // Game update 1.6.0 (Polar Cap), from the public test client only. Each
+      // ships as DA_BLD_C4<Name>_Placeable while its placement-data row drops
+      // the C4, and no placed instance has been seen yet, so both spellings
+      // are listed. Labels are the patents' in-game names.
+      ammocontainer_placeable: "Ammunition Chest",
+      c4ammocontainer_placeable: "Ammunition Chest",
+      componentscontainer_placeable: "Salvage Locker",
+      c4componentscontainer_placeable: "Salvage Locker",
+      medicalcontainer_placeable: "Medical Storage Bin",
+      c4medicalcontainer_placeable: "Medical Storage Bin",
+      orecontainer_placeable: "Mineral Vault",
+      c4orecontainer_placeable: "Mineral Vault",
+      sandcontainer_placeable: "Sand Silo",
+      c4sandcontainer_placeable: "Sand Silo",
+      schematiccontainer_placeable: "Schematic Archive",
+      c4schematiccontainer_placeable: "Schematic Archive"
     }
   },
   refining: {
@@ -13162,7 +13255,12 @@ const BASE_INVENTORY_TYPES = {
       // Large are separate buildables, unlike the size-prefixed ore ones.
       spicerefinery_placeable: "Spice Refinery",
       mediumspicerefinery_placeable: "Medium Spice Refinery",
-      largespicerefinery_placeable: "Large Spice Refinery"
+      largespicerefinery_placeable: "Large Spice Refinery",
+      // 1.6.0, both spellings as for the storage entries above.
+      icerefinery_placeable: "Ice Refinery",
+      c4icerefinery_placeable: "Ice Refinery",
+      fastrefinery_placeable: "Rapid Refinery",
+      c4fastrefinery_placeable: "Rapid Refinery"
     }
   },
   crafting: {
@@ -13193,7 +13291,10 @@ const BASE_INVENTORY_TYPES = {
       // singular "Vehicle" a prior pak-only read assumed.
       advanced_vehiclesfabricator_placeable: "Advanced Vehicles Fabricator",
       advancedweaponsfabricator_placeable: "Advanced Weapons Fabricator",
-      advancedwearablesfabricator_placeable: "Advanced Garment Fabricator"
+      advancedwearablesfabricator_placeable: "Advanced Garment Fabricator",
+      // 1.6.0, both spellings as for the storage entries above.
+      polarfabricator_placeable: "Polar Fabricator",
+      c4polarfabricator_placeable: "Polar Fabricator"
     }
   },
   other: {
