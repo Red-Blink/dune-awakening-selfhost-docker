@@ -3697,7 +3697,22 @@
     "Trigger",
     "Webhook",
     "event",
-    "events"
+    "events",
+    "Admin Tools sections",
+    "Character Transfer",
+    "Live Tools",
+    "Restart Schedule",
+    "Column Search",
+    "Database sections",
+    "SQL Console",
+    "Status & Access",
+    "Controls",
+    "Server Control sections",
+    "Filter services",
+    "Live",
+    "Loading services...",
+    "No service matches.",
+    "Paused"
   ],
   "translations": {
     "FR": {
@@ -20696,7 +20711,21 @@
       "Social Hub": "Sozialer Treffpunkt",
       "Trigger": "Auslöser",
       "event": "Ereignis",
-      "events": "Ereignisse"
+      "events": "Ereignisse",
+      "Admin Tools sections": "Bereiche der Admin-Tools",
+      "Character Transfer": "Charaktertransfer",
+      "Live Tools": "Live-Werkzeuge",
+      "Restart Schedule": "Neustart-Zeitplan",
+      "Column Search": "Spaltensuche",
+      "Database sections": "Datenbankbereiche",
+      "SQL Console": "SQL-Konsole",
+      "Status & Access": "Status & Zugang",
+      "Controls": "Steuerung",
+      "Server Control sections": "Bereiche der Serversteuerung",
+      "Filter services": "Dienste filtern",
+      "Loading services...": "Dienste werden geladen...",
+      "No service matches.": "Kein Dienst passt.",
+      "Paused": "Pausiert"
     },
     "PL": {
       "Game Server Connections": "Połączenia Serwerów Gry",

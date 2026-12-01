@@ -3,7 +3,8 @@ import { HomeHighlights } from "./HomeHighlights";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
 import type { Dispatch, SetStateAction } from "react";
 import type { Tab } from "../../App";
-import { ChevronDown, History, Play, Trash2 } from "lucide-react";
+import { Activity, ChevronDown, History, Play, Power, Settings2, Trash2 } from "lucide-react";
+import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { serverApi, type PerformanceSnapshot, type RestartHistoryResponse, type RestartHistoryRow } from "../../api/server";
 import { ServerHostnameSetting, useServerHostname } from "./ServerHostnameSetting";
 import { getServerPorts } from "../../api/serverPorts";
@@ -895,6 +896,14 @@ function HomeTaskResultCard({ result }: { result: HomeTaskResult }) {
   </div>;
 }
 
+// Server Control sections as page tabs (components/common/PageTabs.tsx).
+const SERVER_CONTROL_TABS: PageTab[] = [
+  { id: "controls", label: "Controls", icon: Power, widgets: ["server.lifecycle"] },
+  { id: "configuration", label: "Configuration", icon: Settings2, widgets: ["server.config", "server.token"] },
+  { id: "health", label: "Health", icon: Activity, widgets: ["server.readiness", "server.ports", "server.doctor"] },
+  { id: "history", label: "Restart History", icon: History, widgets: ["server.history"] }
+];
+
 export function ServerPanel(props: {
   setTask: (task: Task) => void;
   setStatus: (text: string) => void;
@@ -1441,10 +1450,13 @@ export function ServerPanel(props: {
     const id = window.setTimeout(() => setStorageCleanupResult(null), 10400);
     return () => window.clearTimeout(id);
   }, [storageCleanupResult?.status, storageCleanupResult?.title]);
+  const serverTabs = usePageTabs("arrakis.serverControlTab", SERVER_CONTROL_TABS);
+  const shows = serverTabs.shows;
   return (
     <LayoutZone page="Server Control" className="panel server-control-panel">
       <h2 className="wide">Server Controls</h2>
-      <LayoutWidget id="server.config" widgetTitle="Server Configurations">
+      {!serverTabs.layoutEditMode && <PageTabBar tabs={SERVER_CONTROL_TABS} active={serverTabs.active} onSelect={serverTabs.select} label="Server Control sections" idPrefix="server-control-tab" />}
+      {shows("server.config") && <LayoutWidget id="server.config" widgetTitle="Server Configurations">
         <section className="action-section server-title-section">
           <h4>Server Configurations</h4>
           <div className="action-line title-action-line">
@@ -1460,8 +1472,8 @@ export function ServerPanel(props: {
             </span>}
           </div>
         </section>
-      </LayoutWidget>
-      <LayoutWidget id="server.lifecycle" widgetTitle="Battlegroup & Service Controls">
+      </LayoutWidget>}
+      {shows("server.lifecycle") && <LayoutWidget id="server.lifecycle" widgetTitle="Battlegroup & Service Controls">
         <div className="action-row">
           <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.running || serverState.starting} onClick={() => runServerAction("start")}><Play size={16} /> Start</button>
           <button disabled={titleSaving || funcomTokenSaving || scheduleSaving || serviceRestartRunning || runningAction === "stop" || (!actionRunning && serverState.stopped)} onClick={() => runServerAction("stop")}>Stop</button>
@@ -1479,17 +1491,17 @@ export function ServerPanel(props: {
             <strong className={serviceRestartResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(serviceRestartResult.title, serviceRestartResult.status === "running")}</strong>
           </span>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="server.history" widgetTitle="Restart History">
+      </LayoutWidget>}
+      {shows("server.history") && <LayoutWidget id="server.history" widgetTitle="Restart History">
         <RestartHistoryPanel refreshKey={`${taskResult?.status || ""}:${serviceRestartResult?.status || ""}`} />
-      </LayoutWidget>
-      <LayoutWidget id="server.readiness" widgetTitle="Readiness Timeline">
+      </LayoutWidget>}
+      {shows("server.readiness") && <LayoutWidget id="server.readiness" widgetTitle="Readiness Timeline">
         <ReadinessTimeline text={props.readiness} statusText={props.status} />
-      </LayoutWidget>
-      <LayoutWidget id="server.ports" widgetTitle="Port Checklist">
+      </LayoutWidget>}
+      {shows("server.ports") && <LayoutWidget id="server.ports" widgetTitle="Port Checklist">
         <PortChecklist text={props.ports} statusText={props.status} />
-      </LayoutWidget>
-      <LayoutWidget id="server.token" widgetTitle="Change Funcom Token">
+      </LayoutWidget>}
+      {shows("server.token") && <LayoutWidget id="server.token" widgetTitle="Change Funcom Token">
         <section className="action-section">
           <div className="panel-title"><h4>Change Funcom Token</h4></div>
           <div className="action-line funcom-token-action-line">
@@ -1501,8 +1513,8 @@ export function ServerPanel(props: {
             </span>}
           </div>
         </section>
-      </LayoutWidget>
-      <LayoutWidget id="server.doctor" widgetTitle="Doctor Diagnostics & Storage Cleanup">
+      </LayoutWidget>}
+      {shows("server.doctor") && <LayoutWidget id="server.doctor" widgetTitle="Doctor Diagnostics & Storage Cleanup">
         <DoctorSummary
           text={props.doctor}
           readiness={props.readiness}
@@ -1517,7 +1529,7 @@ export function ServerPanel(props: {
         />
         {networkBindResult && <HomeTaskResultCard result={networkBindResult} />}
         {storageCleanupResult && <HomeTaskResultCard result={storageCleanupResult} />}
-      </LayoutWidget>
+      </LayoutWidget>}
     </LayoutZone>
   );
 }

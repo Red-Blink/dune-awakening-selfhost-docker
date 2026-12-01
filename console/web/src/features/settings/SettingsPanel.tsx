@@ -10,29 +10,16 @@ import { EncryptedApiSection } from "./EncryptedApiSection";
 import { WebhooksSection } from "./WebhooksSection";
 import { ConsoleAccessNotice, type ConsoleAccessStatus } from "./ConsoleAccessNotice";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
-import { useSkinConfig } from "../../skins/useSkinConfig";
+import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 
-// Settings are grouped into tabs. Each tab lists the layout widgets it shows;
-// in the skin layout editor every widget stays visible so it can be arranged.
-type SettingsTabId = "general" | "security" | "api" | "notifications" | "system";
-const SETTINGS_TABS: { id: SettingsTabId; label: string; icon: typeof Settings2; widgets: string[] }[] = [
+// Settings are grouped into tabs; see components/common/PageTabs.tsx.
+const SETTINGS_TABS: PageTab[] = [
   { id: "general", label: "General", icon: Settings2, widgets: ["settings.serverStartup", "settings.publicProfile", "settings.access"] },
   { id: "security", label: "Security", icon: KeyRound, widgets: ["settings.password", "settings.webPort"] },
   { id: "api", label: "API & Integrations", icon: Plug, widgets: ["settings.encryptedApi", "settings.apiKeys"] },
   { id: "notifications", label: "Notifications", icon: Bell, widgets: ["settings.webhooks"] },
   { id: "system", label: "System", icon: Server, widgets: ["settings.runtime"] }
 ];
-const SETTINGS_TAB_STORAGE_KEY = "arrakis.settingsTab";
-
-function initialSettingsTab(): SettingsTabId {
-  try {
-    const stored = window.localStorage.getItem(SETTINGS_TAB_STORAGE_KEY);
-    if (SETTINGS_TABS.some((tab) => tab.id === stored)) return stored as SettingsTabId;
-  } catch {
-    // Storage blocked: start on the first tab.
-  }
-  return "general";
-}
 
 type SettingsTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
 type PublicDirectorySettings = {
@@ -90,17 +77,7 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
   const [serverStartupOpen, setServerStartupOpen] = useState(true);
   const [serverStartupSaving, setServerStartupSaving] = useState(false);
   const [serverStartupResult, setServerStartupResult] = useState<SettingsTaskResult | null>(null);
-  const [activeTab, setActiveTab] = useState<SettingsTabId>(initialSettingsTab);
-  const [, layoutEditMode] = useSkinConfig();
-  const visibleWidgets = new Set(layoutEditMode
-    ? SETTINGS_TABS.flatMap((tab) => tab.widgets)
-    : SETTINGS_TABS.find((tab) => tab.id === activeTab)?.widgets || []);
-  const shows = (widgetId: string) => visibleWidgets.has(widgetId);
-
-  function selectTab(tab: SettingsTabId) {
-    setActiveTab(tab);
-    try { window.localStorage.setItem(SETTINGS_TAB_STORAGE_KEY, tab); } catch { /* per-viewer convenience only */ }
-  }
+  const { active: activeTab, select: selectTab, layoutEditMode, shows } = usePageTabs("arrakis.settingsTab", SETTINGS_TABS);
   async function refresh() {
     const nextSettings = await api<Record<string, unknown>>("/api/settings");
     setSettings(nextSettings);
@@ -305,11 +282,7 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
     {serverListingError && <p className="error settings-server-listing-error">{serverListingError}</p>}
     {serverListingVisible && serverListingEnabled && publicDirectory.probeError &&
       <p className="error settings-server-listing-error">Server listing issue: {publicDirectory.probeError}</p>}
-    {!layoutEditMode && <nav className="settings-page-tabs" role="tablist" aria-label="Settings sections">
-      {SETTINGS_TABS.map(({ id, label, icon: Icon }) => <button type="button" key={id} role="tab" id={`settings-tab-${id}`}
-        aria-selected={activeTab === id} aria-controls="settings-tab-panel" className={activeTab === id ? "active" : ""}
-        onClick={() => selectTab(id)}><Icon size={16} aria-hidden="true" /><span>{label}</span></button>)}
-    </nav>}
+    {!layoutEditMode && <PageTabBar tabs={SETTINGS_TABS} active={activeTab} onSelect={selectTab} label="Settings sections" idPrefix="settings-tab" panelId="settings-tab-panel" />}
     <div id="settings-tab-panel" role={layoutEditMode ? undefined : "tabpanel"} aria-labelledby={layoutEditMode ? undefined : `settings-tab-${activeTab}`}>
     <LayoutZone page="Settings" className="settings-section-stack">
       {shows("settings.publicProfile") && <LayoutWidget id="settings.publicProfile" widgetTitle="Public Listing Profile">
