@@ -448,6 +448,38 @@ export function SidebarNavIndicators({ item, onlinePlayerCount, addonUpdatesAvai
   return null;
 }
 
+export function useSidebarOnlineCount(authenticated: boolean) {
+  const [sample, setSample] = useState({ count: 0, requestedAt: -1 });
+  const reportOnlinePlayerCount = useCallback((count: number, requestedAt: number) => {
+    setSample((current) => requestedAt >= current.requestedAt ? { count, requestedAt } : current);
+  }, []);
+
+  useEffect(() => {
+    if (!authenticated) {
+      setSample({ count: 0, requestedAt: -1 });
+      return;
+    }
+    let cancelled = false;
+    async function refreshOnlinePlayers() {
+      const requestedAt = performance.now();
+      try {
+        const count = await playersApi.onlineCount();
+        if (!cancelled) reportOnlinePlayerCount(count, requestedAt);
+      } catch {
+        // A failed refresh cannot tell us how many players are online.
+      }
+    }
+    void refreshOnlinePlayers();
+    const id = window.setInterval(refreshOnlinePlayers, 15_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [authenticated, reportOnlinePlayerCount]);
+
+  return { onlinePlayerCount: sample.count, reportOnlinePlayerCount };
+}
+
 function DiscordLogo({ size = 18 }: { size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
     <path fill="currentColor" d="M20.3 4.4A18.4 18.4 0 0 0 15.8 3l-.2.4a13.1 13.1 0 0 1 4 2 14.2 14.2 0 0 0-5-1.5 14.8 14.8 0 0 0-5.2 0 14.2 14.2 0 0 0-5 1.5 13.1 13.1 0 0 1 4-2L8.2 3a18.4 18.4 0 0 0-4.5 1.4C.9 8.5.1 12.5.5 16.5A18.7 18.7 0 0 0 6 19.2l.7-.9a11.6 11.6 0 0 1-1.8-.9l.4-.3a13.2 13.2 0 0 0 13.4 0l.4.3a11.6 11.6 0 0 1-1.8.9l.7.9a18.7 18.7 0 0 0 5.5-2.7c.5-4.6-.8-8.5-3.2-12.1ZM8.4 14.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7.2 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z" />
@@ -561,7 +593,7 @@ export function App() {
   const [pinnedAddons, setPinnedAddons] = useState<PinnedAddon[]>(() => loadPinnedAddons());
   const [selectedPinnedAddonId, setSelectedPinnedAddonId] = useState("");
   const [addonUpdatesAvailable, setAddonUpdatesAvailable] = useState(false);
-  const [onlinePlayerCount, setOnlinePlayerCount] = useState(0);
+  const { onlinePlayerCount, reportOnlinePlayerCount } = useSidebarOnlineCount(Boolean(auth && meLoaded && !isPlayerTier(userInfo?.tier) && access.can("players:read")));
   const [status, setStatus] = useState("");
   const [readiness, setReadiness] = useState("");
   const [ports, setPorts] = useState("");
@@ -756,7 +788,6 @@ export function App() {
       setSetupState(null);
       setSetupStateLoaded(false);
       setAddonUpdatesAvailable(false);
-      setOnlinePlayerCount(0);
       setPublicDirectoryStatus(null);
       return;
     }
@@ -823,25 +854,6 @@ export function App() {
     return () => {
       cancelled = true;
       window.clearInterval(timer);
-    };
-  }, [auth, meLoaded, userInfo?.tier, access]);
-
-  useEffect(() => {
-    if (!auth || !meLoaded || isPlayerTier(userInfo?.tier) || !access.can("players:read")) return;
-    let cancelled = false;
-    async function refreshOnlinePlayers() {
-      try {
-        const count = await playersApi.onlineCount();
-        if (!cancelled) setOnlinePlayerCount(count);
-      } catch {
-        if (!cancelled) setOnlinePlayerCount(0);
-      }
-    }
-    void refreshOnlinePlayers();
-    const id = window.setInterval(refreshOnlinePlayers, 15000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
     };
   }, [auth, meLoaded, userInfo?.tier, access]);
 
@@ -1420,6 +1432,7 @@ export function App() {
         <LazyTabBoundary label="Loading Players">
           <PlayersPanel
             onError={setError}
+            onOnlineCount={reportOnlinePlayerCount}
             confirmAction={confirmDialog}
             onOpenBase={(baseId) => {
               setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 }));
@@ -1660,7 +1673,7 @@ export function App() {
         }} />}
         {!redeploySetupOpen && !activeCustomDashboard && allowedTabs.includes("Services") && tab === "Services" && <LazyTabBoundary label="Loading Services"><ServicesPanel services={services} setServices={setServices} setTask={setTask} openLogs={(service) => { setRedeploySetupOpen(false); setSelectedLogService(service); setTab("Logs"); }} onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && allowedTabs.includes("Players") && tab === "Players" && isPlayerTier(userInfo?.tier) && <PlayerCharacterPage />}
-        {!redeploySetupOpen && !activeCustomDashboard && allowedTabs.includes("Players") && tab === "Players" && !isPlayerTier(userInfo?.tier) && <LazyTabBoundary label="Loading Players"><PlayersPanel onError={setError} confirmAction={confirmDialog} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} renderCharacterAdmin={(props) => <LazyTabBoundary label="Loading Player Details"><CharacterAdminUI {...props} onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} formatMutationResult={formatMutationResult} restartGate={restartGateChoice} /></LazyTabBoundary>} /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && allowedTabs.includes("Players") && tab === "Players" && !isPlayerTier(userInfo?.tier) && <LazyTabBoundary label="Loading Players"><PlayersPanel onError={setError} onOnlineCount={reportOnlinePlayerCount} confirmAction={confirmDialog} onOpenBase={(baseId) => { setBaseFocusRequest((current) => ({ baseId, nonce: current.nonce + 1 })); setTab("Bases"); }} renderCharacterAdmin={(props) => <LazyTabBoundary label="Loading Player Details"><CharacterAdminUI {...props} onError={setError} confirmAction={confirmDialog} waitForTask={waitForTaskSilently} formatMutationResult={formatMutationResult} restartGate={restartGateChoice} /></LazyTabBoundary>} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && allowedTabs.includes("Guilds") && tab === "Guilds" && isPlayerTier(userInfo?.tier) && <PlayerGuildPage />}
         {!redeploySetupOpen && !activeCustomDashboard && allowedTabs.includes("Guilds") && tab === "Guilds" && !isPlayerTier(userInfo?.tier) && <LazyTabBoundary label="Loading Guilds"><GuildsPanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && allowedTabs.includes("Bases") && tab === "Bases" && isPlayerTier(userInfo?.tier) && <PlayerAssetsPage kind="bases" />}
