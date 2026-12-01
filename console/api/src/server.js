@@ -1124,13 +1124,13 @@ async function handleApi(req, res) {
     sortDirection: url.searchParams.get("sortDirection") || "asc",
     inactiveWeeks: url.searchParams.get("recentOnly") === "1" ? resolvePlayerInactiveWeeks(config.repoRoot) : null,
     bannedFlsIds: bannedFlsIds(config.repoRoot)
-  }));
+  }), { "cache-control": "no-store" });
   if (path === "/api/players/online") return dbJson(res, () => duneDb.listPlayers(db, {
     status: "online",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 200,
     bannedFlsIds: bannedFlsIds(config.repoRoot)
-  }));
+  }), { "cache-control": "no-store" });
   if (path === "/api/players/search") return dbJson(res, () => duneDb.listPlayers(db, { q: url.searchParams.get("q") || "", bannedFlsIds: bannedFlsIds(config.repoRoot) }));
   // Must stay above the /api/players/<id>/... routes further down, which would
   // otherwise capture "deleted-characters" as a player id.
@@ -3374,12 +3374,12 @@ function updateEnvFileValue(key, value) {
   return updateEnvValue(config.repoRoot, key, value);
 }
 
-async function dbJson(res, fn) {
+async function dbJson(res, fn, headers) {
   try {
-    return json(res, 200, await fn());
+    return json(res, 200, await fn(), headers);
   } catch (error) {
     const payload = apiErrorPayload(error, error.unsupported ? 501 : 500);
-    return json(res, payload.status, { supported: false, ...payload.body });
+    return json(res, payload.status, { supported: false, ...payload.body }, headers);
   }
 }
 

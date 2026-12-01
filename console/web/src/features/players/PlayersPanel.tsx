@@ -23,6 +23,7 @@ export type CharacterAdminRenderProps = {
 type PlayersPanelProps = {
   onError: (text: string) => void;
   renderCharacterAdmin: (props: CharacterAdminRenderProps) => ReactNode;
+  onOnlineCount?: (count: number, requestedAt: number) => void;
   onOpenBase?: (baseId: string) => void;
   confirmAction?: (message: string, options?: { title?: string; confirmLabel?: string; warning?: string; danger?: boolean; details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[] }) => Promise<boolean>;
 };
@@ -53,7 +54,7 @@ function errorText(error: unknown) {
 
 type PlayersLoadParams = { q: string; page: number; pageSize: number; status: PlayerStatusFilter; sortColumn: string; sortDirection: SortDirection; recentOnly: boolean };
 
-export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confirmAction }: PlayersPanelProps) {
+export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confirmAction, onOnlineCount }: PlayersPanelProps) {
   const [viewMode, setViewMode] = useState<PlayersViewMode>("active");
   const [pvpVisible, setPvpVisible] = useState(false);
   const viewModes = PLAYERS_VIEW_MODES.filter(mode => mode.value !== 'pvp' || pvpVisible);
@@ -120,6 +121,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
 
   const load = useCallback(async (params: PlayersLoadParams, options: { silent?: boolean } = {}) => {
     const requestId = ++requestIdRef.current;
+    const requestedAt = performance.now();
     if (!options.silent) onError("");
     try {
       const result = await playersApi.list(params);
@@ -128,6 +130,10 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       const nextTotalCount = result.totalCount || 0;
       const lastPage = Math.max(0, Math.ceil(nextTotalCount / params.pageSize) - 1);
       const nextStatusFilterSupported = result.capabilities?.statusFilterApplied !== false;
+      if (nextStatusFilterSupported && !params.q && (params.status === "all" || params.status === "online")) {
+        const count = result.onlineCount ?? (params.status === "online" ? nextTotalCount : undefined);
+        if (count !== undefined) onOnlineCount?.(count, requestedAt);
+      }
       setStatusFilterSupported(nextStatusFilterSupported);
       setTotalCount(nextTotalCount);
       setTotalPlayers(result.totalPlayers || 0);
@@ -148,7 +154,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     } catch (error) {
       if (requestIdRef.current === requestId && !options.silent) onError(errorText(error));
     }
-  }, [onError]);
+  }, [onError, onOnlineCount]);
 
   useEffect(() => {
     // The deleted-characters view has its own fetch and its own Refresh button.
@@ -179,6 +185,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
 
     return () => {
       cancelled = true;
+      requestIdRef.current++;
       window.clearTimeout(timeoutId);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };

@@ -43,6 +43,20 @@ const bannedPlayer = {
   total_playtime_seconds: 3665
 };
 
+it("reports the server's online total even when the Players table is paginated", async () => {
+  vi.mocked(playersApi.list).mockResolvedValue({
+    rows: [bannedPlayer], totalCount: 30, totalPlayers: 30, onlineCount: 2,
+    capabilities: { statusFilterApplied: true }
+  });
+  const onOnlineCount = vi.fn();
+  render(<PlayersPanel onError={vi.fn()} onOnlineCount={onOnlineCount} renderCharacterAdmin={() => null} />);
+  await waitFor(() => expect(onOnlineCount).toHaveBeenCalledWith(2, expect.any(Number)));
+  onOnlineCount.mockClear();
+  fireEvent.change(screen.getByLabelText("Filter"), { target: { value: "banned" } });
+  await waitFor(() => expect(playersApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ status: "banned" })));
+  expect(onOnlineCount).not.toHaveBeenCalled();
+});
+
 it('hides PvP on a confirmed PvE-only server in both Players views', async () => {
   vi.mocked(playersApi.listSettings).mockResolvedValue({
     settings: { inactiveWeeks: null }, defaults: { inactiveWeeks: null },
