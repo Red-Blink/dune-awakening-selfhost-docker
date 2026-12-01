@@ -37,7 +37,7 @@ type BasesPanelProps = {
 type SharedWithEntry = { name: string; rank: number; label: string };
 
 type GeneratorEntry = {
-  type: "fuel" | "spice" | "isotope" | "windTurbineOmni" | "windTurbineDirectional" | "windtrap" | "largeWindtrap";
+  type: "fuel" | "spice" | "isotope" | "windTurbineOmni" | "windTurbineDirectional" | "windtrap" | "largeWindtrap" | "coolingSystem";
   name: string;
   fuelName: string;
   fuelCells: number;
@@ -243,6 +243,9 @@ function queueRestartTarget(partitionMap: string, partitionId: number, dimension
 function isWindtrapType(type: string) {
   return type === "windtrap" || type === "largeWindtrap";
 }
+
+// Fuels whose name is already a mass noun, so a count takes no plural "s".
+const UNCOUNTED_FUEL_TYPES = new Set(["isotope", "coolingSystem"]);
 
 // Every device a generator refill writes to: generators plus windtraps, less
 // Isotope Generators, which the API does not refill yet.
@@ -1822,10 +1825,10 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
                 <div className="bases-card" key={`${generator.type}-${index}`}>
                   <div className="bases-card-title">{generator.name}</div>
                   <dl className="bases-card-stats">
-                    <dt>{windtrap ? "Windtraps" : "Generators"}</dt>
+                    <dt>{windtrap ? "Windtraps" : generator.type === "coolingSystem" ? "Cooling Systems" : "Generators"}</dt>
                     <dd>{generator.generatorCount.toLocaleString()}</dd>
                     <dt>{windtrap ? "Filters Queued" : "Fuel Queued"}</dt>
-                    <dd>{generator.fuelCells.toLocaleString()} {generator.fuelName}{generator.fuelCells === 1 ? "" : "s"}</dd>
+                    <dd>{generator.fuelCells.toLocaleString()} {generator.fuelName}{generator.fuelCells === 1 || UNCOUNTED_FUEL_TYPES.has(generator.type) ? "" : "s"}</dd>
                     {!hasNoQueuedFuel(generator.unstockedCount, generator.generatorCount) ? (
                       <>
                         <dt>Lowest Queued <br />Reserve</dt>
