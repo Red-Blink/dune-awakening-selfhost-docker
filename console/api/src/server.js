@@ -102,6 +102,7 @@ import { deliverMapChatToRecipients } from "./services/mapChatDelivery.js";
 import { applySavedLandsraadMilestonePreset, createLandsraadMilestoneReconciler, readLandsraadMilestonePreset, saveLandsraadMilestonePreset } from "./services/landsraadMilestones.js";
 import { exportBlueprint, importBlueprint, listBlueprints, deleteBlueprint } from "./blueprints.js";
 import { BaseBackupError, baseBackupHttpError, checkBaseBackupDeletable, deleteBaseBackup, exportBaseBackup, exportLiveBase, importBaseBackup, listBaseBackups, updateBaseBackup } from "./baseBackups.js";
+import { loadJourneyTagsData } from "./services/journeyTags.js";
 import { readSteamBuildId } from "./services/steamBuild.js";
 import { getCommunityBlueprint, getCommunityBlueprintPreview, listCommunityBlueprints } from "./services/blueprintCatalog.js";
 import { createZipArchive } from "./services/zipArchive.js";
@@ -639,7 +640,6 @@ let playerAnnouncementsAutoLastRun = 0;
 let playerAnnouncementsAutoNextAllowedRun = 0;
 let restartQueueAutoRunning = false;
 let restartQueueAutoLastRun = 0;
-const journeyTagsData = loadJourneyTagsData();
 const memoryBalancer = createMemoryBalancer(config);
 const deathPoller = createDeathPoller(config);
 const combatHistory = createCombatHistory(db, { mockMode: config.mockMode });
@@ -933,23 +933,7 @@ async function editPlayerJourney(playerId, body, edit) {
   if (build && body.confirmedBuild !== build) {
     throw new Error(`The journey catalog has not been verified for server build ${build}. Reload the Journey tab and confirm this build before applying the change.`);
   }
-  return edit(db, playerId, body, journeyTagsData);
-}
-
-let journeyTagsDataCache = null;
-function loadJourneyTagsData() {
-  const file = join(config.repoRoot, "runtime", "data", "journey-tags.json");
-  try {
-    const mtimeMs = statSync(file).mtimeMs;
-    if (journeyTagsDataCache && journeyTagsDataCache.file === file && journeyTagsDataCache.mtimeMs === mtimeMs) {
-      return journeyTagsDataCache.data;
-    }
-    const data = JSON.parse(readFileSync(file, "utf8"));
-    journeyTagsDataCache = { file, mtimeMs, data };
-    return data;
-  } catch {
-    return { journey_node_tags: {} };
-  }
+  return edit(db, playerId, body, loadJourneyTagsData(config.repoRoot));
 }
 
 async function maybeAutoStartStackOnBoot() {
@@ -2094,15 +2078,15 @@ async function handleApi(req, res) {
       inactiveWeeks: url.searchParams.get("recentOnly") === "1" ? resolvePlayerInactiveWeeks(config.repoRoot) : null,
       bannedFlsIds: bannedFlsIds(config.repoRoot),
       onlyPlayerControllerId
-    }));
+    }), { "cache-control": "no-store" });
     if (path === "/api/players/online") return dbJson(res, () => duneDb.listPlayers(db, {
       status: "online",
       page: url.searchParams.get("page") || 0,
       pageSize: url.searchParams.get("pageSize") || 200,
       bannedFlsIds: bannedFlsIds(config.repoRoot),
       onlyPlayerControllerId
-    }));
-    if (path === "/api/players/search") return dbJson(res, () => duneDb.listPlayers(db, { q: url.searchParams.get("q") || "", bannedFlsIds: bannedFlsIds(config.repoRoot), onlyPlayerControllerId }));
+    }), { "cache-control": "no-store" });
+    if (path === "/api/players/search") return dbJson(res, () => duneDb.listPlayers(db, { q: url.searchParams.get("q") || "", bannedFlsIds: bannedFlsIds(config.repoRoot), onlyPlayerControllerId }), { "cache-control": "no-store" });
     // path === "/api/guilds" -- a linked player with no guild isn't a "go link
     // your character" problem, so it gets its own distinct message rather than
     // being folded into the notLinked case above.
@@ -2292,8 +2276,8 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/clean-inventory$/) && req.method === "POST") return playerTask(req, res, path, "adminCleanInventory", "CLEAN INVENTORY");
   if (path.match(/^\/api\/players\/[^/]+\/reset-progression$/) && req.method === "POST") return playerTask(req, res, path, "adminResetProgression", "RESET PROGRESSION");
   if (path.match(/^\/api\/players\/[^/]+\/add-currency$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.add-currency", "ADD CURRENCY", (playerId, body) => duneDb.addCurrency(db, playerId, body));
-  if (path.match(/^\/api\/players\/[^/]+\/add-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.add-faction-reputation", "ADD FACTION REPUTATION", (playerId, body) => duneDb.addFactionReputation(db, playerId, body, journeyTagsData));
-  if (path.match(/^\/api\/players\/[^/]+\/repair-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.repair-faction-reputation", "REPAIR FACTION REPUTATION", (playerId) => duneDb.repairFactionReputation(db, playerId, journeyTagsData));
+  if (path.match(/^\/api\/players\/[^/]+\/add-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.add-faction-reputation", "ADD FACTION REPUTATION", (playerId, body) => duneDb.addFactionReputation(db, playerId, body, loadJourneyTagsData(config.repoRoot)));
+  if (path.match(/^\/api\/players\/[^/]+\/repair-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.repair-faction-reputation", "REPAIR FACTION REPUTATION", (playerId) => duneDb.repairFactionReputation(db, playerId, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/repair-landsraad-quests$/) && req.method === "POST") return playerLandsraadQuestRepairRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/character-recovery$/) && req.method === "POST") return playerCharacterRecoveryRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/character-recovery$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.inspectDeletedCharacterRecovery);
@@ -2328,7 +2312,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/building-unlocks$/) && req.method === "GET") return buildingUnlocksRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/customizations$/) && req.method === "GET") return customizationGrantsRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/journey$/)) return dbPlayerRoute(req, res, path, async (database, playerId) => ({
-    ...await duneDb.playerJourney(database, playerId, journeyTagsData), unverifiedBuild: await unverifiedJourneyBuild()
+    ...await duneDb.playerJourney(database, playerId, loadJourneyTagsData(config.repoRoot)), unverifiedBuild: await unverifiedJourneyBuild()
   }));
   if (path.match(/^\/api\/players\/[^/]+\/inventory$/)) return dbPlayerRoute(req, res, path, duneDb.playerInventoryAll);
   if (path.match(/^\/api\/players\/[^/]+\/vehicles$/) && req.method === "GET") return dbPlayerRoute(req, res, path, async (database, playerId) => ownedViewForSession(session, await duneDb.listVehicles(database, { ...resultErrorText(session), playerId, pageSize: 200, access: effectiveAccess(session, playerAccessParam(url)), ...playerVehicleLimits(session) })));
@@ -2350,7 +2334,7 @@ async function handleApi(req, res) {
   })));
   if (path.match(/^\/api\/players\/[^/]+\/currency$/)) return dbPlayerRoute(req, res, path, duneDb.playerCurrency);
   if (path.match(/^\/api\/players\/[^/]+\/solaris-coin$/)) return dbPlayerRoute(req, res, path, duneDb.playerSolarisCoinTotal);
-  if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerFactions(database, playerId, journeyTagsData));
+  if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerFactions(database, playerId, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/intel$/)) return dbPlayerRoute(req, res, path, duneDb.playerIntel);
   if (path.match(/^\/api\/players\/[^/]+\/specs$/)) return dbPlayerRoute(req, res, path, duneDb.playerSpecs);
   if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerPosition(database, playerId, resultErrorText(session)));
@@ -3461,7 +3445,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     const addon = bridgePermission(req, id, "players:read");
     const playerId = String(body.playerId || "").trim();
     if (!playerId) return json(res, 400, { error: "playerId is required." });
-    const result = await duneDb.addonPlayerProgression(db, playerId, journeyTagsData);
+    const result = await duneDb.addonPlayerProgression(db, playerId, loadJourneyTagsData(config.repoRoot));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, playerId, ok: true });
     return json(res, 200, { ok: true, result });
   }
@@ -5676,12 +5660,12 @@ function updateEnvFileValues(fields) {
   return updateEnvValues(config.repoRoot, fields);
 }
 
-async function dbJson(res, fn) {
+async function dbJson(res, fn, headers) {
   try {
-    return json(res, 200, await fn());
+    return json(res, 200, await fn(), headers);
   } catch (error) {
     const payload = apiErrorPayload(error, error.unsupported ? 501 : 500);
-    return json(res, payload.status, { supported: false, ...payload.body });
+    return json(res, payload.status, { supported: false, ...payload.body }, headers);
   }
 }
 
