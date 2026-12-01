@@ -1,5 +1,6 @@
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { readJournalRows, readJournalRowsSince } from "./jsonlJournal.js";
 
 const MAX_ROWS = 500;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -63,37 +64,13 @@ function restartRowKey(row) {
   return `${row.id}|${row.finishedAt}`;
 }
 
-// Incremental reader for consumers that follow the journal (webhooks). The
-// shell scripts append from outside this process, so following the file is
-// the one mechanism that sees every restart. The cursor holds the last row's
-// key plus the file's size and mtime: an unchanged file is not re-read, and a
-// trim (appendRestartHistory rewrites the newest MAX_ROWS in place) is handled
-// by locating the last key rather than a byte offset. A first call returns no
-// rows, so a new consumer never replays history.
+// Incremental reader for webhooks; see readJournalRowsSince (jsonlJournal.js).
 export function readRestartRowsSince(file, cursor = {}, { maxRows = 20 } = {}) {
-  let size = 0;
-  let mtimeMs = 0;
-  try { ({ size, mtimeMs } = statSync(file)); } catch {}
-  if (typeof cursor.lastKey === "string" && cursor.size === size && cursor.mtimeMs === mtimeMs) return { rows: [], cursor };
-  const all = readRows(file);
-  const next = { lastKey: all.length ? restartRowKey(all[all.length - 1]) : "", size, mtimeMs };
-  if (typeof cursor.lastKey !== "string") return { rows: [], cursor: next };
-  let rows = all;
-  if (cursor.lastKey) {
-    const index = all.findLastIndex((row) => restartRowKey(row) === cursor.lastKey);
-    // A long outage may outlast journal retention. Recover the newest
-    // retained rows; avoid replaying older entries from a restored journal.
-    const cutoff = Date.parse(cursor.lastKey.slice(cursor.lastKey.lastIndexOf("|") + 1));
-    rows = index >= 0 ? all.slice(index + 1) : all.filter(row => Date.parse(row.finishedAt) >= cutoff);
-  }
-  return { rows: rows.slice(-maxRows), cursor: next };
+  return readJournalRowsSince(file, cursor, { normalize: normalizeRow, keyOf: restartRowKey, timeOf: (row) => row.finishedAt, maxRows });
 }
 
 function readRows(file) {
-  if (!existsSync(file)) return [];
-  return readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean).flatMap((line) => {
-    try { return [normalizeRow(JSON.parse(line))]; } catch { return []; }
-  });
+  return readJournalRows(file, normalizeRow);
 }
 
 function normalizeRow(row = {}) {

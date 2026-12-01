@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+const cards = JSON.parse(readFileSync(
+  new URL("../src/duneDb/journey-cards.json", import.meta.url),
+  "utf8"
+));
 const catalog = JSON.parse(readFileSync(
   new URL("../../../runtime/data/journey-tags.json", import.meta.url),
   "utf8"
@@ -17,7 +21,7 @@ test("new quest contracts keep their native completion tags and tagless contract
 });
 
 test("journey catalog contains the verified official display names", () => {
-  assert.equal(Object.keys(catalog.journey_aliases).length, 971);
+  assert.equal(Object.keys(catalog.journey_aliases).length, 1330);
   assert.equal(catalog.journey_aliases.DA_MQ_NPEAutocompleted, "The Fall of the Proteus");
   assert.equal(catalog.journey_aliases.DA_FQ_ClimbTheRanks, "The War of Assassins");
   assert.equal(catalog.journey_aliases.DA_SQ_OverlandMap, "Greater Arrakis");
@@ -49,7 +53,9 @@ test("top-level journeys retain the reference website order", () => {
     "DA_MQ_TheGreatConventionPt2",
     "DA_SQ_Sheol",
     "DA_FQ_ClimbTheRanks",
-    "DA_SQ_VermiliusGap"
+    "DA_SQ_VermiliusGap",
+    "DA_SQ_WaterWars",
+    "DA_SQ_PolarCap"
   ]);
 });
 
@@ -77,4 +83,45 @@ test("journey catalog includes Sietch interaction completion metadata", () => {
       "Journey.TheSietch.Interactions.SafeInteracted"
     ]
   );
+});
+
+test("1.6 journeys have official names, order and contracts", () => {
+  const chapters = [
+    ["PreludeToWaterWars", "Whispers of Thirst"],
+    ["GainAccess", "The Water Crisis"],
+    ["FirstContact", "Ripples of War"],
+    ["SettlingIn", "A Moat Against the Cold"],
+    ["NoMansLand", "Drip-fed directions"],
+    ["TheCrash", "A Maelstrom of Trouble"],
+    ["TheMansion", "The Summer Mansion"],
+    ["TheWall", "The Ice Must Flow"],
+    ["TheIceCap", "The Frozen Heart"],
+    ["TheFacility", "The Facility"],
+    ["TheEnd", "A Crisis Averted"]
+  ].map(([id, name]) => [`DA_SQ_WaterWars.${id}`, name]);
+  assert.equal(catalog.journey_aliases.DA_SQ_WaterWars, "Blood and Ice");
+  assert.deepEqual(catalog.journey_children.DA_SQ_WaterWars, chapters.map(([id]) => id));
+  for (const [id, name] of chapters) assert.equal(catalog.journey_aliases[id], name);
+  assert.equal(catalog.journey_aliases.DA_SQ_PolarCap, "Polar Cap");
+  assert.equal(catalog.journey_aliases["DA_FQ_ClimbTheRanks.Rank10_PolarCap_Atreides"], "The Janus Deception");
+  assert.equal(catalog.journey_aliases.DA_LDR_Gathering_ControlledExtraction, "Controlled Extraction");
+  assert.equal(Object.keys(catalog.contract_tags).filter((id) => id.startsWith("DA_CT_PolarCap_")).length, 25);
+  assert.equal(catalog.contract_aliases.PolarCap_Funnel_ElaraWaterWars, "DA_CT_PolarCap_Funnel_ElaraWaterWars");
+});
+
+test("journey cards only reference cards that exist, and every 1.6 card is named", () => {
+  const references = (condition) => condition
+    ? [...(condition.t === "N" ? [condition.n] : []), ...(condition.c || []).flatMap(references)] : [];
+  // The game itself points at this step's old place in the journey.
+  const stale = new Set(["DA_SQ_WaterWars.TheIceCap.StopLingar.KillLingar"]);
+  for (const [id, card] of Object.entries(cards)) {
+    for (const child of card.c || []) assert.ok(cards[child], `${id} lists the missing child ${child}`);
+    for (const target of [...references(card.r), ...references(card.k)]) {
+      assert.ok(cards[target] || stale.has(target), `${id} depends on the missing card ${target}`);
+    }
+    if (/^DA_SQ_(WaterWars|PolarCap)|_PolarCap_(Atreides|Harkonnen)/.test(id)) {
+      assert.ok(catalog.journey_aliases[id], `${id} has no display name`);
+      assert.deepEqual(catalog.journey_node_tags[id], card.ta, `${id} tags differ between catalogs`);
+    }
+  }
 });

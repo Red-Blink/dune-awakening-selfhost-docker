@@ -56,3 +56,30 @@ test("Copper Required updates only existing tag counters and leaves other contra
   const result = planJourneyChange([row(id, previous)], new Set([tag]), null, true, [tag]);
   assert.deepEqual(result.changes, [{ id, complete: { 0: { Count: 2 }, 2: { Count: 1 } }, reveal: true }]);
 });
+
+test("completing Whispers of Thirst sets its native tags and leaves the rest of Blood and Ice open", () => {
+  const prelude = "DA_SQ_WaterWars.PreludeToWaterWars";
+  const plan = planJourneyChange([row("DA_SQ_WaterWars", {}), row("DA_SQ_WaterWars.GainAccess", {}, {})], new Set(), prelude, true);
+  const changes = new Map(plan.changes.map(change => [change.id, change]));
+  assert.equal(changes.get(prelude).complete, true);
+  assert.equal(changes.get(prelude + ".ANewMission.MeetElara").complete, true);
+  assert.notEqual(changes.get("DA_SQ_WaterWars")?.complete, true);
+  assert.notEqual(changes.get("DA_SQ_WaterWars.GainAccess")?.complete, true);
+  assert.ok(plan.add.includes("Journey.WaterWars.Intro.CrashCinematic"));
+  assert.ok(!plan.add.includes("Journey.WaterWars.ContractAvailable"));
+});
+
+test("resetting Whispers of Thirst clears the tags its steps added", () => {
+  const prelude = "DA_SQ_WaterWars.PreludeToWaterWars";
+  const meet = prelude + ".ANewMission.MeetElara";
+  const tag = "Journey.WaterWars.Intro.CrashCinematic";
+  const plan = planJourneyChange([row(meet, true), row(prelude, true)], new Set([tag]), prelude, false);
+  assert.deepEqual(plan.changes.find(change => change.id === meet).complete, {});
+  assert.ok(plan.remove.includes(tag));
+});
+
+test("talking to Tekna teaches the insulated armor recipes", () => {
+  const plan = planJourneyChange([], new Set(), "DA_SQ_WaterWars.FirstContact.FindHelp.TalkToVendor", true);
+  assert.equal(plan.recipes.length, 10);
+  assert.ok(plan.recipes.every(recipe => recipe.startsWith("Insulated_Combat_Choam_")));
+});

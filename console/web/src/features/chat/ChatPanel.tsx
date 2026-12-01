@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageCircle, RefreshCw, Search, Settings2, Trash2 } from "lucide-react";
 import { chatApi, type ChatHistory, type ChatSettings } from "../../api/chat";
+import { chatContextLines } from "./chatContext";
 import "./chat.css";
 
 const STATE_LABELS: Record<string, string> = { disabled: "Collection Off", starting: "Connecting", recording: "Collecting", unavailable: "Connection Unavailable", "storage-error": "Storage Needs Attention" };
@@ -90,7 +91,7 @@ export function ChatPanel({ onError }: { onError: (text: string) => void }) {
     <div className="chat-table-wrap" aria-busy={loading}>
       <table className="chat-table"><thead><tr><th>Captured</th><th>Channel / Location</th><th>Sender</th><th>Message</th></tr></thead>
         <tbody>{data?.rows.map(row => <tr key={row.id}>
-          <td><span className="chat-mobile-label">Captured</span>{new Date(row.capturedAt).toLocaleString()}</td><td><span className="chat-mobile-label">Channel / Location</span><span className="badge">{row.channel}</span>{row.context && <small data-no-translate>{row.context}</small>}</td>
+          <td><span className="chat-mobile-label">Captured</span>{new Date(row.capturedAt).toLocaleString()}</td><td><span className="chat-mobile-label">Channel / Location</span><span className="badge">{row.channel}</span>{chatContextLines(row).map((line, index) => <small key={index} data-no-translate>{line}</small>)}</td>
           <td><span className="chat-mobile-label">Sender</span><span data-no-translate>{row.senderName || row.sender}</span>{row.senderName && <small data-no-translate>{row.sender}</small>}</td>
           <td className="chat-message"><span className="chat-mobile-label">Message</span><span data-no-translate>{row.text}</span></td>
         </tr>)}</tbody>

@@ -217,10 +217,11 @@ test("player portal calculates normal and spice generator fuel with their game d
   assert.deepEqual(baseIdsParam, [133, 200]);
   assert.deepEqual(templates, [
     "oil", "spicedfuelcell", "windturbinelubricant1", "windturbinelubricant2",
-    "windtrapfilter1", "windtrapfilter2", "windtrapfilter3", "windtrapfilter4"
+    "windtrapfilter1", "windtrapfilter2", "windtrapfilter3", "windtrapfilter4", "isotopefuel", "processedice"
   ]);
   // Windtrap filters: 3h / 8h / 12h / 24h, measured on dune2 and the kovalt dump.
-  assert.deepEqual(durations, [3600, 5400, 3600, 5400, 10800, 28800, 43200, 86400]);
+  // Isotope Fuel 2h and Processed Ice 2.5s: the 1.6.0 test client's fuel table.
+  assert.deepEqual(durations, [3600, 5400, 3600, 5400, 10800, 28800, 43200, 86400, 7200, 2.5]);
   assert.match(calls[0].text, /requested_claims as/);
   assert.match(calls[0].text, /claim_afe\.actor_id = rc\.actor_id/);
   assert.deepEqual(result.get("133"), {
@@ -273,8 +274,9 @@ test("generator uptime event doubles all supported consumables and ends automati
   const db = { query: async (text, values) => { calls.push({ text, values }); return { rows: [] }; } };
   await portalGeneratorFuel(db, [133], { now: new Date("2026-07-27T00:00:00.000Z") });
   // The event covered generators and turbines only; windtrap filters keep
-  // their measured durations while it runs.
-  assert.deepEqual(calls[0].values[2], [7200, 10800, 7200, 10800, 10800, 28800, 43200, 86400]);
+  // their measured durations while it runs, and so do Isotope Fuel and
+  // Processed Ice, which only arrive with 1.6.0.
+  assert.deepEqual(calls[0].values[2], [7200, 10800, 7200, 10800, 10800, 28800, 43200, 86400, 7200, 2.5]);
 });
 
 test("player portal reports wind turbines as their own generator types in a stable order", async () => {
@@ -372,12 +374,14 @@ test("player portal matches fuel stock by generator type, never by the burning m
   assert.deepEqual(pairs, [
     "fuel:oil",
     "spice:spicedfuelcell",
+    "isotope:isotopefuel",
     "windTurbineOmni:windturbinelubricant1",
     "windTurbineDirectional:windturbinelubricant2",
     "windtrap:windtrapfilter1",
     "windtrap:windtrapfilter2",
     "largeWindtrap:windtrapfilter3",
-    "largeWindtrap:windtrapfilter4"
+    "largeWindtrap:windtrapfilter4",
+    "coolingSystem:processedice"
   ]);
   // Nothing here needs the universe clock any more, so a missing or empty
   // farm_variables table must not be able to blank out generator data.
@@ -416,6 +420,36 @@ test("windtraps get their own cards but stay out of the base-level generator tot
   assert.deepEqual(trapsOnly.generators.map((entry) => entry.type), ["largeWindtrap"]);
 });
 
+test("a cooling system gets its own card but is never counted as a generator or windtrap", async () => {
+  const db = {
+    query: async () => ({
+      rows: [
+        { base_id: "133", generator_type: "coolingSystem", generator_count: 1, fuel_cells: 1440, runtime_seconds: 3600, unstocked_count: 0 },
+        { base_id: "133", generator_type: "fuel", generator_count: 2, fuel_cells: 0, runtime_seconds: null, unstocked_count: 2 },
+        { base_id: "200", generator_type: "coolingSystem", generator_count: 1, fuel_cells: 0, runtime_seconds: null, unstocked_count: 1 }
+      ]
+    })
+  };
+
+  const result = await portalGeneratorFuel(db, [133, 200]);
+  const mixed = result.get("133");
+  const alone = result.get("200");
+
+  // Stocked ice must not hide the empty generators or become the base reserve.
+  assert.equal(mixed.generatorCount, 2);
+  assert.equal(mixed.windtrapCount, 0);
+  assert.equal(mixed.fuelCells, 0);
+  assert.equal(mixed.allGeneratorsUnstocked, true);
+  assert.equal(mixed.runtimeSeconds, 0);
+  assert.deepEqual(mixed.generators.map((entry) => [entry.type, entry.runtimeSeconds]), [["fuel", 0], ["coolingSystem", 3600]]);
+  // An empty cooling system is not a base without power.
+  assert.equal(alone.generatorCount, 0);
+  assert.equal(alone.windtrapCount, 0);
+  assert.equal(alone.unstockedCount, 0);
+  assert.equal(alone.allGeneratorsUnstocked, false);
+  assert.deepEqual(alone.generators.map((entry) => entry.type), ["coolingSystem"]);
+});
+
 test("player portal only counts generators it can classify, never defaulting to fuel", async () => {
   const calls = [];
   const db = {
@@ -438,10 +472,14 @@ test("player portal only counts generators it can classify, never defaulting to 
   assert.deepEqual(buildingPairs, [
     "fuel:generator_placeable",
     "spice:spicegenerator_placeable",
+    "isotope:isotopegenerator_placeable",
+    "isotope:c4isotopegenerator_placeable",
     "windTurbineOmni:windturbineomnidirectional_placeable",
     "windTurbineDirectional:windturbinedirectional_placeable",
     "windtrap:windtrap_placeable",
-    "largeWindtrap:largewindtrap_placeable"
+    "largeWindtrap:largewindtrap_placeable",
+    "coolingSystem:supercooler_placeable",
+    "coolingSystem:c4supercooler_placeable"
   ]);
   assert.ok(!calls[0].values[6].includes("unknownnewgenerator_placeable"));
 });
@@ -597,19 +635,17 @@ test("player portal snapshot bases report generatorUnstockedCount and generatorA
         const isRequired = requiredForBases.some(table => tableName.includes(table));
         return { rows: [{ exists: isRequired }] };
       }
-      // listBases totals query (with total_bases calculation)
-      if (text.includes("with valid_claims as") || text.includes("total_bases")) {
-        return { rows: [{ total_bases: "1", total_pieces: "100", total_placeables: "50" }] };
-      }
-      // listBases main query (with matched CTE)
-      if (text.includes("with matched as")) {
+      if (text.includes("from owned_claims c") && !text.includes("owned_containers as")) {
+        assert.deepEqual(values, ["55"]);
+        assert.match(text, /par\.player_id = \$1 and par\.rank = 1/);
+        assert.match(text, /a\.partition_id > 0/);
         return { rows: [{
           base_id: "1006",
           name: "Test Base",
           base_type: "Sub-Fief",
           owner_name: "Test Player",
           map: "TheDeepDesert",
-          partition_id: "0",
+          partition_id: "3",
           x: "100",
           y: "200",
           z: "30",
@@ -698,6 +734,9 @@ test("player portal snapshot bases report generatorUnstockedCount and generatorA
   const base = result[0].data.bases[0];
   assert.equal(base.id, "1006", "base id should match");
   assert.equal(base.name, "Test Base", "base name should match");
+  assert.equal(base.ownership, "Owned");
+  assert.equal(base.ownerId, "55");
+  assert.equal(base.ownerName, "Test Player");
   assert.equal(base.generatorUnstockedCount, 1, "base should report the count with no queued fuel");
   assert.equal(base.generatorAllUnstocked, false, "not all generators are unstocked");
   assert.equal(base.waterSupported, true);
@@ -734,18 +773,34 @@ test("player portal prefers custom vehicle names and ignores internal labels", a
 
 test("player portal storage returns only the already ownership-scoped aggregate rows", async () => {
   const calls = [];
+  const container = { container_id: "11", container_name: "Workshop Chest", building_type: "MediumStorageContainer_Placeable",
+    base_id: "92", base_name: "Workshop", partition_id: 3, map: "Hagga Basin",
+    item_types: 3, container_quantity: "57", total_item_rows: 3, total_containers: 2, total_quantity: "57" };
   const db = { query: async (sql, values) => {
     calls.push({ sql, values });
     return { rows: [
-      { container_id: "11", container_name: "Workshop", map: "Hagga Basin", template_id: "Iron_Ingot", quality_level: 0, stack_count: 2, quantity: "45" },
-      { container_id: "11", container_name: "Workshop", map: "Hagga Basin", template_id: "Copper_Ingot", quality_level: 0, stack_count: 1, quantity: "12" }
+      { ...container, template_id: "iron_ingot", original_template_id: "Iron_Ingot", quality_level: 0, stack_count: 2, quantity: "45" },
+      { ...container, template_id: "ph_generator", original_template_id: "PH_Generator", quality_level: 0, stack_count: 1, quantity: "6" }
     ] };
   } };
-  const result = await portalStorage(db, 123);
-  assert.deepEqual(calls[0].values, [123]);
-  assert.match(calls[0].sql, /par\.player_id=\$1 and par\.rank=1/);
+  const result = await portalStorage(db, 123, "Test Player");
+  assert.deepEqual(calls[0].values, [123, 2000]);
+  assert.match(calls[0].sql, /par\.player_id = \$1 and par\.rank = 1/);
+  assert.match(calls[0].sql, /a\.partition_id > 0/);
+  assert.match(calls[0].sql, /pa\.actor_id=p\.id/);
+  assert.match(calls[0].sql, /lower\(i\.template_id\)/);
+  assert.match(calls[0].sql, /order by row_in_container, base_id, id, template_id, quality_level limit \$2/);
   assert.equal(result.containers[0].totalQuantity, 57);
-  assert.equal(result.items[0].containerName, "Workshop");
+  assert.equal(result.containers[0].baseId, "92");
+  assert.equal(result.containers[0].baseName, "Workshop");
+  assert.equal(result.containers[0].ownerId, "123");
+  assert.equal(result.containers[0].ownerName, "Test Player");
+  assert.equal(result.items[0].containerName, "Workshop Chest");
+  assert.equal(result.items[1].displayName, "Generator");
+  assert.equal(result.omittedItemRows, 1);
+  assert.equal(result.omittedContainers, 1);
+  assert.equal(result.totalQuantity, 57);
+  assert.equal(result.truncated, true);
   assert.equal(JSON.stringify(result).includes("player_id"), false);
 });
 
@@ -2500,7 +2555,7 @@ test("listVehicles resolves positional locomotion module names from the catalog"
 });
 
 test("listVehicles labels a vehicle with its nearest-marker sub-region", async () => {
-  const db = {
+  const dbFor = (map) => ({
     query: async (text) => {
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("total_vehicles")) return { rows: [{ total_vehicles: 1 }] };
@@ -2511,15 +2566,16 @@ test("listVehicles labels a vehicle with its nearest-marker sub-region", async (
       if (text.includes("module_durability")) return { rows: [{
         id: "5001", name: "Sihaya", type: "Sandbike", owner: "", condition_percent: 90,
         current_fuel: null, max_fuel: null, fuel_percent: null,
-        map: "HaggaBasin", partition_id: 1, x: "323137", y: "-24360", z: "0",
+        map, partition_id: 1, x: "323137", y: "-24360", z: "0",
         total_count: 1, shared_with: [], modules: []
       }] };
       return { rows: [] };
     }
-  };
-  const result = await listVehicles(db, {});
-  // area_id 3 resolves to "Hagga Rift" via runtime/data/hagga-regions.json.
-  assert.equal(result.rows[0].region, "Hagga Rift");
+  });
+  // area_id 3 resolves per map via runtime/data/hagga-regions.json.
+  assert.equal((await listVehicles(dbFor("HaggaBasin"), {})).rows[0].region, "Hagga Rift");
+  assert.equal((await listVehicles(dbFor("PolarCap_1"), {})).rows[0].region, "Shakkad's Concession");
+  assert.equal((await listVehicles(dbFor("DeepDesert"), {})).rows[0].region, undefined);
 });
 
 test("listVehicles reports every vehicle capability as off when it is unsupported", async () => {
@@ -2777,7 +2833,7 @@ test("vehicle pages and player portal share conservative health calculations", a
     assert.match(query.text, /'ornithoptermediumengine_6'::text, 2000::numeric/);
     assert.match(query.text, /'ornithoptermediumgenerator_6'::text, 2000::numeric/);
     assert.match(query.text, /coalesce\(known_max, own_max, own_decayed,/);
-    assert.match(query.text, /count\(own_current\) over\(partition by template_id\)/);
+    assert.match(query.text, /count\(own_current\) over\(partition by template_id, grade\)/);
     assert.match(query.text, /case when current_samples >= 2 then observed_max else null end/);
     assert.match(query.text, /own_current current_durability/);
     assert.doesNotMatch(query.text, /coalesce\([^\n]*own_current[^\n]*,\s*0\)/);
@@ -9271,14 +9327,18 @@ test("generator refill enumerates only allowlisted placeable building types", as
 
   const [baseId, types, buildingTypes] = calls[0].values;
   assert.equal(baseId, 482);
-  assert.deepEqual(types, ["fuel", "spice", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap"]);
+  assert.deepEqual(types, ["fuel", "spice", "isotope", "isotope", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap", "coolingSystem", "coolingSystem"]);
   assert.deepEqual(buildingTypes, [
     "generator_placeable",
     "spicegenerator_placeable",
+    "isotopegenerator_placeable",
+    "c4isotopegenerator_placeable",
     "windturbineomnidirectional_placeable",
     "windturbinedirectional_placeable",
     "windtrap_placeable",
-    "largewindtrap_placeable"
+    "largewindtrap_placeable",
+    "supercooler_placeable",
+    "c4supercooler_placeable"
   ]);
   // Claim resolution must match portalGeneratorFuel so both agree on which
   // placeables belong to a base.
@@ -9300,6 +9360,55 @@ test("generator refill fills an empty fuel generator with one full stack of Oil"
     before: 0, after: 499, added: 499, capped: false
   }]);
   assert.equal(result.totalAdded, 499);
+});
+
+test("generator refill never writes to an Isotope Generator, even with a cap override", async () => {
+  const device = { placeable_id: "5003", generator_type: "isotope", inventory_id: "703", max_item_count: 5 };
+  const repoRoot = mkdtempSync(join(tmpdir(), "isotope-refill-"));
+  try {
+    mkdirSync(join(repoRoot, "runtime/data"), { recursive: true });
+    writeFileSync(join(repoRoot, "runtime/data/generator-refill-caps.json"),
+      JSON.stringify({ isotope: { templateId: "IsotopeFuel", stackSize: 370, maxStacks: 1, totalCap: 370 } }));
+
+    const mixed = fakeRefillDb([], { devices: [device, FUEL_DEVICE] });
+    const result = await refillBaseGenerators(mixed.db, repoRoot, 482);
+    assert.deepEqual(mixed.state.inserts.map((entry) => entry.inventoryId), ["701"]);
+    assert.deepEqual(result.devices.map((entry) => entry.type), ["fuel"]);
+    // Auto-refill must not see it either, or it would queue forever.
+    const levels = await baseGeneratorFuelLevels(mixed.db, repoRoot, 482);
+    assert.deepEqual(levels.devices.map((entry) => entry.generatorType), ["fuel"]);
+
+    const alone = fakeRefillDb([], { devices: [device] });
+    await assert.rejects(refillBaseGenerators(alone.db, repoRoot, 482), /No generators, wind turbines or windtraps/);
+    assert.deepEqual(alone.state.inserts, []);
+    assert.equal((await baseGeneratorFuelLevels(alone.db, repoRoot, 482)).lowestPercent, null);
+  } finally {
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
+
+test("generator refill never writes to a cooling system, even with a cap override", async () => {
+  const device = { placeable_id: "5004", generator_type: "coolingSystem", inventory_id: "704", max_item_count: 5 };
+  const repoRoot = mkdtempSync(join(tmpdir(), "cooling-refill-"));
+  try {
+    mkdirSync(join(repoRoot, "runtime/data"), { recursive: true });
+    writeFileSync(join(repoRoot, "runtime/data/generator-refill-caps.json"),
+      JSON.stringify({ coolingSystem: { templateId: "ProcessedIce", stackSize: 5000, maxStacks: 5, totalCap: 25000 } }));
+
+    const mixed = fakeRefillDb([], { devices: [device, FUEL_DEVICE] });
+    const result = await refillBaseGenerators(mixed.db, repoRoot, 482);
+    assert.deepEqual(mixed.state.inserts.map((entry) => entry.inventoryId), ["701"]);
+    assert.deepEqual(result.devices.map((entry) => entry.type), ["fuel"]);
+    const levels = await baseGeneratorFuelLevels(mixed.db, repoRoot, 482);
+    assert.deepEqual(levels.devices.map((entry) => entry.generatorType), ["fuel"]);
+
+    const alone = fakeRefillDb([], { devices: [device] });
+    await assert.rejects(refillBaseGenerators(alone.db, repoRoot, 482), /No generators, wind turbines or windtraps/);
+    assert.deepEqual(alone.state.inserts, []);
+    assert.equal((await baseGeneratorFuelLevels(alone.db, repoRoot, 482)).lowestPercent, null);
+  } finally {
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
 });
 
 test("generator refill tops up a partial stack instead of adding another row", async () => {
