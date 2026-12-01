@@ -1,0 +1,65 @@
+{
+  "oldBuild": "2181988-0-shipping",
+  "previousSupportedBuild": "2181988-0-shipping",
+  "newBuild": "2194562-0-shipping",
+  "tool": "retoc 0.1.5 to-legacy --no-shaders --no-script-objects",
+  "toolArchiveSha256": "3c309a4aea0c6d0a5c6ee31b1d1b32768eb86ac67e3a1890d677eabe6ce26b36",
+  "stockPackagesByteIdentical": false,
+  "files": [
+    {
+      "path": "DuneSandbox/Content/Dune/Systems/Vehicles/Blueprints/GroundVehicles/BP_Tank_CHOAM.uasset",
+      "oldSha256": "7dbc415b35bf77e2f8416cc440206a719daea87d2d316918a395274f5aa0df33",
+      "newSha256": "7dbc415b35bf77e2f8416cc440206a719daea87d2d316918a395274f5aa0df33"
+    },
+    {
+      "path": "DuneSandbox/Content/Dune/Systems/Vehicles/Blueprints/GroundVehicles/BP_Tank_CHOAM.uexp",
+      "oldSha256": "9096d82f662916ad071c2b686795b33ba4b62655d6df452abec8f491079eeb55",
+      "newSha256": "9096d82f662916ad071c2b686795b33ba4b62655d6df452abec8f491079eeb55"
+    },
+    {
+      "path": "DuneSandbox/Content/Dune/Systems/Vehicles/DT_VehicleTemplates.uasset",
+      "oldSha256": "835b98b478a1b6a2b1c7f268a05adab0137dbd1bede3bc386f65b92db0703d26",
+      "newSha256": "e475d51c3a539c37546fb3f79a2c0d3664029aa9f23a461ecf2b20db0f3b4feb"
+    },
+    {
+      "path": "DuneSandbox/Content/Dune/Systems/Vehicles/DT_VehicleTemplates.uexp",
+      "oldSha256": "426e372a20d6332396db3fb011d6b51b3ce0fc16693308bb4065067b75de272c",
+      "newSha256": "fe24441a1018006bd9827a1ff97c5399affea95bc9391ec8df72f579eb41a471"
+    },
+    {
+      "path": "DuneSandbox/Content/Dune/Systems/Vehicles/Modules/DT_Buggy_Modules.uasset",
+      "oldSha256": "06b47877bdd12be80106f90b6b80e8ade381af1a0130a4d3ac2df5c58d02b60b",
+      "newSha256": "43638d9bb235bae34c0962ac72a6c4c33822bec87a2a0679db45ab5c84b8fd04"
+    },
+    {
+      "path": "DuneSandbox/Content/Dune/Systems/Vehicles/Modules/DT_Buggy_Modules.uexp",
+      "oldSha256": "b87b775acb0e371824b6c5be8c3f62212d7cd0dfd65c66f25ecc220b226f011a",
+      "newSha256": "3dcfe8a5de977ec560b88c9a0bf2a46f2efd90cdf35a6ad1316eab58273bc6d9"
+    },
+    {
+      "path": "DuneSandbox/Content/Dune/Systems/Vehicles/Modules/DT_Tank_Modules.uasset",
+      "oldSha256": "bbe59d62379684445d2c19274f653ae1c59c1f9bb0a212a3c92d75cc4b3a8ecf",
+      "newSha256": "34f42006ebcbcb4e131ab34a833faeaa8b697d8dcad4e968aaf3b7bb04c7996e"
+    },
+    {
+      "path": "DuneSandbox/Content/Dune/Systems/Vehicles/Modules/DT_Tank_Modules.uexp",
+      "oldSha256": "d8d8301cc634b18b51c2b0cff744367c9e44c5a21d65212a9a8f3711aa2cde87",
+      "newSha256": "22afa106fc167845c5e8a2990bb0d7a6024dbedea0641a721390beff501256c1"
+    }
+  ],
+  "decoderLibrarySha256": "ed7e98f70be1254a80644efd3ae442ff61f854a2fe9debb0b978b95289884e9c",
+  "changedPackages": [
+    "DT_VehicleTemplates",
+    "DT_Buggy_Modules",
+    "DT_Tank_Modules"
+  ],
+  "stockItemRows": 4744,
+  "overlaySource": "2194562 stock with the six existing Tank presets and verified donor item references",
+  "roundtripPreservedImportsAndNames": true,
+  "roundtripVerifiedExports": [
+    "BP_Tank_CHOAM",
+    "DT_VehicleTemplates",
+    "DT_Buggy_Modules",
+    "DT_Tank_Modules"
+  ]
+}

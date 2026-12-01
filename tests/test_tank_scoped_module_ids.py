@@ -18,7 +18,7 @@ SPEC.loader.exec_module(scoped)
 @unittest.skipUnless(platform.machine() == 'x86_64' and shutil.which('gcc'), 'requires x86-64 assembler')
 class ScopedModuleTests(unittest.TestCase):
     def test_rebased_handlers_match_the_pinned_new_build(self):
-        for build in ('2177228', '2180427', '2181988'):
+        for build in ('2177228', '2180427', '2181988', '2194562'):
             with self.subTest(build=build):
                 self.check_rebased_handlers(build)
 
@@ -66,6 +66,9 @@ class ScopedModuleTests(unittest.TestCase):
 
     def test_actual_instruction_paths_preserve_native_ids_and_tank_compatibility(self):
         wrappers = ['.intel_syntax noprefix\n.text\n']
+        second_instruction = bytes.fromhex(scoped.SITES[1][1])
+        self.assertEqual(second_instruction[:3], b'\x48\x8b\x85')
+        id_stack_offset = -struct.unpack('<i', second_instruction[3:])[0]
         for i in range(3):
             name_offset = 24 if i == 0 else 16
             value = 'r9' if i == 0 else 'rax'
@@ -74,12 +77,12 @@ class ScopedModuleTests(unittest.TestCase):
 probe_{i}:
     push rbp
     mov rbp, rsp
-    sub rsp, 160
+    sub rsp, 192
     push r12
     push r13
     mov r11, rsi
     mov rax, [rdi]
-    mov [rbp - 0x98], rax
+    mov [rbp - {id_stack_offset}], rax
     lea r12, [rdi + {name_offset}]
     mov r13, [rdi + 16]
     mov rax, 0x778899
@@ -104,7 +107,7 @@ return_{i}:
     mov [r11 + 48], rax
     pop r13
     pop r12
-    add rsp, 160
+    add rsp, 192
     pop rbp
     ret
 ''')
@@ -234,6 +237,16 @@ class Build2181988ScopedModuleTests(UpdatedBuildScopedModuleTests):
         self.previous = scoped
         spec = importlib.util.spec_from_file_location('scoped_2181988',
             ROOT / 'patches/experimental-tanks/2181988/source/scoped_module_ids.py')
+        scoped = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(scoped)
+
+
+class Build2194562ScopedModuleTests(UpdatedBuildScopedModuleTests):
+    def setUp(self):
+        global scoped
+        self.previous = scoped
+        spec = importlib.util.spec_from_file_location('scoped_2194562',
+            ROOT / 'patches/experimental-tanks/2194562/source/scoped_module_ids.py')
         scoped = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(scoped)
 
