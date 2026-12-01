@@ -9,24 +9,26 @@ Die Console kann eine Nachricht an Discord oder an einen beliebigen HTTPS-Endpun
 | Ereignis | Wann es gesendet wird |
 |---|---|
 | **Server-Neustart** | Ein Neustart ist abgeschlossen, egal ob manuell in der Console oder automatisch gestartet: geplanter Neustart, Neustart nach einem Game-Update, Wiederherstellung hängender Server, CLI oder Skript. Fehlgeschlagene Neustarts werden ebenfalls gemeldet. |
+| **Karte gestartet / gestoppt** | Eine dynamische Karteninstanz (Landsraad, Dungeon, Story, Deep Desert, Social Hub …) wurde gestartet, konnte nicht starten oder wurde gestoppt, meist durch den Autoscaler. Standardmäßig aus. |
 | **Game-Update verfügbar** | Die Steam-Prüfung findet einen neueren Dune: Awakening-Server-Build als den installierten. |
 | **Console-Update verfügbar** | Auf GitHub ist eine neuere Dune-Docker-Version veröffentlicht. |
 
-Webhooks werden unter **Settings → Webhooks** eingerichtet. Dafür ist weder eine Änderung an der `.env` noch ein Neustart nötig.
+Webhooks werden unter **Settings → Notifications** eingerichtet. Dafür ist weder eine Änderung an der `.env` noch ein Neustart nötig.
 
 ## Schnellstart mit Discord
 
 1. In Discord **Servereinstellungen → Integrationen → Webhooks → Neuer Webhook** öffnen.
 2. Den Kanal für die Nachrichten wählen und **Webhook-URL kopieren** klicken.
-3. In der Console **Settings → Webhooks** öffnen und **Add Webhook** klicken.
+3. In der Console **Settings → Notifications** öffnen und **Add Webhook** klicken.
 4. Den Typ **Discord** lassen und die URL in **Webhook URL** einfügen.
-5. Die gewünschten Ereignisse wählen und **Save Webhooks** klicken.
+5. Unter **Events** die gewünschten Ereignisse einschalten, mit den Filtern eingrenzen und **Save Webhooks** klicken.
 6. **Send Test** klicken. Im Kanal erscheint die Nachricht "Webhook test".
 
 Es lassen sich bis zu 5 Webhooks anlegen, zum Beispiel ein Kanal für Neustarts und ein anderer für Updates.
 
 ### Discord-Details
 
+- **Mention role (ID, optional):** Die Console kann eine Discord-Rolle anpingen. Die ID der Rolle in Discord kopieren (**Servereinstellungen → Rollen**, Rechtsklick auf die Rolle, **Rollen-ID kopieren**; der Entwicklermodus muss aktiv sein) und **On failures** (fehlgeschlagene Neustarts und Karten, die nicht starten) oder **Always** wählen. Nur diese Rolle wird angepingt; `@everyone` und `@here` in einem Kartennamen oder Grund pingen nie. Eine Testnachricht pingt die Rolle immer, wenn eine gesetzt ist, damit man es prüfen kann.
 - Nachrichten sind Discord-Karten ("Components V2"): ein farbiger Akzentbalken (grün für einen erfolgreichen Neustart, rot für einen fehlgeschlagenen, gold für Updates, blau für den Test), eine Überschrift mit Icon, das Dune-Docker-Logo, die Details und eine kleine Fußzeile mit Version und Zeitangabe in der Ortszeit des jeweiligen Lesers. Als Absender erscheint "Dune Docker" mit dem Logo als Avatar. Discord lädt das Logo aus dem öffentlichen GitHub-Repository.
 - **Forum- und Medienkanäle** brauchen einen Thread: `?thread_id=<Thread-ID>` an die Webhook-URL anhängen. Ohne lehnt Discord die Nachricht ab (HTTP 400), und die Console zeigt den Fehler unter dem Webhook.
 - Die Console sendet mit `wait=true`, damit Discord bestätigt, dass die Nachricht wirklich gespeichert wurde. Eine Nachricht, die Discord ablehnt, erscheint als Fehler statt als "zugestellt".
@@ -42,8 +44,10 @@ Es lassen sich bis zu 5 Webhooks anlegen, zum Beispiel ein Kanal für Neustarts 
 | **Webhook URL** | Muss mit `https://` beginnen. Discord-URLs müssen die Form `https://discord.com/api/webhooks/<id>/<token>` haben; ein Versionsteil wie `/api/v10/` wird ebenfalls akzeptiert. Nach dem Speichern wird die URL nie wieder angezeigt. Feld leer lassen, um die gespeicherte URL zu behalten, oder eine neue eintragen, um sie zu ersetzen. |
 | **Signing secret (optional)** | Nur für Generic JSON. Signiert jede Nachricht, damit der Empfänger sie prüfen kann; siehe [Nachrichten prüfen](#nachrichten-prüfen-signaturschlüssel). Wird nach dem Speichern nie wieder angezeigt. |
 | **Enabled** | Schaltet den Webhook ab, ohne ihn zu löschen. |
-| **Server restart / Game update available / Console update available** | Die Ereignisse, die dieser Webhook erhält. |
-| **Include map and service restarts** | Standardmäßig werden nur Neustarts der Battlegroup gemeldet. Mit dieser Option kommen auch Neustarts einzelner Maps, Sietches und Dienste dazu. |
+| **Server restarts** | **Server restart** schaltet das Ereignis ein. **Scope**: Battlegroup, Maps (einzelne Karten und Sietches) und/oder Services (Standard: nur Battlegroup). **Trigger**: Manual (Console, CLI) und/oder Automatic (Zeitplan, Spiel-Update, Wiederherstellung). **Only failed restarts** meldet erfolgreiche Neustarts nicht. |
+| **Map instances** | **Map started** und **Map stopped** schalten die Ereignisse ein (standardmäßig aus). **Map types**: welche Kartenarten (siehe [Karteninstanzen](#karteninstanzen)). **Trigger**: Manual und/oder Automatic (Autoscaler, Always On, Deep Desert). |
+| **Updates** | **Game update available** und **Console update available**. |
+| **Mention role** / **Mention the role** | Nur Discord, siehe [Discord-Details](#discord-details). |
 | **Update check interval (minutes)** | Wie oft die Console für Webhooks nach Game- und Console-Updates sucht (30 bis 1440, Standard 60). |
 
 Unter jedem Webhook zeigt die Console, ob die letzte Nachricht zugestellt wurde, und wenn nicht, den HTTP-Status oder Fehler. Diese Anzeige liegt nur im Speicher und wird bei einem Neustart der Console zurückgesetzt.
@@ -72,6 +76,31 @@ Hinweise:
 - Jeder Webhook erhält seine Nachrichten in der Reihenfolge, in der die Neustarts endeten.
 - Kann eine Nachricht wegen eines **vorübergehenden** Problems nicht zugestellt werden (keine Antwort, Zeitüberschreitung, HTTP `408`, `429` oder `5xx`), wartet sie in einer Warteschlange dieses Webhooks und wird einmal pro Minute erneut versucht, weiterhin in der richtigen Reihenfolge, bis sie durchgeht. Pro Webhook werden bis zu 20 Nachrichten aufbewahrt; darüber hinaus fallen die ältesten weg. Die Warteschlange wird verworfen, wenn der Webhook deaktiviert, entfernt oder nicht mehr für Neustarts abonniert ist, und wenn sich seine URL oder sein Typ ändert: Wartende Nachrichten waren für das alte Ziel gedacht und werden nicht umgeleitet.
 - Jede **andere** Antwort, etwa `400`, `401`, `403` oder `404` (zum Beispiel weil der Discord-Webhook gelöscht wurde), behebt sich nicht von selbst. Diese Nachricht wird verworfen, der Fehler unter dem Webhook angezeigt und protokolliert, und spätere Neustarts werden normal gesendet.
+
+### Karteninstanzen
+
+Dynamische Karteninstanzen (Landsraad-Aktivitäten, Dungeons, Story-Instanzen, Deep Desert, Social Hubs und mehr) werden bei Bedarf gestartet und gestoppt, meist vom Autoscaler. Jeder Start, jeder fehlgeschlagene Start und jeder Stopp wird von `spawn-server.sh` und `despawn-server.sh` in `runtime/generated/map-instance-history.jsonl` geschrieben. Die Console folgt diesem Journal genauso wie dem Neustart-Journal (alle 15 Sekunden, ohne ältere Einträge nachzuholen, mit Wiederholung und Warteschlange wie bei Neustarts).
+
+| Nachricht | Wann |
+|---|---|
+| **Map started** | Der Server-Container der Karte wurde gestartet. |
+| **Map failed to start** | Der Start schlug fehl, nachdem der Container angelegt wurde (gehört zum Ereignis **Map started**, rot, zählt bei Rollen-Erwähnungen als Fehler). |
+| **Map stopped** | Der Server-Container der Karte wurde entfernt. Als Grund steht **Idle shutdown** (keine Spieler), **Forced stop** oder **Stopped**. |
+
+Das Feld **Trigger** sagt, wer es ausgelöst hat: **Automatic (autoscaler)**, **Automatic (Always On)** (Map-Modi), **Automatic (Deep Desert)**, **Manual (Console)** oder **Runtime (CLI or script)**. Neustarts der dauerhaft laufenden Server Hagga Basin und Overland sind Server-Neustarts, keine Karteninstanz-Ereignisse.
+
+Kartentypen für den Filter **Map types**:
+
+| Typ | Karten |
+|---|---|
+| Landsraad | Die beiden Landsraad-Aktivitäten (Ruins of Tsimpo, Wind Pass) |
+| Dungeon | Dungeons und Ecolabs (The Old Quarry, Wreck of Hephaestus, Radiation Lab …) |
+| Story | Story- und DLC-Instanzen |
+| Deep Desert | Deep Desert |
+| Social Hub | Arrakeen, Harko Village |
+| Overland | Weitere Overland-Instanzen |
+| Event | Saisonale Events |
+| Other | Alles andere, zum Beispiel Karten aus einem neuen Spiel-Update |
 
 ### Updates
 
@@ -126,11 +155,12 @@ Webhooks vom Typ **Generic JSON** erhalten einen `POST` mit `content-type: appli
 | `event` | `fields` | `data` |
 |---|---|---|
 | `serverRestart` | Trigger, Scope, Result, Duration | Der Eintrag aus der Restart History, wie oben. |
+| `mapStarted`, `mapStopped` | Map type, Trigger, Reason | `id`, `at`, `action` (`started`, `start-failed`, `stopped`), `map`, `mapName`, `category`, `partitionId`, `label`, `source`, `reason` |
 | `gameUpdate` | Installed build, New build | `installed`, `latest` |
 | `consoleUpdate` | Installed version, New version | `installed`, `latest`, `releaseUrl` |
 | `test` | keine | `{}` |
 
-- `id` kennzeichnet das Ereignis und bleibt bei einem erneuten Zustellversuch gleich; ein Empfänger kann damit Doppelte erkennen: `serverRestart:<Neustart-ID>`, `gameUpdate:<Build>`, `consoleUpdate:<Version>`, `test:<zufällig>`.
+- `id` kennzeichnet das Ereignis und bleibt bei einem erneuten Zustellversuch gleich; ein Empfänger kann damit Doppelte erkennen: `serverRestart:<Neustart-ID>`, `mapStarted:<Eintrags-ID>`, `mapStopped:<Eintrags-ID>`, `gameUpdate:<Build>`, `consoleUpdate:<Version>`, `test:<zufällig>`.
 - `timestamp` ist der Zeitpunkt des Ereignisses (bei einem Neustart: sein Ende). `sentAt` wird bei jedem Zustellversuch neu gesetzt; eine wiederholte Neustart-Nachricht kann Stunden jünger sein als ihr `timestamp`.
 
 Eine Antwort mit `2xx` gilt als zugestellt. Weiterleitungen werden nicht verfolgt. Die Anfrage bricht nach 10 Sekunden ab. Bei HTTP `429` wartet die Console die Zeit aus `Retry-After` ab (höchstens 30 Sekunden; 2 Sekunden, wenn der Header fehlt) und versucht es noch einmal.
@@ -173,7 +203,7 @@ Wie die URL wird auch der Schlüssel nach dem Speichern nie wieder angezeigt. Fe
 | Methode und Pfad | Berechtigung | Zweck |
 |---|---|---|
 | `GET /api/settings/webhooks` | `settings:read` | Einstellungen, Grenzen und letzte Zustellung pro Webhook. URLs und Signaturschlüssel sind nie enthalten (stattdessen `hasUrl`, `urlHint`, `hasSigningSecret`). |
-| `POST /api/settings/webhooks` | `settings:write` | Ersetzt alle Webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "signingSecret"?, "enabled", "events", "includeMapRestarts" }] }`. `url` oder `signingSecret` bei einer bestehenden `id` weglassen, um den gespeicherten Wert zu behalten; `"signingSecret": ""` entfernt den Schlüssel. |
+| `POST /api/settings/webhooks` | `settings:write` | Ersetzt alle Webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "signingSecret"?, "enabled", "events", "restartScopes", "restartTriggers", "restartFailuresOnly", "mapCategories", "mapTriggers", "discordMentionRoleId", "discordMentionOn" }] }`. `url` oder `signingSecret` bei einer bestehenden `id` weglassen, um den gespeicherten Wert zu behalten; `"signingSecret": ""` entfernt den Schlüssel. Weitere Felder: `restartScopes` (`battlegroup`, `map`, `service`), `restartTriggers` / `mapTriggers` (`manual`, `automatic`), `restartFailuresOnly`, `mapCategories` (`landsraad`, `dungeon`, `story`, `deepDesert`, `socialHub`, `overland`, `event`, `other`), `discordMentionRoleId`, `discordMentionOn` (`never`, `failures`, `always`); `events` zusätzlich `mapStarted`, `mapStopped`. Ein fehlender Filter behält seinen Standard; Einstellungen mit dem älteren Schalter `includeMapRestarts` gelten als alle Bereiche (an) bzw. nur Battlegroup (aus). |
 | `POST /api/settings/webhooks/test` | `settings:write` | Sendet eine Testnachricht an einen gespeicherten Webhook. Body: `{ "id": "<webhook id>" }`. |
 
 ## Fehlersuche

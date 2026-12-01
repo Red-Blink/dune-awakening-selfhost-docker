@@ -1,6 +1,6 @@
 import { PermissionGate } from "../../lib/consoleAccess";
 import { useEffect, useRef, useState } from "react";
-import { Bot, ChevronDown, ChevronUp, LogIn, ShieldCheck } from "lucide-react";
+import { Bell, Bot, ChevronDown, ChevronUp, KeyRound, LogIn, Plug, Server, Settings2, ShieldCheck } from "lucide-react";
 import { api, post, postForResult, setCsrfToken } from "../../api/client";
 import { SecretInput } from "../../components/SecretInput";
 import { InfoTooltip, KeyValueGrid, StatusPill } from "../../components/common/DisplayPrimitives";
@@ -16,6 +16,16 @@ import { EncryptedApiSection } from "./EncryptedApiSection";
 import { WebhooksSection } from "./WebhooksSection";
 import { ConsoleAccessNotice, type ConsoleAccessStatus } from "./ConsoleAccessNotice";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
+import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
+
+// Settings are grouped into tabs; see components/common/PageTabs.tsx.
+const SETTINGS_TABS: PageTab[] = [
+  { id: "general", label: "General", icon: Settings2, widgets: ["settings.serverStartup", "settings.publicProfile", "settings.access", "settings.experimental"] },
+  { id: "security", label: "Security", icon: KeyRound, widgets: ["settings.password", "settings.discord", "settings.webPort"] },
+  { id: "api", label: "API & Integrations", icon: Plug, widgets: ["settings.encryptedApi", "settings.apiKeys"] },
+  { id: "notifications", label: "Notifications", icon: Bell, widgets: ["settings.webhooks"] },
+  { id: "system", label: "System", icon: Server, widgets: ["settings.runtime"] }
+];
 
 // Authenticator apps display codes as "123 456" and the server strips whitespace
 // (auth/totp.js) precisely so a paste of that form validates. Do not add
@@ -162,12 +172,10 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   const [serverListingSaving, setServerListingSaving] = useState(false);
   const [anonymousCountSaving, setAnonymousCountSaving] = useState(false);
   const [serverListingError, setServerListingError] = useState("");
-  const [publicProfileOpen, setPublicProfileOpen] = useState(false);
+  const [publicProfileOpen, setPublicProfileOpen] = useState(true);
   const [publicProfileSaving, setPublicProfileSaving] = useState(false);
   const [publicProfileResult, setPublicProfileResult] = useState<SettingsTaskResult | null>(null);
   const [claimCode, setClaimCode] = useState("");
-  const [loginPasswordOpen, setLoginPasswordOpen] = useState(false);
-  const [webPortOpen, setWebPortOpen] = useState(false);
   // dune-awakening-selfhost-docker#748+: the ONLY genuinely new state this
   // wizard needs here -- tier1-upstream's own discordOAuthOpen (computed,
   // line ~547) and the raw Client ID/Secret/Redirect URI form state
@@ -177,6 +185,8 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   // collide with discordOAuthOpen's real declaration below and add dead
   // state with no JSX consumer on this branch.
   const [discordBotOpen, setDiscordBotOpen] = useState(false);
+  const [loginPasswordOpen, setLoginPasswordOpen] = useState(true);
+  const [webPortOpen, setWebPortOpen] = useState(true);
   const [webPort, setWebPort] = useState("");
   const [webPortRedirectUrl, setWebPortRedirectUrl] = useState("");
   const [webPortRedirectCountdown, setWebPortRedirectCountdown] = useState<number | null>(null);
@@ -205,12 +215,13 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
       setSecondFactorUnavailable(true);
     }
   }
-  const [apiKeysOpen, setApiKeysOpen] = useState(false);
-  const [encryptedApiOpen, setEncryptedApiOpen] = useState(false);
-  const [webhooksOpen, setWebhooksOpen] = useState(false);
-  const [serverStartupOpen, setServerStartupOpen] = useState(false);
+  const [apiKeysOpen, setApiKeysOpen] = useState(true);
+  const [encryptedApiOpen, setEncryptedApiOpen] = useState(true);
+  const [webhooksOpen, setWebhooksOpen] = useState(true);
+  const [serverStartupOpen, setServerStartupOpen] = useState(true);
   const [serverStartupSaving, setServerStartupSaving] = useState(false);
   const [serverStartupResult, setServerStartupResult] = useState<SettingsTaskResult | null>(null);
+  const { active: activeTab, select: selectTab, layoutEditMode, shows } = usePageTabs("arrakis.settingsTab", SETTINGS_TABS);
   async function refresh() {
     await refreshCredentialState();
     const nextSettings = await api<Record<string, unknown>>("/api/settings");
@@ -864,20 +875,22 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
         guidance shown on the sign in page.
       </p>}
     </div>}
+    {!layoutEditMode && <PageTabBar tabs={SETTINGS_TABS} active={activeTab} onSelect={selectTab} label="Settings sections" idPrefix="settings-tab" panelId="settings-tab-panel" />}
+    <div id="settings-tab-panel" role={layoutEditMode ? undefined : "tabpanel"} aria-labelledby={layoutEditMode ? undefined : `settings-tab-${activeTab}`}>
     <LayoutZone page="Settings" className="settings-section-stack">
-      <LayoutWidget id="settings.runtime" widgetTitle="Runtime Configuration & Files">
+      {shows("settings.runtime") && <LayoutWidget id="settings.runtime" widgetTitle="Runtime Configuration & Files">
         <RuntimeSettingsSummary settings={settings} />
-      </LayoutWidget>
-      <LayoutWidget id="settings.access" widgetTitle="Console Access">
+      </LayoutWidget>}
+      {shows("settings.access") && <LayoutWidget id="settings.access" widgetTitle="Console Access">
         <ConsoleAccessNotice status={settings?.consoleAccess as ConsoleAccessStatus | undefined} confirmAction={confirmAction} onConfirmed={refresh} />
-      </LayoutWidget>
-      <LayoutWidget id="settings.password" widgetTitle="Account Security">
+      </LayoutWidget>}
+      {shows("settings.password") && <LayoutWidget id="settings.password" widgetTitle="Account Security">
         <section className="settings-account-group" aria-labelledby="settings-security-heading">
           <header className="settings-account-group-heading"><ShieldCheck size={22} aria-hidden="true" /><div><h3 id="settings-security-heading">Account Security</h3><p>Manage your Console password and authenticator protection.</p></div></header>
           <div className="settings-account-group-options">{passwordSignInSection}</div>
         </section>
-      </LayoutWidget>
-      <LayoutWidget id="settings.discord" widgetTitle="Discord">
+      </LayoutWidget>}
+      {shows("settings.discord") && <LayoutWidget id="settings.discord" widgetTitle="Discord">
         <section className="settings-account-group" aria-labelledby="settings-discord-heading">
           <header className="settings-account-group-heading"><Bot size={22} aria-hidden="true" /><div><h3 id="settings-discord-heading">Discord</h3><p>Connect your community and manage Discord access.</p></div></header>
           <div className="settings-account-group-options">
@@ -889,8 +902,8 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
             </div></PermissionGate>
           </div>
         </section>
-      </LayoutWidget>
-      <PermissionGate action="settings:write"><LayoutWidget id="settings.serverStartup" widgetTitle="Server Startup">
+      </LayoutWidget>}
+      {shows("settings.serverStartup") && <PermissionGate action="settings:write"><LayoutWidget id="settings.serverStartup" widgetTitle="Server Startup">
         <div className={`playerAdmin_toggle settings-server-startup-toggle ${serverStartupOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={serverStartupOpen ? "Collapse Server Startup" : "Expand Server Startup"} onClick={() => setServerStartupOpen(!serverStartupOpen)}>
             {serverStartupOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
@@ -917,8 +930,8 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
             </span>}
           </div>}
         </div>
-      </LayoutWidget></PermissionGate>
-      <PermissionGate action="settings:change-port"><LayoutWidget id="settings.webPort" widgetTitle="Web Console Port">
+      </LayoutWidget></PermissionGate>}
+      {shows("settings.webPort") && <PermissionGate action="settings:change-port"><LayoutWidget id="settings.webPort" widgetTitle="Web Console Port">
         <div id="settings-console-connection" className={`playerAdmin_toggle settings-web-port-toggle ${webPortOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={webPortOpen ? "Collapse Web Console Port" : "Expand Web Console Port"} onClick={() => setWebPortOpen(!webPortOpen)}>{webPortOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Web Console Port</span></button>
           {webPortOpen && <div className="playerAdmin_toggleBody">
@@ -937,29 +950,29 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
             <HttpsSetup initiallyOpen={httpsSetupOpen} />
           </div>}
         </div>
-      </LayoutWidget></PermissionGate>
-      <LayoutWidget id="settings.apiKeys" widgetTitle="API Keys">
+      </LayoutWidget></PermissionGate>}
+      {shows("settings.apiKeys") && <LayoutWidget id="settings.apiKeys" widgetTitle="API Keys">
         <div className={`playerAdmin_toggle settings-api-keys-toggle ${apiKeysOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={apiKeysOpen ? "Collapse API Keys" : "Expand API Keys"} onClick={() => setApiKeysOpen(!apiKeysOpen)}>{apiKeysOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>API Keys</span></button>
           {apiKeysOpen && <div className="playerAdmin_toggleBody"><ApiKeysSection confirmAction={confirmAction} /></div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.encryptedApi" widgetTitle="Encrypted API Access">
+      </LayoutWidget>}
+      {shows("settings.encryptedApi") && <LayoutWidget id="settings.encryptedApi" widgetTitle="Encrypted API Access">
         <div className={`playerAdmin_toggle settings-encrypted-api-toggle ${encryptedApiOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={encryptedApiOpen ? "Collapse Encrypted API Access" : "Expand Encrypted API Access"} onClick={() => setEncryptedApiOpen(!encryptedApiOpen)}>{encryptedApiOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Encrypted API Access</span></button>
           {encryptedApiOpen && <div className="playerAdmin_toggleBody"><EncryptedApiSection /></div>}
         </div>
-      </LayoutWidget>
-      <LayoutWidget id="settings.experimental" widgetTitle="Experimental Features">
+      </LayoutWidget>}
+      {shows("settings.experimental") && <LayoutWidget id="settings.experimental" widgetTitle="Experimental Features">
         <ExperimentalFeatures confirmAction={confirmAction} />
-      </LayoutWidget>
-      <LayoutWidget id="settings.webhooks" widgetTitle="Webhooks">
+      </LayoutWidget>}
+      {shows("settings.webhooks") && <LayoutWidget id="settings.webhooks" widgetTitle="Webhooks">
         <div className={`playerAdmin_toggle settings-webhooks-toggle ${webhooksOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={webhooksOpen ? "Collapse Webhooks" : "Expand Webhooks"} onClick={() => setWebhooksOpen(!webhooksOpen)}>{webhooksOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Webhooks</span></button>
           {webhooksOpen && <div className="playerAdmin_toggleBody"><WebhooksSection /></div>}
         </div>
-      </LayoutWidget>
-      {serverListingVisible && <PermissionGate action="settings:write"><LayoutWidget id="settings.publicProfile" widgetTitle="Public Listing Profile">
+      </LayoutWidget>}
+      {shows("settings.publicProfile") && serverListingVisible && <PermissionGate action="settings:write"><LayoutWidget id="settings.publicProfile" widgetTitle="Public Listing Profile">
         <div className={`playerAdmin_toggle settings-public-profile-toggle ${publicProfileOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={publicProfileOpen ? "Collapse Public Listing Profile" : "Expand Public Listing Profile"} onClick={() => setPublicProfileOpen(!publicProfileOpen)}>
             {publicProfileOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
@@ -992,6 +1005,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
         </div>
       </LayoutWidget></PermissionGate>}
     </LayoutZone>
+    </div>
   </section>;
 }
 

@@ -37,7 +37,7 @@ function mockBackend() {
 }
 
 describe("SettingsPanel: embedded Discord OAuth wizard (#643)", () => {
-  beforeEach(() => { vi.clearAllMocks(); lastEmbeddedProp = undefined; });
+  beforeEach(() => { vi.clearAllMocks(); lastEmbeddedProp = undefined; window.localStorage.setItem("arrakis.settingsTab", "security"); });
 
   it("Discord OAuth accordion is collapsed by default -- the wizard is not mounted until expanded", async () => {
     mockBackend();

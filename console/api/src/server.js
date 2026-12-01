@@ -67,6 +67,8 @@ import { parseMemorySwapStatus } from "./services/memorySwap.js";
 import { createDeathPoller } from "./deathPoller.js";
 import { createCombatHistory, combatScope } from "./services/combatHistory.js";
 import { createChatHistory } from "./services/chatHistory.js";
+import { loadChatContextNames } from "./services/chatContextNames.js";
+import { mapChatRegionForServerMap } from "./services/mapChatRegions.js";
 import { createCombatAvailability } from "./services/combatAvailability.js";
 import { updateEnvFileValue as updateEnvValue, updateEnvFileValues as updateEnvValues } from "./services/envFile.js";
 import { funcomAuthMismatchDetected, matchingFuncomAuthLines, saveFuncomTokenValue as writeFuncomToken, validDockerSince } from "./services/funcomAuth.js";
@@ -115,7 +117,7 @@ import { ensureExchangeHistory, listExchangeTransactions } from "./services/exch
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
 import { saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
-import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, listBotItemCatalogPickerItems, getOverrideRow } from "./services/marketItemOverrides.js";
+import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
 import { autoRefillWaterPublicState, clampAutoRefillWaterNextRun, createAutoRefillWaterScheduler, setBaseAutoRefillWater } from "./services/autoRefillWater.js";
 import { autoRefillSettingsView, saveAutoRefillSettings } from "./services/autoRefillSettings.js";
@@ -384,7 +386,7 @@ async function requireFreshTier3Proof(req, res, body, { auditUrl, action, actor 
   credentialProofRateLimiter.recordSuccess(rateKey);
   return { ok: true, rateKey };
 }
-const qaUpdates = createQaUpdates(config);
+const qaUpdates = createQaUpdates(config, { auth });
 const loginRateLimiter = createLoginRateLimiter();
 // A SEPARATE bucket for the Discord OAuth callback/start: it is reached by
 // unauthenticated third parties (junk state, not-a-member), and must never be
@@ -641,7 +643,7 @@ const journeyTagsData = loadJourneyTagsData();
 const memoryBalancer = createMemoryBalancer(config);
 const deathPoller = createDeathPoller(config);
 const combatHistory = createCombatHistory(db, { mockMode: config.mockMode });
-const chatHistory = createChatHistory(config);
+const chatHistory = createChatHistory(config, { loadNames: () => loadChatContextNames(db) });
 const combatAvailability = createCombatAvailability(config, db);
 const POSTGRES_UNAVAILABLE_MESSAGE = "Postgres is not running or is restarting. Wait for the database service to come back online, then refresh.";
 const DEFAULT_ALWAYS_ON_STARTUP_PARALLELISM = 1;
@@ -920,10 +922,10 @@ function scheduleBootAutoStart() {
 }
 
 // Dedicated server Steam build paired with the card export's Windows build
-// 26592269. The two Steam apps have different build IDs for NetCL 2181988.
+// 26983797. The two Steam apps have different build IDs for server image 2194562.
 async function unverifiedJourneyBuild() {
   const build = await readSteamBuildId({ repoRoot: config.repoRoot });
-  return build && build !== "26591491" ? build : null;
+  return build && build !== "27044536" ? build : null;
 }
 
 async function editPlayerJourney(playerId, body, edit) {
@@ -1295,6 +1297,7 @@ async function handleApi(req, res) {
   if (path === "/api/auth/logout" && req.method === "POST") {
     const session = auth.requireAuth(req, res);
     if (!session) return;
+    void qaUpdates.logout(session.id);
     auth.invalidateSession(session.id); // destroy server-side, not just the cookie
     clearSessionCookie(res, config);
     audit(config, req, "auth.logout");
@@ -2031,6 +2034,7 @@ async function handleApi(req, res) {
   }
 
   if (path === "/api/chat/history" && req.method === "GET") {
+    await chatHistory.refreshNames();
     return json(res, 200, { ...chatHistory.read(Object.fromEntries(url.searchParams)),
       canConfigure: evaluate(session, "chat:configure") && (!bearer || apiKeys.allows(bearer.key, "chat:configure")) });
   }
@@ -4616,14 +4620,14 @@ async function marketUnseedRoute(req, res) {
   }
 }
 
-// Bot-wide settings (safety backups). Turning backups off requires the
+// Bot-wide settings (safety backups, content packs). Turning backups off requires the
 // confirmation phrase, checked server-side in saveMarketBotSettings.
 async function marketSettingsSaveRoute(req, res) {
   const body = await readJson(req);
   if (!applyMutationRateLimit(req, res, "exchange.market.settings")) return;
   try {
     const result = saveMarketBotSettings(config, body || {});
-    audit(config, req, "exchange.market", { op: "settings", safetyBackups: result.safetyBackups, ok: true });
+    audit(config, req, "exchange.market", { op: "settings", safetyBackups: result.safetyBackups, contentPacks: result.contentPacks, ok: true });
     return json(res, 200, result);
   } catch (error) {
     audit(config, req, "exchange.market", { op: "settings", ok: false, error: redact(error?.message || "Unexpected error.") });
@@ -4748,8 +4752,10 @@ async function marketItemsListRoute(res) {
     const plan = loadMarketSeedPlan(config);
     const overrides = readMarketItemOverrides(config.repoRoot);
     const unsafeIds = readUnsafeTemplateIds(config.repoRoot);
-    const rows = buildBotItemRows(plan, overrides, unsafeIds, duneDb.adminItemMetadata());
-    return json(res, 200, { capabilities: { exchangeMarket: true }, rows });
+    const contentByTemplate = readContentByTemplate(config.repoRoot);
+    const rows = buildBotItemRows(plan, overrides, unsafeIds, duneDb.adminItemMetadata())
+      .map((row) => ({ ...row, content: contentByTemplate.get(row.templateId) || "" }));
+    return json(res, 200, { capabilities: { exchangeMarket: true }, rows, contentPacks: marketContentPackStatus(config) });
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
@@ -6520,7 +6526,8 @@ async function sietchesUpdateRoute(req, res) {
   if (operation === "sietchesRestart" && body.confirmation !== "RESTART SIETCH") {
     return json(res, 400, { error: "Confirmation phrase required: RESTART SIETCH" });
   }
-  const dangerous = ["sietchesSetActive", "sietchesSetDisplay", "sietchesSetPassword", "sietchesSetSettings", "sietchesReconcile"].includes(operation);
+  const polarMaximum = operation === "sietchesSetMax" && String(body.map || "").trim().toLowerCase() === "polarcap_1";
+  const dangerous = polarMaximum || ["sietchesSetActive", "sietchesSetDisplay", "sietchesSetPassword", "sietchesSetSettings", "sietchesReconcile"].includes(operation);
   if (dangerous && body.confirmation !== "UPDATE SIETCHES") return json(res, 400, { error: "Confirmation phrase required: UPDATE SIETCHES" });
   return task(req, res, "maps", operation, body);
 }
@@ -9065,12 +9072,6 @@ async function deliverScheduledMapMessage(schedule) {
   }
   if (!recipients) throw new Error("No online players are currently subscribed to any map.");
   return { code: 0, stdout: output.join("\n"), stderr: "", recipients };
-}
-
-function mapChatRegionForServerMap(map) {
-  const value = String(map || "").trim();
-  const aliases = { Survival_1: "HaggaBasin", Overmap: "Overland", DeepDesert_1: "DeepDesert", SH_Arrakeen: "Arrakeen", SH_HarkoVillage: "HarkoVillage" };
-  return aliases[value] || value.replace(/^SH_/, "").replace(/^CB_Story_/, "").replace(/^CB_Dungeon_/, "").replace(/^DLC_Story_/, "");
 }
 
 async function scheduledMapMessagesRoute(req, res) {

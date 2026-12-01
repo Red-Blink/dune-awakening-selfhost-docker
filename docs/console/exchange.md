@@ -237,6 +237,18 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
   file keeps backups on. A run that skipped its backup says so in its run
   summary, its audit entry (`backupSkipped: true`), and its Buyback Sweep Log
   batch. Existing backups are left alone.
+- **Optional content**: items from a game update are tagged in the bundled plan
+  (`content: "1.6.0"`) and left out of reseeds and buyback until the pack is
+  switched on under **Optional Content** in the Market Bot window. Packs are off
+  by default, so a server on an older game version never lists items it doesn't
+  know; turn one on after the server runs that version. The switch is stored as
+  `contentPacks` in `runtime/generated/market-bot/settings.json`, where anything
+  but a known id counts as off. It matches by template id, so custom CSV plans
+  follow it too. While a pack is off, buyback reports player listings of its
+  items as having no reference price. Switching off doesn't remove existing
+  listings; they go on the next reseed or with **Remove NPC listings**. Bot Items
+  has a **Content** filter and marks items whose pack is off; per-item settings
+  are kept either way.
 - **Schedules** run unattended inside the console API process (no browser page needs
   to stay open) and survive restarts. They are console-owned and authorized by RBAC
   at save time. Seed and buyback share one running lock, so they can never write the
@@ -257,13 +269,26 @@ left each ranged type as a depth-2 sibling (`pistol=2` … `lasgun=13`,
 Ranged Weapons (`0x0101xxxx`) was empty. Unique schematics already used
 folder 3 correctly (Maula patterns at `0x01030200`).
 
-The bundled seed plan, plus seed/buyback/CSV load, now nest those guessed
-gun types under Ranged Weapons at depth 3 (Maula `0x01010200`) and move
-ammunition to `0x01020000`. The gun remap applies only to `equippable`
+The legacy type codes are not the client's folder order either, so seed,
+buyback and CSV load map each one to its real depth-3 folder under Ranged
+Weapons (Maula `0x01010000`, Karpov `0x01010100`) and move ammunition to
+`0x01020000`. Every bundled row uses the folder the game itself assigns,
+checked against the client's category tree and a live exchange.
+
+The gun remap applies only to `equippable`
 rows, so a custom schematic sitting in Unique Schematics (`0x01030000`
 depth 2) is not pulled into Ranged Weapons subtype 3. This Console seeds
 from a static plan, so it corrects the map before use. A reseed is required
 for already-listed NPC orders to pick up the new masks.
+
+The game also appears to correct categories itself. Its
+`try_update_exchange_categories_hash` function compares a category hash with
+`dune_exchange_categories_hash` and, on a mismatch, returns every listed item's
+category so the server can rewrite it with `update_sell_orders_categories`. Each
+reseed sets that hash to 0, and listings on a live server had the corrected
+folders after its maps restarted. Masks in a custom plan exported before this
+change stay as written until then, so re-export the CSV from the bundled plan to
+pick up the corrected folders.
 
 ### In-game vehicle categories
 
@@ -284,6 +309,25 @@ The remap keys off the `Treadwheel` template-id prefix and kind, so real
 tabs (Garments, Utility, Augmentations, Misc) already match their intended
 folder families; ranged weapons were corrected separately. A reseed is
 required for already-listed NPC orders to pick up the new masks.
+
+### In-game augmentation categories
+
+The Augmentations tab's depth-2 folders are Garment (0), Melee (1), Ranged (2),
+Tool (3), Vehicle (4), Misc (5), and Unique Schematics (6). Game version 1.6.0
+added Tool and Vehicle, which moved Misc from 3 and Unique Schematics from 4.
+
+### 1.6.0 (Polar Cap) rows
+
+The 1.6.0 rows come from the public test client's item tables and follow the
+plan's existing Tier 6 rules: 25x vendor price for rare gear, 5x for standard
+gear, and the fixed schematic and augment price ladders. Augment grades start at
+the minimum grade in each augment's client asset. The plan leaves out
+items tagged `Items.ExcludeFromExchange`, placeholder and cut items, cosmetics,
+building sets, schematics that aren't unique, and schematics with no exchange
+folder. It also leaves out
+Glacial Ice and Processed Ice: their vendor prices are 1 and 901 but one refines
+into the other 1:1, so buyback would pay for a free loop. Add them under Bot
+Items once their prices are settled.
 
 ### Bot items (catalog overrides)
 

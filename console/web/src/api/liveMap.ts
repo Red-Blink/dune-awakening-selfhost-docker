@@ -22,11 +22,24 @@ export type LiveMapMarker = {
   [key: string]: unknown;
 };
 
+export type LiveMapRegion = {
+  areaId: number;
+  name: string;
+  /** World position of the region's label. */
+  label: [number, number];
+  /** Outline in world coordinates. */
+  points: [number, number][];
+};
+
 export type LiveMapConfig = {
   key: string;
   label: string;
   actorMap: string;
   image: string;
+  /** Transparent layer the legend can switch on and off, same extent as `image`. */
+  iceShelfImage?: string;
+  /** Named regions the legend can outline. */
+  regions?: LiveMapRegion[];
   width: number;
   height: number;
   minX: number;
@@ -35,6 +48,8 @@ export type LiveMapConfig = {
   maxY: number;
   flipY: boolean;
   defaultPartitionId: number | string;
+  /** Hide the map's tab until a partition for it exists (maps a server may not run yet). */
+  requiresPartition?: boolean;
 };
 
 export type LiveMapPartition = {
