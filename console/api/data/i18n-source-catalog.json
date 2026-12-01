@@ -1386,6 +1386,7 @@
     "HTTPS Access",
     "Hagga will restart after the countdown. See Restart Queue in Admin Tools.",
     "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending.",
+    "Halloween Event",
     "Health",
     "Healthy",
     "Hebrew",
@@ -3319,6 +3320,7 @@
     "Unit Price",
     "Units",
     "Unknown",
+    "Unknown Character",
     "Unknown Date",
     "Unknown Map",
     "Unknown Owner",
@@ -4488,7 +4490,7 @@
     "{count0} dungeon and difficulty pairs · {count1} runs": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 246,
+        "line": 248,
         "nearby": [
           "Dungeon runs couldn't be loaded.",
           "Loading dungeon runs…",
@@ -4550,7 +4552,7 @@
     "{count0} of {count1} runs · Newest First": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 263,
+        "line": 265,
         "nearby": [
           "No dungeon runs recorded.",
           "Loading dungeon runs…",
@@ -4584,7 +4586,7 @@
     "{count0} runs · Newest First": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 264,
+        "line": 266,
         "nearby": [
           "Loading dungeon runs…",
           "{count0} of {count1} runs · Newest First",
@@ -6910,7 +6912,7 @@
     "All Difficulties": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 221,
+        "line": 223,
         "nearby": [
           "All Dungeons",
           "Difficulty",
@@ -6922,7 +6924,7 @@
     "All Dungeons": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 217,
+        "line": 219,
         "nearby": [
           "Dungeon Runs View",
           "Dungeon",
@@ -13535,7 +13537,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 388,
+        "line": 393,
         "nearby": [
           "Show All {count0} Items",
           "Identity",
@@ -16514,7 +16516,7 @@
     "Database Identity": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 397,
+        "line": 402,
         "nearby": [
           "Close dialog",
           "Platform Identity"
@@ -18285,7 +18287,7 @@
     "Difficulty": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 220,
+        "line": 222,
         "nearby": [
           "Dungeon",
           "All Dungeons",
@@ -19685,7 +19687,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 216,
+        "line": 218,
         "nearby": [
           "Refresh",
           "Dungeon Runs View",
@@ -19729,10 +19731,10 @@
     "Dungeon runs aren't available on this database version.": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 207,
+        "line": 209,
         "nearby": [
-          "No player matches that name.",
           "More than one player matches. Enter the full character name or actor ID.",
+          "Unknown Character",
           "Dungeon runs couldn't be loaded.",
           "Refresh"
         ]
@@ -19741,9 +19743,9 @@
     "Dungeon runs couldn't be loaded.": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 209,
+        "line": 211,
         "nearby": [
-          "More than one player matches. Enter the full character name or actor ID.",
+          "Unknown Character",
           "Dungeon runs aren't available on this database version.",
           "Refresh",
           "Dungeon Runs View"
@@ -19751,7 +19753,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 244,
+        "line": 246,
         "nearby": [
           "Clear",
           "Showing runs for",
@@ -19763,7 +19765,7 @@
     "Dungeon Runs View": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 215,
+        "line": 217,
         "nearby": [
           "Dungeon runs couldn't be loaded.",
           "Refresh",
@@ -22188,7 +22190,7 @@
     "Filter by Character Name or Actor ID": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 234,
+        "line": 236,
         "nearby": [
           "All Difficulties",
           "Refresh",
@@ -22197,7 +22199,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 235,
+        "line": 237,
         "nearby": [
           "Refresh",
           "Search",
@@ -22784,7 +22786,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 283,
+        "line": 285,
         "nearby": [
           "of",
           "Rows",
@@ -25033,6 +25035,15 @@
         ]
       }
     ],
+    "Halloween Event": [
+      {
+        "file": "console/web/src/features/players/dungeonNames.ts",
+        "line": 18,
+        "nearby": [
+          "Unknown"
+        ]
+      }
+    ],
     "has": [
       {
         "file": "console/web/src/features/bases/BasesPanel.tsx",
@@ -25529,7 +25540,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 387,
+        "line": 392,
         "nearby": [
           "Show Fewer Items",
           "Show All {count0} Items",
@@ -27896,7 +27907,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 287,
+        "line": 289,
         "nearby": [
           "of",
           "Next"
@@ -29006,7 +29017,7 @@
     "Loading dungeon runs…": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 245,
+        "line": 247,
         "nearby": [
           "Showing runs for",
           "Dungeon runs couldn't be loaded.",
@@ -29015,7 +29026,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 256,
+        "line": 258,
         "nearby": [
           "{count0} dungeon and difficulty pairs · {count1} runs",
           "No runs match these filters.",
@@ -29024,7 +29035,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 261,
+        "line": 263,
         "nearby": [
           "No runs match these filters.",
           "No dungeon runs recorded.",
@@ -29034,7 +29045,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 271,
+        "line": 273,
         "nearby": [
           "{count0} of {count1} runs · Newest First",
           "{count0} runs · Newest First",
@@ -31612,8 +31623,8 @@
         "nearby": [
           "All Runs",
           "No player matches that name.",
-          "Dungeon runs aren't available on this database version.",
-          "Dungeon runs couldn't be loaded."
+          "Unknown Character",
+          "Dungeon runs aren't available on this database version."
         ]
       }
     ],
@@ -32394,7 +32405,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 286,
+        "line": 288,
         "nearby": [
           "Page",
           "of",
@@ -32882,7 +32893,7 @@
     "No dungeon runs recorded.": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 256,
+        "line": 258,
         "nearby": [
           "Loading dungeon runs…",
           "No runs match these filters.",
@@ -32891,7 +32902,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 271,
+        "line": 273,
         "nearby": [
           "Loading dungeon runs…",
           "No runs match these filters.",
@@ -33388,7 +33399,7 @@
           "Leaderboard",
           "All Runs",
           "More than one player matches. Enter the full character name or actor ID.",
-          "Dungeon runs aren't available on this database version."
+          "Unknown Character"
         ]
       }
     ],
@@ -33631,7 +33642,7 @@
     "No runs match these filters.": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 256,
+        "line": 258,
         "nearby": [
           "{count0} dungeon and difficulty pairs · {count1} runs",
           "Loading dungeon runs…",
@@ -33640,7 +33651,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 271,
+        "line": 273,
         "nearby": [
           "{count0} runs · Newest First",
           "Loading dungeon runs…",
@@ -36107,7 +36118,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 285,
+        "line": 287,
         "nearby": [
           "First",
           "Previous",
@@ -37079,7 +37090,7 @@
     "Platform Identity": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 391,
+        "line": 396,
         "nearby": [
           "Identity",
           "Close dialog",
@@ -38300,7 +38311,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 284,
+        "line": 286,
         "nearby": [
           "Rows",
           "First",
@@ -39718,7 +39729,7 @@
         "nearby": [
           "Best Time by Difficulty",
           "Show Fewer Items",
-          "Show All {count0} Items"
+          "Unknown Character"
         ]
       }
     ],
@@ -44178,7 +44189,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 278,
+        "line": 280,
         "nearby": [
           "Showing",
           "of",
@@ -48516,9 +48527,9 @@
     "Show All {count0} Items": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 372,
+        "line": 377,
         "nearby": [
-          "Recent Runs",
+          "Unknown Character",
           "Show Fewer Items",
           "Identity",
           "Close dialog"
@@ -48588,14 +48599,16 @@
         "nearby": [
           "Showing the latest {count0} runs.",
           "Best Time by Difficulty",
-          "Recent Runs"
+          "Recent Runs",
+          "Unknown Character"
         ]
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 372,
+        "line": 377,
         "nearby": [
           "Recent Runs",
+          "Unknown Character",
           "Show All {count0} Items",
           "Identity"
         ]
@@ -48693,7 +48706,7 @@
       },
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 275,
+        "line": 277,
         "nearby": [
           "No runs match these filters.",
           "No dungeon runs recorded.",
@@ -48773,7 +48786,7 @@
     "Showing runs for": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 241,
+        "line": 243,
         "nearby": [
           "Search",
           "Clear",
@@ -54966,6 +54979,27 @@
         "nearby": [
           "Attention Needed",
           "Ready"
+        ]
+      }
+    ],
+    "Unknown Character": [
+      {
+        "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
+        "line": 194,
+        "nearby": [
+          "No player matches that name.",
+          "More than one player matches. Enter the full character name or actor ID.",
+          "Dungeon runs aren't available on this database version.",
+          "Dungeon runs couldn't be loaded."
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/PlayerSummary.tsx",
+        "line": 368,
+        "nearby": [
+          "Show Fewer Items",
+          "Recent Runs",
+          "Show All {count0} Items"
         ]
       }
     ],

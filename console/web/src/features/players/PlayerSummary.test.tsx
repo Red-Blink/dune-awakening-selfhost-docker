@@ -595,8 +595,8 @@ describe("PlayerSummary", () => {
       expect(screen.getByText("Fastest Clear").parentElement).toHaveTextContent("Fastest Clear14:43Dust · 1");
       expect(screen.getByText("Highest Difficulty").parentElement).toHaveTextContent("Highest Difficulty2Sand Storm");
       expect(screen.getByText("Dungeons").parentElement).toHaveTextContent("Dungeons2");
-      expect(screen.getAllByText("2 · Aster, Brin")).toHaveLength(2);
-      expect(screen.getByText("1 · Controller 23")).toBeInTheDocument();
+      expect(screen.getAllByText("Brin", { selector: 'td[data-column="party"] span' })).toHaveLength(2);
+      expect(screen.getByText("Unknown Character")).toHaveAttribute("title", "Controller ID: 23");
     });
 
     it("sorts the Party column by party size, not by names", async () => {
@@ -608,9 +608,9 @@ describe("PlayerSummary", () => {
         ]
       });
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Zed" } }} fallback={{}} />);
-      await waitFor(() => expect(screen.getByText("1 · Zed")).toBeInTheDocument());
+      await screen.findByText("Zed", { selector: 'td[data-column="party"] span' });
       fireEvent.click(screen.getByRole("columnheader", { name: /Party/ }).querySelector("button") ?? screen.getByRole("columnheader", { name: /Party/ }));
-      const partyCells = screen.getAllByText(/^\d · /).map((cell) => cell.textContent);
+      const partyCells = screen.getAllByRole("cell").filter((cell) => cell.dataset.column === "party").map((cell) => cell.textContent);
       expect(partyCells).toEqual(["1 · Zed", "3 · Aaron, Bea, Cy"]);
     });
 
