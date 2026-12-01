@@ -99,6 +99,7 @@ import { deliverMapChatToRecipients } from "./services/mapChatDelivery.js";
 import { applySavedLandsraadMilestonePreset, createLandsraadMilestoneReconciler, readLandsraadMilestonePreset, saveLandsraadMilestonePreset } from "./services/landsraadMilestones.js";
 import { exportBlueprint, importBlueprint, listBlueprints, deleteBlueprint } from "./blueprints.js";
 import { BaseBackupError, baseBackupHttpError, checkBaseBackupDeletable, deleteBaseBackup, exportBaseBackup, exportLiveBase, importBaseBackup, listBaseBackups, updateBaseBackup } from "./baseBackups.js";
+import { loadJourneyTagsData } from "./services/journeyTags.js";
 import { readSteamBuildId } from "./services/steamBuild.js";
 import { getCommunityBlueprint, getCommunityBlueprintPreview, listCommunityBlueprints } from "./services/blueprintCatalog.js";
 import { createZipArchive } from "./services/zipArchive.js";
@@ -114,7 +115,7 @@ import { ensureExchangeHistory, listExchangeTransactions } from "./services/exch
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
 import { saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
-import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, listBotItemCatalogPickerItems, getOverrideRow } from "./services/marketItemOverrides.js";
+import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
 import { autoRefillWaterPublicState, clampAutoRefillWaterNextRun, createAutoRefillWaterScheduler, setBaseAutoRefillWater } from "./services/autoRefillWater.js";
 import { autoRefillSettingsView, saveAutoRefillSettings } from "./services/autoRefillSettings.js";
@@ -354,7 +355,7 @@ async function requireFreshTier3Proof(req, res, body, { auditUrl, action, actor 
   return { ok: true, rateKey };
 }
 
-const qaUpdates = createQaUpdates(config);
+const qaUpdates = createQaUpdates(config, { auth });
 const loginRateLimiter = createLoginRateLimiter();
 // Separate bucket for re-proving the Tier 3 credential from an ALREADY
 // AUTHENTICATED session (password rotation, recovery-code regeneration).
@@ -544,7 +545,6 @@ let playerAnnouncementsAutoLastRun = 0;
 let playerAnnouncementsAutoNextAllowedRun = 0;
 let restartQueueAutoRunning = false;
 let restartQueueAutoLastRun = 0;
-const journeyTagsData = loadJourneyTagsData();
 const memoryBalancer = createMemoryBalancer(config);
 const deathPoller = createDeathPoller(config);
 const combatHistory = createCombatHistory(db, { mockMode: config.mockMode });
@@ -1046,10 +1046,10 @@ function scheduleBootAutoStart() {
 }
 
 // Dedicated server Steam build paired with the card export's Windows build
-// 26592269. The two Steam apps have different build IDs for NetCL 2181988.
+// 26983797. The two Steam apps have different build IDs for server image 2194562.
 async function unverifiedJourneyBuild() {
   const build = await readSteamBuildId({ repoRoot: config.repoRoot });
-  return build && build !== "26591491" ? build : null;
+  return build && build !== "27044536" ? build : null;
 }
 
 async function editPlayerJourney(playerId, body, edit) {
@@ -1057,23 +1057,7 @@ async function editPlayerJourney(playerId, body, edit) {
   if (build && body.confirmedBuild !== build) {
     throw new Error(`The journey catalog has not been verified for server build ${build}. Reload the Journey tab and confirm this build before applying the change.`);
   }
-  return edit(db, playerId, body, journeyTagsData);
-}
-
-let journeyTagsDataCache = null;
-function loadJourneyTagsData() {
-  const file = join(config.repoRoot, "runtime", "data", "journey-tags.json");
-  try {
-    const mtimeMs = statSync(file).mtimeMs;
-    if (journeyTagsDataCache && journeyTagsDataCache.file === file && journeyTagsDataCache.mtimeMs === mtimeMs) {
-      return journeyTagsDataCache.data;
-    }
-    const data = JSON.parse(readFileSync(file, "utf8"));
-    journeyTagsDataCache = { file, mtimeMs, data };
-    return data;
-  } catch {
-    return { journey_node_tags: {} };
-  }
+  return edit(db, playerId, body, loadJourneyTagsData(config.repoRoot));
 }
 
 async function maybeAutoStartStackOnBoot() {
@@ -1366,6 +1350,7 @@ async function handleApi(req, res, path) {
   if (path === "/api/auth/logout" && req.method === "POST") {
     const session = auth.requireAuth(req, res);
     if (!session) return;
+    void qaUpdates.logout(session.id);
     auth.invalidateSession(session.id); // destroy server-side, not just the cookie
     clearSessionCookie(res, config);
     audit(config, req, "auth.logout");
@@ -1965,14 +1950,14 @@ async function handleApi(req, res, path) {
       bannedFlsIds: bannedFlsIds(config.repoRoot),
       controllerIds
     });
-  });
+  }, { "cache-control": "no-store" });
   if (path === "/api/players/online") return dbJson(res, async () => duneDb.listPlayers(db, {
     status: "online",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 200,
     bannedFlsIds: bannedFlsIds(config.repoRoot),
     controllerIds: await playerScopeIds(session, db)
-  }));
+  }), { "cache-control": "no-store" });
   if (path === "/api/players/search") return dbJson(res, async () => duneDb.listPlayers(db, {
     q: url.searchParams.get("q") || "",
     bannedFlsIds: bannedFlsIds(config.repoRoot),
@@ -2153,8 +2138,8 @@ async function handleApi(req, res, path) {
   if (path.match(/^\/api\/players\/[^/]+\/clean-inventory$/) && req.method === "POST") return playerTask(req, res, path, "adminCleanInventory", "CLEAN INVENTORY");
   if (path.match(/^\/api\/players\/[^/]+\/reset-progression$/) && req.method === "POST") return playerTask(req, res, path, "adminResetProgression", "RESET PROGRESSION");
   if (path.match(/^\/api\/players\/[^/]+\/add-currency$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.add-currency", "ADD CURRENCY", (playerId, body) => duneDb.addCurrency(db, playerId, body));
-  if (path.match(/^\/api\/players\/[^/]+\/add-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.add-faction-reputation", "ADD FACTION REPUTATION", (playerId, body) => duneDb.addFactionReputation(db, playerId, body, journeyTagsData));
-  if (path.match(/^\/api\/players\/[^/]+\/repair-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.repair-faction-reputation", "REPAIR FACTION REPUTATION", (playerId) => duneDb.repairFactionReputation(db, playerId, journeyTagsData));
+  if (path.match(/^\/api\/players\/[^/]+\/add-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.add-faction-reputation", "ADD FACTION REPUTATION", (playerId, body) => duneDb.addFactionReputation(db, playerId, body, loadJourneyTagsData(config.repoRoot)));
+  if (path.match(/^\/api\/players\/[^/]+\/repair-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.repair-faction-reputation", "REPAIR FACTION REPUTATION", (playerId) => duneDb.repairFactionReputation(db, playerId, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/repair-landsraad-quests$/) && req.method === "POST") return playerLandsraadQuestRepairRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/character-recovery$/) && req.method === "POST") return playerCharacterRecoveryRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/character-recovery$/) && req.method === "GET") return dbPlayerRoute(res, path, duneDb.inspectDeletedCharacterRecovery);
@@ -2191,7 +2176,7 @@ async function handleApi(req, res, path) {
   if (path.match(/^\/api\/players\/[^/]+\/building-unlocks$/) && req.method === "GET") return buildingUnlocksRoute(res, path);
   if (path.match(/^\/api\/players\/[^/]+\/customizations$/) && req.method === "GET") return customizationGrantsRoute(res, path);
   if (path.match(/^\/api\/players\/[^/]+\/journey$/)) return dbPlayerRoute(res, path, async (database, playerId) => ({
-    ...await duneDb.playerJourney(database, playerId, journeyTagsData), unverifiedBuild: await unverifiedJourneyBuild()
+    ...await duneDb.playerJourney(database, playerId, loadJourneyTagsData(config.repoRoot)), unverifiedBuild: await unverifiedJourneyBuild()
   }));
   if (path.match(/^\/api\/players\/[^/]+\/inventory$/)) return dbPlayerRoute(res, path, duneDb.playerInventoryAll);
   if (path.match(/^\/api\/players\/[^/]+\/vehicles$/) && req.method === "GET") return dbPlayerRoute(res, path, async (database, playerId) => ownedViewForSession(session, await duneDb.listVehicles(database, { playerId, pageSize: 200, access: effectiveAccess(session, playerAccessParam(url)), rankOneOnly: resolveSessionTier(session) === "player" })));
@@ -2206,7 +2191,7 @@ async function handleApi(req, res, path) {
   })));
   if (path.match(/^\/api\/players\/[^/]+\/currency$/)) return dbPlayerRoute(res, path, duneDb.playerCurrency);
   if (path.match(/^\/api\/players\/[^/]+\/solaris-coin$/)) return dbPlayerRoute(res, path, duneDb.playerSolarisCoinTotal);
-  if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(res, path, (database, playerId) => duneDb.playerFactions(database, playerId, journeyTagsData));
+  if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(res, path, (database, playerId) => duneDb.playerFactions(database, playerId, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/intel$/)) return dbPlayerRoute(res, path, duneDb.playerIntel);
   if (path.match(/^\/api\/players\/[^/]+\/specs$/)) return dbPlayerRoute(res, path, duneDb.playerSpecs);
   if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(res, path, duneDb.playerPosition);
@@ -3299,7 +3284,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     const addon = assertInstalledAddonPermission(config, id, "players:read");
     const playerId = String(body.playerId || "").trim();
     if (!playerId) return json(res, 400, { error: "playerId is required." });
-    const result = await duneDb.addonPlayerProgression(db, playerId, journeyTagsData);
+    const result = await duneDb.addonPlayerProgression(db, playerId, loadJourneyTagsData(config.repoRoot));
     audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, playerId, ok: true });
     return json(res, 200, { ok: true, result });
   }
@@ -4526,14 +4511,14 @@ async function marketUnseedRoute(req, res) {
   }
 }
 
-// Bot-wide settings (safety backups). Turning backups off requires the
+// Bot-wide settings (safety backups, content packs). Turning backups off requires the
 // confirmation phrase, checked server-side in saveMarketBotSettings.
 async function marketSettingsSaveRoute(req, res) {
   const body = await readJson(req);
   if (!applyMutationRateLimit(req, res, "exchange.market.settings")) return;
   try {
     const result = saveMarketBotSettings(config, body || {});
-    audit(config, req, "exchange.market", { op: "settings", safetyBackups: result.safetyBackups, ok: true });
+    audit(config, req, "exchange.market", { op: "settings", safetyBackups: result.safetyBackups, contentPacks: result.contentPacks, ok: true });
     return json(res, 200, result);
   } catch (error) {
     audit(config, req, "exchange.market", { op: "settings", ok: false, error: redact(error?.message || "Unexpected error.") });
@@ -4658,8 +4643,10 @@ async function marketItemsListRoute(res) {
     const plan = loadMarketSeedPlan(config);
     const overrides = readMarketItemOverrides(config.repoRoot);
     const unsafeIds = readUnsafeTemplateIds(config.repoRoot);
-    const rows = buildBotItemRows(plan, overrides, unsafeIds, duneDb.adminItemMetadata());
-    return json(res, 200, { capabilities: { exchangeMarket: true }, rows });
+    const contentByTemplate = readContentByTemplate(config.repoRoot);
+    const rows = buildBotItemRows(plan, overrides, unsafeIds, duneDb.adminItemMetadata())
+      .map((row) => ({ ...row, content: contentByTemplate.get(row.templateId) || "" }));
+    return json(res, 200, { capabilities: { exchangeMarket: true }, rows, contentPacks: marketContentPackStatus(config) });
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);
@@ -5226,12 +5213,12 @@ function updateEnvFileValue(key, value) {
   return updateEnvValue(config.repoRoot, key, value);
 }
 
-async function dbJson(res, fn) {
+async function dbJson(res, fn, headers) {
   try {
-    return json(res, 200, await fn());
+    return json(res, 200, await fn(), headers);
   } catch (error) {
     const payload = apiErrorPayload(error, error.unsupported ? 501 : 500);
-    return json(res, payload.status, { supported: false, ...payload.body });
+    return json(res, payload.status, { supported: false, ...payload.body }, headers);
   }
 }
 
@@ -6054,7 +6041,8 @@ async function sietchesUpdateRoute(req, res) {
   if (operation === "sietchesRestart" && body.confirmation !== "RESTART SIETCH") {
     return json(res, 400, { error: "Confirmation phrase required: RESTART SIETCH" });
   }
-  const dangerous = ["sietchesSetActive", "sietchesSetDisplay", "sietchesSetPassword", "sietchesSetSettings", "sietchesReconcile"].includes(operation);
+  const polarMaximum = operation === "sietchesSetMax" && String(body.map || "").trim().toLowerCase() === "polarcap_1";
+  const dangerous = polarMaximum || ["sietchesSetActive", "sietchesSetDisplay", "sietchesSetPassword", "sietchesSetSettings", "sietchesReconcile"].includes(operation);
   if (dangerous && body.confirmation !== "UPDATE SIETCHES") return json(res, 400, { error: "Confirmation phrase required: UPDATE SIETCHES" });
   return task(req, res, "maps", operation, body);
 }

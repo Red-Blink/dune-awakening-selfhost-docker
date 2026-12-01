@@ -41,7 +41,7 @@ import {
   seedSchedulePath,
   createListedMarketUnitPrice
 } from "./addonSeedJob.js";
-import { readMarketItemOverrides, mergeBuybackSeedPlanWithOverrides, readUnsafeTemplateIds } from "./services/marketItemOverrides.js";
+import { readMarketItemOverrides, mergeBuybackSeedPlanWithOverrides, readExcludedTemplateIds } from "./services/marketItemOverrides.js";
 
 // Applies the same admin-editable per-item overrides (enable/disable, price)
 // used by the reseed job, so a disabled/repriced item's buyback cap agrees
@@ -49,8 +49,7 @@ import { readMarketItemOverrides, mergeBuybackSeedPlanWithOverrides, readUnsafeT
 function loadMergedBuybackSeedPlan(config, addonId) {
   const plan = loadBuybackSeedPlan(config, addonId);
   const overrides = readMarketItemOverrides(config.repoRoot);
-  const unsafeIds = readUnsafeTemplateIds(config.repoRoot);
-  return mergeBuybackSeedPlanWithOverrides(plan, overrides, unsafeIds);
+  return mergeBuybackSeedPlanWithOverrides(plan, overrides, readExcludedTemplateIds(config));
 }
 
 export { CATEGORY_MULTIPLIER_FIELDS, COMMODITY_STACK_CATALOG, COMMODITY_STACK_GROUPS, COMMODITY_STACK_MIN, COMMODITY_STACK_MAX, COMMODITY_STACK_DEFAULT, readSeedSchedule, normalizeSeedSchedule, saveSeedSchedule, normalizeCategoryMultipliers, normalizeCommodityStacks, normalizeDurabilityPercent, seedRowItemStats, normalizeScheduleSource, resolveMarketSeedPlanPath, legacySeedSchedulePath, seedSchedulePath, loadMarketSeedPlan, seedRowCategoryMultiplier, seedRowListingCount, createListedMarketUnitPrice, listedMarketUnitPrice, normalizeAugmentPricing, buildMarketUnseedSql, buildBotListingCountSql, executeUnseedRun } from "./addonSeedJob.js";

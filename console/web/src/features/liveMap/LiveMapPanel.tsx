@@ -22,6 +22,7 @@ import {
 } from "./liveMapGeometry";
 import { MAX_TILT, projectToScreen, screenToWorldAtZ, type TerrainCamera } from "./terrain/terrainCamera";
 import type { TerrainApi } from "./terrain/DeepDesertTerrain";
+import { regionShapesFor } from "./liveMapRegions";
 import { labelAnchorInView, projectSectorLabels, sectorForWorldPoint, sectorGridFor } from "./liveMapSectorGrid";
 import { LiveMapCompass } from "./LiveMapCompass";
 
@@ -30,6 +31,7 @@ import { LiveMapCompass } from "./LiveMapCompass";
 // constant rather than growing with the map -- at maximum zoom a label sized in
 // viewBox units alone would render around 368px tall.
 const SECTOR_LABEL_PX = 15;
+const REGION_LABEL_PX = 15;
 // Layouts 0-11 are the twelve whose meshes are bundled. The API deliberately
 // reports higher numbers rather than nulling them, so the console has to say
 // plainly that it cannot draw one instead of implying it did.
@@ -79,7 +81,7 @@ const EXPANDABLE_KEYS = new Set(["spice", "spice_active", "ore", "scrap", "flora
 // The live map's own map identifiers ("HaggaBasin"/"DeepDesert") aren't the
 // instance names /api/maps/combat-state expects ("Survival_1"/"DeepDesert_1")
 // -- same translation liveMapPartitions() does server-side, in reverse.
-const LIVE_MAP_TO_COMBAT_STATE_MAP: Record<string, string> = { HaggaBasin: "Survival_1", DeepDesert: "DeepDesert_1" };
+const LIVE_MAP_TO_COMBAT_STATE_MAP: Record<string, string> = { HaggaBasin: "Survival_1", DeepDesert: "DeepDesert_1", PolarCap: "PolarCap_1" };
 const SPICE_TIER_TYPES = new Set(["spice", "spice_active"]);
 // These rows come from seed archives or the static world-marker atlas. They
 // are loaded on entry/map changes and refreshed periodically, but are kept
@@ -247,6 +249,8 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   const [showSectorGrid, setShowSectorGrid] = useState(true);
   // Off by default: a reading aid that darkens the terrain slightly.
   const [showElevationLines, setShowElevationLines] = useState(false);
+  const [showIceShelf, setShowIceShelf] = useState(true);
+  const [showRegions, setShowRegions] = useState(true);
   // The 3D view, radians. Both zero is the flat, top-down map.
   const [tilt, setTilt] = useState(0);
   const [yaw, setYaw] = useState(0);
@@ -486,7 +490,9 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
     if (!activeMap) return undefined;
     return scheduleFitLiveMapView();
   }, [activeMap?.key]);
-  const mapOptions = Object.values(maps);
+  const mapOptions = Object.values(maps).filter((option) => !option.requiresPartition
+    || option.key === mapKey
+    || partitions.some((row) => row.map === (option.actorMap || option.key)));
   const partitionOptions = partitions.filter((row) => row.map === (activeMap?.actorMap || activeMap?.key));
   const activePartition = partitionOptions.find((row) => String(row.partition_id) === partitionId);
   const partitionRuntimeStatus = activePartition?.ready === true
@@ -671,6 +677,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
     }
     return onMap({ x: ground.x, y: ground.y, z });
   }
+  const regionShapes = useMemo(() => (activeMap ? regionShapesFor(activeMap) : []), [activeMap]);
   const sectorGrid = useMemo(() => (activeMap ? sectorGridFor(activeMap) : null), [activeMap]);
   // Keep each sector label inside the visible part of its own cell. Above about
   // 2x zoom a sector cell is wider than the frame, so a label pinned to the
@@ -1266,7 +1273,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
             return <>
             {/* Terrain overlays, grouped above the marker legend. The divider is
                 on the group, not on a row, so both sit above it. */}
-            {(activeMap?.key === "DeepDesert" || terrainEligible) && <div className="live-map-overlay-group">
+            {(activeMap?.key === "DeepDesert" || terrainEligible || activeMap?.iceShelfImage || regionShapes.length > 0) && <div className="live-map-overlay-group">
               {activeMap?.key === "DeepDesert" && <label className="checkbox-row live-map-layer">
                 <span className="live-map-layer-label">Sector Grid</span>
                 <span className="muted">Overlay</span>
@@ -1280,6 +1287,18 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                 <span className="muted">Terrain</span>
                 <span className="live-map-elevation-swatch" aria-hidden="true" />
                 <input type="checkbox" aria-label="Elevation Lines" checked={showElevationLines} onChange={() => setShowElevationLines((on) => !on)} />
+              </label>}
+              {regionShapes.length > 0 && <label className="checkbox-row live-map-layer">
+                <span className="live-map-layer-label">Regions</span>
+                <span className="muted">Overlay</span>
+                <span className="live-map-regions-swatch" aria-hidden="true" />
+                <input type="checkbox" aria-label="Regions" checked={showRegions} onChange={() => setShowRegions((on) => !on)} />
+              </label>}
+              {activeMap?.iceShelfImage && <label className="checkbox-row live-map-layer">
+                <span className="live-map-layer-label">Ice Shelf</span>
+                <span className="muted">Terrain</span>
+                <span className="live-map-ice-shelf-swatch" aria-hidden="true" />
+                <input type="checkbox" aria-label="Ice Shelf" checked={showIceShelf} onChange={() => setShowIceShelf((on) => !on)} />
               </label>}
             </div>}
             {LEGEND_LAYOUT.map((item, index) => {
@@ -1503,6 +1522,14 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                   </Suspense>
                 </>
               : activeMap.image ? <img className="live-map-image" src={activeMap.image} alt={activeMap.label} draggable={false} /> : <div className="live-map-placeholder">{activeMap.label}</div>}
+            {showIceShelf && activeMap.iceShelfImage && <img className="live-map-image live-map-ice-shelf" src={activeMap.iceShelfImage} alt="" draggable={false} />}
+            {showRegions && regionShapes.length > 0 && !is3D && <svg className="live-map-regions" viewBox={`0 0 ${activeMap.width} ${activeMap.height}`} width={Math.floor(activeMap.width * zoom)} height={Math.floor(activeMap.height * zoom)} aria-hidden="true">
+              {regionShapes.map((region) => <g key={region.name}>
+                <polygon className="halo" points={region.points} />
+                <polygon points={region.points} />
+              </g>)}
+              {regionShapes.map((region) => <text key={region.name} x={region.px} y={region.py} fontSize={REGION_LABEL_PX / Math.max(zoom, 0.01)}>{region.name}</text>)}
+            </svg>}
             {showSectorGrid && sectorGrid && !is3D && <svg className="live-map-sector-grid" viewBox={`0 0 ${activeMap.width} ${activeMap.height}`} width={Math.floor(activeMap.width * zoom)} height={Math.floor(activeMap.height * zoom)} aria-hidden="true">
               <g className="lines">
                 {sectorGrid.lines.map((line, index) => <line key={index} x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} className={line.edge ? "edge" : ""} />)}

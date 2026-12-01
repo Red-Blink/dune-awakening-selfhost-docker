@@ -244,6 +244,18 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
   file keeps backups on. A run that skipped its backup says so in its run
   summary, its audit entry (`backupSkipped: true`), and its Buyback Sweep Log
   batch. Existing backups are left alone.
+- **Optional content**: items from a game update are tagged in the bundled plan
+  (`content: "1.6.0"`) and left out of reseeds and buyback until the pack is
+  switched on under **Optional Content** in the Market Bot window. Packs are off
+  by default, so a server on an older game version never lists items it doesn't
+  know; turn one on after the server runs that version. The switch is stored as
+  `contentPacks` in `runtime/generated/market-bot/settings.json`, where anything
+  but a known id counts as off. It matches by template id, so custom CSV plans
+  follow it too. While a pack is off, buyback reports player listings of its
+  items as having no reference price. Switching off doesn't remove existing
+  listings; they go on the next reseed or with **Remove NPC listings**. Bot Items
+  has a **Content** filter and marks items whose pack is off; per-item settings
+  are kept either way.
 - **Schedules** run unattended inside the console API process (no browser page needs
   to stay open) and survive restarts. They are console-owned and authorized by RBAC
   at save time. Seed and buyback share one running lock, so they can never write the
@@ -304,6 +316,25 @@ The remap keys off the `Treadwheel` template-id prefix and kind, so real
 tabs (Garments, Utility, Augmentations, Misc) already match their intended
 folder families; ranged weapons were corrected separately. A reseed is
 required for already-listed NPC orders to pick up the new masks.
+
+### In-game augmentation categories
+
+The Augmentations tab's depth-2 folders are Garment (0), Melee (1), Ranged (2),
+Tool (3), Vehicle (4), Misc (5), and Unique Schematics (6). Game version 1.6.0
+added Tool and Vehicle, which moved Misc from 3 and Unique Schematics from 4.
+
+### 1.6.0 (Polar Cap) rows
+
+The 1.6.0 rows come from the public test client's item tables and follow the
+plan's existing Tier 6 rules: 25x vendor price for rare gear, 5x for standard
+gear, and the fixed schematic and augment price ladders. Augment grades start at
+the minimum grade in each augment's client asset. The plan leaves out
+items tagged `Items.ExcludeFromExchange`, placeholder and cut items, cosmetics,
+building sets, schematics that aren't unique, and schematics with no exchange
+folder. It also leaves out
+Glacial Ice and Processed Ice: their vendor prices are 1 and 901 but one refines
+into the other 1:1, so buyback would pay for a free loop. Add them under Bot
+Items once their prices are settled.
 
 ### Bot items (catalog overrides)
 

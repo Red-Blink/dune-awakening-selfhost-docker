@@ -273,6 +273,7 @@ const PUBLIC_MODIFIER_SETTINGS = new Map([
     ["PlayerShieldDamageAbsorptionMultiplier", "Player Shield Absorption", "1", "multiplier"],
     ["NPCShieldDamageAbsorptionMultiplier", "NPC Shield Absorption", "1", "multiplier"],
     ["HeatBuildupRate", "Heat Buildup", "1", "multiplier"],
+    ["ColdBuildupRate", "Cold Buildup", "1", "multiplier"],
     ["ThirstMultiplier", "Thirst", "1", "multiplier"],
     ["DropEquipmentOnDeath", "Equipment Drop On Death", "Default", "text"],
     ["bAllowDynamicBuildingDamage", "Environmental Building Damage", "True", "boolean"],
@@ -281,6 +282,7 @@ const PUBLIC_MODIFIER_SETTINGS = new Map([
     ["SandwormConsequences", "Sandworm Consequences", "All", "text"],
     ["PlayerDeathLootRule", "Player Death Loot Rule", "DependsOnSecurityZone", "text"],
     ["bIsBuildingRestrictionsEnabled", "Custom Building Restrictions", "True", "boolean"],
+    ["bOverrideFiefdomMapLimits", "Override Per-Map Sub-fief Limits", "False", "boolean"],
     ["FiefdomLimit", "Sub-fief Limit", "3", "number"],
     ["BuildingPieceLimitMultiplier", "Building Piece Limit", "1", "multiplier"],
     ["bBuildingInfiniteStability", "Infinite Building Stability", "False", "boolean"],
@@ -312,13 +314,17 @@ export async function playerPortalMapSnapshot(config, db, options = {}) {
   const fetchSpice = options.fetchSpice || ((database, map) => liveMapSpice(database, config, map));
   const fetchPartitions = options.fetchPartitions || duneDb.liveMapPartitions;
   const mapPayload = duneDb.liveMapConfigPayload();
+  const partitionResult = await fetchPartitions(db).catch(() => ({ rows: [] }));
+  // As in the console, a map the server may not run yet is left out until it has a partition.
+  const maps = Object.fromEntries(Object.entries(mapPayload.maps || {}).filter(([, mapConfig]) =>
+    !mapConfig?.requiresPartition || (partitionResult.rows || []).some((partition) => partition.map === mapConfig.actorMap)));
   const capabilities = {};
   const knownSubtypes = {};
   const subtypeLabels = {};
   const rows = [];
   const cycles = {};
 
-  for (const mapConfig of Object.values(mapPayload.maps || {})) {
+  for (const mapConfig of Object.values(maps)) {
     const actorMap = String(mapConfig?.actorMap || mapConfig?.key || "");
     if (!actorMap) continue;
     const [poi, spice] = await Promise.all([
@@ -364,12 +370,11 @@ export async function playerPortalMapSnapshot(config, db, options = {}) {
     }
   }
 
-  const partitionResult = await fetchPartitions(db).catch(() => ({ rows: [] }));
   const instanceNames = config?.repoRoot
     ? readPublicInstanceNames(config.repoRoot)
     : { byPartition: new Map() };
   return {
-    maps: mapPayload.maps || {},
+    maps,
     defaultMap: mapPayload.defaultMap || "HaggaBasin",
     capabilities,
     knownSubtypes,

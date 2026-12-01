@@ -69,6 +69,7 @@ export type MarketBotStatus = {
   buyback: MarketBuybackSchedule;
   seed: MarketSeedSchedule;
   settings?: MarketBotSettings;
+  contentPacks?: MarketContentPack[];
   commodityStackCatalog?: CommodityStackItem[];
   commodityStackGroups?: CommodityStackGroup[];
   reason?: string;
@@ -76,6 +77,15 @@ export type MarketBotStatus = {
 
 export type MarketBotSettings = {
   safetyBackups: boolean;
+  contentPacks?: string[];
+};
+
+// Optional content in the bundled plan, left out until switched on.
+export type MarketContentPack = {
+  id: string;
+  label: string;
+  items: number;
+  enabled: boolean;
 };
 
 // Server-checked phrase required to turn safety backups off.

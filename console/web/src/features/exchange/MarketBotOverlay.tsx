@@ -12,6 +12,7 @@ import {
   type MarketExchange,
   type MarketPriceBasis,
   type MarketProbeResult,
+  type MarketContentPack,
   type MarketSeedPlanInfo
 } from "../../api/marketBot";
 import { InfoTooltip } from "../../components/common/DisplayPrimitives";
@@ -485,6 +486,25 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
     });
   }
 
+  const contentPacks = status?.contentPacks || [];
+
+  async function setContentPack(pack: MarketContentPack, enabled: boolean) {
+    if (enabled) {
+      const confirmed = await confirmAction(
+        `Include ${pack.label} items in the Market Bot? Reseeds will list ${pack.items.toLocaleString()} more items and buyback will accept them. Turn this on only after your server runs that game version.`,
+        { title: "Include Optional Content", confirmLabel: "Include Items" }
+      );
+      if (!confirmed) return;
+    }
+    await run(`content-${pack.id}`, async () => {
+      const ids = contentPacks.filter((entry) => entry.id !== pack.id && entry.enabled).map((entry) => entry.id);
+      await marketBotApi.saveSettings({ contentPacks: enabled ? [...ids, pack.id] : ids });
+      return enabled
+        ? `${pack.label} items are included from the next reseed.`
+        : `${pack.label} items are excluded. Existing listings stay until the next reseed or until NPC listings are removed.`;
+    });
+  }
+
   async function runBuybackNow() {
     const confirmed = await confirmAction(
       `Run a buyback sweep now with the saved schedule settings? The console probes eligibility first${safetyBackups ? " and takes a database backup only when there is something to buy." : ". Safety backups are off, so no backup is taken."}`,
@@ -711,6 +731,20 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
               </div>
               {!safetyBackups && <p className="market-bot-backups-warning" role="note">Market Bot writes run without a restore point. Scheduled and manual runs are affected.</p>}
             </div>
+
+            {contentPacks.length > 0 && (
+              <div className="market-bot-settings-block">
+                <div className="market-bot-backups-row">
+                  <SectionTitle title="Optional Content" id="market-bot-content-help" help="Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed." />
+                  {contentPacks.map((pack) => (
+                    <label key={pack.id} className="market-bot-toggle">
+                      <input aria-label={`Include ${pack.label} Items`} type="checkbox" checked={pack.enabled} disabled={Boolean(busy)} onChange={(event) => void setContentPack(pack, event.target.checked)} />
+                      <span>{`Include ${pack.label} Items`}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="market-bot-tabs" role="tablist" aria-label="Market Bot Sections">
               <button type="button" role="tab" aria-selected={activeTab === "buyback"} className={activeTab === "buyback" ? "active" : ""} onClick={() => setActiveTab("buyback")}>Buyback</button>

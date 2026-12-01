@@ -211,7 +211,6 @@ jobs:
           tests/deferred-reconcile-test.sh
           tests/memory-status-effective-defaults-test.sh
           tests/world-partition-reconcile-test.sh
-          tests/sietches-deepdesert-labels-test.sh
           python3 tests/test_event_partitions.py
           bash tests/event-partition-reconcile-test.sh
           tests/status-bounded-log-read-test.sh

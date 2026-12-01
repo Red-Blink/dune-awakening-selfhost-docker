@@ -600,6 +600,77 @@ function useDeepDesert(extra: Record<string, unknown> = {}) {
   } as never);
 }
 
+// Polar Sink (game update 1.6.0) is configured ahead of the server; its tab
+// must stay hidden until a PolarCap_1 partition exists.
+const polarSink = { ...map, key: "PolarCap", label: "Polar Sink", actorMap: "PolarCap_1", defaultPartitionId: 0, requiresPartition: true };
+
+it("hides a map that requires a partition until one exists, then shows its tab", async () => {
+  const base = await vi.mocked(liveMapApi.markers)() as unknown as Record<string, unknown>;
+  vi.mocked(liveMapApi.markers).mockResolvedValue({ ...base, maps: { HaggaBasin: map, PolarCap: polarSink } } as never);
+  const first = renderPanel();
+  await screen.findByRole("button", { name: "Hagga Basin" });
+  expect(screen.queryByRole("button", { name: "Polar Sink" })).not.toBeInTheDocument();
+  first.unmount();
+
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    ...base,
+    maps: { HaggaBasin: map, PolarCap: polarSink },
+    partitions: [...(base.partitions as unknown[]), { map: "PolarCap_1", partition_id: 70, name: "Polar Sink", marker_count: 0 }]
+  } as never);
+  renderPanel();
+  expect(await screen.findByRole("button", { name: "Polar Sink" })).toBeInTheDocument();
+});
+
+it("draws the Polar Sink ice shelf over the map and lets the legend switch it off", async () => {
+  const iceMap = { ...polarSink, image: "/images/maps/polar-sink.webp", iceShelfImage: "/images/maps/polar-sink-ice-shelf.webp" };
+  const base = await vi.mocked(liveMapApi.markers)() as unknown as Record<string, unknown>;
+  vi.mocked(liveMapApi.markers).mockImplementation(async (key) => ({
+    ...base,
+    map: key === "PolarCap" ? iceMap : map,
+    maps: { HaggaBasin: map, PolarCap: iceMap },
+    partitions: [...(base.partitions as unknown[]), { map: "PolarCap_1", partition_id: 70, name: "Polar Sink", marker_count: 0 }]
+  }) as never);
+  const { container } = renderPanel();
+
+  // Not on a map without the layer.
+  const tab = await screen.findByRole("button", { name: "Polar Sink" });
+  expect(screen.queryByRole("checkbox", { name: "Ice Shelf" })).toBeNull();
+  expect(container.querySelector(".live-map-ice-shelf")).toBeNull();
+
+  fireEvent.click(tab);
+  const toggle = await screen.findByRole("checkbox", { name: "Ice Shelf" });
+  expect(toggle).toBeChecked();
+  const images = () => [...container.querySelectorAll("img.live-map-image")].map((img) => img.getAttribute("src"));
+  // Drawn after the map image, so it sits on top.
+  expect(images()).toEqual(["/images/maps/polar-sink.webp", "/images/maps/polar-sink-ice-shelf.webp"]);
+
+  fireEvent.click(toggle);
+  expect(images()).toEqual(["/images/maps/polar-sink.webp"]);
+  fireEvent.click(toggle);
+  expect(images()).toHaveLength(2);
+});
+
+it("outlines the Polar Sink regions and lets the legend switch them off", async () => {
+  const regionMap = { ...polarSink, regions: [{ areaId: 1, name: "Ice Cap", label: [0, 0], points: [[-100, -100], [100, -100], [0, 100]] }] };
+  const base = await vi.mocked(liveMapApi.markers)() as unknown as Record<string, unknown>;
+  vi.mocked(liveMapApi.markers).mockImplementation(async (key) => ({
+    ...base,
+    map: key === "PolarCap" ? regionMap : map,
+    maps: { HaggaBasin: map, PolarCap: regionMap },
+    partitions: [...(base.partitions as unknown[]), { map: "PolarCap_1", partition_id: 70, name: "Polar Sink", marker_count: 0 }]
+  }) as never);
+  const { container } = renderPanel();
+  const tab = await screen.findByRole("button", { name: "Polar Sink" });
+  expect(screen.queryByRole("checkbox", { name: "Regions" })).toBeNull();
+
+  fireEvent.click(tab);
+  const toggle = await screen.findByRole("checkbox", { name: "Regions" });
+  expect(toggle).toBeChecked();
+  expect(container.querySelector(".live-map-regions text")?.textContent).toBe("Ice Cap");
+  fireEvent.click(toggle);
+  expect(container.querySelector(".live-map-regions")).toBeNull();
+});
+
 it("labels an offline dynamic Deep Desert as saved data and keeps teleport unavailable", async () => {
   useDeepDesert({
     partitions: [{ map: "DeepDesert", partition_id: 8, name: "PvP", marker_count: 1, alive: false, ready: false }]

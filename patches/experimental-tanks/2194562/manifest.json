@@ -1,0 +1,52 @@
+{
+  "candidateOnly": true,
+  "gameplayVerified": false,
+  "version": "r6.4-tank-only-ids-candidate",
+  "worldTag": "2194562-0-shipping",
+  "baseImage": "registry.funcom.com/funcom/self-hosting/seabass-server@sha256:ca63e5ad1f3c613814876d4a798c621081dc5754d4d250624b14f22e5bc88fbb",
+  "baseConfigId": "sha256:c445061d8d9b03448aa0c6d5231ea6719cda1d2902d880c99e9a00d6b30195dc",
+  "cleanSha256": "0748d2bcaa1db41494bf3fdeedd8161d42550cb84d62c2a5a9b6b45da07b50f1",
+  "assets": {
+    "pakchunk999-RegisTank-r6_4-2194562-LinuxServer_P.pak": "9fd38ec6c7fede35688c7f748fece813947e64e47b25cd7e53bf0b70cf5be02f",
+    "pakchunk999-RegisTank-r6_4-2194562-LinuxServer_P.ucas": "c599bf8cd8b282686d25eba3d8873f2edb8df8bb61c34959898ad329870623d6",
+    "pakchunk999-RegisTank-r6_4-2194562-LinuxServer_P.utoc": "a6b7c072b5ba2bb0e762262ca42baf6126a140f74a75d1836caa8cd16138d071"
+  },
+  "sites": [
+    [
+      230678454,
+      "488d3da31afdffe83e734d02",
+      "909090909090909090909090"
+    ],
+    [
+      262183040,
+      "0f8512010000",
+      "90e912010000"
+    ],
+    [
+      266997151,
+      "0f849f010000",
+      "e9a001000090"
+    ],
+    [
+      262109328,
+      "4d8b4c24e8",
+      "e9d9bf0105"
+    ],
+    [
+      266998766,
+      "488b8558ffffff",
+      "e9a424b7049090"
+    ],
+    [
+      267022180,
+      "488b4008488945b8",
+      "e95ac9b604909090"
+    ],
+    [
+      346109977,
+      "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "505152803dee448b020074424489d189c8c1e8103d002000007333488d1505458b02488b54c2684885d274220fb7c9488d144af60201751666813a0001720f8b42020d202020203d74616e6beb0383c8015a5958c39c4152458b5424f8e89effffff750d415a9d4531c99090e90b40fefa415a9d4d8b4c24e8e9fe3ffefa9c4152458b1424e876ffffff750f415a9d31c09090909090e941db48fb415a9d488b8558ffffffe932db48fb9c41524d89eae84bffffff7510415a9d31c09090488945b8e98c3649fb415a9d488b4008488945b8e97c3649fb"
+    ]
+  ],
+  "patchedSha256": "f36351b227662f0ecb2b74ae535d6e5ab23d445ec2c859882d2d86aba885495e"
+}

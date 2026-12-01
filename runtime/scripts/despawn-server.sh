@@ -13,6 +13,8 @@ source runtime/scripts/landsraad-instance-cleanup.sh
 
 # shellcheck source=runtime/scripts/lib/postgres.sh
 source runtime/scripts/lib/postgres.sh
+# shellcheck source=runtime/scripts/lib/polar-worlds.sh
+source runtime/scripts/lib/polar-worlds.sh
 # shellcheck source=runtime/scripts/lib/container-lifecycle.sh
 # A missing helper (a partial copy of the scripts) must never stop a stop.
 source runtime/scripts/lib/container-lifecycle.sh 2>/dev/null || dune_container_removal_hook() { :; }
@@ -257,9 +259,11 @@ despawn_container() {
   fi
 
   if [ -n "$container_map" ] && [ "$FORCE" != "1" ] && runtime/scripts/map-modes.sh is-always-on "$container_map" >/dev/null 2>&1; then
-    echo "Refusing to despawn Always On map: $container_map"
-    echo "Set it back to Dynamic first, or rerun with --force. The autoscaler will respawn Always On maps."
-    return 1
+    if [ "$container_map" != "PolarCap_1" ] || polar_world_is_pinned "${partition_id:-}"; then
+      echo "Refusing to despawn Always On map: $container_map"
+      echo "Set it back to Dynamic first, or rerun with --force. The autoscaler will respawn Always On maps."
+      return 1
+    fi
   fi
 
   if [ -n "$partition_id" ]; then
