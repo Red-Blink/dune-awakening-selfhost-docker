@@ -1436,7 +1436,7 @@ describe("DiscordBotSection", () => {
     });
 
     it("scrolls the alert into view and focuses it when Save Connection fails", async () => {
-      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedBotOAuthRedirectUri: "https://example.com/callback" } as never);
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedBotOAuthClientId: "999999999999999999", hostedBotOAuthRedirectUri: "https://example.com/callback" } as never);
       mockPost.mockRejectedValue(new Error("Client secret is too short."));
       render(<DiscordBotSection />);
       await screen.findByText(/Application Details/i);
@@ -1448,6 +1448,44 @@ describe("DiscordBotSection", () => {
       await waitFor(() => expect(document.activeElement).toBe(alert));
       expect(scrollIntoView.mock.instances).toContain(alert);
       expect(scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    });
+
+    it("refuses to save an empty Client ID and sends nothing", async () => {
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedBotOAuthConfigured: false, hostedBotOAuthRedirectUri: "https://example.com/callback" } as never);
+      render(<DiscordBotSection />);
+      await screen.findByText(/Application Details/i);
+      mockPost.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: /^Save Connection$/i }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Enter the Client ID before saving the connection.");
+      expect(mockPost).not.toHaveBeenCalled();
+      expect(screen.queryByText(/^Saved\.$/i)).toBeNull();
+    });
+
+    it("refuses a first-time save with an empty Client Secret", async () => {
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedBotOAuthConfigured: false, hostedBotOAuthClientId: "999999999999999999", hostedBotOAuthRedirectUri: "https://example.com/callback" } as never);
+      render(<DiscordBotSection />);
+      await screen.findByText(/Application Details/i);
+      mockPost.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: /^Save Connection$/i }));
+
+      const alert = await screen.findByRole("alert");
+      expect(alert).toHaveTextContent("Enter the Client Secret before saving the connection.");
+      expect(mockPost).not.toHaveBeenCalled();
+    });
+
+    it("lets an already-stored secret stay blank when only the redirect changes", async () => {
+      mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedBotOAuthConfigured: true, hostedBotOAuthClientId: "999999999999999999", hostedBotOAuthRedirectUri: "https://example.com/callback" } as never);
+      mockPost.mockResolvedValue({ ok: true } as never);
+      render(<DiscordBotSection />);
+      await screen.findByText(/Application Details/i);
+      mockPost.mockClear();
+      fireEvent.click(screen.getByRole("button", { name: /^Save Connection$/i }));
+
+      await screen.findByText(/^Saved\.$/i);
+      expect(mockPost).toHaveBeenCalledTimes(1);
+      expect(mockPost).toHaveBeenCalledWith("/api/settings/discord-bot/oauth-config", { clientId: "999999999999999999", redirectUri: "https://example.com/callback" });
     });
 
     it("does the same when Connect Bot fails", async () => {
