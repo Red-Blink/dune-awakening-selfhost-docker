@@ -138,6 +138,21 @@ test("player portal map snapshots exclude owner-disabled world layers before upl
   assert.equal(JSON.stringify(result).includes("Titanium"), false);
 });
 
+test("player portal leaves out a map that needs a partition until one exists", async () => {
+  const snapshot = (partitions) => playerPortalMapSnapshot({}, {}, {
+    fetchPoi: async (_db, map) => ({ capabilities: { poi: true }, rows: [{ id: map, type: "poi", name: "Cave", map, x: 1, y: 2 }] }),
+    fetchSpice: async () => ({ capabilities: {}, rows: [] }),
+    fetchPartitions: async () => ({ rows: partitions })
+  });
+  const without = await snapshot([{ map: "DeepDesert", partition_id: 31, name: "Deep Desert 1" }]);
+  assert.deepEqual(Object.keys(without.maps).sort(), ["DeepDesert", "HaggaBasin"]);
+  assert.equal(JSON.stringify(without).includes("PolarCap"), false);
+
+  const present = await snapshot([{ map: "PolarCap_1", partition_id: 70, name: "Polar Sink" }]);
+  assert.ok(present.maps.PolarCap);
+  assert.ok(present.rows.some((row) => row.map === "PolarCap_1"));
+});
+
 test("player portal map partitions use configured Sietch display names", async () => {
   const files = fixture();
   try {
@@ -170,7 +185,7 @@ test("all supported native Custom Settings are public, bounded by the explicit a
     writeFileSync(path, [header, ...fields.map(([, key, value]) => `${key}=${value === "True" ? "False" : value === "False" ? "True" : enums[value] || Number(value) + 1}`), "DifficultyLevel=Custom", "Bgd.ServerLoginPassword=private", "UnknownSecret=private"].join("\n"));
     const metadata = readPublicModifierMetadata(path);
     assert.equal(Object.keys(metadata.modifiers).length, fields.length);
-    assert.equal(fields.length, 45);
+    assert.equal(fields.length, 47);
     assert.equal(metadata.modifierGroups[0].label, "Global");
     assert.equal(JSON.stringify(metadata).includes("private"), false);
   } finally {

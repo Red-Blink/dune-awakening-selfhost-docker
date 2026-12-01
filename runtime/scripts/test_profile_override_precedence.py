@@ -34,6 +34,7 @@ import unittest
 from base64 import b64encode
 from contextlib import redirect_stdout
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -214,6 +215,7 @@ class GameFieldOverridePrecedenceTests(ProfilePathTestCase):
             "PlayerShieldDamageAbsorptionMultiplier": "1.000000",
             "NPCShieldDamageAbsorptionMultiplier": "1.000000",
             "HeatBuildupRate": "1.000000",
+            "ColdBuildupRate": "1.000000",
             "ThirstMultiplier": "1.000000",
             "DropEquipmentOnDeath": "Default",
             "bAllowDynamicBuildingDamage": "True",
@@ -227,6 +229,7 @@ class GameFieldOverridePrecedenceTests(ProfilePathTestCase):
             "LandsraadFactionStandingMultiplier": "1.000000",
             "bLandsraadDisableDecreeRerollLimit": "False",
             "FiefdomLimit": "3",
+            "bOverrideFiefdomMapLimits": "False",
             "BuildingPieceLimitMultiplier": "1.000000",
             "bBuildingInfiniteStability": "False",
             "BaseBackupToolTimeRestriction": "16.000000",
@@ -248,6 +251,7 @@ class GameFieldOverridePrecedenceTests(ProfilePathTestCase):
         self.assertEqual((fields["gathering_amount"]["minimum"], fields["gathering_amount"]["maximum"]), (0.1, 10.0))
         self.assertEqual((fields["crafting_time_multiplier"]["minimum"], fields["crafting_time_multiplier"]["maximum"]), (0.0, 5.0))
         self.assertEqual(fields["fiefdom_limit"]["type"], "integer")
+
         self.assertEqual((fields["fiefdom_limit"]["minimum"], fields["fiefdom_limit"]["maximum"]), (0, 10))
         self.assertEqual(
             (fields["building_piece_limit_multiplier"]["minimum"], fields["building_piece_limit_multiplier"]["maximum"]),
@@ -260,6 +264,24 @@ class GameFieldOverridePrecedenceTests(ProfilePathTestCase):
             ),
             (0.1, 10.0),
         )
+
+    def test_blood_and_ice_fields_are_gated_and_preserve_configured_fief_limits(self):
+        profile = usersettings.empty_profile()
+        with patch.object(usersettings, "blood_and_ice_settings_supported", return_value=False):
+            self.assertNotIn("cold_buildup_rate", usersettings.enabled_server_custom_fields())
+            self.assertNotIn("override_fiefdom_map_limits", usersettings.enabled_server_custom_fields())
+        with patch.object(usersettings, "blood_and_ice_settings_supported", return_value=True):
+            self.assertIn("cold_buildup_rate", usersettings.enabled_server_custom_fields())
+            self.assertEqual(usersettings.SERVER_CUSTOM_NUMERIC_BOUNDS["cold_buildup_rate"], (0, 10))
+
+            def values():
+                return usersettings.server_custom_values(profile, MAP_NAME, include_materialized=False)
+
+            self.assertEqual(values()["override_fiefdom_map_limits"], "False")
+            usersettings.set_profile_field(profile, "server_custom_global", "", "", "fiefdom_limit", "8")
+            self.assertEqual(values()["override_fiefdom_map_limits"], "True")
+            usersettings.set_profile_field(profile, "server_custom_global", "", "", "override_fiefdom_map_limits", "False")
+            self.assertEqual(values()["override_fiefdom_map_limits"], "False")
 
     def test_server_custom_bulk_save_validates_and_canonicalizes_values(self):
         payload = {
