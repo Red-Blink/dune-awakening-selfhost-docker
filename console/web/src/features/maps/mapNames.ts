@@ -16,6 +16,7 @@ const MAP_FRIENDLY_NAMES: Readonly<Record<string, string>> = Object.freeze({
   deepdesert_1: "Deep Desert",
   polarcap_1: "Polar Sink",
   cb_dungeon_thefacility: "The Facility",
+  facilitydungeon: "The Facility",
   cb_ecolab_bronze_green_089: "Radiation Lab",
   cb_ecolab_bronze_green_152: "Electricity Lab",
   cb_ecolab_bronze_green_024: "Darkness",
