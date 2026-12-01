@@ -550,7 +550,7 @@ test("2FA gate: when set, an admin without Discord 2FA is refused and told why, 
     // The page matches the sign-in screen and names the cause (UI-5).
     assert.match(denied.body, /<h1>Two Factor Required<\/h1>/);
     assert.match(denied.body, /<title>Two Factor Required<\/title>/);
-    assert.match(denied.body, /User Settings, then My Account/);
+    assert.match(denied.body, /User Settings, My Account/);
     assert.doesNotMatch(denied.body, /->|<script/i);
     assert.match(denied.body, /\/dune-docker-logo\.png/);
     assert.match(denied.body, /\/assets\/dune\/login_background\.png/);
