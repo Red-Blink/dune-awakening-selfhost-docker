@@ -174,7 +174,7 @@ for (const { tier, pattern } of policyLoad.unknownActions) {
   console.warn(`IAM policy warning: ${tier} names "${pattern}", which matches no known action and has no effect.`);
 }
 const auth = createAuth(config);
-const qaUpdates = createQaUpdates(config);
+const qaUpdates = createQaUpdates(config, { auth });
 const loginRateLimiter = createLoginRateLimiter();
 const mutationRateLimiter = createMutationRateLimiter();
 const apiKeyRateLimiter = createApiKeyRateLimiter({ globalMaxRequests: GLOBAL_RATE_LIMIT_PER_MINUTE });
@@ -760,6 +760,7 @@ async function handleApi(req, res) {
   if (path === "/api/auth/logout" && req.method === "POST") {
     const session = auth.requireAuth(req, res);
     if (!session) return;
+    void qaUpdates.logout(session.id);
     auth.revokeSession?.(req);
     clearSessionCookie(res, config);
     audit(config, req, "auth.logout");

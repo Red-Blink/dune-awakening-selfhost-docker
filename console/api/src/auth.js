@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual, scryptSync } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { brotliCompressSync, constants as zlibConstants, gzipSync } from "node:zlib";
 import { writeJsonAtomic } from "./jsonStore.js";
@@ -42,7 +42,7 @@ export function createAuth(config) {
     return createHmac("sha256", config.sessionSecret).update(value).digest("base64url");
   }
 
-  function sessionMac(entry) {
+  function sessionPersistenceKey() {
     // Password-dependent persistence uses a slow KDF once per credential change.
     // The password never enters the fast cookie-signing data path. Version 1
     // sessions are intentionally expired on upgrade; credentials remain valid.
@@ -51,7 +51,46 @@ export function createAuth(config) {
       persistenceCredential = config.adminPassword;
       persistenceSecret = config.sessionSecret;
     }
-    return createHmac("sha256", persistenceKey).update(JSON.stringify([entry.id, entry.csrf, entry.expiresAt, entry.tier || "owner", entry.userId || "", entry.username || "", entry.guildId || "", Boolean(config.adminPasswordEnvManaged)])).digest("base64url");
+    return persistenceKey;
+  }
+
+  function sessionMac(entry) {
+    return createHmac("sha256", sessionPersistenceKey()).update(JSON.stringify([entry.id, entry.csrf, entry.expiresAt, entry.tier || "owner", entry.userId || "", entry.username || "", entry.guildId || "", Boolean(config.adminPasswordEnvManaged)])).digest("base64url");
+  }
+
+  function qaGrantKey() {
+    // The broker credential needs confidentiality as well as integrity.
+    return createHmac("sha256", sessionPersistenceKey()).update("dune-console-qa-grant-v1").digest();
+  }
+
+  function readQaGrant(id) {
+    const session = sessions.get(id);
+    if (!session?.qaGrant || session.expiresAt < now()) return null;
+    try {
+      const sealed = Buffer.from(session.qaGrant, "base64url");
+      const decipher = createDecipheriv("aes-256-gcm", qaGrantKey(), sealed.subarray(0, 12));
+      decipher.setAAD(Buffer.from(id));
+      decipher.setAuthTag(sealed.subarray(12, 28));
+      return JSON.parse(Buffer.concat([decipher.update(sealed.subarray(28)), decipher.final()]).toString("utf8"));
+    } catch {
+      return null;
+    }
+  }
+
+  function writeQaGrant(id, grant) {
+    const session = sessions.get(id);
+    if (!sessionStoreFile || !session || session.expiresAt < now()) return;
+    if (grant) {
+      const iv = randomBytes(12);
+      const cipher = createCipheriv("aes-256-gcm", qaGrantKey(), iv);
+      cipher.setAAD(Buffer.from(id));
+      const encrypted = Buffer.concat([cipher.update(JSON.stringify(grant), "utf8"), cipher.final()]);
+      session.qaGrant = Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64url");
+    } else {
+      if (!session.qaGrant) return;
+      delete session.qaGrant;
+    }
+    persistSessions(true);
   }
 
   function constantTimeStringEqual(left, right) {
@@ -79,7 +118,8 @@ export function createAuth(config) {
           tier: entry.tier || "owner",
           userId: entry.userId || "",
           username: entry.username || "",
-          guildId: entry.guildId || ""
+          guildId: entry.guildId || "",
+          qaGrant: typeof entry.qaGrant === "string" && entry.qaGrant.length <= 512 ? entry.qaGrant : undefined
         });
       }
     } catch {
@@ -107,6 +147,7 @@ export function createAuth(config) {
           userId: session.userId || "",
           username: session.username || "",
           guildId: session.guildId || "",
+          qaGrant: session.qaGrant,
           mac: sessionMac(session)
         });
       }
@@ -188,7 +229,7 @@ export function createAuth(config) {
     return session;
   }
 
-  return { makeSession, readSession, revokeSession, peekSession, passwordMatches, requireAuth };
+  return { makeSession, readSession, revokeSession, peekSession, passwordMatches, requireAuth, readQaGrant, writeQaGrant };
 }
 
 export function setSessionCookie(res, session, config = {}) {
