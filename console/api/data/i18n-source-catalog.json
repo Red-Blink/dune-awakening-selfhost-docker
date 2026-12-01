@@ -41610,7 +41610,7 @@
     "Request failed.": [
       {
         "file": "console/web/src/api/client.ts",
-        "line": 267,
+        "line": 269,
         "nearby": [
           "The console received invalid data for this page. Refresh the page and try again.",
           "The console found invalid saved data for this page. Refresh the page and try again."
@@ -51764,7 +51764,7 @@
     "The console found invalid saved data for this page. Refresh the page and try again.": [
       {
         "file": "console/web/src/api/client.ts",
-        "line": 266,
+        "line": 268,
         "nearby": [
           "Postgres is not running or is restarting. Wait for the database service to come back online, then refresh.",
           "The console received invalid data for this page. Refresh the page and try again.",
