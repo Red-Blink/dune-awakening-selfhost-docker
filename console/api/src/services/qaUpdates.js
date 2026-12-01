@@ -3,9 +3,10 @@ import { join } from "node:path";
 
 const DEFAULT_BROKER_URL = "https://dunedocker.app/api/v1/qa";
 const SHA_PATTERN = /^[0-9a-f]{40}$/i;
-const sessions = new Map();
 
 export function createQaUpdates(config, options = {}) {
+  const sessions = new Map();
+  const auth = options.auth;
   const fetchImpl = options.fetchImpl || globalThis.fetch;
   const brokerUrl = String(options.brokerUrl || process.env.DUNE_QA_BROKER_URL || DEFAULT_BROKER_URL).replace(/\/+$/, "");
   const now = options.now || (() => Date.now());
@@ -16,6 +17,7 @@ export function createQaUpdates(config, options = {}) {
     const authorizeUrl = safeHttpsUrl(result.authorizeUrl);
     const requestId = cleanId(result.requestId);
     if (!token || !authorizeUrl || !requestId) throw new Error("The QA authorization service returned an invalid response.");
+    auth?.writeQaGrant(consoleSessionId, null);
     sessions.set(consoleSessionId, { token, requestId, expiresAt: now() + 10 * 60 * 1000, authorized: false, user: null });
     return { requestId, authorizeUrl, status: "pending" };
   }
@@ -27,15 +29,25 @@ export function createQaUpdates(config, options = {}) {
     if (!refresh && local.authorized && local.expiresAt > now() + 30_000) {
       return { authenticated: true, status: "authorized", user: local.user, expiresAt: new Date(local.expiresAt).toISOString(), channel };
     }
-    const result = await request(fetchImpl, `${brokerUrl}/session`, { headers: { authorization: `Bearer ${local.token}` } });
-    if (result.status === "pending") return { authenticated: false, status: "pending", requestId: local.requestId, channel };
-    if (result.status !== "authorized") {
+    const result = await request(fetchImpl, `${brokerUrl}/session`, { headers: { authorization: `Bearer ${local.token}` } }).catch((error) => {
+      if (error.statusCode !== 401 && error.statusCode !== 403) throw error;
+      return { status: "denied", reason: error.message };
+    });
+    if (sessions.get(consoleSessionId) !== local) return { authenticated: false, status: "signed_out", channel };
+    if (result.status === "pending" && local.requestId && !local.authorized) return { authenticated: false, status: "pending", requestId: local.requestId, channel };
+    const expiresAt = Date.parse(String(result.expiresAt || ""));
+    if (result.status !== "authorized" || !Number.isFinite(expiresAt) || expiresAt <= now()) {
       sessions.delete(consoleSessionId);
+      auth?.writeQaGrant(consoleSessionId, null);
       return { authenticated: false, status: "denied", reason: String(result.reason || "QA access was not approved."), channel };
+    }
+    const cappedExpiry = Math.min(expiresAt, now() + 60 * 60 * 1000);
+    if (!local.authorized || local.expiresAt !== cappedExpiry) {
+      auth?.writeQaGrant(consoleSessionId, { token: local.token, expiresAt: cappedExpiry });
     }
     local.authorized = true;
     local.user = normalizeUser(result.user);
-    local.expiresAt = safeExpiry(result.expiresAt, now());
+    local.expiresAt = cappedExpiry;
     return { authenticated: true, status: "authorized", user: local.user, expiresAt: new Date(local.expiresAt).toISOString(), channel };
   }
 
@@ -67,11 +79,28 @@ export function createQaUpdates(config, options = {}) {
   }
 
   async function logout(consoleSessionId) {
-    const local = sessions.get(consoleSessionId);
+    const local = activeSession(consoleSessionId, now());
     sessions.delete(consoleSessionId);
+    auth?.writeQaGrant(consoleSessionId, null);
     if (local?.token) {
       await request(fetchImpl, `${brokerUrl}/logout`, { method: "POST", headers: { authorization: `Bearer ${local.token}` } }).catch(() => {});
     }
+  }
+
+  function activeSession(id, currentTime) {
+    let session = sessions.get(id);
+    if (!session) {
+      const grant = auth?.readQaGrant(id);
+      if (cleanToken(grant?.token) && Number.isFinite(grant.expiresAt)) {
+        // Recheck the broker on the first request after a restart.
+        session = { token: grant.token, expiresAt: grant.expiresAt, authorized: false };
+        sessions.set(id, session);
+      }
+    }
+    if (session && session.expiresAt > currentTime) return session;
+    sessions.delete(id);
+    auth?.writeQaGrant(id, null);
+    return null;
   }
 
   return { start, status, build, requireAuthorized, logout };
@@ -98,7 +127,7 @@ async function request(fetchImpl, url, options = {}) {
     const text = await response.text();
     let body = {};
     try { body = text ? JSON.parse(text) : {}; } catch {}
-    if (!response.ok) throw Object.assign(new Error(String(body.error || "The QA authorization service is unavailable.")), { statusCode: response.status });
+    if (!response.ok) throw Object.assign(new Error(String(body.error || body.reason || "The QA authorization service is unavailable.")), { statusCode: response.status });
     return body;
   } catch (error) {
     if (error?.name === "AbortError") throw new Error("The QA authorization service timed out.");
@@ -108,21 +137,11 @@ async function request(fetchImpl, url, options = {}) {
   }
 }
 
-function activeSession(id, now) {
-  const session = sessions.get(id);
-  if (!session || session.expiresAt <= now) {
-    sessions.delete(id);
-    return null;
-  }
-  return session;
-}
-
 function cleanToken(value) { const token = String(value || ""); return /^[A-Za-z0-9_-]{32,200}$/.test(token) ? token : ""; }
 function cleanId(value) { const id = String(value || ""); return /^[A-Za-z0-9_-]{16,100}$/.test(id) ? id : ""; }
 function cleanLabel(value, max) { return String(value || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, max); }
 function safeHttpsUrl(value) { try { const url = new URL(String(value || "")); return url.protocol === "https:" ? url.toString() : ""; } catch { return ""; } }
 function safeTimestamp(value) { const text = String(value || ""); return Number.isFinite(Date.parse(text)) ? new Date(text).toISOString() : null; }
-function safeExpiry(value, now) { const parsed = Date.parse(String(value || "")); return Number.isFinite(parsed) && parsed > now ? Math.min(parsed, now + 60 * 60 * 1000) : now + 15 * 60 * 1000; }
 function normalizeUser(value) { return { id: cleanLabel(value?.id, 24), username: cleanLabel(value?.username, 100), avatarUrl: safeHttpsUrl(value?.avatarUrl), role: normalizeQaRole(value?.role) }; }
 function normalizeQaRole(value) { const role = cleanLabel(value, 40); return ["Founder", "Core Contributor", "QA Tester"].includes(role) ? role : "QA Tester"; }
 function boundedCount(value) { const number = Number(value); return Number.isInteger(number) && number >= 0 && number <= 100000 ? number : 0; }

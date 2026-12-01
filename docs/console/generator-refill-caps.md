@@ -22,14 +22,27 @@ for how those same generator types map to burn durations.
 |---|---|---:|---:|---:|
 | `fuel` | Fuel Cell (`Oil`) | 499 | 1 | 499 |
 | `spice` | Spice-infused Fuel Cell (`SpicedFuelCell`) | 499 | 1 | 499 |
+| `isotope` | Isotope Fuel (`IsotopeFuel`) | none | none | not refilled |
 | `windTurbineOmni` | Low-grade Lubricant (`WindTurbineLubricant1`) | 100 | 5 | 499 |
 | `windTurbineDirectional` | Industrial-grade Lubricant (`WindTurbineLubricant2`) | 100 | 5 | 499 |
 | `windtrap` | Windtrap Filter (tier 1 or 2) | 5 | 1 | 5 |
 | `largeWindtrap` | Windtrap Filter (tier 3 or 4) | 5 | 1 | 5 |
+| `coolingSystem` | Processed Ice (`ProcessedIce`) | none | none | not refilled |
 
 Turbines cap at 499 across 5 stacks (4x100 + 1x99) because the game's stack
 size for lubricant is 100, unlike the 499-cap Fuel Cell and Spice-infused
 Fuel Cell items.
+
+The Isotope Generator (game update 1.6.0, from the public test client) is
+listed but not refilled, and an override cannot enable it. It has the fuel
+generator's 5-slot, volume-100 inventory and Isotope Fuel is volume 0.27, so
+370 units should fill it, but no 1.6.0 server has confirmed that. The Water
+Tower is left out of water refill for the same reason.
+
+The Industrial Cooling System (1.6.0) is not refilled either. Its 5 slots and
+volume 25 should hold 25,000 Processed Ice (volume 0.001, stacks of 5,000). It
+burns ice to speed up refineries and draws 400 power, so it gets a Power-tab
+card but, like windtraps, stays out of the base-level generator totals.
 
 Windtrap filters cap at 5 — the game's inventory for a windtrap is 5 slots
 with max_item_volume 25, and each filter is volume 5, so 5 filters exactly

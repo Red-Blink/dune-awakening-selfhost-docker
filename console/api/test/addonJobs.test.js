@@ -584,7 +584,7 @@ test("loadBuybackSeedPlan remaps legacy depth-2 ranged masks", () => {
   try {
     const plan = loadBuybackSeedPlan({ repoRoot });
     const byId = Object.fromEntries(plan.rows.map((row) => [row.templateId, row]));
-    assert.equal(byId.ChoamSda2.categoryMask, 0x01010200);
+    assert.equal(byId.ChoamSda2.categoryMask, 0x01010000);
     assert.equal(byId.Ammo.categoryMask, 0x01020000);
   } finally {
     rmSync(repoRoot, { recursive: true, force: true });

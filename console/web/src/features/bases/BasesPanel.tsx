@@ -37,7 +37,7 @@ type BasesPanelProps = {
 type SharedWithEntry = { name: string; rank: number; label: string };
 
 type GeneratorEntry = {
-  type: "fuel" | "spice" | "windTurbineOmni" | "windTurbineDirectional" | "windtrap" | "largeWindtrap";
+  type: "fuel" | "spice" | "isotope" | "windTurbineOmni" | "windTurbineDirectional" | "windtrap" | "largeWindtrap" | "coolingSystem";
   name: string;
   fuelName: string;
   fuelCells: number;
@@ -244,9 +244,14 @@ function isWindtrapType(type: string) {
   return type === "windtrap" || type === "largeWindtrap";
 }
 
-// Every device a generator refill writes to: generators plus windtraps.
+// Fuels whose name is already a mass noun, so a count takes no plural "s".
+const UNCOUNTED_FUEL_TYPES = new Set(["isotope", "coolingSystem"]);
+
+// Every device a generator refill writes to: generators plus windtraps, less
+// Isotope Generators, which the API does not refill yet.
 function refillDeviceCount(base: BaseRow) {
-  return (Number(base.generatorCount) || 0) + (Number(base.windtrapCount) || 0);
+  const isotope = (base.generators ?? []).find((generator) => generator.type === "isotope");
+  return (Number(base.generatorCount) || 0) + (Number(base.windtrapCount) || 0) - (Number(isotope?.generatorCount) || 0);
 }
 
 // Report what actually changed per device rather than a generic "Action
@@ -1542,6 +1547,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
           const autoRefillStalled = Boolean(autoRefillEntryForRow?.stalledAt);
           const refillTitle = !canRefill ? "Refill is unsupported on this database"
             : !base.generatorDataAvailable ? "Generator data is unavailable for this base"
+            : !refillable && (Number(base.generatorCount) || 0) > 0 ? "Isotope Generators cannot be refilled yet"
             : !refillable ? "No generators or windtraps at this base"
             : autoRefillStalled ? `Auto-refill has stalled after ${autoRefillEntryForRow?.consecutiveQueues || 3} refills that did not raise the fuel. Click to refill now.`
             : autoRefillOn ? `Auto-refill is on — checked every ${autoRefillIntervalHours}h below ${autoRefillThreshold}%. Click to refill now.`
@@ -1819,10 +1825,10 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
                 <div className="bases-card" key={`${generator.type}-${index}`}>
                   <div className="bases-card-title">{generator.name}</div>
                   <dl className="bases-card-stats">
-                    <dt>{windtrap ? "Windtraps" : "Generators"}</dt>
+                    <dt>{windtrap ? "Windtraps" : generator.type === "coolingSystem" ? "Cooling Systems" : "Generators"}</dt>
                     <dd>{generator.generatorCount.toLocaleString()}</dd>
                     <dt>{windtrap ? "Filters Queued" : "Fuel Queued"}</dt>
-                    <dd>{generator.fuelCells.toLocaleString()} {generator.fuelName}{generator.fuelCells === 1 ? "" : "s"}</dd>
+                    <dd>{generator.fuelCells.toLocaleString()} {generator.fuelName}{generator.fuelCells === 1 || UNCOUNTED_FUEL_TYPES.has(generator.type) ? "" : "s"}</dd>
                     {!hasNoQueuedFuel(generator.unstockedCount, generator.generatorCount) ? (
                       <>
                         <dt>Lowest Queued <br />Reserve</dt>

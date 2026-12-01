@@ -13,6 +13,8 @@ source runtime/scripts/landsraad-instance-cleanup.sh
 
 # shellcheck source=runtime/scripts/lib/postgres.sh
 source runtime/scripts/lib/postgres.sh
+# shellcheck source=runtime/scripts/lib/polar-worlds.sh
+source runtime/scripts/lib/polar-worlds.sh
 # shellcheck source=runtime/scripts/lib/container-lifecycle.sh
 # A missing helper (a partial copy of the scripts) must never stop a stop.
 source runtime/scripts/lib/container-lifecycle.sh 2>/dev/null || dune_container_removal_hook() { :; }
@@ -257,9 +259,11 @@ despawn_container() {
   fi
 
   if [ -n "$container_map" ] && [ "$FORCE" != "1" ] && runtime/scripts/map-modes.sh is-always-on "$container_map" >/dev/null 2>&1; then
-    echo "Refusing to despawn Always On map: $container_map"
-    echo "Set it back to Dynamic first, or rerun with --force. The autoscaler will respawn Always On maps."
-    return 1
+    if [ "$container_map" != "PolarCap_1" ] || polar_world_is_pinned "${partition_id:-}"; then
+      echo "Refusing to despawn Always On map: $container_map"
+      echo "Set it back to Dynamic first, or rerun with --force. The autoscaler will respawn Always On maps."
+      return 1
+    fi
   fi
 
   if [ -n "$partition_id" ]; then
@@ -274,6 +278,11 @@ despawn_container() {
   echo "Despawning: $container"
   dune_container_removal_hook "$container" despawn-server
   docker rm -f "$container"
+  # Journal for Console webhooks (best effort, never blocks a stop).
+  local stop_reason="Stopped"
+  if [ "$FORCE" = "1" ]; then stop_reason="Forced stop"; elif [ "$CHECK_RECENT_ACTIVITY" = "0" ]; then stop_reason="Idle shutdown"; fi
+  runtime/scripts/map-instance-history.sh record stopped "${container_map:-${container#dune-server-}}" "$partition_id" "" \
+    "${DUNE_MAP_EVENT_SOURCE:-Runtime}" "${DUNE_MAP_EVENT_REASON:-$stop_reason}" >/dev/null 2>&1 || true
   ensure_runtime_state_file "$PORT_LOCK_FILE" "spawn port reservation lock"
   exec 9>"$PORT_LOCK_FILE"
   flock 9

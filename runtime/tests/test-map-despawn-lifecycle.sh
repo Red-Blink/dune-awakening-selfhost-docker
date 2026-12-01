@@ -8,7 +8,7 @@ trap 'rm -rf "$test_root"' EXIT
 
 mkdir -p "$test_root/runtime/scripts/lib" "$test_root/runtime/generated" "$test_root/bin"
 cp runtime/scripts/despawn-server.sh "$test_root/runtime/scripts/despawn-server.sh"
-cp runtime/scripts/lib/ports.sh runtime/scripts/lib/postgres.sh runtime/scripts/lib/container-lifecycle.sh "$test_root/runtime/scripts/lib/"
+cp runtime/scripts/lib/{ports,postgres,container-lifecycle,polar-worlds}.sh "$test_root/runtime/scripts/lib/"
 
 # The docker mock below stands in for the Postgres container, so pin the query
 # transport to the exec leg rather than letting it depend on whether the
@@ -214,6 +214,8 @@ get_idle_since() { [ -n "${idle_state[$1]+x}" ] && echo "${idle_state[$1]}"; }
 set_idle_since() { idle_state[$1]="$2"; }
 map_is_dynamic() { [ "$MODE" = "dynamic" ]; }
 map_is_overmap_active() { [ "$MODE" = "overmap-active" ]; }
+map_is_always_on() { [ "$MODE" = "always-on" ]; }
+polar_world_is_pinned() { [ "$1" = 70 ]; }
 map_requires_fresh_process() { return 1; }
 map_has_recent_demand() { return 1; }
 map_dynamic_grace_remaining() { echo "$REMAINING"; }
@@ -238,6 +240,15 @@ NOW=1300
 REMAINING=0
 handle_idle_row CB_Overland_S_08 29 server-29 0 0 true true
 [ "$(cat "$AUTOSCALER_DESPAWN_LOG")" = "29" ]
+
+: >"$AUTOSCALER_DESPAWN_LOG"
+MODE="always-on"
+handle_idle_row PolarCap_1 70 primary-polar 0 0 true true
+handle_idle_row PolarCap_1 71 overflow-polar 0 0 true true
+NOW=1600
+handle_idle_row PolarCap_1 70 primary-polar 0 0 true true
+handle_idle_row PolarCap_1 71 overflow-polar 0 0 true true
+[ "$(cat "$AUTOSCALER_DESPAWN_LOG")" = "71" ]
 SH
 
 echo "map despawn drains every requested dimension and idle cleanup stays partition-scoped"

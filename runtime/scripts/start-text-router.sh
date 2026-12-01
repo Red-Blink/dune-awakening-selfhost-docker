@@ -75,6 +75,7 @@ docker run -d \
   -e "BATTLEGROUP_DISPLAY_NAME=$SERVER_TITLE" \
   -e "BATTLEGROUP_REGION_NAME=$SERVER_REGION" \
   -e "FuncomLiveServices__ServiceAuthToken=$FUNCOM_TOKEN" \
+  -e "FuncomLiveServices__BattlegroupAuthorizationPreset=BattlegroupInternal" \
   -e "FuncomLiveServices__RmqTlsEnabled=true" \
   -e "RMQ_HTTP_TOKEN_AUTH_SECRET=$RMQ_HTTP_TOKEN_AUTH_SECRET" \
   -e "BATTLEGROUP_LANGUAGE=en-US" \

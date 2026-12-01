@@ -1,9 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createQaUpdates, readQaChannel } from "../src/services/qaUpdates.js";
+import { createAuth } from "../src/auth.js";
 
 const SHA = "a".repeat(40);
 
@@ -50,6 +51,76 @@ test("a public release does not offer QA when main has no unreleased commits", a
   await qa.start("console-session");
   assert.equal((await qa.build("console-session")).updateAvailable, false);
 });
+
+test("an approved QA login survives a Console restart and stays bound to its original login", async (t) => {
+  const { auth, restart, session, config, token, setBrokerStatus, checks } = qaRestartFixture(t);
+  const qa = restart(auth);
+  await qa.start(session.id);
+  assert.equal((await restart().status(session.id)).status, "signed_out");
+  assert.equal((await qa.status(session.id)).authenticated, true);
+  const saved = readFileSync(config.sessionStoreFile, "utf8");
+  assert.equal(saved.includes(token), false);
+  assert.equal(statSync(config.sessionStoreFile).mode & 0o777, 0o600);
+
+  const freshAuth = createAuth(config);
+  const restarted = restart(freshAuth);
+  const another = freshAuth.makeSession();
+  assert.equal((await restarted.status(another.id)).status, "signed_out");
+  const previousChecks = checks();
+  assert.equal((await restarted.status(session.id)).user.username, "Tester");
+  assert.equal(checks(), previousChecks + 1);
+
+  setBrokerStatus(503);
+  await assert.rejects(restart().status(session.id), { statusCode: 503 });
+  setBrokerStatus(200);
+  assert.equal((await restart().status(session.id)).authenticated, true);
+
+  await restarted.logout(session.id);
+  assert.equal((await restart().status(session.id)).status, "signed_out");
+});
+
+test("restored QA grants expire and broker denial removes them", async (t) => {
+  const { auth, restart, session, setBrokerStatus, advanceTime } = qaRestartFixture(t);
+  const qa = restart(auth);
+  await qa.start(session.id);
+  assert.equal((await qa.status(session.id)).authenticated, true);
+  setBrokerStatus(403);
+  assert.equal((await restart().status(session.id)).status, "denied");
+  setBrokerStatus(200);
+  assert.equal((await restart().status(session.id)).status, "signed_out");
+
+  const fresh = restart();
+  await fresh.start(session.id);
+  assert.equal((await fresh.status(session.id)).authenticated, true);
+  advanceTime(60 * 60 * 1000);
+  assert.equal((await restart().status(session.id)).status, "signed_out");
+});
+
+function qaRestartFixture(t) {
+  const repoRoot = mkdtempSync(join(tmpdir(), "dune-qa-restart-"));
+  t.after(() => rmSync(repoRoot, { recursive: true, force: true }));
+  let currentTime = Date.UTC(2026, 11, 1);
+  const expiresAt = new Date(currentTime + 60 * 60 * 1000).toISOString();
+  const now = () => currentTime;
+  const token = "k".repeat(48);
+  let brokerStatus = 200;
+  let brokerChecks = 0;
+  const config = { repoRoot, sessionStoreFile: join(repoRoot, "sessions.json"), sessionSecret: "test-secret", adminPassword: "test-password", now };
+  const auth = createAuth(config);
+  const session = auth.makeSession();
+  const fetchImpl = async (url, options) => {
+    if (url.endsWith("/device")) return response({ requestId: "request_1234567890123456", token, authorizeUrl: "https://dunedocker.app/authorize" });
+    assert.equal(options.headers.authorization, `Bearer ${token}`);
+    if (url.endsWith("/logout")) return response({ ok: true });
+    assert.ok(url.endsWith("/session"));
+    brokerChecks++;
+    return brokerStatus === 200
+      ? response({ status: "authorized", expiresAt, user: { username: "Tester" } })
+      : response({ reason: "Broker rejected the request." }, brokerStatus);
+  };
+  const restart = (sessionAuth = createAuth(config)) => createQaUpdates(config, { auth: sessionAuth, fetchImpl, now });
+  return { auth, restart, session, config, token, checks: () => brokerChecks, setBrokerStatus: (value) => { brokerStatus = value; }, advanceTime: (elapsed) => { currentTime += elapsed; } };
+}
 
 function response(body, status = 200) {
   return { ok: status >= 200 && status < 300, status, text: async () => JSON.stringify(body) };

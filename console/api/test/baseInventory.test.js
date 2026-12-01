@@ -204,6 +204,37 @@ test("baseInventory only ever asks for allowlisted building types", async () => 
   assert.equal(groups[buildingTypes.indexOf("totem_placeable")], "other");
 });
 
+test("baseInventory lists the 1.6.0 Polar Cap placeables under both spellings", async () => {
+  const db = createDb({ rows: [] });
+  await baseInventory(db, BASE_ID);
+
+  const [, groups, buildingTypes, typeNames] = mainQuery(db).values;
+  const expected = {
+    ammocontainer: ["storage", "Ammunition Chest"],
+    componentscontainer: ["storage", "Salvage Locker"],
+    medicalcontainer: ["storage", "Medical Storage Bin"],
+    orecontainer: ["storage", "Mineral Vault"],
+    sandcontainer: ["storage", "Sand Silo"],
+    schematiccontainer: ["storage", "Schematic Archive"],
+    icerefinery: ["refining", "Ice Refinery"],
+    fastrefinery: ["refining", "Rapid Refinery"],
+    polarfabricator: ["crafting", "Polar Fabricator"]
+  };
+  for (const [stem, [group, label]] of Object.entries(expected)) {
+    for (const key of [`${stem}_placeable`, `c4${stem}_placeable`]) {
+      const index = buildingTypes.indexOf(key);
+      assert.notEqual(index, -1, key);
+      assert.equal(groups[index], group, key);
+      assert.equal(typeNames[index], label, key);
+    }
+  }
+  // Power and Water own these, as for the older generators and cisterns.
+  for (const key of ["isotopegenerator_placeable", "c4isotopegenerator_placeable", "watertower_placeable", "b1c4_watertower_placeable"]) {
+    assert.ok(!buildingTypes.includes(key), key);
+  }
+  assert.equal(new Set(buildingTypes).size, buildingTypes.length);
+});
+
 test("baseInventory drops the uncapped second inventory refineries carry", async () => {
   const db = createDb({ rows: [] });
   await baseInventory(db, BASE_ID);
