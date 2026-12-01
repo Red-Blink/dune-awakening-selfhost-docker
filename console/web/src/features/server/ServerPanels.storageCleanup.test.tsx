@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServerPanel, applyStorageCleanupReport, type HomeTaskResult, type StorageCleanupOperation } from "./ServerPanels";
 
 const mocks = vi.hoisted(() => ({ task: vi.fn(), images: vi.fn(), cache: vi.fn(), doctor: vi.fn().mockResolvedValue({ stdout: "WARN Docker has 6 reclaimable images" }), setStatus: vi.fn() }));
@@ -32,8 +32,11 @@ function Harness() {
     confirmAction={confirmation} restartGate={vi.fn()}
   />}</>;
 }
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); window.localStorage.clear(); });
+// Server Control is split into page tabs; the chosen tab is remembered across
+// navigation, like the section a user left open.
 describe("server settings save navigation", () => {
+  beforeEach(() => { window.localStorage.setItem("arrakis.serverControlTab", "configuration"); });
   it.each(["succeeded", "failed"])("keeps tracking the same save and shows its %s result after returning", async status => {
     vi.useFakeTimers();
     const task = { id: "settings", status: "running", logLines: [{ line: "Restarting director so the settings can be published..." }] };
@@ -58,6 +61,7 @@ describe("server settings save navigation", () => {
   });
 });
 describe("storage cleanup navigation", () => {
+  beforeEach(() => { window.localStorage.setItem("arrakis.serverControlTab", "health"); });
   it("explains host-wide image removal and runs nothing when confirmation is declined", async () => {
     confirmation.mockResolvedValueOnce(false);
     await act(async () => { render(<Harness />); });

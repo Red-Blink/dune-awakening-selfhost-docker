@@ -224,7 +224,10 @@ function persistChoice(value: Choice) {
   }
 }
 
-export function DiscordBotSection() {
+// onTokenRevealedChange lets the host keep this section mounted while the one-time
+// token is on screen (Settings tabs unmount sections on other tabs); it is
+// optional so the section still stands alone.
+export function DiscordBotSection({ onTokenRevealedChange }: { onTokenRevealedChange?: (revealed: boolean) => void } = {}) {
   const [state, setState] = useState<DiscordBotSettingsState | null>(null);
   // Seed runId/phase synchronously from localStorage, the same way
   // UpdatesPanel.tsx's gameUpdateTask/stackUpdateTask state does
@@ -285,6 +288,8 @@ export function DiscordBotSection() {
   // a later GET (Design §3.1's "masked, with reveal/copy" requirement).
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
   const [tokenCopyResult, setTokenCopyResult] = useState("");
+  useEffect(() => { onTokenRevealedChange?.(revealedToken !== null); }, [revealedToken]);
+  useEffect(() => () => onTokenRevealedChange?.(false), []);
   // Shared "any action in flight" guard (finding #5, Layer 3 review) --
   // Enable/Save Role IDs/Regenerate Token never render at the same time as
   // each other except Save Role IDs and Regenerate Token, which is fine to

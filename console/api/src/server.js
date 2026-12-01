@@ -60,6 +60,8 @@ import { parseMemorySwapStatus } from "./services/memorySwap.js";
 import { createDeathPoller } from "./deathPoller.js";
 import { createCombatHistory, combatScope } from "./services/combatHistory.js";
 import { createChatHistory } from "./services/chatHistory.js";
+import { loadChatContextNames } from "./services/chatContextNames.js";
+import { mapChatRegionForServerMap } from "./services/mapChatRegions.js";
 import { createCombatAvailability } from "./services/combatAvailability.js";
 import { updateEnvFileValue as updateEnvValue } from "./services/envFile.js";
 import { funcomAuthMismatchDetected, matchingFuncomAuthLines, saveFuncomTokenValue as writeFuncomToken, validDockerSince } from "./services/funcomAuth.js";
@@ -546,7 +548,7 @@ const journeyTagsData = loadJourneyTagsData();
 const memoryBalancer = createMemoryBalancer(config);
 const deathPoller = createDeathPoller(config);
 const combatHistory = createCombatHistory(db, { mockMode: config.mockMode });
-const chatHistory = createChatHistory(config);
+const chatHistory = createChatHistory(config, { loadNames: () => loadChatContextNames(db) });
 const combatAvailability = createCombatAvailability(config, db);
 const POSTGRES_UNAVAILABLE_MESSAGE = "Postgres is not running or is restarting. Wait for the database service to come back online, then refresh.";
 const DEFAULT_ALWAYS_ON_STARTUP_PARALLELISM = 1;
@@ -1917,6 +1919,7 @@ async function handleApi(req, res, path) {
   }
 
   if (path === "/api/chat/history" && req.method === "GET") {
+    await chatHistory.refreshNames();
     return json(res, 200, { ...chatHistory.read(Object.fromEntries(url.searchParams)),
       canConfigure: evaluate(session, "chat:configure") && (!bearer || apiKeys.allows(bearer.key, "chat:configure")) });
   }
@@ -8623,12 +8626,6 @@ async function deliverScheduledMapMessage(schedule) {
   }
   if (!recipients) throw new Error("No online players are currently subscribed to any map.");
   return { code: 0, stdout: output.join("\n"), stderr: "", recipients };
-}
-
-function mapChatRegionForServerMap(map) {
-  const value = String(map || "").trim();
-  const aliases = { Survival_1: "HaggaBasin", Overmap: "Overland", DeepDesert_1: "DeepDesert", SH_Arrakeen: "Arrakeen", SH_HarkoVillage: "HarkoVillage" };
-  return aliases[value] || value.replace(/^SH_/, "").replace(/^CB_Story_/, "").replace(/^CB_Dungeon_/, "").replace(/^DLC_Story_/, "");
 }
 
 async function scheduledMapMessagesRoute(req, res) {

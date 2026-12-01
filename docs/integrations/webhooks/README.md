@@ -9,24 +9,26 @@ The Console can post a message to Discord, or to any HTTPS endpoint, when:
 | Event | When it is sent |
 |---|---|
 | **Server restart** | A restart finished, whether it started manually in the Console or automatically: scheduled restart, restart after a game update, stalled-server recovery, CLI or script. Failed restarts are reported too. |
+| **Map started / Map stopped** | A dynamic map instance (Landsraad, dungeon, story, Deep Desert, social hub …) was started, failed to start, or was stopped, usually by the autoscaler. Off by default. |
 | **Game update available** | The Steam update check finds a newer Dune: Awakening server build than the installed one. |
 | **Console update available** | A newer Dune Docker release is published on GitHub. |
 
-Webhooks are configured in **Settings → Webhooks**. No `.env` change and no restart are needed.
+Webhooks are configured in **Settings → Notifications**. No `.env` change and no restart are needed.
 
 ## Quick Start with Discord
 
 1. In Discord, open **Server Settings → Integrations → Webhooks → New Webhook**.
 2. Pick the channel for the messages, then click **Copy Webhook URL**.
-3. In the Console, open **Settings → Webhooks** and click **Add Webhook**.
+3. In the Console, open **Settings → Notifications** and click **Add Webhook**.
 4. Keep the type **Discord** and paste the URL into **Webhook URL**.
-5. Choose the events and click **Save Webhooks**.
+5. Under **Events**, switch on what you want and narrow it down with the filters, then click **Save Webhooks**.
 6. Click **Send Test**. A "Webhook test" message appears in the channel.
 
 You can add up to 5 webhooks, for example one channel for restarts and another for updates.
 
 ### Discord details
 
+- **Mention role (ID, optional):** the Console can ping a Discord role. Copy the role's ID in Discord (**Server Settings → Roles**, right-click the role, **Copy Role ID**; Developer Mode must be on) and choose **On failures** (failed restarts and maps that failed to start) or **Always**. Only that role is pinged; `@everyone` and `@here` in a map name or reason never ping. A test message pings the role whenever one is set, so you can check it.
 - Messages are Discord cards ("Components V2"): a colored accent bar (green for a successful restart, red for a failed one, gold for updates, blue for the test), a heading with an icon, the Dune Docker logo, the details, and a small footer with the version and a timestamp shown in each reader's own time zone. The sender name is "Dune Docker" with the logo as avatar. Discord loads the logo from the public GitHub repository.
 - **Forum and media channels** need a thread: append `?thread_id=<thread id>` to the webhook URL. Without it, Discord rejects the message (HTTP 400), and the Console shows the error under the webhook.
 - The Console sends with `wait=true`, so Discord confirms that the message was actually saved. A message Discord refuses shows up as an error instead of "delivered".
@@ -42,8 +44,10 @@ You can add up to 5 webhooks, for example one channel for restarts and another f
 | **Webhook URL** | Must start with `https://`. Discord URLs must look like `https://discord.com/api/webhooks/<id>/<token>`; a version segment such as `/api/v10/` is also accepted. After saving, the URL is never shown again. Leave the field empty to keep the saved URL, or type a new one to replace it. |
 | **Signing secret (optional)** | Generic JSON only. Signs every message so the receiver can verify it; see [Verifying Messages](#verifying-messages-signing-secret). Never shown again after saving. |
 | **Enabled** | Turn the webhook off without deleting it. |
-| **Server restart / Game update available / Console update available** | The events this webhook receives. |
-| **Include map and service restarts** | By default only Battlegroup restarts are announced. Turn this on to also announce single map, Sietch and service restarts. |
+| **Server restarts** | **Server restart** switches the event on. **Scope**: Battlegroup, Maps (single maps and Sietches) and/or Services (default: Battlegroup only). **Trigger**: Manual (Console, CLI) and/or Automatic (schedule, game update, recovery). **Only failed restarts** sends nothing for successful ones. |
+| **Map instances** | **Map started** and **Map stopped** switch the events on (off by default). **Map types**: which kinds of maps (see [Map instances](#map-instances)). **Trigger**: Manual and/or Automatic (autoscaler, Always On, Deep Desert). |
+| **Updates** | **Game update available** and **Console update available**. |
+| **Mention role** / **Mention the role** | Discord only, see [Discord details](#discord-details). |
 | **Update check interval (minutes)** | How often the Console checks for game and Console updates for webhooks (30 to 1440, default 60). |
 
 Below each webhook, the Console shows whether the last message was delivered and, if not, the HTTP status or error. This status is kept in memory and resets when the Console restarts.
@@ -72,6 +76,31 @@ Notes:
 - Each webhook gets its messages in the order the restarts finished.
 - If a message cannot be delivered because of a **temporary** problem (no answer, timeout, HTTP `408`, `429` or `5xx`), it waits in a queue for that webhook and is retried once a minute, still in order, until it goes through. Up to 20 messages are kept per webhook; beyond that the oldest are dropped. The queue is discarded when the webhook is disabled, removed or no longer subscribed to restarts, and when you change its URL or type: queued messages were meant for the old destination and are not redirected.
 - Any **other** answer, such as `400`, `401`, `403` or `404` (for example, the Discord webhook was deleted), will not fix itself. That message is dropped, the error is shown under the webhook and logged, and later restarts are sent normally.
+
+### Map instances
+
+Dynamic map instances (Landsraad activities, dungeons, story instances, Deep Desert, social hubs and more) are started and stopped on demand, mostly by the autoscaler. Every start, failed start and stop is written to `runtime/generated/map-instance-history.jsonl` by `spawn-server.sh` and `despawn-server.sh`, and the Console follows that journal the same way as the restart journal (every 15 seconds, no replay of older entries, retries and queue as for restarts).
+
+| Message | When |
+|---|---|
+| **Map started** | The map's server container was started. |
+| **Map failed to start** | Starting failed after the container was created (sent with the **Map started** event, red, counts as a failure for role mentions). |
+| **Map stopped** | The map's server container was removed. The reason says **Idle shutdown** (no players), **Forced stop** or **Stopped**. |
+
+The **Trigger** field says who asked: **Automatic (autoscaler)**, **Automatic (Always On)** (map modes), **Automatic (Deep Desert)**, **Manual (Console)** or **Runtime (CLI or script)**. Restarts of the always-on Hagga Basin and Overland servers are server restarts, not map instance events.
+
+Map types used by the **Map types** filter:
+
+| Type | Maps |
+|---|---|
+| Landsraad | The two Landsraad activities (Ruins of Tsimpo, Wind Pass) |
+| Dungeon | Dungeons and Ecolabs (The Old Quarry, Wreck of Hephaestus, Radiation Lab …) |
+| Story | Story and DLC instances |
+| Deep Desert | Deep Desert |
+| Social Hub | Arrakeen, Harko Village |
+| Overland | Other Overland instances |
+| Event | Seasonal events |
+| Other | Anything not listed above, for example maps added by a game update |
 
 ### Updates
 
@@ -126,11 +155,12 @@ Webhooks of type **Generic JSON** receive a `POST` with `content-type: applicati
 | `event` | `fields` | `data` |
 |---|---|---|
 | `serverRestart` | Trigger, Scope, Result, Duration | The Restart History entry, as shown above. |
+| `mapStarted`, `mapStopped` | Map type, Trigger, Reason | `id`, `at`, `action` (`started`, `start-failed`, `stopped`), `map`, `mapName`, `category`, `partitionId`, `label`, `source`, `reason` |
 | `gameUpdate` | Installed build, New build | `installed`, `latest` |
 | `consoleUpdate` | Installed version, New version | `installed`, `latest`, `releaseUrl` |
 | `test` | none | `{}` |
 
-- `id` identifies the event and stays the same when a message is retried, so a receiver can use it to ignore duplicates: `serverRestart:<restart id>`, `gameUpdate:<build>`, `consoleUpdate:<version>`, `test:<random>`.
+- `id` identifies the event and stays the same when a message is retried, so a receiver can use it to ignore duplicates: `serverRestart:<restart id>`, `mapStarted:<entry id>`, `mapStopped:<entry id>`, `gameUpdate:<build>`, `consoleUpdate:<version>`, `test:<random>`.
 - `timestamp` is when the event happened (for a restart, when it finished). `sentAt` is set anew on every delivery attempt; a retried restart message can be hours newer than its `timestamp`.
 
 A `2xx` answer counts as delivered. Redirects are not followed. The request times out after 10 seconds. On HTTP `429` the Console waits for `Retry-After` (up to 30 seconds; 2 seconds if the header is missing) and tries once more.
@@ -171,7 +201,7 @@ Like the URL, the secret is never shown again after saving. Leave the field empt
 | Method and path | Permission | Purpose |
 |---|---|---|
 | `GET /api/settings/webhooks` | `settings:read` | Settings, limits and the last delivery per webhook. URLs and signing secrets are never included (`hasUrl`, `urlHint`, `hasSigningSecret` instead). |
-| `POST /api/settings/webhooks` | `settings:write` | Replace all webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "signingSecret"?, "enabled", "events", "includeMapRestarts" }] }`. Omit `url` or `signingSecret` for an existing `id` to keep the saved value; `"signingSecret": ""` removes the secret. |
+| `POST /api/settings/webhooks` | `settings:write` | Replace all webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "signingSecret"?, "enabled", "events", "restartScopes", "restartTriggers", "restartFailuresOnly", "mapCategories", "mapTriggers", "discordMentionRoleId", "discordMentionOn" }] }`. `events`: `serverRestart`, `mapStarted`, `mapStopped`, `gameUpdate`, `consoleUpdate`. `restartScopes`: `battlegroup`, `map`, `service`. `restartTriggers` / `mapTriggers`: `manual`, `automatic`. `mapCategories`: `landsraad`, `dungeon`, `story`, `deepDesert`, `socialHub`, `overland`, `event`, `other`. `discordMentionOn`: `never`, `failures`, `always`. A missing filter keeps its default; settings saved with the older `includeMapRestarts` switch are read as all scopes (on) or Battlegroup only (off). Omit `url` or `signingSecret` for an existing `id` to keep the saved value; `"signingSecret": ""` removes the secret. |
 | `POST /api/settings/webhooks/test` | `settings:write` | Send a test message to a saved webhook. Body: `{ "id": "<webhook id>" }`. |
 
 ## Troubleshooting

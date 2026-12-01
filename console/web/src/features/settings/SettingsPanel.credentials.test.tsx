@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { api, post } from "../../api/client";
 import { SettingsPanel } from "./SettingsPanel";
@@ -7,6 +7,10 @@ vi.mock("../../api/client", () => ({
   api: vi.fn(),
   post: vi.fn(),
 }));
+
+// The API & Integrations tab mounts these sections, which fetch their own data.
+vi.mock("./ApiKeysSection", () => ({ ApiKeysSection: () => null }));
+vi.mock("./EncryptedApiSection", () => ({ EncryptedApiSection: () => null }));
 
 const mockApi = vi.mocked(api);
 const mockPost = vi.mocked(post);
@@ -24,8 +28,17 @@ function mockBackend({ enrolled, unavailable = false }: { enrolled: boolean; una
   });
 }
 
+// Settings are in tabs, and the credential sections live on the Security tab,
+// whose sections are open by default; the chosen tab is remembered in storage.
+beforeEach(() => {
+  window.localStorage.setItem("arrakis.settingsTab", "security");
+});
+afterEach(() => {
+  window.localStorage.removeItem("arrakis.settingsTab");
+});
+
 async function openLoginPasswordSection() {
-  fireEvent.click(await screen.findByLabelText("Expand Login Password"));
+  await screen.findByLabelText("Collapse Login Password");
 }
 
 function fillPasswordFields() {
@@ -121,7 +134,7 @@ describe("SettingsPanel credential controls", () => {
     it("is hidden entirely when no second factor is enrolled", async () => {
       mockBackend({ enrolled: false });
       render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn().mockResolvedValue(true)} />);
-      await screen.findByLabelText("Expand Login Password");
+      await screen.findByLabelText("Collapse Login Password");
 
       expect(screen.queryByLabelText("Expand Two-Factor Authentication")).toBeNull();
     });
@@ -347,5 +360,88 @@ describe("stale credential state after a transient /me failure (#547)", () => {
     await waitFor(() => expect(screen.queryByText(/two-factor state could not be read/i)).toBeTruthy());
     // The contradiction: the section must NOT still be offering itself.
     expect(screen.queryByLabelText("Expand Two-Factor Authentication")).toBeNull();
+  });
+});
+
+// The Settings tabs (upstream) decide which fork sections are on screen: sign-in
+// credentials on Security, Discord on API & Integrations. Freshly regenerated
+// recovery codes are the only copy there will ever be, so no tab hides them.
+describe("fork sections in the Settings tabs", () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+
+  it("puts two-factor and the Discord sections on their own tabs", async () => {
+    mockBackend({ enrolled: true });
+    render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn().mockResolvedValue(true)} />);
+
+    expect(await screen.findByLabelText("Expand Two-Factor Authentication")).toBeTruthy();
+    expect(screen.queryByLabelText("Expand Discord OAuth")).toBeNull();
+    expect(screen.queryByLabelText("Expand Discord Bot")).toBeNull();
+
+    fireEvent.click(screen.getByRole("tab", { name: "API & Integrations" }));
+    expect(await screen.findByLabelText("Expand Discord OAuth")).toBeTruthy();
+    expect(screen.getByLabelText("Expand Discord Bot")).toBeTruthy();
+    expect(screen.getByLabelText("Collapse Encrypted API Access")).toBeTruthy();
+    expect(screen.queryByLabelText("Expand Two-Factor Authentication")).toBeNull();
+    expect(screen.queryByLabelText("Collapse Login Password")).toBeNull();
+  });
+
+  it("keeps new recovery codes on screen when another tab is selected", async () => {
+    mockBackend({ enrolled: true });
+    mockPost.mockResolvedValue({ ok: true, recoveryCodes: ["aaaa-bbbb", "cccc-dddd"] } as never);
+    render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn().mockResolvedValue(true)} />);
+    fireEvent.click(await screen.findByLabelText("Expand Two-Factor Authentication"));
+    fireEvent.change(screen.getByPlaceholderText("Your login password"), { target: { value: "old-password" } });
+    fireEvent.change(screen.getByPlaceholderText("Current 6-digit code"), { target: { value: "654321" } });
+    fireEvent.click(screen.getByText("Regenerate Recovery Codes"));
+    expect(await screen.findByText("aaaa-bbbb")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "General" }));
+    expect(screen.getByText("aaaa-bbbb")).toBeTruthy();
+  });
+
+  // The server never returns the Discord bot token again, and the section holding
+  // it is mounted only on the API & Integrations tab, so leaving that tab must not
+  // unmount it while the token is on screen.
+  it("keeps a revealed Discord bot token on screen when another tab is selected", async () => {
+    window.localStorage.setItem("arrakis.settingsTab", "api");
+    mockApi.mockImplementation((path: string) => {
+      if (path === "/api/auth/me") return Promise.resolve({ secondFactorEnrolled: false } as never);
+      if (path === "/api/settings/discord-bot") {
+        return Promise.resolve({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true } as never);
+      }
+      return Promise.resolve({ config: { port: 8088 }, publicDirectory: {}, serverConfig: {} } as never);
+    });
+    mockPost.mockResolvedValue({ ok: true, token: "one-time-bot-token" } as never);
+    render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn().mockResolvedValue(true)} />);
+    fireEvent.click(await screen.findByLabelText("Expand Discord Bot"));
+    fireEvent.click(await screen.findByRole("button", { name: /Regenerate Token/i }));
+    await screen.findByText(/cannot be undone/i);
+    fireEvent.click(screen.getByRole("button", { name: /Regenerate$/i }));
+    expect(await screen.findByDisplayValue("one-time-bot-token")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "General" }));
+    expect(screen.getByDisplayValue("one-time-bot-token")).toBeTruthy();
+  });
+
+  it("drops the Discord bot section from other tabs again when no token is on screen", async () => {
+    window.localStorage.setItem("arrakis.settingsTab", "api");
+    mockBackend({ enrolled: false });
+    render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn().mockResolvedValue(true)} />);
+    expect(await screen.findByLabelText("Expand Discord Bot")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "General" }));
+    expect(screen.queryByLabelText("Expand Discord Bot")).toBeNull();
+  });
+
+  // The default tab is General, so the banner cannot live on the Security tab only.
+  it("shows the unreadable two-factor warning on every tab", async () => {
+    mockBackend({ enrolled: false, unavailable: true });
+    render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn().mockResolvedValue(true)} />);
+    expect(await screen.findByText(/two-factor state could not be read/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "General" }));
+    expect(screen.getByText(/two-factor state could not be read/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole("tab", { name: "API & Integrations" }));
+    expect(screen.getByText(/two-factor state could not be read/i)).toBeTruthy();
   });
 });
