@@ -4198,7 +4198,8 @@ async function sietchesUpdateRoute(req, res) {
   if (operation === "sietchesRestart" && body.confirmation !== "RESTART SIETCH") {
     return json(res, 400, { error: "Confirmation phrase required: RESTART SIETCH" });
   }
-  const dangerous = ["sietchesSetActive", "sietchesSetDisplay", "sietchesSetPassword", "sietchesSetSettings", "sietchesReconcile"].includes(operation);
+  const polarMaximum = operation === "sietchesSetMax" && String(body.map || "").trim().toLowerCase() === "polarcap_1";
+  const dangerous = polarMaximum || ["sietchesSetActive", "sietchesSetDisplay", "sietchesSetPassword", "sietchesSetSettings", "sietchesReconcile"].includes(operation);
   if (dangerous && body.confirmation !== "UPDATE SIETCHES") return json(res, 400, { error: "Confirmation phrase required: UPDATE SIETCHES" });
   return task(req, res, "maps", operation, body);
 }

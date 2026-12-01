@@ -1443,7 +1443,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const deepDesertPartitionRows = serverPartitionRows.filter((row) => String(row.map || "") === "DeepDesert_1").sort((a, b) => Number(a.dimension ?? 0) - Number(b.dimension ?? 0));
   const polarWorldCounts = parsePolarWorldCounts(sietchesText);
   const polarPartitionRows = serverPartitionRows.filter((row) => row.map === "PolarCap_1").sort((a, b) => Number(a.dimension ?? 0) - Number(b.dimension ?? 0));
-  const polarWorldsDirty = polarWorldCounts !== null && (polarWorldDraft.alwaysOn !== String(polarWorldCounts.alwaysOn) || polarWorldDraft.maximum !== String(polarWorldCounts.maximum));
+  const polarWorldsDirty = polarWorldCounts !== null && (polarWorldDraft.maximum !== String(polarWorldCounts.maximum)
+    || (modeDraft === "always-on" && polarWorldDraft.alwaysOn !== String(polarWorldCounts.alwaysOn)));
   const userGameDeepDesertPartitionOptions = isUserGameDeepDesert ? deepDesertPartitionRows.filter((row) => row.partitionId) : [];
   const dynamicDeepDesertRows = deepDesertPartitionRows.filter((row) => !isPrimaryDeepDesertPartition(row));
   const deepDesertInstanceCount = Math.max(1, Math.min(3, deepDesertPartitionRows.length || 1));
@@ -1765,6 +1766,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   }
   async function saveSelectedMapSettings(row: Record<string, unknown>) {
     const rowName = String(row.map || "");
+    const mapLabel = rowName === "PolarCap_1" ? "Polar Sink" : rowName;
     const originalMode = modeInputValue(String(row.mode || ""));
     const originalMemory = memoryInputValue(String(row.memory || ""));
     const modeChanged = modeDraft !== originalMode && String(row.mode) !== "Core Map";
@@ -1786,14 +1788,17 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const running = mapRuntimeNeedsLiveApply(row.status);
     const actions: MapsTaskAction[] = [];
     const polarMaximum = Number(polarWorldDraft.maximum);
-    const polarAlwaysOn = Number(polarWorldDraft.alwaysOn);
+    const polarAlwaysOn = modeDraft === "always-on"
+      ? Number(polarWorldDraft.alwaysOn)
+      : Math.min(polarWorldCounts?.alwaysOn ?? 1, polarMaximum);
+    const addingPolarWorlds = polarChanged && polarWorldCounts !== null && polarMaximum > polarWorldCounts.maximum;
     if (polarChanged && polarWorldCounts) {
       if (!Number.isInteger(polarAlwaysOn) || !Number.isInteger(polarMaximum) || polarAlwaysOn < 1 || polarMaximum < polarAlwaysOn || polarMaximum > 64) {
         return onError("Set Maximum Worlds between 1 and 64, and Always On Worlds between 1 and the maximum.");
       }
       // Saving the maximum clamps the stored Always On count if necessary.
       if (polarMaximum !== polarWorldCounts.maximum) actions.push({
-        label: "Saving Maximum Worlds",
+        label: addingPolarWorlds ? "Registering Polar Sink Worlds" : "Saving Maximum Worlds",
         run: () => updateSietches({ action: "set-max", map: rowName, count: polarMaximum, confirmation: "UPDATE SIETCHES" })
       });
       if (polarAlwaysOn !== Math.min(polarWorldCounts.alwaysOn, polarMaximum)) actions.push({
@@ -1820,12 +1825,12 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     if (rowName === "Survival_1" && primarySurvivalSietch) actions.push(...survivalSietchActions({ includeActive: false, includePartitions: true, partitionId: primarySurvivalSietch.partitionId }));
     const confirmed = await confirmAction(activeSietchesDecreased
       ? "Reduce the active Sietches? Extra Sietches will be stopped and removed. The Director and primary Sietch will restart to update the in-game server list, briefly disconnecting primary Sietch players."
-      : `Save map settings for ${rowName}?`);
+      : addingPolarWorlds
+        ? "Add more Polar Sink worlds? The Console will refresh the server automatically. Players in the primary Hagga Basin Sietch may briefly disconnect."
+        : `Save map settings for ${mapLabel}?`);
     if (confirmed) {
       const successMessage = polarChanged
-        ? polarWorldCounts && polarMaximum > polarWorldCounts.maximum
-          ? "Polar Sink settings saved. Restart the Director to register any new worlds for player travel."
-          : "Polar Sink settings saved. Existing worlds and bases are preserved."
+        ? "Polar Sink settings saved. Existing worlds and bases are preserved."
         : activeChanged
         ? activeSietchesDecreased
           ? primaryChanged
@@ -1843,7 +1848,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
           : "Memory settings saved successfully.";
       await runTaskSequenceAndRefresh(
         actions,
-        `Saving ${rowName} Settings`,
+        `Saving ${mapLabel} Settings`,
         activeChanged ? "Sietch Changes Saved" : "Map Settings Saved",
         {
           saveAcceptedMessage: successMessage,
@@ -2446,7 +2451,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                 <span className="unit-label">GB</span>
                 {isSurvivalRow && <label className="memory-number-field">Active Sietches<input type="number" min="1" max="64" step="1" value={activeSietches} onChange={(event) => setActiveSietches(event.target.value)} /></label>}
                 {isPolarRow && polarWorldCounts && <>
-                  <label className="memory-number-field">Always On Worlds<input type="number" min="1" max={polarWorldDraft.maximum} step="1" value={polarWorldDraft.alwaysOn} onChange={(event) => setPolarWorldDraft({ ...polarWorldDraft, alwaysOn: event.target.value })} /></label>
+                  {modeDraft === "always-on" && <label className="memory-number-field">Always On Worlds<input type="number" min="1" max={polarWorldDraft.maximum} step="1" value={polarWorldDraft.alwaysOn} onChange={(event) => setPolarWorldDraft({ ...polarWorldDraft, alwaysOn: event.target.value })} /></label>}
                   <label className="memory-number-field">Maximum Worlds<input type="number" min="1" max="64" step="1" value={polarWorldDraft.maximum} onChange={(event) => setPolarWorldDraft({ ...polarWorldDraft, maximum: event.target.value })} /></label>
                 </>}
                 {isSurvivalRow && primarySurvivalSietch && primarySietchDraft && <label>Name<input value={primarySietchDraft.displayName} placeholder="Default name" onChange={(event) => setSietchDrafts({ ...sietchDrafts, [primarySurvivalSietch.partitionId]: { ...primarySietchDraft, displayName: event.target.value } })} /></label>}
@@ -2483,7 +2488,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                 </span> : null}
               </div>
               {isPolarRow && <>
-                <p className="muted">Always On Worlds stay running in Always On mode. Extra worlds start as needed and stop when idle. Restart the Director after adding worlds to make them available for travel.</p>
+                {modeDraft === "always-on" && <p className="muted">Always On Worlds stay running. Extra worlds start on demand and stop when idle.</p>}
                 {polarPartitionRows.length > 0 && <KeyValueGrid items={polarPartitionRows.map((world) => [`World ${Number(world.dimension ?? 0) + 1}`, partitionStatusById.get(String(world.partitionId || "")) || world.status])} />}
               </>}
               {isDeepDesert && <section className="action-section nested-action deep-desert-layout-section">
