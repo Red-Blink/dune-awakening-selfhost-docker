@@ -3715,7 +3715,8 @@
     "Live",
     "Loading services...",
     "No service matches.",
-    "Paused"
+    "Paused",
+    "Isotope Generators cannot be refilled yet"
   ],
   "translations": {
     "FR": {

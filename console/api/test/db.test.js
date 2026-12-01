@@ -207,10 +207,11 @@ test("player portal calculates normal and spice generator fuel with their game d
   assert.deepEqual(baseIdsParam, [133, 200]);
   assert.deepEqual(templates, [
     "oil", "spicedfuelcell", "windturbinelubricant1", "windturbinelubricant2",
-    "windtrapfilter1", "windtrapfilter2", "windtrapfilter3", "windtrapfilter4"
+    "windtrapfilter1", "windtrapfilter2", "windtrapfilter3", "windtrapfilter4", "isotopefuel"
   ]);
   // Windtrap filters: 3h / 8h / 12h / 24h, measured on dune2 and the kovalt dump.
-  assert.deepEqual(durations, [3600, 5400, 3600, 5400, 10800, 28800, 43200, 86400]);
+  // Isotope Fuel: 2h from the 1.6.0 test client's fuel table.
+  assert.deepEqual(durations, [3600, 5400, 3600, 5400, 10800, 28800, 43200, 86400, 7200]);
   assert.match(calls[0].text, /requested_claims as/);
   assert.match(calls[0].text, /claim_afe\.actor_id = rc\.actor_id/);
   assert.deepEqual(result.get("133"), {
@@ -263,8 +264,9 @@ test("generator uptime event doubles all supported consumables and ends automati
   const db = { query: async (text, values) => { calls.push({ text, values }); return { rows: [] }; } };
   await portalGeneratorFuel(db, [133], { now: new Date("2026-07-27T00:00:00.000Z") });
   // The event covered generators and turbines only; windtrap filters keep
-  // their measured durations while it runs.
-  assert.deepEqual(calls[0].values[2], [7200, 10800, 7200, 10800, 10800, 28800, 43200, 86400]);
+  // their measured durations while it runs, and so does Isotope Fuel, which
+  // only arrives with 1.6.0.
+  assert.deepEqual(calls[0].values[2], [7200, 10800, 7200, 10800, 10800, 28800, 43200, 86400, 7200]);
 });
 
 test("player portal reports wind turbines as their own generator types in a stable order", async () => {
@@ -362,6 +364,7 @@ test("player portal matches fuel stock by generator type, never by the burning m
   assert.deepEqual(pairs, [
     "fuel:oil",
     "spice:spicedfuelcell",
+    "isotope:isotopefuel",
     "windTurbineOmni:windturbinelubricant1",
     "windTurbineDirectional:windturbinelubricant2",
     "windtrap:windtrapfilter1",
@@ -428,6 +431,8 @@ test("player portal only counts generators it can classify, never defaulting to 
   assert.deepEqual(buildingPairs, [
     "fuel:generator_placeable",
     "spice:spicegenerator_placeable",
+    "isotope:isotopegenerator_placeable",
+    "isotope:c4isotopegenerator_placeable",
     "windTurbineOmni:windturbineomnidirectional_placeable",
     "windTurbineDirectional:windturbinedirectional_placeable",
     "windtrap:windtrap_placeable",
@@ -9103,10 +9108,12 @@ test("generator refill enumerates only allowlisted placeable building types", as
 
   const [baseId, types, buildingTypes] = calls[0].values;
   assert.equal(baseId, 482);
-  assert.deepEqual(types, ["fuel", "spice", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap"]);
+  assert.deepEqual(types, ["fuel", "spice", "isotope", "isotope", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap"]);
   assert.deepEqual(buildingTypes, [
     "generator_placeable",
     "spicegenerator_placeable",
+    "isotopegenerator_placeable",
+    "c4isotopegenerator_placeable",
     "windturbineomnidirectional_placeable",
     "windturbinedirectional_placeable",
     "windtrap_placeable",
@@ -9132,6 +9139,31 @@ test("generator refill fills an empty fuel generator with one full stack of Oil"
     before: 0, after: 499, added: 499, capped: false
   }]);
   assert.equal(result.totalAdded, 499);
+});
+
+test("generator refill never writes to an Isotope Generator, even with a cap override", async () => {
+  const device = { placeable_id: "5003", generator_type: "isotope", inventory_id: "703", max_item_count: 5 };
+  const repoRoot = mkdtempSync(join(tmpdir(), "isotope-refill-"));
+  try {
+    mkdirSync(join(repoRoot, "runtime/data"), { recursive: true });
+    writeFileSync(join(repoRoot, "runtime/data/generator-refill-caps.json"),
+      JSON.stringify({ isotope: { templateId: "IsotopeFuel", stackSize: 370, maxStacks: 1, totalCap: 370 } }));
+
+    const mixed = fakeRefillDb([], { devices: [device, FUEL_DEVICE] });
+    const result = await refillBaseGenerators(mixed.db, repoRoot, 482);
+    assert.deepEqual(mixed.state.inserts.map((entry) => entry.inventoryId), ["701"]);
+    assert.deepEqual(result.devices.map((entry) => entry.type), ["fuel"]);
+    // Auto-refill must not see it either, or it would queue forever.
+    const levels = await baseGeneratorFuelLevels(mixed.db, repoRoot, 482);
+    assert.deepEqual(levels.devices.map((entry) => entry.generatorType), ["fuel"]);
+
+    const alone = fakeRefillDb([], { devices: [device] });
+    await assert.rejects(refillBaseGenerators(alone.db, repoRoot, 482), /No generators, wind turbines or windtraps/);
+    assert.deepEqual(alone.state.inserts, []);
+    assert.equal((await baseGeneratorFuelLevels(alone.db, repoRoot, 482)).lowestPercent, null);
+  } finally {
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
 });
 
 test("generator refill tops up a partial stack instead of adding another row", async () => {

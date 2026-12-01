@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { basesApi, type AutoRefillBase } from "../../api/bases";
 import { mapsApi } from "../../api/maps";
@@ -461,6 +461,22 @@ describe("BasesPanel generator refill", () => {
     await screen.findByText(baseName);
     return screen.getByRole("button", { name: "Refill Generators" });
   }
+
+  it("leaves Isotope Generators out of the refill, and disables it when a base has nothing else", async () => {
+    const isotope = { type: "isotope", name: "Isotope Generator", fuelName: "Isotope Fuel", fuelCells: 5, generatorCount: 1, runtimeSeconds: 36000, unstockedCount: 0 };
+    vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true, generatorRefill: true },
+      { ...stockedBase, name: "Sietch Isotope Mixed", generatorCount: 3, generators: [isotope] }));
+    const props = renderPanel();
+    fireEvent.click(await awaitFreshRows("Sietch Isotope Mixed"));
+    await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
+      'Refill 2 power devices at "Sietch Isotope Mixed" to full fuel?', expect.anything()));
+    cleanup();
+
+    vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true, generatorRefill: true },
+      { ...stockedBase, name: "Sietch Isotope Only", generatorCount: 1, generators: [isotope] }));
+    renderPanel();
+    expect(await awaitFreshRows("Sietch Isotope Only")).toBeDisabled();
+  });
 
   it("confirms, posts the refill, and reports what each device gained", async () => {
     vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true, generatorRefill: true }, stockedBase));
