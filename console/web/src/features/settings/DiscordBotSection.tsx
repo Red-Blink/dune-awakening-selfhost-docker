@@ -953,9 +953,20 @@ function DiscordBotSectionContent() {
   // routes). no restart needed, this takes effect immediately, the same
   // way Enable/Save Roles/Disable already did.
   async function handleSaveOAuthConfig() {
-    setOAuthSaving(true);
     setOAuthSaveResult("");
     setError("");
+    // An empty Client ID or a first-time empty secret used to be saved and
+    // answered "Saved.", which left a connection that could never work. A
+    // secret that is already stored may be left blank to keep it.
+    if (!oauthClientId.trim()) {
+      setError("Enter the Client ID before saving the connection.");
+      return;
+    }
+    if (!oauthConfigured && !oauthSecret) {
+      setError("Enter the Client Secret before saving the connection.");
+      return;
+    }
+    setOAuthSaving(true);
     try {
       await discordAdapterSettingsApi.saveOAuthConfig({ clientId: oauthClientId, redirectUri: oauthRedirectUri });
       if (oauthSecret) {
