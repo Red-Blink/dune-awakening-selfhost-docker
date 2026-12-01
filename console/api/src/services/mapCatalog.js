@@ -1,13 +1,14 @@
 // Map categories and friendly names for server-side messages (webhooks).
 // The names mirror console/web/src/features/maps/mapNames.ts; keep them in step.
 
-export const MAP_CATEGORIES = ["landsraad", "dungeon", "story", "deepDesert", "socialHub", "overland", "event", "other"];
+export const MAP_CATEGORIES = ["landsraad", "dungeon", "story", "deepDesert", "polarSink", "socialHub", "overland", "event", "other"];
 
 export const MAP_CATEGORY_LABELS = Object.freeze({
   landsraad: "Landsraad",
   dungeon: "Dungeon",
   story: "Story",
   deepDesert: "Deep Desert",
+  polarSink: "Polar Sink",
   socialHub: "Social Hub",
   overland: "Overland",
   event: "Event",
@@ -21,6 +22,7 @@ export function mapCategory(map) {
   const id = String(map || "").trim().toLowerCase();
   if (LANDSRAAD_MAPS.has(id)) return "landsraad";
   if (id.startsWith("deepdesert")) return "deepDesert";
+  if (id === "polarcap_1") return "polarSink";
   if (id.startsWith("sh_")) return "socialHub";
   if (id.includes("halloween") || id.includes("_event_")) return "event";
   if (id.startsWith("cb_dungeon_") || id.startsWith("cb_ecolab_") || id.includes("dungeon")) return "dungeon";
@@ -35,6 +37,8 @@ const FRIENDLY_NAMES = Object.freeze({
   sh_arrakeen: "Arrakeen",
   sh_harkovillage: "Harko Village",
   deepdesert_1: "Deep Desert",
+  polarcap_1: "Polar Sink",
+  cb_dungeon_thefacility: "The Facility",
   cb_ecolab_bronze_green_089: "Radiation Lab",
   cb_ecolab_bronze_green_152: "Electricity Lab",
   cb_ecolab_bronze_green_024: "Darkness",
