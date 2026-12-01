@@ -45,7 +45,6 @@ test("a session without settings:write can read webhooks but not change or test 
   setConsoleAccess("ready", { username: "mod", displayName: "Mod", tier: "moderator" }, ["settings:read"]);
   mockedApi.mockResolvedValue(settings([saved]));
   render(<WebhooksSection />);
-  fireEvent.click(await screen.findByRole("button", { name: "Expand webhook 1" }));
   expect(await screen.findByRole("group", { name: "Webhook 1" })).toBeDisabled();
   expect(screen.getByRole("switch", { name: "Enabled" })).toBeDisabled();
   expect(screen.getByLabelText("Update check interval (minutes)")).toBeDisabled();

@@ -26,12 +26,12 @@ function mockBackend(config: Record<string, unknown>, { enrolled = false }: { en
 }
 
 describe("SettingsPanel: Account Security precedes Discord for each connection state", () => {
-  beforeEach(() => { vi.clearAllMocks(); confirmAction.mockResolvedValue(true); });
+  beforeEach(() => { vi.clearAllMocks(); confirmAction.mockResolvedValue(true); window.localStorage.setItem("arrakis.settingsTab", "security"); });
 
   it("not configured: Login Password renders before Discord Sign In", async () => {
     mockBackend({});
     const { container } = render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
-    await screen.findByLabelText("Expand Login Password");
+    await screen.findByLabelText("Collapse Login Password");
     const headers = [...container.querySelectorAll(".playerAdmin_toggleHeader span:first-of-type, .playerAdmin_toggleHeader span")].map((el) => el.textContent);
     const loginIndex = headers.findIndex((t) => t === "Login Password");
     const discordIndex = headers.findIndex((t) => t === "Discord Sign In");
@@ -65,7 +65,7 @@ describe("SettingsPanel: Account Security precedes Discord for each connection s
   it("not configured: no (fallback) label and no reminder", async () => {
     mockBackend({});
     render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
-    await screen.findByLabelText("Expand Login Password");
+    await screen.findByLabelText("Collapse Login Password");
     expect(screen.queryByText("Login Password (fallback)")).toBeNull();
     expect(screen.getByText("Login Password")).toBeTruthy();
     expect(screen.queryByText(/break-glass fallback/i)).toBeNull();
@@ -87,7 +87,7 @@ describe("SettingsPanel: Account Security precedes Discord for each connection s
 });
 
 describe("SettingsPanel: Discord OAuth disable/enable/forget (#676 §6)", () => {
-  beforeEach(() => { vi.clearAllMocks(); confirmAction.mockResolvedValue(true); });
+  beforeEach(() => { vi.clearAllMocks(); confirmAction.mockResolvedValue(true); window.localStorage.setItem("arrakis.settingsTab", "security"); });
 
   it("Re-enable posts to /api/settings/discord-oauth/enable with no body fields required", async () => {
     mockBackend({ discordOAuthDisabled: true });
@@ -146,7 +146,7 @@ describe("SettingsPanel: Discord OAuth disable/enable/forget (#676 §6)", () => 
 });
 
 describe("SettingsPanel: zero-2FA guard UI (#676 §7)", () => {
-  beforeEach(() => { vi.clearAllMocks(); confirmAction.mockResolvedValue(true); });
+  beforeEach(() => { vi.clearAllMocks(); confirmAction.mockResolvedValue(true); window.localStorage.setItem("arrakis.settingsTab", "security"); });
 
   async function openTwoFactorDisable() {
     render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={confirmAction} onTotpEnrollmentStarted={vi.fn()} />);
@@ -211,7 +211,7 @@ describe("SettingsPanel: zero-2FA guard UI (#676 §7)", () => {
 });
 
 describe("SettingsPanel: contextual copy for a Discord-authenticated session (#676 §8)", () => {
-  beforeEach(() => { vi.clearAllMocks(); confirmAction.mockResolvedValue(true); });
+  beforeEach(() => { vi.clearAllMocks(); confirmAction.mockResolvedValue(true); window.localStorage.setItem("arrakis.settingsTab", "security"); });
 
   it("shows where to find the admin password on the Enable-TOTP form when the acting session is Discord-authenticated", async () => {
     mockApi.mockImplementation((path: string) => {
