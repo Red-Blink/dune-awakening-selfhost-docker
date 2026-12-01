@@ -2487,7 +2487,7 @@ test("listVehicles resolves positional locomotion module names from the catalog"
 });
 
 test("listVehicles labels a vehicle with its nearest-marker sub-region", async () => {
-  const db = {
+  const dbFor = (map) => ({
     query: async (text) => {
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("total_vehicles")) return { rows: [{ total_vehicles: 1 }] };
@@ -2498,15 +2498,16 @@ test("listVehicles labels a vehicle with its nearest-marker sub-region", async (
       if (text.includes("module_durability")) return { rows: [{
         id: "5001", name: "Sihaya", type: "Sandbike", owner: "", condition_percent: 90,
         current_fuel: null, max_fuel: null, fuel_percent: null,
-        map: "HaggaBasin", partition_id: 1, x: "323137", y: "-24360", z: "0",
+        map, partition_id: 1, x: "323137", y: "-24360", z: "0",
         total_count: 1, shared_with: [], modules: []
       }] };
       return { rows: [] };
     }
-  };
-  const result = await listVehicles(db, {});
-  // area_id 3 resolves to "Hagga Rift" via runtime/data/hagga-regions.json.
-  assert.equal(result.rows[0].region, "Hagga Rift");
+  });
+  // area_id 3 resolves per map via runtime/data/hagga-regions.json.
+  assert.equal((await listVehicles(dbFor("HaggaBasin"), {})).rows[0].region, "Hagga Rift");
+  assert.equal((await listVehicles(dbFor("PolarCap_1"), {})).rows[0].region, "Shakkad's Concession");
+  assert.equal((await listVehicles(dbFor("DeepDesert"), {})).rows[0].region, undefined);
 });
 
 test("listVehicles reports every vehicle capability as off when it is unsupported", async () => {

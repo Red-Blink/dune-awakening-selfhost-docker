@@ -221,6 +221,11 @@ function applyCycleExpiry(resolved, now) {
 // selected map/partitionId so the countdown reflects that partition's own
 // container instead of always reading overmap/Hagga Basin's.
 export async function resolveCoriolisCycle({ map, partitionId, services, deepDesertPartitionIds, ...options } = {}) {
+  // Hagga/Overmap are fallback sources for the desert maps. Using their cycle
+  // on Polar Sink would also mark its independent map layer stale.
+  if (map === "PolarCap_1") {
+    return { seed: null, nextCycleAt: null, layout: null, layoutCycleAt: null, staleSince: null };
+  }
   const candidates = [...new Set(services || [...partitionContainerCandidates(map, partitionId, deepDesertPartitionIds), ...FALLBACK_SERVICES])];
   // Only Deep Desert has a layout to find; elsewhere the first answer will do.
   const wantLayout = map === "DeepDesert";

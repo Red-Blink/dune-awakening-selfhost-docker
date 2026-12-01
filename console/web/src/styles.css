@@ -3563,6 +3563,23 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
     rgba(198, 139, 74, .75) 4px 5px);
   flex: 0 0 24px;
 }
+.live-map-regions-swatch {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  border: 2px dashed rgba(255, 214, 140, .9);
+  border-radius: 4px;
+  flex: 0 0 24px;
+}
+.live-map-ice-shelf-swatch {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  border: 1px solid var(--tint-ah, rgba(198, 139, 74, .75));
+  border-radius: 4px;
+  background: linear-gradient(135deg, #eef3f6 0 55%, #a9bccb 55%);
+  flex: 0 0 24px;
+}
 .live-map-sector-grid-swatch {
   width: 24px;
   min-width: 24px;
@@ -3624,6 +3641,20 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 /* Sits between the map and the markers. Drawn in map-pixel space via viewBox,
    so one stroke-width follows the zoom instead of needing per-frame maths. */
 .live-map-sector-grid { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; overflow: visible; }
+/* Region outlines cross both dark tundra and white ice: a light dash over a dark halo reads on each. */
+.live-map-regions { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; overflow: hidden; max-width: none; }
+.live-map-regions polygon { fill: none; stroke: rgba(255, 214, 140, .95); stroke-width: 1.5; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+.live-map-regions polygon.halo { stroke: rgba(16, 11, 4, .65); stroke-width: 4; stroke-dasharray: none; }
+.live-map-regions text {
+  fill: #ffe3b0;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: rgba(16, 11, 4, .85);
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
+}
 /* non-scaling-stroke means these widths are screen pixels, not viewBox units,
    so the grid stays the same weight at every zoom rather than thickening as you
    zoom in. Kept hairline-thin and dark: it is a reference overlay, and terrain
@@ -3814,6 +3845,14 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker.subtype-azuritepickup:hover, .live-map-marker.subtype-basaltpickup:hover, .live-map-marker.subtype-bauxitepickup:hover, .live-map-marker.subtype-dolomitepickup:hover, .live-map-marker.subtype-erythritepickup:hover, .live-map-marker.subtype-jasmiumpickup:hover, .live-map-marker.subtype-magnetitepickup:hover, .live-map-marker.subtype-rhyolitepickup:hover, .live-map-marker.subtype-stravidiumpickup:hover, .live-map-marker.subtype-titaniumpickup:hover { width: 18px; height: 18px; }
 
 .live-map-marker.subtype-cave, .live-map-legend-dot.subtype-cave { background: url("/images/maps/cave.webp") center / contain no-repeat; }
+/* Polar Sink (1.6.0): game glyphs from DT_PolarCap_FullscreenMapMarkers, composed in the cave/ore styles. */
+.live-map-marker.subtype-polarcave, .live-map-legend-dot.subtype-polarcave { background: url("/images/maps/polarcave.webp") center / contain no-repeat; }
+.live-map-marker.subtype-dungeon, .live-map-legend-dot.subtype-dungeon { background: url("/images/maps/dungeon.webp") center / contain no-repeat; }
+.live-map-marker.subtype-explorationpointofinterest, .live-map-legend-dot.subtype-explorationpointofinterest { background: url("/images/maps/explorationpointofinterest.webp") center / contain no-repeat; }
+.live-map-marker.subtype-heatsource, .live-map-legend-dot.subtype-heatsource { background: url("/images/maps/heatsource.webp") center / contain no-repeat; }
+.live-map-marker.subtype-glacialice, .live-map-legend-dot.subtype-glacialice { background: url("/images/maps/glacialice.webp") center / contain no-repeat; }
+.live-map-marker.subtype-salvagedplastic, .live-map-legend-dot.subtype-salvagedplastic { background: url("/images/maps/salvagedplastic.webp") center / contain no-repeat; }
+.live-map-marker.subtype-irradiatedparts, .live-map-legend-dot.subtype-irradiatedparts { background: url("/images/maps/irradiatedparts.webp") center / contain no-repeat; }
 .live-map-marker.subtype-sietch, .live-map-legend-dot.subtype-sietch { background: url("/images/maps/sietch.webp") center / contain no-repeat; }
 .live-map-marker.subtype-ecolab, .live-map-legend-dot.subtype-ecolab { background: url("/images/maps/ecolab.webp") center / contain no-repeat; }
 .live-map-marker.subtype-enemycamp, .live-map-legend-dot.subtype-enemycamp { background: url("/images/maps/enemycamp.webp") center / contain no-repeat; }
@@ -6930,8 +6969,6 @@ td .inline-action-result-wrap { flex: 1 0 100%; justify-content: flex-start; min
    Automatic Backups, which previously had none at all. */
 .backups-panel > .action-section,
 .backups-tab-group > .action-section { margin-top: 18px; }
-.segmented-control.backups-view-tabs { margin-top: 4px; }
-.segmented-control.backups-view-tabs .segmented-control-segment { padding: 0 20px; font-size: 13px; }
 .backup-group-title { margin-top: 0; }
 /* margin intentionally omitted: .action-section p { margin: 0 } (0-1-1) always wins over this (0-1-0), and the parent grid's 10px gap already spaces this from what follows. */
 .backup-group-note { color: var(--muted); }
@@ -9343,14 +9380,79 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   .wh-save-bar { position: static; box-shadow: none; }
 }
 
-/* Settings page tabs (features/settings/SettingsPanel.tsx) */
-.settings-page-tabs { display: flex; gap: 4px; margin: 4px 0 18px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-muted); overflow-x: auto; scrollbar-width: thin; }
-.settings-page-tabs button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; width: auto; min-width: 0; padding: 9px 16px; border: 0; border-radius: 9px; background: transparent; color: var(--muted-warm); font-weight: 600; white-space: nowrap; position: relative; transition: background .15s ease, color .15s ease; }
-.settings-page-tabs button:hover { background: var(--panel); color: var(--text); }
-.settings-page-tabs button.active { background: var(--panel); color: var(--text-strong); box-shadow: inset 0 -2px 0 var(--accent), 0 2px 10px rgba(0, 0, 0, .25); }
-.settings-page-tabs button.active svg { color: var(--accent-strong); }
-.settings-page-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Page tabs (components/common/PageTabs.tsx): Settings, Server Control, Admin Tools, Database */
+.page-tabs { grid-column: 1 / -1; display: flex; gap: 4px; margin: 4px 0 18px; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-muted); overflow-x: auto; scrollbar-width: thin; }
+.page-tabs button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; width: auto; min-width: 0; padding: 9px 16px; border: 0; border-radius: 9px; background: transparent; color: var(--muted-warm); font-weight: 600; white-space: nowrap; position: relative; transition: background .15s ease, color .15s ease; }
+.page-tabs button:hover { background: var(--panel); color: var(--text); }
+.page-tabs button.active { background: var(--panel); color: var(--text-strong); box-shadow: inset 0 -2px 0 var(--accent), 0 2px 10px rgba(0, 0, 0, .25); }
+.page-tabs button.active svg { color: var(--accent-strong); }
+.page-tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 @media (max-width: 640px) {
-  .settings-page-tabs { margin-bottom: 14px; }
-  .settings-page-tabs button { padding: 9px 12px; }
+  .page-tabs { margin-bottom: 14px; }
+  .page-tabs button { padding: 9px 12px; }
+}
+
+/* One tab look across the Console (matches .page-tabs above): the in-page tab
+   bars of Maps modifiers, Care Package, Database objects, Blueprints, Bases
+   and Exchange details keep their markup and behaviour, only their style is
+   unified. */
+:is(.settings-tabs, .database-browser-tabs, .blueprint-view-tabs, .bases-expanded-tablist)[role="tablist"] {
+  display: flex; flex-wrap: wrap; align-items: stretch; gap: 4px; padding: 4px;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--panel-muted);
+}
+.blueprint-view-tabs[role="tablist"] { margin-bottom: 12px; }
+.bases-expanded-tablist[role="tablist"] { margin-top: 8px; padding-top: 4px; }
+:is(.settings-tabs, .database-browser-tabs, .blueprint-view-tabs, .bases-expanded-tablist)[role="tablist"] > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; min-width: 0; min-height: 36px;
+  margin: 0; padding: 8px 14px; border: 0; border-radius: 9px; background: transparent; color: var(--muted-warm);
+  font-weight: 600; box-shadow: none; transition: background .15s ease, color .15s ease;
+}
+:is(.settings-tabs, .database-browser-tabs, .blueprint-view-tabs, .bases-expanded-tablist)[role="tablist"] > button:hover:not(:disabled) {
+  background: var(--panel); color: var(--text);
+}
+:is(.settings-tabs, .database-browser-tabs, .blueprint-view-tabs, .bases-expanded-tablist)[role="tablist"] > button:is(.active, [aria-selected="true"]) {
+  background: var(--panel); color: var(--text-strong); border-color: transparent;
+  box-shadow: inset 0 -2px 0 var(--accent), 0 2px 10px rgba(0, 0, 0, .25);
+}
+:is(.settings-tabs, .database-browser-tabs, .blueprint-view-tabs, .bases-expanded-tablist)[role="tablist"] > button:is(.active, [aria-selected="true"]) svg {
+  color: var(--accent-strong);
+}
+.market-bot-tabs { border-color: var(--border); border-radius: 12px; background: var(--panel-muted); }
+.market-bot-tabs button.active { background: var(--panel); color: var(--text-strong); box-shadow: inset 0 -2px 0 var(--accent); }
+@media (max-width: 640px) {
+  :is(.settings-tabs, .database-browser-tabs, .blueprint-view-tabs)[role="tablist"] > button { flex: 1 1 calc(50% - 4px); white-space: normal; }
+  .bases-expanded-tablist[role="tablist"] { flex-wrap: nowrap; overflow-x: auto; }
+}
+
+/* Logs: services on the left, the selected service's log on the right
+   (features/logs/LogsPanel.tsx). */
+.logs-layout { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 16px; align-items: start; min-width: 0; }
+.logs-services { position: sticky; top: 12px; display: grid; gap: 8px; min-width: 0; padding: 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-muted); }
+.logs-service-filter { display: flex; align-items: center; gap: 6px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); color: var(--muted); }
+.logs-service-filter input { min-width: 0; border: 0; background: transparent; padding: 8px 0; box-shadow: none; }
+.logs-service-filter input:focus { outline: none; }
+.logs-service-filter:focus-within { border-color: var(--accent); }
+.logs-service-list { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; max-height: min(70vh, 640px); overflow-y: auto; scrollbar-width: thin; }
+.logs-service-list button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; min-width: 0; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted-warm); font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logs-service-list button:hover { background: var(--panel); color: var(--text); }
+.logs-service-list button.active { background: var(--panel); color: var(--text-strong); box-shadow: inset 3px 0 0 var(--accent), 0 2px 10px rgba(0, 0, 0, .2); }
+.logs-service-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--text-faint); }
+.logs-service-list button.active .logs-service-dot { background: var(--accent-strong); box-shadow: 0 0 0 3px rgba(198, 139, 74, .2); }
+.logs-service-empty { padding: 8px 10px; font-size: 13px; }
+.logs-main { display: grid; gap: 10px; min-width: 0; }
+.logs-main-head { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-muted); }
+.logs-main-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.logs-main-title strong { font-size: 17px; color: var(--text-strong); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.logs-live-badge { padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #fff; background: var(--danger-signal); box-shadow: 0 0 0 3px rgba(224, 90, 79, .2); }
+.logs-live-badge.paused { background: var(--warning); box-shadow: none; }
+.logs-main-head .logs-action-row { justify-content: flex-start; }
+.logs-main-head .logs-action-row :is(button, .button-link) { display: inline-flex; align-items: center; gap: 6px; }
+.logs-search { width: 100%; }
+@media (max-width: 860px) {
+  .logs-layout { grid-template-columns: minmax(0, 1fr); }
+  .logs-services { position: static; }
+  .logs-service-list { display: flex; gap: 4px; max-height: none; overflow-x: auto; overflow-y: hidden; }
+  .logs-service-list li { flex: 0 0 auto; }
+  .logs-service-list button { width: auto; }
+  .logs-service-list button.active { box-shadow: inset 0 -2px 0 var(--accent); }
 }
