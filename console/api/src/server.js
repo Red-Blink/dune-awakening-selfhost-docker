@@ -97,7 +97,7 @@ import { ensureExchangeHistory, listExchangeTransactions } from "./services/exch
 import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
 import { saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
-import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, listBotItemCatalogPickerItems, getOverrideRow } from "./services/marketItemOverrides.js";
+import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
 import { autoRefillWaterPublicState, clampAutoRefillWaterNextRun, createAutoRefillWaterScheduler, setBaseAutoRefillWater } from "./services/autoRefillWater.js";
 import { autoRefillSettingsView, saveAutoRefillSettings } from "./services/autoRefillSettings.js";
@@ -2814,14 +2814,14 @@ async function marketUnseedRoute(req, res) {
   }
 }
 
-// Bot-wide settings (safety backups). Turning backups off requires the
+// Bot-wide settings (safety backups, content packs). Turning backups off requires the
 // confirmation phrase, checked server-side in saveMarketBotSettings.
 async function marketSettingsSaveRoute(req, res) {
   const body = await readJson(req);
   if (!applyMutationRateLimit(req, res, "exchange.market.settings")) return;
   try {
     const result = saveMarketBotSettings(config, body || {});
-    audit(config, req, "exchange.market", { op: "settings", safetyBackups: result.safetyBackups, ok: true });
+    audit(config, req, "exchange.market", { op: "settings", safetyBackups: result.safetyBackups, contentPacks: result.contentPacks, ok: true });
     return json(res, 200, result);
   } catch (error) {
     audit(config, req, "exchange.market", { op: "settings", ok: false, error: redact(error?.message || "Unexpected error.") });
@@ -2946,8 +2946,10 @@ async function marketItemsListRoute(res) {
     const plan = loadMarketSeedPlan(config);
     const overrides = readMarketItemOverrides(config.repoRoot);
     const unsafeIds = readUnsafeTemplateIds(config.repoRoot);
-    const rows = buildBotItemRows(plan, overrides, unsafeIds, duneDb.adminItemMetadata());
-    return json(res, 200, { capabilities: { exchangeMarket: true }, rows });
+    const contentByTemplate = readContentByTemplate(config.repoRoot);
+    const rows = buildBotItemRows(plan, overrides, unsafeIds, duneDb.adminItemMetadata())
+      .map((row) => ({ ...row, content: contentByTemplate.get(row.templateId) || "" }));
+    return json(res, 200, { capabilities: { exchangeMarket: true }, rows, contentPacks: marketContentPackStatus(config) });
   } catch (error) {
     const payload = apiErrorPayload(error, 400);
     return json(res, payload.status, payload.body);

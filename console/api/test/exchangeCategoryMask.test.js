@@ -193,7 +193,7 @@ const CLIENT_FOLDERS = [
   [2, 12, 0, 14], // Weapons
   [6, 8, 7, 8, 6, 6, 6], // Vehicles
   [0, 0, 2, 2, 0, 4, 3, 9], // Utility
-  [0, 0, 0, 0, 0], // Augmentations
+  [0, 0, 0, 0, 0, 0, 0], // Augmentations (1.6.0 adds Tool and Vehicle)
   [0, 0, 0, 0] // Misc
 ];
 
@@ -230,7 +230,11 @@ test("bundled seed plan: rows match the folders the game assigns", () => {
     StaticCompactor_Unique_Compact_03_Schematic: [0x03070400, 3],
     HealthPack_Channeled: [0x03060000, 3],
     SpiceAddictionConsumable_01: [0x03060100, 3],
-    T6_Augment_BR1_Schematic: [0x04040000, 2]
+    T6_Augment_BR1_Schematic: [0x04060000, 2],
+    T6_Augment_DeathDurabilityOff: [0x04050000, 2],
+    T6_Augment_Shield1: [0x04030000, 2],
+    T6_Augment_Vehicle_Armor1: [0x04040000, 2],
+    T6_Augment_Vehicle_Armor1_Schematic: [0x04060000, 2]
   };
   for (const [templateId, [mask, depth]] of Object.entries(expected)) {
     const rows = plan.rows.filter((row) => row.template_id === templateId);

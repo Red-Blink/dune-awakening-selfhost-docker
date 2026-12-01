@@ -3717,7 +3717,13 @@
     "No service matches.",
     "Paused",
     "Isotope Generators cannot be refilled yet",
-    "Cooling Systems"
+    "Cooling Systems",
+    "All Content",
+    "Base Game",
+    "Include Items",
+    "Include Optional Content",
+    "Optional Content",
+    "Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed."
   ],
   "translations": {
     "FR": {

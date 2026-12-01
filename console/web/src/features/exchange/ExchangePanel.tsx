@@ -77,6 +77,7 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
   const [configOpen, setConfigOpen] = useState(false);
   const [marketBotOpen, setMarketBotOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<"exchange" | "bot-items" | "transactions">("exchange");
+  const [marketBotCloses, setMarketBotCloses] = useState(0);
   const [botItemsDirty, setBotItemsDirty] = useState(false);
   // The Market Bot button only appears when the status endpoint answers, so
   // viewers without the exchange:market action never see a control they
@@ -320,7 +321,7 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
           </div>
         </>}
       </>}
-      {activeTab === "bot-items" && <BotItemsTab onError={onError} onDirtyChange={setBotItemsDirty} />}
+      {activeTab === "bot-items" && <BotItemsTab onError={onError} refreshKey={marketBotCloses} onDirtyChange={setBotItemsDirty} />}
       {activeTab === "transactions" && <ExchangeTransactionsTab onError={onError} />}
       {configOpen && (
         <ExchangeConfigOverlay
@@ -331,7 +332,7 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
       )}
       {marketBotOpen && (
         <MarketBotOverlay
-          onClose={() => { setMarketBotOpen(false); exchangeCache = null; void load(currentView(), { silent: true }); }}
+          onClose={() => { setMarketBotOpen(false); setMarketBotCloses((count) => count + 1); exchangeCache = null; void load(currentView(), { silent: true }); }}
           onError={onError}
           confirmAction={confirmAction}
         />

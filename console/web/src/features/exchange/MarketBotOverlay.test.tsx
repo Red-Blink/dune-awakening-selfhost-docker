@@ -238,6 +238,34 @@ describe("MarketBotOverlay", () => {
     expect(props.confirmAction).not.toHaveBeenCalled();
   });
 
+  it("includes optional content only after confirming and excludes it without one", async () => {
+    const pack = { id: "1.6.0", label: "Polar Cap (1.6.0)", items: 318, enabled: false };
+    vi.mocked(marketBotApi.status).mockResolvedValue(statusFixture({ contentPacks: [pack] }));
+    vi.mocked(marketBotApi.saveSettings).mockResolvedValue({ safetyBackups: true, contentPacks: ["1.6.0"] });
+    const props = renderOverlay();
+
+    const toggle = await screen.findByLabelText("Include Polar Cap (1.6.0) Items");
+    expect(toggle).not.toBeChecked();
+    props.confirmAction.mockResolvedValueOnce(false);
+    fireEvent.click(toggle);
+    await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
+      expect.stringMatching(/list 318 more items/),
+      expect.objectContaining({ title: "Include Optional Content" })
+    ));
+    expect(marketBotApi.saveSettings).not.toHaveBeenCalled();
+
+    vi.mocked(marketBotApi.status).mockResolvedValue(statusFixture({ contentPacks: [{ ...pack, enabled: true }] }));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenCalledWith({ contentPacks: ["1.6.0"] }));
+    await waitFor(() => expect(screen.getByLabelText("Include Polar Cap (1.6.0) Items")).toBeChecked());
+
+    props.confirmAction.mockClear();
+    fireEvent.click(screen.getByLabelText("Include Polar Cap (1.6.0) Items"));
+    await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenLastCalledWith({ contentPacks: [] }));
+    expect(props.confirmAction).not.toHaveBeenCalled();
+    expect(await screen.findByText(/items are excluded\. Existing listings stay/)).toBeInTheDocument();
+  });
+
   it("saves the seed schedule with the chosen augment pricing", async () => {
     vi.mocked(marketBotApi.saveSeedSchedule).mockImplementation(async (schedule) => ({
       ...statusFixture().seed, ...schedule, exchangeId: String(schedule.exchangeId || "42"), enabled: Boolean(schedule.enabled)
