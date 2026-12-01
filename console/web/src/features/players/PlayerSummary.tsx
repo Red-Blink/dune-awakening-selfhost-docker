@@ -194,7 +194,7 @@ export function PlayerSummary({
     difficulty: run.difficulty,
     duration: run.durationMs,
     party: run.playerCount,
-    partyNames: run.party.map((member) => member.characterName || `Controller ${member.controllerId}`).join(", ")
+    partyMembers: run.party
   }));
   const recentDungeonRows = showAllDungeonRuns ? dungeonRows : dungeonRows.slice(0, DUNGEON_RUNS_PREVIEW_LIMIT);
   const dungeonSort = useSortableRows(recentDungeonRows);
@@ -361,7 +361,12 @@ export function PlayerSummary({
           renderCell={(row, col) =>
             col === "dungeon" ? <span title={String(row.dungeonId)} data-no-translate>{String(row.dungeon)}</span> :
             col === "duration" ? <span data-no-translate>{formatDungeonDuration(Number(row.duration))}</span> :
-            col === "party" ? <span data-no-translate>{`${row.party} · ${row.partyNames}`}</span> :
+            col === "party" ? <span><span data-no-translate>{`${row.party} · `}</span>{(row.partyMembers as DungeonRun["party"]).map((member, index) => <span key={member.controllerId}>
+              {index > 0 && ", "}
+              {member.characterName?.trim()
+                ? <span data-no-translate>{member.characterName}</span>
+                : <span title={`Controller ID: ${member.controllerId}`}>Unknown Character</span>}
+            </span>)}</span> :
             <span data-no-translate>{String(row[col])}</span>
           }
         />

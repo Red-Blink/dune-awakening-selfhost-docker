@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdtempSync, mkdirSync, readFileSync, renameSync, rmdirSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { spawnSync } from "node:child_process";
@@ -71,6 +71,9 @@ test("map types: Landsraad, dungeons, story, Deep Desert, social hubs, overland,
   assert.equal(mapCategory("CB_Story_OrbitalMonitor"), "story");
   assert.equal(mapCategory("DLC_Story_LostHarvest_EcolabA"), "story");
   assert.equal(mapCategory("DeepDesert_1"), "deepDesert");
+  assert.equal(mapCategory("PolarCap_1"), "polarSink");
+  assert.equal(mapCategory("CB_Dungeon_TheFacility"), "dungeon");
+  assert.equal(friendlyMapName("CB_Dungeon_TheFacility"), "The Facility");
   assert.equal(mapCategory("SH_Arrakeen"), "socialHub");
   assert.equal(mapCategory("CB_Halloween_Event_Shipwreck_01"), "event");
   assert.equal(mapCategory("Something_New"), "other");
@@ -163,7 +166,7 @@ test("settings saved before the filters existed keep their meaning", async () =>
   assert.deepEqual(all.restartScopes, ["battlegroup", "map", "service"]);
   assert.deepEqual(battlegroup.restartScopes, ["battlegroup"]);
   assert.equal(all.includeMapRestarts, undefined);
-  assert.deepEqual(all.mapCategories.length, 8);
+  assert.deepEqual(all.mapCategories.length, 9);
 });
 
 test("a restart queue saved by the previous version is still delivered", async () => {
@@ -171,10 +174,11 @@ test("a restart queue saved by the previous version is still delivered", async (
   const view = first.save({ webhooks: [{ name: "Ops", type: "generic", url: "https://hooks.example.com/o", events: ["serverRestart"] }] });
   await first.tick();
   const stateFile = join(root, "runtime/generated/webhook-state.json");
+  const changedAt = new Date(statSync(stateFile).mtimeMs + 2000);
   const state = JSON.parse(readFileSync(stateFile, "utf8"));
   state.restartQueue = { [view.webhooks[0].id]: { rows: [restartRow("legacy")], retryAt: 0 } };
   writeFileSync(stateFile, JSON.stringify(state));
-  await new Promise((done) => setTimeout(done, 15));
+  utimesSync(stateFile, changedAt, changedAt);
   await first.tick();
   assert.deepEqual(calls.map((call) => call.body.data.id), ["legacy"]);
   const after = JSON.parse(readFileSync(stateFile, "utf8"));

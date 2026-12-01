@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { basesApi, type AutoRefillBase } from "../../api/bases";
 import { mapsApi } from "../../api/maps";
@@ -404,6 +404,39 @@ describe("BasesPanel generator details", () => {
     expect(card("Fuel-Powered Generator")?.textContent).toContain("Generators1Fuel Queued1 Fuel Cell");
   });
 
+  it("shows a cooling system as its own card and does not count it as a generator", async () => {
+    vi.mocked(basesApi.list).mockResolvedValue({
+      capabilities: { bases: true, generatorRefill: true },
+      totalCount: 1,
+      totalBases: 1,
+      totalPieces: 10,
+      totalPlaceables: 1,
+      rows: [
+        {
+          ...commonRow,
+          base_id: "1011",
+          name: "Sietch Ice",
+          generatorDataAvailable: true,
+          generatorCount: 0,
+          windtrapCount: 0,
+          generatorRuntimeSeconds: 0,
+          generatorUnstockedCount: 0,
+          generatorAllUnstocked: false,
+          generators: [
+            { type: "coolingSystem", name: "Industrial Cooling System", fuelName: "Processed Ice", fuelCells: 1440, generatorCount: 1, runtimeSeconds: 3600, unstockedCount: 0 }
+          ]
+        }
+      ]
+    });
+
+    renderPanel();
+    fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Ice" }));
+
+    const card = screen.getByText("Industrial Cooling System", { selector: ".bases-card-title" }).closest(".bases-card");
+    expect(card?.textContent).toContain("Cooling Systems1Fuel Queued1,440 Processed IceLowest Queued Reserve1h 0m");
+    expect(screen.getByRole("button", { name: "Refill Generators" })).toBeDisabled();
+  });
+
   it("reports when every generator has no queued fuel without claiming active burns stopped", async () => {
     vi.mocked(basesApi.list).mockResolvedValue({
       capabilities: { bases: true },
@@ -471,6 +504,22 @@ describe("BasesPanel generator refill", () => {
     await screen.findByText(baseName);
     return screen.getByRole("button", { name: "Refill Generators" });
   }
+
+  it("leaves Isotope Generators out of the refill, and disables it when a base has nothing else", async () => {
+    const isotope = { type: "isotope", name: "Isotope Generator", fuelName: "Isotope Fuel", fuelCells: 5, generatorCount: 1, runtimeSeconds: 36000, unstockedCount: 0 };
+    vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true, generatorRefill: true },
+      { ...stockedBase, name: "Sietch Isotope Mixed", generatorCount: 3, generators: [isotope] }));
+    const props = renderPanel();
+    fireEvent.click(await awaitFreshRows("Sietch Isotope Mixed"));
+    await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
+      'Refill 2 power devices at "Sietch Isotope Mixed" to full fuel?', expect.anything()));
+    cleanup();
+
+    vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true, generatorRefill: true },
+      { ...stockedBase, name: "Sietch Isotope Only", generatorCount: 1, generators: [isotope] }));
+    renderPanel();
+    expect(await awaitFreshRows("Sietch Isotope Only")).toBeDisabled();
+  });
 
   it("confirms, posts the refill, and reports what each device gained", async () => {
     vi.mocked(basesApi.list).mockResolvedValue(listResponse({ bases: true, generatorRefill: true }, stockedBase));

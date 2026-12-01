@@ -222,6 +222,7 @@ SERVER_CUSTOM_FIELDS = {
     "player_shield_damage_absorption_multiplier": (SERVER_CUSTOM_SETTINGS_SECTION, "PlayerShieldDamageAbsorptionMultiplier", "1.000000"),
     "npc_shield_damage_absorption_multiplier": (SERVER_CUSTOM_SETTINGS_SECTION, "NPCShieldDamageAbsorptionMultiplier", "1.000000"),
     "heat_buildup_rate": (SERVER_CUSTOM_SETTINGS_SECTION, "HeatBuildupRate", "1.000000"),
+    "cold_buildup_rate": (SERVER_CUSTOM_SETTINGS_SECTION, "ColdBuildupRate", "1.000000"),
     "thirst_multiplier": (SERVER_CUSTOM_SETTINGS_SECTION, "ThirstMultiplier", "1.000000"),
     "drop_equipment_on_death": (SERVER_CUSTOM_SETTINGS_SECTION, "DropEquipmentOnDeath", "Default"),
     "allow_dynamic_building_damage": (SERVER_CUSTOM_SETTINGS_SECTION, "bAllowDynamicBuildingDamage", "True"),
@@ -230,6 +231,7 @@ SERVER_CUSTOM_FIELDS = {
     "sandworm_consequences": (SERVER_CUSTOM_SETTINGS_SECTION, "SandwormConsequences", "All"),
     "player_death_loot_rule": (SERVER_CUSTOM_SETTINGS_SECTION, "PlayerDeathLootRule", "DependsOnSecurityZone"),
     "building_restriction_limits_enabled": (SERVER_CUSTOM_SETTINGS_SECTION, "bIsBuildingRestrictionsEnabled", "True"),
+    "override_fiefdom_map_limits": (SERVER_CUSTOM_SETTINGS_SECTION, "bOverrideFiefdomMapLimits", "False"),
     "fiefdom_limit": (SERVER_CUSTOM_SETTINGS_SECTION, "FiefdomLimit", "3"),
     "building_piece_limit_multiplier": (SERVER_CUSTOM_SETTINGS_SECTION, "BuildingPieceLimitMultiplier", "1.000000"),
     "building_infinite_stability": (SERVER_CUSTOM_SETTINGS_SECTION, "bBuildingInfiniteStability", "False"),
@@ -239,6 +241,8 @@ SERVER_CUSTOM_FIELDS = {
     "landsraad_faction_standing_multiplier": (SERVER_CUSTOM_SETTINGS_SECTION, "LandsraadFactionStandingMultiplier", "1.000000"),
     "landsraad_disable_decree_reroll_limit": (SERVER_CUSTOM_SETTINGS_SECTION, "bLandsraadDisableDecreeRerollLimit", "False"),
 }
+
+BLOOD_AND_ICE_CUSTOM_FIELDS = {"cold_buildup_rate", "override_fiefdom_map_limits"}
 
 # Constraints published by Funcom alongside UserServerCustomSettings.ini in the
 # installed server build. Keep these keyed by our stable field ids so the same
@@ -284,6 +288,7 @@ SERVER_CUSTOM_NUMERIC_BOUNDS = {
         "item_durability_drain_multiplier",
         "intel_points_gain_multiplier",
         "heat_buildup_rate",
+        "cold_buildup_rate",
         "thirst_multiplier",
         "landsraad_contribution_multiplier",
         "landsraad_specialization_xp_multiplier",
@@ -307,9 +312,9 @@ SERVER_CUSTOM_FIELD_CATEGORIES = {
     **{key: "Combat" for key in ("pvp_mode", "player_damage_to_player", "player_damage_to_npc", "player_damage_to_vehicle", "npc_health", "npc_damage_to_player", "npc_damage_to_npc", "npc_respawn_multiplier", "pvp_damage_structures", "player_shield_damage_absorption_multiplier", "npc_shield_damage_absorption_multiplier")},
     **{key: "Progression" for key in ("global_xp_multiplier", "combat_xp", "gathering_xp", "mission_xp", "intel_points_gain_multiplier")},
     **{key: "Crafting And Resources" for key in ("gathering_amount", "crafting_cost", "water_extraction_rate", "crafting_time_multiplier", "building_cost_multiplier", "resource_respawn_speed", "loot_respawn_speed", "fuel_burn_time_multiplier", "inventory_volume_multiplier")},
-    **{key: "Survival" for key in ("player_stamina_drain", "heat_buildup_rate", "thirst_multiplier", "allow_sandstorms", "allow_sandworms", "sandworm_consequences")},
+    **{key: "Survival" for key in ("player_stamina_drain", "heat_buildup_rate", "cold_buildup_rate", "thirst_multiplier", "allow_sandstorms", "allow_sandworms", "sandworm_consequences")},
     **{key: "Death And Durability" for key in ("item_durability_drain_multiplier", "enable_item_max_durability_loss", "drop_equipment_on_death", "player_death_loot_rule")},
-    **{key: "Building" for key in ("allow_dynamic_building_damage", "building_restriction_limits_enabled", "fiefdom_limit", "building_piece_limit_multiplier", "building_infinite_stability", "base_backup_tool_time_restriction")},
+    **{key: "Building" for key in ("allow_dynamic_building_damage", "building_restriction_limits_enabled", "override_fiefdom_map_limits", "fiefdom_limit", "building_piece_limit_multiplier", "building_infinite_stability", "base_backup_tool_time_restriction")},
     **{key: "Landsraad" for key in ("landsraad_contribution_multiplier", "landsraad_specialization_xp_multiplier", "landsraad_faction_standing_multiplier", "landsraad_disable_decree_reroll_limit")},
 }
 
@@ -513,6 +518,9 @@ FIELD_DESCRIPTIONS = {
     "building_blueprint_max_extensions": "Maximum number of times a blueprinted building can be extended.",
     "base_backup_max_extensions": "Maximum number of times a Base Backup can be extended.",
     "building_restriction_limits_enabled": "Enforces building restriction limits (e.g. disallowing construction inside dungeons/restricted areas).",
+    "cold_buildup_rate": "Controls how quickly players get cold. Set to 0 to disable cold buildup.",
+    "override_fiefdom_map_limits": "Replace the game's per-map Sub-fief limits with the configured Sub-fief Limit.",
+    "fiefdom_limit": "Maximum Sub-fiefs a player may own. In Blood and Ice, enable Override Per-Map Sub-fief Limits to apply this value.",
     "building_piece_limit_multiplier": "Scales building-piece limits, including lights. Values above Funcom's recommended range are supported, but may increase server and client load.",
     "force_pvp_all_partitions": "UserGame force-PvP flag for all partitions within the selected scope. The Console flags an overlap with an explicit PvE selector. This is separate from Custom Settings' PVPMode; priority between the two systems is not verified.",
     "security_zones_enabled": "Controls the Security Zones subsystem, which manages safe/restricted areas within a map. This does not select a PvP or PvE instance. Disabling zones may allow combat in previously protected areas; exact boundaries depend on the game build.",
@@ -535,6 +543,8 @@ FIELD_DESCRIPTIONS = {
 }
 
 FIELD_LABELS = {
+    "cold_buildup_rate": "Cold Buildup Rate",
+    "override_fiefdom_map_limits": "Override Per-Map Sub-fief Limits",
     "staking_unit_extension_default_times": "Horizontal Staking Unit Cooldown (Seconds)",
     "staking_unit_vertical_extension_default_times": "Vertical Staking Unit Cooldown (Seconds)",
     "partition_pvp_enabled": "Partition PvP Selection",
@@ -2342,6 +2352,22 @@ def server_custom_profile_value(profile: dict, field_id: str, map_name: str, par
     return value, configured
 
 
+def blood_and_ice_settings_supported() -> bool:
+    tags = ROOT / "runtime" / "generated" / "image-tags.env"
+    try:
+        text = tags.read_text()
+    except FileNotFoundError:
+        text = ""
+    match = re.search(r"^DUNE_WORLD_IMAGE_TAG=(\d+)-\d+-shipping$", text, re.M)
+    return bool(match and int(match.group(1)) >= 2194562)
+
+
+def enabled_server_custom_fields() -> dict:
+    if blood_and_ice_settings_supported():
+        return SERVER_CUSTOM_FIELDS
+    return {key: value for key, value in SERVER_CUSTOM_FIELDS.items() if key not in BLOOD_AND_ICE_CUSTOM_FIELDS}
+
+
 def configured_base_backup_cooldown_seconds(profile: dict, map_name: str = "", partition_id: str = "") -> int | None:
     """Mirror an explicit native cooldown into the game's legacy seconds gate.
 
@@ -2402,6 +2428,11 @@ def server_custom_values(profile: dict, map_name: str, partition_id: str = "", i
         configured_value, configured = server_custom_profile_value(profile, field_id, target_map, partition_id)
         if configured:
             values[field_id] = str(configured_value)
+    explicit_override = server_custom_profile_value(profile, "override_fiefdom_map_limits", target_map, partition_id)[1]
+    explicit_limit = server_custom_profile_value(profile, "fiefdom_limit", target_map, partition_id)[1]
+    if explicit_limit and not explicit_override and blood_and_ice_settings_supported():
+        if not include_materialized or read_ini_value(path, SERVER_CUSTOM_SETTINGS_SECTION, "bOverrideFiefdomMapLimits") is None:
+            values["override_fiefdom_map_limits"] = "True"
     legacy_value, legacy_configured = legacy_building_restriction_value(profile, target_map, partition_id)
     _native_value, native_configured = server_custom_profile_value(profile, "building_restriction_limits_enabled", target_map, partition_id)
     if legacy_configured and not native_configured:
@@ -2544,7 +2575,7 @@ def metadata() -> int:
         "game": [row("game", key, spec) for key, spec in public_game_fields.items()],
         "partition": [row("partition", key, spec) for key, spec in public_partition_fields.items()],
         "partitionEngine": [row("partitionEngine", key, spec) for key, spec in public_partition_engine_fields.items()],
-        "serverCustom": [row("serverCustom", key, spec) for key, spec in SERVER_CUSTOM_FIELDS.items()],
+        "serverCustom": [row("serverCustom", key, spec) for key, spec in enabled_server_custom_fields().items()],
     }
     print(json.dumps(payload, indent=2, sort_keys=True))
     return 0
@@ -3056,10 +3087,15 @@ def write_server_custom_settings(saved_dir: Path, profile: dict, map_name: str, 
     new_file = not path.exists()
     values = server_custom_values(profile, target_map, target_partition, include_materialized=True)
     update_ini_key(path, SERVER_CUSTOM_SETTINGS_SECTION, "DifficultyLevel", "Custom")
-    for field_id, (section, key, _default) in SERVER_CUSTOM_FIELDS.items():
+    for field_id, (section, key, _default) in enabled_server_custom_fields().items():
         _value, configured = server_custom_profile_value(profile, field_id, target_map, target_partition)
         if field_id == "building_restriction_limits_enabled" and not configured:
             _legacy_value, configured = legacy_building_restriction_value(profile, target_map, target_partition)
+        if field_id == "override_fiefdom_map_limits" and not configured:
+            # A pre-1.6 profile with an explicit limit had no separate switch.
+            # Preserve that intention once, without overwriting a manual opt-out.
+            configured = (values[field_id] == "True"
+                          and read_ini_value(path, section, key) is None)
         if new_file or configured:
             update_ini_key(path, section, key, values[field_id])
 

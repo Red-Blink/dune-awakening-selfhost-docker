@@ -14,6 +14,9 @@ set +a
 # shellcheck source=runtime/scripts/lib/postgres.sh
 source runtime/scripts/lib/postgres.sh
 
+# shellcheck source=runtime/scripts/lib/polar-worlds.sh
+source runtime/scripts/lib/polar-worlds.sh
+
 STATE_FILE="${DUNE_MAP_MODES_FILE:-runtime/generated/map-runtime-modes.json}"
 STATE_VERSION=3
 GRACE_SECONDS="${DUNE_AUTOSCALER_DESPAWN_GRACE_SECONDS:-${DUNE_AUTOSCALER_IDLE_SECONDS:-300}}"
@@ -564,15 +567,18 @@ assigned_server_for_partition() {
 
 reconcile_map() {
   local map="$1"
-  local rows assigned running container age adopted spawned=0
+  local rows assigned running container age adopted spawned=0 order_clause="partition_id"
 
   require_postgres
+  if [ "$map" = "PolarCap_1" ]; then
+    order_clause="dimension_index, partition_id limit $(polar_world_count active_dimensions)"
+  fi
   rows="$(dune_psql -At -F '|' -c "
     select partition_id, coalesce(server_id, '')
     from dune.world_partition
     where map = '${map//\'/\'\'}'
       and coalesce(blocked, false) = false
-    order by partition_id;
+    order by $order_clause;
   ")"
 
   if [ -z "$rows" ]; then

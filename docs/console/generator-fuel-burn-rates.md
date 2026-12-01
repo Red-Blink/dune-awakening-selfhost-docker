@@ -36,6 +36,8 @@ https://duneawakening.com/news/dune-awakening-1-4-10-0-patch-notes/
 | Omnidirectional Wind Turbine | Low-grade Lubricant (`WindTurbineLubricant1`) | 1 hour | 2 hours |
 | Directional Wind Turbine | Industrial-grade Lubricant (`WindTurbineLubricant2`) | 1 hour 30 minutes | 3 hours |
 | Spice-Powered Generator | Spice-infused Fuel Cell (`SpicedFuelCell`) | 1 hour 30 minutes | 3 hours |
+| Isotope Generator (1.6.0) | Isotope Fuel (`IsotopeFuel`) | 2 hours | 2 hours (not covered) |
+| Industrial Cooling System (1.6.0) | Processed Ice (`ProcessedIce`) | 2.5 seconds | 2.5 seconds (not covered) |
 | Windtrap | Makeshift Filter (`WindTrapFilter1`) | 3 hours | 3 hours (not covered) |
 | Windtrap | Standard Filter (`WindTrapFilter2`) | 8 hours | 8 hours (not covered) |
 | Large Windtrap | Particulate Filter (`WindTrapFilter3`) | 12 hours | 12 hours (not covered) |
@@ -49,6 +51,11 @@ applies no multiplier to them. Regular windtraps were only ever seen holding
 tiers 1-2 and Large Windtraps tiers 3-4, never a mix. Measured
 2026-09-26: Filter1/2 on dune2 (9 windtraps), Filter2/3/4 on the kovalt
 test dump (28 windtraps).
+
+Isotope Fuel's 2 hours and Processed Ice's 2.5 seconds are not measured. They
+are `SolidFuelStats.BurnTime` in `DT_ItemTableSolidFuel` from the 1.6.0 public
+test client. That table gives exactly the measured duration for every other
+fuel and filter above, but re-measure both once a 1.6.0 server runs.
 
 This re-run confirms all four normal `FUEL_BURN_SECONDS` values against the live
 server, including spice: a `SpiceGenerator_Placeable` burning `SpicedFuelCell`
