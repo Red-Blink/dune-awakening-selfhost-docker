@@ -569,10 +569,10 @@ function scheduleBootAutoStart() {
 }
 
 // Dedicated server Steam build paired with the card export's Windows build
-// 26592269. The two Steam apps have different build IDs for NetCL 2181988.
+// 26983797. The two Steam apps have different build IDs for server image 2194562.
 async function unverifiedJourneyBuild() {
   const build = await readSteamBuildId({ repoRoot: config.repoRoot });
-  return build && build !== "26591491" ? build : null;
+  return build && build !== "27044536" ? build : null;
 }
 
 async function editPlayerJourney(playerId, body, edit) {

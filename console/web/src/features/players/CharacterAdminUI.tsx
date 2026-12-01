@@ -708,7 +708,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   }
   async function confirmJourneyBuild(row: JourneyRow) {
     if (row.category === "Tutorial" || !unverifiedJourneyBuild) return true;
-    return confirmAction(`The journey catalog was verified on server build 26591491. Your server is running build ${unverifiedJourneyBuild}, which may have different progression rules. Continue with this edit?`, {
+    return confirmAction(`The journey catalog was verified on server build 27044536. Your server is running build ${unverifiedJourneyBuild}, which may have different progression rules. Continue with this edit?`, {
       title: "Unverified Game Build", confirmLabel: "Continue", danger: true
     });
   }
