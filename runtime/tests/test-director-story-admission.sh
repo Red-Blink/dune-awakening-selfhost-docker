@@ -16,7 +16,7 @@ blocks = re.findall(
     r"cat (?:>|>>) runtime/director/config/director_config.ini <<'EOF'\n(.*?)\nEOF",
     script, re.S,
 )
-assert len(blocks) == 2, "Director startup configuration blocks were not found"
+assert blocks, "Director startup configuration blocks were not found"
 config = configparser.ConfigParser(strict=True)
 config.read_string("\n".join(blocks))
 
@@ -65,5 +65,8 @@ for map_name in ["CB_Dungeon_Hephaestus", "CB_Dungeon_OldCarthag", "CB_Dungeon_T
     assert not config.has_option(map_name, "PlayerHardCap"), map_name
 assert config.get("InstancingModes", "Survival_1") == "Dimension"
 assert config.get("InstancingModes", "DeepDesert_1") == "Dimension"
+assert not config.has_option("InstancingModes", "PolarCap_1"), "Polar Sink needs a catalog entry"
+assert "if has_catalog_map PolarCap_1; then" in script
+assert "PolarCap_1=ClassicalInstancing" in script
 print("PASS: solo story limits, four-player single-party Halloween admission, and shared maps retain their contracts")
 PY

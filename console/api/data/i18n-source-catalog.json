@@ -1416,6 +1416,7 @@
     "IP Monitor Save Failed",
     "IP Monitor Saved Successfully",
     "IP Monitor Timer Failed",
+    "Ice Shelf",
     "Icelandic",
     "Identity",
     "Idle · Monitoring",
@@ -2183,6 +2184,7 @@
     "Players view",
     "Players → Player → Admin → Spawn Vehicle. Choose Regis Tank and a preset. The player must be online in Hagga.",
     "Please make sure the Funcom token belongs to the current Battlegroup ID, then save it again.",
+    "Polar Sink",
     "Polish",
     "Population",
     "Port",
@@ -2378,6 +2380,7 @@
     "Refreshing…",
     "Regenerate Per Player Loot Enabled",
     "Region",
+    "Regions",
     "Regis Tank",
     "Regis Tanks",
     "Regis Tanks could not be verified for this build. Wait for Tank support or disable Regis Tanks in Settings → Experimental Features and retry. Starting Hagga with Tanks disabled can remove existing Tank vehicles.",
@@ -6076,7 +6079,7 @@
     "Add one to get notified in Discord or in your own tools.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 235,
+        "line": 236,
         "nearby": [
           "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.",
           "No webhooks configured yet.",
@@ -6158,7 +6161,7 @@
     "Add Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 359,
+        "line": 360,
         "nearby": [
           "Send Test",
           "Remove",
@@ -6428,7 +6431,7 @@
     "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 278,
+        "line": 279,
         "nearby": [
           "Generic JSON",
           "Webhook URL",
@@ -7960,7 +7963,7 @@
     "At least 16 characters": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 280,
+        "line": 281,
         "nearby": [
           "Signing secret (optional)",
           "Saved. Leave empty to keep it.",
@@ -8501,7 +8504,7 @@
     "Auto-Refresh": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1068,
+        "line": 1075,
         "nearby": [
           "Live Map",
           "Live world markers, player teleport, partition filtering, zoom, pan, and coordinate selection.",
@@ -8761,7 +8764,7 @@
     "Awaiting Restart": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1100,
+        "line": 1107,
         "nearby": [
           "Coriolis Countdown",
           "Coriolis Seed",
@@ -10539,7 +10542,7 @@
     "Buggy": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1734,
+        "line": 1761,
         "nearby": [
           "Transport Ornithopter",
           "Sandbike",
@@ -10990,7 +10993,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1538,
+        "line": 1565,
         "nearby": [
           "Teleport destination player",
           "Confirm",
@@ -11000,7 +11003,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1614,
+        "line": 1641,
         "nearby": [
           "Teleport destination player",
           "Confirm",
@@ -12833,7 +12836,7 @@
     "Choose which layers -- and sub-types -- are on when the map first loads.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1129,
+        "line": 1136,
         "nearby": [
           "Default layer settings",
           "Default layers",
@@ -13354,7 +13357,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1521,
+        "line": 1548,
         "nearby": [
           "Picked location",
           "Picked Location",
@@ -13364,7 +13367,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1597,
+        "line": 1624,
         "nearby": [
           "Confirm",
           "Cancel",
@@ -13612,7 +13615,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1370,
+        "line": 1389,
         "nearby": [
           "Expand Player",
           "Player",
@@ -13621,7 +13624,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1420,
+        "line": 1439,
         "nearby": [
           "Expand",
           "Zoom In"
@@ -13775,10 +13778,10 @@
     "Collapse Player": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1331,
+        "line": 1350,
         "nearby": [
           "Terrain",
-          "Elevation Lines",
+          "Ice Shelf",
           "Expand Player",
           "Player"
         ]
@@ -14363,7 +14366,7 @@
     "Confirm": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1537,
+        "line": 1564,
         "nearby": [
           "Teleport",
           "Teleport destination player",
@@ -14373,7 +14376,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1613,
+        "line": 1640,
         "nearby": [
           "Open in Vehicles",
           "Teleport destination player",
@@ -14573,7 +14576,7 @@
     "Connection": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 260,
+        "line": 261,
         "nearby": [
           "Generic JSON",
           "Enabled",
@@ -14582,7 +14585,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 261,
+        "line": 262,
         "nearby": [
           "Enabled",
           "Name",
@@ -14738,7 +14741,7 @@
     "Console update available": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 336,
+        "line": 337,
         "nearby": [
           "Updates",
           "Game update available",
@@ -15364,7 +15367,7 @@
     "Coriolis Countdown": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1094,
+        "line": 1101,
         "nearby": [
           "Coriolis Seed",
           "Terrain",
@@ -15375,7 +15378,7 @@
     "Coriolis Seed": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1090,
+        "line": 1097,
         "nearby": [
           "Zoom",
           "Partition Status",
@@ -15385,7 +15388,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1100,
+        "line": 1107,
         "nearby": [
           "Terrain",
           "Coriolis Countdown",
@@ -15451,7 +15454,7 @@
     "Could not load webhook settings:": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 220,
+        "line": 221,
         "nearby": [
           "Event",
           "Other",
@@ -16727,8 +16730,8 @@
         "nearby": [
           "Dungeon",
           "Story",
-          "Social Hub",
-          "Overland"
+          "Polar Sink",
+          "Social Hub"
         ]
       }
     ],
@@ -16885,7 +16888,7 @@
     "Default layer settings": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1124,
+        "line": 1131,
         "nearby": [
           "Searches player names and marker names, plus base and vehicle owners.",
           "Layers",
@@ -16897,7 +16900,7 @@
     "Default layers": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1128,
+        "line": 1135,
         "nearby": [
           "Layers",
           "Default layer settings",
@@ -17987,7 +17990,7 @@
     "Destination": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1008,
+        "line": 1015,
         "nearby": [
           "Teleport",
           "Player",
@@ -18748,7 +18751,7 @@
     "Discord": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 253,
+        "line": 254,
         "nearby": [
           "event",
           "events",
@@ -18758,7 +18761,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 270,
+        "line": 271,
         "nearby": [
           "Name",
           "Type",
@@ -18782,7 +18785,7 @@
     "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 288,
+        "line": 289,
         "nearby": [
           "At least 16 characters",
           "Remove signing secret",
@@ -19442,7 +19445,7 @@
     "Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1450,
+        "line": 1469,
         "nearby": [
           "Tilt",
           "Top-Down",
@@ -20105,7 +20108,7 @@
     "Elevation Lines": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1274,
+        "line": 1281,
         "nearby": [
           "Overlay",
           "Sector Grid",
@@ -20114,11 +20117,11 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1277,
+        "line": 1284,
         "nearby": [
           "Terrain",
-          "Collapse Player",
-          "Expand Player"
+          "Regions",
+          "Overlay"
         ]
       }
     ],
@@ -20769,14 +20772,14 @@
     "Error: No online players.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 985,
+        "line": 992,
         "nearby": [
           "Teleport Failed"
         ]
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 995,
+        "line": 1002,
         "nearby": [
           "Teleport Failed",
           "Teleport Player",
@@ -20856,7 +20859,7 @@
     "event": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 251,
+        "line": 252,
         "nearby": [
           "Add one to get notified in Discord or in your own tools.",
           "Webhook",
@@ -20868,7 +20871,7 @@
     "Event": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 29,
+        "line": 30,
         "nearby": [
           "Social Hub",
           "Overland",
@@ -20891,7 +20894,7 @@
     "events": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 251,
+        "line": 252,
         "nearby": [
           "Webhook",
           "event",
@@ -20903,7 +20906,7 @@
     "Events": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 304,
+        "line": 305,
         "nearby": [
           "Mention role (ID, optional)",
           "Mention the role",
@@ -20912,7 +20915,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 305,
+        "line": 306,
         "nearby": [
           "Mention the role",
           "Server restarts",
@@ -21215,7 +21218,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1370,
+        "line": 1389,
         "nearby": [
           "Player",
           "Collapse"
@@ -21223,7 +21226,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1420,
+        "line": 1439,
         "nearby": [
           "Collapse",
           "Zoom In",
@@ -21398,9 +21401,9 @@
     "Expand Player": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1331,
+        "line": 1350,
         "nearby": [
-          "Elevation Lines",
+          "Ice Shelf",
           "Collapse Player",
           "Player",
           "Collapse"
@@ -22776,7 +22779,7 @@
     "Fit Map": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1446,
+        "line": 1465,
         "nearby": [
           "Zoom In",
           "Zoom Out",
@@ -23586,7 +23589,7 @@
     "Game update available": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 335,
+        "line": 336,
         "nearby": [
           "Pick at least one map type and one trigger, or no map message is sent.",
           "Updates",
@@ -23887,7 +23890,7 @@
     "Generic JSON": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 253,
+        "line": 254,
         "nearby": [
           "events",
           "Discord",
@@ -23897,7 +23900,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 270,
+        "line": 271,
         "nearby": [
           "Type",
           "Discord",
@@ -25408,6 +25411,26 @@
         ]
       }
     ],
+    "Ice Shelf": [
+      {
+        "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
+        "line": 1293,
+        "nearby": [
+          "Overlay",
+          "Regions",
+          "Terrain"
+        ]
+      },
+      {
+        "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
+        "line": 1296,
+        "nearby": [
+          "Terrain",
+          "Collapse Player",
+          "Expand Player"
+        ]
+      }
+    ],
     "Identity": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
@@ -25901,7 +25924,7 @@
     "In Bounds": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1087,
+        "line": 1094,
         "nearby": [
           "Overview",
           "Visible",
@@ -27957,7 +27980,7 @@
     "Layers": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1123,
+        "line": 1130,
         "nearby": [
           "Clear",
           "Searches player names and marker names, plus base and vehicle owners.",
@@ -28122,7 +28145,7 @@
     "Light Ornithopter": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1730,
+        "line": 1757,
         "nearby": [
           "Marker technical details",
           "Loading map configuration...",
@@ -28322,7 +28345,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1067,
+        "line": 1074,
         "nearby": [
           "Teleport Sent",
           "Teleport Failed",
@@ -28393,7 +28416,7 @@
     "Live teleport is not supported by this database.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1022,
+        "line": 1029,
         "nearby": [
           "Teleport Sent",
           "Teleport Not Available",
@@ -28416,7 +28439,7 @@
     "Live world markers, player teleport, partition filtering, zoom, pan, and coordinate selection.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1067,
+        "line": 1074,
         "nearby": [
           "Teleport Failed",
           "Live Map",
@@ -29095,7 +29118,7 @@
     "Loading Map": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1491,
+        "line": 1510,
         "nearby": [
           "Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.",
           "Right-drag to tilt and rotate.",
@@ -29107,7 +29130,7 @@
     "Loading map configuration...": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1622,
+        "line": 1649,
         "nearby": [
           "Cancel",
           "Marker technical details",
@@ -29519,7 +29542,7 @@
     "Loading webhooks...": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 221,
+        "line": 222,
         "nearby": [
           "Other",
           "Could not load webhook settings:",
@@ -29803,7 +29826,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 923,
+        "line": 930,
         "nearby": [
           "Player",
           "Status",
@@ -30153,7 +30176,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1075,
+        "line": 1082,
         "nearby": [
           "OFF",
           "Map View",
@@ -30272,7 +30295,7 @@
     "Map instances": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 319,
+        "line": 320,
         "nearby": [
           "Only failed restarts",
           "Pick at least one scope and one trigger, or no restart is sent.",
@@ -30353,7 +30376,7 @@
     "Map started": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 321,
+        "line": 322,
         "nearby": [
           "Pick at least one scope and one trigger, or no restart is sent.",
           "Map instances",
@@ -30377,7 +30400,7 @@
     "Map stopped": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 322,
+        "line": 323,
         "nearby": [
           "Map instances",
           "Map started",
@@ -30389,7 +30412,7 @@
     "Map types": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 325,
+        "line": 326,
         "nearby": [
           "Map started",
           "Map stopped",
@@ -30401,7 +30424,7 @@
     "Map View": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1071,
+        "line": 1078,
         "nearby": [
           "ON",
           "OFF",
@@ -30531,7 +30554,7 @@
     "Marker technical details": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1617,
+        "line": 1644,
         "nearby": [
           "Confirm",
           "Cancel",
@@ -30775,7 +30798,7 @@
     "Medium Ornithopter": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1731,
+        "line": 1758,
         "nearby": [
           "Loading map configuration...",
           "Light Ornithopter",
@@ -31044,7 +31067,7 @@
     "Mention role (ID, optional)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 288,
+        "line": 289,
         "nearby": [
           "Remove signing secret",
           "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
@@ -31056,7 +31079,7 @@
     "Mention the role": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 293,
+        "line": 294,
         "nearby": [
           "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
           "Mention role (ID, optional)",
@@ -31566,7 +31589,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 263,
+        "line": 264,
         "nearby": [
           "Connection",
           "Type",
@@ -33063,7 +33086,7 @@
     "No message sent since the Console started.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 345,
+        "line": 346,
         "nearby": [
           "Game update available",
           "Console update available",
@@ -33170,7 +33193,7 @@
     "No partitions available": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1080,
+        "line": 1087,
         "nearby": [
           "Map",
           "Partition",
@@ -33727,7 +33750,7 @@
     "No webhooks configured yet.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 234,
+        "line": 235,
         "nearby": [
           "Loading webhooks...",
           "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.",
@@ -33831,7 +33854,7 @@
     "none selected": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1527,
+        "line": 1554,
         "nearby": [
           "Close",
           "Partition",
@@ -34540,7 +34563,7 @@
     "offline": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1825,
+        "line": 1852,
         "nearby": [
           "Unknown",
           "online"
@@ -34581,7 +34604,7 @@
     "Offline teleport is not supported by this database.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 942,
+        "line": 949,
         "nearby": [
           "Teleport Sent",
           "Offline Teleport Not Available",
@@ -34593,7 +34616,7 @@
     "Offline Teleport Not Available": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 942,
+        "line": 949,
         "nearby": [
           "Teleporting Player",
           "Teleport Sent",
@@ -34834,7 +34857,7 @@
     "online": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1825,
+        "line": 1852,
         "nearby": [
           "Treadwheel",
           "Unknown",
@@ -34878,7 +34901,7 @@
     "Only failed restarts": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 314,
+        "line": 315,
         "nearby": [
           "Scope",
           "Trigger",
@@ -34989,7 +35012,7 @@
     "Open in Bases": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1605,
+        "line": 1632,
         "nearby": [
           "Teleport is available only when an online player is already inside this running partition.",
           "Teleport",
@@ -35001,7 +35024,7 @@
     "Open in Vehicles": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1606,
+        "line": 1633,
         "nearby": [
           "Teleport",
           "Open in Bases",
@@ -35245,7 +35268,7 @@
     "Ornithopter": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 119,
+        "line": 121,
         "nearby": [
           "Technical details",
           "Teleport Failed"
@@ -35255,7 +35278,7 @@
     "Other": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 29,
+        "line": 30,
         "nearby": [
           "Overland",
           "Event",
@@ -35334,9 +35357,9 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 28,
+        "line": 29,
         "nearby": [
-          "Deep Desert",
+          "Polar Sink",
           "Social Hub",
           "Event",
           "Other"
@@ -35358,11 +35381,20 @@
     "Overlay": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1267,
+        "line": 1274,
         "nearby": [
           "Reset",
           "Sector Grid",
           "Elevation Lines"
+        ]
+      },
+      {
+        "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
+        "line": 1288,
+        "nearby": [
+          "Elevation Lines",
+          "Regions",
+          "Ice Shelf"
         ]
       }
     ],
@@ -35444,7 +35476,7 @@
     "Overview": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1084,
+        "line": 1091,
         "nearby": [
           "No partitions available",
           "Partition",
@@ -36000,7 +36032,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1079,
+        "line": 1086,
         "nearby": [
           "Map View",
           "Map",
@@ -36009,7 +36041,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1080,
+        "line": 1087,
         "nearby": [
           "No partitions available",
           "Overview",
@@ -36018,7 +36050,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1527,
+        "line": 1554,
         "nearby": [
           "Picked Location",
           "Close",
@@ -36060,7 +36092,7 @@
     "Partition Status": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1089,
+        "line": 1096,
         "nearby": [
           "In Bounds",
           "Zoom",
@@ -36697,7 +36729,7 @@
     "Pick at least one map type and one trigger, or no map message is sent.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 329,
+        "line": 330,
         "nearby": [
           "Map types",
           "Trigger",
@@ -36709,7 +36741,7 @@
     "Pick at least one scope and one trigger, or no restart is sent.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 315,
+        "line": 316,
         "nearby": [
           "Trigger",
           "Only failed restarts",
@@ -36733,7 +36765,7 @@
     "Picked location": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1516,
+        "line": 1543,
         "nearby": [
           "Right-drag to tilt and rotate.",
           "Loading Map",
@@ -36745,7 +36777,7 @@
     "Picked Location": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1520,
+        "line": 1547,
         "nearby": [
           "Loading Map",
           "Picked location",
@@ -37287,7 +37319,7 @@
     "Player, owner, base, vehicle...": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1115,
+        "line": 1122,
         "nearby": [
           "This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.",
           "Search Map",
@@ -37460,6 +37492,18 @@
         ]
       }
     ],
+    "Polar Sink": [
+      {
+        "file": "console/web/src/features/settings/WebhooksSection.tsx",
+        "line": 28,
+        "nearby": [
+          "Story",
+          "Deep Desert",
+          "Social Hub",
+          "Overland"
+        ]
+      }
+    ],
     "Population": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -37598,7 +37642,7 @@
     "Post a message to Discord or any HTTPS endpoint when the server restarts, a map instance starts or stops, or a game or Console update is available. Each webhook has its own events and filters.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 230,
+        "line": 231,
         "nearby": [
           "Could not load webhook settings:",
           "Loading webhooks...",
@@ -40553,6 +40597,26 @@
         ]
       }
     ],
+    "Regions": [
+      {
+        "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
+        "line": 1287,
+        "nearby": [
+          "Terrain",
+          "Elevation Lines",
+          "Overlay"
+        ]
+      },
+      {
+        "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
+        "line": 1290,
+        "nearby": [
+          "Overlay",
+          "Ice Shelf",
+          "Terrain"
+        ]
+      }
+    ],
     "Regis Tank": [
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
@@ -40842,7 +40906,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 350,
+        "line": 351,
         "nearby": [
           "Save your changes first.",
           "Send Test",
@@ -41058,7 +41122,7 @@
     "Remove signing secret": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 284,
+        "line": 285,
         "nearby": [
           "Saved. Leave empty to keep it.",
           "At least 16 characters",
@@ -41780,7 +41844,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1241,
+        "line": 1248,
         "nearby": [
           "Player",
           "Save as Default",
@@ -41962,7 +42026,7 @@
     "Respawn Location Saved": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 945,
+        "line": 952,
         "nearby": [
           "Offline Teleport Not Available",
           "Offline teleport is not supported by this database.",
@@ -43749,7 +43813,7 @@
     "Right-drag to tilt and rotate.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1450,
+        "line": 1469,
         "nearby": [
           "Top-Down",
           "Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.",
@@ -44437,7 +44501,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1733,
+        "line": 1760,
         "nearby": [
           "Medium Ornithopter",
           "Transport Ornithopter",
@@ -44459,7 +44523,7 @@
     "Sandcrawler": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1736,
+        "line": 1763,
         "nearby": [
           "Buggy",
           "Tank",
@@ -44692,7 +44756,7 @@
     "Save as Default": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1240,
+        "line": 1247,
         "nearby": [
           "Choose which layers -- and sub-types -- are on when the map first loads.",
           "Player",
@@ -45085,7 +45149,7 @@
     "Save this webhook to send a test.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 345,
+        "line": 346,
         "nearby": [
           "Console update available",
           "No message sent since the Console started.",
@@ -45109,7 +45173,7 @@
     "Save Webhooks": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 369,
+        "line": 370,
         "nearby": [
           "Unsaved changes",
           "Saving..."
@@ -45119,7 +45183,7 @@
     "Save your changes first.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 347,
+        "line": 348,
         "nearby": [
           "No message sent since the Console started.",
           "Save this webhook to send a test.",
@@ -45173,7 +45237,7 @@
     "Saved Map Data": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1103,
+        "line": 1110,
         "nearby": [
           "Coriolis Seed",
           "Awaiting Restart",
@@ -45197,7 +45261,7 @@
     "Saved. Leave empty to keep it.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 280,
+        "line": 281,
         "nearby": [
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
           "Signing secret (optional)",
@@ -45578,7 +45642,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 369,
+        "line": 370,
         "nearby": [
           "Update check interval (minutes)",
           "Unsaved changes",
@@ -46012,7 +46076,7 @@
     "Scope": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 310,
+        "line": 311,
         "nearby": [
           "Server restarts",
           "Server restart",
@@ -46385,7 +46449,7 @@
     "Search Map": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1113,
+        "line": 1120,
         "nearby": [
           "Saved Map Data",
           "This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.",
@@ -46493,7 +46557,7 @@
     "Searches player names and marker names, plus base and vehicle owners.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1119,
+        "line": 1126,
         "nearby": [
           "Player, owner, base, vehicle...",
           "Clear",
@@ -46529,7 +46593,7 @@
     "Sector Grid": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1266,
+        "line": 1273,
         "nearby": [
           "Save as Default",
           "Reset",
@@ -46538,7 +46602,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1269,
+        "line": 1276,
         "nearby": [
           "Overlay",
           "Elevation Lines",
@@ -47157,7 +47221,7 @@
     "Send Test": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 348,
+        "line": 349,
         "nearby": [
           "Save this webhook to send a test.",
           "Save your changes first.",
@@ -47458,7 +47522,7 @@
     "Server restart": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 308,
+        "line": 309,
         "nearby": [
           "Events",
           "Server restarts",
@@ -47470,7 +47534,7 @@
     "Server restarts": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 307,
+        "line": 308,
         "nearby": [
           "Events",
           "Server restart",
@@ -48801,7 +48865,7 @@
     "Signing secret (optional)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 278,
+        "line": 279,
         "nearby": [
           "Webhook URL",
           "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
@@ -49097,10 +49161,10 @@
     "Social Hub": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 28,
+        "line": 29,
         "nearby": [
-          "Story",
           "Deep Desert",
+          "Polar Sink",
           "Overland",
           "Event"
         ]
@@ -49871,7 +49935,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 922,
+        "line": 929,
         "nearby": [
           "Teleport",
           "Player",
@@ -50298,7 +50362,7 @@
           "Landsraad",
           "Dungeon",
           "Deep Desert",
-          "Social Hub"
+          "Polar Sink"
         ]
       }
     ],
@@ -50873,7 +50937,7 @@
     "Tank": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1735,
+        "line": 1762,
         "nearby": [
           "Sandbike",
           "Buggy",
@@ -51034,7 +51098,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 196,
+        "line": 198,
         "nearby": [
           "Ornithopter",
           "Teleport Failed",
@@ -51075,7 +51139,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 919,
+        "line": 926,
         "nearby": [
           "Teleport Failed",
           "This player marker does not include a usable admin player ID.",
@@ -51085,7 +51149,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1005,
+        "line": 1012,
         "nearby": [
           "Error: No online players.",
           "Teleport Player",
@@ -51095,7 +51159,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1530,
+        "line": 1557,
         "nearby": [
           "none selected",
           "Teleport is available only when an online player is already inside this running partition.",
@@ -51105,7 +51169,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1604,
+        "line": 1631,
         "nearby": [
           "Close",
           "Teleport is available only when an online player is already inside this running partition.",
@@ -51149,7 +51213,7 @@
     "Teleport destination player": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1533,
+        "line": 1560,
         "nearby": [
           "Teleport is available only when an online player is already inside this running partition.",
           "Teleport",
@@ -51159,7 +51223,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1609,
+        "line": 1636,
         "nearby": [
           "Open in Bases",
           "Open in Vehicles",
@@ -51183,7 +51247,7 @@
     "Teleport Failed": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 912,
+        "line": 919,
         "nearby": [
           "Ornithopter",
           "Technical details",
@@ -51193,7 +51257,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 956,
+        "line": 963,
         "nearby": [
           "Offline teleport is not supported by this database.",
           "Respawn Location Saved",
@@ -51202,7 +51266,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 985,
+        "line": 992,
         "nearby": [
           "Respawn Location Saved",
           "Error: No online players."
@@ -51210,7 +51274,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 995,
+        "line": 1002,
         "nearby": [
           "Error: No online players.",
           "Teleport Player"
@@ -51218,7 +51282,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1031,
+        "line": 1038,
         "nearby": [
           "Live teleport is not supported by this database.",
           "Teleport Sent",
@@ -51242,7 +51306,7 @@
     "Teleport is available only when an online player is already inside this running partition.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1530,
+        "line": 1557,
         "nearby": [
           "Partition",
           "none selected",
@@ -51252,7 +51316,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1604,
+        "line": 1631,
         "nearby": [
           "Cancel",
           "Close",
@@ -51264,7 +51328,7 @@
     "Teleport Not Available": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1022,
+        "line": 1029,
         "nearby": [
           "Teleporting Player",
           "Teleport Sent",
@@ -51285,7 +51349,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1004,
+        "line": 1011,
         "nearby": [
           "Teleport Failed",
           "Error: No online players.",
@@ -51306,7 +51370,7 @@
     "Teleport Sent": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 938,
+        "line": 945,
         "nearby": [
           "Location",
           "Teleporting Player",
@@ -51316,7 +51380,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1020,
+        "line": 1027,
         "nearby": [
           "Destination",
           "Teleporting Player",
@@ -51326,7 +51390,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1025,
+        "line": 1032,
         "nearby": [
           "Teleport Not Available",
           "Live teleport is not supported by this database.",
@@ -51386,7 +51450,7 @@
     "Teleporting Player": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 931,
+        "line": 938,
         "nearby": [
           "Status",
           "Location",
@@ -51396,7 +51460,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1013,
+        "line": 1020,
         "nearby": [
           "Player",
           "Destination",
@@ -51476,7 +51540,7 @@
     "Terrain": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1091,
+        "line": 1098,
         "nearby": [
           "Partition Status",
           "Coriolis Seed",
@@ -51485,10 +51549,19 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1275,
+        "line": 1282,
         "nearby": [
           "Sector Grid",
           "Elevation Lines",
+          "Regions"
+        ]
+      },
+      {
+        "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
+        "line": 1294,
+        "nearby": [
+          "Regions",
+          "Ice Shelf",
           "Collapse Player"
         ]
       }
@@ -52925,7 +52998,7 @@
     "This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1104,
+        "line": 1111,
         "nearby": [
           "Awaiting Restart",
           "Saved Map Data",
@@ -53165,7 +53238,7 @@
     "This player marker does not include a usable admin player ID.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 912,
+        "line": 919,
         "nearby": [
           "Technical details",
           "Teleport Failed",
@@ -53338,7 +53411,7 @@
     "Tilt": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1448,
+        "line": 1467,
         "nearby": [
           "Fit Map",
           "Zoom",
@@ -53624,7 +53697,7 @@
     "Top-Down": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1449,
+        "line": 1468,
         "nearby": [
           "Zoom",
           "Tilt",
@@ -53917,7 +53990,7 @@
     "Transport Ornithopter": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1732,
+        "line": 1759,
         "nearby": [
           "Light Ornithopter",
           "Medium Ornithopter",
@@ -53951,7 +54024,7 @@
     "Treadwheel": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1737,
+        "line": 1764,
         "nearby": [
           "Tank",
           "Sandcrawler",
@@ -53973,7 +54046,7 @@
     "Trigger": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 312,
+        "line": 313,
         "nearby": [
           "Server restart",
           "Scope",
@@ -53983,7 +54056,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 327,
+        "line": 328,
         "nearby": [
           "Map stopped",
           "Map types",
@@ -54178,7 +54251,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 267,
+        "line": 268,
         "nearby": [
           "Connection",
           "Name",
@@ -54738,7 +54811,7 @@
       },
       {
         "file": "console/web/src/features/maps/mapNames.ts",
-        "line": 52,
+        "line": 55,
         "nearby": []
       }
     ],
@@ -54917,7 +54990,7 @@
     "Unsaved changes": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 368,
+        "line": 369,
         "nearby": [
           "Add Webhook",
           "Update check interval (minutes)",
@@ -55229,7 +55302,7 @@
     "Update check interval (minutes)": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 363,
+        "line": 364,
         "nearby": [
           "Remove",
           "Add Webhook",
@@ -55449,7 +55522,7 @@
       },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 333,
+        "line": 334,
         "nearby": [
           "Trigger",
           "Pick at least one map type and one trigger, or no map message is sent.",
@@ -56491,7 +56564,7 @@
     "Visible": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1086,
+        "line": 1093,
         "nearby": [
           "Partition",
           "Overview",
@@ -56980,7 +57053,7 @@
     "Webhook": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 250,
+        "line": 251,
         "nearby": [
           "No webhooks configured yet.",
           "Add one to get notified in Discord or in your own tools.",
@@ -56992,7 +57065,7 @@
     "Webhook URL": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
-        "line": 273,
+        "line": 274,
         "nearby": [
           "Discord",
           "Generic JSON",
@@ -57533,7 +57606,7 @@
     "Zoom": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1088,
+        "line": 1095,
         "nearby": [
           "Visible",
           "In Bounds",
@@ -57543,7 +57616,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1447,
+        "line": 1466,
         "nearby": [
           "Zoom Out",
           "Fit Map",
@@ -57555,7 +57628,7 @@
     "Zoom In": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1444,
+        "line": 1463,
         "nearby": [
           "Collapse",
           "Expand",
@@ -57567,7 +57640,7 @@
     "Zoom Out": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1445,
+        "line": 1464,
         "nearby": [
           "Expand",
           "Zoom In",

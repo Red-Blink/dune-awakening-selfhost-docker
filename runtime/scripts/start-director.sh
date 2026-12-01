@@ -75,6 +75,11 @@ if [ -s runtime/generated/director-character-transfer.ini ]; then
   ' runtime/generated/director-character-transfer.ini >> runtime/director/config/director_config.ini
 fi
 
+has_catalog_map() {
+  [ -s runtime/generated/server-catalog.json ] &&
+    jq -e --arg map "$1" 'any(.[]; .map == $map)' runtime/generated/server-catalog.json >/dev/null
+}
+
 cat >> runtime/director/config/director_config.ini <<'EOF'
 
 [InstancingModes]
@@ -82,7 +87,12 @@ Overmap=SingleServer
 Survival_1=Dimension
 DeepDesert_1=Dimension
 CB_Halloween_Event_Shipwreck_01=ClassicalInstancing
+EOF
+if has_catalog_map PolarCap_1; then
+  printf '%s\n' 'PolarCap_1=ClassicalInstancing' >> runtime/director/config/director_config.ini
+fi
 
+cat >> runtime/director/config/director_config.ini <<'EOF'
 [Server]
 PlayerHardCap=40
 ShouldUpdatePlayerCountOnFls=false
@@ -244,6 +254,13 @@ AllowGroupTravel=false
 KeepPartiesTogether=false
 NumExtraServers=0
 EOF
+
+if has_catalog_map PolarCap_1; then
+  printf '\n[PolarCap_1]\nNumExtraServers=0\nMinServers=0\n' >> runtime/director/config/director_config.ini
+fi
+if has_catalog_map CB_Dungeon_TheFacility; then
+  printf '\n[CB_Dungeon_TheFacility]\nNumExtraServers=0\n' >> runtime/director/config/director_config.ini
+fi
 
 if [ -s runtime/generated/director-deepdesert-dual.ini ]; then
   cat runtime/generated/director-deepdesert-dual.ini >> runtime/director/config/director_config.ini

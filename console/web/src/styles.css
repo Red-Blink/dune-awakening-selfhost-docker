@@ -3563,6 +3563,23 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
     rgba(198, 139, 74, .75) 4px 5px);
   flex: 0 0 24px;
 }
+.live-map-regions-swatch {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  border: 2px dashed rgba(255, 214, 140, .9);
+  border-radius: 4px;
+  flex: 0 0 24px;
+}
+.live-map-ice-shelf-swatch {
+  width: 24px;
+  min-width: 24px;
+  height: 24px;
+  border: 1px solid var(--tint-ah, rgba(198, 139, 74, .75));
+  border-radius: 4px;
+  background: linear-gradient(135deg, #eef3f6 0 55%, #a9bccb 55%);
+  flex: 0 0 24px;
+}
 .live-map-sector-grid-swatch {
   width: 24px;
   min-width: 24px;
@@ -3624,6 +3641,20 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 /* Sits between the map and the markers. Drawn in map-pixel space via viewBox,
    so one stroke-width follows the zoom instead of needing per-frame maths. */
 .live-map-sector-grid { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; overflow: visible; }
+/* Region outlines cross both dark tundra and white ice: a light dash over a dark halo reads on each. */
+.live-map-regions { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; overflow: hidden; max-width: none; }
+.live-map-regions polygon { fill: none; stroke: rgba(255, 214, 140, .95); stroke-width: 1.5; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+.live-map-regions polygon.halo { stroke: rgba(16, 11, 4, .65); stroke-width: 4; stroke-dasharray: none; }
+.live-map-regions text {
+  fill: #ffe3b0;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: rgba(16, 11, 4, .85);
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
+}
 /* non-scaling-stroke means these widths are screen pixels, not viewBox units,
    so the grid stays the same weight at every zoom rather than thickening as you
    zoom in. Kept hairline-thin and dark: it is a reference overlay, and terrain
@@ -3814,6 +3845,14 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker.subtype-azuritepickup:hover, .live-map-marker.subtype-basaltpickup:hover, .live-map-marker.subtype-bauxitepickup:hover, .live-map-marker.subtype-dolomitepickup:hover, .live-map-marker.subtype-erythritepickup:hover, .live-map-marker.subtype-jasmiumpickup:hover, .live-map-marker.subtype-magnetitepickup:hover, .live-map-marker.subtype-rhyolitepickup:hover, .live-map-marker.subtype-stravidiumpickup:hover, .live-map-marker.subtype-titaniumpickup:hover { width: 18px; height: 18px; }
 
 .live-map-marker.subtype-cave, .live-map-legend-dot.subtype-cave { background: url("/images/maps/cave.webp") center / contain no-repeat; }
+/* Polar Sink (1.6.0): game glyphs from DT_PolarCap_FullscreenMapMarkers, composed in the cave/ore styles. */
+.live-map-marker.subtype-polarcave, .live-map-legend-dot.subtype-polarcave { background: url("/images/maps/polarcave.webp") center / contain no-repeat; }
+.live-map-marker.subtype-dungeon, .live-map-legend-dot.subtype-dungeon { background: url("/images/maps/dungeon.webp") center / contain no-repeat; }
+.live-map-marker.subtype-explorationpointofinterest, .live-map-legend-dot.subtype-explorationpointofinterest { background: url("/images/maps/explorationpointofinterest.webp") center / contain no-repeat; }
+.live-map-marker.subtype-heatsource, .live-map-legend-dot.subtype-heatsource { background: url("/images/maps/heatsource.webp") center / contain no-repeat; }
+.live-map-marker.subtype-glacialice, .live-map-legend-dot.subtype-glacialice { background: url("/images/maps/glacialice.webp") center / contain no-repeat; }
+.live-map-marker.subtype-salvagedplastic, .live-map-legend-dot.subtype-salvagedplastic { background: url("/images/maps/salvagedplastic.webp") center / contain no-repeat; }
+.live-map-marker.subtype-irradiatedparts, .live-map-legend-dot.subtype-irradiatedparts { background: url("/images/maps/irradiatedparts.webp") center / contain no-repeat; }
 .live-map-marker.subtype-sietch, .live-map-legend-dot.subtype-sietch { background: url("/images/maps/sietch.webp") center / contain no-repeat; }
 .live-map-marker.subtype-ecolab, .live-map-legend-dot.subtype-ecolab { background: url("/images/maps/ecolab.webp") center / contain no-repeat; }
 .live-map-marker.subtype-enemycamp, .live-map-legend-dot.subtype-enemycamp { background: url("/images/maps/enemycamp.webp") center / contain no-repeat; }

@@ -25,7 +25,8 @@ const EVENT_ORDER: WebhookEvent[] = ["serverRestart", "mapStarted", "mapStopped"
 // Shown until the server reports its own list.
 const FALLBACK_MAP_CATEGORIES: MapCategoryOption[] = [
   { id: "landsraad", label: "Landsraad" }, { id: "dungeon", label: "Dungeon" }, { id: "story", label: "Story" },
-  { id: "deepDesert", label: "Deep Desert" }, { id: "socialHub", label: "Social Hub" }, { id: "overland", label: "Overland" },
+  { id: "deepDesert", label: "Deep Desert" }, { id: "polarSink", label: "Polar Sink" },
+  { id: "socialHub", label: "Social Hub" }, { id: "overland", label: "Overland" },
   { id: "event", label: "Event" }, { id: "other", label: "Other" }
 ];
 
