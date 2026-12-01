@@ -1,7 +1,7 @@
 import { api, post } from "./client";
 
 export type ChatSettings = { enabled: boolean; retentionDays: number };
-export type ChatRow = { id: string; capturedAt: string; channel: string; sender: string; senderName: string; context: string; text: string };
+export type ChatRow = { id: string; capturedAt: string; channel: string; sender: string; senderName: string; context: string; contextName: string; text: string };
 export type ChatHistory = {
   settings: ChatSettings; state: string; lastCheckedAt: string | null; maxRows: number; maxBytes: number;
   channels: string[]; canConfigure: boolean;

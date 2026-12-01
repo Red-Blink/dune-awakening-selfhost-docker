@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
-// Cooked card conditions from client build 26592269 (NetCL 2181988).
+// Cooked card conditions from client build 26983797 (server image 2194562).
 // O is an opaque game condition. Its counter target is absent from the export.
 export const journeyCards = JSON.parse(readFileSync(new URL("./journey-cards.json", import.meta.url), "utf8"));
 const parents = new Map();

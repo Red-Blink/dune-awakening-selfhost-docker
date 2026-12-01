@@ -140,6 +140,31 @@ function restartButton() {
   return document.querySelector(".inline-edit-panel .action-line button[title='Restart only this Sietch']") as HTMLButtonElement;
 }
 
+it("shows the pinned Polar Sink world count only in Always On mode and registers new worlds on save", async () => {
+  const api = stubMapsApi();
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "PolarCap_1", status: "Not Running", mode: "Dynamic", memory: "14 GB" }] }) },
+    services: { stdout: "" }, readiness: { stdout: "" }
+  });
+  api.sietches.mockResolvedValue({ stdout: "PolarCap_1 1 1 14Gi Shared Worlds", exitCode: 0 });
+  const props = renderMapsPanel();
+  const row = (await screen.findByText("Polar Sink")).closest("tr") as HTMLElement;
+  fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
+
+  const maximum = await screen.findByLabelText("Maximum Worlds");
+  expect(screen.queryByLabelText("Always On Worlds")).toBeNull();
+  const mode = screen.getByLabelText("Mode");
+  fireEvent.change(mode, { target: { value: "always-on" } });
+  expect(screen.getByLabelText("Always On Worlds")).toBeVisible();
+  fireEvent.change(mode, { target: { value: "dynamic" } });
+  expect(screen.queryByLabelText("Always On Worlds")).toBeNull();
+
+  fireEvent.change(maximum, { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" }));
+  await waitFor(() => expect(api.updateSietches).toHaveBeenCalledWith({ action: "set-max", map: "PolarCap_1", count: 2, confirmation: "UPDATE SIETCHES" }));
+  expect(props.confirmAction).toHaveBeenCalledWith(expect.stringContaining("refresh the server automatically"));
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   invalidateInstanceNames();

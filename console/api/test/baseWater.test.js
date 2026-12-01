@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { baseWater } from "../src/duneDb.js";
+import { baseWater, baseWaterDevices } from "../src/duneDb.js";
 
 // Every table the query touches, including fgl_entities inside the lateral.
 // buildings/building_instances/actor_fgl_entities/actors overlap listBases's
@@ -72,6 +72,36 @@ test("baseWater runs the query and reports supported when every table is present
   assert.equal(result.containers[2].percent, 100);
   const [, , buildingTypes] = mainQuery(db).values;
   assert.ok(buildingTypes.includes("largewindtrap_placeable"));
+});
+
+test("baseWater lists the 1.6.0 Water Tower after the cisterns at 750,000 capacity", async () => {
+  const db = createDb({
+    rows: [
+      { water_type: "windtrap", container_count: 1, water_stored: 100, blood_stored: null },
+      { water_type: "waterTower", container_count: 1, water_stored: 375000, blood_stored: null },
+      { water_type: "largeWaterCistern", container_count: 1, water_stored: 50000, blood_stored: null }
+    ]
+  });
+
+  const result = await baseWater(db, BASE_ID);
+
+  assert.deepEqual(result.containers.map((entry) => entry.type), ["largeWaterCistern", "waterTower", "windtrap"]);
+  const tower = result.containers[1];
+  assert.equal(tower.capacity, 750000);
+  assert.equal(tower.percent, 50);
+  const [, types, buildingTypes] = mainQuery(db).values;
+  for (const key of ["watertower_placeable", "b1c4_watertower_placeable"]) {
+    assert.equal(types[buildingTypes.indexOf(key)], "waterTower", key);
+  }
+});
+
+test("the Water Tower is shown but never offered to refill or auto-refill", async () => {
+  const rows = [
+    { placeable_id: "1", water_type: "waterTower", entity_id: "11" },
+    { placeable_id: "2", water_type: "waterCistern", entity_id: "12" }
+  ];
+  const devices = await baseWaterDevices({ query: async () => ({ rows }) }, BASE_ID);
+  assert.deepEqual(devices.map((device) => device.water_type), ["waterCistern"]);
 });
 
 test("baseWater rejects an invalid base id", async () => {
