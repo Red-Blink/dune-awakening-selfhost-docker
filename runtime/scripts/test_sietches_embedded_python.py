@@ -152,6 +152,17 @@ class EmbeddedPythonSyntaxTests(unittest.TestCase):
         self.assertIn("begin;", function_body)
         self.assertIn("commit;", function_body)
 
+    def test_partition_changes_do_not_relabel_unrelated_worlds(self):
+        text = SIETCHES_SH.read_text(encoding="utf-8")
+        create = text.split("ensure_map_partitions() {", 1)[1].split("\n}\n", 1)[0]
+        self.assertNotIn("update_partition_labels", text)
+        self.assertIn("and wp.dimension_index = $next_dim", create)
+        self.assertIn("and wp.label is null", create)
+        self.assertIn('normalize_deepdesert_labels', create)
+        reset = text.split("reset_partition_label_if_possible() {", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("determine_partition_label(wp.map, wp.dimension_index, null, true, wp.partition_id)", reset)
+        self.assertIn("where wp.partition_id = ${partition_id}", reset)
+
 
 if __name__ == "__main__":
     unittest.main()

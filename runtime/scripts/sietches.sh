@@ -1609,7 +1609,18 @@ select
   null
 from template;
 
-select dune.update_partition_labels(true);
+-- The insert trigger assigns the native label. Keep the native fallback for
+-- a single partition whose map has no label, without relabeling other worlds.
+update dune.world_partition wp
+set label = wp.map || '_' || wp.dimension_index
+where lower(wp.map) = lower('$safe_map')
+  and wp.dimension_index = $next_dim
+  and wp.label is null
+  and not exists (
+    select 1 from dune.world_partition sibling
+    where sibling.map = wp.map and sibling.dimension_index = wp.dimension_index
+      and sibling.partition_id <> wp.partition_id
+  );
 " >/dev/null
     if [ "$map" = "DeepDesert_1" ]; then
       normalize_deepdesert_labels
@@ -1847,8 +1858,6 @@ using ranked
 where wp.partition_id = ranked.partition_id
   and ranked.ord > $target
   and ranked.server_id = '';
-
-select dune.update_partition_labels(true);
 " >/dev/null
       if [ "$map" = "DeepDesert_1" ]; then
         normalize_deepdesert_labels
@@ -2003,10 +2012,16 @@ where partition_id = ${partition_id};
 
   dune_psql -v ON_ERROR_STOP=1 -c "
 set search_path = dune, public;
-update dune.world_partition
-set label = null
-where partition_id = ${partition_id};
-select dune.update_partition_labels(true);
+update dune.world_partition wp
+set label = coalesce(
+  dune.determine_partition_label(wp.map, wp.dimension_index, null, true, wp.partition_id),
+  case when not exists (
+    select 1 from dune.world_partition sibling
+    where sibling.map = wp.map and sibling.dimension_index = wp.dimension_index
+      and sibling.partition_id <> wp.partition_id
+  ) then wp.map || '_' || wp.dimension_index end
+)
+where wp.partition_id = ${partition_id};
 " >/dev/null
 }
 
