@@ -1,5 +1,6 @@
-import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { readJournalRows, readJournalRowsSince } from "./jsonlJournal.js";
 
 const MAX_ROWS = 500;
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -59,11 +60,17 @@ export function readRestartHistory(config, { limit = 100 } = {}) {
   };
 }
 
+function restartRowKey(row) {
+  return `${row.id}|${row.finishedAt}`;
+}
+
+// Incremental reader for webhooks; see readJournalRowsSince (jsonlJournal.js).
+export function readRestartRowsSince(file, cursor = {}, { maxRows = 20 } = {}) {
+  return readJournalRowsSince(file, cursor, { normalize: normalizeRow, keyOf: restartRowKey, timeOf: (row) => row.finishedAt, maxRows });
+}
+
 function readRows(file) {
-  if (!existsSync(file)) return [];
-  return readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean).flatMap((line) => {
-    try { return [normalizeRow(JSON.parse(line))]; } catch { return []; }
-  });
+  return readJournalRows(file, normalizeRow);
 }
 
 function normalizeRow(row = {}) {

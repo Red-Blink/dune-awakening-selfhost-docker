@@ -12,7 +12,15 @@ from 1 to 30 days and save. Collection starts disabled on a new installation.
 Existing enablement and retention survive Console rebuilds. Disabling collection
 stops recording but leaves existing history subject to its retention period.
 
-Use Search, Channel and Map / Guild to filter messages. Pagination uses the same
+Guild messages show the guild name above its ID. Map messages show the map and
+its partition label above the routing key, such as `HaggaBasin.0` (map name, then
+zero-based dimension). Proximity messages show no location because coordinates are
+not stored. Each row's name is looked up once and saved, so a later rename, disband or
+reused ID after a database restore cannot change it. Older rows are looked up after
+an upgrade. Rows whose guild or map is not found keep the ID alone. Anyone with `chat:read` sees these names.
+
+Use Search, Channel and Map / Guild to filter messages. Map / Guild matches names
+and identifiers. Pagination uses the same
 layout as Players: a showing range, 25/50/100/200 rows, First, Previous, page
 indicator, Next and Last. The newest page refreshes every five seconds while
 visible; older pages stay still for reading. Refresh works on any page.

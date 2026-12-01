@@ -3,6 +3,10 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# Journal source for map starts/stops (map-instance-history.sh); a caller
+# that already set one (the autoscaler) keeps it.
+export DUNE_MAP_EVENT_SOURCE="${DUNE_MAP_EVENT_SOURCE:-Map modes}"
+
 set -a
 [ -f .env ] && . ./.env
 set +a

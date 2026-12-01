@@ -8319,58 +8319,126 @@ function portalExchangeOverview(market) {
   };
 }
 
-export async function portalStorage(db, playerControllerId) {
+// A totem is the logical claim. A live claim can own several building rows,
+// so use the same oldest building ID as the Console's Bases tab.
+const PORTAL_OWNED_CLAIMS_SQL = `
+  select a.id actor_id, min(bi.building_id) base_id, a.partition_id,
+         coalesce(a.map, '') map, a.transform, ${BASE_NAME_SQL} name,
+         ${BASE_TYPE_SQL} base_type, count(distinct (bi.building_id, bi.instance_id))::int piece_count
+  from dune.permission_actor_rank par
+  join dune.actors a on a.id = par.permission_actor_id
+  join dune.totems t on t.id = a.id
+  join dune.actor_fgl_entities f on f.actor_id = a.id
+  join dune.building_instances bi on bi.owner_entity_id = f.entity_id
+  join dune.buildings b on b.id = bi.building_id
+  left join dune.permission_actor pa on pa.actor_id = a.id
+  where par.player_id = $1 and par.rank = ${PERMISSION_OWNER_RANK}
+    and a.partition_id > 0 and a.transform is not null
+  group by a.id, a.class, a.partition_id, a.map, a.transform, pa.actor_name`;
+
+async function portalOwnedBases(db, playerControllerId) {
   const result = await db.query(`
-    with owned_containers as (
-      select distinct p.id,
-        coalesce(max(case when pa.actor_name not like '##%' and pa.actor_name <> 'None' then pa.actor_name end)
-          over (partition by p.id), p.building_type) container_name,
-        coalesce(a.map, '') map
-      from dune.placeables p
-      join dune.actors a on a.id=p.id
-      join dune.actor_fgl_entities afe on afe.entity_id=p.owner_entity_id
-      join dune.permission_actor_rank par on par.permission_actor_id=afe.actor_id
-      left join dune.permission_actor pa on pa.actor_id=par.permission_actor_id
-      where par.player_id=$1 and par.rank=1 and p.is_hologram=false
-        and p.owner_entity_id is not null and p.owner_entity_id<>0
+    with owned_claims as (${PORTAL_OWNED_CLAIMS_SQL})
+    select c.base_id::text, c.name, c.base_type, c.partition_id, c.map, c.piece_count,
+           ((c.transform).location).x x, ((c.transform).location).y y, ((c.transform).location).z z,
+           (select count(distinct p.id) from dune.actor_fgl_entities f
+             join dune.placeables p on p.owner_entity_id=f.entity_id
+             join dune.actors a on a.id=p.id and a.partition_id=c.partition_id
+             where f.actor_id=c.actor_id and p.is_hologram=false)::int placeable_count
+    from owned_claims c
+    order by lower(c.name), c.base_id`, [playerControllerId]);
+  return result.rows || [];
+}
+
+const PORTAL_STORAGE_MAX_ROWS = 2000;
+const PORTAL_STORAGE_MAX_BYTES = 400 * 1024;
+
+function portalStorageName(value) {
+  return String(value || "").replace(/^ph[_\s-]+/i, "").replace(/_Placeable$/i, "")
+    .replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/_/g, " ").trim().slice(0, 120);
+}
+
+export async function portalStorage(db, playerControllerId, ownerName = "") {
+  const result = await db.query(`
+    with owned_claims as (${PORTAL_OWNED_CLAIMS_SQL}), owned_containers as (
+      select distinct on (p.id) p.id, p.building_type, pa.actor_name container_name,
+        c.base_id::text, c.name base_name, c.partition_id, coalesce(nullif(a.map, ''), c.map) map
+      from owned_claims c
+      join dune.actor_fgl_entities f on f.actor_id=c.actor_id
+      join dune.placeables p on p.owner_entity_id=f.entity_id and p.is_hologram=false
+      join dune.actors a on a.id=p.id and a.partition_id=c.partition_id
+      left join dune.permission_actor pa on pa.actor_id=p.id
+      where exists (select 1 from dune.inventories inv where inv.actor_id=p.id and inv.max_item_count>=0)
+      order by p.id, c.base_id
     ), item_rows as (
-      select oc.id::text container_id,oc.container_name,oc.map,
-        i.template_id,coalesce(i.quality_level,0)::int quality_level,
-        count(*)::int stack_count,coalesce(sum(i.stack_size),0)::bigint::text quantity
+      select oc.id, lower(i.template_id) template_id, min(i.template_id) original_template_id,
+        coalesce(i.quality_level,0)::int quality_level,
+        count(*)::int stack_count,coalesce(sum(i.stack_size),0)::bigint quantity
       from owned_containers oc
-      join dune.inventories inv on inv.actor_id=oc.id
+      join dune.inventories inv on inv.actor_id=oc.id and inv.max_item_count>=0
       join dune.items i on i.inventory_id=inv.id
-      group by oc.id,oc.container_name,oc.map,i.template_id,i.quality_level
+      where nullif(i.template_id, '') is not null
+      group by oc.id, lower(i.template_id), coalesce(i.quality_level,0)
+    ), container_totals as (
+      select id, count(*)::int item_types, sum(quantity) total_quantity
+      from item_rows group by id
+    ), ranked as (
+      select oc.*, i.template_id, i.original_template_id, i.quality_level, i.stack_count, i.quantity,
+             coalesce(ct.item_types,0) item_types, coalesce(ct.total_quantity,0) container_quantity,
+             row_number() over (partition by oc.id order by i.template_id, i.quality_level) row_in_container
+      from owned_containers oc
+      left join item_rows i on i.id=oc.id
+      left join container_totals ct on ct.id=oc.id
+    ), page as (
+      select * from ranked order by row_in_container, base_id, id, template_id, quality_level limit $2
+    ), totals as (
+      select (select count(*) from item_rows)::int total_item_rows,
+             (select count(*) from owned_containers)::int total_containers,
+             (select coalesce(sum(quantity),0) from item_rows) total_quantity
     )
-    select * from item_rows
-    order by container_name,template_id,quality_level
-    limit 750`, [playerControllerId]);
+    select page.*, page.id::text as container_id, totals.*
+    from totals left join page on true
+    order by row_in_container, base_id, id, template_id, quality_level`, [playerControllerId, PORTAL_STORAGE_MAX_ROWS]);
   const containers = new Map();
+  const items = [];
+  let remainingBytes = PORTAL_STORAGE_MAX_BYTES;
+  const totalItemRows = Number(result.rows?.[0]?.total_item_rows) || 0;
+  const totalContainers = Number(result.rows?.[0]?.total_containers) || 0;
+  const totalQuantity = Number(result.rows?.[0]?.total_quantity) || 0;
+  const itemMetadata = adminItemMetadata();
   for (const row of result.rows || []) {
-    const id = String(row.container_id || "");
-    const container = containers.get(id) || {
-      id,
-      name: String(row.container_name || "Storage"),
-      map: String(row.map || ""),
-      itemTypes: 0,
-      totalQuantity: 0
+    if (!row.container_id) continue;
+    const id = String(row.container_id), existing = containers.get(id);
+    const buildingType = String(row.building_type || "");
+    const typeName = BASE_INVENTORY_TYPES.storage.buildingTypes[buildingType.toLowerCase()] || portalStorageName(buildingType) || "Storage";
+    const container = existing || {
+      id, name: portalCustomActorName(row.container_name).slice(0, 120) || typeName,
+      typeName, map: String(row.map || "").slice(0, 120), partitionId: Number(row.partition_id) || 0,
+      baseId: String(row.base_id), baseName: String(row.base_name || "").slice(0, 120),
+      ownerId: String(playerControllerId), ownerName: String(ownerName || "").slice(0, 120),
+      itemTypes: Number(row.item_types) || 0, totalQuantity: Number(row.container_quantity) || 0
     };
-    container.itemTypes += 1;
-    container.totalQuantity += Number(row.quantity) || 0;
-    containers.set(id, container);
-  }
-  return {
-    truncated: (result.rows || []).length >= 750,
-    containers: [...containers.values()],
-    items: (result.rows || []).map((row) => ({
-      containerId: String(row.container_id || ""),
-      containerName: String(row.container_name || "Storage"),
-      map: String(row.map || ""),
-      templateId: String(row.template_id || ""),
-      qualityLevel: Number(row.quality_level) || 0,
-      stackCount: Number(row.stack_count) || 0,
+    const templateId = String(row.template_id || "");
+    const label = itemMetadata.get(row.original_template_id)?.name;
+    const item = templateId ? {
+      containerId: id, containerName: container.name, map: container.map, templateId,
+      displayName: portalStorageName(label || row.original_template_id || templateId),
+      qualityLevel: Number(row.quality_level) || 0, stackCount: Number(row.stack_count) || 0,
       quantity: Number(row.quantity) || 0
-    }))
+    } : null;
+    const bytes = (existing ? 0 : Buffer.byteLength(JSON.stringify(container)) + 1) +
+      (item ? Buffer.byteLength(JSON.stringify(item)) + 1 : 0);
+    if (bytes > remainingBytes) break;
+    remainingBytes -= bytes;
+    if (!existing) containers.set(id, container);
+    if (item) items.push(item);
+  }
+  const omittedItemRows = totalItemRows - items.length;
+  const omittedContainers = totalContainers - containers.size;
+  return {
+    truncated: omittedItemRows > 0 || omittedContainers > 0,
+    totalItemRows, totalContainers, totalQuantity, omittedItemRows, omittedContainers,
+    containers: [...containers.values()], items
   };
 }
 
@@ -8502,22 +8570,17 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
       playerCraftingRecipes(db, actorId).catch(() => ({ rows: [] })),
       playerResearchItems(db, actorId).catch(() => ({ rows: [] })),
       playerJourney(db, actorId, journeyTagsData).catch(() => ({ rows: {} })),
-      // includeGenerators: false — portalGeneratorFuel is called below for just
-      // this player's bases, so letting listBases resolve it for all 200 would
-      // run the same CTE twice per identity.
-      listBases(db, { pageSize: 200, includeGenerators: false }).catch(() => ({ rows: [] })),
+      portalOwnedBases(db, identity.controller_id).catch(() => []),
       db.query(`select coalesce((properties->'TechKnowledgePlayerComponent'->>'m_TechKnowledgePoints')::bigint,0)::text intel from dune.actors where id=$1`, [actorId]).catch(() => ({ rows: [] })),
       db.query(`select keystone_id::text from dune.purchased_specialization_keystones where player_id=$1 order by keystone_id`, [controllerId]).catch(() => ({ rows: [] })),
       db.query(`select id::text,item_id::text,building_blueprint_map from dune.building_blueprints where player_id=$1 order by id`, [controllerId]).catch(() => ({ rows: [] })),
       portalVehicles(db, [actorId, controllerId, Number(identity.account_id)]).catch(() => ({ rows: [] })),
       portalGuild(db, identity).catch(() => null),
-      portalStorage(db, controllerId).catch(() => ({ containers: [], items: [], truncated: false })),
+      portalStorage(db, identity.controller_id, identity.character_name).catch(() => ({ containers: [], items: [], available: false })),
       portalLandsraad(db, controllerId).catch(() => null)
     ]);
     const leader = leaders.get(String(actorId)) || {};
-    const baseRows = (bases.rows || []).filter((base) =>
-      base.owner_name === identity.character_name ||
-      (base.shared_with || []).some((entry) => entry.name === identity.character_name));
+    const baseRows = bases;
     const fuelByBase = await portalGeneratorFuel(db, baseRows.map((base) => base.base_id)).catch(() => new Map());
     const waterByBase = new Map(await Promise.all(baseRows.map(async (base) => {
       const water = await baseWater(db, base.base_id).catch(() => ({
@@ -8581,7 +8644,7 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
         vehicles: vehicles.rows,
         bases: baseRows.map((base) => ({
           id: base.base_id, name: base.name, type: base.base_type,
-          ownership: base.owner_name === identity.character_name ? "Owned" : "Shared",
+          ownership: "Owned", ownerId: String(identity.controller_id), ownerName: identity.character_name || "",
           pieceCount: Number(base.piece_count || 0),
           placeableCount: Number(base.placeable_count || 0),
           buildingCount: Number(base.piece_count || 0) + Number(base.placeable_count || 0),
