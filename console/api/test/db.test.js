@@ -2393,13 +2393,14 @@ test("listPlayers preserves the filtered total when the requested page is empty"
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("information_schema.columns")) return { rows: [{ column_name: "online_status" }] };
       if (text.includes("count(distinct dedupe_key)")) return { rows: [{ total_players: 12 }] };
-      return { rows: [{ actor_id: null, total_count: 12 }] };
+      return { rows: [{ actor_id: null, total_count: 12, online_count: 2 }] };
     }
   };
 
   const result = await listPlayers(db, { page: 3, pageSize: 5 });
   assert.equal(result.totalCount, 12);
   assert.equal(result.totalPlayers, 12);
+  assert.equal(result.onlineCount, 2);
   assert.deepEqual(result.rows, []);
 });
 

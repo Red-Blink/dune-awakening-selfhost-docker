@@ -10,7 +10,7 @@ export type DungeonRun = {
   party: { controllerId: number; actorId: number | null; characterName: string | null }[];
 };
 
-type PlayersListResult = { rows: Record<string, unknown>[]; totalCount: number; totalPlayers: number; capabilities: Record<string, unknown>; reason?: string };
+type PlayersListResult = { rows: Record<string, unknown>[]; totalCount: number; totalPlayers: number; onlineCount?: number; capabilities: Record<string, unknown>; reason?: string };
 
 export type PlayerListSettings = {
   settings: { inactiveWeeks: number | null };
@@ -34,7 +34,7 @@ export const playersApi = {
     if (params.sortDirection) search.set("sortDirection", params.sortDirection);
     if (params.recentOnly) search.set("recentOnly", "1");
     const qs = search.toString();
-    return api<PlayersListResult>(`/api/players${qs ? `?${qs}` : ""}`);
+    return api<PlayersListResult>(`/api/players${qs ? `?${qs}` : ""}`, { cache: "no-store" });
   },
   // Fetches every matching player (not one UI page) for dropdowns/bulk actions/counts —
   // loops the paginated endpoint since the backend caps a single page at 200 rows.
@@ -54,7 +54,8 @@ export const playersApi = {
   },
   online: () => playersApi.listAll({ status: "online" }),
   onlineCount: async () => {
-    const result = await api<PlayersListResult>("/api/players/online?page=0&pageSize=1");
+    const result = await api<PlayersListResult>("/api/players/online?page=0&pageSize=1", { cache: "no-store" });
+    if (result.capabilities?.statusFilterApplied === false) return 0;
     return Number.isFinite(Number(result.totalCount)) ? Number(result.totalCount) : 0;
   },
   listSettings: () => api<PlayerListSettings>("/api/players/list-settings", { cache: "no-store" }),

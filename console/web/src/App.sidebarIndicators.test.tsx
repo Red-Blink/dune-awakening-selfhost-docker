@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { SidebarNavIndicators } from "./App";
+import { act, render, renderHook, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { SidebarNavIndicators, useSidebarOnlineCount } from "./App";
+import { playersApi } from "./api/players";
 
 describe("sidebar navigation indicators", () => {
   it("shows the online-player count only when players are online", () => {
@@ -19,5 +20,20 @@ describe("sidebar navigation indicators", () => {
 
     rerender(<SidebarNavIndicators item="Addons" onlinePlayerCount={0} addonUpdatesAvailable={false} />);
     expect(screen.queryByLabelText("Addon Update Available")).not.toBeInTheDocument();
+  });
+
+  it("keeps a newer Players table count when an older sidebar request completes", async () => {
+    let finishPoll!: (count: number) => void;
+    const poll = vi.spyOn(playersApi, "onlineCount").mockImplementationOnce(() => new Promise((resolve) => { finishPoll = resolve; }));
+    try {
+      const { result } = renderHook(() => useSidebarOnlineCount(true));
+      act(() => result.current.reportOnlinePlayerCount(2, performance.now()));
+      await act(async () => { finishPoll(1); });
+      expect(result.current.onlinePlayerCount).toBe(2);
+      act(() => result.current.reportOnlinePlayerCount(0, performance.now()));
+      expect(result.current.onlinePlayerCount).toBe(0);
+    } finally {
+      poll.mockRestore();
+    }
   });
 });
