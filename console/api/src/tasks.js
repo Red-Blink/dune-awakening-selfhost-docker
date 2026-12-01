@@ -171,7 +171,7 @@ export class TaskManager {
           result = await runDune(this.config, args, {
             allowedExitCodes: operation === "selfUpdateCheck" ? [0, 100] : [0],
             env: { ...(operation === "init" ? { DUNE_INIT_ASSUME_YES: "1" } : {}), ...(env || {}) },
-            timeoutMs: taskTimeoutMs(this.config, operation),
+            timeoutMs: taskTimeoutMs(this.config, operation, payload),
             onLine: (text, stream) => this.append(task, text, stream)
           });
         }
@@ -520,13 +520,16 @@ function shellQuote(value) {
   return `'${String(value).replace(/'/g, "'\\''")}'`;
 }
 
-export function taskTimeoutMs(config, operation) {
+export function taskTimeoutMs(config, operation, payload = {}) {
   if (operation === "selfUpdateCheck") return Math.min(config.commandTimeoutMs, 120_000);
   // Fresh-position capture can take two minutes before broker confirmation
   // and persistence verification begin. Do not kill a successfully published
   // spawn while its result is being verified.
   if (operation === "adminSpawnVehicle") return Math.max(config.commandTimeoutMs, 5 * 60 * 1000);
   if (operation === "experimentalTanksApply") return Math.max(config.commandTimeoutMs, 45 * 60 * 1000);
+  if (operation === "sietchesSetMax" && String(payload.map || "").trim().toLowerCase() === "polarcap_1") {
+    return Math.max(config.commandTimeoutMs, 30 * 60 * 1000);
+  }
   // Depot downloads first: these are not restarts and must not inherit a floor
   // sized for one.
   if (["init", "updateApply", "updateInstallAssets"].includes(operation)) {
