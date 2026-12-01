@@ -2,11 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { executeSeedRun, executeUnseedRun } from "../src/addonSeedJob.js";
-import { readSeedSchedule } from "../src/addonJobs.js";
+import { join, resolve } from "node:path";
+import { buildMarketSeedSql, executeSeedRun, executeUnseedRun, loadMarketSeedPlan } from "../src/addonSeedJob.js";
+import { loadBuybackSeedPlan, readSeedSchedule } from "../src/addonJobs.js";
+import {
+  marketContentPackStatus,
+  mergeBuybackSeedPlanWithOverrides,
+  mergeMarketSeedPlanWithOverrides,
+  readExcludedTemplateIds,
+  readUnsafeTemplateIds
+} from "../src/services/marketItemOverrides.js";
+import { MARKET_CONTENT_PACKS, marketCategoryMaskForBuild } from "../src/services/marketContentPacks.js";
 import { actionForRoute } from "../src/actions.js";
-import { marketBotStatus, saveMarketSeedSchedule } from "../src/services/exchangeMarket.js";
+import { importMarketSeedPlanFromCsv, marketBotStatus, saveMarketSeedSchedule } from "../src/services/exchangeMarket.js";
 import {
   MARKET_BOT_DISABLE_BACKUPS_PHRASE,
   marketBotSafetyBackupsEnabled,
@@ -20,6 +28,7 @@ const SAMPLE_PLAN = {
   generated_at: "2026-08-01T00:00:00+00:00",
   price_multiplier: 5,
   rows: [
+    { template_id: "PolarThing", display_name: "Polar Thing", kind: "resource", stack_size: 10, price: 1000, category_mask: 1, category_depth: 1, quality_level: 0, listings: 4, content: "1.6.0" },
     { template_id: "WaterBottle", display_name: "Water Bottle", kind: "resource", stack_size: 10, price: 1000, category_mask: 1, category_depth: 1, quality_level: 0, listings: 4 }
   ]
 };
@@ -27,6 +36,8 @@ const SAMPLE_PLAN = {
 function makeRepoRoot() {
   const repoRoot = mkdtempSync(join(tmpdir(), "dune-market-bot-settings-"));
   mkdirSync(join(repoRoot, "runtime/data"), { recursive: true });
+  mkdirSync(join(repoRoot, "runtime/generated"));
+  writeFileSync(join(repoRoot, "runtime/generated/image-tags.env"), "DUNE_WORLD_IMAGE_TAG=2194562-0-shipping\n");
   writeFileSync(join(repoRoot, "runtime/data/market-seed-plan.json"), JSON.stringify(SAMPLE_PLAN));
   return repoRoot;
 }
@@ -63,7 +74,7 @@ function runDeps(backups, sqlRow) {
 const fakeDb = { query: async () => ({ rows: [] }), transaction: async (fn) => fn({ query: async () => ({ rows: [] }) }) };
 
 test("safety backups default on when the settings file is missing, corrupt, or not an explicit false", withRepo((config) => {
-  assert.deepEqual(readMarketBotSettings(config), { safetyBackups: true });
+  assert.deepEqual(readMarketBotSettings(config), { safetyBackups: true, contentPacks: [] });
   writeRawSettings(config, "{not json");
   assert.equal(marketBotSafetyBackupsEnabled(config), true);
   writeRawSettings(config, JSON.stringify({ safetyBackups: "false" }));
@@ -79,9 +90,9 @@ test("disabling safety backups requires the confirmation phrase; re-enabling doe
 
   disableBackups(config);
   assert.equal(marketBotSafetyBackupsEnabled(config), false);
-  assert.deepEqual(JSON.parse(readFileSync(marketBotSettingsPath(config), "utf8")), { safetyBackups: false });
+  assert.deepEqual(JSON.parse(readFileSync(marketBotSettingsPath(config), "utf8")), { safetyBackups: false, contentPacks: [] });
 
-  assert.deepEqual(saveMarketBotSettings(config, { safetyBackups: true }), { safetyBackups: true });
+  assert.deepEqual(saveMarketBotSettings(config, { safetyBackups: true }), { safetyBackups: true, contentPacks: [] });
   assert.equal(marketBotSafetyBackupsEnabled(config), true);
 }));
 
@@ -91,15 +102,104 @@ test("settings saves reject non-boolean values and non-object payloads", withRep
   assert.equal(marketBotSafetyBackupsEnabled(config), true);
 }));
 
+test("content packs default off and fail closed on anything but a known id", withRepo((config) => {
+  for (const bad of ['{"contentPacks":"1.6.0"}', '{"contentPacks":true}', '{"contentPacks":["9.9.9"]}', "{not json"]) {
+    writeRawSettings(config, bad);
+    assert.deepEqual(readMarketBotSettings(config).contentPacks, [], bad);
+  }
+  for (const bad of ["1.6.0", true, ["9.9.9"], ["1.6.0", "9.9.9"], [null]]) {
+    assert.throws(() => saveMarketBotSettings(config, { contentPacks: bad }), /known content pack ids/);
+  }
+  assert.deepEqual(saveMarketBotSettings(config, { contentPacks: ["1.6.0", "1.6.0"] }).contentPacks, ["1.6.0"]);
+}));
+
+test("saving one setting keeps the other", withRepo((config) => {
+  saveMarketBotSettings(config, { contentPacks: ["1.6.0"] });
+  disableBackups(config);
+  assert.deepEqual(readMarketBotSettings(config), { safetyBackups: false, contentPacks: ["1.6.0"] });
+  saveMarketBotSettings(config, { contentPacks: [] });
+  assert.deepEqual(readMarketBotSettings(config), { safetyBackups: false, contentPacks: [] });
+}));
+
+test("reseed and buyback leave out a content pack until it is switched on", withRepo(async (config) => {
+  saveMarketSeedSchedule(config, { exchangeId: "42" });
+  const schedule = readSeedSchedule(config);
+  const seededSql = async () => {
+    const statements = [];
+    const deps = runDeps([], { listing_count: "4" });
+    await executeSeedRun(config, fakeDb, schedule, { ...deps, runSql: async (_db, sql) => { statements.push(sql); return { rows: [{ listing_count: "4" }] }; } });
+    return statements.join("\n");
+  };
+  const buybackIds = () => mergeBuybackSeedPlanWithOverrides(loadBuybackSeedPlan(config), {}, readExcludedTemplateIds(config)).rows.map((row) => row.templateId);
+
+  const off = await seededSql();
+  assert.match(off, /'WaterBottle'/);
+  assert.doesNotMatch(off, /PolarThing/);
+  assert.deepEqual(buybackIds(), ["WaterBottle"]);
+  assert.deepEqual(marketContentPackStatus(config), [{ id: "1.6.0", label: "Polar Cap (1.6.0)", items: 1, enabled: false }]);
+
+  saveMarketBotSettings(config, { contentPacks: ["1.6.0"] });
+  assert.match(await seededSql(), /'PolarThing'/);
+  assert.deepEqual(buybackIds().sort(), ["PolarThing", "WaterBottle"]);
+  assert.equal(marketContentPackStatus(config)[0].enabled, true);
+  assert.deepEqual(readUnsafeTemplateIds(config.repoRoot), [], "a content pack is not an unsafe item");
+}));
+
+test("a custom plan without a content column follows the switch", withRepo((config) => {
+  importMarketSeedPlanFromCsv(config, { csvText: "template_id,price\nPolarThing,10\nWaterBottle,10\n", name: "Custom" });
+  const ids = () => mergeMarketSeedPlanWithOverrides(loadMarketSeedPlan(config), {}, readExcludedTemplateIds(config)).rows.map((row) => row.templateId).sort();
+  assert.deepEqual(ids(), ["WaterBottle"]);
+  saveMarketBotSettings(config, { contentPacks: ["1.6.0"] });
+  assert.deepEqual(ids(), ["PolarThing", "WaterBottle"]);
+}));
+
+test("older builds keep the pre-expansion categories and exclusions despite a saved opt-in", withRepo((config) => {
+  saveMarketBotSettings(config, { contentPacks: ["1.6.0"] });
+  const planPath = join(config.repoRoot, "runtime/data/market-seed-plan.json");
+  writeFileSync(planPath, JSON.stringify({ ...SAMPLE_PLAN, unsafe_before_1_6: ["LegacyUnsafe"] }));
+  writeFileSync(join(config.repoRoot, "runtime/generated/image-tags.env"), "DUNE_WORLD_IMAGE_TAG=2181988-0-shipping\n");
+  assert.deepEqual(readExcludedTemplateIds(config).sort(), ["LegacyUnsafe", "PolarThing"]);
+  assert.deepEqual(marketContentPackStatus(config), []);
+  assert.equal(marketCategoryMaskForBuild("T6_Augment_Example_Schematic", "schematic", 0x04060000, false), 0x04040000);
+  assert.equal(marketCategoryMaskForBuild("T6_Augment_Example", "equippable", 0x04050000, false), 0x04030000);
+  assert.equal(marketCategoryMaskForBuild("T6_Augment_Example_Schematic", "schematic", 0x04060000, true), 0x04060000);
+}));
+
+test("switching a pack off and on keeps per-item overrides", withRepo((config) => {
+  const overrides = { overrides: { PolarThing: { 0: { enabled: false } } }, newItems: {} };
+  saveMarketBotSettings(config, { contentPacks: ["1.6.0"] });
+  const ids = mergeMarketSeedPlanWithOverrides(loadMarketSeedPlan(config), overrides, readExcludedTemplateIds(config)).rows.map((row) => row.templateId);
+  assert.deepEqual(ids, ["WaterBottle"], "an item the admin disabled stays disabled");
+}));
+
+test("every content tag in the bundled plan is a known pack and the base plan still seeds without it", () => {
+  const repoRoot = resolve(import.meta.dirname, "../../..");
+  const plan = JSON.parse(readFileSync(join(repoRoot, "runtime/data/market-seed-plan.json"), "utf8"));
+  const known = new Set(MARKET_CONTENT_PACKS.map((pack) => pack.id));
+  const packOf = new Map();
+  for (const row of plan.rows) {
+    if (row.content !== undefined) assert.ok(known.has(row.content), `${row.template_id} ${row.content}`);
+    if (packOf.has(row.template_id)) assert.equal(packOf.get(row.template_id), row.content, `${row.template_id} grades must share a pack`);
+    packOf.set(row.template_id, row.content);
+  }
+  const tagged = [...packOf].filter(([, pack]) => pack === "1.6.0").map(([id]) => id);
+  assert.equal(tagged.length, 318);
+  const excluded = [...plan.unsafe_template_ids, ...tagged];
+  const merged = mergeMarketSeedPlanWithOverrides(loadMarketSeedPlan({ repoRoot }), {}, excluded);
+  const sql = buildMarketSeedSql(merged, { exchangeId: "42", priceMultiplier: 5 });
+  assert.equal(merged.rows.length, plan.rows.filter((row) => !row.content).length);
+  for (const id of tagged) assert.ok(!sql.includes(`'${id}'`), id);
+});
+
 test("the settings route requires market write permission", () => {
   assert.equal(actionForRoute("/api/exchange/market/settings", "POST"), "exchange:market-write");
 });
 
 test("market bot status reports the safety backup setting", withRepo(async (config) => {
   const db = { query: async () => ({ rows: [{ exists: true }] }) };
-  assert.deepEqual((await marketBotStatus(config, db)).settings, { safetyBackups: true });
+  assert.deepEqual((await marketBotStatus(config, db)).settings, { safetyBackups: true, contentPacks: [] });
   disableBackups(config);
-  assert.deepEqual((await marketBotStatus(config, db)).settings, { safetyBackups: false });
+  assert.deepEqual((await marketBotStatus(config, db)).settings, { safetyBackups: false, contentPacks: [] });
 }));
 
 test("reseed backs up by default and skips the backup when disabled", withRepo(async (config) => {

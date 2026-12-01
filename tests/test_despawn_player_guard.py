@@ -18,7 +18,8 @@ class DespawnGuardTests(unittest.TestCase):
         (scripts / 'lib').mkdir(parents=True)
         (root / 'runtime/generated').mkdir()
         for relative in ('despawn-server.sh', 'landsraad-instance-cleanup.sh',
-                         'lib/postgres.sh', 'lib/ports.sh', 'lib/game-presence.sh'):
+                         'lib/postgres.sh', 'lib/ports.sh', 'lib/game-presence.sh',
+                         'lib/polar-worlds.sh'):
             if (ROOT / 'runtime/scripts' / relative).exists():
                 shutil.copyfile(ROOT / 'runtime/scripts' / relative, scripts / relative)
         (scripts / 'map-modes.sh').write_text('#!/bin/sh\nexit 1\n')

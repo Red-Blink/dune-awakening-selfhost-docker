@@ -16,6 +16,8 @@ import { resolve } from "node:path";
 import { writeJsonAtomic, clampInt } from "../jsonStore.js";
 import { applyExchangeCategoryToSeedRow } from "./exchangeCategoryMask.js";
 import { validateTemplateId } from "../duneDb/presentation.js";
+import { MARKET_CONTENT_PACKS, marketSupportsBloodAndIce } from "./marketContentPacks.js";
+import { readMarketBotSettings } from "./marketBotSettings.js";
 import { listCatalogItems } from "../adminCatalog.js";
 
 const seedPlanFileCache = new Map();
@@ -35,8 +37,12 @@ function readSeedPlanCached(path) {
   const baseTemplateIds = [...new Set((Array.isArray(plan?.rows) ? plan.rows : [])
     .map((row) => String(row?.template_id ?? row?.templateId ?? "").trim())
     .filter(Boolean))];
+  const contentByTemplate = new Map();
+  for (const row of Array.isArray(plan?.rows) ? plan.rows : []) {
+    if (row?.content) contentByTemplate.set(String(row.template_id ?? row.templateId ?? "").trim(), String(row.content));
+  }
   if (seedPlanFileCache.size > 16) seedPlanFileCache.clear();
-  seedPlanFileCache.set(path, { stamp, plan, unsafeIds, baseTemplateIds });
+  seedPlanFileCache.set(path, { stamp, plan, unsafeIds, baseTemplateIds, contentByTemplate });
   return plan;
 }
 
@@ -109,6 +115,46 @@ export function readUnsafeTemplateIds(repoRoot) {
   } catch {
     return [];
   }
+}
+
+// templateId -> content pack id, from the shipped plan. Keyed by template so a
+// custom CSV plan, which has no content column, follows the same switch.
+export function readContentByTemplate(repoRoot) {
+  const path = resolveSeedPlanFile(repoRoot);
+  if (!path) return new Map();
+  try {
+    readSeedPlanCached(path);
+    return seedPlanFileCache.get(path)?.contentByTemplate || new Map();
+  } catch {
+    return new Map();
+  }
+}
+
+// Every template the bot must leave out of reseeds and buyback: the unsafe list
+// plus content packs that are switched off.
+export function readExcludedTemplateIds(config) {
+  const supportsBloodAndIce = marketSupportsBloodAndIce(config.repoRoot);
+  const enabled = new Set(supportsBloodAndIce ? readMarketBotSettings(config).contentPacks : []);
+  const excluded = readUnsafeTemplateIds(config.repoRoot);
+  if (!supportsBloodAndIce) {
+    const path = resolveSeedPlanFile(config.repoRoot);
+    const legacyUnsafe = path ? readSeedPlanCached(path)?.unsafe_before_1_6 : null;
+    if (Array.isArray(legacyUnsafe)) excluded.push(...legacyUnsafe.map(String));
+  }
+  for (const [templateId, pack] of readContentByTemplate(config.repoRoot)) {
+    if (!enabled.has(pack)) excluded.push(templateId);
+  }
+  return excluded;
+}
+
+export function marketContentPackStatus(config) {
+  if (!marketSupportsBloodAndIce(config.repoRoot)) return [];
+  const enabled = new Set(readMarketBotSettings(config).contentPacks);
+  const counts = new Map();
+  for (const pack of readContentByTemplate(config.repoRoot).values()) counts.set(pack, (counts.get(pack) || 0) + 1);
+  return MARKET_CONTENT_PACKS
+    .filter((pack) => counts.has(pack.id))
+    .map((pack) => ({ ...pack, items: counts.get(pack.id), enabled: enabled.has(pack.id) }));
 }
 
 // New items are additions to the bundled plan, not another way to edit an

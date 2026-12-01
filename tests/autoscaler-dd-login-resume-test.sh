@@ -24,13 +24,13 @@ PY
 }
 
 # --- static wiring -------------------------------------------------------------------------
-scan="$(extract "scan_deepdesert_login_resumes()" "scan_idle_servers()")"
+scan="$(extract "scan_world_login_resumes()" "scan_idle_servers()")"
 code="$(grep -v '^[[:space:]]*#' <<<"$scan")"
-grep -q 'director_heal_due deepdesert_login_resume 5' <<<"$code"
+grep -q 'director_heal_due "${map}_login_resume" 5' <<<"$code"
 grep -qF 'director_logs --timestamps --since 150s' <<<"$code"
-grep -qF 'deepdesert_partition_spawn_in_progress "$partition_id" && continue' <<<"$code"
-grep -qF 'DEEPDESERT_LOGIN_ATTEMPTED_AT[$partition_id]="$started"' <<<"$code"
-grep -q 'map_is_disabled "DeepDesert_1"' <<<"$code"
+grep -qF 'world_partition_spawn_in_progress "$partition_id" && continue' <<<"$code"
+grep -qF 'WORLD_LOGIN_ATTEMPTED_AT[$partition_id]="$started"' <<<"$code"
+grep -q 'map_is_disabled "\$map"' <<<"$code"
 # Exactly one spawn call, and it is the exact-partition form. Never the bare-map form (or any
 # other argument): that picks the first unassigned dimension, not the one the player is in.
 test "$(grep -c 'spawn-server\.sh' <<<"$code")" -eq 1
@@ -49,16 +49,16 @@ grep -qF "when coalesce(wp.server_id, '') = '' then 'free'" <<<"$code"
 grep -qE "^[[:space:]]*when not exists \\($" <<<"$code"
 grep -qF "where fs.server_id = wp.server_id and coalesce(fs.alive, false)" <<<"$code"
 follow="$(extract "follow_director_travel_demand() {" "follow_director_travel_demand &")"
-grep -q 'scan_deepdesert_login_resumes' <<<"$follow"
+grep -q 'scan_world_login_resumes' <<<"$follow"
 # Story recovery stays first; the login resume must run before generic demand handling.
 story_at="$(grep -bo 'scan_rejected_story_returns' <<<"$follow" | head -n1 | cut -d: -f1)"
-resume_at="$(grep -bo 'scan_deepdesert_login_resumes' <<<"$follow" | head -n1 | cut -d: -f1)"
+resume_at="$(grep -bo 'scan_world_login_resumes' <<<"$follow" | head -n1 | cut -d: -f1)"
 demand_at="$(grep -bo 'scan_travel_demand' <<<"$follow" | head -n1 | cut -d: -f1)"
 test "$story_at" -lt "$resume_at"
 test "$resume_at" -lt "$demand_at"
 
 # --- behaviour: which partitions does a Director log ask us to spawn? -----------------------
-parser="$(extract "deepdesert_login_resume_partitions()" "scan_deepdesert_login_resumes()")"
+parser="$(extract "world_login_resume_partitions()" "scan_world_login_resumes()")"
 
 # The Director log is not trusted: the match is bounded and every line is cut before matching.
 parser_code="$(grep -v '^[[:space:]]*#' <<<"$parser")"
@@ -68,7 +68,7 @@ grep -qF 'Director\] ' <<<"$parser_code"
 grep -qF 'Player ([A-F0-9]+) requested WorldPartition' <<<"$parser_code"
 grep -qF 'refusal.match(' <<<"$parser_code"
 grep -qF "and wp.blocked = false" <<<"$code"
-grep -qF "and wp.map = 'DeepDesert_1'" <<<"$code"
+grep -qF "and wp.map = '\$map'" <<<"$code"
 grep -qF 'where wp.partition_id = ${partition_id}' <<<"$code"
 
 log="$(mktemp)"
@@ -103,7 +103,7 @@ epoch() { date -u -d "2026-10-30T$1Z" +%s; }
 # "Director] Player X requested" login line (99), and chat lines a player could cause to be
 # logged, with or without the Player prefix (98, 97).
 partitions="$(bash -c "$parser
-deepdesert_login_resume_partitions < \"$log\"")"
+world_login_resume_partitions < \"$log\"")"
 test "$(head -n5 <<<"$partitions")" = "8 AAAAAAAAAAAAAAAA $(epoch 14:52:50)
 36 BBBBBBBBBBBBBBBB $(epoch 14:53:10)
 40 DDDDDDDDDDDDDDDD $(epoch 14:53:30)
@@ -114,9 +114,9 @@ test "$(wc -l <<<"$partitions")" -eq 6
 
 # Empty or irrelevant input yields nothing and must not fail under set -e / pipefail.
 test -z "$(bash -c "set -euo pipefail; $parser
-printf '' | deepdesert_login_resume_partitions")"
+printf '' | world_login_resume_partitions")"
 test -z "$(bash -c "set -euo pipefail; $parser
-printf 'unrelated line\n' | deepdesert_login_resume_partitions")"
+printf 'unrelated line\n' | world_login_resume_partitions")"
 
 # A crafted or very long line must not stall the fast follower that runs this parse: the match is
 # bounded and each line is cut to 16 KiB. 800 KB of repeated openers with no closer finished in
@@ -124,12 +124,12 @@ printf 'unrelated line\n' | deepdesert_login_resume_partitions")"
 long_line="$(python3 -c "print('[14:00:00 1 INF Director] Player AAAAAAAAAAAAAAAA requested WorldPartition { ' * 10000)")"
 start_ns="$(date +%s%N)"
 test -z "$(printf '%s\n' "$long_line" | timeout 10 bash -c "$parser
-deepdesert_login_resume_partitions")"
+world_login_resume_partitions")"
 elapsed_ms=$(( ($(date +%s%N) - start_ns) / 1000000 ))
 test "$elapsed_ms" -lt 5000
 
 # --- behaviour: the scan only spawns a free, unstarted, not-recently-tried, enabled partition ---
-scan_fn="$(extract "scan_deepdesert_login_resumes()" "scan_idle_servers()")"
+scan_fn="$(extract "scan_world_login_resumes()" "scan_idle_servers()")"
 mkdir -p "$fixture/runtime/scripts"
 cat >"$fixture/runtime/scripts/spawn-server.sh" <<'SPAWN'
 #!/usr/bin/env bash
@@ -163,11 +163,11 @@ run_scan() {
     bash -c "set -euo pipefail
 $parser
 $scan_fn
-declare -A DEEPDESERT_LOGIN_SPAWNED_AT=()
-declare -A DEEPDESERT_LOGIN_ATTEMPTED_AT=()
-[ -z \"\$SPAWNED_AT8\" ] || DEEPDESERT_LOGIN_SPAWNED_AT[8]=\"\$SPAWNED_AT8\"
+declare -A WORLD_LOGIN_SPAWNED_AT=()
+declare -A WORLD_LOGIN_ATTEMPTED_AT=()
+[ -z \"\$SPAWNED_AT8\" ] || WORLD_LOGIN_SPAWNED_AT[8]=\"\$SPAWNED_AT8\"
 director_heal_due() {
-  case \" \$HELD \" in *\" \${1#deepdesert_login_spawn_} \"*) return 1 ;; esac
+  case \" \$HELD \" in *\" \${1#world_login_spawn_} \"*) return 1 ;; esac
   return 0
 }
 director_logs() { printf '%s\n' \"\$*\" >>\"\$LOG_ARGS\"; [ \"\$READER\" = ok ] || return 1; cat \"\$LOG_FILE\"; }
@@ -183,7 +183,7 @@ psql_value() {
 }
 dynamic_container_name_for_partition() { [ \"\$1\" = 8 ] && printf '%s' \"\$CONTAINER8\"; return 0; }
 t0=\$(date +%s%N)
-scan_deepdesert_login_resumes
+scan_world_login_resumes
 t1=\$(date +%s%N)
 wait
 t2=\$(date +%s%N)
@@ -191,32 +191,32 @@ printf 'scan_ms=%s total_ms=%s\n' \$(( (t1 - t0) / 1000000 )) \$(( (t2 - t0) / 1
 if [ \"\${REPEAT_SCAN:-0}\" = 1 ]; then
   # The test cooldown stub allows another attempt; production waits 60s.
   export SPAWN_MODE=ok
-  scan_deepdesert_login_resumes
+  scan_world_login_resumes
   wait
   test \"\$(grep -c '^SPAWNED 8$' \"\$SPAWN_LOG\")\" -eq 2
   export STATE8=taken
-  scan_deepdesert_login_resumes
+  scan_world_login_resumes
   wait
   export STATE8=free
-  scan_deepdesert_login_resumes
+  scan_world_login_resumes
   wait
   test \"\$(grep -c '^SPAWNED 8$' \"\$SPAWN_LOG\")\" -eq 2
 fi"
     wait
   ) >"$fixture/scan.out"
 }
-spawned() { sed -n 's/^SPAWN deepdesert-login-resume partition=\([0-9]*\) .*/\1/p' "$fixture/scan.out" | sort -n | paste -sd' ' -; }
+spawned() { sed -n 's/^SPAWN login-resume map=DeepDesert_1 partition=\([0-9]*\)$/\1/p' "$fixture/scan.out" | sort -n | paste -sd' ' -; }
 field() { sed -n "s/.*$1=\([0-9]*\).*/\1/p" "$fixture/timing"; }
 
 # 8, 36 and 40 are refused; 36 has a live server. 8 and 40 are free and idle, so each is spawned
 # once, with the player that was refused to it, and the spawn script saw exactly those calls.
 run_scan free free taken "" "" no ok ok
 test "$(spawned)" = "8 40"
-grep -qF 'SPAWN deepdesert-login-resume partition=8 player=AAAAAAAAAAAAAAAA' "$fixture/scan.out"
-grep -qF 'SPAWN deepdesert-login-resume partition=40 player=DDDDDDDDDDDDDDDD' "$fixture/scan.out"
+grep -qF 'SPAWN login-resume map=DeepDesert_1 partition=8' "$fixture/scan.out"
+grep -qF 'SPAWN login-resume map=DeepDesert_1 partition=40' "$fixture/scan.out"
 test "$(sort "$fixture/spawn.log" | paste -sd'|' -)" = "SPAWNED 40|SPAWNED 8"
 # Success is reported as a completion line with an exit code, never as an ERROR.
-test "$(grep -c '^DONE deepdesert-login-resume partition=[0-9]* rc=0 ' "$fixture/scan.out")" -eq 2
+test "$(grep -c '^DONE login-resume map=DeepDesert_1 partition=[0-9]* rc=0 ' "$fixture/scan.out")" -eq 2
 ! grep -q '^ERROR' "$fixture/scan.out"
 # The log is read with timestamps and the documented 150 s window.
 grep -qx -- '--timestamps --since 150s' "$fixture/logs.args"
@@ -246,7 +246,7 @@ run_scan "" free taken "" "" no ok ok; test "$(spawned)" = "40"
 # visible to the operator.
 run_scan free free taken dune-server-deepdesert-1-8 "" no ok ok
 test "$(spawned)" = "40"
-grep -qF 'SKIP deepdesert-login-resume partition=8 reason=container-present-unbound' "$fixture/scan.out"
+grep -qF 'SKIP login-resume map=DeepDesert_1 partition=8 reason=container-present-unbound' "$fixture/scan.out"
 
 # The cooldown is per partition: holding 8 must not suppress 40, and vice versa.
 run_scan free free taken "" "8" no ok ok; test "$(spawned)" = "40"
@@ -256,7 +256,7 @@ run_scan free free taken "" "8 40" no ok ok; test -z "$(spawned)"
 # An operator-disabled Deep Desert is never spawned, and the operator can see why.
 run_scan free free taken "" "" yes ok ok
 test -z "$(spawned)"
-grep -qF 'SKIP deepdesert-login-resume reason=map-disabled' "$fixture/scan.out"
+grep -qF 'SKIP login-resume map=DeepDesert_1 reason=map-disabled' "$fixture/scan.out"
 
 # A failing spawn is reported with its exit code and never as a completion.
 run_scan free free taken "" "" no fail ok
@@ -278,6 +278,10 @@ test "$(field total_ms)" -ge 900
 # An unreadable Director log is a warning and no spawn, never a crash of the follower.
 run_scan free free taken "" "" no ok fail
 test -z "$(spawned)"
-grep -qF 'WARN Deep Desert login resume scan could not read the Director log' "$fixture/scan.out"
+grep -qF 'WARN DeepDesert_1 login resume scan could not read the Director log' "$fixture/scan.out"
+
+polar_resumes="$(sed -n '/PartitionId = 40,.*Map = DeepDesert_1,/s/Map = DeepDesert_1,/Map = PolarCap_1,/p' "$log" | bash -c "$parser
+world_login_resume_partitions PolarCap_1")"
+test "$(awk '{print $1}' <<<"$polar_resumes")" = 40
 
 echo "autoscaler deep desert login resume checks passed"

@@ -10,6 +10,7 @@ import { clampInt, writeJsonAtomic } from "./jsonStore.js";
 import { isFiefClaimPlaceable } from "./blueprintSafety.js";
 import { journeyCards, planJourneyChange } from "./duneDb/journeyProgress.js";
 import { withLiveMapSector } from "./liveMapSector.js";
+import { POLAR_SINK_REGIONS } from "./polarSinkRegions.js";
 import { renderPlayerMessageTemplate } from "./services/messageTemplate.js";
 import { CARE_PACKAGE_SERVER_PERSONA, FUNCOM_GM_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 import {
@@ -3636,6 +3637,31 @@ const LIVE_MAP_CONFIGS = {
     maxY: 1165416,
     flipY: false,
     defaultPartitionId: 8
+  },
+  // Game update 1.6.0. From the 1.6.0 test client: the image is the inner 8x8
+  // landscape HLOD colour bakes (T_LANDSCAPE_heightmap_x*_y*_LOD1_Packed_D,
+  // 512 px each, hill-shaded from the landscape heightmaps), which cover exactly DA_PolarCap_1_FullscreenMapData's
+  // Extents +/-203200 around (0,0); static markers land on the matching
+  // roads and cave mouths. DT_MapsInfo
+  // names the map "PolarCap_1", so actors are expected to carry that name; not
+  // yet confirmed against a 1.6.0 server. requiresPartition hides the tab until
+  // a PolarCap_1 partition exists.
+  PolarCap: {
+    key: "PolarCap",
+    label: "Polar Sink",
+    actorMap: "PolarCap_1",
+    image: "/images/maps/polar-sink.webp",
+    iceShelfImage: "/images/maps/polar-sink-ice-shelf.webp",
+    regions: POLAR_SINK_REGIONS,
+    width: 4096,
+    height: 4096,
+    minX: -203200,
+    maxX: 203200,
+    minY: -203200,
+    maxY: 203200,
+    flipY: false,
+    defaultPartitionId: 0,
+    requiresPartition: true
   }
 };
 
@@ -3679,7 +3705,8 @@ export async function liveMapPartitions(db) {
       -- the same translation in the other direction) -- without this, a
       -- partition sourced from world_partition would never match either
       -- map tab.
-      coalesce(case lower(wp.map) when 'deepdesert_1' then 'DeepDesert' when 'survival_1' then 'HaggaBasin' else wp.map end, '') as map,
+      -- PolarCap_1 has no separate friendly name (DT_MapsInfo row = instance name).
+      coalesce(case lower(wp.map) when 'deepdesert_1' then 'DeepDesert' when 'survival_1' then 'HaggaBasin' when 'polarcap_1' then 'PolarCap_1' else wp.map end, '') as map,
       wp.partition_id,
       coalesce(nullif(wp.label, ''), nullif(wp.map, ''), 'Partition ' || wp.partition_id::text) as name,
       ${hasActors ? "count(a.id) filter (where a.transform is not null)::int" : "0"} as marker_count,
@@ -3692,9 +3719,9 @@ export async function liveMapPartitions(db) {
     -- CB_Ecolab_*, CB_Overland_*, Overmap, ...) carry a real, non-null
     -- server_id too -- they are genuinely running server processes, just
     -- not ones the Live Map exposes a tab for. nullif(server_id, '') alone
-    -- does not exclude them; only the two instance names the map-name
+    -- does not exclude them; only the instance names the map-name
     -- translation above actually understands are real Live Map partitions.
-    where wp.partition_id > 0 and lower(wp.map) in ('deepdesert_1', 'survival_1')
+    where wp.partition_id > 0 and lower(wp.map) in ('deepdesert_1', 'survival_1', 'polarcap_1')
     group by wp.partition_id, wp.map, wp.label
     order by map, wp.partition_id`);
   return { rows: result.rows.map((row) => ({ ...row, partition_id: Number(row.partition_id || 0), marker_count: Number(row.marker_count || 0), alive: row.alive == null ? null : Boolean(row.alive), ready: row.ready == null ? null : Boolean(row.ready) })) };
@@ -4368,7 +4395,9 @@ export async function liveMapFlourSandFieldRows(db, map = "") {
 // matching the suffix instead both fixes that false positive and is what
 // the live map's Ore/Pickup sub-grouping keys off of.
 const POI_CATEGORY_PATTERNS = {
-  ore: ["%Ore", "%Pickup", "%Rock"],
+  // Polar Sink (1.6.0) resource nodes have no suffix; matched by exact name
+  // (DT_PolarCap_FullscreenMapMarkers rows).
+  ore: ["%Ore", "%Pickup", "%Rock", "GlacialIce", "SalvagedPlastic", "IrradiatedParts"],
   scrap: ["%scrap%", "%fuelcell%"],
   flora: ["%bush%", "%primrose%", "%saguaro%"],
   hazard: ["%hazard%"],
@@ -4386,7 +4415,9 @@ const POI_CATEGORY_PATTERNS = {
   poi: [
     "%cave%", "%ecolab%", "%sietch%",
     "%dojo%", "%vendor%", "%choam%", "%bank%", "%tradingpost%",
-    "%taxi%", "%imperialconsulate%", "%shipwreck%"
+    "%taxi%", "%imperialconsulate%", "%shipwreck%",
+    // Exact, so Overmap_Poi_Dungeon stays out. PolarCave already matches %cave%.
+    "Dungeon"
   ]
 };
 
@@ -8288,58 +8319,126 @@ function portalExchangeOverview(market) {
   };
 }
 
-export async function portalStorage(db, playerControllerId) {
+// A totem is the logical claim. A live claim can own several building rows,
+// so use the same oldest building ID as the Console's Bases tab.
+const PORTAL_OWNED_CLAIMS_SQL = `
+  select a.id actor_id, min(bi.building_id) base_id, a.partition_id,
+         coalesce(a.map, '') map, a.transform, ${BASE_NAME_SQL} name,
+         ${BASE_TYPE_SQL} base_type, count(distinct (bi.building_id, bi.instance_id))::int piece_count
+  from dune.permission_actor_rank par
+  join dune.actors a on a.id = par.permission_actor_id
+  join dune.totems t on t.id = a.id
+  join dune.actor_fgl_entities f on f.actor_id = a.id
+  join dune.building_instances bi on bi.owner_entity_id = f.entity_id
+  join dune.buildings b on b.id = bi.building_id
+  left join dune.permission_actor pa on pa.actor_id = a.id
+  where par.player_id = $1 and par.rank = ${PERMISSION_OWNER_RANK}
+    and a.partition_id > 0 and a.transform is not null
+  group by a.id, a.class, a.partition_id, a.map, a.transform, pa.actor_name`;
+
+async function portalOwnedBases(db, playerControllerId) {
   const result = await db.query(`
-    with owned_containers as (
-      select distinct p.id,
-        coalesce(max(case when pa.actor_name not like '##%' and pa.actor_name <> 'None' then pa.actor_name end)
-          over (partition by p.id), p.building_type) container_name,
-        coalesce(a.map, '') map
-      from dune.placeables p
-      join dune.actors a on a.id=p.id
-      join dune.actor_fgl_entities afe on afe.entity_id=p.owner_entity_id
-      join dune.permission_actor_rank par on par.permission_actor_id=afe.actor_id
-      left join dune.permission_actor pa on pa.actor_id=par.permission_actor_id
-      where par.player_id=$1 and par.rank=1 and p.is_hologram=false
-        and p.owner_entity_id is not null and p.owner_entity_id<>0
+    with owned_claims as (${PORTAL_OWNED_CLAIMS_SQL})
+    select c.base_id::text, c.name, c.base_type, c.partition_id, c.map, c.piece_count,
+           ((c.transform).location).x x, ((c.transform).location).y y, ((c.transform).location).z z,
+           (select count(distinct p.id) from dune.actor_fgl_entities f
+             join dune.placeables p on p.owner_entity_id=f.entity_id
+             join dune.actors a on a.id=p.id and a.partition_id=c.partition_id
+             where f.actor_id=c.actor_id and p.is_hologram=false)::int placeable_count
+    from owned_claims c
+    order by lower(c.name), c.base_id`, [playerControllerId]);
+  return result.rows || [];
+}
+
+const PORTAL_STORAGE_MAX_ROWS = 2000;
+const PORTAL_STORAGE_MAX_BYTES = 400 * 1024;
+
+function portalStorageName(value) {
+  return String(value || "").replace(/^ph[_\s-]+/i, "").replace(/_Placeable$/i, "")
+    .replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/_/g, " ").trim().slice(0, 120);
+}
+
+export async function portalStorage(db, playerControllerId, ownerName = "") {
+  const result = await db.query(`
+    with owned_claims as (${PORTAL_OWNED_CLAIMS_SQL}), owned_containers as (
+      select distinct on (p.id) p.id, p.building_type, pa.actor_name container_name,
+        c.base_id::text, c.name base_name, c.partition_id, coalesce(nullif(a.map, ''), c.map) map
+      from owned_claims c
+      join dune.actor_fgl_entities f on f.actor_id=c.actor_id
+      join dune.placeables p on p.owner_entity_id=f.entity_id and p.is_hologram=false
+      join dune.actors a on a.id=p.id and a.partition_id=c.partition_id
+      left join dune.permission_actor pa on pa.actor_id=p.id
+      where exists (select 1 from dune.inventories inv where inv.actor_id=p.id and inv.max_item_count>=0)
+      order by p.id, c.base_id
     ), item_rows as (
-      select oc.id::text container_id,oc.container_name,oc.map,
-        i.template_id,coalesce(i.quality_level,0)::int quality_level,
-        count(*)::int stack_count,coalesce(sum(i.stack_size),0)::bigint::text quantity
+      select oc.id, lower(i.template_id) template_id, min(i.template_id) original_template_id,
+        coalesce(i.quality_level,0)::int quality_level,
+        count(*)::int stack_count,coalesce(sum(i.stack_size),0)::bigint quantity
       from owned_containers oc
-      join dune.inventories inv on inv.actor_id=oc.id
+      join dune.inventories inv on inv.actor_id=oc.id and inv.max_item_count>=0
       join dune.items i on i.inventory_id=inv.id
-      group by oc.id,oc.container_name,oc.map,i.template_id,i.quality_level
+      where nullif(i.template_id, '') is not null
+      group by oc.id, lower(i.template_id), coalesce(i.quality_level,0)
+    ), container_totals as (
+      select id, count(*)::int item_types, sum(quantity) total_quantity
+      from item_rows group by id
+    ), ranked as (
+      select oc.*, i.template_id, i.original_template_id, i.quality_level, i.stack_count, i.quantity,
+             coalesce(ct.item_types,0) item_types, coalesce(ct.total_quantity,0) container_quantity,
+             row_number() over (partition by oc.id order by i.template_id, i.quality_level) row_in_container
+      from owned_containers oc
+      left join item_rows i on i.id=oc.id
+      left join container_totals ct on ct.id=oc.id
+    ), page as (
+      select * from ranked order by row_in_container, base_id, id, template_id, quality_level limit $2
+    ), totals as (
+      select (select count(*) from item_rows)::int total_item_rows,
+             (select count(*) from owned_containers)::int total_containers,
+             (select coalesce(sum(quantity),0) from item_rows) total_quantity
     )
-    select * from item_rows
-    order by container_name,template_id,quality_level
-    limit 750`, [playerControllerId]);
+    select page.*, page.id::text as container_id, totals.*
+    from totals left join page on true
+    order by row_in_container, base_id, id, template_id, quality_level`, [playerControllerId, PORTAL_STORAGE_MAX_ROWS]);
   const containers = new Map();
+  const items = [];
+  let remainingBytes = PORTAL_STORAGE_MAX_BYTES;
+  const totalItemRows = Number(result.rows?.[0]?.total_item_rows) || 0;
+  const totalContainers = Number(result.rows?.[0]?.total_containers) || 0;
+  const totalQuantity = Number(result.rows?.[0]?.total_quantity) || 0;
+  const itemMetadata = adminItemMetadata();
   for (const row of result.rows || []) {
-    const id = String(row.container_id || "");
-    const container = containers.get(id) || {
-      id,
-      name: String(row.container_name || "Storage"),
-      map: String(row.map || ""),
-      itemTypes: 0,
-      totalQuantity: 0
+    if (!row.container_id) continue;
+    const id = String(row.container_id), existing = containers.get(id);
+    const buildingType = String(row.building_type || "");
+    const typeName = BASE_INVENTORY_TYPES.storage.buildingTypes[buildingType.toLowerCase()] || portalStorageName(buildingType) || "Storage";
+    const container = existing || {
+      id, name: portalCustomActorName(row.container_name).slice(0, 120) || typeName,
+      typeName, map: String(row.map || "").slice(0, 120), partitionId: Number(row.partition_id) || 0,
+      baseId: String(row.base_id), baseName: String(row.base_name || "").slice(0, 120),
+      ownerId: String(playerControllerId), ownerName: String(ownerName || "").slice(0, 120),
+      itemTypes: Number(row.item_types) || 0, totalQuantity: Number(row.container_quantity) || 0
     };
-    container.itemTypes += 1;
-    container.totalQuantity += Number(row.quantity) || 0;
-    containers.set(id, container);
-  }
-  return {
-    truncated: (result.rows || []).length >= 750,
-    containers: [...containers.values()],
-    items: (result.rows || []).map((row) => ({
-      containerId: String(row.container_id || ""),
-      containerName: String(row.container_name || "Storage"),
-      map: String(row.map || ""),
-      templateId: String(row.template_id || ""),
-      qualityLevel: Number(row.quality_level) || 0,
-      stackCount: Number(row.stack_count) || 0,
+    const templateId = String(row.template_id || "");
+    const label = itemMetadata.get(row.original_template_id)?.name;
+    const item = templateId ? {
+      containerId: id, containerName: container.name, map: container.map, templateId,
+      displayName: portalStorageName(label || row.original_template_id || templateId),
+      qualityLevel: Number(row.quality_level) || 0, stackCount: Number(row.stack_count) || 0,
       quantity: Number(row.quantity) || 0
-    }))
+    } : null;
+    const bytes = (existing ? 0 : Buffer.byteLength(JSON.stringify(container)) + 1) +
+      (item ? Buffer.byteLength(JSON.stringify(item)) + 1 : 0);
+    if (bytes > remainingBytes) break;
+    remainingBytes -= bytes;
+    if (!existing) containers.set(id, container);
+    if (item) items.push(item);
+  }
+  const omittedItemRows = totalItemRows - items.length;
+  const omittedContainers = totalContainers - containers.size;
+  return {
+    truncated: omittedItemRows > 0 || omittedContainers > 0,
+    totalItemRows, totalContainers, totalQuantity, omittedItemRows, omittedContainers,
+    containers: [...containers.values()], items
   };
 }
 
@@ -8471,22 +8570,17 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
       playerCraftingRecipes(db, actorId).catch(() => ({ rows: [] })),
       playerResearchItems(db, actorId).catch(() => ({ rows: [] })),
       playerJourney(db, actorId, journeyTagsData).catch(() => ({ rows: {} })),
-      // includeGenerators: false — portalGeneratorFuel is called below for just
-      // this player's bases, so letting listBases resolve it for all 200 would
-      // run the same CTE twice per identity.
-      listBases(db, { pageSize: 200, includeGenerators: false }).catch(() => ({ rows: [] })),
+      portalOwnedBases(db, identity.controller_id).catch(() => []),
       db.query(`select coalesce((properties->'TechKnowledgePlayerComponent'->>'m_TechKnowledgePoints')::bigint,0)::text intel from dune.actors where id=$1`, [actorId]).catch(() => ({ rows: [] })),
       db.query(`select keystone_id::text from dune.purchased_specialization_keystones where player_id=$1 order by keystone_id`, [controllerId]).catch(() => ({ rows: [] })),
       db.query(`select id::text,item_id::text,building_blueprint_map from dune.building_blueprints where player_id=$1 order by id`, [controllerId]).catch(() => ({ rows: [] })),
       portalVehicles(db, [actorId, controllerId, Number(identity.account_id)]).catch(() => ({ rows: [] })),
       portalGuild(db, identity).catch(() => null),
-      portalStorage(db, controllerId).catch(() => ({ containers: [], items: [], truncated: false })),
+      portalStorage(db, identity.controller_id, identity.character_name).catch(() => ({ containers: [], items: [], available: false })),
       portalLandsraad(db, controllerId).catch(() => null)
     ]);
     const leader = leaders.get(String(actorId)) || {};
-    const baseRows = (bases.rows || []).filter((base) =>
-      base.owner_name === identity.character_name ||
-      (base.shared_with || []).some((entry) => entry.name === identity.character_name));
+    const baseRows = bases;
     const fuelByBase = await portalGeneratorFuel(db, baseRows.map((base) => base.base_id)).catch(() => new Map());
     const waterByBase = new Map(await Promise.all(baseRows.map(async (base) => {
       const water = await baseWater(db, base.base_id).catch(() => ({
@@ -8550,7 +8644,7 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
         vehicles: vehicles.rows,
         bases: baseRows.map((base) => ({
           id: base.base_id, name: base.name, type: base.base_type,
-          ownership: base.owner_name === identity.character_name ? "Owned" : "Shared",
+          ownership: "Owned", ownerId: String(identity.controller_id), ownerName: identity.character_name || "",
           pieceCount: Number(base.piece_count || 0),
           placeableCount: Number(base.placeable_count || 0),
           buildingCount: Number(base.piece_count || 0) + Number(base.placeable_count || 0),
@@ -8710,18 +8804,22 @@ const VEHICLE_MODULE_KNOWN_MAXIMA_SQL = `known_template_maxima(template_id, max_
     ('ornithoptermediumgenerator_6'::text, 2000::numeric)
 )`;
 
+// The 1.6 save schema adds quality_level. Older servers still have ungraded
+// modules, which share the baseline durability of grade zero.
+const VEHICLE_MODULE_GRADE_SQL = `coalesce((to_jsonb(vm)->>'quality_level')::integer, 0)`;
+
 const VEHICLE_STATUS_CTES_SQL = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, module_raw as (
-  select vm.id, vm.vehicle_id, vm.template_id,
+  select vm.id, vm.vehicle_id, vm.template_id, ${VEHICLE_MODULE_GRADE_SQL} as grade,
     (vm.stats->'FVehicleModuleDurabilityStats'->1->>'CurrentDurability')::numeric own_current,
     nullif((vm.stats->'FVehicleModuleDurabilityStats'->1->>'DecayedMaxDurability')::numeric, 0) own_decayed,
     nullif((vm.stats->'FVehicleModuleDurabilityStats'->1->>'MaxDurability')::numeric, 0) own_max,
     known.max_durability known_max
   from dune.vehicle_modules vm
-  left join known_template_maxima known on known.template_id=lower(vm.template_id)
+  left join known_template_maxima known on known.template_id=lower(vm.template_id) and ${VEHICLE_MODULE_GRADE_SQL} = 0
 ), module_observed as (
   select module_raw.*,
-    count(own_current) over(partition by template_id)::int current_samples,
-    max(own_current) over(partition by template_id) observed_max
+    count(own_current) over(partition by template_id, grade)::int current_samples,
+    max(own_current) over(partition by template_id, grade) observed_max
   from module_raw
 ), module_durability as (
   select id, vehicle_id, template_id,
@@ -9635,7 +9733,11 @@ const FUEL_BURN_SECONDS = {
   windtrapfilter1: 3 * 60 * 60,
   windtrapfilter2: 8 * 60 * 60,
   windtrapfilter3: 12 * 60 * 60,
-  windtrapfilter4: 24 * 60 * 60
+  windtrapfilter4: 24 * 60 * 60,
+  // 1.6.0, not measured: SolidFuelStats.BurnTime in DT_ItemTableSolidFuel from
+  // the public test client. That table matches every measured value above.
+  isotopefuel: 2 * 60 * 60,
+  processedice: 2.5
 };
 
 // Funcom's 1.4.10.2 hotfix applies a temporary 2x uptime multiplier to
@@ -9688,6 +9790,20 @@ const GENERATOR_TYPES = {
     buildingTypes: ["spicegenerator_placeable"],
     refill: { templateId: "SpicedFuelCell", stackSize: 499, maxStacks: 1, totalCap: 499 }
   },
+  // 1.6.0, from the public test client: BP_IsotopeGenerator_Placeable has the
+  // same 5-slot / 100-volume inventory as the fuel generator, but Isotope Fuel
+  // is volume 0.27, so 370 units should fill it. No refill until a 1.6.0 server
+  // confirms that: it is listed but never written. Both building_type spellings
+  // are listed, as for the 1.6.0 entries in BASE_INVENTORY_TYPES. The 2026
+  // uptime event ended before it existed, so the event never covers it.
+  isotope: {
+    name: "Isotope Generator",
+    fuelName: "Isotope Fuel",
+    fuels: ["isotopefuel"],
+    buildingTypes: ["isotopegenerator_placeable", "c4isotopegenerator_placeable"],
+    uptimeEvent: false,
+    refill: null
+  },
   windTurbineOmni: {
     name: "Omnidirectional Wind Turbine",
     fuelName: "Low-grade Lubricant",
@@ -9738,10 +9854,23 @@ const GENERATOR_TYPES = {
     windtrap: true,
     volumeCap: 5,
     refill: { templateId: "WindTrapFilter4", stackSize: 5, maxStacks: 1, totalCap: 5 }
+  },
+  // 1.6.0, from the public test client. Burns Processed Ice to speed up
+  // refineries and draws 400 power, so like a windtrap it stays out of the
+  // base-level generator totals. Its 5 slots / volume 25 should hold 25,000 ice
+  // (17h 21m), but no refill until a 1.6.0 server confirms that.
+  coolingSystem: {
+    name: "Industrial Cooling System",
+    fuelName: "Processed Ice",
+    fuels: ["processedice"],
+    buildingTypes: ["supercooler_placeable", "c4supercooler_placeable"],
+    uptimeEvent: false,
+    consumer: true,
+    refill: null
   }
 };
 
-const GENERATOR_TYPE_ORDER = ["fuel", "spice", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap"];
+const GENERATOR_TYPE_ORDER = ["fuel", "spice", "isotope", "windTurbineOmni", "windTurbineDirectional", "windtrap", "largeWindtrap", "coolingSystem"];
 
 // Flattened (generator_type, template_id) pairs and (template_id, seconds) pairs,
 // shaped for unnest() so the query never interpolates a fuel name.
@@ -9774,6 +9903,8 @@ function refillCaps(repoRoot) {
   const caps = {};
   for (const type of GENERATOR_TYPE_ORDER) {
     const defaults = GENERATOR_TYPES[type].refill;
+    // No shipped cap means no refill, and an override cannot enable one.
+    if (!defaults) continue;
     const merged = { ...defaults, ...(overrides[type] || {}) };
     merged.templateId = defaults.templateId;
     merged.stackSize = clampInt(merged.stackSize, defaults.stackSize, 1, 10000);
@@ -9901,10 +10032,10 @@ export async function portalGeneratorFuel(db, baseIds, { now = new Date() } = {}
       uptimeEventEndsAt: uptimePolicy.endsAt,
       generators: []
     };
-    // Windtraps get their own card (generators[]) and count, but stay out of
-    // the base-level power totals below.
-    if (GENERATOR_TYPES[type].windtrap) {
-      current.windtrapCount += detail.generatorCount;
+    // Windtraps and cooling systems get their own card (generators[]), but stay
+    // out of the base-level power totals below.
+    if (GENERATOR_TYPES[type].windtrap || GENERATOR_TYPES[type].consumer) {
+      if (GENERATOR_TYPES[type].windtrap) current.windtrapCount += detail.generatorCount;
       current.generators.push(detail);
       current.generators.sort((left, right) =>
         GENERATOR_TYPE_ORDER.indexOf(left.type) - GENERATOR_TYPE_ORDER.indexOf(right.type));
@@ -11758,7 +11889,9 @@ export async function refillBaseGenerators(db, repoRoot, baseId) {
   return db.transaction(async (tx) => {
     if (await baseIsBackedUp(tx, target)) throw new Error(BASE_REFILL_BACKED_UP_MESSAGE);
     const itemColumns = await columnsFor(tx, "items");
-    const devices = await baseGenerators(tx, target);
+    // Types without a cap are not refillable; a base with nothing else has
+    // nothing to do, which also lets a queued entry for it be dropped.
+    const devices = (await baseGenerators(tx, target)).filter((device) => caps[device.generator_type]);
     if (!devices.length) throw new Error(NO_POWER_DEVICES_MESSAGE);
 
     const refilled = [];
@@ -12733,6 +12866,17 @@ const WATER_TYPES = {
     buildingTypes: ["largewatercistern_placeable"],
     capacity: 100000
   },
+  // 1.6.0, not live-confirmed: m_WaterCapacity from the public test client's
+  // DT_PlaceableData_Functional_PolarCap. The same field gives exactly the
+  // confirmed capacities above. Its asset is DA_BLD_B1C4_WaterTower_Placeable,
+  // so both spellings are listed. Refill stays off until a 1.6.0 server
+  // confirms the capacity.
+  waterTower: {
+    name: "Water Tower",
+    buildingTypes: ["watertower_placeable", "b1c4_watertower_placeable"],
+    capacity: 750000,
+    refillable: false
+  },
   windtrap: {
     name: "Windtrap",
     buildingTypes: ["windtrap_placeable"],
@@ -12766,7 +12910,7 @@ const WATER_TYPES = {
 };
 
 const WATER_TYPE_ORDER = [
-  "waterCistern", "mediumWaterCistern", "largeWaterCistern",
+  "waterCistern", "mediumWaterCistern", "largeWaterCistern", "waterTower",
   "windtrap", "largeWindtrap", "bloodWaterExtractor", "bloodWaterExtractorAdvanced"
 ];
 
@@ -12876,7 +13020,7 @@ export async function baseWater(db, baseId) {
   return { supported: true, baseId: target, containers };
 }
 
-// Every water device at a base, individually. Refill and the auto-refill scan
+// Every refillable water device at a base, individually. Refill and the auto-refill scan
 // (like baseGeneratorFuelLevels) need to see and write each one, not just a
 // per-type total -- entity_id is resolved here through the same guarded
 // lateral used by baseWater, so reading and writing can never disagree about
@@ -12910,7 +13054,7 @@ export async function baseWaterDevices(db, baseId) {
       limit 1
     ) entity on true
     order by placeable_id`, [target, types, buildingTypes]);
-  return result.rows;
+  return result.rows.filter((row) => WATER_TYPES[row.water_type]?.refillable !== false);
 }
 
 export async function supportsWaterRefill(db) {
@@ -13084,7 +13228,23 @@ const BASE_INVENTORY_TYPES = {
       // asset name shipped in the paks. Both are listed so a rename in a
       // future patch cannot silently empty the tab.
       spicesilo_placeable: "Small Storage Container",
-      smallstoragecontainer_placeable: "Small Storage Container"
+      smallstoragecontainer_placeable: "Small Storage Container",
+      // Game update 1.6.0 (Polar Cap), from the public test client only. Each
+      // ships as DA_BLD_C4<Name>_Placeable while its placement-data row drops
+      // the C4, and no placed instance has been seen yet, so both spellings
+      // are listed. Labels are the patents' in-game names.
+      ammocontainer_placeable: "Ammunition Chest",
+      c4ammocontainer_placeable: "Ammunition Chest",
+      componentscontainer_placeable: "Salvage Locker",
+      c4componentscontainer_placeable: "Salvage Locker",
+      medicalcontainer_placeable: "Medical Storage Bin",
+      c4medicalcontainer_placeable: "Medical Storage Bin",
+      orecontainer_placeable: "Mineral Vault",
+      c4orecontainer_placeable: "Mineral Vault",
+      sandcontainer_placeable: "Sand Silo",
+      c4sandcontainer_placeable: "Sand Silo",
+      schematiccontainer_placeable: "Schematic Archive",
+      c4schematiccontainer_placeable: "Schematic Archive"
     }
   },
   refining: {
@@ -13099,7 +13259,12 @@ const BASE_INVENTORY_TYPES = {
       // Large are separate buildables, unlike the size-prefixed ore ones.
       spicerefinery_placeable: "Spice Refinery",
       mediumspicerefinery_placeable: "Medium Spice Refinery",
-      largespicerefinery_placeable: "Large Spice Refinery"
+      largespicerefinery_placeable: "Large Spice Refinery",
+      // 1.6.0, both spellings as for the storage entries above.
+      icerefinery_placeable: "Ice Refinery",
+      c4icerefinery_placeable: "Ice Refinery",
+      fastrefinery_placeable: "Rapid Refinery",
+      c4fastrefinery_placeable: "Rapid Refinery"
     }
   },
   crafting: {
@@ -13130,7 +13295,10 @@ const BASE_INVENTORY_TYPES = {
       // singular "Vehicle" a prior pak-only read assumed.
       advanced_vehiclesfabricator_placeable: "Advanced Vehicles Fabricator",
       advancedweaponsfabricator_placeable: "Advanced Weapons Fabricator",
-      advancedwearablesfabricator_placeable: "Advanced Garment Fabricator"
+      advancedwearablesfabricator_placeable: "Advanced Garment Fabricator",
+      // 1.6.0, both spellings as for the storage entries above.
+      polarfabricator_placeable: "Polar Fabricator",
+      c4polarfabricator_placeable: "Polar Fabricator"
     }
   },
   other: {
@@ -14543,12 +14711,12 @@ export async function repairGear(db, id) {
 // Vehicle-module rows in current dedicated-server databases commonly omit
 // MaxDurability altogether. Prefer a verified game maximum, then a stored
 // maximum for the exact module; otherwise infer a conservative cap only when
-// at least two modules of that template provide a positive current or
+// at least two modules of that template and grade provide a positive current or
 // decayed-cap sample.
 // Both repair queries use this CTE so their eligibility and reported counts
 // cannot disagree.
 const VEHICLE_REPAIR_TEMPLATE_MAXIMA_CTE = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, module_samples as (
-  select vm.template_id,
+  select vm.template_id, ${VEHICLE_MODULE_GRADE_SQL} as grade,
          case
            when (durability->>'CurrentDurability') ~ '^[0-9]+(\\.[0-9]+)?$'
              then (durability->>'CurrentDurability')::numeric
@@ -14563,13 +14731,13 @@ const VEHICLE_REPAIR_TEMPLATE_MAXIMA_CTE = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, 
          end as stored_max_durability,
          known.max_durability as known_max_durability
   from dune.vehicle_modules vm
-  left join known_template_maxima known on known.template_id=lower(vm.template_id)
+  left join known_template_maxima known on known.template_id=lower(vm.template_id) and ${VEHICLE_MODULE_GRADE_SQL} = 0
   cross join lateral (select vm.stats->'FVehicleModuleDurabilityStats'->1 as durability) d
   where jsonb_typeof(vm.stats->'FVehicleModuleDurabilityStats') = 'array'
     and jsonb_array_length(vm.stats->'FVehicleModuleDurabilityStats') >= 2
     and jsonb_typeof(durability) = 'object'
 ), template_maxima as (
-  select template_id,
+  select template_id, grade,
          coalesce(
            max(known_max_durability),
            max(stored_max_durability),
@@ -14582,8 +14750,10 @@ const VEHICLE_REPAIR_TEMPLATE_MAXIMA_CTE = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, 
          ) as max_durability,
          max(known_max_durability) as known_max_durability
   from module_samples
-  group by template_id
+  group by template_id, grade
 )`;
+
+const VEHICLE_REPAIR_MAXIMA_JOIN = `left join template_maxima tm on tm.template_id = vm.template_id and tm.grade = ${VEHICLE_MODULE_GRADE_SQL}`;
 
 const VEHICLE_REPAIR_EFFECTIVE_MAX_SQL = `coalesce(
   tm.known_max_durability,
@@ -14630,7 +14800,7 @@ export async function inspectVehicleDecayRepair(db, id, { thresholdPercent = 50 
              coalesce(a.partition_id, 0)::int as partition_id
       from dune.vehicle_modules vm
       join dune.actors a on a.id = vm.vehicle_id
-      left join template_maxima tm on tm.template_id = vm.template_id
+      ${VEHICLE_REPAIR_MAXIMA_JOIN}
       cross join lateral (select vm.stats->'FVehicleModuleDurabilityStats'->1 as durability) d
       where (
           a.owner_account_id = $1
@@ -14716,7 +14886,7 @@ export async function repairVehicleDecay(db, id, { thresholdPercent = 50 } = {})
                ) as effective_max
         from dune.vehicle_modules vm
         join dune.actors a on a.id = vm.vehicle_id
-        left join template_maxima tm on tm.template_id = vm.template_id
+        ${VEHICLE_REPAIR_MAXIMA_JOIN}
         where (
             a.owner_account_id = $1
             ${permissionOwnershipClause}
@@ -14750,7 +14920,7 @@ export async function repairVehicleDecay(db, id, { thresholdPercent = 50 } = {})
                ${VEHICLE_REPAIR_EFFECTIVE_MAX_SQL} as max_durability
         from dune.vehicle_modules vm
         join dune.actors a on a.id = vm.vehicle_id
-        left join template_maxima tm on tm.template_id = vm.template_id
+        ${VEHICLE_REPAIR_MAXIMA_JOIN}
         cross join lateral (
           select vm.stats->'FVehicleModuleDurabilityStats'->1 as durability
         ) d
