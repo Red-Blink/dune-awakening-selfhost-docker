@@ -343,12 +343,10 @@ apply_live_memory_to_container() {
 }
 
 apply_polar_default_to_running_worlds() {
-  local memory="$1" containers container partition failed=0
+  local memory="$1" containers container failed=0
   containers="$(docker ps --format '{{.Names}}')" || return 1
   while IFS= read -r container; do
-    [[ "$container" =~ ^dune-server-polarcap-1-([0-9]+)$ ]] || continue
-    partition="${BASH_REMATCH[1]}"
-    [ -z "$(env_value "DUNE_MEMORY_PARTITION_$partition" || true)" ] || continue
+    [[ "$container" =~ ^dune-server-polarcap-1-[0-9]+$ ]] || continue
     apply_live_memory_to_container "$container" "$memory" || failed=1
   done <<< "$containers"
   return "$failed"
@@ -393,11 +391,7 @@ show_status() {
   echo
 
   if [ -s "$CATALOG" ]; then
-    local polar_partitions=""
-    if grep -Eq '^DUNE_MEMORY_PARTITION_[0-9]+=' .env 2>/dev/null; then
-      polar_partitions="$(source runtime/scripts/lib/postgres.sh && dune_psql -At -c "select partition_id from dune.world_partition where map='PolarCap_1';")" 2>/dev/null || polar_partitions=""
-    fi
-    python3 - "$CATALOG" "$SERVER_CATALOG" ".env" "$polar_partitions" <<'PY'
+    python3 - "$CATALOG" "$SERVER_CATALOG" ".env" <<'PY'
 import json
 import re
 import sys
@@ -482,17 +476,13 @@ for row in catalog:
 
     rows.append((name, display))
 
-known_polar_ids = {str(row.get("id")) for row in partition_rows if row.get("map") == "PolarCap_1"}
-partition_rows.extend({"map": "PolarCap_1", "id": int(partition)} for partition in sys.argv[4].splitlines()
-                      if partition.isdecimal() and partition not in known_polar_ids)
-
 print(f"{'MAP':<28} MEMORY")
 for name, display in rows:
     print(f"{name:<28} {display}")
 for row in sorted(partition_rows, key=lambda item: (str(item.get("map", "")), int(item.get("dimension") or 0), int(item.get("id") or 0))):
     name = str(row.get("map", ""))
     partition_id = str(row.get("id") or "").strip()
-    if not name or not partition_id:
+    if not name or not partition_id or name == "PolarCap_1":
         continue
     override = env.get(f"DUNE_MEMORY_PARTITION_{partition_id}", "")
     if name != "Survival_1" and not override:
@@ -532,7 +522,7 @@ This affects future spawned/restarted maps that do not have a map-specific overr
 Running maps will not be restarted automatically for default memory changes.
 EOF
   elif [ "$map" = "PolarCap_1" ]; then
-    printf 'Set the default memory per Polar Sink world to %s? Running worlds without an override will be updated live.\n' "$memory"
+    printf 'Set memory per Polar Sink world to %s? All running Polar Sink worlds will be updated live.\n' "$memory"
   elif [ "${DUNE_MEMORY_SKIP_RESTART:-0}" = "1" ]; then
     printf 'Set memory for %s to %s? The limit will be updated live.\n' "$map" "$memory"
   else
@@ -611,6 +601,10 @@ set_memory() {
 
   partition="$(partition_id_for_target "$target" || true)"
   if [ -n "$partition" ]; then
+    if is_polar_memory_partition "$partition"; then
+      echo "Polar Sink worlds share one memory limit. Set the limit for PolarCap_1." >&2
+      return 1
+    fi
     confirm_set "partition $partition" "$memory" || exit 1
     key="$(env_key_for "$target")"
     set_env_raw "$key" "$memory"
@@ -644,6 +638,22 @@ set_memory() {
   else
     restart_map_if_running "$map"
   fi
+}
+
+is_polar_memory_partition() {
+  local partition="$1"
+  if [[ "$(running_info_for_partition "$partition")" == "dynamic|dune-server-polarcap-1-$partition|$partition" ]]; then
+    return 0
+  fi
+  [ -s "$CATALOG" ] || return 1
+  python3 - "$CATALOG" "$partition" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+rows = json.loads(Path(sys.argv[1]).read_text())
+raise SystemExit(0 if any(str(row.get("id")) == sys.argv[2] and row.get("map") == "PolarCap_1" for row in rows) else 1)
+PY
 }
 
 unset_memory() {
