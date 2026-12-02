@@ -75,9 +75,13 @@ if [ -s runtime/generated/director-character-transfer.ini ]; then
   ' runtime/generated/director-character-transfer.ini >> runtime/director/config/director_config.ini
 fi
 
+# Host installs do not ship jq, and a missing jq read as "map not in the
+# catalog", which silently dropped the Polar Sink and Facility sections.
 has_catalog_map() {
   [ -s runtime/generated/server-catalog.json ] &&
-    jq -e --arg map "$1" 'any(.[]; .map == $map)' runtime/generated/server-catalog.json >/dev/null
+    python3 -c 'import json, sys
+catalog = json.load(open("runtime/generated/server-catalog.json"))
+sys.exit(0 if any(isinstance(row, dict) and row.get("map") == sys.argv[1] for row in catalog) else 1)' "$1"
 }
 
 cat >> runtime/director/config/director_config.ini <<'EOF'
