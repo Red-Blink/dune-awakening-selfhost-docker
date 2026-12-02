@@ -7888,7 +7888,7 @@
     "API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 679,
+        "line": 681,
         "nearby": [
           "Collapse API Keys",
           "Expand API Keys",
@@ -8440,7 +8440,7 @@
       },
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 705,
+        "line": 707,
         "nearby": [
           "Expand API Keys",
           "API Keys",
@@ -14344,7 +14344,7 @@
     "Collapse API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 679,
+        "line": 681,
         "nearby": [
           "Expand Webhooks",
           "Webhooks",
@@ -14440,7 +14440,7 @@
     "Collapse Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 667,
+        "line": 669,
         "nearby": [
           "Expand Discord Bot",
           "Discord Bot",
@@ -14572,7 +14572,7 @@
     "Collapse Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 673,
+        "line": 675,
         "nearby": [
           "Expand Encrypted API Access",
           "Encrypted API Access",
@@ -21938,7 +21938,7 @@
     "Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 667,
+        "line": 669,
         "nearby": [
           "Collapse Encrypted API Access",
           "Expand Encrypted API Access",
@@ -22717,7 +22717,7 @@
     "Expand API Keys": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 679,
+        "line": 681,
         "nearby": [
           "Webhooks",
           "Collapse API Keys",
@@ -22813,7 +22813,7 @@
     "Expand Encrypted API Access": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 667,
+        "line": 669,
         "nearby": [
           "Discord Bot",
           "Collapse Encrypted API Access",
@@ -22945,7 +22945,7 @@
     "Expand Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 673,
+        "line": 675,
         "nearby": [
           "Encrypted API Access",
           "Collapse Webhooks",
@@ -23430,7 +23430,7 @@
     "Files Checklist": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 731,
+        "line": 733,
         "nearby": [
           "Special Character",
           "Runtime Configuration",
@@ -24657,7 +24657,7 @@
     "Found": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 732,
+        "line": 734,
         "nearby": [
           "Runtime Configuration",
           "Files Checklist",
@@ -31929,7 +31929,7 @@
     "Lowercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 706,
+        "line": 708,
         "nearby": [
           "API Keys",
           "At Least 13 Characters",
@@ -33304,7 +33304,7 @@
     "Missing": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 732,
+        "line": 734,
         "nearby": [
           "Files Checklist",
           "Found",
@@ -36341,7 +36341,7 @@
     "Number": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 708,
+        "line": 710,
         "nearby": [
           "Lowercase Letter",
           "Uppercase Letter",
@@ -46932,7 +46932,7 @@
     "Runtime Configuration": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 718,
+        "line": 720,
         "nearby": [
           "Number",
           "Special Character",
@@ -46944,7 +46944,7 @@
     "Runtime file checks have not loaded yet.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 733,
+        "line": 735,
         "nearby": [
           "Found",
           "Missing",
@@ -52314,7 +52314,7 @@
     "Special Character": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 709,
+        "line": 711,
         "nearby": [
           "Uppercase Letter",
           "Number",
@@ -59162,7 +59162,7 @@
     "Uppercase Letter": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 707,
+        "line": 709,
         "nearby": [
           "At Least 13 Characters",
           "Lowercase Letter",
@@ -60583,7 +60583,7 @@
     "Webhooks": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
-        "line": 673,
+        "line": 675,
         "nearby": [
           "Collapse Webhooks",
           "Expand Webhooks",
