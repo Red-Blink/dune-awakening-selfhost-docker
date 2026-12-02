@@ -423,6 +423,32 @@ describe("fork sections in the Settings tabs", () => {
     expect(screen.getByDisplayValue("one-time-bot-token")).toBeTruthy();
   });
 
+  // Collapsing the card used to unmount the section and lose the token for good (#1395).
+  it("keeps a revealed Discord bot token when its card is collapsed, and shows it again on expand", async () => {
+    window.localStorage.setItem("arrakis.settingsTab", "api");
+    mockApi.mockImplementation((path: string) => {
+      if (path === "/api/auth/me") return Promise.resolve({ secondFactorEnrolled: false } as never);
+      if (path === "/api/settings/discord-bot") {
+        return Promise.resolve({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true } as never);
+      }
+      return Promise.resolve({ config: { port: 8088 }, publicDirectory: {}, serverConfig: {} } as never);
+    });
+    mockPost.mockResolvedValue({ ok: true, token: "one-time-bot-token" } as never);
+    render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn().mockResolvedValue(true)} />);
+    fireEvent.click(await screen.findByLabelText("Expand Discord Bot"));
+    fireEvent.click(await screen.findByRole("button", { name: /Regenerate Token/i }));
+    await screen.findByText(/cannot be undone/i);
+    fireEvent.click(screen.getByRole("button", { name: /Regenerate$/i }));
+    const token = await screen.findByDisplayValue("one-time-bot-token");
+
+    fireEvent.click(screen.getByLabelText("Collapse Discord Bot"));
+    expect(token.closest("[hidden]")).not.toBeNull();
+    expect(screen.getByDisplayValue("one-time-bot-token")).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText("Expand Discord Bot"));
+    expect(screen.getByDisplayValue("one-time-bot-token").closest("[hidden]")).toBeNull();
+  });
+
   it("drops the Discord bot section from other tabs again when no token is on screen", async () => {
     window.localStorage.setItem("arrakis.settingsTab", "api");
     mockBackend({ enrolled: false });

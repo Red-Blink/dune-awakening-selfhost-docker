@@ -39,6 +39,7 @@ Keep a Changelog style, grouped by upstream base version, newest first.
 
 ### Fixed
 
+- **Collapsing the Discord Bot card no longer discards the one-time token (#1395).** The card unmounted its section on collapse, and the server never shows the token again. The section now stays mounted, hidden, while a token is on screen, and shows it again when the card is expanded.
 - **Deep Desert PvP/PvE labels survive another map gaining or losing a partition (#1386).** Adding or removing a partition on any other map no longer resets the Deep Desert `PvE` / `PvP` labels to `DeepDesert_0` / `DeepDesert_1`. The partition scripts no longer call `dune.update_partition_labels(true)`, which relabelled every map; a new row gets its native label from the insert trigger and a single-partition reset recomputes only that row (Red-Blink `0e2679a6`, merged in the upstream sync). Reproduced offline against a restored production backup before the change.
 
 ### Security
