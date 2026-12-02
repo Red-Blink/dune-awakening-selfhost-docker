@@ -23,7 +23,7 @@ import {
 } from "../src/duneDb.js";
 import { BASE_REFILL_BACKED_UP_MESSAGE, deleteBaseCompletely } from "../src/duneDb.js";
 import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests } from "../src/duneDb.js";
-import { listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime } from "../src/duneDb.js";
+import { listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, storageBuildingTypeKeys, trackPlayerPlaytime } from "../src/duneDb.js";
 
 beforeEach(() => {
   _resetPlayerTargetCacheForTests();
@@ -2180,50 +2180,86 @@ test("playtime tracker recreates its Console-owned table after a database restor
   assert.equal(calls.filter((call) => call.text.includes("with currently_online as")).length, 2);
 });
 
-test("storage discovery includes verified developer storage containers", async () => {
+// Exact building_type spellings of every container the Storage list and the
+// live-map markers must show. The five that existed before 1.6.0 are listed first
+// on purpose: removing any one of them has to fail this test, not hide chests.
+const LEGACY_STORAGE_TYPES = [
+  "SpiceSilo_Placeable",
+  "GenericContainer_Placeable",
+  "StorageContainer_Placeable",
+  "MediumStorageContainer_Placeable",
+  "Developer_StorageContainer_Placeable"
+];
+const POLAR_STORAGE_TYPES = ["Ammo", "Components", "Medical", "Ore", "Sand", "Schematic"].flatMap((kind) => [`${kind}Container_Placeable`, `C4${kind}Container_Placeable`]);
+const EXPECTED_STORAGE_TYPES = [...LEGACY_STORAGE_TYPES, "SmallStorageContainer_Placeable", ...POLAR_STORAGE_TYPES];
+
+function storageDb(rowsFor = () => []) {
   const calls = [];
-  const db = {
+  return {
+    calls,
     query: async (text, values = []) => {
       calls.push({ text, values });
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("to_regprocedure")) return { rows: [{ exists: false }] };
       if (text.includes("information_schema.columns")) return { rows: [] };
+      if (text.includes("from dune.placeables p")) return { rows: rowsFor(text) };
       return { rows: [] };
     }
   };
+}
 
+test("the storage queries bind every storage container type from BASE_INVENTORY_TYPES as one text array", async () => {
+  const db = storageDb();
   await listStorage(db);
   await liveMapStorage(db);
-
-  const storageQueries = calls.filter((call) => call.text.includes("p.building_type in"));
-  assert.equal(storageQueries.length, 2);
-  for (const query of storageQueries) {
-    assert.match(query.text, /Developer_StorageContainer_Placeable/);
+  const queries = db.calls.filter((call) => call.text.includes("from dune.placeables p"));
+  assert.equal(queries.length, 2);
+  const expected = EXPECTED_STORAGE_TYPES.map((type) => type.toLowerCase()).sort();
+  for (const query of queries) {
+    const typeList = query.values.find(Array.isArray);
+    assert.ok(typeList, "the type list must be a bound array parameter");
+    assert.deepEqual([...typeList].sort(), expected);
+    assert.ok(query.text.includes("lower(p.building_type) = any($1::text[])"), "the type list must be matched as lower(p.building_type) = any($1::text[])");
+    assert.doesNotMatch(query.text, /_Placeable/i, "no building_type may be spliced into the SQL text");
   }
+  assert.deepEqual(storageBuildingTypeKeys(), queries[0].values.find(Array.isArray));
 });
 
-test("storage discovery includes the 1.6.0 type-restricted containers under both spellings", async () => {
-  const calls = [];
-  const db = {
-    query: async (text, values = []) => {
-      calls.push({ text, values });
-      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
-      if (text.includes("to_regprocedure")) return { rows: [{ exists: false }] };
-      if (text.includes("information_schema.columns")) return { rows: [] };
-      return { rows: [] };
-    }
-  };
+test("each pre-1.6.0 container type and each 1.6.0 type is in the storage list", () => {
+  const keys = new Set(storageBuildingTypeKeys());
+  for (const type of LEGACY_STORAGE_TYPES) assert.ok(keys.has(type.toLowerCase()), `${type} missing from the storage types`);
+  for (const type of POLAR_STORAGE_TYPES) assert.ok(keys.has(type.toLowerCase()), `${type} missing from the storage types`);
+  assert.ok(keys.has("smallstoragecontainer_placeable"));
+  assert.equal(keys.size, EXPECTED_STORAGE_TYPES.length, "an unexpected storage type was added; list it above");
+});
 
-  await listStorage(db);
-  await liveMapStorage(db);
+test("live map storage keeps the map filter on $1 and binds the type list after it", async () => {
+  const db = storageDb();
+  await liveMapStorage(db, "DeepDesert");
+  const query = db.calls.find((call) => call.text.includes("from dune.placeables p"));
+  assert.equal(query.values.length, 2);
+  assert.equal(query.values[0], "DeepDesert");
+  assert.deepEqual(query.values[1], storageBuildingTypeKeys());
+  assert.ok(query.text.includes("a.map = $1"));
+  assert.ok(query.text.includes("lower(p.building_type) = any($2::text[])"));
+});
 
-  const expected = ["Ammo", "Components", "Medical", "Ore", "Sand", "Schematic"].flatMap((kind) => [`${kind}Container_Placeable`, `C4${kind}Container_Placeable`]);
-  expected.push("SmallStorageContainer_Placeable");
-  const storageQueries = calls.filter((call) => call.text.includes("p.building_type in"));
-  assert.equal(storageQueries.length, 2);
-  for (const query of storageQueries) {
-    for (const type of expected) assert.ok(query.text.includes(`'${type}'`), `${type} missing from the storage query`);
-  }
+test("storage rows without a custom name show the readable container type", async () => {
+  const listDb = storageDb(() => [
+    { id: 1, name: "", class: "OreContainer_Placeable", map: "Survival_1", item_count: 0, owner_name: "" },
+    { id: 2, name: "", class: "SpiceSilo_Placeable", map: "Survival_1", item_count: 0, owner_name: "" },
+    { id: 3, name: "My chest", class: "GenericContainer_Placeable", map: "Survival_1", item_count: 0, owner_name: "" }
+  ]);
+  const list = await listStorage(listDb);
+  assert.deepEqual(list.rows.map((row) => row.name), ["Mineral Vault", "Small Storage Container", "My chest"]);
+  assert.equal(list.rows[0].class, "OreContainer_Placeable", "the class column stays the raw building_type");
+
+  const markerDb = storageDb(() => [
+    { id: 1, type: "storage", name: "C4SandContainer_Placeable", class: "C4SandContainer_Placeable", map: "DeepDesert", partition_id: 1, item_count: 0, x: 1, y: 2, z: 3 },
+    { id: 2, type: "storage", name: "Water store", class: "StorageContainer_Placeable", map: "DeepDesert", partition_id: 1, item_count: 0, x: 4, y: 5, z: 6 }
+  ]);
+  const markers = await liveMapStorage(markerDb);
+  assert.deepEqual(markers.rows.map((row) => row.name), ["Sand Silo", "Water store"]);
 });
 
 test("players query excludes the reserved fresh-install GM identity from rows and totals", async () => {
