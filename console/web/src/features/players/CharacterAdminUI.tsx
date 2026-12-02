@@ -29,7 +29,7 @@ import type { RestartGate } from "../server/restartQueueGuard";
 const PlayerBasesPanel = lazy(() => import("../bases/BasesPanel").then((module) => ({ default: module.BasesPanel })));
 
 type CraftingRecipeRow = { recipeId: string; displayName: string; category: string; source: string; qualityLevel: number; unlocked: boolean };
-type ResearchItemRow = { itemKey: string; displayName: string; category: string; productGroup: string; type: string; unlockedState: string; unlocked: boolean; isNew: boolean; recipeId: string; recipeUnlocked: boolean; unlockKind: string; unlockId: string; unlockMaterialized: boolean; researchPurchased: boolean; actionable: boolean; needsUnlockRepair: boolean };
+type ResearchItemRow = { itemKey: string; displayName: string; category: string; productGroup: string; type: string; unlockedState: string; unlocked: boolean; isNew: boolean; recipeId: string; recipeUnlocked: boolean; unlockKind: string; unlockId: string; unlockMaterialized: boolean; researchPurchased: boolean; locked?: boolean; actionable: boolean; needsUnlockRepair: boolean };
 type SkillModuleCatalogRow = { skillModule: string; category: string; id: string; maxLevel: number };
 type LearnedSkillModuleRow = { module_id?: unknown; moduleId?: unknown; id?: unknown; level?: unknown; rank?: unknown; skill_points_spent?: unknown; skillPointsSpent?: unknown };
 type SkillCard = { name: string; type: string; rank: string };
@@ -1082,7 +1082,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       secondaryActionLabel="Result"
       secondaryActionClassName="playerAdmin_schematicResultCell"
       actionClassName="playerAdmin_schematicActionCell"
-      action={(row) => <button className="playerAdmin_stateActionButton" title={!row.actionable && !row.unlocked ? "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries." : undefined} disabled={!dbPlayerId || !Boolean(row.actionable) || Boolean(row.unlocked) || Boolean(playerAdmin_busyActionKey)} onClick={() => playerAdmin_unlockResearchItem(row as unknown as ResearchItemRow)}>{playerAdmin_busyActionKey === `research:${row.itemKey}` ? (row.needsUnlockRepair ? "Repairing..." : "Researching...") : row.unlocked ? "Researched" : !row.actionable ? "Group Entry" : row.needsUnlockRepair ? "Repair Unlock" : "Research"}</button>}
+      action={(row) => <button className="playerAdmin_stateActionButton" title={!row.actionable && !row.unlocked ? (row.locked ? "The game keeps this entry locked, so it cannot be unlocked here." : "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries.") : undefined} disabled={!dbPlayerId || !Boolean(row.actionable) || Boolean(row.unlocked) || Boolean(playerAdmin_busyActionKey)} onClick={() => playerAdmin_unlockResearchItem(row as unknown as ResearchItemRow)}>{playerAdmin_busyActionKey === `research:${row.itemKey}` ? (row.needsUnlockRepair ? "Repairing..." : "Researching...") : row.unlocked ? "Researched" : !row.actionable ? (row.locked ? "Locked" : "Group Entry") : row.needsUnlockRepair ? "Repair Unlock" : "Research"}</button>}
     />
   );
   const playerAdmin_journeySortStory = useSortState();
@@ -1170,6 +1170,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     Exploration: ["Salvage Products", "Copper Products", "Iron Products", "Steel Products", "Aluminum Products", "Duraluminum Products", "Plastanium Products"],
     Vehicles: ["Copper Products", "Iron Products", "Steel Products", "Aluminum Products", "Duraluminum Products", "Plastanium Products"],
     Augmentations: ["Garment Augmentations", "Melee Weapon Augmentations", "Ranged Weapon Augmentations", "Generic Augmentations"],
+    Polar: ["Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"],
     Uniques: ["Copper Products", "Iron Products", "Steel Products", "Aluminum Products", "Duraluminum Products", "Plastanium Products"]
   };
   const playerAdmin_skillTrees = PLAYER_ADMIN_SKILL_TREES;

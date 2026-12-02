@@ -8046,6 +8046,45 @@ test("research listing uses TechKnowledge item keys and selected player state", 
   assert.ok(calls.some((call) => call.text.includes("TechKnowledgePlayerComponent") && call.text.includes("all_research")));
 });
 
+test("research listing puts Polar entries on the Polar tab and marks game-locked ones", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchListRows: [
+      { item_key: "BLD_WaterTower_Patent", unlocked_state: "NotPurchased", is_new: true },
+      { item_key: "BLD_AmmoContainer_Patent", unlocked_state: "ManuallyLocked", is_new: false },
+      { item_key: "DA_GRP_ExplorationSuit_Choam_06", unlocked_state: "NotPurchased", is_new: true },
+      { item_key: "RCP_SandbikeHull_7_Recipe", unlocked_state: "NotPurchased", is_new: true },
+      { item_key: "RCP_HealthPackRecipe", unlocked_state: "Purchased", is_new: false }
+    ],
+    craftingListRows: [{ recipe_id: "HealthPackRecipe" }]
+  });
+  const result = await playerResearchItems(db, 123);
+  const byKey = new Map(result.rows.map((row) => [row.itemKey, row]));
+  assert.equal(byKey.get("BLD_WaterTower_Patent").category, "Polar");
+  assert.equal(byKey.get("BLD_WaterTower_Patent").productGroup, "Water Discipline");
+  assert.equal(byKey.get("DA_GRP_ExplorationSuit_Choam_06").productGroup, "Water Discipline");
+  assert.equal(byKey.get("RCP_SandbikeHull_7_Recipe").productGroup, "Vehicles");
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").productGroup, "Construction");
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").locked, true);
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").actionable, false);
+  assert.equal(byKey.get("BLD_WaterTower_Patent").locked, false);
+  assert.notEqual(byKey.get("RCP_HealthPackRecipe").category, "Polar");
+});
+
+test("research unlock refuses an entry the game keeps locked and writes nothing", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchExists: true,
+    currentResearchItems: [{ ItemKey: "BLD_AmmoContainer_Patent", bIsNewEntry: false, UnlockedState: "ManuallyLocked" }],
+    buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
+  });
+  await assert.rejects(
+    () => unlockResearchItem(db, 123, { itemKey: "BLD_AmmoContainer_Patent" }),
+    /locked by the game.*Nothing was changed/
+  );
+  assert.equal(calls.some((call) => call.text.includes("update dune.actors") || call.text.includes("update dune.building_progression")), false);
+});
+
 test("research listing exposes purchased entries whose build recipe needs repair", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {

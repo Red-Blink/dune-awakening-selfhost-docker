@@ -7951,6 +7951,7 @@ export async function playerResearchItems(db, id) {
       const unlock = linkedResearchUnlock(row.item_key);
       const recipeId = unlock.kind === "recipe" ? unlock.id : "";
       const researchPurchased = row.unlocked_state === "Purchased";
+      const researchLocked = row.unlocked_state === "ManuallyLocked";
       const unlockMaterialized = unlock.kind === "building"
         ? buildingProgressionSupported && learnedBuildingSets.has(unlock.id)
         : unlock.kind === "recipe"
@@ -7970,7 +7971,8 @@ export async function playerResearchItems(db, id) {
         unlockId: unlock.id,
         unlockMaterialized,
         researchPurchased,
-        actionable: Boolean(unlock.id) && (unlock.kind !== "building" || buildingProgressionSupported),
+        locked: researchLocked,
+        actionable: Boolean(unlock.id) && !researchLocked && (unlock.kind !== "building" || buildingProgressionSupported),
         needsRecipeRepair: Boolean(unlock.id && researchPurchased && !unlockMaterialized),
         needsUnlockRepair: Boolean(unlock.id && researchPurchased && !unlockMaterialized),
         unlocked: researchPurchased && unlockMaterialized
@@ -8100,6 +8102,9 @@ export async function unlockResearchItem(db, id, { itemKey }) {
       for update`, [player.actorId]);
     if (!current.rows.length) throw new UnsupportedCapabilityError(`TechKnowledgePlayerComponent not found for player ${player.actorId}.`);
     const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
+    if (items.some((item) => item?.ItemKey === safeItemKey && item.UnlockedState === "ManuallyLocked")) {
+      throw new Error(`Research entry ${safeItemKey} is locked by the game (ManuallyLocked) and cannot be unlocked here. Nothing was changed.`);
+    }
     let alreadyUnlocked = false;
     let found = false;
     const nextItems = items.map((item) => {

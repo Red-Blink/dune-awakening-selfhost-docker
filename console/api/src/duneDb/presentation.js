@@ -1,3 +1,5 @@
+import { polarResearchCategory } from "./researchPolar.js";
+
 const CUMULATIVE_XP_BY_LEVEL = [
   0, 40, 215, 440, 740, 1240, 1790, 2390, 2990, 3590, 4190,
   4790, 5390, 5990, 6590, 7190, 7790, 8390, 8990, 9590, 10190,
@@ -373,6 +375,7 @@ export function researchType(itemKey) {
 }
 
 export function researchCategory(itemKey) {
+  if (polarResearchCategory(itemKey)) return "Polar";
   const value = String(itemKey || "").toLowerCase();
   if (/(unique|recyclerdummy)/.test(value)) return "Uniques";
   if (/(vehicle|sandbike|buggy|orni|ornithopter|thopter|repairtool|welding|fuel)/.test(value)) return "Vehicles";
@@ -385,6 +388,7 @@ export function researchCategory(itemKey) {
 }
 
 export function researchProductGroup(itemKey, category = "") {
+  if (category === "Polar") return polarResearchCategory(itemKey) || "Polar Products";
   const value = String(itemKey || "").toLowerCase();
   if (/(t6|plastanium|regis)/.test(value)) return "Plastanium Products";
   if (/(t5|duraluminum|duraluminium)/.test(value)) return "Duraluminum Products";

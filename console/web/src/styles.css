@@ -2014,6 +2014,8 @@ body.debug .technical-details { display: block; }
 .playerAdmin_iconRailIconGroup { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(6px, 1vw, 20px); min-width: 0; }
 .playerAdmin_iconRailButton { position: relative; flex: 0 0 76px; width: 76px; height: 76px; min-height: 76px; padding: 10px; border: 0; border-radius: 6px; background: var(--panel-soft); box-shadow: none; opacity: 1; overflow: visible; }
 .playerAdmin_iconRailButton:hover:not(:disabled), .playerAdmin_iconRailButton.active { opacity: 1; background: var(--panel-soft); border: 0; box-shadow: none; }
+.playerAdmin_iconRailText { display: block; font-size: 12px; font-weight: 600; line-height: 1.1; text-align: center; color: var(--text); }
+.playerAdmin_iconRailButton.active .playerAdmin_iconRailText { color: var(--accent, var(--text)); }
 .playerAdmin_iconRailButton img { display: block; width: 55px; height: 55px; object-fit: contain; transform: rotate(45deg); filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .45)); pointer-events: none; }
 .playerAdmin_iconRailButton[data-category="combat"] img { transform: rotate(135deg); }
 .playerAdmin_iconRailButton.active[data-category="construction"] img { transform: rotate(-45deg); }

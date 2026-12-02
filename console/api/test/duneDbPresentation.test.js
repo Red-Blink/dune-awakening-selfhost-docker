@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { POLAR_RESEARCH_CATEGORIES, polarResearchKeys } from "../src/duneDb/researchPolar.js";
 import {
   factionDisplayName,
   factionIdByName,
@@ -102,6 +103,24 @@ test("category helpers classify common recipe and research identifiers", () => {
   assert.equal(researchRecipeId("BLD_Windtrap"), "Windtrap_Patent");
   assert.equal(researchCategory("BLD_Turbine"), "Construction");
   assert.equal(researchProductGroup("T5_DuraluminumThing"), "Duraluminum Products");
+});
+
+test("Polar research table puts the 64 Polar keys on the Polar tab by category", () => {
+  const keys = polarResearchKeys();
+  assert.equal(keys.length, 64);
+  assert.equal(new Set(keys).size, 64);
+  assert.deepEqual(POLAR_RESEARCH_CATEGORIES, ["Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"]);
+  assert.equal(researchCategory("BLD_WaterTower_Patent"), "Polar");
+  assert.equal(researchProductGroup("BLD_WaterTower_Patent", "Polar"), "Water Discipline");
+  assert.equal(researchProductGroup("DA_GRP_ChromiumSandbike", "Polar"), "Vehicles");
+  assert.equal(researchProductGroup("BLD_IceRefinery_Patent", "Polar"), "Construction");
+  // Keys outside the table keep the word rules.
+  assert.equal(researchCategory("BLD_WaterCistern_Patent"), "Water Discipline");
+  assert.equal(researchCategory("RCP_HealthPackRecipe"), "Essentials");
+  assert.equal(researchProductGroup("T5_DuraluminumThing", ""), "Duraluminum Products");
+  // Every building key has the _Patent form that unlocks its building set.
+  for (const key of keys.filter((entry) => entry.startsWith("BLD_"))) assert.match(key, /^BLD_[A-Za-z0-9]+_Patent$/);
+  for (const key of keys) assert.match(key, /^(BLD_|RCP_|DA_GRP_)/);
 });
 
 test("schematic catalog helpers map item schematics to crafting recipes", () => {

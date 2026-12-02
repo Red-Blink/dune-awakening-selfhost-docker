@@ -17,6 +17,9 @@ const PLAYER_ADMIN_ICON_RAIL_LABELS = [
   "Planetologist"
 ];
 
+// Categories the game has no icon picture for here: the rail shows the name as text instead of a missing image.
+const PLAYER_ADMIN_ICON_RAIL_TEXT_ONLY = new Set(["Polar"]);
+
 let playerAdminIconRailPreloadStarted = false;
 
 function duneCategoryAssetKey(label: string) {
@@ -83,7 +86,9 @@ export function PlayerCategoryIconRail({
                 data-category={categoryKey}
                 onClick={() => onChange(item.value)}
               >
-                <img src={duneCategoryIconPath(item.label, selected)} alt="" loading="eager" decoding="async" fetchPriority="high" />
+                {PLAYER_ADMIN_ICON_RAIL_TEXT_ONLY.has(item.label)
+                  ? <span className="playerAdmin_iconRailText">{item.label}</span>
+                  : <img src={duneCategoryIconPath(item.label, selected)} alt="" loading="eager" decoding="async" fetchPriority="high" />}
               </button>
             );
           })}
