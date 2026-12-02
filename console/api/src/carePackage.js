@@ -3,7 +3,7 @@ import { createInterface } from "node:readline";
 import { dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { buildDuneArgs, runDune } from "./runner.js";
-import { itemIsSchematic, itemRequiresDatabaseGrant, resolveCatalogItem } from "./adminCatalog.js";
+import { checkCatalogItemName, itemIsSchematic, itemRequiresDatabaseGrant, resolveCatalogItem } from "./adminCatalog.js";
 import { isValidHexFlsId, publishCarePackageWhisper } from "./rmq.js";
 import { giveItemToPlayer } from "./duneDb.js";
 import { liveItemGrantOk, liveItemGrantWarning } from "./grantResults.js";
@@ -374,6 +374,13 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
   const kit = selectedKit(kitConfig, body.kitId || (source === "manual" ? kitConfig.activeKitId : kitConfig.autoGrantKitId));
   validatePlayerTarget(playerId);
   if (!kit.items.length && !kit.xp) throw new Error("Care Package has no configured items or XP");
+  // Every name-only item is checked against the catalog before anything is
+  // delivered. An item that no longer resolves fails by itself with a message that
+  // names the new name where a rename is known; the rest of the package still goes
+  // out. When nothing in the package can be delivered, the welcome message is not
+  // sent either.
+  const itemCheck = checkCarePackageItems(config, kit);
+  const nothingDeliverable = itemCheck.errors.length > 0 && itemCheck.errors.length === kit.items.length && !kit.xp;
   const grantIdentity = {
     action_player_id: playerId,
     actor_id: body.actorId || body.actor_id || "",
@@ -415,7 +422,7 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
   const grantId = randomUUID();
   const startedAt = new Date().toISOString();
   const results = [];
-  if (kit.sendMessage) {
+  if (kit.sendMessage && !nothingDeliverable) {
     try {
       const recipient = resolveWelcomeWhisperRecipient(playerId, body);
       const persona = context.db ? await ensureCarePackageServerPersona(context.db) : CARE_PACKAGE_SERVER_PERSONA;
@@ -442,8 +449,11 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
       results.push({ ok: false, operation: "carePackageWelcomeWhisper", error: error?.message || "Unexpected error." });
     }
   }
-  for (const item of kit.items) {
+  for (const [itemIndex, item] of kit.items.entries()) {
     try {
+      const itemNote = itemCheck.warnings.get(itemIndex);
+      const unresolved = itemCheck.errors.find((entry) => entry.index === itemIndex);
+      if (unresolved) throw new Error(unresolved.error);
       const resolved = resolveCatalogItem(config.repoRoot, item.itemId ? { itemId: item.itemId } : { itemName: item.itemName });
       const operation = item.itemId ? "adminGiveItemId" : "adminGiveItem";
       const payload = {
@@ -478,13 +488,14 @@ export async function grantCarePackage(config, playerId, body = {}, context = {}
         // report full delivery for a partial one.
         const clampWarning = result?.clamped ? `Only ${result.given} of the requested ${item.quantity} could be granted (limited by the player's free inventory slots and the item's stack size).` : "";
         const relogWarning = result?.requiresRelog ? "Relog required before the item appears correctly." : "";
-        const combinedWarning = [clampWarning, relogWarning].filter(Boolean).join(" ");
+        const combinedWarning = [clampWarning, relogWarning, itemNote].filter(Boolean).join(" ");
         results.push({ ok: true, operation: "dbGiveItemToPlayer", item: payload, result, warning: combinedWarning || undefined });
       } else {
         const command = buildDuneArgs(operation, payload);
         const result = config.mockMode ? { code: 0, stdout: "mock package item grant\n", stderr: "" } : await runDune(config, command);
         const warnings = [
-          liveItemGrantWarning(result)
+          liveItemGrantWarning(result),
+          itemNote
         ].filter(Boolean);
         results.push({
           ok: liveItemGrantOk(result),
@@ -804,6 +815,25 @@ function normalizePlayer(player = {}) {
     funcom_id: player.funcom_id || player.fls_id || "",
     fls_id: player.fls_id || player.funcom_id || ""
   };
+}
+
+// A saved package may hold an item by name only (no id). Names are not aliased, so
+// after a game rename such an item no longer resolves, or resolves to a different
+// item. This checks every name-only item against the catalog before anything is
+// granted. errors are items that do not resolve (each fails on its own, with the
+// new name where a rename is known); warnings are names that still resolve, but to
+// a different item than they named before a rename, and are attached to that
+// item's result.
+export function checkCarePackageItems(config, kit) {
+  const errors = [];
+  const warnings = new Map();
+  for (const [index, item] of (kit.items || []).entries()) {
+    if (item.itemId || !item.itemName) continue;
+    const check = checkCatalogItemName(config.repoRoot, item.itemName);
+    if (!check.ok) errors.push({ index, itemName: item.itemName, error: check.error });
+    else if (check.warning) warnings.set(index, check.warning);
+  }
+  return { errors, warnings };
 }
 
 function hasSuccessfulGrant(config, playerId, kitId, actorId = "", identity = {}) {
