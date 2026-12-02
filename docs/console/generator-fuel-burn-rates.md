@@ -52,10 +52,12 @@ tiers 1-2 and Large Windtraps tiers 3-4, never a mix. Measured
 2026-09-26: Filter1/2 on dune2 (9 windtraps), Filter2/3/4 on the kovalt
 test dump (28 windtraps).
 
-Isotope Fuel's 2 hours and Processed Ice's 2.5 seconds are not measured. They
-are `SolidFuelStats.BurnTime` in `DT_ItemTableSolidFuel` from the 1.6.0 public
-test client. That table gives exactly the measured duration for every other
-fuel and filter above, but re-measure both once a 1.6.0 server runs.
+Isotope Fuel's 2 hours and Processed Ice's 2.5 seconds are not measured on a
+running server. They are `SolidFuelStats.BurnTime` in `DT_ItemTableSolidFuel`
+(7200 and 2.5), unchanged between the 1.6.0 public test client and the 1.6.0
+release (server build 2194562, checked 2026-12-02). That table gives exactly the
+measured duration for every other fuel and filter above, but re-measure both
+once a 1.6.0 server runs.
 
 This re-run confirms all four normal `FUEL_BURN_SECONDS` values against the live
 server, including spice: a `SpiceGenerator_Placeable` burning `SpicedFuelCell`

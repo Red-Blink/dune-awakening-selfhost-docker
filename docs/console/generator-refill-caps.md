@@ -33,7 +33,9 @@ Turbines cap at 499 across 5 stacks (4x100 + 1x99) because the game's stack
 size for lubricant is 100, unlike the 499-cap Fuel Cell and Spice-infused
 Fuel Cell items.
 
-The Isotope Generator (game update 1.6.0, from the public test client) is
+The Isotope Generator (game update 1.6.0, from the public test client and
+rechecked against the release tables: Isotope Fuel stacks to 500, Processed Ice
+to 5,000) is
 listed but not refilled, and an override cannot enable it. It has the fuel
 generator's 5-slot, volume-100 inventory and Isotope Fuel is volume 0.27, so
 370 units should fill it, but no 1.6.0 server has confirmed that. The Water
