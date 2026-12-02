@@ -3145,6 +3145,7 @@ export async function playerVitals(db, id) {
   }
   const player = await resolvePlayerTargetCached(db, id);
   const hasSpecTracks = await tableExists(db, "specialization_tracks");
+  const hasProperties = (await columnsFor(db, "actors")).has("properties");
   const [healthResult, gasResult, combatResult] = await Promise.all([
     db.query(`
       select (fe.components->'FHealthComponent'->1->>'m_CurrentHealth')::numeric as current_health
@@ -3157,7 +3158,7 @@ export async function playerVitals(db, id) {
       select (gas_attributes->'DuneHydrationAttributeSet'->'CurrentHydration'->>'CurrentValue')::numeric as hydration,
              (gas_attributes->'DuneSpiceAddictionAttributeSet'->'SpiceAddictionLevel'->>'CurrentValue')::numeric as spice_addiction_level,
              (gas_attributes->'DuneHydrationAttributeSet'->'HeatExhaustion'->>'CurrentValue')::numeric as heat_exhaustion,
-             (properties->'BP_DunePlayerCharacter_C'->>'m_bHeatstroke')::boolean as sunstroke,
+             ${hasProperties ? "(properties->'BP_DunePlayerCharacter_C'->>'m_bHeatstroke')" : "null::text"} as sunstroke,
              (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelCurrent'->>'CurrentValue')::numeric as cold_level,
              (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelMax'->>'CurrentValue')::numeric as cold_level_max
       from dune.actors
@@ -3169,11 +3170,14 @@ export async function playerVitals(db, id) {
   const health = healthResult.rows[0];
   const gas = gasResult.rows[0];
   const combatLevel = Number(combatResult.rows[0]?.level || 0);
-  const toNum = (v) => (v === undefined || v === null ? null : Number(v));
+  const toNum = (v) => (v === undefined || v === null || !Number.isFinite(Number(v)) ? null : Number(v));
   const coldLevel = toNum(gas?.cold_level);
   const storedColdMax = toNum(gas?.cold_level_max);
-  const maxColdLevel = storedColdMax !== null && storedColdMax > 0 ? storedColdMax : BASE_MAX_COLD_LEVEL;
+  const maxColdLevel = coldLevel === null ? null : storedColdMax !== null && storedColdMax > 0 ? storedColdMax : BASE_MAX_COLD_LEVEL;
   const stage = frostbiteStage(coldLevel, maxColdLevel);
+  // The flag is read as text so a value the game writes in another shape cannot fail the query.
+  const sunstrokeText = String(gas?.sunstroke ?? "").toLowerCase();
+  const sunstroke = sunstrokeText === "true" ? true : sunstrokeText === "false" ? false : null;
   return {
     capabilities: { vitals: true },
     player,
@@ -3189,12 +3193,12 @@ export async function playerVitals(db, id) {
     maxSpiceAddictionLevel: BASE_MAX_ADDICTION,
     heatExhaustion: toNum(gas?.heat_exhaustion),
     maxHeatExhaustion: BASE_MAX_HEAT_EXHAUSTION,
-    sunstroke: typeof gas?.sunstroke === "boolean" ? gas.sunstroke : null,
-    // Null when the save holds no cold value (the player has not been in the cold, or
-    // the game does not save it).
+    sunstroke,
+    // Null when the save holds no cold value (no character has been seen with one yet, so it is
+    // not proven that the game saves the bar). The maximum and its estimate flag are null with it.
     coldLevel,
     maxColdLevel,
-    maxColdLevelEstimated: storedColdMax === null || storedColdMax <= 0,
+    maxColdLevelEstimated: coldLevel === null ? null : storedColdMax === null || storedColdMax <= 0,
     frostbiteStage: stage,
     frostbiteStageName: stage === null ? null : FROSTBITE_STAGE_NAMES[stage],
     frostbiteThresholds: FROSTBITE_THRESHOLDS

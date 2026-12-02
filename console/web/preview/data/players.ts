@@ -40,7 +40,7 @@ export function playerData(url:URL):unknown|undefined {
  if(view==='solaris-coin')return {total:5400,capabilities};
  if(view==='intel')return {intel:185,maxIntel:2779,capabilities};
  if(view==='progression')return {level:person.level,xp:25190+(person.level-45)*600+200,totalSkillPoints:96,unspentSkillPoints:8,capabilities};
- if(view==='vitals')return {currentHealth:165,maxHealth:170,maxHealthEstimated:true,hydration:85,maxHydration:100,spiceAddictionLevel:2,maxSpiceAddictionLevel:10,capabilities};
+ if(view==='vitals')return {heatExhaustion:35,maxHeatExhaustion:100,sunstroke:false,currentHealth:165,maxHealth:170,maxHealthEstimated:true,hydration:85,maxHydration:100,spiceAddictionLevel:2,maxSpiceAddictionLevel:10,capabilities};
  if(view==='dungeons'){const runs=previewDungeonRuns().filter(run=>run.party.some(member=>member.actorId===Number(person.actor_id)));return {totalRuns:runs.length,truncated:false,runs,capabilities:{...capabilities,dungeons:true}};}
  if(view==='factions')return {rows:[{faction_id:person.faction_id,faction_name:person.faction,reputation_amount:4850,component_reputation_amount:4850,reputation_in_sync:true,estimated_rank:11,current_rank_limit:20}],capabilities};
  if(view==='position')return {map:person.map,partition_id:person.partition_id,x:person.x,y:person.y,z:0};

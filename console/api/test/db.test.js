@@ -1540,7 +1540,7 @@ function heatColdDb(gasRow) {
   return {
     query: async (text, values = []) => {
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
-      if (text.includes("information_schema.columns")) return { rows: [{ column_name: "gas_attributes" }] };
+      if (text.includes("information_schema.columns")) return { rows: [{ column_name: "gas_attributes" }, { column_name: "properties" }] };
       if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
         return { rows: [{ actor_id: 91, account_id: 201, controller_id: 301, player_state_id: 1, online_status: "Offline" }] };
       }
@@ -1574,6 +1574,8 @@ test("player vitals keeps the cold fields null when the save holds none, and fla
   assert.equal(empty.heatExhaustion, null);
   assert.equal(empty.sunstroke, null);
   assert.equal(empty.coldLevel, null);
+  assert.equal(empty.maxColdLevel, null);
+  assert.equal(empty.maxColdLevelEstimated, null);
   assert.equal(empty.frostbiteStage, null);
   assert.equal(empty.frostbiteStageName, null);
   const noMax = await playerVitals(heatColdDb({ cold_level: "40", cold_level_max: null, sunstroke: true }), "91");
@@ -1581,6 +1583,23 @@ test("player vitals keeps the cold fields null when the save holds none, and fla
   assert.equal(noMax.maxColdLevelEstimated, true);
   assert.equal(noMax.frostbiteStage, 1);
   assert.equal(noMax.sunstroke, true);
+});
+
+test("player vitals uses a saved cold maximum, ignores a zero maximum and a flag in another shape", async () => {
+  const saved = await playerVitals(heatColdDb({ cold_level: "100", cold_level_max: "200", sunstroke: "true", heat_exhaustion: "0" }), "91");
+  assert.equal(saved.maxColdLevel, 200);
+  assert.equal(saved.maxColdLevelEstimated, false);
+  assert.equal(saved.frostbiteStage, 1);
+  assert.equal(saved.sunstroke, true);
+  assert.equal(saved.heatExhaustion, 0);
+  const zero = await playerVitals(heatColdDb({ cold_level: "100", cold_level_max: "0", sunstroke: "None" }), "91");
+  assert.equal(zero.maxColdLevel, 100);
+  assert.equal(zero.maxColdLevelEstimated, true);
+  assert.equal(zero.frostbiteStage, 3);
+  assert.equal(zero.sunstroke, null);
+  const nan = await playerVitals(heatColdDb({ cold_level: "NaN", heat_exhaustion: "NaN" }), "91");
+  assert.equal(nan.coldLevel, null);
+  assert.equal(nan.heatExhaustion, null);
 });
 
 test("frostbite stages follow the game's two debuff tiers and a full bar", () => {

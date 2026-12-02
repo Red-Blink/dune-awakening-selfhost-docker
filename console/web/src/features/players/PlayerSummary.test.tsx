@@ -720,6 +720,36 @@ describe("PlayerSummary", () => {
       });
     });
 
+    it("marks an assumed Frostbite maximum and shows no stage below the first tier", async () => {
+      vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10, heatExhaustion: 0, maxHeatExhaustion: 100, sunstroke: false, coldLevel: 10, maxColdLevel: 100, maxColdLevelEstimated: true, frostbiteStage: 0, frostbiteStageName: "None" });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByText("10 / 100 (Estimated Max)")).toBeInTheDocument();
+        expect(screen.getByText("0 / 100")).toBeInTheDocument();
+      });
+    });
+
+    it("shows the Sunstroke row when only the saved flag is known", async () => {
+      vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10, heatExhaustion: null, sunstroke: true, coldLevel: null });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByText("Sunstroke")).toBeInTheDocument();
+        expect(screen.getByText("— (Active)")).toBeInTheDocument();
+      });
+    });
+
     it("hides the Sunstroke and Frostbite rows when the save holds no value", async () => {
       vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10, heatExhaustion: null, coldLevel: null });
       render(
