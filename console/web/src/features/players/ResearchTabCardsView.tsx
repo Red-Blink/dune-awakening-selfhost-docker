@@ -4,7 +4,7 @@ import { researchCardSections, type ResearchCard } from "./researchTabCards";
 // The Water Discipline tab of the Research screen as sections of cards with "learned / total" counts, as the Tau editor draws
 // it. A card is Purchased, Not purchased (a click unlocks it, and the card says so), or Locked by the game (no action, and the
 // card says why). The card logic is in researchTabCards.ts; this component only draws it.
-export function ResearchTabCards({
+export function ResearchTabCardsView({
   cards,
   filterTerms,
   canAct,

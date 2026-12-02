@@ -11,7 +11,7 @@ import { ItemCatalogSelector, ItemGradeSelect, PackageItemPreview, catalogItemId
 import { firstDefined, formatCell } from "../../lib/display";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions } from "../../lib/augmentEligibility";
 import { PlayerCategoryIconRail, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
-import { ResearchTabCards } from "./ResearchTabCards";
+import { ResearchTabCardsView } from "./ResearchTabCardsView";
 import { buildResearchCards, RESEARCH_TAB_NAME, RESEARCH_TAB_VALUE, type ResearchCard, type ResearchTabEntry } from "./researchTabCards";
 import { PlayerDetailTab } from "./PlayerDetailTab";
 import { CombatPanel } from "./CombatPanel";
@@ -1382,7 +1382,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
             {playerAdmin_researchError
               ? <p className="playerAdmin_note danger">{playerAdmin_researchError}</p>
               : playerAdmin_researchTabView
-                ? <ResearchTabCards
+                ? <ResearchTabCardsView
                     cards={playerAdmin_researchCards}
                     filterTerms={playerAdmin_researchFilterTerms}
                     canAct={Boolean(dbPlayerId) && !playerAdmin_busyActionKey}
