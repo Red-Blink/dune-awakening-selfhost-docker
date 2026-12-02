@@ -1297,6 +1297,7 @@
     "French",
     "Frequency",
     "Friendly name",
+    "Frostbite",
     "Fuel Burning Multiplier",
     "Fuel Queued",
     "Funcom Backups",
@@ -3069,6 +3070,7 @@
     "Suggest a Translation Fix",
     "Summary",
     "Sun Exposure Enabled",
+    "Sunstroke",
     "Support Project",
     "Survival",
     "Survival 1",
@@ -5557,7 +5559,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 175,
+        "line": 183,
         "nearby": [
           "FLS ID",
           "DB Player",
@@ -6902,7 +6904,7 @@
     "Alignment": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 289,
+        "line": 305,
         "nearby": [
           "Dungeon Runs",
           "Faction",
@@ -8975,7 +8977,7 @@
     "Available Intel": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 279,
+        "line": 295,
         "nearby": [
           "XP",
           "Skill Points",
@@ -10311,7 +10313,7 @@
     "Best Time by Difficulty": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 327,
+        "line": 343,
         "nearby": [
           "Fastest Clear",
           "Showing the latest {count0} runs.",
@@ -13823,7 +13825,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 393,
+        "line": 409,
         "nearby": [
           "Show All {count0} Items",
           "Identity",
@@ -16300,10 +16302,10 @@
     "Currency": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 242,
+        "line": 258,
         "nearby": [
-          "Hydration",
-          "Spice Addiction",
+          "Sunstroke",
+          "Frostbite",
           "Map",
           "Guild"
         ]
@@ -16854,7 +16856,7 @@
     "Database Identity": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 402,
+        "line": 418,
         "nearby": [
           "Close dialog",
           "Platform Identity"
@@ -17056,7 +17058,7 @@
     "DB Player": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 174,
+        "line": 182,
         "nearby": [
           "Funcom ID",
           "FLS ID",
@@ -20057,7 +20059,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 280,
+        "line": 296,
         "nearby": [
           "Skill Points",
           "Available Intel",
@@ -20067,7 +20069,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 319,
+        "line": 335,
         "nearby": [
           "Player Must Be Offline",
           "Repair Faction",
@@ -20125,7 +20127,7 @@
     "Dungeons": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 321,
+        "line": 337,
         "nearby": [
           "Repair Faction",
           "Dungeon Runs",
@@ -21256,7 +21258,7 @@
     "Est. Rank": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 298,
+        "line": 314,
         "nearby": [
           "Faction Standings",
           "Rep",
@@ -22170,7 +22172,7 @@
     "Faction": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 287,
+        "line": 303,
         "nearby": [
           "Available Intel",
           "Dungeon Runs",
@@ -22216,7 +22218,7 @@
     "Faction Standings": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 292,
+        "line": 308,
         "nearby": [
           "Faction",
           "Alignment",
@@ -22355,7 +22357,7 @@
     "Fastest Clear": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 323,
+        "line": 339,
         "nearby": [
           "Dungeons",
           "Highest Difficulty",
@@ -23382,7 +23384,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 171,
+        "line": 179,
         "nearby": [
           "Platform ID",
           "Funcom ID",
@@ -23664,6 +23666,18 @@
         ]
       }
     ],
+    "Frostbite": [
+      {
+        "file": "console/web/src/features/players/PlayerSummary.tsx",
+        "line": 252,
+        "nearby": [
+          "Spice Addiction",
+          "Sunstroke",
+          "Currency",
+          "Map"
+        ]
+      }
+    ],
     "fuel": [
       {
         "file": "console/web/src/features/bases/BasesPanel.tsx",
@@ -23756,7 +23770,7 @@
     "Funcom ID": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 170,
+        "line": 178,
         "nearby": [
           "Platform ID",
           "FLS ID",
@@ -25352,7 +25366,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 261,
+        "line": 277,
         "nearby": [
           "Currency",
           "Map",
@@ -25516,7 +25530,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 228,
+        "line": 236,
         "nearby": [
           "Solari Coin",
           "Vitals",
@@ -25586,7 +25600,7 @@
     "Highest Difficulty": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 322,
+        "line": 338,
         "nearby": [
           "Dungeon Runs",
           "Dungeons",
@@ -25910,12 +25924,12 @@
     "Hydration": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 232,
+        "line": 240,
         "nearby": [
           "Vitals",
           "Health",
           "Spice Addiction",
-          "Currency"
+          "Sunstroke"
         ]
       }
     ],
@@ -25954,7 +25968,7 @@
     "Identity": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 265,
+        "line": 281,
         "nearby": [
           "Map",
           "Guild",
@@ -25964,7 +25978,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 392,
+        "line": 408,
         "nearby": [
           "Show Fewer Items",
           "Show All {count0} Items",
@@ -28755,7 +28769,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 273,
+        "line": 289,
         "nearby": [
           "Guild",
           "Identity",
@@ -30872,9 +30886,9 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 260,
+        "line": 276,
         "nearby": [
-          "Spice Addiction",
+          "Frostbite",
           "Currency",
           "Guild",
           "Identity"
@@ -37778,7 +37792,7 @@
     "Platform ID": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 165,
+        "line": 173,
         "nearby": [
           "Funcom ID",
           "FLS ID"
@@ -37788,7 +37802,7 @@
     "Platform Identity": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 396,
+        "line": 412,
         "nearby": [
           "Identity",
           "Close dialog",
@@ -38013,7 +38027,7 @@
     "Player Controller": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 176,
+        "line": 184,
         "nearby": [
           "DB Player",
           "Account",
@@ -38060,7 +38074,7 @@
     "Player Must Be Offline": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 308,
+        "line": 324,
         "nearby": [
           "Restore earned faction progression and synchronize reputation.",
           "Repairing…",
@@ -38126,7 +38140,7 @@
     "Player State": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 177,
+        "line": 185,
         "nearby": [
           "Account",
           "Player Controller",
@@ -40489,7 +40503,7 @@
     "Recent Runs": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 351,
+        "line": 367,
         "nearby": [
           "Best Time by Difficulty",
           "Show Fewer Items",
@@ -42198,7 +42212,7 @@
     "Rep": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 297,
+        "line": 313,
         "nearby": [
           "Alignment",
           "Faction Standings",
@@ -42244,7 +42258,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 308,
+        "line": 324,
         "nearby": [
           "Repairing…",
           "Player Must Be Offline",
@@ -42423,7 +42437,7 @@
     "Repairing…": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 308,
+        "line": 324,
         "nearby": [
           "The player must be fully offline before their faction state can be repaired.",
           "Restore earned faction progression and synchronize reputation.",
@@ -44055,7 +44069,7 @@
     "Restore earned faction progression and synchronize reputation.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 306,
+        "line": 322,
         "nearby": [
           "Story Limit",
           "The player must be fully offline before their faction state can be repaired.",
@@ -49305,7 +49319,7 @@
     "Show All {count0} Items": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 377,
+        "line": 393,
         "nearby": [
           "Unknown Character",
           "Show Fewer Items",
@@ -49373,7 +49387,7 @@
     "Show Fewer Items": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 349,
+        "line": 365,
         "nearby": [
           "Showing the latest {count0} runs.",
           "Best Time by Difficulty",
@@ -49383,7 +49397,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 377,
+        "line": 393,
         "nearby": [
           "Recent Runs",
           "Unknown Character",
@@ -49576,7 +49590,7 @@
     "Showing the latest {count0} runs.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 325,
+        "line": 341,
         "nearby": [
           "Highest Difficulty",
           "Fastest Clear",
@@ -49985,7 +49999,7 @@
     "Skill Points": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 277,
+        "line": 293,
         "nearby": [
           "Level",
           "XP",
@@ -50200,7 +50214,7 @@
     "Solari Coin": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 184,
+        "line": 192,
         "nearby": [
           "Player State",
           "Solari Credit",
@@ -50222,7 +50236,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 183,
+        "line": 191,
         "nearby": [
           "Player Controller",
           "Player State",
@@ -50428,12 +50442,12 @@
     "Spice Addiction": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 236,
+        "line": 244,
         "nearby": [
           "Health",
           "Hydration",
-          "Currency",
-          "Map"
+          "Sunstroke",
+          "Frostbite"
         ]
       }
     ],
@@ -51372,7 +51386,7 @@
     "Story Limit": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 300,
+        "line": 316,
         "nearby": [
           "Rep",
           "Est. Rank",
@@ -51533,6 +51547,18 @@
           "Status",
           "Recipe",
           "Research"
+        ]
+      }
+    ],
+    "Sunstroke": [
+      {
+        "file": "console/web/src/features/players/PlayerSummary.tsx",
+        "line": 248,
+        "nearby": [
+          "Hydration",
+          "Spice Addiction",
+          "Frostbite",
+          "Currency"
         ]
       }
     ],
@@ -53518,7 +53544,7 @@
     "The player must be fully offline before their faction state can be repaired.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 306,
+        "line": 322,
         "nearby": [
           "Est. Rank",
           "Story Limit",
@@ -55924,7 +55950,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 368,
+        "line": 384,
         "nearby": [
           "Show Fewer Items",
           "Recent Runs",
@@ -57764,7 +57790,7 @@
     "Vitals": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 226,
+        "line": 234,
         "nearby": [
           "Solari Credit",
           "Solari Coin",
@@ -58701,7 +58727,7 @@
       },
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
-        "line": 275,
+        "line": 291,
         "nearby": [
           "Identity",
           "Level",
