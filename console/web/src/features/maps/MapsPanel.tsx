@@ -2945,12 +2945,13 @@ export function ChoamTerminalsEditor({
                 {complete ? "Installed" : installed ? "Partial" : "Not Installed"}
               </span>
             </td>
-            <td className="choam-terminal-actions-cell"><div className="action-row choam-terminal-actions">
+            <td className="choam-terminal-actions-cell"><div className="action-row choam-terminal-actions"><PermissionGate action="maps:write-config"><>
               {installed
                 ? <button className="danger" disabled={saving} onClick={() => onRemove(center)}>{saving ? "Working..." : "Remove"}</button>
                 : <button disabled={saving} onClick={() => onInstall(center)}>{saving ? "Working..." : "Install"}</button>}
               <button className="choam-partitions-toggle" disabled={saving || !instances.length} title="Install or remove this trade post's terminal in one partition" aria-expanded={partitionsOpen} onClick={() => setPartitionsKey(partitionsOpen ? "" : center.key)}><List size={16} /> {partitionsOpen ? "Close" : "Partitions"}</button>
               <button className="choam-position-toggle" disabled={saving} title="Set the position this trade post's terminals install at" onClick={() => setExpandedKey(expanded ? "" : center.key)}><MapPin size={16} /> {expanded ? "Close" : "Set Position"}</button>
+            </></PermissionGate>
             </div></td>
           </tr>
           {partitionsOpen ? <tr className="choam-partitions-row"><td colSpan={5}>
@@ -2961,8 +2962,8 @@ export function ChoamTerminalsEditor({
                   <span className="choam-partition-label">{instance.label}</span>
                   <span className={`badge ${here ? "badge-pass" : "badge-info"}`}>{here ? "Installed" : "Not Installed"}</span>
                   {here
-                    ? <button className="danger" disabled={saving} onClick={() => onRemove(center, instance)}>{saving ? "Working..." : "Remove"}</button>
-                    : <button disabled={saving} onClick={() => onInstall(center, instance)}>{saving ? "Working..." : "Install"}</button>}
+                    ? <PermissionGate action="maps:write-config"><button className="danger" disabled={saving} onClick={() => onRemove(center, instance)}>{saving ? "Working..." : "Remove"}</button></PermissionGate>
+                    : <PermissionGate action="maps:write-config"><button disabled={saving} onClick={() => onInstall(center, instance)}>{saving ? "Working..." : "Install"}</button></PermissionGate>}
                 </li>;
               })}
             </ul>
