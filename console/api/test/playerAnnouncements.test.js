@@ -219,10 +219,14 @@ test("player announcements render map names and target the matching map only", a
   assert.equal(janeLeft.skippedNoRecipients, 1);
 });
 
-test("player announcements use the patch 1.5 story map names", async () => {
+test("player announcements use the patch 1.5 story map names and the 1.6.0 Sietch Tabr", async () => {
   for (const [map, expectedName] of [
     ["CB_Story_DestroyedZanovar", "Arrakeen Spaceport & Zanovar"],
-    ["CB_Story_OrbitalMonitor", "Sardaukar Orbital Monitor"]
+    ["CB_Story_OrbitalMonitor", "Sardaukar Orbital Monitor"],
+    ["SietchTabr", "Sietch Tabr"],
+    ["Standalone_Story_SietchTabr", "Sietch Tabr"],
+    // Not a table entry: must fall through to the generic formatter, not an inherited property.
+    ["constructor", "constructor"]
   ]) {
     const cfg = config();
     cfg.mockMode = false;
