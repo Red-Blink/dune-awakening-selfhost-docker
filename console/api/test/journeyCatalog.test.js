@@ -125,3 +125,19 @@ test("journey cards only reference cards that exist, and every 1.6 card is named
     }
   }
 });
+
+// The progress engine adds a card's `ta` tags when a node completes; the subtree
+// route reads journey_node_tags instead. Nine nodes (the Great Convention part 3
+// chapter and four Landsraad steps) had tags on the card but none in the tag map,
+// so completing them through the subtree route skipped the game's own tags.
+test("every journey card tag is also in the journey node tag map", () => {
+  // The card for CompleteFirstTest carries one extra tag, a deliberate Console patch.
+  const cardOnly = new Map([["DA_MQ_FindTheFremen.FirstTest.FirstQuestion.CompleteFirstTest", ["Journey.SpiceDream.Completed1"]]]);
+  for (const [id, card] of Object.entries(cards)) {
+    if (!card.ta?.length) continue;
+    const mapped = catalog.journey_node_tags[id];
+    assert.ok(mapped, `${id} has card tags but no journey_node_tags entry`);
+    const extra = cardOnly.get(id) || [];
+    assert.deepEqual([...mapped].sort(), card.ta.filter((tag) => !extra.includes(tag)).sort(), id);
+  }
+});
