@@ -33,6 +33,9 @@ import {
   researchDisplayName,
   researchProductGroup,
   researchRecipeId,
+  researchStackOf,
+  researchTab,
+  researchTabEntries,
   researchType,
   tutorialStatus,
   validateMapName,
@@ -7947,6 +7950,8 @@ export async function playerResearchItems(db, id) {
   return {
     capabilities: { researchItems: true },
     player,
+    // Every entry of the Water Discipline tab as the table has it, listed here or not (display data for the page).
+    tabEntries: researchTabEntries(),
     rows: result.rows.map((row) => {
       const unlock = linkedResearchUnlock(row.item_key);
       const recipeId = unlock.kind === "recipe" ? unlock.id : "";
@@ -7962,6 +7967,8 @@ export async function playerResearchItems(db, id) {
         displayName: researchDisplayName(row.item_key),
         category: researchCategory(row.item_key),
         productGroup: researchProductGroup(row.item_key, researchCategory(row.item_key)),
+        tab: researchTab(row.item_key),
+        stackOf: researchStackOf(row.item_key),
         type: researchType(row.item_key),
         unlockedState: row.unlocked_state || "Unknown",
         isNew: Boolean(row.is_new),
