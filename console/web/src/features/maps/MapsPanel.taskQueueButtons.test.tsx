@@ -274,8 +274,7 @@ it("gives someone who may only read maps no Polar Sink world actions and a read-
       "69 | PolarCap_1 | 0 | PolarCap_1_0 | a1 | 7779 | 7889 | t | t",
       "71 | PolarCap_1 | 1 | PolarCap_1_1 | a2 | 7780 | 7890 | t | t",
       "73 | PolarCap_1 | 2 | PolarCap_1_2 | | | | f | f"
-    ].join("
-") },
+    ].join("\n") },
     readiness: { stdout: "" }
   });
   api.sietches.mockResolvedValue({ stdout: "PolarCap_1 3 1 6Gi Shared Worlds", exitCode: 0 });
