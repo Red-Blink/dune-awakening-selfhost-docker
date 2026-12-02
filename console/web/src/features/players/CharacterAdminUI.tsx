@@ -20,6 +20,7 @@ import { PlayerSummary } from "./PlayerSummary";
 import { PlayerVehiclesTab } from "./PlayerVehiclesTab";
 import { SpecializationTab } from "./SpecializationTab";
 import { journeyActionsAvailable } from "./journeySafety";
+import { skippedLockedNote } from "./skippedLocked";
 import { adminTaskFailureDetail, friendlyCraftingSource, friendlyInlineError, friendlyVehicleName, friendlyVehicleTemplateName as vehicleTemplateLabel, parseSkillModuleRows, parseVehicleCatalog, playerAdmin_bulkItemFailure, playerAdmin_friendlyFailure, playerAdmin_taskFailureMessage, playerAssignedFaction, splitInventoryByGroup, titleCaseWords, vehicleSpawnDistanceLabel, vehicleSpawnOffsetUnits } from "./playerAdminUtils";
 import { BlueprintsPanel } from "../blueprints/BlueprintsPanel";
 import { BaseBackupsView } from "../bases/BaseBackupsView";
@@ -499,7 +500,8 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       const already = Number(response.result?.alreadyUnlocked ?? 0);
       playerAdmin_addLog("Unlock All Crafting Recipes", playerName, String(unlocked), unlocked ? "Succeeded" : "Already Unlocked");
       await playerAdmin_loadCraftingRecipes();
-      playerAdmin_showResult(key, unlocked ? `${unlocked} unlocked, ${already} already known. Player will see them on next login.` : "Every schematic was already unlocked.", "success");
+      const lockedNote = skippedLockedNote(response.result?.skippedLocked);
+      playerAdmin_showResult(key, unlocked ? `${unlocked} unlocked, ${already} already known. Player will see them on next login.${lockedNote}` : `${lockedNote ? "Nothing new was unlocked." : "Every schematic was already unlocked."}${lockedNote}`, "success");
     } catch (error) {
       const message = friendlyInlineError(error);
       playerAdmin_showResult(key, message, "danger");
@@ -603,7 +605,8 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       const parts = [`${unlocked} unlocked`];
       if (repaired) parts.push(`${repaired} repaired`);
       if (skipped) parts.push(`${skipped} group marker${skipped === 1 ? "" : "s"} skipped`);
-      playerAdmin_showResult(key, unlocked || repaired ? `${parts.join(", ")}. Player will see them on next login.` : `Nothing to unlock${skipped ? ` (${skipped} group marker${skipped === 1 ? "" : "s"} cannot be unlocked directly)` : ""}.`, "success");
+      const lockedNote = skippedLockedNote(response.result?.skippedLocked);
+      playerAdmin_showResult(key, `${unlocked || repaired ? `${parts.join(", ")}. Player will see them on next login.` : `Nothing to unlock${skipped ? ` (${skipped} group marker${skipped === 1 ? "" : "s"} cannot be unlocked directly)` : ""}.`}${lockedNote}`, "success");
     } catch (error) {
       const message = friendlyInlineError(error);
       playerAdmin_showResult(key, message, "danger");

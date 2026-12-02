@@ -12292,14 +12292,17 @@ test("unlock all crafting recipes writes nothing when every recipe is already kn
 });
 
 test("unlock all crafting recipes skips a recipe whose research entry the game keeps locked and names it", async () => {
-  const catalogSize = (await playerCraftingRecipes(fakeMutationDb([], { craftingListRows: [] }), 123)).rows.length;
+  const catalog = (await playerCraftingRecipes(fakeMutationDb([], { craftingListRows: [] }), 123)).rows;
+  const catalogSize = catalog.length;
   const calls = [];
   const db = fakeMutationDb(calls, {
     currentCraftingRecipes: [],
     currentResearchItems: [{ ItemKey: "RCP_HealthPackRecipe", bIsNewEntry: false, UnlockedState: "ManuallyLocked" }]
   });
   const result = await unlockAllCraftingRecipes(db, 123);
-  assert.deepEqual(result.skippedLocked, ["HealthPackRecipe"]);
+  const name = catalog.find((row) => row.recipeId === "HealthPackRecipe").displayName;
+  assert.ok(name);
+  assert.deepEqual(result.skippedLocked, [{ key: "HealthPackRecipe", name }]);
   assert.equal(result.unlocked, catalogSize - 1);
   assert.equal(result.total, result.unlocked + result.alreadyUnlocked + result.skippedLocked.length);
   const update = calls.find((call) => call.text.includes("CraftingRecipesLibraryActorComponent,m_KnownItemRecipes") && call.text.includes("update dune.actors"));
@@ -12378,8 +12381,10 @@ test("unlock all research skips entries the game keeps locked instead of abortin
   });
   const result = await unlockAllResearchItems(db, 123);
   assert.equal(result.unlocked, 1, "the unlockable recipe key still unlocks");
-  assert.deepEqual(result.skippedUnsupported, ["RCP_SandbikeHull_7_Recipe"]);
-  assert.equal(result.total, result.unlocked + result.repaired + result.alreadyUnlocked + result.groupMarkers + result.skippedUnsupported.length);
+  assert.deepEqual(result.skippedLocked.map((item) => item.key), ["RCP_SandbikeHull_7_Recipe"]);
+  assert.ok(result.skippedLocked[0].name, "the entry is named");
+  assert.deepEqual(result.skippedUnsupported, [], "a game-locked entry is not reported as unsupported");
+  assert.equal(result.total, result.unlocked + result.repaired + result.alreadyUnlocked + result.groupMarkers + result.skippedUnsupported.length + result.skippedLocked.length);
 });
 
 test("unlock all research counts add up: purchased group markers are not 'already unlocked' (#1235)", async () => {
@@ -12398,7 +12403,7 @@ test("unlock all research counts add up: purchased group markers are not 'alread
   assert.equal(r.total, 3);
   assert.equal(r.groupMarkers, 2);
   assert.deepEqual(r.skippedGroups, ["DA_GRP_BuggyPack"], "only the unpurchased group marker is named");
-  assert.equal(r.total, r.unlocked + r.repaired + r.alreadyUnlocked + r.groupMarkers + r.skippedUnsupported.length);
+  assert.equal(r.total, r.unlocked + r.repaired + r.alreadyUnlocked + r.groupMarkers + r.skippedUnsupported.length + r.skippedLocked.length);
 });
 
 test("bulk unlock preflight refuses an online player before any backup is spent (#1235)", async () => {

@@ -107,6 +107,18 @@ describe("BuildingUnlocksTab Grant All", () => {
     expect(playersApi.grantBuildingUnlock).not.toHaveBeenCalled();
   });
 
+  it("names the sets the game kept locked", async () => {
+    vi.mocked(playersApi.grantAllBuildingUnlocks).mockResolvedValue({
+      ok: true, requested: 3, granted: 1, skipped: 0, experimentalSkipped: 0, failed: 0,
+      skippedLocked: [{ key: "AmmoContainer_Patent", name: "Ammo Container" }],
+      results: [{ itemId: "BasicLighting_Patent", name: "Basic Lighting", ok: true, status: "Pending" }]
+    });
+    render(<BuildingUnlocksTab dbPlayerId="123" playerName="Chani" confirmAction={vi.fn().mockResolvedValue(true)} />);
+    await screen.findByText("Basic Lighting");
+    fireEvent.click(screen.getByRole("button", { name: "Grant All" }));
+    expect(await screen.findByText(/1 granted.*1 entry is locked by the game and was left out: Ammo Container./)).toBeInTheDocument();
+  });
+
   it("does nothing when the confirmation is cancelled", async () => {
     const confirmAction = vi.fn().mockResolvedValue(false);
     render(<BuildingUnlocksTab dbPlayerId="123" playerName="Chani" confirmAction={confirmAction} />);

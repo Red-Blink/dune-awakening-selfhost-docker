@@ -8338,8 +8338,13 @@ export async function unlockAllCraftingRecipes(db, id) {
     const missing = [];
     if (researchItems.some((item) => item?.UnlockedState === "ManuallyLocked")) {
       const lockContext = { items: researchItems, groupMembers: researchGroupMemberMap() };
+      const recipeNames = new Map(craftingRecipeCatalog().map((row) => [row.recipeId, row.displayName]));
       for (const recipeId of notKnown) {
-        if (findResearchLock(researchKeysForUnlockId(recipeId), lockContext)) skippedLocked.push(recipeId); else missing.push(recipeId);
+        if (findResearchLock(researchKeysForUnlockId(recipeId), lockContext)) {
+          skippedLocked.push({ key: recipeId, name: recipeNames.get(recipeId) || recipeDisplayName(recipeId) });
+        } else {
+          missing.push(recipeId);
+        }
       }
     } else {
       missing.push(...notKnown);
@@ -8942,6 +8947,7 @@ export async function unlockAllResearchItems(db, id) {
     const listing = await playerResearchItems(tx, id);
     const skippedGroups = [];
     const skippedUnsupported = [];
+    const skippedLocked = [];
     const pending = [];
     let groupMarkers = 0;
     // A building-kind key needs the player's building_progression row. Without
@@ -8958,7 +8964,11 @@ export async function unlockAllResearchItems(db, id) {
       }
       if (row.unlockedState === "Purchased" && row.unlockMaterialized !== false) continue;
       // A game-locked entry cannot be unlocked here; naming it keeps one locked key from aborting the batch.
-      if (row.locked || (row.unlockKind === "building" && (!row.actionable || !progressionRow))) {
+      if (row.locked) {
+        skippedLocked.push({ key: row.itemKey, name: row.displayName || row.itemKey });
+        continue;
+      }
+      if (row.unlockKind === "building" && (!row.actionable || !progressionRow)) {
         skippedUnsupported.push(row.itemKey);
         continue;
       }
@@ -8976,10 +8986,11 @@ export async function unlockAllResearchItems(db, id) {
       total: listing.rows.length,
       unlocked,
       repaired,
-      alreadyUnlocked: listing.rows.length - groupMarkers - skippedUnsupported.length - pending.length,
+      alreadyUnlocked: listing.rows.length - groupMarkers - skippedUnsupported.length - skippedLocked.length - pending.length,
       groupMarkers,
       skippedGroups,
-      skippedUnsupported
+      skippedUnsupported,
+      skippedLocked
     };
   }, { queryTimeoutMs: 120000 });
 }

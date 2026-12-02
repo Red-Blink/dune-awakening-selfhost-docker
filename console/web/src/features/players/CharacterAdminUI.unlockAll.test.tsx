@@ -68,6 +68,15 @@ describe("Crafting tab Unlock All (#1235)", () => {
     expect(await screen.findByText(/550 unlocked, 179 already known/)).toBeInTheDocument();
   });
 
+  it("names the schematics the game kept locked", async () => {
+    vi.mocked(playersApi.unlockAllCraftingRecipes).mockResolvedValue({ supported: true, backupCreated: true, result: { total: 729, unlocked: 550, alreadyUnlocked: 178, skippedLocked: [{ key: "HealthPackRecipe", name: "Healkit" }] } });
+    render(<CharacterAdminUI {...props()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Crafting" }));
+    await screen.findByRole("button", { name: "Unlock" });
+    fireEvent.click(screen.getByRole("button", { name: "Unlock All" }));
+    expect(await screen.findByText(/550 unlocked, 178 already known.*1 entry is locked by the game and was left out: Healkit./)).toBeInTheDocument();
+  });
+
   it("does nothing when the confirmation is cancelled", async () => {
     const p = { ...props(), confirmAction: vi.fn().mockResolvedValue(false) };
     render(<CharacterAdminUI {...p} />);
@@ -99,6 +108,14 @@ describe("Research tab Unlock All (#1235)", () => {
     await waitFor(() => expect(playersApi.unlockAllResearchItems).toHaveBeenCalledWith("101", { confirmation: "UNLOCK ALL RESEARCH" }));
     expect(p.confirmAction).toHaveBeenCalledTimes(1);
     expect(await screen.findByText(/347 unlocked, 2 group markers skipped/)).toBeInTheDocument();
+  });
+
+  it("names the research entries the game kept locked", async () => {
+    vi.mocked(playersApi.unlockAllResearchItems).mockResolvedValue({ supported: true, result: { total: 959, unlocked: 3, repaired: 0, alreadyUnlocked: 950, skippedGroups: [], skippedLocked: [{ key: "RCP_A", name: "Suit Boots" }, { key: "RCP_B", name: "Suit Mask" }] } });
+    render(<CharacterAdminUI {...props()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Research" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Unlock All" }));
+    expect(await screen.findByText(/3 unlocked.*2 entries are locked by the game and were left out: Suit Boots, Suit Mask./)).toBeInTheDocument();
   });
 
   it("reports nothing to unlock when everything is already researched", async () => {

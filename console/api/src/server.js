@@ -8348,7 +8348,7 @@ async function buildingUnlockGrantAllRoute(req, res, path) {
       ...plan.alreadyHave.map(({ item, status }) => ({ itemId: item.itemId, name: item.name, ok: true, status, skipped: true })),
       ...plan.experimental.map((item) => ({ itemId: item.itemId, name: item.name, ok: true, status: "Experimental", skipped: true, experimental: true }))
     ];
-    let lockedSkipped = 0;
+    const skippedLocked = [];
     for (const item of plan.toGrant) {
       try {
         if (target.actorId) {
@@ -8358,7 +8358,7 @@ async function buildingUnlockGrantAllRoute(req, res, path) {
             await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, item.itemId);
           } catch (lockError) {
             if (lockError?.code !== "research_locked_by_game") throw lockError;
-            lockedSkipped += 1;
+            skippedLocked.push({ key: item.itemId, name: item.name });
             results.push({ itemId: item.itemId, name: item.name, ok: true, status: "Locked", skipped: true, lockedByGame: true });
             continue;
           }
@@ -8372,10 +8372,10 @@ async function buildingUnlockGrantAllRoute(req, res, path) {
     const experimentalSkipped = plan.experimental.length;
     const skipped = plan.alreadyHave.length;
     const failed = results.filter((entry) => !entry.ok).length;
-    const granted = plan.toGrant.length - failed - lockedSkipped;
+    const granted = plan.toGrant.length - failed - skippedLocked.length;
     const ok = failed === 0;
-    audit(config, req, "players.building-unlocks.grant-all", { playerId, requested: catalog.length, granted, skipped, experimentalSkipped, lockedSkipped, failed, ok, failures: results.filter((entry) => !entry.ok).map((entry) => ({ itemId: entry.itemId, error: entry.error })) });
-    return json(res, ok ? 200 : 207, { ok, requested: catalog.length, granted, skipped, experimentalSkipped, lockedSkipped, failed, ownershipVerified: false, results });
+    audit(config, req, "players.building-unlocks.grant-all", { playerId, requested: catalog.length, granted, skipped, experimentalSkipped, skippedLocked: skippedLocked.length, failed, ok, failures: results.filter((entry) => !entry.ok).map((entry) => ({ itemId: entry.itemId, error: entry.error })) });
+    return json(res, ok ? 200 : 207, { ok, requested: catalog.length, granted, skipped, experimentalSkipped, skippedLocked, failed, ownershipVerified: false, results });
   } catch (error) {
     audit(config, req, "players.building-unlocks.grant-all", { playerId, ok: false, error: redact(error?.message || "Unexpected error.") });
     return json(res, 400, { ok: false, error: redact(error?.message || "Unexpected error.") });

@@ -4,6 +4,7 @@ import { DataTable, useSortableRows } from "../../components/common/DataTable";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
 import { CatalogItemThumb } from "../../components/common/ItemCatalog";
 import { friendlyInlineError } from "./playerAdminUtils";
+import { skippedLockedNote } from "./skippedLocked";
 
 type BuildingUnlockRow = {
   itemId: string;
@@ -143,7 +144,7 @@ export function BuildingUnlocksTab({ dbPlayerId, playerName, confirmAction, onAc
       if (response.failed) parts.push(`${response.failed} failed`);
       const failedNames = (response.results || []).filter((entry) => !entry.ok).slice(0, 5).map((entry) => entry.name || entry.itemId);
       const detail = response.failed ? ` Not delivered: ${failedNames.join(", ")}${response.failed > failedNames.length ? ", ..." : ""}.` : " Dune processes them on the next login.";
-      setResult({ key, tone: response.failed ? "danger" : "success", text: `${parts.join(", ")}.${detail}` });
+      setResult({ key, tone: response.failed ? "danger" : "success", text: `${parts.join(", ")}.${detail}${skippedLockedNote(response.skippedLocked)}` });
       onActionLog?.("Grant All Building Sets", playerName, String(response.granted ?? 0), response.failed ? `${response.failed} Failed` : "Succeeded");
     } catch (grantError) {
       const message = friendlyInlineError(grantError);
