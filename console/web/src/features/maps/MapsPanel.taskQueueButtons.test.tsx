@@ -83,6 +83,8 @@ const MAPS_JSON = JSON.stringify({
 
 function stubMapsApi() {
   const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+  api.memory.mockResolvedValue({ stdout: "" });
+  api.liveMemory.mockResolvedValue({ rows: [] });
   api.status.mockResolvedValue({
     maps: { stdout: MAPS_JSON },
     services: { stdout: "" },
@@ -156,9 +158,22 @@ it("shows the pinned Polar Sink world count only in Always On mode and registers
   expect(screen.queryByLabelText("Always On Worlds")).toBeNull();
   const mode = screen.getByLabelText("Mode");
   fireEvent.change(mode, { target: { value: "always-on" } });
-  expect(screen.getByLabelText("Always On Worlds")).toBeVisible();
+  const alwaysOn = screen.getByRole("spinbutton", { name: "Always On Worlds" });
+  expect(alwaysOn).toBeVisible();
+  expect(maximum.compareDocumentPosition(alwaysOn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(alwaysOn.parentElement?.firstElementChild).toHaveTextContent("Always On Worlds");
+  expect(maximum.parentElement?.firstElementChild).toHaveTextContent("Maximum Worlds");
+  const info = screen.getByRole("button", { name: "About Always On Worlds" });
+  expect(info.closest(".polar-world-field")).toBe(alwaysOn.parentElement);
+  expect(info).toHaveAttribute("aria-expanded", "false");
+  fireEvent.click(info);
+  expect(info).toHaveAttribute("aria-expanded", "true");
+  const tooltip = document.getElementById(info.getAttribute("aria-describedby")!);
+  expect(tooltip).toHaveAttribute("role", "tooltip");
+  expect(tooltip).toHaveTextContent("Always On Worlds stay running. Extra worlds start on demand and stop when idle.");
   fireEvent.change(mode, { target: { value: "dynamic" } });
   expect(screen.queryByLabelText("Always On Worlds")).toBeNull();
+  expect(screen.queryByRole("button", { name: "About Always On Worlds" })).toBeNull();
 
   fireEvent.change(maximum, { target: { value: "2" } });
   fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" }));
@@ -180,6 +195,64 @@ it("offers the Polar Sink world counts and Save only to someone who may write Si
   await screen.findByLabelText("Mode");
   expect(screen.queryByLabelText("Maximum Worlds")).toBeNull();
   expect(screen.queryByRole("button", { name: "Save Map Settings" })).toBeNull();
+});
+
+it("shows each Polar Sink memory sample and scopes world controls", async () => {
+  const api = stubMapsApi();
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "PolarCap_1", status: "Ready", mode: "Always On", memory: "6 GB" }] }) },
+    services: { stdout: [
+      "69 | PolarCap_1 | 0 | PolarCap_1_0 | a1 | 7779 | 7889 | t | t",
+      "71 | PolarCap_1 | 1 | PolarCap_1_1 | a2 | 7780 | 7890 | t | t",
+      "73 | PolarCap_1 | 2 | PolarCap_1_2 | | | | f | f"
+    ].join("\n") },
+    readiness: { stdout: "" }
+  });
+  api.sietches.mockResolvedValue({ stdout: "PolarCap_1 3 1 6Gi Shared Worlds", exitCode: 0 });
+  api.memory.mockResolvedValue({ stdout: "PolarCap_1 6g\nPolarCap_1:71 8g" });
+  const gib = 1024 ** 3;
+  api.liveMemory.mockResolvedValue({ rows: [
+    { container: "dune-server-polarcap-1-69", map: "PolarCap_1", usedBytes: 3 * gib, limitBytes: 6 * gib },
+    { container: "dune-server-polarcap-1-71", map: "PolarCap_1", usedBytes: 2 * gib, limitBytes: 8 * gib }
+  ] });
+  for (const operation of ["saveMapSettings", "respawn", "despawn", "spawn", "unsetMemory"]) {
+    api[operation].mockResolvedValue({ task: { id: operation, status: "succeeded" } });
+  }
+  const props = renderMapsPanel();
+  const parent = (await screen.findByText("Polar Sink")).closest("tr") as HTMLElement;
+  const first = (await screen.findByText("Polar Sink World 1")).closest("tr") as HTMLElement;
+  const second = screen.getByText("Polar Sink World 2").closest("tr") as HTMLElement;
+  const third = screen.getByText("Polar Sink World 3").closest("tr") as HTMLElement;
+  await waitFor(() => expect(within(parent).getByText("5.0 GB / 14.0 GB")).toBeVisible());
+  expect(within(first).getByText("3.0 GB / 6.0 GB")).toBeVisible();
+  expect(within(second).getByText("2.0 GB / 8.0 GB")).toBeVisible();
+  expect(within(third).queryByRole("progressbar")).toBeNull();
+
+  fireEvent.click(within(first).getByRole("button", { name: "Edit" }));
+  expect(screen.queryByRole("button", { name: "Force Despawn" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Restart" }));
+  await waitFor(() => expect(api.respawn).toHaveBeenCalledWith("69", "RESTART MAP", expect.anything()));
+
+  fireEvent.click(within(second).getByRole("button", { name: "Edit" }));
+  fireEvent.change(screen.getByLabelText("Memory"), { target: { value: "9" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(api.saveMapSettings).toHaveBeenCalledWith(expect.objectContaining({ map: "PolarCap_1", partitionId: "71", memory: "9g" })));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Use Default Memory" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Use Default Memory" }));
+  await waitFor(() => expect(api.unsetMemory).toHaveBeenCalledWith("partition:71"));
+  await waitFor(() => expect(screen.getByRole("button", { name: "Force Despawn" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Force Despawn" }));
+  await waitFor(() => expect(api.despawn).toHaveBeenCalledWith("71", "DESPAWN MAP"));
+
+  fireEvent.click(within(third).getByRole("button", { name: "Edit" }));
+  fireEvent.click(screen.getByRole("button", { name: "Force Spawn" }));
+  await waitFor(() => expect(api.spawn).toHaveBeenCalledWith("73", "SPAWN MAP"));
+  fireEvent.click(within(parent).getByRole("button", { name: "Edit" }));
+  expect(screen.getByLabelText("Memory per World")).toBeVisible();
+  await waitFor(() => expect(screen.getByRole("button", { name: "Restart All Worlds" })).toBeEnabled());
+  fireEvent.click(screen.getByRole("button", { name: "Restart All Worlds" }));
+  await waitFor(() => expect(api.respawn).toHaveBeenCalledWith("PolarCap_1", "RESTART MAP", expect.anything()));
+  expect(props.restartGate).toHaveBeenLastCalledWith(expect.objectContaining({ label: "All Polar Sink Worlds", mapScoped: true }));
 });
 
 beforeEach(() => {

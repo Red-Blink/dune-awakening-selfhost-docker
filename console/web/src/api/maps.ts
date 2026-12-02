@@ -201,10 +201,8 @@ export const mapsApi = {
   saveRuntimeSettings: (body: { alwaysOnStartupParallelism: number; hostMemoryProtectionEnabled: boolean; hostMemoryReserveGiB: number | null }) => post<MapRuntimeSettings>("/api/maps/runtime-settings", body),
   spawn: (target: string, confirmation: string) => post<{ task: Task }>("/api/maps/spawn", { target, confirmation }),
   despawn: (target: string, confirmation: string) => post<{ task: Task }>("/api/maps/despawn", { target, confirmation }),
-  // Restart for a map with no managed service (Deep Desert, the SH_* hubs):
-  // despawn then spawn as one task. Always pass a partition id, never a map name
-  // -- spawn-server.sh given a name picks the first unassigned partition.
-  respawn: (partitionId: string, confirmation: string, opts?: { immediate?: boolean; label?: string }) => post<RestartDispatchResponse>(`/api/maps/respawn${opts?.immediate ? "?restartQueue=immediate" : ""}`, { target: partitionId, confirmation, restartLabel: opts?.label }),
+  // Use a partition ID for one world, or PolarCap_1 for a rolling restart.
+  respawn: (target: string, confirmation: string, opts?: { immediate?: boolean; label?: string; map?: string }) => post<RestartDispatchResponse>(`/api/maps/respawn${opts?.immediate ? "?restartQueue=immediate" : ""}`, { target, confirmation, restartLabel: opts?.label, map: opts?.map }),
   autoscaler: () => api<{ stdout: string }>("/api/maps/autoscaler"),
   memory: () => api<{ stdout: string }>("/api/maps/memory"),
   liveMemory: () => api<{ rows: LiveMapMemoryRow[]; sampledAt: string; error?: string }>("/api/maps/memory/live"),
@@ -213,6 +211,7 @@ export const mapsApi = {
   memorySwap: () => api<MemorySwapState>("/api/maps/memory/swap"),
   setMemorySwap: (body: { enabled: boolean; perServerGiB?: number; poolGiB?: number; swappiness?: number; confirmation: string }) => post<{ task: Task }>("/api/maps/memory/swap", body),
   setMemory: (body: { map: string; memory: string; confirmation: string }) => post<{ task: Task }>("/api/maps/memory", { ...body, action: "set" }),
+  unsetMemory: (map: string) => post<{ task: Task }>("/api/maps/memory", { map, action: "unset", confirmation: "UNSET MAP MEMORY" }),
   spicefields: () => api<{ capabilities?: Record<string, boolean>; mode?: "legacy" | "resourcefields"; rows: SpicefieldTypeRow[]; activeFields?: ActiveSpicefieldRow[]; reason?: string }>("/api/maps/spicefields"),
   updateSpicefield: (typeId: number | string, body: { max_globally_active: number; max_globally_primed: number; is_spawning_active: boolean; global_spawn_weight: number }) =>
     api<{ ok: boolean; updatedRows: number; row: SpicefieldTypeRow }>(`/api/maps/spicefields/${encodeURIComponent(String(typeId))}`, { method: "PATCH", body: JSON.stringify(body) }),
