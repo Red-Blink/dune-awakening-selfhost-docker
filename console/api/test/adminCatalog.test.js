@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -1002,4 +1002,20 @@ test("retired items are not offered by search or name lookup, and no bundled dat
     const text = readFileSync(join(dataDir, file), "utf8");
     assert.equal(/EventChoamCargo|Emote_SillySalute/.test(text), false, `${file} still lists a retired item`);
   }
+});
+
+test("an emote whose ability the game removed is flagged but stays grantable", () => {
+  assert.equal(hasRemovedAbility({ id: "Emote_Chestpump" }), true);
+  assert.equal(hasRemovedAbility({ itemId: "Emote_Chestpump" }), true);
+  assert.equal(hasRemovedAbility({ id: "Emote_Wave" }), false);
+  assert.equal(hasRemovedAbility({ id: "toString" }), false, "an inherited object key is not an item id");
+  assert.equal(hasRemovedAbility({}), false);
+
+  const flagged = resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Emote_Chestpump" });
+  assert.equal(flagged.abilityRemoved, true);
+  assert.equal(flagged.name, "Heartbeat of War", "the row is not renamed or hidden");
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Dew" }).abilityRemoved, undefined);
+
+  const rows = listCatalogItems(REAL_REPO_ROOT, { limit: 10000 });
+  assert.deepEqual(rows.filter((row) => row.abilityRemoved).map((row) => row.id), ["Emote_Chestpump"]);
 });

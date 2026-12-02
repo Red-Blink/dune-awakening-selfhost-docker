@@ -334,6 +334,19 @@ export function hasPlaceholderName(item = {}) {
   return name === String(item.id || "") && !/\s/.test(name) && (/_/.test(name) || /\d$/.test(name) || /[a-z][A-Z]/.test(name));
 }
 
+// A few rows are still in the game's item tables although the ability they
+// grant is gone from the game files, so using the item does nothing. Granting
+// one is harmless (the item is added; the failure is only when it is used),
+// so these stay in the catalog and in the picker, flagged `abilityRemoved`.
+// Map of item id -> the ability asset the game no longer ships.
+const REMOVED_ABILITY_ITEMS = Object.freeze({
+  Emote_Chestpump: "GA_Emote_Chestpump"
+});
+
+export function hasRemovedAbility(item = {}) {
+  return Object.hasOwn(REMOVED_ABILITY_ITEMS, String(item.itemId || item.id || "").trim());
+}
+
 function normalizeItem(item, repoRoot = "") {
   const id = String(item.id || "").trim();
   if (!/^[A-Za-z0-9_./:&-]{1,240}$/.test(id)) throw new Error("Invalid resolved item id");
@@ -348,6 +361,7 @@ function normalizeItem(item, repoRoot = "") {
   };
   if (item.group) result.group = String(item.group);
   if (hasPlaceholderName(item)) result.placeholderName = true;
+  if (hasRemovedAbility(item)) result.abilityRemoved = true;
   if (isDirectCustomizationUnlock(item)) result.directUnlock = true;
   if (item.volume !== undefined && item.volume !== null) result.volume = Number(item.volume);
   if (isValidStackSize(item.stackSize)) result.stackSize = item.stackSize;
