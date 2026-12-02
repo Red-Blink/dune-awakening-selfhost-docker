@@ -12,7 +12,7 @@ import { firstDefined, formatCell } from "../../lib/display";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions } from "../../lib/augmentEligibility";
 import { PlayerCategoryIconRail, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
 import { ResearchCardResult, ResearchTabCardsView, type ResearchCardFocusRequest, type ResearchCardResultState } from "./ResearchTabCardsView";
-import { buildResearchCards, groupFailedMessage, groupConfirmMessage, groupResultLines, RESEARCH_TAB_NAME, RESEARCH_TAB_VALUE, type ResearchCard, type ResearchGroupResult, type ResearchTabEntry } from "./researchTabCards";
+import { buildResearchCards, groupFailedMessage, groupConfirmMessage, groupResultLines, isResearchTabValue, researchTabValue, type ResearchCard, type ResearchGroupResult, type ResearchTabEntry, type ResearchTabInfo } from "./researchTabCards";
 import { PlayerDetailTab } from "./PlayerDetailTab";
 import { CombatPanel } from "./CombatPanel";
 import { PlayerFactionAssignment } from "./PlayerFactionAssignment";
@@ -171,6 +171,8 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_craftingError, playerAdmin_setCraftingError] = useState("");
   const [playerAdmin_researchRows, playerAdmin_setResearchRows] = useState<ResearchItemRow[]>([]);
   const [playerAdmin_researchTabEntries, playerAdmin_setResearchTabEntries] = useState<ResearchTabEntry[]>([]);
+  // The tab's name and the order of its sections, from the research listing (null until it has arrived, or when it names no tab).
+  const [playerAdmin_researchTabInfo, playerAdmin_setResearchTabInfo] = useState<ResearchTabInfo | null>(null);
   const [playerAdmin_researchLoading, playerAdmin_setResearchLoading] = useState(false);
   const [playerAdmin_researchError, playerAdmin_setResearchError] = useState("");
   const [playerAdmin_skillPointsAmount, playerAdmin_setSkillPointsAmount] = useState("10");
@@ -494,12 +496,15 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     if (!dbPlayerId) {
       playerAdmin_setResearchRows([]);
       playerAdmin_setResearchTabEntries([]);
+      playerAdmin_setResearchTabInfo(null);
       return;
     }
     playerAdmin_setResearchLoading(true);
     playerAdmin_setResearchError("");
     try {
       const response = await playersApi.researchItems(dbPlayerId);
+      const tabName = String(response.tabInfo?.name || "");
+      playerAdmin_setResearchTabInfo(tabName ? { name: tabName, sections: (response.tabInfo?.sections || []).map(String) } : null);
       playerAdmin_setResearchTabEntries((response.tabEntries || []).map((entry) => ({
         itemKey: String(entry.itemKey || ""),
         displayName: String(entry.displayName || entry.itemKey || ""),
@@ -530,10 +535,11 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       })).filter((row) => row.itemKey);
       playerAdmin_setResearchRows(playerAdmin_nextResearchRows);
       // A character with no entry on the Water Discipline tab has no such view to stay on.
-      if (!playerAdmin_nextResearchRows.some((row) => row.tab === RESEARCH_TAB_NAME)) playerAdmin_setResearchCategory((current) => current === RESEARCH_TAB_VALUE ? "" : current);
+      if (!tabName || !playerAdmin_nextResearchRows.some((row) => row.tab === tabName)) playerAdmin_setResearchCategory((current) => isResearchTabValue(current) ? "" : current);
     } catch (error) {
       playerAdmin_setResearchRows([]);
       playerAdmin_setResearchTabEntries([]);
+      playerAdmin_setResearchTabInfo(null);
       playerAdmin_setResearchError(friendlyInlineError(error));
     } finally {
       playerAdmin_setResearchLoading(false);
@@ -973,13 +979,15 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     ? playerAdmin_craftingCategoryFilteredRows.filter((row) =>
         playerAdmin_craftingFilterTerms.every((term) => [row.displayName, row.recipeId, row.source, row.category].join(" ").toLowerCase().includes(term)))
     : playerAdmin_craftingCategoryFilteredRows;
-  // The Water Discipline tab of the game's Research screen (game 1.6.0.0) is one button, named like the game's tab, as the Tau
-  // editor names it: its entries keep their own category (the sections of its card view) and are not counted under the main
-  // buttons. The main category button of the same name stays; the tab button's value is RESEARCH_TAB_VALUE (never a category
-  // name) and the tab's rows say tab === RESEARCH_TAB_NAME.
-  const playerAdmin_researchInCategory = (row: ResearchItemRow, category: string) => category === RESEARCH_TAB_VALUE ? row.tab === RESEARCH_TAB_NAME : row.category === category && row.tab !== RESEARCH_TAB_NAME;
-  const playerAdmin_researchTabView = playerAdmin_researchCategory === RESEARCH_TAB_VALUE;
-  const playerAdmin_researchHasTab = playerAdmin_researchRows.some((row) => row.tab === RESEARCH_TAB_NAME);
+  // The Water Discipline tab of the game's Research screen is one button, named like the game's tab: its entries keep their own
+  // category (the sections of its card view) and are not counted under the main buttons. The main category button of the same
+  // name stays; the tab button's value is researchTabValue(name) (never a category name) and the tab's rows say tab === name.
+  // The name comes from the listing; with no name there is no tab.
+  const playerAdmin_researchTabName = playerAdmin_researchTabInfo?.name || "";
+  const playerAdmin_researchTabButtonValue = playerAdmin_researchTabName ? researchTabValue(playerAdmin_researchTabName) : "";
+  const playerAdmin_researchInCategory = (row: ResearchItemRow, category: string) => playerAdmin_researchTabButtonValue && category === playerAdmin_researchTabButtonValue ? row.tab === playerAdmin_researchTabName : row.category === category && !row.tab;
+  const playerAdmin_researchTabView = Boolean(playerAdmin_researchTabButtonValue) && playerAdmin_researchCategory === playerAdmin_researchTabButtonValue;
+  const playerAdmin_researchHasTab = Boolean(playerAdmin_researchTabName) && playerAdmin_researchRows.some((row) => row.tab === playerAdmin_researchTabName);
   const playerAdmin_researchCategoryFilteredRows = playerAdmin_researchRows.filter((row) =>
     (!playerAdmin_researchCategory || playerAdmin_researchInCategory(row, playerAdmin_researchCategory)) &&
     (!playerAdmin_productGroup || row.productGroup === playerAdmin_productGroup)
@@ -989,7 +997,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     ? playerAdmin_researchCategoryFilteredRows.filter((row) =>
         playerAdmin_researchFilterTerms.every((term) => [row.displayName, row.itemKey, row.type, row.productGroup].join(" ").toLowerCase().includes(term)))
     : playerAdmin_researchCategoryFilteredRows;
-  const playerAdmin_researchCards = playerAdmin_researchTabView ? buildResearchCards(playerAdmin_researchRows, playerAdmin_researchTabEntries) : [];
+  const playerAdmin_researchCards = playerAdmin_researchTabView ? buildResearchCards(playerAdmin_researchRows, playerAdmin_researchTabEntries, playerAdmin_researchTabName) : [];
   const playerAdmin_researchCardsShown = playerAdmin_researchCards.filter((card) => playerAdmin_researchFilterTerms.every((term) => card.searchText.toLowerCase().includes(term)));
   const playerAdmin_craftingCategoryCount = (category: string) => playerAdmin_craftingRows.filter((row) => !category || row.category === category).length;
   const playerAdmin_researchCategoryCount = (category: string) => playerAdmin_researchRows.filter((row) => !category || playerAdmin_researchInCategory(row, category)).length;
@@ -1260,21 +1268,21 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     Uniques: ["Copper Products", "Iron Products", "Steel Products", "Aluminum Products", "Duraluminum Products", "Plastanium Products"]
   };
   // The rail follows the game's own strip: the Water Discipline tab button sits between Vehicles and Augmentations (the game
-  // puts its tab between Vehicles and Augments), as the Tau editor places it. The console's main category of the same name
+  // puts its tab between Vehicles and Augments). The console's main category of the same name
   // stays a button of its own, with a title that says which is which; once the tab holds the entries of the tab and the
   // category has nothing left in it, the category button is left out (and put back when it is chosen or not empty).
   const playerAdmin_researchRailOptions: Array<string | PlayerCategoryRailOption> = [];
   for (const category of Object.keys(playerAdmin_researchGroups)) {
     if (category === "Augmentations" && playerAdmin_researchHasTab) {
       playerAdmin_researchRailOptions.push({
-        value: RESEARCH_TAB_VALUE,
-        label: RESEARCH_TAB_NAME,
+        value: playerAdmin_researchTabButtonValue,
+        label: playerAdmin_researchTabName,
         caption: "Water Discipline Tab",
         title: "The Water Discipline tab of the game's Research screen (game 1.6.0.0): its entries in sections, one card each",
         textOnly: true
       });
     }
-    if (category === RESEARCH_TAB_NAME && playerAdmin_researchHasTab) {
+    if (category === playerAdmin_researchTabName && playerAdmin_researchHasTab) {
       const empty = !playerAdmin_researchRows.some((row) => playerAdmin_researchInCategory(row, category));
       if (empty && playerAdmin_researchCategory !== category) continue;
       playerAdmin_researchRailOptions.push({ value: category, label: category, title: "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)" });
@@ -1410,6 +1418,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
               : playerAdmin_researchTabView
                 ? <ResearchTabCardsView
                     cards={playerAdmin_researchCards}
+                    sections={playerAdmin_researchTabInfo?.sections || []}
                     filterTerms={playerAdmin_researchFilterTerms}
                     canAct={Boolean(dbPlayerId) && !playerAdmin_busyActionKey}
                     busyKey={playerAdmin_busyActionKey}

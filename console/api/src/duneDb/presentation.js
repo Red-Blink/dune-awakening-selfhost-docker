@@ -1,4 +1,4 @@
-import { RESEARCH_TAB_NAME, researchStackOf, researchTabCategory, researchTabKeys } from "./researchWaterDisciplineTab.js";
+import { RESEARCH_TAB_NAME, researchStackOf, researchTabCategory, researchTabInfo, researchTabKeys } from "./researchWaterDisciplineTab.js";
 
 const CUMULATIVE_XP_BY_LEVEL = [
   0, 40, 215, 440, 740, 1240, 1790, 2390, 2990, 3590, 4190,
@@ -382,7 +382,7 @@ export function researchTab(itemKey) {
 
 // researchStackOf(itemKey) is, for an entry that is a member of a group card of the tab, the key of that group (the page draws
 // the group, not the member), else "".
-export { researchStackOf };
+export { researchStackOf, researchTabInfo };
 
 // Every entry of the tab as the table has it, listed whether or not the character has it: the game writes research entries
 // lazily, so the page takes its sections, cards and totals from this list and draws the ones a listing lacks as not available.

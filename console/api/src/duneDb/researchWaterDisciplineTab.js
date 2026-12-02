@@ -94,6 +94,11 @@ export const RESEARCH_TAB_NAME = "Water Discipline";
 // The sections of the tab, in the game's order.
 export const RESEARCH_TAB_SECTIONS = Object.keys(TAB_ENTRIES_BY_CATEGORY);
 
+// What the research listing sends so the page needs no copy of it: the tab's name and its sections in the game's order.
+export function researchTabInfo() {
+  return { name: RESEARCH_TAB_NAME, sections: [...RESEARCH_TAB_SECTIONS] };
+}
+
 const CATEGORY_BY_KEY = new Map(
   Object.entries(TAB_ENTRIES_BY_CATEGORY).flatMap(([category, keys]) => keys.map((key) => [key, category]))
 );

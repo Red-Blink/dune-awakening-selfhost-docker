@@ -6282,6 +6282,11 @@ async function blueprintsDeleteRoute(req, res, path) {
   }
 }
 
+// The machine-readable code of a conflict error (for example research_locked_by_game), or nothing for any other error.
+function conflictCode(error) {
+  return error?.conflict && error.code ? { code: String(error.code) } : {};
+}
+
 async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
   const body = await readJson(req);
   if (phrase && body.confirmation !== phrase) {
@@ -6295,9 +6300,11 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
     // this defaults to false exactly as it did when the field was hardcoded.
     return json(res, 200, { supported: true, backupCreated: Boolean(result?.backupCreated), result });
   } catch (error) {
-    const status = error.unsupported ? 501 : 400;
-    audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error.") });
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    // A refusal because the game keeps the entry locked is a conflict with the game's own state (409 with a machine-readable
+    // code), not a malformed request (400).
+    const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
+    audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
+    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
   }
 }
 
@@ -6419,8 +6426,8 @@ async function buildingUnlockGrantRoute(req, res, path) {
     audit(config, req, "players.building-unlocks.grant", { playerId, itemId: resolved.itemId, status, deliveryVerified: result.ok, ownershipVerified, ok: result.ok });
     return json(res, result.ok ? 200 : 207, { ok: result.ok, status, deliveryVerified: result.ok, ownershipVerified, item: resolved, result });
   } catch (error) {
-    audit(config, req, "players.building-unlocks.grant", { playerId, itemId: body.itemId, ok: false, error: redact(error?.message || "Unexpected error.") });
-    return json(res, 400, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    audit(config, req, "players.building-unlocks.grant", { playerId, itemId: body.itemId, ok: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
+    return json(res, error.conflict ? 409 : 400, { ok: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
   }
 }
 

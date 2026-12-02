@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { researchCardSections, type ResearchCard } from "./researchTabCards";
 
-// The Water Discipline tab of the Research screen as sections of cards with "learned / total" counts. A card is Purchased, Not
+// A tab of the Research screen (Water Discipline) as sections of cards with "learned / total" counts. A card is Purchased, Not
 // purchased (a click unlocks it, and the card says so), Needs repair (purchased but missing its recipe or building; a click
 // repairs it), or Locked by the game (no action, and the card says why). The card logic is in researchTabCards.ts; this
 // component only draws it.
@@ -22,6 +22,7 @@ export function ResearchCardResult({ result, resultKey }: { result: ResearchCard
 
 export function ResearchTabCardsView({
   cards,
+  sections: sectionOrder,
   filterTerms,
   canAct,
   busyKey,
@@ -31,6 +32,8 @@ export function ResearchTabCardsView({
   focusRequest = null
 }: {
   cards: ResearchCard[];
+  // The sections in the game's order, as the listing gives them.
+  sections: string[];
   filterTerms: string[];
   canAct: boolean;
   busyKey: string;
@@ -47,7 +50,7 @@ export function ResearchTabCardsView({
     const target = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-research-card]") || []).find((element) => element.dataset.researchCard === focusRequest.key);
     target?.focus();
   }, [focusRequest]);
-  const sections = researchCardSections(cards, filterTerms);
+  const sections = researchCardSections(cards, filterTerms, sectionOrder);
   return (
     <div className="playerAdmin_researchSections" ref={root}>
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>

@@ -54,6 +54,9 @@ const tabEntries = [
   tabEntry("BLD_OreContainer_Patent", "Ore Container", "Construction", "Building")
 ];
 
+// What the listing says about the tab: its name and its sections in the game's order. The page keeps no copy of either.
+const tabInfo = { name: "Water Discipline", sections: ["Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"] };
+
 const TAB_TITLE = /Water Discipline tab of the game's Research screen/;
 const CATEGORY_TITLE = /Water Discipline research category, not the game's Water Discipline tab/;
 
@@ -98,7 +101,7 @@ describe("CharacterAdminUI research tab", () => {
     vi.mocked(adminApi.itemCatalog).mockResolvedValue({ rows: [] });
     vi.mocked(playersApi.inventory).mockResolvedValue({} as Awaited<ReturnType<typeof playersApi.inventory>>);
     vi.mocked(playersApi.craftingRecipes).mockResolvedValue({ rows: [], capabilities: {} } as unknown as Awaited<ReturnType<typeof playersApi.craftingRecipes>>);
-    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows, tabEntries, capabilities: { researchItems: true } });
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows, tabInfo, tabEntries, capabilities: { researchItems: true } });
     vi.mocked(playersApi.unlockResearchItem).mockResolvedValue({ supported: true, result: {} });
     vi.mocked(playersApi.unlockResearchGroup).mockResolvedValue({ supported: true, result: { changed: true, unlocked: [maskName, glovesName], repaired: [], skippedLocked: ["RCP_ExplorationSuit_Choam_06_Boots_Recipe"], skippedMissing: [], leftOut: 1, groupMarked: false } });
   });
@@ -215,7 +218,7 @@ describe("CharacterAdminUI research tab", () => {
   it("does not ask for a confirmation when a group card has one piece to write, or for a plain card", async () => {
     const confirmAction = vi.fn().mockResolvedValue(true);
     const single = rows.map((row) => row.itemKey === glovesName ? { ...row, unlockedState: "Purchased", researchPurchased: true, unlocked: true, unlockMaterialized: true } : row);
-    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: single, tabEntries, capabilities: { researchItems: true } });
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: single, tabInfo, tabEntries, capabilities: { researchItems: true } });
     await openTabView(confirmAction);
     fireEvent.click(within(cardOf("Insulated Stillsuit")).getByRole("button"));
     await waitFor(() => expect(playersApi.unlockResearchGroup).toHaveBeenCalledTimes(1));
@@ -263,7 +266,7 @@ describe("CharacterAdminUI research tab", () => {
   it("leaves the tab view when a reload brings back no entry of the tab", async () => {
     await openTabView();
     expect(screen.getByTitle(TAB_TITLE)).toHaveAttribute("aria-pressed", "true");
-    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: [rows[0], rows[1]], tabEntries, capabilities: { researchItems: true } });
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: [rows[0], rows[1]], tabInfo, tabEntries, capabilities: { researchItems: true } });
     fireEvent.click(screen.getAllByRole("button", { name: "Reload" })[0]);
     await waitFor(() => expect(screen.queryByTitle(TAB_TITLE)).toBeNull());
     // The view is the whole list again, with the rows the listing has, and not an empty tab.
@@ -274,7 +277,7 @@ describe("CharacterAdminUI research tab", () => {
 
   it("shows Repairing... on a card that repairs and Researching... on one that researches, while the write runs", async () => {
     const broken = rows.map((row) => row.itemKey === iceName ? { ...row, researchPurchased: true, unlocked: false, needsUnlockRepair: true, unlockedState: "Purchased" } : row);
-    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: broken, tabEntries, capabilities: { researchItems: true } });
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: broken, tabInfo, tabEntries, capabilities: { researchItems: true } });
     vi.mocked(playersApi.unlockResearchItem).mockReturnValue(new Promise(() => undefined));
     await openTabView();
     expect(cardOf("Ice Refinery").textContent).toContain("Needs repair");
@@ -290,8 +293,24 @@ describe("CharacterAdminUI research tab", () => {
     await waitFor(() => expect(cardOf("Ice Refinery").textContent).toContain("Researching..."));
   });
 
+  it("takes the order of the sections from the listing", async () => {
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows, tabInfo: { name: "Water Discipline", sections: ["Construction", "Water Discipline"] }, tabEntries, capabilities: { researchItems: true } });
+    await openTabView();
+    expect(Array.from(document.querySelectorAll(".playerAdmin_researchSection")).map((section) => section.getAttribute("aria-label"))).toEqual(["Construction", "Water Discipline"]);
+  });
+
+  it("takes the tab's name from the listing, and draws no tab when the listing names none", async () => {
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows, tabEntries, capabilities: { researchItems: true } });
+    await openResearchTab();
+    expect(screen.queryByTitle(TAB_TITLE)).toBeNull();
+    // The rows that say they are on a tab stay out of the main categories.
+    fireEvent.click(screen.getByTitle("Construction"));
+    expect(screen.getByText("Wall Panel")).toBeInTheDocument();
+    expect(screen.queryByText("Ice Refinery")).toBeNull();
+  });
+
   it("has no tab button when no entry belongs to the tab, and keeps the main category button", async () => {
-    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: [rows[0], rows[1]], tabEntries, capabilities: { researchItems: true } });
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: [rows[0], rows[1]], tabInfo, tabEntries, capabilities: { researchItems: true } });
     await openResearchTab();
     expect(screen.queryByTitle(TAB_TITLE)).toBeNull();
     expect(screen.queryByTitle(CATEGORY_TITLE)).toBeNull();
@@ -300,7 +319,7 @@ describe("CharacterAdminUI research tab", () => {
   });
 
   it("leaves out the main Water Discipline button once the tab holds the entries and the category is empty", async () => {
-    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: rows.filter((row) => row.tab), tabEntries, capabilities: { researchItems: true } });
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: rows.filter((row) => row.tab), tabInfo, tabEntries, capabilities: { researchItems: true } });
     await openResearchTab();
     expect(screen.getByTitle(TAB_TITLE)).toBeInTheDocument();
     expect(screen.queryByTitle(CATEGORY_TITLE)).toBeNull();

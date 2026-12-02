@@ -116,3 +116,26 @@ test("both building-set grants (the building-unlocks route and the reward delive
     assert.ok(body.indexOf(check) < body.indexOf("grantPlayerItem"), `${start}: the check comes before the grant`);
   }
 });
+
+// A refusal because the game keeps the entry locked answers 409 with the machine-readable code, not 400. The routes need a live
+// database, so this pins the wiring: the shared mutation wrapper (the single unlock, the crafting recipe unlock and the group
+// unlock all run through it) and the building-set grant route map a conflict error to 409 and return its code.
+test("the mutation wrapper and the building-set grant route answer a game-locked refusal with 409 and the code", () => {
+  const source = readFileSync(new URL("../src/server.js", import.meta.url), "utf8");
+  const wrapper = source.slice(source.indexOf("async function directDbMutation("), source.indexOf("async function giveItemsRoute("));
+  assert.match(wrapper, /error\.unsupported \? 501 : error\.conflict \? 409 : 400/);
+  assert.match(wrapper, /\.\.\.conflictCode\(error\)/);
+  const grant = source.slice(source.indexOf("async function buildingUnlockGrantRoute("), source.indexOf("async function customizationGrantsRoute("));
+  assert.match(grant, /json\(res, error\.conflict \? 409 : 400, \{ ok: false, error: redact\(error\?\.message \|\| "Unexpected error\."\), \.\.\.conflictCode\(error\) \}\)/);
+  for (const route of ["crafting-recipes/unlock", "research-items/unlock", "research-items/unlock-group"]) {
+    const line = source.split("\n").find((candidate) => candidate.includes(`\\/${route.replace("/", "\\/")}$/`));
+    assert.ok(line, route);
+    assert.match(line, /return playerDbMutation\(/, route);
+  }
+});
+
+test("only a game-lock refusal is a conflict: no other error of the research writers has the flag", () => {
+  const lock = researchLockError({ key: "RCP_A", lockedKey: "RCP_A", via: "entry", source: "character" });
+  assert.equal(lock.conflict, true);
+  assert.equal(new Error("x").conflict, undefined);
+});

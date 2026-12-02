@@ -36,6 +36,7 @@ import {
   researchStackOf,
   researchTab,
   researchTabEntries,
+  researchTabInfo,
   researchType,
   tutorialStatus,
   validateMapName,
@@ -8005,6 +8006,7 @@ export async function playerResearchItems(db, id) {
     capabilities: { researchItems: true },
     player,
     // Every entry of the Water Discipline tab as the table has it, listed here or not (display data for the page).
+    tabInfo: researchTabInfo(),
     tabEntries: researchTabEntries(),
     rows: result.rows.map((row) => {
       const unlock = linkedResearchUnlock(row.item_key);

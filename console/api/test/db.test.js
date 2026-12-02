@@ -8114,6 +8114,10 @@ test("research listing flags the entries of the Water Discipline tab, marks game
   for (const entry of result.tabEntries) if (!entry.stackOf) cards.set(entry.category, (cards.get(entry.category) || 0) + 1);
   assert.deepEqual(Object.fromEntries(cards), { "Water Discipline": 2, Combat: 2, Construction: 11, Exploration: 2, Vehicles: 23 });
   assert.ok(result.tabEntries.every((entry) => entry.displayName && entry.type));
+  // The page takes the tab's name and the order of its sections from the listing, and every entry sits in one of them.
+  assert.deepEqual(result.tabInfo, { name: "Water Discipline", sections: ["Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"] });
+  assert.ok(result.tabEntries.every((entry) => result.tabInfo.sections.includes(entry.category)));
+  assert.ok(result.rows.filter((row) => row.tab).every((row) => row.tab === result.tabInfo.name));
   // The listing makes no row up: the rows are what the database has.
   assert.equal(result.rows.length, 6);
 });

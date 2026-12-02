@@ -1,16 +1,17 @@
-// The Water Discipline tab of the game's Research screen (game 1.6.0.0), drawn as the Tau editor draws it: one section per
-// game category (Water Discipline, Combat, Construction, Exploration, Vehicles) with a "learned / total" count, each a grid of
-// cards with a name and a state. A group is one card and its member recipes are the stack on it; the page draws the group and
-// leaves its members out. The decisions here are copied from Tau's Research tab (internal/web/static/app.js, rsCards and
-// rsTabSections); the game writes research entries lazily, so the sections, cards and totals come from the table of the tab
-// that the API lists (tabEntries), and an entry the listing lacks is drawn as not in the game data yet and cannot be unlocked.
-// Display only: nothing here decides a write, and every piece is bought through the same single-entry unlock as a table row.
+// A tab of the game's Research screen (today only Water Discipline, game 1.6.0), drawn as one section per game category with a
+// "learned / total" count, each a grid of cards with a name and a state. A group is one card and its member recipes are the
+// stack on it; the page draws the group and leaves its members out. The game writes research entries lazily, so the sections,
+// cards and totals come from the table of the tab that the API lists (tabEntries), and an entry the listing lacks is drawn as
+// not in the game data yet and cannot be unlocked. The tab's name and the order of its sections come from the same listing
+// (tabInfo), so the page keeps no copy of them.
+// Display only: nothing here decides a write, and a single piece is bought through the same single-entry unlock as a table row.
 
-export const RESEARCH_TAB_NAME = "Water Discipline";
+// The tab as the listing describes it: its name (the value of each row's tab field) and its sections in the game's order.
+export type ResearchTabInfo = { name: string; sections: string[] };
+
 // The value of the tab's button in the category rail. It is never a category name: the main category button of the same name stays.
-export const RESEARCH_TAB_VALUE = "tab:Water Discipline";
-// The sections of the tab, in the game's order.
-export const RESEARCH_TAB_SECTIONS = ["Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"];
+export const researchTabValue = (tabName: string) => `tab:${tabName}`;
+export const isResearchTabValue = (value: string) => value.startsWith("tab:");
 
 export type ResearchCardRow = {
   itemKey: string;
@@ -55,7 +56,7 @@ export type ResearchCard = {
 };
 
 // The rows of the tab: those the listing has, and one made-up row for each entry of the table that the listing lacks.
-export function researchTabRows(rows: ResearchCardRow[], tabEntries: ResearchTabEntry[]): ResearchCardRow[] {
+export function researchTabRows(rows: ResearchCardRow[], tabEntries: ResearchTabEntry[], tabName: string): ResearchCardRow[] {
   const have = new Set(rows.map((row) => row.itemKey));
   const absent: ResearchCardRow[] = tabEntries
     .filter((entry) => !have.has(entry.itemKey))
@@ -64,7 +65,7 @@ export function researchTabRows(rows: ResearchCardRow[], tabEntries: ResearchTab
       displayName: entry.displayName,
       category: entry.category,
       type: entry.type,
-      tab: RESEARCH_TAB_NAME,
+      tab: tabName,
       stackOf: entry.stackOf,
       unlocked: false,
       researchPurchased: false,
@@ -74,7 +75,7 @@ export function researchTabRows(rows: ResearchCardRow[], tabEntries: ResearchTab
       needsUnlockRepair: false,
       notInSave: true
     }));
-  return rows.filter((row) => row.tab === RESEARCH_TAB_NAME).concat(absent);
+  return rows.filter((row) => row.tab === tabName).concat(absent);
 }
 
 const groupLearned = (group: ResearchCardRow, pieces: ResearchCardRow[]) => group.researchPurchased || !pieces.some((piece) => !piece.researchPurchased);
@@ -143,8 +144,8 @@ function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchC
 }
 
 // One card per entry of the tab, except that a group is one card and its member recipes are the stack on it.
-export function buildResearchCards(rows: ResearchCardRow[], tabEntries: ResearchTabEntry[]): ResearchCard[] {
-  const tabRows = researchTabRows(rows, tabEntries);
+export function buildResearchCards(rows: ResearchCardRow[], tabEntries: ResearchTabEntry[], tabName: string): ResearchCard[] {
+  const tabRows = researchTabRows(rows, tabEntries, tabName);
   const keys = new Set(tabRows.map((row) => row.itemKey));
   const stacks = new Map<string, ResearchCardRow[]>();
   for (const row of tabRows) {
@@ -185,11 +186,11 @@ export function buildResearchCards(rows: ResearchCardRow[], tabEntries: Research
 
 export type ResearchCardSection = { category: string; cards: ResearchCard[]; shown: ResearchCard[]; learned: number };
 
-// The sections in the game's order (a category the table does not know follows, sorted), each with the cards the filter lets
+// The sections in the order the listing gives (a category it does not name follows, sorted), each with the cards the filter lets
 // through and the "learned / total" count of all its cards. A section with no card, or none left by the filter, is left out.
-export function researchCardSections(cards: ResearchCard[], filterTerms: string[]): ResearchCardSection[] {
-  const extra = [...new Set(cards.map((card) => card.category))].filter((category) => !RESEARCH_TAB_SECTIONS.includes(category)).sort();
-  return [...RESEARCH_TAB_SECTIONS, ...extra]
+export function researchCardSections(cards: ResearchCard[], filterTerms: string[], sectionOrder: string[]): ResearchCardSection[] {
+  const extra = [...new Set(cards.map((card) => card.category))].filter((category) => !sectionOrder.includes(category)).sort();
+  return [...sectionOrder, ...extra]
     .map((category) => {
       const all = cards.filter((card) => card.category === category);
       const shown = all
