@@ -6957,6 +6957,10 @@ td .inline-action-result-wrap { flex: 1 0 100%; justify-content: flex-start; min
 .inline-edit-row td { background: var(--panel-muted); padding: 14px; }
 .inline-edit-panel { display: grid; gap: 12px; background: var(--panel-soft); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
 .memory-number-field { flex: 0 0 110px; max-width: 110px; }
+.polar-world-field { display: grid; gap: 6px; min-width: max-content; }
+.polar-world-field-heading { display: flex; align-items: center; gap: 4px; min-height: 26px; }
+.polar-world-field label { flex: 0 0 auto; white-space: nowrap; }
+.polar-world-field input { width: 8rem; }
 .unit-label { display: inline-flex; align-items: center; min-height: 40px; color: var(--muted-warm); }
 .checkbox-row { display: inline-flex; gap: 8px; align-items: center; width: auto; }
 .checkbox-row input { width: auto; margin: 0; }
@@ -7764,6 +7768,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   input[type="checkbox"], input[type="radio"] { min-height: 22px; min-width: 22px; }
   .col-resize-handle { display: none; }
   .memory-info-button { min-width: 44px; min-height: 44px; }
+  .polar-world-field-heading { min-height: 44px; }
   /* .settings-match-region-segment is a <label>, not one of the tags the generic
      button/input/select rule above targets, so its 28px segments are otherwise
      untouched by this media query. */
