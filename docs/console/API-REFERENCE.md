@@ -307,7 +307,7 @@ A card has four states: purchased, not purchased, locked by the game, and needs 
 
 #### The game lock (409)
 
-The game marks entries it keeps closed as `ManuallyLocked`. The console treats an entry as locked when this character's row, any other character's row, the entry's alias (`BLD_X` and `BLD_X_Patent` are the same unlock), or a group the entry belongs to is `ManuallyLocked`. A purchased entry on this character is not treated as locked, so a damaged purchase can still be repaired. The check runs inside the write transaction, after the character's row is locked, for the single unlock, the group unlock, the crafting recipe unlock and the Building Sets grant (the route and the reward delivery). The journey completion path does not use it.
+The game marks entries it keeps closed as `ManuallyLocked`. The console treats an entry as locked when this character's row, any other character's row, the entry's alias (`BLD_X` and `BLD_X_Patent` are the same unlock), or a group the entry belongs to is `ManuallyLocked`. A purchased entry on this character is not treated as locked, so a damaged purchase can still be repaired. The check runs inside the write transaction, after the character's row is locked, for the single unlock, the group unlock, the crafting recipe unlock and the Building Sets grant (the route and the reward delivery), and for the recipes and groups a journey completion gives: one the game keeps locked for the character is left out of the journey change and counted in `recipesSkippedLocked` of the response, and the rest of the change goes ahead.
 
 A refusal answers `409 Conflict` (before this change a locked refusal answered `400`) with the usual `error` and `reason` text and a machine-readable code:
 

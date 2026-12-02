@@ -8313,10 +8313,9 @@ test("research listing marks a key locked when another character's row, an alias
   assert.equal(byKey.get("RCP_HealthPackRecipe").actionable, true);
 });
 
-// The journey path (grantJourneyTechRecipe) is left as it is on purpose: a completed quest is the game's own way of granting an
-// entry, so it is not a console unlock and takes no lock check. This pins which keys of the Water Discipline tab a journey
-// reward reaches, so a change in that set shows up here. Today it is the ten Insulated Combat pieces that the Water Wars
-// vendor conversation (DA_SQ_WaterWars.FirstContact.FindHelp.TalkToVendor) grants.
+// This pins which keys of the Water Discipline tab a journey reward reaches, so a change in that set shows up here. Today it is
+// the ten Insulated Combat pieces that the Water Wars vendor conversation (DA_SQ_WaterWars.FirstContact.FindHelp.TalkToVendor)
+// grants. The journey path checks the game lock like the other paths (next test).
 test("the only Water Discipline tab keys a journey reward grants are the ten Insulated Combat pieces of one Water Wars step", () => {
   const tabKeys = new Set(researchTabKeys());
   const reaching = Object.entries(journeyCards)
@@ -8327,6 +8326,23 @@ test("the only Water Discipline tab keys a journey reward grants are the ten Ins
   assert.ok(reaching[0][1].every((recipe) => /^Insulated_Combat_Choam_(Heavy|Light)06_/.test(recipe)));
   // No group of the tab is one of the journey's own groups.
   for (const group of ["DA_GRP_CrudeStillsuit", "DA_GRP_Treadwheel4"]) assert.equal(tabKeys.has(group), false);
+});
+
+test("a journey step leaves out a recipe the game keeps locked for the character, counts it, and still grants the rest", async () => {
+  const node = "DA_SQ_WaterWars.FirstContact.FindHelp.TalkToVendor";
+  const recipes = journeyCards[node].recipes;
+  assert.equal(recipes.length, 10);
+  const tags = { journey_node_tags: { [node]: [] } };
+  const open = await completeJourneyNode(fakeMutationDb([], { currentResearchItems: [] }), 123, { nodeId: node }, tags);
+  assert.equal(open.recipesGranted, 10);
+  assert.equal(open.recipesSkippedLocked, 0);
+  const calls = [];
+  const locked = await completeJourneyNode(fakeMutationDb(calls, { currentResearchItems: [], researchLockedElsewhere: [`RCP_${recipes[0]}`] }), 123, { nodeId: node }, tags);
+  assert.equal(locked.recipesSkippedLocked, 1);
+  assert.equal(locked.recipesGranted, 9);
+  const written = calls.filter((call) => call.text.includes("update dune.actors") && call.text.includes("m_TechKnowledgeData")).map((call) => JSON.stringify(call.values));
+  assert.ok(!written.some((text) => text.includes(`RCP_${recipes[0]}`)), "the locked recipe is not written as a research entry");
+  assert.ok(written.some((text) => text.includes(`RCP_${recipes[1]}`)), "the other recipes are");
 });
 
 // unlockResearchGroup: one transaction for a whole group card. The mini database below keeps the research list and the known

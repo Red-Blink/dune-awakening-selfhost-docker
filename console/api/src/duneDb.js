@@ -15367,7 +15367,12 @@ async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEven
   await applyDirectJourneyTags(tx, player, plan.remove, "remove", schema.tagIdColumn, identity);
   const { factionBumps } = await applyDirectJourneyTags(tx, player, plan.add, "add", schema.tagIdColumn, identity);
   let recipesGranted = 0;
+  let recipesSkippedLocked = 0;
+  // The game's lock holds for journey rewards too: a recipe or group the game keeps locked for this character is left out and
+  // counted, the rest of the journey change goes ahead (a refusal would roll back tags and states that have nothing to do with it).
+  const lockContext = plan.recipes.length ? await journeyResearchLockContext(tx, player.actorId, plan.recipes) : null;
   for (const recipe of plan.recipes) {
+    if (findResearchLock(["RCP_" + recipe], lockContext)) { recipesSkippedLocked++; continue; }
     const result = await materializeResearchCraftingRecipe(tx, player.actorId, recipe);
     await grantJourneyTechRecipe(tx, player.actorId, "RCP_" + recipe);
     if (result.recipeAdded) recipesGranted++;
@@ -15379,13 +15384,25 @@ async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEven
       where a.id = $1`, [player.actorId]);
     const knownIds = new Set(known.rows.map(row => row.id));
     for (const [groupId, required] of Object.entries(journeyTechGroups)) {
-      if (required.some(id => plan.recipes.includes(id)) && required.every(id => knownIds.has(id))) {
+      if (required.some(id => plan.recipes.includes(id)) && required.every(id => knownIds.has(id)) && !findResearchLock([groupId], lockContext)) {
         await grantJourneyTechRecipe(tx, player.actorId, groupId);
       }
     }
   }
   return { ok: true, player, nodeId, updatedRows: plan.changes.length, tagsApplied: plan.add.length,
-    tagsRemoved: plan.remove.length, recipesGranted, factionBumps };
+    tagsRemoved: plan.remove.length, recipesGranted, recipesSkippedLocked, factionBumps };
+}
+
+// The lock context for the recipes (and the journey groups) a journey change is about to give, read inside its transaction.
+async function journeyResearchLockContext(db, actorId, recipes) {
+  const current = await db.query(`
+    select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+    from dune.actors where id = $1`, [actorId]);
+  const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
+  const groupMembers = researchGroupMemberMap();
+  const keys = [...recipes.map((recipe) => "RCP_" + recipe), ...Object.keys(journeyTechGroups)];
+  const lockedElsewhere = await scanLockedResearchKeys(db, researchLockCandidates(keys, groupMembers));
+  return { items, lockedElsewhere, groupMembers };
 }
 
 function contractShortNames(nodeId, journeyTagsData = {}) {
@@ -15426,10 +15443,8 @@ async function applyJourneyFactionBumps(db, player, tags) {
   return { factionBumps };
 }
 
-// Journey rewards write the research entry of a recipe (and of a group, see journeyTechGroups) without the game-lock check of
-// researchLock.js, on purpose: a completed quest is the game's own way of granting an entry, not a console unlock. One journey
-// reward does reach keys of the Water Discipline tab (the ten Insulated Combat pieces of a Water Wars step; a test in
-// db.test.js pins that set). A journey change that grants other keys the game can lock must decide here whether the lock holds.
+// Journey rewards write the research entry of a recipe (and of a group, see journeyTechGroups). changeJourneyCard checks the
+// game lock (researchLock.js) before it calls this, so a reward the game keeps locked for the character is not written.
 async function grantJourneyTechRecipe(db, actorId, recipeId) {
   const current = await db.query(`select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
     from dune.actors where id = $1 for update`, [actorId]);
