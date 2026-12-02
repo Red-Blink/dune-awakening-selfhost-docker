@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
-import { MapPin, Shield, Coins, CircleDollarSign, Banknote, Snowflake, X } from "lucide-react";
+import { MapPin, Shield, Coins, CircleDollarSign, Banknote, Droplet, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PlayerStatusCell } from "../../components/common/DisplayPrimitives";
 import { firstDefined } from "../../lib/display";
@@ -13,7 +13,7 @@ import { dungeonDisplayName, formatDungeonDuration } from "./dungeonNames";
 const currencyIcon = (label: string): LucideIcon => {
   if (label === "Solari Credit") return CircleDollarSign;
   if (label === "Scrip" || label === "House Credit") return Banknote;
-  if (label === "Processed Ice") return Snowflake;
+  if (label === "Processed Ice") return Droplet;
   return Coins;
 };
 
