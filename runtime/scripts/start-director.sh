@@ -263,7 +263,10 @@ if has_catalog_map PolarCap_1; then
   printf '\n[PolarCap_1]\nNumExtraServers=0\nMinServers=0\n' >> runtime/director/config/director_config.ini
 fi
 if has_catalog_map CB_Dungeon_TheFacility; then
-  printf '\n[CB_Dungeon_TheFacility]\nNumExtraServers=0\n' >> runtime/director/config/director_config.ini
+  # One party per copy, as the party-isolated CB_Overland_S_06 to S_08 maps
+  # have: a party that starts the Facility gets its own copy, and the
+  # autoscaler gives the next party another dimension.
+  printf '\n[CB_Dungeon_TheFacility]\nNumExtraServers=0\nMaxParties=1\n' >> runtime/director/config/director_config.ini
 fi
 
 if [ -s runtime/generated/director-deepdesert-dual.ini ]; then
