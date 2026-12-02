@@ -34,6 +34,21 @@ describe("PlayerCategoryIconRail", () => {
     expect(document.querySelector(".playerAdmin_iconRailLabel")?.textContent).toBe("Water Discipline Tab");
   });
 
+  it("marks the selected tile with aria-current and the frame class of a text tile, not by colour alone", () => {
+    const options = ["Vehicles", { value: "tab:Water Discipline", label: "Water Discipline", textOnly: true, caption: "Water Discipline Tab", title: "A long hover text that a screen reader should not speak" }];
+    const { rerender } = render(<PlayerCategoryIconRail options={options} value="tab:Water Discipline" onChange={vi.fn()} />);
+    const tab = screen.getByRole("button", { name: "Water Discipline Tab" });
+    expect(tab).toHaveAttribute("aria-current", "true");
+    expect(tab).toHaveAttribute("aria-pressed", "true");
+    expect(tab.className).toContain("playerAdmin_iconRailButton--text");
+    expect(tab.className).toContain("active");
+    expect(tab).toHaveAttribute("title", "A long hover text that a screen reader should not speak");
+    expect(screen.getByRole("button", { name: "Vehicles" })).not.toHaveAttribute("aria-current");
+    rerender(<PlayerCategoryIconRail options={options} value="Vehicles" onChange={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Water Discipline Tab" })).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("button", { name: "Vehicles" })).toHaveAttribute("aria-current", "true");
+  });
+
   it("gives two entries with the same label different keys, so React reports no duplicate key", () => {
     const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {

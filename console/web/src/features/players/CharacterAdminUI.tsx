@@ -1278,14 +1278,14 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         value: playerAdmin_researchTabButtonValue,
         label: playerAdmin_researchTabName,
         caption: "Water Discipline Tab",
-        title: "The Water Discipline tab of the game's Research screen (game 1.6.0.0): its entries in sections, one card each",
+        title: "The Water Discipline tab of the game's Research screen: its entries in sections, one card each",
         textOnly: true
       });
     }
     if (category === playerAdmin_researchTabName && playerAdmin_researchHasTab) {
       const empty = !playerAdmin_researchRows.some((row) => playerAdmin_researchInCategory(row, category));
       if (empty && playerAdmin_researchCategory !== category) continue;
-      playerAdmin_researchRailOptions.push({ value: category, label: category, title: "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)" });
+      playerAdmin_researchRailOptions.push({ value: category, label: category, caption: "Water Discipline Category", title: "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)" });
       continue;
     }
     playerAdmin_researchRailOptions.push(category);
@@ -1390,7 +1390,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
             </div>
             <div className="playerAdmin_filterRow playerAdmin_filterActionLine">
               <div className="playerAdmin_filterToolsRow">
-                <input className="playerAdmin_filterTextInput" value={playerAdmin_researchFilter} onChange={(event) => playerAdmin_setResearchFilter(event.target.value)} placeholder={playerAdmin_researchTabView ? "Filter the cards by name" : "Filter by name, item key, type, or product group"} aria-label={playerAdmin_researchTabView ? "Filter Research Cards" : "Filter Research Schematics"} />
+                <input className="playerAdmin_filterTextInput" value={playerAdmin_researchFilter} onChange={(event) => playerAdmin_setResearchFilter(event.target.value)} placeholder={playerAdmin_researchTabView ? "Filter by name, item key or piece" : "Filter by name, item key, type, or product group"} aria-label={playerAdmin_researchTabView ? "Filter Research Cards" : "Filter Research Schematics"} />
                 {playerAdmin_researchFilter && <button type="button" onClick={() => playerAdmin_setResearchFilter("")}>Clear</button>}
                 {playerAdmin_researchTabView
                   ? <>

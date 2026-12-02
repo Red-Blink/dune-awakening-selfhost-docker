@@ -20,6 +20,17 @@ export function ResearchCardResult({ result, resultKey }: { result: ResearchCard
   );
 }
 
+// "3 / 7" for the eye and "3 of 7 purchased" for a screen reader, which would read the slash aloud.
+function SectionCount({ learned, total }: { learned: number; total: number }) {
+  const count = learned;
+  return (
+    <span className="playerAdmin_researchSectionCount">
+      <span aria-hidden="true">{count} / {total}</span>
+      <span className="sr-only">{`${count} of ${total} purchased`}</span>
+    </span>
+  );
+}
+
 export function ResearchTabCardsView({
   cards,
   sections: sectionOrder,
@@ -60,7 +71,7 @@ export function ResearchTabCardsView({
           <section className="playerAdmin_researchSection" key={section.category} aria-label={section.category}>
             <h5 className="playerAdmin_researchSectionHead">
               <span className="playerAdmin_researchSectionName">{section.category}</span>
-              <span className="playerAdmin_researchSectionCount">{section.learned} / {section.cards.length}</span>
+              <SectionCount learned={section.learned} total={section.cards.length} />
             </h5>
             <ul className="playerAdmin_researchGrid" role="list">
               {section.shown.map((card) => {

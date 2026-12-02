@@ -120,6 +120,15 @@ describe("CharacterAdminUI research tab", () => {
     expect(Array.from(rail.querySelectorAll("button")).map((button) => button.getAttribute("title")).join(" ")).not.toMatch(/polar/i);
   });
 
+  it("names the two Water Discipline buttons apart for a screen reader, and keeps the game version out of the tooltip", async () => {
+    await openResearchTab();
+    expect(screen.getByRole("button", { name: "Water Discipline Tab" })).toBe(screen.getByTitle(TAB_TITLE));
+    expect(screen.getByRole("button", { name: "Water Discipline Category" })).toBe(screen.getByTitle(CATEGORY_TITLE));
+    expect(screen.getByTitle(TAB_TITLE).getAttribute("title")).not.toMatch(/d+.d+.d+/);
+    fireEvent.click(screen.getByTitle(TAB_TITLE));
+    expect(await screen.findByRole("button", { name: "Water Discipline Tab" })).toHaveAttribute("aria-current", "true");
+  });
+
   it("keeps the main categories free of the tab's entries", async () => {
     await openResearchTab();
     fireEvent.click(screen.getByTitle(CATEGORY_TITLE));
@@ -136,6 +145,8 @@ describe("CharacterAdminUI research tab", () => {
     // A card per entry, a group being one card: the tower, the stillsuit group in Water Discipline; three in Construction.
     const water = screen.getByRole("region", { name: "Water Discipline" });
     expect(within(water).getByText("0 / 2")).toBeInTheDocument();
+    // A screen reader hears words, not a slash.
+    expect(within(water).getByText("0 of 2 purchased")).toHaveClass("sr-only");
     expect(within(construction).getByText("0 / 3")).toBeInTheDocument();
     expect(within(water).getByText("Water Tower")).toBeInTheDocument();
     expect(within(water).getByText("Insulated Stillsuit")).toBeInTheDocument();
@@ -145,7 +156,7 @@ describe("CharacterAdminUI research tab", () => {
     const ice = within(cardOf("Ice Refinery")).getByRole("button");
     expect(ice).toBeEnabled();
     expect(ice.textContent).toContain("Not purchased");
-    expect(ice.textContent).toContain("Click to unlock");
+    expect(ice.textContent).toContain("Select to unlock");
     // Locked by the game: no action, and the card says why.
     const locked = cardOf("Ammo Container");
     expect(within(locked).queryByRole("button")).toBeNull();
@@ -158,6 +169,10 @@ describe("CharacterAdminUI research tab", () => {
     // The group: one of four pieces purchased, a click unlocks the pieces left.
     const group = within(cardOf("Insulated Stillsuit")).getByRole("button");
     expect(group.textContent).toContain("1 of 4 pieces purchased");
+    // A card a click acts on is a button; one that does nothing is not, and the two are drawn differently.
+    expect(within(cardOf("Ice Refinery")).getByRole("button").className).toContain("playerAdmin_researchCard");
+    expect(locked.querySelector("div.playerAdmin_researchCard")).not.toBeNull();
+    expect(screen.getByPlaceholderText("Filter by name, item key or piece")).toBeInTheDocument();
     // Sections come in the game's order and only the ones with cards are drawn.
     expect(Array.from(document.querySelectorAll(".playerAdmin_researchSection")).map((section) => section.getAttribute("aria-label"))).toEqual(["Water Discipline", "Construction"]);
     // The product group select belongs to the main categories, not to the tab.

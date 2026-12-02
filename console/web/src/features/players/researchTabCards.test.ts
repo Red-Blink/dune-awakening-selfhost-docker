@@ -36,7 +36,10 @@ describe("research tab cards", () => {
 
   it("calls a group purchased when its marker is, or when every piece is, and repairs only broken pieces", () => {
     const byMarker = build([marker({ researchPurchased: true, unlocked: true }), piece("PieceA"), piece("PieceB"), piece("PieceC")], stackEntries)[0];
-    expect(byMarker).toMatchObject({ kind: "ok", learned: true, label: "Purchased", unlockKeys: [] });
+    expect(byMarker).toMatchObject({ kind: "ok", learned: true, label: "Purchased", detail: "Entry purchased; 0 of 3 pieces", unlockKeys: [] });
+    // With some pieces bought the visible text still says the entry is purchased, so it does not look contradictory.
+    const byMarkerSome = build([marker({ researchPurchased: true, unlocked: true }), piece("PieceA", bought), piece("PieceB"), piece("PieceC")], stackEntries)[0];
+    expect(byMarkerSome).toMatchObject({ kind: "ok", label: "Purchased", detail: "Entry purchased; 1 of 3 pieces" });
     const byPieces = build([marker(), ...pieces.map((id) => piece(id, bought))], stackEntries)[0];
     expect(byPieces).toMatchObject({ kind: "ok", learned: true, detail: "3 pieces" });
     const broken = build([marker({ researchPurchased: true }), piece("PieceA", bought), piece("PieceB", { researchPurchased: true, needsUnlockRepair: true }), piece("PieceC", bought)], stackEntries)[0];

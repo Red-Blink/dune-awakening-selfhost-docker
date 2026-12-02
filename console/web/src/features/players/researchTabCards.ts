@@ -103,15 +103,16 @@ function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchC
       return {
         ...named, kind: "fix", learned: true, repairCount: count, unlockKeys: canBuy.map((piece) => piece.itemKey), leftOut,
         label: count === 1 ? "Needs repair: purchased, 1 piece is missing its unlock" : `Needs repair: purchased, ${count} pieces are missing their unlock`,
-        detail: "Click to repair",
-        title: "Click to repair the unlock of the pieces that are missing it"
+        detail: "Select to repair",
+        title: "Select to repair the unlock of the pieces that are missing it"
       };
     }
     const all = bought.length === total;
     return {
       ...named, kind: "ok", learned: true,
       label: "Purchased",
-      detail: all ? `${total} pieces` : `${bought.length} of ${total} pieces`,
+      // The entry itself is marked purchased while some pieces are not: say so on the card, not only in the hover text.
+      detail: all ? `${total} pieces` : `Entry purchased; ${bought.length} of ${total} pieces`,
       title: all ? "Every piece of this entry is purchased" : "The entry itself is marked purchased"
     };
   }
@@ -121,7 +122,7 @@ function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchC
     return {
       ...named, partial, unlockKeys: canBuy.map((piece) => piece.itemKey), leftOut,
       label: partial ? `${count} of ${total} pieces purchased` : "Not purchased",
-      detail: !partial && canBuy.length === left.length ? `Click to unlock all ${total} pieces` : "Click to unlock the pieces left",
+      detail: !partial && canBuy.length === left.length ? `Select to unlock all ${total} pieces` : "Select to unlock the pieces left",
       title: "Unlocks every piece of this entry that is not purchased yet"
     };
   }
@@ -175,11 +176,11 @@ export function buildResearchCards(rows: ResearchCardRow[], tabEntries: Research
       return {
         ...card, kind: "fix", learned: true, repairCount: 1, unlockKeys: [row.itemKey],
         label: building ? "Needs repair: purchased, building missing" : "Needs repair: purchased, recipe missing",
-        detail: "Click to repair",
-        title: building ? "Click to repair the unlock: the building this entry gives is missing" : "Click to repair the unlock: the recipe this entry gives is missing"
+        detail: "Select to repair",
+        title: building ? "Select to repair the unlock: the building this entry gives is missing" : "Select to repair the unlock: the recipe this entry gives is missing"
       };
     }
-    if (row.actionable) return { ...card, unlockKeys: [row.itemKey], detail: "Click to unlock", title: "Click to unlock" };
+    if (row.actionable) return { ...card, unlockKeys: [row.itemKey], detail: "Select to unlock", title: "Select to unlock" };
     return { ...card, kind: "miss", detail: "It cannot be unlocked here.", title: "There is nothing to unlock for this entry here" };
   });
 }
