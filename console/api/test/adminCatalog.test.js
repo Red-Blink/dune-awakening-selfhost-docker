@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -259,10 +260,10 @@ test("catalog resolver rejects duplicate display names instead of silently selec
   const root = fixtureRepo();
   const file = join(root, "runtime/data/admin-items.json");
   const rows = JSON.parse(readFileSync(file, "utf8"));
-  rows.push({ id: "PlantFiber_Schematic", name: "Plant Fiber", category: "schematics", source: "Schematics" });
+  rows.push({ id: "PlantFiber_Copy", name: "Plant Fiber", category: "materials", source: "Resources" });
   writeFileSync(file, JSON.stringify(rows));
-  assert.throws(() => resolveCatalogItem(root, { itemName: "Plant Fiber" }), /Ambiguous item name/);
-  assert.equal(resolveCatalogItem(root, { itemId: "PlantFiber_Schematic" }).itemId, "PlantFiber_Schematic");
+  assert.throws(() => resolveCatalogItem(root, { itemName: "Plant Fiber" }), /Ambiguous item name: Plant Fiber.*PlantFiber, PlantFiber_Copy/);
+  assert.equal(resolveCatalogItem(root, { itemId: "PlantFiber_Copy" }).itemId, "PlantFiber_Copy");
 });
 
 test("catalog resolver rejects metadata as item names", () => {
@@ -644,4 +645,126 @@ test("items the game has retired are not in the catalog", () => {
   const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => item.id));
   assert.equal(ids.has("EventChoamCargo"), false);
   assert.equal(ids.has("Emote_SillySalute"), false);
+});
+
+// Name lookup rule, shared by the console API and "dune admin grant-item"
+// (runtime/scripts/admin-tools.sh): rows with one id are one item, then the row
+// whose id is the text typed, then the only row that is not a schematic,
+// otherwise the name is ambiguous.
+test("name lookup prefers the row whose id is the text typed, then the only non-schematic row", () => {
+  const root = fixtureRepo();
+  const file = join(root, "runtime/data/admin-items.json");
+  const rows = JSON.parse(readFileSync(file, "utf8"));
+  rows.push({ id: "Spice", name: "Spice", category: "resources", source: "Resources" });
+  rows.push({ id: "SpiceBlend", name: "Spice", category: "resources", source: "Resources" });
+  rows.push({ id: "SpiceDust", name: "Spice", category: "resources", source: "Resources" });
+  rows.push({ id: "SpiceDust_Schematic", name: "Spice Dust", category: "schematics", source: "Schematics" });
+  rows.push({ id: "SpiceDust_Copy", name: "Spice Dust", category: "resources", source: "Resources" });
+  rows.push({ id: "SpiceDust_Other", name: "Spice Dust", category: "resources", source: "Resources" });
+  rows.push({ id: "PlantFiber_Schematic", name: "Plant Fiber", category: "schematics", source: "Schematics" });
+  // The same id listed under two categories is one item, not a clash.
+  rows.push({ id: "Twice", name: "Listed Twice", category: "placeables", source: "Items" });
+  rows.push({ id: "Twice", name: "Listed Twice", category: "weapons", source: "Items" });
+  writeFileSync(file, JSON.stringify(rows));
+  assert.equal(resolveCatalogItem(root, { itemName: "Spice" }).itemId, "Spice");
+  assert.throws(() => resolveCatalogItem(root, { itemName: "spice" }), /Ambiguous item name: spice.*Spice, SpiceBlend, SpiceDust/);
+  // Only one non-schematic row: it wins over its schematic.
+  assert.equal(resolveCatalogItem(root, { itemName: "Plant Fiber" }).itemId, "PlantFiber");
+  // Two non-schematic rows plus a schematic: still ambiguous.
+  assert.throws(() => resolveCatalogItem(root, { itemName: "Spice Dust" }), /Ambiguous item name/);
+  assert.equal(resolveCatalogItem(root, { itemName: "Listed Twice" }).itemId, "Twice");
+  // Grants by id are never affected.
+  assert.equal(resolveCatalogItem(root, { itemId: "PlantFiber_Schematic" }).itemId, "PlantFiber_Schematic");
+});
+
+test("name lookup on the real catalog: item beats schematic, one id is one item, two items stay ambiguous", () => {
+  const byName = (itemName) => resolveCatalogItem(REAL_REPO_ROOT, { itemName }).itemId;
+  // An item and its schematic share a name: the item wins.
+  assert.equal(byName("Precision Barrel Adjuster"), "T6_Augment_Acuracy1");
+  assert.equal(byName("Energy Resistant Weave"), "T6_Augment_Armor10");
+  // One id listed under two categories, with and without a schematic.
+  assert.equal(byName("Respawn Beacon"), "RespawnBeacon");
+  assert.equal(byName("Thumper"), "Thumper");
+  assert.equal(byName("Clapper Mk4"), "UniqueThumper");
+  // Two different items carry the name: the caller picks by id, and the error lists them.
+  assert.throws(() => byName("Helm Spires"), /Ambiguous item name: Helm Spires.*MTX_B1C3_RoofToppers_01_Placeables_Patent, MTX_Roof_Spire_Pack_1_Patent/);
+  assert.throws(() => byName("Atreides Flagpole"), /Ambiguous item name: Atreides Flagpole.*MTX_Atre_Flagpole_Patent, MTX_Leto_Flag_w\._Flagpole_Patent/);
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "MTX_Roof_Spire_Pack_1_Patent" }).itemId, "MTX_Roof_Spire_Pack_1_Patent");
+  // Names are not aliased: a text that is neither a name nor an id finds nothing.
+  assert.throws(() => byName("No Such Item Name"), /No item found/);
+});
+
+test("the command line resolver (admin-tools.sh) and the console agree on every name that more than one row carries", (t) => {
+  const python = spawnSync("python3", ["-c", "import sys; print(sys.version_info[0])"], { encoding: "utf8" });
+  if (python.status !== 0) {
+    t.skip("python3 is not available");
+    return;
+  }
+  const script = readFileSync(join(REAL_REPO_ROOT, "runtime/scripts/admin-tools.sh"), "utf8");
+  const start = script.indexOf("resolve_item() {");
+  const open = script.indexOf("<<'PY'\n", start);
+  const close = script.indexOf("\nPY\n", open);
+  assert.ok(start > 0 && open > start && close > open, "could not find the resolve_item python block");
+  const source = script.slice(open + "<<'PY'\n".length, close + 1);
+
+  const itemsFile = join(REAL_REPO_ROOT, "runtime/data/admin-items.json");
+  const items = JSON.parse(readFileSync(itemsFile, "utf8"));
+  // Every name that more than one row carries (the only names a tie-break can affect),
+  // plus every 40th single-row name and two names that are not names.
+  const rowsByName = new Map();
+  for (const item of items) rowsByName.set(item.name.toLowerCase(), [...(rowsByName.get(item.name.toLowerCase()) || []), item]);
+  const typed = [];
+  let single = 0;
+  for (const rows of rowsByName.values()) {
+    if (rows.length > 1 || single++ % 40 === 0) typed.push(rows[0].name);
+  }
+  typed.push("No Such Item Name", "T6_Augment_Acuracy1");
+
+  const dir = mkdtempSync(join(tmpdir(), "resolve-item-"));
+  writeFileSync(join(dir, "resolve_item.py"), source);
+  writeFileSync(join(dir, "names.json"), JSON.stringify(typed));
+  writeFileSync(join(dir, "harness.py"), [
+    "import contextlib, io, json, sys",
+    "sys.stdout.reconfigure(encoding='utf-8')",
+    "script, items, names_file = sys.argv[1:4]",
+    "code_text = open(script, encoding='utf-8').read()",
+    "result = {}",
+    "for name in json.load(open(names_file, encoding='utf-8')):",
+    "    sys.argv = ['-', items, 'name', name]",
+    "    out, err, status = io.StringIO(), io.StringIO(), 0",
+    "    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):",
+    "        try:",
+    "            exec(compile(code_text, 'resolve_item', 'exec'), {'__name__': '__main__'})",
+    "        except SystemExit as stop:",
+    "            status = stop.code or 0",
+    "    result[name] = {'status': status, 'out': out.getvalue(), 'err': err.getvalue()}",
+    "print(json.dumps(result))"
+  ].join("\n"));
+  const run = spawnSync("python3", ["-I", join(dir, "harness.py"), join(dir, "resolve_item.py"), itemsFile, join(dir, "names.json")], {
+    encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: "1" }
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const cli = JSON.parse(run.stdout);
+
+  let ambiguous = 0;
+  for (const name of typed) {
+    let api;
+    try {
+      api = resolveCatalogItem(REAL_REPO_ROOT, { itemName: name }).itemId;
+    } catch (error) {
+      api = /Ambiguous item name/.test(error.message) ? "AMBIGUOUS" : "NOT_FOUND";
+    }
+    const row = cli[name];
+    let shell;
+    if (row.status === 0) shell = JSON.parse(row.out).id;
+    else if (row.status === 2) shell = "AMBIGUOUS";
+    else shell = "NOT_FOUND";
+    if (api === "AMBIGUOUS") {
+      ambiguous += 1;
+      // The command line lists the candidate ids, as the console error does.
+      assert.match(row.err, /id: /, name);
+    }
+    assert.equal(shell, api, `"${name}": command line says ${shell}, console says ${api}`);
+  }
+  assert.ok(ambiguous >= 2, "expected the names carried by two different items to stay ambiguous");
 });

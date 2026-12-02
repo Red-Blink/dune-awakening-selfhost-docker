@@ -284,6 +284,15 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | GET | `/api/players/{playerId}/customizations` | Cosmetic catalog and current status | `playerId` |
 | POST | `/api/players/{playerId}/customizations/grant` | Grant a cosmetic or set | `itemId` or `groupId` (`all` grants every group), `confirmation: "GRANT CUSTOMIZATIONS"` |
 
+Name lookup (`itemName`, here and in the other give-item routes and in
+`runtime/scripts/dune admin grant-item`) matches the catalog display name,
+ignoring case. When several catalog rows carry the name, the lookup picks the
+one that is the same item listed twice, then the row whose id is exactly the
+text sent, then the only row that is not a schematic. Otherwise the request
+fails with `Ambiguous item name`, listing the matching ids, and the caller
+repeats it with `itemId`. Names are not aliased: after the game renames an item,
+the old name stops resolving. Scripts should send `itemId`.
+
 The Halloween 2026 set contains the Derelict Recovery Suit, both plague doctor
 mask variants, and the Halloween swatch. These four entries unlock directly in
 the character's customization list and require the player to be fully offline.
