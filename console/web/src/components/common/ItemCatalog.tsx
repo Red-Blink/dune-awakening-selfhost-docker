@@ -125,7 +125,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
 // untranslated key or an id used as the name). Such rows are listed after the
 // named ones and stay grantable by id.
 function UnfinishedNameFlag() {
-  return <span className="catalog-name-flag" title="The game has not given this item a final name. It is listed after the named items and can still be selected.">Unfinished name</span>;
+  return <span className="catalog-name-flag" title="The game has not given this item a final name. It is listed after the named items and can still be selected.">Unfinished Name</span>;
 }
 
 // Compact type-to-search dropdown, distinct from ItemCatalogSelector above:

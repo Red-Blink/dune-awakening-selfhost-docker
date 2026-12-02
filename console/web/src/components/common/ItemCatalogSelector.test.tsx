@@ -86,10 +86,10 @@ describe("ItemCatalogSelector unfinished game names", () => {
     await openWithRows();
     const tiles = screen.getAllByRole("button").filter((button) => button.className.includes("catalog-item-option"));
     expect(tiles.map((tile) => tile.querySelector("strong")?.textContent)).toEqual(["Beta Rifle", "Zeta Blade", "EMPTY_TEXT", "PH_Alpha Blueprint"]);
-    const flags = screen.getAllByText("Unfinished name");
+    const flags = screen.getAllByText("Unfinished Name");
     expect(flags).toHaveLength(2);
-    expect(tiles[0].textContent).not.toMatch(/Unfinished name/);
-    expect(tiles[3].textContent).toMatch(/Unfinished name/);
+    expect(tiles[0].textContent).not.toMatch(/Unfinished Name/);
+    expect(tiles[3].textContent).toMatch(/Unfinished Name/);
   });
 
   it("keeps the order and the marker in the list view, and the item is still selectable", async () => {
@@ -97,7 +97,7 @@ describe("ItemCatalogSelector unfinished game names", () => {
     fireEvent.click(screen.getByRole("button", { name: "List view" }));
     await waitFor(() => expect(screen.getByRole("table")).toBeTruthy());
     const names = screen.getAllByRole("row").slice(1).map((row) => row.querySelector(".catalog-item-name-cell")?.textContent);
-    expect(names).toEqual(["Beta Rifle", "Zeta Blade", "EMPTY_TEXTUnfinished name", "PH_Alpha BlueprintUnfinished name"]);
+    expect(names).toEqual(["Beta Rifle", "Zeta Blade", "EMPTY_TEXTUnfinished Name", "PH_Alpha BlueprintUnfinished Name"]);
     const row = screen.getByText(/PH_Alpha Blueprint/).closest("tr")!;
     fireEvent.click(row);
     await waitFor(() => expect(row.className).toMatch(/active/));
@@ -107,6 +107,6 @@ describe("ItemCatalogSelector unfinished game names", () => {
     vi.mocked(adminApi.itemCatalog).mockResolvedValue({ rows: rows.filter((row) => !row.placeholderName) });
     render(<Harness />);
     await waitFor(() => expect(screen.getAllByRole("button", { name: /Beta Rifle/ }).length).toBeGreaterThan(0));
-    expect(screen.queryByText("Unfinished name")).toBeNull();
+    expect(screen.queryByText("Unfinished Name")).toBeNull();
   });
 });
