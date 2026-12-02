@@ -641,7 +641,8 @@ as of 2026-08-20: `MelangeSpice` 500, `Oil` 500, `SpicedFuelCell` 500, both lubr
 with a game limit above 1 that had none. The source is the game's own item data, the `DT_BaseItems_*` tables
 (`StackAndDurability.MaxStackSize` of each row), read from a running game. It was checked against the 104
 values already curated: 103 are identical, and the one difference, `T2MuaddibComponent` (operator-stated 1,
-the table says 500), is left as it was. The additions include `SolarisCoin` 50000, `WeldingMaterial` and its two
+the table says 500), was left as it was at the time. **Update 2026-12-01:** the operator chose to match the game,
+so `T2MuaddibComponent` is now 500. The additions include `SolarisCoin` 50000, `WeldingMaterial` and its two
 variants 500, `HeavyAmmo` and `Ammo` 1000, the `SpiceAddictionConsumable` foods and drinks 200, the healkit and
 heat packs 20, and the Landsraad contract items 3 to 6; `T4ShieldWallComponent` and
 `ExperimentalWindTurbineComponent`, which 404ed against the earlier external source, are 500. **Items whose game
@@ -653,9 +654,9 @@ row would change what a give of several does, so that is a separate decision.
 tested 2026-08-20 by externally resolving all 96 (of 99) `raw_resource`/`refined_resource`/`component`
 catalog items against the same source. **500 is the default for 82/96 (85%)**, spanning raw ore, refined
 ingots, and components uniformly — no per-category split. The outliers, all semantically coherent: 1 for
-non-stackable corpse/bulky-canister items (`Mouse_Corpse`, `Corpse`, all 3 `FuelCanister` sizes, and
-`T2MuaddibComponent` — "Muad'Dib Corpse", Muad'Dib being Fremen for kangaroo mouse, operator-stated
-2026-08-20 after the item 404'd against the external source), 5 for all 4 `WindTrapFilter` tiers, 100 for
+non-stackable corpse/bulky-canister items (`Mouse_Corpse`, `Corpse`, all 3 `FuelCanister` sizes; `T2MuaddibComponent` —
+"Muad'Dib Corpse", Muad'Dib being Fremen for kangaroo mouse — was 1 by operator statement 2026-08-20 and is 500
+since 2026-12-01, matching the game's table), 5 for all 4 `WindTrapFilter` tiers, 100 for
 the two lubricants, and 1000–2500 for bulk sand/residue raw materials (`FlourSand`, `SpiceResidue`,
 `SpiceSand`). Three items (`T4ShieldWallComponent`, `ExperimentalWindTurbineComponent`, and originally
 `T2MuaddibComponent` before the operator statement above) 404 against the external source and were never

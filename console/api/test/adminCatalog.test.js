@@ -496,13 +496,12 @@ test("real catalog carries the verified stack sizes for the seeded items", () =>
 });
 
 // T2MuaddibComponent ("Muad'Dib Corpse" -- Muad'Dib is Fremen for kangaroo
-// mouse) is a corpse-type item and doesn't stack, matching the same pattern
-// as Mouse_Corpse/Corpse (both externally confirmed stackSize 1, see #431's
-// stack-size/resource-type correlation analysis). Operator-stated from the
-// live game (2026-08-20, issue #441) after the item 404'd against the
-// external source used to verify the rest of this catalog.
-test("real catalog carries the verified stack size for T2MuaddibComponent", () => {
-  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 1);
+// mouse). It was 1 from the operator's 2026-08-20 statement (issue #441), when
+// the item 404'd against the external source. The game's own item table
+// (DT_BaseItems, StackAndDurability.MaxStackSize) says 500, and the operator
+// chose on 2026-12-01 to match the game, so the catalog now carries 500.
+test("real catalog carries the game's stack size for T2MuaddibComponent", () => {
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 500);
 });
 
 // Bulk curation (2026-08-20, issue #431): all 91 remaining externally
@@ -565,8 +564,8 @@ test("stackable items that had no stackSize carry the game's own limit", () => {
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "LandsraadMiningLaser"), 6);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SaphoJuice"), 5);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "JourneyElaccaShipment"), 3);
-  // an earlier operator-stated value is left alone where the game's table disagrees
-  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 1);
+  // matches the game's table (500) since 2026-12-01, see the dedicated test above
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 500);
 });
 
 // Volume placeholder correction (issue #440, 2026-08-20): every
