@@ -53,6 +53,8 @@ for row in vehicles:
     assert row.get("id"), row
     assert row.get("actor_class"), row
     assert isinstance(row.get("templates"), list) and row["templates"], row
+    floors = row.get("template_min_build", {})
+    assert isinstance(floors, dict) and all(name in row["templates"] and isinstance(build, int) and build > 0 for name, build in floors.items()), row
 
 skills = json.loads(Path("runtime/data/admin-skill-modules.json").read_text())
 for row in skills:
