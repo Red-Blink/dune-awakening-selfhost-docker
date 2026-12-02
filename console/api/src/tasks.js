@@ -156,6 +156,12 @@ export class TaskManager {
 
       const operations = taskOperations(task.operation, payload);
       let lastCode = 0;
+      const runOperation = (operation, operationPayload = payload) => runDune(this.config, buildDuneArgs(operation, operationPayload), {
+        allowedExitCodes: operation === "selfUpdateCheck" ? [0, 100] : [0],
+        env: { ...(operation === "init" ? { DUNE_INIT_ASSUME_YES: "1" } : {}), ...(env || {}) },
+        timeoutMs: taskTimeoutMs(this.config, operation, operationPayload),
+        onLine: (text, stream) => this.append(task, text, stream)
+      });
       for (const operation of operations) {
         task.currentStep = operation;
         this.emit(task, `Running ${operation}`);
@@ -166,15 +172,10 @@ export class TaskManager {
         } else if (operation === "selfUpdateCheck") {
           result = await this.consoleUpdateCheckCache.read();
           this.recordUpdateCheckResult(task, result);
-        } else {
-          const args = buildDuneArgs(operation, payload);
-          result = await runDune(this.config, args, {
-            allowedExitCodes: operation === "selfUpdateCheck" ? [0, 100] : [0],
-            env: { ...(operation === "init" ? { DUNE_INIT_ASSUME_YES: "1" } : {}), ...(env || {}) },
-            timeoutMs: taskTimeoutMs(this.config, operation, payload),
-            onLine: (text, stream) => this.append(task, text, stream)
-          });
-        }
+        } else if (operation === "mapsRestartPolarWorlds") {
+          await restartRunningPolarWorlds(runOperation, (target) => this.flushPendingMapWrites(task, "mapsDespawn", target));
+          result = { code: 0 };
+        } else result = await runOperation(operation);
 
         const grantWarning = itemGrantTaskWarning(operation, result);
         if (grantWarning) throw Object.assign(new Error(grantWarning), { code: 1, stdout: result.stdout, stderr: result.stderr });
@@ -520,7 +521,20 @@ function shellQuote(value) {
   return `'${String(value).replace(/'/g, "'\\''")}'`;
 }
 
+export async function restartRunningPolarWorlds(runOperation, flushMapWrites) {
+  const { stdout } = await runOperation("mapsRunningPolarWorlds");
+  const partitions = stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[1-9]\d*$/.test(line));
+  for (const partition of partitions) {
+    const target = { target: partition, map: "PolarCap_1" };
+    await runOperation("mapsDespawn", target);
+    await flushMapWrites(target);
+    await runOperation("mapsSpawnPolarWorld", target);
+    await runOperation("mapsWaitPolarWorld", target);
+  }
+}
+
 export function taskTimeoutMs(config, operation, payload = {}) {
+  if (operation === "mapsWaitPolarWorld") return Math.max(config.commandTimeoutMs, 6 * 60 * 1000);
   if (operation === "selfUpdateCheck") return Math.min(config.commandTimeoutMs, 120_000);
   // Fresh-position capture can take two minutes before broker confirmation
   // and persistence verification begin. Do not kill a successfully published
@@ -551,7 +565,10 @@ export function taskOperations(operation, payload = {}) {
   // those two have managed services, everything else (Deep Desert, the SH_*
   // hubs) exists only as a spawned partition container. One task so a failed
   // spawn cannot be mistaken for a completed restart.
-  if (operation === "mapsRespawn") return restartOperations({ restartMode: "respawn", target: payload.target });
+  if (operation === "mapsRespawn") {
+    if (String(payload.target || "").trim().toLowerCase() === "polarcap_1") return ["mapsRestartPolarWorlds"];
+    return restartOperations({ restartMode: "respawn", target: payload.target });
+  }
   if (operation === "mapsApplySettings") {
     return [
       ...(payload.memoryChanged ? ["memorySetNoRestart"] : []),
