@@ -4178,6 +4178,9 @@ export async function liveMapStorage(db, map = "") {
         )` : "";
   const values = [];
   const where = mapFilterClause(map, values, "a");
+  // Pushed after the optional map value so the map filter keeps its placeholder.
+  values.push(storageBuildingTypeKeys());
+  const storageTypes = `$${values.length}::text[]`;
   const partitionWhere = validActorPartitionClause(hasWorldPartition, "a");
   try {
     const result = await db.query(`
@@ -4196,11 +4199,13 @@ export async function liveMapStorage(db, map = "") {
       left join dune.permission_actor pa on pa.actor_id = p.id
       left join dune.inventories inv on inv.actor_id = p.id
       left join dune.items i on i.inventory_id = inv.id
-      where p.building_type in ${STORAGE_BUILDING_TYPES_SQL}
+      where lower(p.building_type) = any(${storageTypes})
         and a.transform is not null ${partitionWhere} ${where} ${storedBaseExclusion}
       group by p.id, p.building_type, a.map, a.partition_id, a.transform
       order by a.map, a.partition_id, p.id`, values);
-    return { capabilities: { storage: true }, rows: result.rows.map(normalizeMarker) };
+    // A container nobody named is labelled with its class; show the readable type name instead.
+    const rows = result.rows.map((row) => normalizeMarker(row.name === row.class ? { ...row, name: storageTypeLabel(row.class) } : row));
+    return { capabilities: { storage: true }, rows };
   } catch (error) {
     return { capabilities: { storage: false }, rows: [], reason: `Storage marker transform query is unsupported by this schema: ${error.message}` };
   }
@@ -6636,37 +6641,24 @@ export async function exportBaseAsBlueprint(db, id) {
   };
 }
 
+// The Storage list and the live-map storage markers show the same containers as
+// the Bases inventory tab: the keys of BASE_INVENTORY_TYPES.storage, so a new
+// container is added in one place. Those keys are lower-cased, so both queries
+// compare lower(p.building_type), as the base-inventory queries do; before this
+// they compared the exact spelling. The two differ only for a row whose
+// building_type is spelled with other letter case, and the Bases tab already
+// lists such a row. The list is passed as one bound text array, not spliced
+// into the SQL.
+export function storageBuildingTypeKeys() {
+  return Object.keys(BASE_INVENTORY_TYPES.storage.buildingTypes);
+}
 
-// Every building_type that the storage list and the live map storage markers
-// treat as a container. These are exact building_type
-// strings (the base-inventory table keys are lower-cased, these are not). An
-// entry that never matches is inert, a missing one silently hides a container,
-// so the 1.6.0 containers are listed under both spellings: the shipped asset is
-// DA_BLD_C4<Name>_Placeable while its placement-data row drops the C4, and no
-// placed instance has been seen yet. SmallStorageContainer_Placeable is the
-// asset name of the building every live world still stores as SpiceSilo.
-const STORAGE_BUILDING_TYPES = Object.freeze([
-  "SpiceSilo_Placeable",
-  "SmallStorageContainer_Placeable",
-  "GenericContainer_Placeable",
-  "StorageContainer_Placeable",
-  "MediumStorageContainer_Placeable",
-  "Developer_StorageContainer_Placeable",
-  "AmmoContainer_Placeable",
-  "C4AmmoContainer_Placeable",
-  "ComponentsContainer_Placeable",
-  "C4ComponentsContainer_Placeable",
-  "MedicalContainer_Placeable",
-  "C4MedicalContainer_Placeable",
-  "OreContainer_Placeable",
-  "C4OreContainer_Placeable",
-  "SandContainer_Placeable",
-  "C4SandContainer_Placeable",
-  "SchematicContainer_Placeable",
-  "C4SchematicContainer_Placeable"
-]);
-export const STORAGE_BUILDING_TYPES_SQL = "(" + STORAGE_BUILDING_TYPES.map((type) => "'" + type + "'").join(",") + ")";
-export { STORAGE_BUILDING_TYPES };
+// Readable label for a container class (`SpiceSilo_Placeable` ->
+// "Small Storage Container"); the raw class when the table has no label.
+function storageTypeLabel(buildingType) {
+  const raw = String(buildingType || "");
+  return BASE_INVENTORY_TYPES.storage.buildingTypes[raw.toLowerCase()] || raw;
+}
 
 export async function listStorage(db) {
   if (!(await tableExists(db, "placeables"))) return unsupported("storage", ["dune.placeables"]);
@@ -6686,11 +6678,12 @@ export async function listStorage(db) {
     left join dune.permission_actor_rank par on par.permission_actor_id = afe.actor_id
     left join dune.actors player_a on player_a.id = par.player_id
     left join dune.player_state ps on ps.account_id = player_a.owner_account_id
-    where p.building_type in ${STORAGE_BUILDING_TYPES_SQL}
+    where lower(p.building_type) = any($1::text[])
       and p.is_hologram = false and p.owner_entity_id is not null and p.owner_entity_id != 0
     group by p.id, p.building_type, a.map
-    order by p.id`);
-  return { capabilities: { storage: true, storageGiveItem: await supportsStorageGiveItem(db) }, rows: result.rows };
+    order by p.id`, [storageBuildingTypeKeys()]);
+  const rows = result.rows.map((row) => (row.name ? row : { ...row, name: storageTypeLabel(row.class) }));
+  return { capabilities: { storage: true, storageGiveItem: await supportsStorageGiveItem(db) }, rows };
 }
 
 export async function storageItems(db, id) {

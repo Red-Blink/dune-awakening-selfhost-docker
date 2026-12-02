@@ -271,7 +271,7 @@ function buildingUnlockIsExperimental(item) {
   const value = `${item.id || ""} ${item.name || ""}`;
   return /(?:^|[_\s])(Developer|Polar|Test|Placeholder|Debug)(?:$|[_\s])/i.test(value) ||
     /^(?:IceRefinery|WaterTower)_Patent$/i.test(String(item.id || "")) ||
-    /^(?:PH_|XX|BUILDING_SET_)/i.test(String(item.name || "")) ||
+    hasPlaceholderName(item) ||
     String(item.id || "") === String(item.name || "");
 }
 
@@ -314,15 +314,24 @@ export function itemIsRankedSchematic(item = {}, grade = 0) {
   return itemIsSchematic(item) && Number.isInteger(value) && value > 0 && value <= 5;
 }
 
-// Funcom ships some rows with an unfinished name: a PH_/XX_/NA_ prefix (cut or
-// placeholder text) or the untranslated string key (for example
-// "CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME"). They stay in the catalog so an
+// Funcom ships some rows with an unfinished name. They stay in the catalog so an
 // admin can still grant them by id, but they are flagged and sorted after the
-// named items so a search shows the real ones first.
-const PLACEHOLDER_NAME = /^(?:PH_|XX_|NA_)|^[A-Z][A-Z0-9_]*_NAME$/;
+// named items so a search shows the real ones first. One rule, also used to put
+// building sets under "Experimental". A name is unfinished when it is:
+//   - a PH_, XX_, NA_ or NOTUSED_ prefix (cut or placeholder text), or BUILDING_SET_,
+//   - an untranslated string key such as CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME,
+//   - the text EMPTY_TEXT,
+//   - the row's own id with no spaces, when that id has an underscore, ends in a
+//     digit or runs several words together (RocketLauncher_1, SmugDmrParaNPC).
+// A single-word name that happens to equal its id ("Dew", "Literjon") is a real name.
+const UNFINISHED_NAME_PREFIX = /^(?:PH_|XX_|NA_|NOTUSED_|BUILDING_SET_)/i;
+const UNTRANSLATED_NAME_KEY = /^[A-Z][A-Z0-9_]*_NAME$/;
 
 export function hasPlaceholderName(item = {}) {
-  return PLACEHOLDER_NAME.test(String(item.name || "").trim());
+  const name = String(item.name || "").trim();
+  if (!name) return false;
+  if (UNFINISHED_NAME_PREFIX.test(name) || UNTRANSLATED_NAME_KEY.test(name) || name === "EMPTY_TEXT") return true;
+  return name === String(item.id || "") && !/\s/.test(name) && (/_/.test(name) || /\d$/.test(name) || /[a-z][A-Z]/.test(name));
 }
 
 function normalizeItem(item, repoRoot = "") {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { augmentLimitForItem, filterAugmentsForItem, itemCanUseAugments } from "./augmentEligibility";
+import { augmentItemKind, augmentLimitForItem, filterAugmentsForItem, itemCanUseAugments } from "./augmentEligibility";
 
 const augments = [
   { id: "T6_Augment_Shield1", name: "Field Reinforcement Module" },
@@ -27,4 +27,35 @@ describe("Blood and Ice augment slots", () => {
       expect(filterAugmentsForItem({ templateId }, augments)).toEqual([]);
     }
   );
+});
+
+
+const augment = { id: "T6_Augment_Lmg1", name: "Vulcan GAU-92 Expander" };
+
+// Two Filmic Archive customization variants lost the word "armor" from their
+// names in the 1.6.0 release ("Sardaukar Velites Armor" is now "Sardaukar
+// Velites Corslet", "Aegis of an Unwalked Path Armor" is now "Aegis of an
+// Unwalked Path"). The clothing check reads the id and the name, so this pins
+// what the rename changes: nothing that matters, because neither variant is a
+// wearable with augment slots.
+describe("augment eligibility after the 1.6.0 renames", () => {
+  const sardaukar = { id: "MTX_Sard_Scout_SetVariant", name: "Sardaukar Velites Corslet", category: "customizations", source: "Customizations" };
+  const aegis = { id: "MTX_Fremen_FedaykinArmor_SetVariant", name: "Aegis of an Unwalked Path", category: "customizations", source: "Customizations" };
+
+  it("offers no augments for the customization variants, old name or new", () => {
+    for (const item of [sardaukar, aegis, { ...sardaukar, name: "Sardaukar Velites Armor" }, { ...aegis, name: "Aegis of an Unwalked Path Armor" }]) {
+      expect(itemCanUseAugments(item), item.name).toBe(false);
+      expect(filterAugmentsForItem(item, [augment]), item.name).toEqual([]);
+    }
+  });
+
+  it("classifies the id-bearing variant the same way as before and the other one as plain customization", () => {
+    expect(augmentItemKind(aegis)).toBe("clothing");
+    expect(augmentItemKind(sardaukar)).toBe("other");
+  });
+
+  it("still treats the renamed stillsuit pieces as clothing", () => {
+    const boots = { id: "ExplorationSuit_Choam_06_Boots", name: "Insulated Stillsuit Boots", category: "clothing", source: "Clothing" };
+    expect(augmentItemKind(boots)).toBe("clothing");
+  });
 });
