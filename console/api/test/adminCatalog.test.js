@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, planBulkBuildingUnlockGrant, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, planBulkBuildingUnlockGrant, hasPlaceholderName, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -659,4 +659,23 @@ test("items the game has retired are not in the catalog", () => {
   const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => item.id));
   assert.equal(ids.has("EventChoamCargo"), false);
   assert.equal(ids.has("Emote_SillySalute"), false);
+});
+
+test("rows with an unfinished game name are flagged and listed after the named items", () => {
+  assert.equal(hasPlaceholderName({ name: "XX_Cut" }), true);
+  assert.equal(hasPlaceholderName({ name: "PH_Stim Blueprint" }), true);
+  assert.equal(hasPlaceholderName({ name: "NA_Quality Test Schematic" }), true);
+  assert.equal(hasPlaceholderName({ name: "CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME" }), true);
+  assert.equal(hasPlaceholderName({ name: "Dew" }), false);
+  assert.equal(hasPlaceholderName({ name: "Insulated Stillsuit Boots" }), false);
+
+  const flagged = resolveCatalogItem(REAL_REPO_ROOT, { itemId: "LandsraadEnvironmentalControlStimBlueprint" });
+  assert.equal(flagged.placeholderName, true);
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Dew" }).placeholderName, undefined);
+
+  const rows = listCatalogItems(REAL_REPO_ROOT, { limit: 10000 });
+  const firstFlagged = rows.findIndex((row) => row.placeholderName);
+  assert.ok(firstFlagged > 0);
+  assert.ok(rows.slice(firstFlagged).every((row) => row.placeholderName), "a named item is listed after a placeholder one");
+  assert.ok(rows.filter((row) => row.placeholderName).length >= 40);
 });
