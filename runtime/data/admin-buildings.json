@@ -112,5 +112,77 @@
     "name": "Schematic Archive",
     "category": "storage",
     "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent (C4 asset spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "IceRefinery_Placeable",
+    "name": "Ice Refinery",
+    "category": "refineries",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog"
+  },
+  {
+    "id": "C4IceRefinery_Placeable",
+    "name": "Ice Refinery",
+    "category": "refineries",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog (asset-name spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "FastRefinery_Placeable",
+    "name": "Rapid Refinery",
+    "category": "refineries",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog"
+  },
+  {
+    "id": "C4FastRefinery_Placeable",
+    "name": "Rapid Refinery",
+    "category": "refineries",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog (asset-name spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "PolarFabricator_Placeable",
+    "name": "Polar Fabricator",
+    "category": "fabricators",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog"
+  },
+  {
+    "id": "C4PolarFabricator_Placeable",
+    "name": "Polar Fabricator",
+    "category": "fabricators",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog (asset-name spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "IsotopeGenerator_Placeable",
+    "name": "Isotope Generator",
+    "category": "utilities",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog"
+  },
+  {
+    "id": "C4IsotopeGenerator_Placeable",
+    "name": "Isotope Generator",
+    "category": "utilities",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog (asset-name spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "SuperCooler_Placeable",
+    "name": "Industrial Cooling System",
+    "category": "utilities",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog"
+  },
+  {
+    "id": "C4SuperCooler_Placeable",
+    "name": "Industrial Cooling System",
+    "category": "utilities",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog (asset-name spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "WaterTower_Placeable",
+    "name": "Water Tower",
+    "category": "utilities",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog"
+  },
+  {
+    "id": "B1C4_WaterTower_Placeable",
+    "name": "Water Tower",
+    "category": "utilities",
+    "source": "game 1.6.0 (Blood and Ice) placement data; name from the building patent in the item catalog (asset-name spelling, no placed instance seen yet)"
   }
 ]
