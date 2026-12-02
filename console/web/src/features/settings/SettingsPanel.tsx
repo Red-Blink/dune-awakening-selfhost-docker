@@ -659,7 +659,9 @@ export function SettingsPanel({ onPasswordChanged, publicListingUrl, confirmActi
       {(shows("settings.discordBot") || discordBotTokenRevealed) && <LayoutWidget id="settings.discordBot" widgetTitle="Discord Bot">
         <div className={`playerAdmin_toggle ${discordBotOpen ? "open" : ""}`}>
           <button className="playerAdmin_toggleHeader" aria-label={discordBotOpen ? "Collapse Discord Bot" : "Expand Discord Bot"} onClick={() => setDiscordBotOpen(!discordBotOpen)}>{discordBotOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Discord Bot</span></button>
-          {discordBotOpen && <DiscordBotSection onTokenRevealedChange={setDiscordBotTokenRevealed} />}
+          {/* Collapsing the card must not unmount the section while it shows the one-time token
+              (the server never returns it again), so it stays mounted, hidden, until dismissed. */}
+          {(discordBotOpen || discordBotTokenRevealed) && <div hidden={!discordBotOpen}><DiscordBotSection onTokenRevealedChange={setDiscordBotTokenRevealed} /></div>}
         </div>
       </LayoutWidget>}
       {shows("settings.encryptedApi") && <LayoutWidget id="settings.encryptedApi" widgetTitle="Encrypted API Access">
