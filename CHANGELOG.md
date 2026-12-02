@@ -1,4 +1,5 @@
-# Changelog
+# Changelo- **Storage views and the live map see the 1.6.0 containers.** The storage list, the storage map markers and the per-player storage query used a hard-coded building type list that lacked the six new type-restricted containers (Ammunition Chest, Salvage Locker, Medical Storage Bin, Mineral Vault, Sand Silo, Schematic Archive) and the shipped `SmallStorageContainer_Placeable` spelling, so those containers would have been missing from all three. The three queries now share one exact-case list (`STORAGE_BUILDING_TYPES`), listing the new containers under both the plain and the `C4` asset spelling, and `admin-buildings.json` carries their in-game names. Covered by a new storage discovery test. **Operator note:** no manual step.
+g
 
 This is a fork of [Red-Blink/dune-awakening-selfhost-docker](https://github.com/Red-Blink/dune-awakening-selfhost-docker).
 Version numbers (`v1.3.65`, etc., see `VERSION`) are owned by upstream,

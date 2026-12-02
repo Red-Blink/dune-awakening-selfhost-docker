@@ -40,5 +40,77 @@
     "name": "Developer Storage Container",
     "category": "storage",
     "source": "not in the public dune.gaming.tools catalog -- confirmed live via dune.placeables on this world (2026-07-31), a real owned/inventoried container (inventory_type=4, max_item_count=1000, max_item_volume=50000) excluded from listStorage's building_type whitelist purely by string mismatch"
+  },
+  {
+    "id": "AmmoContainer_Placeable",
+    "name": "Ammunition Chest",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent"
+  },
+  {
+    "id": "C4AmmoContainer_Placeable",
+    "name": "Ammunition Chest",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent (C4 asset spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "ComponentsContainer_Placeable",
+    "name": "Salvage Locker",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent"
+  },
+  {
+    "id": "C4ComponentsContainer_Placeable",
+    "name": "Salvage Locker",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent (C4 asset spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "MedicalContainer_Placeable",
+    "name": "Medical Storage Bin",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent"
+  },
+  {
+    "id": "C4MedicalContainer_Placeable",
+    "name": "Medical Storage Bin",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent (C4 asset spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "OreContainer_Placeable",
+    "name": "Mineral Vault",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent"
+  },
+  {
+    "id": "C4OreContainer_Placeable",
+    "name": "Mineral Vault",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent (C4 asset spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "SandContainer_Placeable",
+    "name": "Sand Silo",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent"
+  },
+  {
+    "id": "C4SandContainer_Placeable",
+    "name": "Sand Silo",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent (C4 asset spelling, no placed instance seen yet)"
+  },
+  {
+    "id": "SchematicContainer_Placeable",
+    "name": "Schematic Archive",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent"
+  },
+  {
+    "id": "C4SchematicContainer_Placeable",
+    "name": "Schematic Archive",
+    "category": "storage",
+    "source": "game 1.6.0 (Blood and Ice) placement data and building patents; type-restricted container, in-game name from the patent (C4 asset spelling, no placed instance seen yet)"
   }
 ]

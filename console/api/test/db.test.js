@@ -2387,6 +2387,34 @@ test("storage discovery includes verified developer storage containers", async (
   }
 });
 
+test("storage discovery includes the 1.6.0 type-restricted containers under both spellings", async () => {
+  const calls = [];
+  const db = {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("to_regprocedure")) return { rows: [{ exists: false }] };
+      if (text.includes("information_schema.columns")) return { rows: [] };
+      return { rows: [] };
+    }
+  };
+
+  await listStorage(db);
+  await liveMapStorage(db);
+
+  const expected = ["Ammo", "Components", "Medical", "Ore", "Sand", "Schematic"].flatMap((kind) => [`${kind}Container_Placeable`, `C4${kind}Container_Placeable`]);
+  expected.push("SmallStorageContainer_Placeable");
+  const storageQueries = calls.filter((call) => call.text.includes("p.building_type in"));
+  assert.equal(storageQueries.length, 2);
+  for (const query of storageQueries) {
+    for (const type of expected) assert.ok(query.text.includes(`'${type}'`), `${type} missing from the storage query`);
+  }
+  assert.deepEqual(
+    ["AmmoContainer_Placeable", "C4SchematicContainer_Placeable", "OreContainer_Placeable"].map((type) => resolveBuildingDisplayName(type)),
+    ["Ammunition Chest", "Schematic Archive", "Mineral Vault"]
+  );
+});
+
 test("players query excludes the reserved fresh-install GM identity from rows and totals", async () => {
   const calls = [];
   const db = {

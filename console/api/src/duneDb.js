@@ -4460,7 +4460,7 @@ export async function liveMapStorage(db, map = "") {
       left join dune.permission_actor pa on pa.actor_id = p.id
       left join dune.inventories inv on inv.actor_id = p.id
       left join dune.items i on i.inventory_id = inv.id
-      where p.building_type in ('SpiceSilo_Placeable','GenericContainer_Placeable','StorageContainer_Placeable','MediumStorageContainer_Placeable','Developer_StorageContainer_Placeable')
+      where p.building_type in ${STORAGE_BUILDING_TYPES_SQL}
         and a.transform is not null ${partitionWhere} ${where} ${storedBaseExclusion}
       group by p.id, p.building_type, a.map, a.partition_id, a.transform
       order by a.map, a.partition_id, p.id`, values);
@@ -6911,6 +6911,38 @@ export async function exportBaseAsBlueprint(db, id) {
   };
 }
 
+
+// Every building_type that listStorage, the storage map markers and the
+// per-player storage query treat as a container. These are exact building_type
+// strings (the base-inventory table keys are lower-cased, these are not). An
+// entry that never matches is inert, a missing one silently hides a container,
+// so the 1.6.0 containers are listed under both spellings: the shipped asset is
+// DA_BLD_C4<Name>_Placeable while its placement-data row drops the C4, and no
+// placed instance has been seen yet. SmallStorageContainer_Placeable is the
+// asset name of the building every live world still stores as SpiceSilo.
+const STORAGE_BUILDING_TYPES = Object.freeze([
+  "SpiceSilo_Placeable",
+  "SmallStorageContainer_Placeable",
+  "GenericContainer_Placeable",
+  "StorageContainer_Placeable",
+  "MediumStorageContainer_Placeable",
+  "Developer_StorageContainer_Placeable",
+  "AmmoContainer_Placeable",
+  "C4AmmoContainer_Placeable",
+  "ComponentsContainer_Placeable",
+  "C4ComponentsContainer_Placeable",
+  "MedicalContainer_Placeable",
+  "C4MedicalContainer_Placeable",
+  "OreContainer_Placeable",
+  "C4OreContainer_Placeable",
+  "SandContainer_Placeable",
+  "C4SandContainer_Placeable",
+  "SchematicContainer_Placeable",
+  "C4SchematicContainer_Placeable"
+]);
+export const STORAGE_BUILDING_TYPES_SQL = "(" + STORAGE_BUILDING_TYPES.map((type) => "'" + type + "'").join(",") + ")";
+export { STORAGE_BUILDING_TYPES };
+
 // listStorage's placeable/vehicle rows previously surfaced raw internal
 // IDs (building_type like "SpiceSilo_Placeable", vehicle actor_class
 // paths) as the only fallback label when a player hadn't custom-named
@@ -6960,7 +6992,7 @@ export async function listStorage(db) {
         order by ps2.character_name asc
         limit 1
       ) owner_lat on true
-      where p.building_type in ('SpiceSilo_Placeable','GenericContainer_Placeable','StorageContainer_Placeable','MediumStorageContainer_Placeable','Developer_StorageContainer_Placeable')
+      where p.building_type in ${STORAGE_BUILDING_TYPES_SQL}
         and p.is_hologram = false and p.owner_entity_id is not null and p.owner_entity_id != 0
       group by p.id, p.building_type, a.map
       order by p.id`);
@@ -7072,7 +7104,7 @@ export async function listOwnedStorage(db, controllerId) {
       and par.player_id = $1 and par.rank = ${PERMISSION_OWNER_RANK}
     left join dune.actors player_a on player_a.id = par.player_id
     left join dune.player_state ps on ps.account_id = player_a.owner_account_id
-    where p.building_type in ('SpiceSilo_Placeable','GenericContainer_Placeable','StorageContainer_Placeable','MediumStorageContainer_Placeable','Developer_StorageContainer_Placeable')
+    where p.building_type in ${STORAGE_BUILDING_TYPES_SQL}
       and p.is_hologram = false and p.owner_entity_id is not null and p.owner_entity_id != 0
     group by p.id, p.building_type, a.map
     order by p.id`, [owner]);
