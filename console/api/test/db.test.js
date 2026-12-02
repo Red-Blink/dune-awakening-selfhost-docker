@@ -11769,6 +11769,27 @@ test("unlock all research skips building keys it cannot materialize instead of a
   assert.equal(calls.some((call) => call.text.includes("building_progression") && /^\s*update/i.test(call.text)), false);
 });
 
+test("unlock all research skips entries the game keeps locked instead of aborting the batch", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchListRows: [
+      { item_key: "RCP_SandbikeHull_7_Recipe", unlocked_state: "ManuallyLocked", is_new: false },
+      { item_key: "RCP_HealthPackRecipe", unlocked_state: "NotPurchased", is_new: true }
+    ],
+    researchExists: true,
+    currentResearchItems: [
+      { ItemKey: "RCP_SandbikeHull_7_Recipe", bIsNewEntry: false, UnlockedState: "ManuallyLocked" },
+      { ItemKey: "RCP_HealthPackRecipe", bIsNewEntry: true, UnlockedState: "NotPurchased" }
+    ],
+    recipeExists: true,
+    currentCraftingRecipes: []
+  });
+  const result = await unlockAllResearchItems(db, 123);
+  assert.equal(result.unlocked, 1, "the unlockable recipe key still unlocks");
+  assert.deepEqual(result.skippedUnsupported, ["RCP_SandbikeHull_7_Recipe"]);
+  assert.equal(result.total, result.unlocked + result.repaired + result.alreadyUnlocked + result.groupMarkers + result.skippedUnsupported.length);
+});
+
 test("unlock all research counts add up: purchased group markers are not 'already unlocked' (#1235)", async () => {
   const db = fakeMutationDb([], {
     researchListRows: [
