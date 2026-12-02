@@ -56,6 +56,36 @@ const KNOWN_DLC_REQUIREMENTS = Object.freeze([
   }
 ]);
 
+// A display name can match more than one catalog row. This rule decides which
+// row wins, and runtime/scripts/admin-tools.sh (resolve_item, used by
+// "dune admin grant-item") applies the same four steps, so the console and the
+// command line agree:
+//   1. Rows with the same id are one item (the catalog lists a few ids under
+//      two categories); the first row wins, like an id lookup.
+//   2. Of several different ids, the one that is exactly the text typed wins.
+//   3. Otherwise the only row that is not a schematic wins.
+//   4. Otherwise the name is ambiguous and the caller must pick by id.
+// Old names are not aliased: a name that no catalog row carries resolves only
+// if it is an exact id.
+function nameMatchIds(rows) {
+  return [...new Set(rows.map((item) => String(item.id || "")))];
+}
+
+function pickNameMatch(rows, typed) {
+  const firstById = new Map();
+  for (const item of rows) {
+    const id = String(item.id || "");
+    if (!firstById.has(id)) firstById.set(id, item);
+  }
+  const unique = [...firstById.values()];
+  if (unique.length === 1) return unique[0];
+  const sameId = unique.filter((item) => String(item.id || "") === typed);
+  if (sameId.length === 1) return sameId[0];
+  const nonSchematics = unique.filter((item) => String(item.category || "").toLowerCase() !== "schematics");
+  if (nonSchematics.length === 1) return nonSchematics[0];
+  return null;
+}
+
 export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}) {
   const value = String(itemId || itemName || "").trim();
   if (!value || value.length > 240 || /[\r\n]/.test(value)) throw new Error("Item name or id is required");
@@ -69,9 +99,10 @@ export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}
 
   const folded = value.toLowerCase();
   const exactNames = items.filter((item) => String(item.name || "").toLowerCase() === folded);
-  if (exactNames.length === 1) return normalizeItem(exactNames[0], repoRoot);
-  if (exactNames.length > 1) {
-    throw new Error(`Ambiguous item name: ${value}. Select the item by its exact catalog ID.`);
+  if (exactNames.length > 0) {
+    const winner = pickNameMatch(exactNames, value);
+    if (winner) return normalizeItem(winner, repoRoot);
+    throw new Error(`Ambiguous item name: ${value}. Select the item by its exact catalog ID: ${nameMatchIds(exactNames).join(", ")}.`);
   }
 
   const exactId = byId.get(value);

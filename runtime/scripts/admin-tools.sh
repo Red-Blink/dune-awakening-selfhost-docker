@@ -373,20 +373,39 @@ if mode == "id":
     emit({"id": value, "name": value, "category": "manual", "source": "manual"})
     raise SystemExit(0)
 
+# A display name can match several rows. The same four steps run in the console
+# API (resolveCatalogItem in console/api/src/adminCatalog.js); keep them in sync:
+#   1. rows with the same id are one item (first row wins)
+#   2. of several ids, the one that is exactly the text typed wins
+#   3. otherwise the only row that is not a schematic wins
+#   4. otherwise the name is ambiguous and must be given as an id
 folded = value.casefold()
-name_matches = [item for item in items if str(item.get("name") or "").casefold() == folded]
+name_matches = []
+seen_ids = set()
+for item in items:
+    if str(item.get("name") or "").casefold() != folded:
+        continue
+    item_id = str(item.get("id") or "")
+    if item_id in seen_ids:
+        continue
+    seen_ids.add(item_id)
+    name_matches.append(item)
 if len(name_matches) > 1:
-    non_schematics = [item for item in name_matches if str(item.get("category") or "").casefold() != "schematics"]
-    if len(non_schematics) == 1:
-        emit(non_schematics[0])
-        raise SystemExit(0)
+    same_id = [item for item in name_matches if str(item.get("id") or "") == value]
+    if len(same_id) == 1:
+        name_matches = same_id
+    else:
+        non_schematics = [item for item in name_matches if str(item.get("category") or "").casefold() != "schematics"]
+        if len(non_schematics) == 1:
+            name_matches = non_schematics
 if len(name_matches) == 1:
     emit(name_matches[0])
     raise SystemExit(0)
 if len(name_matches) > 1:
-    print(f"Ambiguous item name: {value}", file=sys.stderr)
+    print(f"Ambiguous item name: {value}. Use grant-item-id with one of these ids.", file=sys.stderr)
     for index, item in enumerate(name_matches[:25], 1):
         print(f"{index}) {item.get('name', '')}", file=sys.stderr)
+        print(f"   id: {item.get('id', '')}", file=sys.stderr)
         print(f"   category: {item.get('category', '')}", file=sys.stderr)
         print(f"   source: {item.get('source', '')}", file=sys.stderr)
     raise SystemExit(2)
