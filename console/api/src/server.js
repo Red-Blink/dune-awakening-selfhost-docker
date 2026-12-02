@@ -4480,6 +4480,8 @@ async function deliverAddonPayload(payload, { addonId, requestId } = {}) {
     const resolved = resolveCatalogItem(config.repoRoot, { itemId: payload.itemId });
     if (!isBuildingUnlockItem(resolved)) throw new Error("The requested reward is not a verified Building Sets unlock.");
     if (target.actorId) {
+      // The game's lock on the matching research entry holds for this delivery too (see duneDb/researchLock.js).
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) throw new Error("This game database cannot verify building-set ownership.");
       const status = buildingUnlockStatus(resolved.itemId, { ...state, supported: true });
@@ -6393,6 +6395,8 @@ async function buildingUnlockGrantRoute(req, res, path) {
     if (!config.mockMode && !target.actorId) throw new Error("A database actor ID is required to verify building-set ownership.");
 
     if (target.actorId) {
+      // The game's lock on the matching research entry holds for this grant too (see duneDb/researchLock.js).
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) {
         throw new Error("This game database cannot verify building-set ownership, so the grant was not attempted.");

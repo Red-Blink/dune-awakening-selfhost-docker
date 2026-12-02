@@ -1,5 +1,7 @@
 import test, { beforeEach } from "node:test";
 import { supportsStoredVehicleDelete } from "../src/duneDb.js";
+import { journeyCards } from "../src/duneDb/journeyProgress.js";
+import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
 import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -22,7 +24,7 @@ import {
   supportsGeneratorRefillQueue
 } from "../src/duneDb.js";
 import { BASE_REFILL_BACKED_UP_MESSAGE, deleteBaseCompletely } from "../src/duneDb.js";
-import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests } from "../src/duneDb.js";
+import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, assertResearchUnlockNotGameLocked, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests } from "../src/duneDb.js";
 import { listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime } from "../src/duneDb.js";
 
 beforeEach(() => {
@@ -8131,6 +8133,198 @@ test("research unlock refuses an entry the game keeps locked and writes nothing"
   assert.equal(calls.some((call) => call.text.includes("update dune.actors") || call.text.includes("update dune.building_progression")), false);
 });
 
+// The game-lock rule (duneDb/researchLock.js) holds on every path that gives the same recipe or building: the lock on this
+// character's row, on another character's row (this character has no row), on an alias key and on a group.
+const researchWrites = (calls) => calls.filter((call) => /update dune\.(actors|building_progression)/.test(call.text));
+const researchLockCheckAfterRowLock = (calls) => {
+  const rowLock = calls.findIndex((call) => call.text.includes("m_TechKnowledgeData") && call.text.includes("for update"));
+  const scan = calls.findIndex((call) => call.text.includes("locked_research"));
+  return rowLock >= 0 && scan > rowLock;
+};
+
+test("research unlock refuses a key that another character's list holds as ManuallyLocked, even with no row on this character", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchExists: true,
+    currentResearchItems: [],
+    researchLockedElsewhere: ["BLD_AmmoContainer_Patent"],
+    buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
+  });
+  await assert.rejects(
+    () => unlockResearchItem(db, 123, { itemKey: "BLD_AmmoContainer_Patent" }),
+    (error) => error.code === "research_locked_by_game" && /locked by the game.*another character.*Nothing was changed/.test(error.message)
+  );
+  assert.equal(researchWrites(calls).length, 0);
+  assert.equal(researchLockCheckAfterRowLock(calls), true, "the refusal is decided inside the transaction, after the row lock");
+});
+
+test("research unlock refuses a member of a group the game keeps locked, on this character's list or another's", async () => {
+  for (const placement of ["own", "elsewhere"]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, {
+      researchExists: true,
+      currentResearchItems: placement === "own" ? researchStoredFixture([["DA_GRP_ExplorationSuit_Choam_06", "ManuallyLocked"]]) : [],
+      researchLockedElsewhere: placement === "elsewhere" ? ["DA_GRP_ExplorationSuit_Choam_06"] : [],
+      currentCraftingRecipes: []
+    });
+    await assert.rejects(
+      () => unlockResearchItem(db, 123, { itemKey: "RCP_ExplorationSuit_Choam_06_Mask_Recipe" }),
+      /belongs to the group DA_GRP_ExplorationSuit_Choam_06.*Nothing was changed/,
+      placement
+    );
+    assert.equal(researchWrites(calls).length, 0, placement);
+  }
+});
+
+test("research unlock refuses an alias of a locked key: BLD_X against a locked BLD_X_Patent and the other way round", async () => {
+  for (const [asked, lockedKey] of [["BLD_AmmoContainer", "BLD_AmmoContainer_Patent"], ["BLD_AmmoContainer_Patent", "BLD_AmmoContainer"]]) {
+    for (const placement of ["own", "elsewhere"]) {
+      const calls = [];
+      const db = fakeMutationDb(calls, {
+        researchExists: true,
+        currentResearchItems: placement === "own" ? researchStoredFixture([[lockedKey, "ManuallyLocked"]]) : [],
+        researchLockedElsewhere: placement === "elsewhere" ? [lockedKey] : [],
+        buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
+      });
+      await assert.rejects(
+        () => unlockResearchItem(db, 123, { itemKey: asked }),
+        new RegExp(`is the same unlock as ${lockedKey}.*Nothing was changed`),
+        `${asked} / ${lockedKey} / ${placement}`
+      );
+      assert.equal(researchWrites(calls).length, 0);
+    }
+  }
+});
+
+test("research unlock matches a locked key without regard to case", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchExists: true,
+    currentResearchItems: [],
+    researchLockedElsewhere: ["bld_ammocontainer_patent"],
+    buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
+  });
+  await assert.rejects(() => unlockResearchItem(db, 123, { itemKey: "BLD_AmmoContainer_Patent" }), /locked by the game/);
+});
+
+test("research unlock still repairs an entry this character already holds as Purchased when another character's row is locked", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchExists: true,
+    currentResearchItems: researchStoredFixture([["BLD_AmmoContainer_Patent", "Purchased"]]),
+    researchLockedElsewhere: ["BLD_AmmoContainer_Patent"],
+    buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
+  });
+  const result = await unlockResearchItem(db, 123, { itemKey: "BLD_AmmoContainer_Patent" });
+  assert.equal(result.alreadyUnlocked, true);
+  assert.equal(result.buildingProgressionUpdated, true);
+});
+
+test("research unlock is unchanged for an entry nobody locks", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchExists: true,
+    currentResearchItems: researchStoredFixture([["RCP_HealthPackRecipe", "NotPurchased"]]),
+    currentCraftingRecipes: []
+  });
+  const result = await unlockResearchItem(db, 123, { itemKey: "RCP_HealthPackRecipe" });
+  assert.equal(result.alreadyUnlocked, false);
+  assert.equal(calls.some((call) => call.text.includes("locked_research")), true, "the lock scan ran");
+});
+
+test("crafting recipe unlock refuses a recipe whose research entry the game keeps locked", async () => {
+  const cases = [
+    ["this character's own row", { currentResearchItems: researchStoredFixture([["RCP_BuggyEngine_4_Recipe", "ManuallyLocked"]]) }, "BuggyEngine_4_Recipe", /locked by the game.*Nothing was changed/],
+    ["another character's row, no row here", { currentResearchItems: [], researchLockedElsewhere: ["RCP_BuggyEngine_4_Recipe"] }, "BuggyEngine_4_Recipe", /another character/],
+    ["a patent recipe through its building key", { currentResearchItems: [], researchLockedElsewhere: ["BLD_AmmoContainer"] }, "AmmoContainer_Patent", /BLD_AmmoContainer is locked by the game/]
+  ];
+  for (const [name, fixtures, recipeId, message] of cases) {
+    const calls = [];
+    const db = fakeMutationDb(calls, { recipeExists: true, currentCraftingRecipes: [], ...fixtures });
+    await assert.rejects(() => unlockCraftingRecipe(db, 123, { recipeId }), (error) => error.code === "research_locked_by_game" && message.test(error.message), name);
+    assert.equal(calls.some((call) => call.text.includes("update dune.actors")), false, name);
+  }
+});
+
+test("crafting recipe unlock refuses a recipe of a locked group and keeps the check after the row lock", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    recipeExists: true,
+    currentCraftingRecipes: [],
+    currentResearchItems: researchStoredFixture([["DA_GRP_ChromiumSandbike", "ManuallyLocked"]])
+  });
+  await assert.rejects(() => unlockCraftingRecipe(db, 123, { recipeId: "SandbikeHull_7_Recipe" }), /belongs to the group DA_GRP_ChromiumSandbike/);
+  assert.equal(calls.some((call) => call.text.includes("update dune.actors")), false);
+  assert.equal(researchLockCheckAfterRowLock(calls), true);
+});
+
+test("crafting recipe unlock of a recipe nobody locks is unchanged", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { recipeExists: true, currentCraftingRecipes: [], currentResearchItems: [] });
+  const result = await unlockCraftingRecipe(db, 123, { recipeId: "BuggyEngine_4_Recipe" });
+  assert.equal(result.alreadyUnlocked, false);
+});
+
+test("a building-set grant is refused when the matching research entry is locked, on this character's row or another's", async () => {
+  for (const [name, fixtures] of [
+    ["own row", { currentResearchItems: researchStoredFixture([["BLD_AmmoContainer_Patent", "ManuallyLocked"]]) }],
+    ["another character's row, no row here", { currentResearchItems: [], researchLockedElsewhere: ["BLD_AmmoContainer_Patent"] }],
+    ["the key without Patent", { currentResearchItems: [], researchLockedElsewhere: ["BLD_AmmoContainer"] }]
+  ]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, fixtures);
+    await assert.rejects(
+      () => assertResearchUnlockNotGameLocked(db, 123, "AmmoContainer_Patent"),
+      (error) => error.code === "research_locked_by_game" && /Nothing was changed/.test(error.message),
+      name
+    );
+    assert.equal(researchWrites(calls).length, 0);
+  }
+  const calls = [];
+  await assertResearchUnlockNotGameLocked(fakeMutationDb(calls, { currentResearchItems: [] }), 123, "AmmoContainer_Patent");
+  assert.equal(calls.some((call) => call.text.includes("locked_research")), true);
+});
+
+test("research listing marks a key locked when another character's row, an alias or a group is locked", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchListRows: researchListFixture([
+      ["BLD_AmmoContainer_Patent", "Missing", false],
+      ["BLD_OreContainer_Patent", "NotPurchased", false],
+      ["RCP_ExplorationSuit_Choam_06_Mask_Recipe", "NotPurchased", false],
+      ["RCP_SandbikeHull_7_Recipe", "Purchased", false],
+      ["RCP_HealthPackRecipe", "NotPurchased", false]
+    ]),
+    researchLockedElsewhere: ["BLD_AmmoContainer_Patent", "BLD_OreContainer", "DA_GRP_ExplorationSuit_Choam_06", "RCP_SandbikeHull_7_Recipe"],
+    craftingListRows: []
+  });
+  const result = await playerResearchItems(db, 123);
+  const byKey = new Map(result.rows.map((row) => [row.itemKey, row]));
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").locked, true, "no row on this character, locked on another");
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").actionable, false);
+  assert.equal(byKey.get("BLD_OreContainer_Patent").locked, true, "alias locked");
+  assert.equal(byKey.get("RCP_ExplorationSuit_Choam_06_Mask_Recipe").locked, true, "group locked");
+  assert.equal(byKey.get("RCP_SandbikeHull_7_Recipe").locked, false, "this character holds it as Purchased");
+  assert.equal(byKey.get("RCP_HealthPackRecipe").locked, false);
+  assert.equal(byKey.get("RCP_HealthPackRecipe").actionable, true);
+});
+
+// The journey path (grantJourneyTechRecipe) is left as it is on purpose: a completed quest is the game's own way of granting an
+// entry, so it is not a console unlock and takes no lock check. This pins which keys of the Water Discipline tab a journey
+// reward reaches, so a change in that set shows up here. Today it is the ten Insulated Combat pieces that the Water Wars
+// vendor conversation (DA_SQ_WaterWars.FirstContact.FindHelp.TalkToVendor) grants.
+test("the only Water Discipline tab keys a journey reward grants are the ten Insulated Combat pieces of one Water Wars step", () => {
+  const tabKeys = new Set(researchTabKeys());
+  const reaching = Object.entries(journeyCards)
+    .map(([node, card]) => [node, (card.recipes || []).filter((recipe) => tabKeys.has(`RCP_${recipe}`))])
+    .filter(([, recipes]) => recipes.length);
+  assert.deepEqual(reaching.map(([node]) => node), ["DA_SQ_WaterWars.FirstContact.FindHelp.TalkToVendor"]);
+  assert.equal(reaching[0][1].length, 10);
+  assert.ok(reaching[0][1].every((recipe) => /^Insulated_Combat_Choam_(Heavy|Light)06_/.test(recipe)));
+  // No group of the tab is one of the journey's own groups.
+  for (const group of ["DA_GRP_CrudeStillsuit", "DA_GRP_Treadwheel4"]) assert.equal(tabKeys.has(group), false);
+});
+
 test("research listing exposes purchased entries whose build recipe needs repair", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
@@ -8925,11 +9119,13 @@ function fakeMutationDb(calls, fixtures = {}) {
                 : fixtures.itemColumns || ["inventory_id", "template_id", "stack_size", "quality_level", "position_index", "stats", "volume_override"];
         return { rows: names.map((column_name) => ({ column_name })) };
       }
+      if (text.includes("locked_research")) return { rows: (fixtures.researchLockedElsewhere || []).map((key) => ({ item_key: String(key).toLowerCase() })) };
+      if (text.includes("known_research")) return { rows: (fixtures.researchKnownKeys || values[0] || []).map((key) => ({ item_key: key })) };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("all_research")) return { rows: fixtures.researchListRows || [] };
       if (text.includes("from dune.building_progression") && text.includes("learned_building_sets")) return { rows: fixtures.buildingProgressionRows || [] };
       if (text.includes("join dune.items") && text.includes("distinct i.template_id")) return { rows: fixtures.pendingBuildingUnlockRows || [] };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("select exists")) return { rows: [{ exists: Boolean(fixtures.researchExists) }] };
-      if (text.includes("TechKnowledgePlayerComponent") && text.includes("m_TechKnowledgeData") && text.includes("for update")) return { rows: fixtures.currentResearchItems === null ? [] : [{ items: fixtures.currentResearchItems || [] }] };
+      if (text.includes("TechKnowledgePlayerComponent") && text.includes("m_TechKnowledgeData") && (text.includes("for update") || text.includes("as items"))) return { rows: fixtures.currentResearchItems === null ? [] : [{ items: fixtures.currentResearchItems || [] }] };
       if (text.includes("TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData") && text.includes("update dune.actors")) return { rows: [{ ok: true }] };
       if (text.includes("CraftingRecipesLibraryActorComponent") && text.includes("player_recipes")) return { rows: fixtures.craftingListRows || [] };
       if (text.includes("CraftingRecipesLibraryActorComponent") && text.includes("select exists")) return { rows: [{ exists: Boolean(fixtures.recipeExists) }] };

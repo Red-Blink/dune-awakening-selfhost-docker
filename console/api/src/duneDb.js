@@ -45,6 +45,13 @@ import {
   specializationXpToLevel,
   xpToLevel
 } from "./duneDb/presentation.js";
+import {
+  findResearchLock,
+  researchGroupMembers,
+  researchKeysForUnlockId,
+  researchLockCandidates,
+  researchLockError
+} from "./duneDb/researchLock.js";
 
 const MAX_INTEL_POINTS = 2779;
 const VITALITY_HEALTH_TIERS = [
@@ -7775,6 +7782,14 @@ export async function unlockCraftingRecipe(db, id, { recipeId }) {
     if (recipes.some((recipe) => recipe?.BaseRecipeId?.Name === safeRecipeId)) {
       return { ok: true, player, recipeId: safeRecipeId, alreadyUnlocked: true };
     }
+    // Giving the recipe gives what the research entry gives, so the game's lock on that entry holds here too. The player's row
+    // is already locked by the select above; this reads the research list of the same row.
+    const research = await tx.query(`
+      select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+      from dune.actors
+      where id = $1
+      for update`, [player.actorId]);
+    await refuseGameLockedResearch(tx, researchKeysForUnlockId(safeRecipeId), Array.isArray(research.rows[0]?.items) ? research.rows[0].items : []);
     const nextRecipes = [...recipes, {
       m_Source: "SchematicPickup",
       m_bIsNew: true,
@@ -7971,6 +7986,12 @@ export async function playerResearchItems(db, id) {
     )
     select recipe_id from player_recipes`, [player.actorId]);
   const unlockedRecipes = new Set(playerRecipes.rows.map((row) => String(row.recipe_id || "")).filter(Boolean));
+  // The same lock rule the writes use: this character's row, any character's row, aliases and groups (see researchLock.js).
+  const groupMembers = researchGroupMemberMap();
+  const lockedElsewhere = await scanLockedResearchKeys(db, null);
+  const ownItems = result.rows
+    .filter((row) => row.unlocked_state !== "Missing")
+    .map((row) => ({ ItemKey: row.item_key, UnlockedState: row.unlocked_state }));
   const progressionColumns = await tableExists(db, "building_progression") ? await columnsFor(db, "building_progression") : new Set();
   const buildingProgressionSupported = ["character_id", "learned_building_sets"].every((column) => progressionColumns.has(column));
   const progression = buildingProgressionSupported && player.playerStateId ? await db.query(`
@@ -7988,7 +8009,7 @@ export async function playerResearchItems(db, id) {
       const unlock = linkedResearchUnlock(row.item_key);
       const recipeId = unlock.kind === "recipe" ? unlock.id : "";
       const researchPurchased = row.unlocked_state === "Purchased";
-      const researchLocked = row.unlocked_state === "ManuallyLocked";
+      const researchLocked = Boolean(findResearchLock([row.item_key], { items: ownItems, lockedElsewhere, groupMembers }));
       const unlockMaterialized = unlock.kind === "building"
         ? buildingProgressionSupported && learnedBuildingSets.has(unlock.id)
         : unlock.kind === "recipe"
@@ -8141,9 +8162,7 @@ export async function unlockResearchItem(db, id, { itemKey }) {
       for update`, [player.actorId]);
     if (!current.rows.length) throw new UnsupportedCapabilityError(`TechKnowledgePlayerComponent not found for player ${player.actorId}.`);
     const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
-    if (items.some((item) => item?.ItemKey === safeItemKey && item.UnlockedState === "ManuallyLocked")) {
-      throw new Error(`Research entry ${safeItemKey} is locked by the game (ManuallyLocked) and cannot be unlocked here. Nothing was changed.`);
-    }
+    await refuseGameLockedResearch(tx, [safeItemKey], items);
     let alreadyUnlocked = false;
     let found = false;
     const nextItems = items.map((item) => {
@@ -15322,6 +15341,10 @@ async function applyJourneyFactionBumps(db, player, tags) {
   return { factionBumps };
 }
 
+// Journey rewards write the research entry of a recipe (and of a group, see journeyTechGroups) without the game-lock check of
+// researchLock.js, on purpose: a completed quest is the game's own way of granting an entry, not a console unlock. One journey
+// reward does reach keys of the Water Discipline tab (the ten Insulated Combat pieces of a Water Wars step; a test in
+// db.test.js pins that set). A journey change that grants other keys the game can lock must decide here whether the lock holds.
 async function grantJourneyTechRecipe(db, actorId, recipeId) {
   const current = await db.query(`select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
     from dune.actors where id = $1 for update`, [actorId]);
@@ -15384,6 +15407,46 @@ async function clearDanglingTrackedContract(db, actorId) {
       and not exists (select 1 from dune.items item
         where ('!!itm#' || item.id::text) = a.properties->'ContractsCoordinatorComponent'->>'m_TrackedContractItemUid')`, [actorId]);
   return Number(result.rowCount || 0) > 0;
+}
+
+// The groups that name a member for the lock rule: the tab's group cards and the journey groups (members as research keys).
+function researchGroupMemberMap() {
+  return researchGroupMembers(Object.fromEntries(Object.entries(journeyTechGroups).map(([group, ids]) => [group, ids.map((recipeId) => `RCP_${recipeId}`)])));
+}
+
+// The research keys (lower case) that some character's TechKnowledge list holds as ManuallyLocked: only the ones named in
+// `candidates` (lower case), or every such key when it is null.
+async function scanLockedResearchKeys(db, candidates) {
+  const result = await db.query(`
+    with locked_research as (
+      select distinct lower(item->>'ItemKey') as item_key
+      from dune.actors a
+      cross join lateral jsonb_array_elements(coalesce(a.properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData', '[]'::jsonb)) item
+      where item->>'UnlockedState' = 'ManuallyLocked' and item->>'ItemKey' is not null
+        and ($1::text[] is null or lower(item->>'ItemKey') = any($1::text[]))
+    )
+    select item_key from locked_research`, [candidates]);
+  return new Set(result.rows.map((row) => String(row.item_key || "")).filter(Boolean));
+}
+
+// Throws ResearchLockedError when the game keeps any of `keys` locked (see researchLock.js for the rule). `items` is the
+// character's stored research list, read by the caller under its own row lock.
+async function refuseGameLockedResearch(db, keys, items) {
+  const groupMembers = researchGroupMemberMap();
+  const lockedElsewhere = await scanLockedResearchKeys(db, researchLockCandidates(keys, groupMembers));
+  const lock = findResearchLock(keys, { items, lockedElsewhere, groupMembers });
+  if (lock) throw researchLockError(lock);
+}
+
+// For a grant that gives a recipe or a building unlock without going through the research writers (the building grant, the
+// reward delivery): refuses it when the game keeps the matching research entry locked for the character. Read only.
+export async function assertResearchUnlockNotGameLocked(db, id, unlockId) {
+  const player = await resolvePlayerMutationTarget(db, id);
+  const current = await db.query(`
+    select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+    from dune.actors
+    where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [player.actorId]);
+  await refuseGameLockedResearch(db, researchKeysForUnlockId(unlockId), Array.isArray(current.rows[0]?.items) ? current.rows[0].items : []);
 }
 
 function linkedResearchUnlock(itemKey) {

@@ -129,3 +129,8 @@ export function researchStackOf(itemKey) {
 export function researchStackGroups() {
   return Object.keys(STACK_MEMBERS);
 }
+
+// The member keys of a group card of the tab, in the table order; [] for a key that is not one of its groups.
+export function researchStackMembers(group) {
+  return Object.hasOwn(STACK_MEMBERS, group) ? [...STACK_MEMBERS[group]] : [];
+}
