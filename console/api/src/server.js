@@ -3944,6 +3944,9 @@ async function mapSettingsRoute(req, res) {
   const memoryChanged = Boolean(body.memoryChanged);
   const modeChanged = Boolean(body.modeChanged);
   if (!map) return json(res, 400, { error: "Map is required." });
+  if (memoryChanged && partitionId && map.trim().toLowerCase() === "polarcap_1") {
+    return json(res, 400, { error: "Set Memory per World on Polar Sink to update all its worlds." });
+  }
   if (!memoryChanged && !modeChanged) return json(res, 400, { error: "No map setting changes were submitted." });
   const restart = false;
   const payload = {

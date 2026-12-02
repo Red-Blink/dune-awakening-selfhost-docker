@@ -1230,6 +1230,7 @@ button.summary-chip-more:hover, button.summary-chip-more:focus-visible { color: 
 .maps-modifier-status-slot .maps-result-slot { margin: 0; }
 .maps-result-slot .home-task-result { margin-top: 0; }
 .home-task-result.result-ok, .home-task-result.result-fail { animation: homeResultFadeOut .4s ease 10s forwards; }
+.map-result-fading { animation: homeResultFadeOut .4s ease forwards; }
 .game-update-progress, .stack-update-progress { margin-top: 12px; display: grid; gap: 10px; }
 .stack-update-refresh-line { align-items: center; }
 /* React removes completed results; failures remain visible until dismissed.
@@ -6943,6 +6944,32 @@ td .inline-action-result-wrap { flex: 1 0 100%; justify-content: flex-start; min
 .polar-world-field-heading { display: flex; align-items: center; gap: 4px; min-height: 26px; }
 .polar-world-field label { flex: 0 0 auto; white-space: nowrap; }
 .polar-world-field input { width: 8rem; }
+.polar-combat-fields {
+  max-width: 50rem;
+  max-height: 22rem;
+  overflow: auto;
+}
+.polar-combat-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(7.5rem, 1.25fr);
+  gap: clamp(6px, 2vw, 16px);
+  align-items: center;
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.polar-combat-row:last-child { border-bottom: 0; }
+.polar-combat-heading {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--panel-soft);
+  color: var(--muted-warm);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.polar-combat-fields select { width: 100%; min-width: 0; }
+.polar-combat-action { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.polar-combat-action button { white-space: nowrap; }
 .unit-label { display: inline-flex; align-items: center; min-height: 40px; color: var(--muted-warm); }
 .checkbox-row { display: inline-flex; gap: 8px; align-items: center; width: auto; }
 .checkbox-row input { width: auto; margin: 0; }
