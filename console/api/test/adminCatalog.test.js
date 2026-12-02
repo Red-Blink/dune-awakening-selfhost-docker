@@ -628,23 +628,108 @@ test("no fillable-group item still carries the 1.0 volume placeholder, except th
   assert.deepEqual(stillPlaceholder, []);
 });
 
-test("rows with an unfinished game name are flagged and listed after the named items", () => {
-  assert.equal(hasPlaceholderName({ name: "XX_Cut" }), true);
-  assert.equal(hasPlaceholderName({ name: "PH_Stim Blueprint" }), true);
-  assert.equal(hasPlaceholderName({ name: "NA_Quality Test Schematic" }), true);
-  assert.equal(hasPlaceholderName({ name: "CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME" }), true);
-  assert.equal(hasPlaceholderName({ name: "Dew" }), false);
-  assert.equal(hasPlaceholderName({ name: "Insulated Stillsuit Boots" }), false);
+// Every catalog row whose name the matcher calls unfinished. Pinned as a list so
+// a change to the matcher shows exactly which rows moved. Emote_SillySalute
+// (name "XX_Silly Salute") is left out: the game retired it and it leaves the
+// catalog separately.
+const UNFINISHED_NAME_IDS = [
+  "MTX_Atreides_MovieGlowglobe_Patent", "MTX_Atre_BreakfastRoomSet_Patent", "Combat_Heavy_B1C4_Unique_Top1",
+  "Combat_Light_B1C4_Unique_Top1", "Combat_Light_B1C4_Unique_Helmet1", "ContractItem",
+  "ContractRewardItem", "ContractSeronVarlinGinazWrit", "JourneyElaccaShipmentInfoMap",
+  "LandsraadPoisonResearchData4", "LandsraadDarknessMedicalEquipment2", "PCContractLuvennesBody",
+  "LandsraadEnvironmentalControlStimBlueprint", "LandsraadTriangulator", "Polarcap_Legendary_Light",
+  "SmugglersReputation", "HoltzmanShieldActiveDrainNPC", "QualityLevelTest_Schematic",
+  "Contract_LandsraadPowerGenerator_Schematic", "T6SchematicFragmentQL2_Schematic", "T6SchematicFragmentQL3_Schematic",
+  "T6SchematicFragmentQL4_Schematic", "T6SchematicFragmentQL5_Schematic", "Contract_LandsraadPhaseDancersSolidoDissembler_Schematic",
+  "BoostAbility", "BoostOneShotAbility", "MOrnithopterLasgunAbility",
+  "MOrnithopterRocketsAbility", "OrnithopterDashAbility", "OrnithopterHarnessAbility",
+  "OrnithopterLasgunAbility", "OrnithopterRocketsAbility", "OrnithopterScannerDirectionalAbility",
+  "OrnithopterScannerOmniAbility", "OrnithopterTransportBoostAbility", "OrnithopterVultureAbility",
+  "SandbikeScannerDirectionalAbility", "SeekerDashAbility", "ThrusterAbility",
+  "VehicleHarvestingAbility", "Rifle_Long_T3_NPC", "HarkAr1",
+  "AtreSmg1", "ChoamFlameThrower_T4", "Rifle_Long_T4_Explosive_NPC",
+  "Hark_AR_T4_Poison", "HandHeldTorch_Story_TheBloodline_NPC", "RocketLauncher_1",
+  "Sandflies_Flamethrower_NPC", "Fireballer_NPC", "AtreLMGRadiationNPC",
+  "Scattergun_Prototype_RadiationNPC", "UniqueAr_Burst_RadiationNPC", "HarkHeavyPistolNPC",
+  "SmugDmrParaNPC", "ScattergunEliteNPC", "SmugShotEliteNPC",
+  "HarkArEliteNPC", "B1C4_NPCweapon_Cryo_Karpov", "B1C4_NPCweapon_Cryo_Spitdart",
+  "B1C4_NPCweapon_Cryo_MaulaPistol", "B1C4_NPCweapon_Cryo_HeavyPistol", "B1C4_NPCweapon_Cryo_SMG",
+  "B1C4_NPCweapon_Cryo_LMG", "B1C4_NPCweapon_Cryo_Shotgun", "B1C4_NPCweapon_Cryo_Scattergun",
+  "ContractRamiAtonementDetonator", "ContractRamiAtonementExplosives", "ContractRamiAtonementWSComms",
+  "B1C6_Unique_Kindjal1_Schematic", "B1C6_Unique_LMG1_Schematic", "B1C6_Unique_Sword1_Schematic",
+  "B1C6_Unique_Kindjal1", "B1C6_Unique_LMG1", "B1C6_Unique_Sword1"
+];
 
-  const flagged = resolveCatalogItem(REAL_REPO_ROOT, { itemId: "LandsraadEnvironmentalControlStimBlueprint" });
-  assert.equal(flagged.placeholderName, true);
+test("hasPlaceholderName tells unfinished names from real ones, on a fixed list", () => {
+  const unfinished = [
+    ["Combat_Heavy_B1C4_Unique_Top1", "XX_Cut"],
+    ["LandsraadEnvironmentalControlStimBlueprint", "PH_Stim Blueprint"],
+    ["QualityLevelTest_Schematic", "NA_Quality Test Schematic"],
+    ["Contract_X", "CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME"],
+    ["MTX_Atre_BreakfastRoomSet_Patent", "EMPTY_TEXT"],
+    ["HarkAr1", "NOTUSED_BR"],
+    ["AtreSmg1", "NOTUSED_SMG"],
+    ["X_Set", "BUILDING_SET_FOO"],
+    ["RocketLauncher_1", "RocketLauncher_1"],
+    ["Contract_LandsraadPowerGenerator_Schematic", "Contract_LandsraadPowerGenerator_Schematic"],
+    ["MTX_Atreides_MovieGlowglobe_Patent", "MTX_Atreides_MovieGlowglobe_Patent"],
+    ["LandsraadPoisonResearchData4", "LandsraadPoisonResearchData4"],
+    ["SmugDmrParaNPC", "SmugDmrParaNPC"]
+  ];
+  for (const [id, name] of unfinished) assert.equal(hasPlaceholderName({ id, name }), true, name);
+  const real = [
+    ["Dew", "Dew"],
+    ["Literjon", "Literjon"],
+    ["Stilltent", "Stilltent"],
+    ["Thumper", "Thumper"],
+    ["Kindjal", "Kindjal"],
+    ["Plastone", "Plastone"],
+    ["ExplorationSuit_Choam_06_Boots", "Insulated Stillsuit Boots"],
+    ["Phase_Blade", "Phase Blade"],
+    ["Napalm_Pack", "Napalm Pack"],
+    // a name that merely looks like an id is only unfinished when it IS the row's id
+    ["Other_Id", "RocketLauncher_1"],
+    ["Plant_Fiber", "Plant Fiber"]
+  ];
+  for (const [id, name] of real) assert.equal(hasPlaceholderName({ id, name }), false, name);
+  assert.equal(hasPlaceholderName({}), false);
+  assert.equal(hasPlaceholderName({ id: "X", name: "" }), false);
+});
+
+test("the real catalog flags exactly the pinned rows, and lists them after the named items", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const flagged = items.filter(hasPlaceholderName).map((item) => item.id).filter((id) => id !== "Emote_SillySalute");
+  assert.deepEqual(flagged, UNFINISHED_NAME_IDS);
+
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "LandsraadEnvironmentalControlStimBlueprint" }).placeholderName, true);
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "RocketLauncher_1" }).placeholderName, true);
   assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Dew" }).placeholderName, undefined);
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Literjon" }).placeholderName, undefined);
 
   const rows = listCatalogItems(REAL_REPO_ROOT, { limit: 10000 });
   const firstFlagged = rows.findIndex((row) => row.placeholderName);
   assert.ok(firstFlagged > 0);
   assert.ok(rows.slice(firstFlagged).every((row) => row.placeholderName), "a named item is listed after a placeholder one");
-  assert.ok(rows.filter((row) => row.placeholderName).length >= 40);
+  // Building-set patents have their own browser and are not in this list.
+  const listedFlagged = rows.filter((row) => row.placeholderName).map((row) => row.itemId).filter((id) => id !== "Emote_SillySalute");
+  const buildingPatents = new Set(items.filter((item) => item.category === "buildings" && item.source === "BuildingSets").map((item) => item.id));
+  assert.deepEqual(listedFlagged, UNFINISHED_NAME_IDS.filter((id) => !buildingPatents.has(id)));
+});
+
+test("building sets with an unfinished name are filed under Experimental by the same rule", () => {
+  const root = fixtureRepo();
+  const file = join(root, "runtime/data/admin-items.json");
+  const rows = JSON.parse(readFileSync(file, "utf8"));
+  for (const [id, name] of [["Fixture_Empty_Patent", "EMPTY_TEXT"], ["Fixture_Unused_Patent", "NOTUSED_SET"], ["Fixture_Cut_Patent", "XX_Cut Set"], ["Fixture_Key_Patent", "BUILDING_SET_FOO_NAME"], ["Fixture_Named_Patent", "Garden Set"]]) {
+    rows.push({ id, name, category: "buildings", source: "BuildingSets" });
+  }
+  writeFileSync(file, JSON.stringify(rows));
+  const byId = new Map(listBuildingUnlockItems(root).map((row) => [row.itemId, row]));
+  for (const id of ["Fixture_Empty_Patent", "Fixture_Unused_Patent", "Fixture_Cut_Patent", "Fixture_Key_Patent"]) {
+    assert.equal(byId.get(id).experimental, true, id);
+    assert.equal(byId.get(id).group, "Experimental", id);
+  }
+  assert.equal(byId.get("Fixture_Named_Patent").experimental, false);
 });
 
 // Game 1.6.0 retired these two: EventChoamCargo is disabled in the item table
