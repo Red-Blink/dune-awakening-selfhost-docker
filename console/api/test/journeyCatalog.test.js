@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { tagsForJourneyNodeSubtree } from "../src/duneDb/presentation.js";
 
 const cards = JSON.parse(readFileSync(
   new URL("../src/duneDb/journey-cards.json", import.meta.url),
@@ -140,4 +141,35 @@ test("every journey card tag is also in the journey node tag map", () => {
     const extra = cardOnly.get(id) || [];
     assert.deepEqual([...mapped].sort(), card.ta.filter((tag) => !extra.includes(tag)).sort(), id);
   }
+});
+
+// The lookup the subtree complete and reset routes use (completeJourneyNode and
+// resetJourneyNode in duneDb.js), run against the shipped map rather than a
+// hand-built one, for entries that did not exist before.
+test("the subtree tag lookup returns the tags of the newly mapped Great Convention nodes", () => {
+  assert.deepEqual(tagsForJourneyNodeSubtree("DA_MQ_TheGreatConventionPt3", catalog), [
+    "Journey.Chapter4.Progression.Completed",
+    "Journey.Chapter4.Progression.Awakened",
+    "Journey.Chapter4.DangerousAllies.Progression.Completed",
+    "Journey.Chapter4.DangerousAllies.Progression.Part1Complete",
+    "Journey.Chapter4.DangerousAllies.Events.StabanAnnouncement_1",
+    "Journey.Chapter4.DangerousAllies.Events.StabanAnnouncement_2",
+    "Journey.Chapter4.DangerousAllies.Events.StabanAnnouncement_3",
+    "Journey.Chapter4.DangerousAllies.Progression.Unlocked"
+  ]);
+  // A sibling branch must not leak into the other one.
+  assert.deepEqual(tagsForJourneyNodeSubtree("DA_MQ_TheGreatConventionPt3.FourtyFears", catalog), ["Journey.Chapter4.Progression.Awakened"]);
+  assert.deepEqual(tagsForJourneyNodeSubtree("DA_MQ_TheGreatConventionPt3.DangerousAllies.StartDangerousAllies", catalog), ["Journey.Chapter4.DangerousAllies.Progression.Unlocked"]);
+});
+
+test("the subtree tag lookup returns the tags of the newly mapped Landsraad steps", () => {
+  assert.deepEqual(tagsForJourneyNodeSubtree("DA_LDR_Combat_ClearTheRun", catalog), [
+    "Contract.Target.Interaction.Landsraad.ClearTheRun.SecondCampAmbush",
+    "Contract.Target.Interaction.Landsraad.ClearTheRun.ThirdCampAmbush",
+    "Contract.Target.Interaction.Landsraad.ClearTheRun.FirstCampAmbush"
+  ]);
+  assert.deepEqual(tagsForJourneyNodeSubtree("DA_LDR_Exploration_SampleRecovery.Recover the final sample container", catalog),
+    ["Contract.Location.Landsraad.SampleRecovery.CanScanForTracks"]);
+  // A node name that only shares a prefix is not part of the subtree.
+  assert.deepEqual(tagsForJourneyNodeSubtree("DA_LDR_Combat_ClearTh", catalog), []);
 });
