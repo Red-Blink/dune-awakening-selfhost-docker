@@ -640,3 +640,23 @@ test("the real Building Sets catalog plans without losing or duplicating an item
   assert.equal(new Set(plan.toGrant.map((item) => item.itemId)).size, plan.toGrant.length);
   assert.ok(plan.toGrant.length > 0);
 });
+
+// Game 1.6.0 leftovers (#1400): seven stackable items had no stackSize, so a
+// grant put the whole quantity into one row. Limits are the game's own
+// (DT_BaseItems, StackAndDurability.MaxStackSize). Two entries the game has
+// retired are no longer offered.
+test("stackable items found without a stackSize in 1.6.0 carry the game's limit", () => {
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Polarcap_ColdProtection_Consumable_T2"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_2"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_3"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_4"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Halloween_Consumable"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HalloweenCoin"), 50000);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SurveyProbe_1"), 10);
+});
+
+test("items the game has retired are not in the catalog", () => {
+  const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => item.id));
+  assert.equal(ids.has("EventChoamCargo"), false);
+  assert.equal(ids.has("Emote_SillySalute"), false);
+});
