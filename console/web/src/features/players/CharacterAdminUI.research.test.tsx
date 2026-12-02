@@ -235,8 +235,12 @@ describe("CharacterAdminUI research tab", () => {
     const single = rows.map((row) => row.itemKey === glovesName ? { ...row, unlockedState: "Purchased", researchPurchased: true, unlocked: true, unlockMaterialized: true } : row);
     vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: single, tabInfo, tabEntries, capabilities: { researchItems: true } });
     await openTabView(confirmAction);
+    const loads = vi.mocked(playersApi.researchItems).mock.calls.length;
     fireEvent.click(within(cardOf("Insulated Stillsuit")).getByRole("button"));
     await waitFor(() => expect(playersApi.unlockResearchGroup).toHaveBeenCalledTimes(1));
+    // The listing reloads after the write; click the next card only once it has settled, or the click can land on a card that is being replaced.
+    await waitFor(() => expect(vi.mocked(playersApi.researchItems).mock.calls.length).toBeGreaterThan(loads));
+    await waitFor(() => expect(within(cardOf("Ice Refinery")).getByRole("button")).toBeEnabled());
     fireEvent.click(within(cardOf("Ice Refinery")).getByRole("button"));
     await waitFor(() => expect(playersApi.unlockResearchItem).toHaveBeenCalledTimes(1));
     expect(confirmAction).not.toHaveBeenCalled();
