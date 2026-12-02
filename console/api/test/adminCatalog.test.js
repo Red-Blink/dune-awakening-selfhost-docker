@@ -585,3 +585,11 @@ test("no fillable-group item still carries the 1.0 volume placeholder, except co
     .map((item) => item.id);
   assert.deepEqual(stillPlaceholder, []);
 });
+
+// Game 1.6.0 retired these two: EventChoamCargo is disabled in the item table
+// and Emote_SillySalute is deprecated.
+test("items the game has retired are not in the catalog", () => {
+  const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => item.id));
+  assert.equal(ids.has("EventChoamCargo"), false);
+  assert.equal(ids.has("Emote_SillySalute"), false);
+});
