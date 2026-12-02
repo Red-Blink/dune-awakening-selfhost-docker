@@ -27,8 +27,8 @@ function fixtureRepo() {
     { id: "MTX_B1C3_Smuggler_Kindjal_Variant", name: "Smuggler Kindjal", category: "customizations", source: "Customizations" },
     { id: "MTX_B1C2_DuneManCoverallsSetVariant_Top", name: "Dune Man Jacket", category: "customizations", source: "Customizations" },
     { id: "MTX_Fremen_FedaykinArmor_SetVariant", name: "Aegis of an Unwalked Path", category: "customizations", source: "Customizations", requiredDlc: "Filmic Archive", requiredSteamDlc: "4857580" },
-    { id: "MTX_Atre_CaladanTrenchcoat_SetVariant", name: "Caladan Stormcoat", category: "customizations", source: "Customizations", requiredDlc: "Filmic Archive", requiredSteamDlc: "4857580" },
-    { id: "MTX_Sard_Scout_SetVariant", name: "Sardaukar Velites Armor", category: "customizations", source: "Customizations", requiredDlc: "Filmic Archive", requiredSteamDlc: "4857580" },
+    { id: "MTX_Atre_CaladanTrenchcoat_SetVariant", name: "Caladan Stormcoat Ensemble", category: "customizations", source: "Customizations", requiredDlc: "Filmic Archive", requiredSteamDlc: "4857580" },
+    { id: "MTX_Sard_Scout_SetVariant", name: "Sardaukar Velites Corslet", category: "customizations", source: "Customizations", requiredDlc: "Filmic Archive", requiredSteamDlc: "4857580" },
     { id: "Unrelated_Swatch", name: "Unrelated Swatch", category: "customizations", source: "Customizations" }
   ]));
   return root;
@@ -644,4 +644,131 @@ test("items the game has retired are not in the catalog", () => {
   const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => item.id));
   assert.equal(ids.has("EventChoamCargo"), false);
   assert.equal(ids.has("Emote_SillySalute"), false);
+});
+
+// The 1.6.0 release build renamed these catalog rows (public-test name on the
+// left of the commit, release name below). Pinned so that a catalog rebase or
+// regeneration cannot quietly bring the old names back.
+const RELEASE_NAMES = new Map([
+  ["T6_Augment_Lmg1", "Vulcan GAU-92 Expander"],
+  ["T6_Augment_Lmg4", "Vulcan GAU-92 Focuser"],
+  ["T6_Augment_Lmg5", "Vulcan GAU-92 Disruptive Coating"],
+  ["T6_Augment_Lmg6", "Vulcan GAU-92 Sprayer"],
+  ["T6_Augment_Ch5_LMG1", "Vulcan GAU-92 Accelerator"],
+  ["T6_Augment_Ch5_Spitdart1", "JABAL Spitdart Focuser"],
+  ["MTX_Neut_JailSet_Patent", "Jail Building Kit"],
+  ["MTX_Choam_TwitchReward_Stairs_Corner_Inverted_Patent", "Observer Stairs Inwards Corner"],
+  ["MTX_Choam_TwitchReward_Hatch_Door_Patent", "Observer Hatch"],
+  ["MTX_Choam_TwitchReward_Railing_01_Patent", "Observer Railing"],
+  ["MTX_Choam_TwitchReward_Window_Round_Patent", "Observer Rounded Window"],
+  ["MTX_Choam_TwitchReward_Railing_Corner_Round_Patent", "Observer Rounded Railing"],
+  ["MTX_Choam_TwitchReward_Roof_Corner_Inverted_Patent", "Observer Angled Roof Inwards Corner"],
+  ["MTX_Choam_TwitchReward_Roof_Corner_Round_Patent", "Observer Rounded Tall Roof Corner"],
+  ["MTX_Choam_TwitchReward_Roof_Half_Patent", "Observer Angled Roof"],
+  ["MTX_Atre_Flagship_Relief_Placeable_Patent", "Atreides Flagship Wall Relief"],
+  ["ExplorationSuit_Choam_06_Boots", "Insulated Stillsuit Boots"],
+  ["ExplorationSuit_Choam_06_Gloves", "Insulated Stillsuit Gloves"],
+  ["ExplorationSuit_Choam_06_Mask", "Insulated Stillsuit Mask"],
+  ["ExplorationSuit_Choam_06_Top", "Insulated Stillsuit Garment"],
+  ["ExplorationSuit_Choam_06_Unique_Boots", "Hannivar\u2019s Insulated Stillsuit Boots"],
+  ["ExplorationSuit_Choam_06_Unique_Gloves", "Hannivar\u2019s Insulated Stillsuit Gloves"],
+  ["ExplorationSuit_Choam_06_Unique_Mask", "Hannivar\u2019s Insulated Stillsuit Mask"],
+  ["ExplorationSuit_Choam_06_Unique_Top", "Hannivar\u2019s Insulated Stillsuit Garment"],
+  ["MTX_G-suit_Ornithopter_Swatch", "'Thopter Pilot Swatch"],
+  ["MTX_Atre_CaladanTrenchcoat_SetVariant_Top", "Caladan Stormcoat"],
+  ["MTX_Atre_CaladanTrenchcoat_SetVariant_Gloves", "Caladan Storm Gloves"],
+  ["MTX_Thorvald_LMG_Variant", "Thorvald Vulcan GAU-92"],
+  ["MTX_Richese_MaulaPistol_Variant", "Richese Elite"],
+  ["MTX_WaterFat_Ornithopter_01_Swatch", "Resplendent Seraph Ornithopter Swatch"],
+  ["MTX_Kirab_LMG_Variant", "Kirab Vulcan GAU-92 Variant"],
+  ["MTX_Sard_Scout_SetVariant", "Sardaukar Velites Corslet"],
+  ["B1C3_GSuit", "'Thopter Pilot Set"],
+  ["ThePit_Cosmetic_Armor_Light", "Castra's Armor"],
+  ["Emote_SlaveWarning", "Breaking Shackles"],
+  ["UniqueThumper_02", "Wormsong Echo"],
+  ["UniqueThumper_03", "Song of Shai-Hulud"],
+  ["T6DiamodineBladeParts", "Diamondine blade parts"],
+  ["T6_Augment_Lmg1_Schematic", "Vulcan GAU-92 Expander"],
+  ["T6_Augment_Lmg4_Schematic", "Vulcan GAU-92 Focuser"],
+  ["T6_Augment_Lmg5_Schematic", "Vulcan GAU-92 Disruptive Coating"],
+  ["T6_Augment_Lmg6_Schematic", "Vulcan GAU-92 Sprayer"],
+  ["T6_Augment_Ch5_LMG1_Schematic", "Vulcan GAU-92 Accelerator"],
+  ["T6_Augment_Ch5_Spitdart1_Schematic", "JABAL Spitdart Focuser"],
+  ["BuggyGenerator_7", "Chromium Buggy PSU"],
+  ["MTX_Fremen_FedaykinArmor_SetVariant", "Aegis of an Unwalked Path"],
+  ["MTX_Atre_CaladanTrenchcoat_SetVariant", "Caladan Stormcoat Ensemble"],
+  ["Halloween2026_PlagueDoctorMask_Hood", "Contagion Cowl"],
+  ["Halloween2026_PlagueDoctorMask_NoHood", "Contagion Visor"],
+  ["Swatch_Halloween2026", "Hot Zone"]
+]);
+
+test("the catalog carries the release names for the renamed items", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  assert.equal(RELEASE_NAMES.size, 50);
+  for (const [id, name] of RELEASE_NAMES) {
+    const rows = items.filter((item) => item.id === id);
+    assert.ok(rows.length >= 1, `${id} is missing from the catalog`);
+    // A few ids are listed under two categories; every row must agree.
+    for (const row of rows) assert.equal(row.name, name, `${id} (${row.category})`);
+  }
+});
+
+test("bundled augment and market data show the release names of the renamed items", () => {
+  const augments = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/augment-compatibility.json"), "utf8")).augments;
+  let augmentRows = 0;
+  for (const [id, entry] of Object.entries(augments)) {
+    if (!RELEASE_NAMES.has(id)) continue;
+    augmentRows += 1;
+    assert.equal(entry.name, RELEASE_NAMES.get(id), `augment-compatibility ${id}`);
+  }
+  assert.equal(augmentRows, 6);
+  const plan = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/market-seed-plan.json"), "utf8"));
+  let planRows = 0;
+  for (const row of plan.rows) {
+    if (!RELEASE_NAMES.has(row.template_id)) continue;
+    planRows += 1;
+    assert.equal(row.display_name, RELEASE_NAMES.get(row.template_id), `market-seed-plan ${row.template_id}`);
+  }
+  assert.ok(planRows >= 70, `expected the seed plan to list the renamed items, found ${planRows} rows`);
+});
+
+// Public-test names that no catalog row carries any more. Typing one of these in a
+// name lookup finds nothing: old names are not aliased.
+const OLD_NAMES_GONE = [
+  "JABAL Spitdart Ranger", "Jail Building Set", "Observer Stairs Corner Inverted",
+  "Observer Hatch Door", "Observer Railing 1", "Observer Round Wall Window",
+  "Observer Railing Round Corner", "Observer inverted Roof Corner", "Observer Round Roof Corner",
+  "Observer Roof Half", "Atreides Flagship Wall Art", "Cold Survival Exploration Suit, Boots",
+  "Cold Survival Exploration Suit, Gloves", "Cold Survival Exploration Suit, Mask", "Cold Survival Exploration Suit, Top",
+  "Cold Survival Exploration Suit, Boots (Unique)", "Cold Survival Exploration Suit, Gloves (Unique)", "Cold Survival Exploration Suit, Mask (Unique)",
+  "Cold Survival Exploration Suit, Top (Unique)", "Thopter Pilot Swatch", "Caladan Trenchcoat",
+  "Caladan Trenchcoat GLoves", "Thorvald LMG", "Richese Maula Pistol",
+  "Water Fat Scout Ornithopter Swatch", "Kirab LMG Variant", "Sardaukar Velites Armor",
+  "Thopter Pilot Set", "Paragon of the Polar Sink Armor Set", "Slave Warning",
+  "Diamodine blade parts", "Buggy PSU Mk7", "Aegis of an Unwalked Path Armor",
+  "Plague Doctor Mask (Hood)", "Plague Doctor Mask (No Hood)", "Halloween 2026 Swatch"
+];
+
+test("the old public-test names are no longer the name of any catalog row", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const names = new Set(items.map((item) => item.name.toLowerCase()));
+  assert.equal(OLD_NAMES_GONE.length, 36);
+  for (const oldName of OLD_NAMES_GONE) assert.equal(names.has(oldName.toLowerCase()), false, oldName);
+  for (const oldName of OLD_NAMES_GONE) assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: oldName }), /No item found/, oldName);
+});
+
+test("names whose owner changed with the renames, and the two names that now belong to two items", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const idsNamed = (name) => [...new Set(items.filter((item) => item.name.toLowerCase() === name.toLowerCase()).map((item) => item.id))];
+  // "Caladan Stormcoat" was the whole set; the set is now "... Ensemble" and the old name is the Top piece.
+  assert.deepEqual(idsNamed("Caladan Stormcoat"), ["MTX_Atre_CaladanTrenchcoat_SetVariant_Top"]);
+  assert.deepEqual(idsNamed("Caladan Stormcoat Ensemble"), ["MTX_Atre_CaladanTrenchcoat_SetVariant"]);
+  // The schematics keep "Clapper Mk2/Mk3"; the placeables are now "Wormsong Echo" and "Song of Shai-Hulud".
+  assert.deepEqual(idsNamed("Clapper Mk2"), ["UniqueThumper_02_Schematic"]);
+  assert.deepEqual(idsNamed("Clapper Mk3"), ["UniqueThumper_03_Schematic"]);
+  assert.deepEqual(idsNamed("Wormsong Echo"), ["UniqueThumper_02"]);
+  assert.deepEqual(idsNamed("Song of Shai-Hulud"), ["UniqueThumper_03"]);
+  // Two different items now carry these names; a name lookup cannot choose between them.
+  assert.deepEqual(idsNamed("Castra's Armor").sort(), ["Polarcap_Legendary_Heavy", "ThePit_Cosmetic_Armor_Light"]);
+  assert.deepEqual(idsNamed("Jail Building Kit").sort(), ["MTX_Jail_Building_Set_Patent", "MTX_Neut_JailSet_Patent"]);
 });

@@ -833,7 +833,7 @@
       "effectSummary": "Accuracy -30% - -50%; Ranged Damage +48% - +70%; Power Consumption Per Shot +30%; Rate of Fire -10%"
     },
     "T6_Augment_Ch5_LMG1": {
-      "name": "VULCAN GAU-92 Accelerator",
+      "name": "Vulcan GAU-92 Accelerator",
       "category": "weapons",
       "source": "Augments",
       "tags": [
@@ -1079,7 +1079,7 @@
       "effectSummary": "Headshot Damage +34% - +50%; Rate of Fire +27% - +34%; Effective Range -10%; Recoil +5%; Shield Damage -5%"
     },
     "T6_Augment_Ch5_Spitdart1": {
-      "name": "JABAL Spitdart Ranger",
+      "name": "JABAL Spitdart Focuser",
       "category": "weapons",
       "source": "Augments",
       "tags": [
@@ -1677,7 +1677,7 @@
       "effectSummary": "Ranged Damage +48% - +70%; Volume Reduction -65% - -70%; Effective Range -10%; Recoil +5%"
     },
     "T6_Augment_Lmg1": {
-      "name": "VULCAN GAU-92 Expander",
+      "name": "Vulcan GAU-92 Expander",
       "category": "weapons",
       "source": "Augments",
       "tags": [
@@ -1721,7 +1721,7 @@
       "effectSummary": "Clip Size +150% - +200%; Power Consumption Per Shot -50% - -60%; Reload Speed -10%; Accuracy -10%; Ranged Damage -5%; Volume (Weight) +50%"
     },
     "T6_Augment_Lmg4": {
-      "name": "VULCAN GAU-92 Focuser",
+      "name": "Vulcan GAU-92 Focuser",
       "category": "weapons",
       "source": "Augments",
       "tags": [
@@ -1757,7 +1757,7 @@
       "effectSummary": "Accuracy +21% - +25%; Effective Range +22% - +25%; Recoil Reduction -44% - -50%; Rate of Fire -10%"
     },
     "T6_Augment_Lmg5": {
-      "name": "VULCAN GAU-92 Disruptive Coating",
+      "name": "Vulcan GAU-92 Disruptive Coating",
       "category": "weapons",
       "source": "Augments",
       "tags": [
@@ -1790,7 +1790,7 @@
       "effectSummary": "Ranged Damage +48% - +70%; Shield Damage +30% - +40%; Accuracy -10%; Recoil +5%; Reload Speed +10%"
     },
     "T6_Augment_Lmg6": {
-      "name": "VULCAN GAU-92 Sprayer",
+      "name": "Vulcan GAU-92 Sprayer",
       "category": "weapons",
       "source": "Augments",
       "tags": [
