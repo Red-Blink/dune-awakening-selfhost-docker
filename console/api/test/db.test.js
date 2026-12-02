@@ -8138,37 +8138,20 @@ test("research unlock refuses an entry the game keeps locked and writes nothing"
 });
 
 // The game-lock rule (duneDb/researchLock.js) holds on every path that gives the same recipe or building: the lock on this
-// character's row, on another character's row (this character has no row), on an alias key and on a group.
+// character's row, on an alias key and on a group.
 const researchWrites = (calls) => calls.filter((call) => /update dune\.(actors|building_progression)/.test(call.text));
 const researchLockCheckAfterRowLock = (calls) => {
   const rowLock = calls.findIndex((call) => call.text.includes("m_TechKnowledgeData") && call.text.includes("for update"));
-  const scan = calls.findIndex((call) => call.text.includes("locked_research"));
-  return rowLock >= 0 && scan > rowLock;
+  return rowLock >= 0;
 };
 
-test("research unlock refuses a key that another character's list holds as ManuallyLocked, even with no row on this character", async () => {
-  const calls = [];
-  const db = fakeMutationDb(calls, {
-    researchExists: true,
-    currentResearchItems: [],
-    researchLockedElsewhere: ["BLD_AmmoContainer_Patent"],
-    buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
-  });
-  await assert.rejects(
-    () => unlockResearchItem(db, 123, { itemKey: "BLD_AmmoContainer_Patent" }),
-    (error) => error.code === "research_locked_by_game" && /locked by the game.*another character.*Nothing was changed/.test(error.message)
-  );
-  assert.equal(researchWrites(calls).length, 0);
-  assert.equal(researchLockCheckAfterRowLock(calls), true, "the refusal is decided inside the transaction, after the row lock");
-});
-
-test("research unlock refuses a member of a group the game keeps locked, on this character's list or another's", async () => {
-  for (const placement of ["own", "elsewhere"]) {
+test("research unlock refuses a member of a group the game keeps locked, on this character's list", async () => {
+  for (const placement of ["own"]) {
     const calls = [];
     const db = fakeMutationDb(calls, {
       researchExists: true,
-      currentResearchItems: placement === "own" ? researchStoredFixture([["DA_GRP_ExplorationSuit_Choam_06", "ManuallyLocked"]]) : [],
-      researchLockedElsewhere: placement === "elsewhere" ? ["DA_GRP_ExplorationSuit_Choam_06"] : [],
+      currentResearchItems: researchStoredFixture([["DA_GRP_ExplorationSuit_Choam_06", "ManuallyLocked"]]),
+
       currentCraftingRecipes: []
     });
     await assert.rejects(
@@ -8182,12 +8165,12 @@ test("research unlock refuses a member of a group the game keeps locked, on this
 
 test("research unlock refuses an alias of a locked key: BLD_X against a locked BLD_X_Patent and the other way round", async () => {
   for (const [asked, lockedKey] of [["BLD_AmmoContainer", "BLD_AmmoContainer_Patent"], ["BLD_AmmoContainer_Patent", "BLD_AmmoContainer"]]) {
-    for (const placement of ["own", "elsewhere"]) {
+    for (const placement of ["own"]) {
       const calls = [];
       const db = fakeMutationDb(calls, {
         researchExists: true,
-        currentResearchItems: placement === "own" ? researchStoredFixture([[lockedKey, "ManuallyLocked"]]) : [],
-        researchLockedElsewhere: placement === "elsewhere" ? [lockedKey] : [],
+        currentResearchItems: researchStoredFixture([[lockedKey, "ManuallyLocked"]]),
+
         buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
       });
       await assert.rejects(
@@ -8204,19 +8187,17 @@ test("research unlock matches a locked key without regard to case", async () => 
   const calls = [];
   const db = fakeMutationDb(calls, {
     researchExists: true,
-    currentResearchItems: [],
-    researchLockedElsewhere: ["bld_ammocontainer_patent"],
+    currentResearchItems: researchStoredFixture([["bld_ammocontainer_patent", "ManuallyLocked"]]),
     buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
   });
   await assert.rejects(() => unlockResearchItem(db, 123, { itemKey: "BLD_AmmoContainer_Patent" }), /locked by the game/);
 });
 
-test("research unlock still repairs an entry this character already holds as Purchased when another character's row is locked", async () => {
+test("research unlock still repairs an entry this character already holds as Purchased", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
     researchExists: true,
     currentResearchItems: researchStoredFixture([["BLD_AmmoContainer_Patent", "Purchased"]]),
-    researchLockedElsewhere: ["BLD_AmmoContainer_Patent"],
     buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
   });
   const result = await unlockResearchItem(db, 123, { itemKey: "BLD_AmmoContainer_Patent" });
@@ -8233,14 +8214,13 @@ test("research unlock is unchanged for an entry nobody locks", async () => {
   });
   const result = await unlockResearchItem(db, 123, { itemKey: "RCP_HealthPackRecipe" });
   assert.equal(result.alreadyUnlocked, false);
-  assert.equal(calls.some((call) => call.text.includes("locked_research")), true, "the lock scan ran");
+  assert.equal(calls.some((call) => call.text.includes("locked_research")), false);
 });
 
 test("crafting recipe unlock refuses a recipe whose research entry the game keeps locked", async () => {
   const cases = [
     ["this character's own row", { currentResearchItems: researchStoredFixture([["RCP_BuggyEngine_4_Recipe", "ManuallyLocked"]]) }, "BuggyEngine_4_Recipe", /locked by the game.*Nothing was changed/],
-    ["another character's row, no row here", { currentResearchItems: [], researchLockedElsewhere: ["RCP_BuggyEngine_4_Recipe"] }, "BuggyEngine_4_Recipe", /another character/],
-    ["a patent recipe through its building key", { currentResearchItems: [], researchLockedElsewhere: ["BLD_AmmoContainer"] }, "AmmoContainer_Patent", /BLD_AmmoContainer is locked by the game/]
+    ["a patent recipe through its building key", { currentResearchItems: researchStoredFixture([["BLD_AmmoContainer", "ManuallyLocked"]]) }, "AmmoContainer_Patent", /BLD_AmmoContainer is locked by the game/]
   ];
   for (const [name, fixtures, recipeId, message] of cases) {
     const calls = [];
@@ -8269,11 +8249,10 @@ test("crafting recipe unlock of a recipe nobody locks is unchanged", async () =>
   assert.equal(result.alreadyUnlocked, false);
 });
 
-test("a building-set grant is refused when the matching research entry is locked, on this character's row or another's", async () => {
+test("a building-set grant is refused when the matching research entry is locked, on this character's row or alias", async () => {
   for (const [name, fixtures] of [
     ["own row", { currentResearchItems: researchStoredFixture([["BLD_AmmoContainer_Patent", "ManuallyLocked"]]) }],
-    ["another character's row, no row here", { currentResearchItems: [], researchLockedElsewhere: ["BLD_AmmoContainer_Patent"] }],
-    ["the key without Patent", { currentResearchItems: [], researchLockedElsewhere: ["BLD_AmmoContainer"] }]
+    ["the key without Patent", { currentResearchItems: researchStoredFixture([["BLD_AmmoContainer", "ManuallyLocked"]]) }]
   ]) {
     const calls = [];
     const db = fakeMutationDb(calls, fixtures);
@@ -8286,26 +8265,27 @@ test("a building-set grant is refused when the matching research entry is locked
   }
   const calls = [];
   await assertResearchUnlockNotGameLocked(fakeMutationDb(calls, { currentResearchItems: [] }), 123, "AmmoContainer_Patent");
-  assert.equal(calls.some((call) => call.text.includes("locked_research")), true);
+  assert.equal(calls.some((call) => call.text.includes("locked_research")), false);
 });
 
-test("research listing marks a key locked when another character's row, an alias or a group is locked", async () => {
+test("research listing marks only the target character's locked entries, aliases and groups", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
     researchListRows: researchListFixture([
       ["BLD_AmmoContainer_Patent", "Missing", false],
+      ["BLD_OreContainer", "ManuallyLocked", false],
       ["BLD_OreContainer_Patent", "NotPurchased", false],
+      ["DA_GRP_ExplorationSuit_Choam_06", "ManuallyLocked", false],
       ["RCP_ExplorationSuit_Choam_06_Mask_Recipe", "NotPurchased", false],
       ["RCP_SandbikeHull_7_Recipe", "Purchased", false],
       ["RCP_HealthPackRecipe", "NotPurchased", false]
     ]),
-    researchLockedElsewhere: ["BLD_AmmoContainer_Patent", "BLD_OreContainer", "DA_GRP_ExplorationSuit_Choam_06", "RCP_SandbikeHull_7_Recipe"],
     craftingListRows: []
   });
   const result = await playerResearchItems(db, 123);
   const byKey = new Map(result.rows.map((row) => [row.itemKey, row]));
-  assert.equal(byKey.get("BLD_AmmoContainer_Patent").locked, true, "no row on this character, locked on another");
-  assert.equal(byKey.get("BLD_AmmoContainer_Patent").actionable, false);
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").locked, false, "a missing row has no character lock");
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").actionable, true);
   assert.equal(byKey.get("BLD_OreContainer_Patent").locked, true, "alias locked");
   assert.equal(byKey.get("RCP_ExplorationSuit_Choam_06_Mask_Recipe").locked, true, "group locked");
   assert.equal(byKey.get("RCP_SandbikeHull_7_Recipe").locked, false, "this character holds it as Purchased");
@@ -8337,12 +8317,13 @@ test("a journey step leaves out a recipe the game keeps locked for the character
   assert.equal(open.recipesGranted, 10);
   assert.equal(open.recipesSkippedLocked, 0);
   const calls = [];
-  const locked = await completeJourneyNode(fakeMutationDb(calls, { currentResearchItems: [], researchLockedElsewhere: [`RCP_${recipes[0]}`] }), 123, { nodeId: node }, tags);
+  const locked = await completeJourneyNode(fakeMutationDb(calls, { currentResearchItems: researchStoredFixture([[`RCP_${recipes[0]}`, "ManuallyLocked"]]) }), 123, { nodeId: node }, tags);
   assert.equal(locked.recipesSkippedLocked, 1);
   assert.equal(locked.recipesGranted, 9);
-  const written = calls.filter((call) => call.text.includes("update dune.actors") && call.text.includes("m_TechKnowledgeData")).map((call) => JSON.stringify(call.values));
-  assert.ok(!written.some((text) => text.includes(`RCP_${recipes[0]}`)), "the locked recipe is not written as a research entry");
-  assert.ok(written.some((text) => text.includes(`RCP_${recipes[1]}`)), "the other recipes are");
+  const written = calls.filter((call) => call.text.includes("update dune.actors") && call.text.includes("m_TechKnowledgeData")).flatMap((call) => JSON.parse(call.values[1]));
+  assert.ok(written.some((entry) => entry.ItemKey === `RCP_${recipes[0]}` && entry.UnlockedState === "ManuallyLocked"));
+  assert.ok(!written.some((entry) => entry.ItemKey === `RCP_${recipes[0]}` && entry.UnlockedState === "Purchased"));
+  assert.ok(written.some((entry) => entry.ItemKey === `RCP_${recipes[1]}` && entry.UnlockedState === "Purchased"));
 });
 
 // unlockResearchGroup: one transaction for a whole group card. The mini database below keeps the research list and the known
@@ -8455,11 +8436,10 @@ test("research group unlock leaves a piece the game keeps locked out, counts it,
   assert.equal(researchState(db, EXPLORATION_GROUP), "NotPurchased");
 });
 
-test("research group unlock leaves out a piece that is locked on another character's list and has no row here", async () => {
+test("research group unlock leaves out a piece locked for this character", async () => {
   const calls = [];
   const db = researchGroupDb(calls, {
-    items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], ...EXPLORATION_PIECES.slice(1).map((key) => [key, "NotPurchased"])]),
-    researchLockedElsewhere: [EXPLORATION_PIECES[0]]
+    items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [EXPLORATION_PIECES[0], "ManuallyLocked"], ...EXPLORATION_PIECES.slice(1).map((key) => [key, "NotPurchased"])])
   });
   const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
   assert.deepEqual(result.skippedLocked, [EXPLORATION_PIECES[0]]);
@@ -8481,11 +8461,11 @@ test("research group unlock leaves out pieces that are not in the game data and 
 });
 
 test("research group unlock refuses a group the game keeps locked as a whole and writes nothing", async () => {
-  for (const placement of ["own", "elsewhere"]) {
+  for (const placement of ["own"]) {
     const calls = [];
     const db = researchGroupDb(calls, {
       items: researchStoredFixture([[EXPLORATION_GROUP, placement === "own" ? "ManuallyLocked" : "NotPurchased"], ...EXPLORATION_PIECES.map((key) => [key, "NotPurchased"])]),
-      researchLockedElsewhere: placement === "elsewhere" ? [EXPLORATION_GROUP] : []
+
     });
     await assert.rejects(
       () => unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP }),
@@ -9338,7 +9318,7 @@ function fakeMutationDb(calls, fixtures = {}) {
                 : fixtures.itemColumns || ["inventory_id", "template_id", "stack_size", "quality_level", "position_index", "stats", "volume_override"];
         return { rows: names.map((column_name) => ({ column_name })) };
       }
-      if (text.includes("locked_research")) return { rows: (fixtures.researchLockedElsewhere || []).map((key) => ({ item_key: String(key).toLowerCase() })) };
+
       if (text.includes("known_research")) return { rows: (fixtures.researchKnownKeys || values[0] || []).map((key) => ({ item_key: key })) };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("all_research")) return { rows: fixtures.researchListRows || [] };
       if (text.includes("from dune.building_progression") && text.includes("learned_building_sets")) return { rows: fixtures.buildingProgressionRows || [] };

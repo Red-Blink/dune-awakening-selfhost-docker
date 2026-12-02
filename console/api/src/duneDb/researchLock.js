@@ -4,14 +4,12 @@
 //
 // A key counts as locked when any of these holds:
 //   - this character's own row for the key is ManuallyLocked;
-//   - any other character's row for the key is ManuallyLocked (the game writes research rows lazily, so a character that has no
-//     row yet would otherwise be allowed what the game locks for everyone else it has already evaluated);
 //   - an alias of the key is locked (BLD_X and BLD_X_Patent name the same building set);
 //   - a DA_GRP_* group that lists the key as a member is locked.
 // The exception is an entry this character already holds as Purchased: that is the game's own state for this character, and
 // re-applying its recipe or building (a repair) is not an unlock.
 //
-// The functions here are pure. The caller reads the rows (see scanLockedResearchKeys in duneDb.js) and passes them in.
+// The caller supplies only the target character’s TechKnowledge list.
 import { researchStackGroups, researchStackMembers } from "./researchWaterDisciplineTab.js";
 
 export const RESEARCH_LOCKED_CODE = "research_locked_by_game";
@@ -62,30 +60,16 @@ export function researchGroupsOfKey(key, groupMembers = researchGroupMembers()) 
     .map(([group]) => group);
 }
 
-// Every key whose state matters for the keys in `keys`: the keys, their aliases and their groups. Lower case, for the lookup.
-export function researchLockCandidates(keys, groupMembers = researchGroupMembers()) {
-  const candidates = new Set();
-  for (const key of keys) {
-    candidates.add(fold(key));
-    for (const alias of researchKeyAliases(key)) candidates.add(fold(alias));
-    for (const group of researchGroupsOfKey(key, groupMembers)) candidates.add(fold(group));
-  }
-  return [...candidates];
-}
-
 // Decides whether any of `keys` is locked by the game. Returns null when none is, else { key, lockedKey, via, source }:
 //   via    "entry" | "alias" | "group"      which relation made it locked
-//   source "character" | "other-character"  whose row says ManuallyLocked
-// `items` is this character's stored TechKnowledge list; `lockedElsewhere` is a Set of keys (any case) that some character's
-// list holds as ManuallyLocked.
-export function findResearchLock(keys, { items = [], lockedElsewhere = new Set(), groupMembers = researchGroupMembers() } = {}) {
+// `items` is the target character's stored TechKnowledge list.
+export function findResearchLock(keys, { items = [], groupMembers = researchGroupMembers() } = {}) {
   const own = { locked: new Set(), purchased: new Set() };
   for (const item of Array.isArray(items) ? items : []) {
     if (!item?.ItemKey) continue;
     if (item.UnlockedState === "ManuallyLocked") own.locked.add(fold(item.ItemKey));
     if (item.UnlockedState === "Purchased") own.purchased.add(fold(item.ItemKey));
   }
-  const elsewhere = new Set([...lockedElsewhere].map(fold));
   for (const key of keys) {
     if (own.purchased.has(fold(key)) && !own.locked.has(fold(key))) continue;
     const related = [
@@ -95,7 +79,6 @@ export function findResearchLock(keys, { items = [], lockedElsewhere = new Set()
     ];
     for (const { lockedKey, via } of related) {
       if (own.locked.has(fold(lockedKey))) return { key, lockedKey, via, source: "character" };
-      if (elsewhere.has(fold(lockedKey))) return { key, lockedKey, via, source: "other-character" };
     }
   }
   return null;
@@ -108,8 +91,7 @@ export function researchLockMessage(lock) {
     : lock.via === "alias"
       ? `Research entry ${lock.key} is the same unlock as ${lock.lockedKey}, which the game keeps locked (ManuallyLocked)`
       : `Research entry ${lock.key} is locked by the game (ManuallyLocked)`;
-  const where = lock.source === "other-character" ? " (the lock is on another character's list, and this character has no purchase of it)" : "";
-  return `${what}${where} and cannot be unlocked here. Nothing was changed.`;
+  return `${what} and cannot be unlocked here. Nothing was changed.`;
 }
 
 export function researchLockError(lock) {

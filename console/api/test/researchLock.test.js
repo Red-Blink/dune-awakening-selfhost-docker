@@ -7,7 +7,6 @@ import {
   researchGroupsOfKey,
   researchKeyAliases,
   researchKeysForUnlockId,
-  researchLockCandidates,
   researchLockError,
   researchLockMessage,
   RESEARCH_LOCKED_CODE,
@@ -43,41 +42,32 @@ test("groups: the tab's five group cards list their members, extra groups can be
   assert.deepEqual(researchGroupsOfKey("RCP_LeakyStillsuit_Top_Recipe", groups), []);
 });
 
-test("candidates are the keys, their aliases and their groups, lower case and without duplicates", () => {
-  const candidates = researchLockCandidates(["BLD_AmmoContainer_Patent", "RCP_SandbikeHull_7_Recipe"]);
-  assert.deepEqual([...candidates].sort(), ["bld_ammocontainer", "bld_ammocontainer_patent", "da_grp_chromiumsandbike", "rcp_sandbikehull_7_recipe"]);
-});
-
 test("findResearchLock: nothing is locked when no row says so", () => {
   assert.equal(findResearchLock(["RCP_HealthPackRecipe"], { items: stored([["RCP_HealthPackRecipe", "NotPurchased"]]) }), null);
   assert.equal(findResearchLock(["RCP_HealthPackRecipe"]), null);
   assert.equal(findResearchLock([], { items: stored([["RCP_X", "ManuallyLocked"]]) }), null);
 });
 
-test("findResearchLock: this character's own row, another character's row, an alias and a group each count", () => {
+test("findResearchLock: this character's own row, an alias and a group each count", () => {
   assert.deepEqual(
     findResearchLock(["RCP_A"], { items: stored([["RCP_A", "ManuallyLocked"]]) }),
     { key: "RCP_A", lockedKey: "RCP_A", via: "entry", source: "character" }
-  );
-  assert.deepEqual(
-    findResearchLock(["RCP_A"], { lockedElsewhere: new Set(["rcp_a"]) }),
-    { key: "RCP_A", lockedKey: "RCP_A", via: "entry", source: "other-character" }
   );
   assert.deepEqual(
     findResearchLock(["BLD_Chest"], { items: stored([["BLD_Chest_Patent", "ManuallyLocked"]]) }),
     { key: "BLD_Chest", lockedKey: "BLD_Chest_Patent", via: "alias", source: "character" }
   );
   assert.deepEqual(
-    findResearchLock(["RCP_SandbikeHull_7_Recipe"], { lockedElsewhere: new Set(["DA_GRP_ChromiumSandbike"]) }),
-    { key: "RCP_SandbikeHull_7_Recipe", lockedKey: "DA_GRP_ChromiumSandbike", via: "group", source: "other-character" }
+    findResearchLock(["RCP_SandbikeHull_7_Recipe"], { items: stored([["DA_GRP_ChromiumSandbike", "ManuallyLocked"]]) }),
+    { key: "RCP_SandbikeHull_7_Recipe", lockedKey: "DA_GRP_ChromiumSandbike", via: "group", source: "character" }
   );
 });
 
 test("findResearchLock: an entry this character already holds as Purchased is repaired, not unlocked", () => {
   const items = stored([["RCP_SandbikeHull_7_Recipe", "Purchased"]]);
-  assert.equal(findResearchLock(["RCP_SandbikeHull_7_Recipe"], { items, lockedElsewhere: new Set(["rcp_sandbikehull_7_recipe", "da_grp_chromiumsandbike"]) }), null);
+  assert.equal(findResearchLock(["RCP_SandbikeHull_7_Recipe"], { items: [...items, ...stored([["DA_GRP_ChromiumSandbike", "ManuallyLocked"]])] }), null);
   // The exception is for the exact key only: a purchased alias does not clear a locked one.
-  assert.ok(findResearchLock(["BLD_Chest"], { items: stored([["BLD_Chest_Patent", "Purchased"]]), lockedElsewhere: new Set(["bld_chest"]) }));
+  assert.ok(findResearchLock(["BLD_Chest"], { items: stored([["BLD_Chest_Patent", "Purchased"], ["BLD_Chest", "ManuallyLocked"]]) }));
   // A row that is both (duplicate rows in a damaged list) stays locked.
   assert.ok(findResearchLock(["RCP_A"], { items: stored([["RCP_A", "Purchased"], ["RCP_A", "ManuallyLocked"]]) }));
 });
@@ -85,7 +75,7 @@ test("findResearchLock: an entry this character already holds as Purchased is re
 test("findResearchLock: the first locked key of several decides, and a list with odd rows does not throw", () => {
   const lock = findResearchLock(["RCP_A", "RCP_B"], { items: [null, {}, { ItemKey: "RCP_B", UnlockedState: "ManuallyLocked" }, "x"] });
   assert.equal(lock.key, "RCP_B");
-  assert.equal(findResearchLock(["RCP_A"], { items: "not a list", lockedElsewhere: new Set() }), null);
+  assert.equal(findResearchLock(["RCP_A"], { items: "not a list" }), null);
 });
 
 test("the refusal says what is locked and carries a machine-readable code", () => {
@@ -98,7 +88,6 @@ test("the refusal says what is locked and carries a machine-readable code", () =
   assert.deepEqual(entry.details, { key: "RCP_A", lockedKey: "RCP_A", via: "entry", source: "character" });
   assert.match(researchLockMessage({ key: "RCP_A", lockedKey: "DA_GRP_G", via: "group", source: "character" }), /belongs to the group DA_GRP_G, which the game keeps locked/);
   assert.match(researchLockMessage({ key: "BLD_X", lockedKey: "BLD_X_Patent", via: "alias", source: "character" }), /is the same unlock as BLD_X_Patent/);
-  assert.match(researchLockMessage({ key: "RCP_A", lockedKey: "RCP_A", via: "entry", source: "other-character" }), /another character's list/);
 });
 
 // The two grants that give a building set without the research writers ask the same question first. The routes need a live

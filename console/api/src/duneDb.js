@@ -51,7 +51,6 @@ import {
   findResearchLock,
   researchGroupMembers,
   researchKeysForUnlockId,
-  researchLockCandidates,
   researchLockError
 } from "./duneDb/researchLock.js";
 
@@ -7791,7 +7790,7 @@ export async function unlockCraftingRecipe(db, id, { recipeId }) {
       from dune.actors
       where id = $1
       for update`, [player.actorId]);
-    await refuseGameLockedResearch(tx, researchKeysForUnlockId(safeRecipeId), Array.isArray(research.rows[0]?.items) ? research.rows[0].items : []);
+    refuseGameLockedResearch(researchKeysForUnlockId(safeRecipeId), Array.isArray(research.rows[0]?.items) ? research.rows[0].items : []);
     const nextRecipes = [...recipes, {
       m_Source: "SchematicPickup",
       m_bIsNew: true,
@@ -7988,9 +7987,8 @@ export async function playerResearchItems(db, id) {
     )
     select recipe_id from player_recipes`, [player.actorId]);
   const unlockedRecipes = new Set(playerRecipes.rows.map((row) => String(row.recipe_id || "")).filter(Boolean));
-  // The same lock rule the writes use: this character's row, any character's row, aliases and groups (see researchLock.js).
+  // The same lock rule the writes use: this character's row, aliases and groups (see researchLock.js).
   const groupMembers = researchGroupMemberMap();
-  const lockedElsewhere = await scanLockedResearchKeys(db, null);
   const ownItems = result.rows
     .filter((row) => row.unlocked_state !== "Missing")
     .map((row) => ({ ItemKey: row.item_key, UnlockedState: row.unlocked_state }));
@@ -8012,7 +8010,7 @@ export async function playerResearchItems(db, id) {
       const unlock = linkedResearchUnlock(row.item_key);
       const recipeId = unlock.kind === "recipe" ? unlock.id : "";
       const researchPurchased = row.unlocked_state === "Purchased";
-      const researchLocked = Boolean(findResearchLock([row.item_key], { items: ownItems, lockedElsewhere, groupMembers }));
+      const researchLocked = Boolean(findResearchLock([row.item_key], { items: ownItems, groupMembers }));
       const unlockMaterialized = unlock.kind === "building"
         ? buildingProgressionSupported && learnedBuildingSets.has(unlock.id)
         : unlock.kind === "recipe"
@@ -8165,7 +8163,7 @@ export async function unlockResearchItem(db, id, { itemKey }) {
       for update`, [player.actorId]);
     if (!current.rows.length) throw new UnsupportedCapabilityError(`TechKnowledgePlayerComponent not found for player ${player.actorId}.`);
     const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
-    await refuseGameLockedResearch(tx, [safeItemKey], items);
+    refuseGameLockedResearch([safeItemKey], items);
     let alreadyUnlocked = false;
     let found = false;
     const nextItems = items.map((item) => {
@@ -8230,8 +8228,7 @@ export async function unlockResearchGroup(db, id, { groupKey }) {
     const known = await scanKnownResearchKeys(tx, [safeGroupKey, ...members]);
     for (const item of items) if (item?.ItemKey) known.add(item.ItemKey);
     const groupMembers = researchGroupMemberMap();
-    const lockedElsewhere = await scanLockedResearchKeys(tx, researchLockCandidates([safeGroupKey, ...members], groupMembers));
-    const lockContext = { items, lockedElsewhere, groupMembers };
+    const lockContext = { items, groupMembers };
     // A group the game keeps locked is refused as a whole. A single piece the game keeps locked is left out and counted.
     const groupLock = findResearchLock([safeGroupKey], lockContext);
     if (groupLock) throw researchLockError(groupLock);
@@ -15370,7 +15367,7 @@ async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEven
   let recipesSkippedLocked = 0;
   // The game's lock holds for journey rewards too: a recipe or group the game keeps locked for this character is left out and
   // counted, the rest of the journey change goes ahead (a refusal would roll back tags and states that have nothing to do with it).
-  const lockContext = plan.recipes.length ? await journeyResearchLockContext(tx, player.actorId, plan.recipes) : null;
+  const lockContext = plan.recipes.length ? await journeyResearchLockContext(tx, player.actorId) : null;
   for (const recipe of plan.recipes) {
     if (findResearchLock(["RCP_" + recipe], lockContext)) { recipesSkippedLocked++; continue; }
     const result = await materializeResearchCraftingRecipe(tx, player.actorId, recipe);
@@ -15394,15 +15391,13 @@ async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEven
 }
 
 // The lock context for the recipes (and the journey groups) a journey change is about to give, read inside its transaction.
-async function journeyResearchLockContext(db, actorId, recipes) {
+async function journeyResearchLockContext(db, actorId) {
   const current = await db.query(`
     select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
     from dune.actors where id = $1`, [actorId]);
   const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
   const groupMembers = researchGroupMemberMap();
-  const keys = [...recipes.map((recipe) => "RCP_" + recipe), ...Object.keys(journeyTechGroups)];
-  const lockedElsewhere = await scanLockedResearchKeys(db, researchLockCandidates(keys, groupMembers));
-  return { items, lockedElsewhere, groupMembers };
+  return { items, groupMembers };
 }
 
 function contractShortNames(nodeId, journeyTagsData = {}) {
@@ -15514,21 +15509,6 @@ function researchGroupMemberMap() {
   return researchGroupMembers(Object.fromEntries(Object.entries(journeyTechGroups).map(([group, ids]) => [group, ids.map((recipeId) => `RCP_${recipeId}`)])));
 }
 
-// The research keys (lower case) that some character's TechKnowledge list holds as ManuallyLocked: only the ones named in
-// `candidates` (lower case), or every such key when it is null.
-async function scanLockedResearchKeys(db, candidates) {
-  const result = await db.query(`
-    with locked_research as (
-      select distinct lower(item->>'ItemKey') as item_key
-      from dune.actors a
-      cross join lateral jsonb_array_elements(coalesce(a.properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData', '[]'::jsonb)) item
-      where item->>'UnlockedState' = 'ManuallyLocked' and item->>'ItemKey' is not null
-        and ($1::text[] is null or lower(item->>'ItemKey') = any($1::text[]))
-    )
-    select item_key from locked_research`, [candidates]);
-  return new Set(result.rows.map((row) => String(row.item_key || "")).filter(Boolean));
-}
-
 // Which of `keys` (exact spelling) appear in some character's TechKnowledge list.
 async function scanKnownResearchKeys(db, keys) {
   const result = await db.query(`
@@ -15544,10 +15524,9 @@ async function scanKnownResearchKeys(db, keys) {
 
 // Throws ResearchLockedError when the game keeps any of `keys` locked (see researchLock.js for the rule). `items` is the
 // character's stored research list, read by the caller under its own row lock.
-async function refuseGameLockedResearch(db, keys, items) {
+function refuseGameLockedResearch(keys, items) {
   const groupMembers = researchGroupMemberMap();
-  const lockedElsewhere = await scanLockedResearchKeys(db, researchLockCandidates(keys, groupMembers));
-  const lock = findResearchLock(keys, { items, lockedElsewhere, groupMembers });
+  const lock = findResearchLock(keys, { items, groupMembers });
   if (lock) throw researchLockError(lock);
 }
 
@@ -15559,7 +15538,7 @@ export async function assertResearchUnlockNotGameLocked(db, id, unlockId) {
     select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
     from dune.actors
     where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [player.actorId]);
-  await refuseGameLockedResearch(db, researchKeysForUnlockId(unlockId), Array.isArray(current.rows[0]?.items) ? current.rows[0].items : []);
+  refuseGameLockedResearch(researchKeysForUnlockId(unlockId), Array.isArray(current.rows[0]?.items) ? current.rows[0].items : []);
 }
 
 function linkedResearchUnlock(itemKey) {

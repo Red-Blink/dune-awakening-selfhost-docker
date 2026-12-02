@@ -92,26 +92,27 @@ test("real PostgreSQL: a group unlock that fails on the third piece rolls the wh
   });
 });
 
-test("real PostgreSQL: a lock on another character's row refuses every path that gives the same unlock, and the listing says so", async (t) => {
+test("real PostgreSQL: each research mutation uses the target character's locks", async (t) => {
   await isolated(t, "dune_research_lock", async (pool, db) => {
-    // Character 201 holds the locked rows. Character 202 has no row for them (the game writes research rows lazily).
-    await addCharacter(pool, 201, [entry("BLD_AmmoContainer_Patent", "ManuallyLocked"), entry("BLD_AmmoContainer", "NotPurchased"), entry(GROUP, "ManuallyLocked"), entry(PIECES[0], "NotPurchased"), entry("RCP_SMG_Unique_LargeMag_06_Recipe", "ManuallyLocked")]);
-    await addCharacter(pool, 202, [entry(PIECES[1], "NotPurchased"), entry("RCP_SMG_Unique_LargeMag_06_Recipe", "NotPurchased")]);
-    // The locked key exists in the database (character 201), so the "known" check passes and only the lock can refuse.
-    await assert.rejects(() => unlockResearchItem(db, 202, { itemKey: "BLD_AmmoContainer_Patent" }), (error) => error.code === "research_locked_by_game" && /another character/.test(error.message));
-    await assert.rejects(() => unlockResearchItem(db, 202, { itemKey: "BLD_AmmoContainer" }), (error) => error.code === "research_locked_by_game");
-    await assert.rejects(() => unlockResearchItem(db, 202, { itemKey: PIECES[1] }), (error) => error.code === "research_locked_by_game" && /belongs to the group/.test(error.message));
-    await assert.rejects(() => unlockCraftingRecipe(db, 202, { recipeId: "SMG_Unique_LargeMag_06_Recipe" }), (error) => error.code === "research_locked_by_game");
-    await assert.rejects(() => unlockResearchGroup(db, 202, { groupKey: GROUP }), (error) => error.code === "research_locked_by_game");
-    const stored = await readCharacter(pool, 202);
-    assert.deepEqual(stored.recipes, []);
-    assert.equal(stored.research[PIECES[1]], "NotPurchased");
-    const listing = await playerResearchItems(db, 202);
-    const byKey = new Map(listing.rows.map((row) => [row.itemKey, row]));
-    assert.equal(byKey.get("BLD_AmmoContainer_Patent").locked, true);
-    assert.equal(byKey.get("BLD_AmmoContainer_Patent").actionable, false);
-    assert.equal(byKey.get(PIECES[1]).locked, true);
-    assert.equal(byKey.get("RCP_SMG_Unique_LargeMag_06_Recipe").locked, true);
+    const recipe = "SMG_Unique_LargeMag_06_Recipe";
+    const recipeKey = "RCP_" + recipe;
+    await addCharacter(pool, 201, [
+      entry("BLD_AmmoContainer_Patent", "ManuallyLocked"), entry("BLD_AmmoContainer", "NotPurchased"),
+      entry(GROUP, "ManuallyLocked"), entry(PIECES[0], "NotPurchased"), entry(recipeKey, "ManuallyLocked")
+    ]);
+    await addCharacter(pool, 202, [entry(PIECES[1], "NotPurchased"), entry(recipeKey, "NotPurchased")]);
+    const gameLock = { code: "research_locked_by_game" };
+    await assert.rejects(() => unlockResearchItem(db, 201, { itemKey: "BLD_AmmoContainer" }), gameLock);
+    await assert.rejects(() => unlockResearchItem(db, 201, { itemKey: PIECES[0] }), gameLock);
+    await assert.rejects(() => unlockCraftingRecipe(db, 201, { recipeId: recipe }), gameLock);
+    await assert.rejects(() => unlockResearchGroup(db, 201, { groupKey: GROUP }), gameLock);
+    const locked = await playerResearchItems(db, 201);
+    const allowed = await playerResearchItems(db, 202);
+    assert.equal(locked.rows.find((item) => item.itemKey === recipeKey).locked, true);
+    assert.equal(allowed.rows.find((item) => item.itemKey === recipeKey).locked, false);
+    assert.equal((await unlockCraftingRecipe(db, 202, { recipeId: recipe })).alreadyUnlocked, false);
+    assert.deepEqual((await readCharacter(pool, 201)).recipes, []);
+    assert.deepEqual((await readCharacter(pool, 202)).recipes, [recipe]);
   });
 });
 
