@@ -637,3 +637,11 @@ test("rows with an unfinished game name are flagged and listed after the named i
   assert.ok(rows.slice(firstFlagged).every((row) => row.placeholderName), "a named item is listed after a placeholder one");
   assert.ok(rows.filter((row) => row.placeholderName).length >= 40);
 });
+
+// Game 1.6.0 retired these two: EventChoamCargo is disabled in the item table
+// and Emote_SillySalute is deprecated.
+test("items the game has retired are not in the catalog", () => {
+  const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => item.id));
+  assert.equal(ids.has("EventChoamCargo"), false);
+  assert.equal(ids.has("Emote_SillySalute"), false);
+});
