@@ -5731,7 +5731,7 @@ test("container item add rejects augments on an item that cannot take them", asy
   const db = fakeContainerAddDb(calls, { containerRows: [CONTAINER_ADD_ROW] });
   await assert.rejects(
     () => addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1, augments: ["T6_Augment_Melee1"] }),
-    /Only clothing and weapons support augments/
+    /This template has no supported augment slots/
   );
   assert.equal(insertCalls(calls).length, 0);
 });
@@ -8625,6 +8625,67 @@ test("research listing uses TechKnowledge item keys and selected player state", 
   assert.equal(result.rows[3].category, "Uniques");
   assert.equal(result.rows[3].productGroup, "Copper Products");
   assert.ok(calls.some((call) => call.text.includes("TechKnowledgePlayerComponent") && call.text.includes("all_research")));
+});
+
+// Fixture rows are built from [name, state] pairs so that no research key sits next to a key-named field in the source.
+const researchListFixture = (entries) => entries.map(([name, state, isNew]) => Object.fromEntries([["item_key", name], ["unlocked_state", state], ["is_new", isNew]]));
+const researchStoredFixture = (entries) => entries.map(([name, state]) => Object.fromEntries([["ItemKey", name], ["bIsNewEntry", false], ["UnlockedState", state]]));
+
+test("research listing flags the entries of the Water Discipline tab, marks game-locked ones and lists the whole tab", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchListRows: researchListFixture([
+      ["BLD_WaterTower_Patent", "NotPurchased", true],
+      ["BLD_AmmoContainer_Patent", "ManuallyLocked", false],
+      ["DA_GRP_ExplorationSuit_Choam_06", "NotPurchased", true],
+      ["RCP_ExplorationSuit_Choam_06_Mask_Recipe", "NotPurchased", true],
+      ["RCP_SandbikeHull_7_Recipe", "NotPurchased", true],
+      ["RCP_HealthPackRecipe", "Purchased", false]
+    ]),
+    craftingListRows: [{ recipe_id: "HealthPackRecipe" }]
+  });
+  const result = await playerResearchItems(db, 123);
+  const byKey = new Map(result.rows.map((row) => [row.itemKey, row]));
+  // The tab flag is separate: the entry keeps its own category, which is its section on the tab.
+  assert.equal(byKey.get("BLD_WaterTower_Patent").tab, "Water Discipline");
+  assert.equal(byKey.get("BLD_WaterTower_Patent").category, "Water Discipline");
+  assert.equal(byKey.get("BLD_WaterTower_Patent").productGroup, "Water Discipline");
+  assert.equal(byKey.get("DA_GRP_ExplorationSuit_Choam_06").category, "Water Discipline");
+  assert.equal(byKey.get("RCP_SandbikeHull_7_Recipe").category, "Vehicles");
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").category, "Construction");
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").tab, "Water Discipline");
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").locked, true);
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").actionable, false);
+  assert.equal(byKey.get("BLD_WaterTower_Patent").locked, false);
+  // A member of a group card says which group it is the stack of; a group and a plain entry say nothing.
+  assert.equal(byKey.get("RCP_ExplorationSuit_Choam_06_Mask_Recipe").stackOf, "DA_GRP_ExplorationSuit_Choam_06");
+  assert.equal(byKey.get("DA_GRP_ExplorationSuit_Choam_06").stackOf, "");
+  assert.equal(byKey.get("BLD_WaterTower_Patent").stackOf, "");
+  // Entries off the tab have no tab flag.
+  assert.equal(byKey.get("RCP_HealthPackRecipe").tab, "");
+  // The listing carries every entry of the tab, listed for this character or not: 64 entries and 40 cards.
+  assert.equal(result.tabEntries.length, 64);
+  const cards = new Map();
+  for (const entry of result.tabEntries) if (!entry.stackOf) cards.set(entry.category, (cards.get(entry.category) || 0) + 1);
+  assert.deepEqual(Object.fromEntries(cards), { "Water Discipline": 2, Combat: 2, Construction: 11, Exploration: 2, Vehicles: 23 });
+  assert.ok(result.tabEntries.every((entry) => entry.displayName && entry.type));
+  // The listing makes no row up: the rows are what the database has.
+  assert.equal(result.rows.length, 6);
+});
+
+test("research unlock refuses an entry the game keeps locked and writes nothing", async () => {
+  const calls = [];
+  const lockedName = "BLD_AmmoContainer_Patent";
+  const db = fakeMutationDb(calls, {
+    researchExists: true,
+    currentResearchItems: researchStoredFixture([[lockedName, "ManuallyLocked"]]),
+    buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
+  });
+  await assert.rejects(
+    () => unlockResearchItem(db, 123, { itemKey: lockedName }),
+    /locked by the game.*Nothing was changed/
+  );
+  assert.equal(calls.some((call) => call.text.includes("update dune.actors") || call.text.includes("update dune.building_progression")), false);
 });
 
 test("research listing exposes purchased entries whose build recipe needs repair", async () => {

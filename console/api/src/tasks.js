@@ -177,7 +177,16 @@ export class TaskManager {
         } else if (operation === "mapsRestartPolarWorlds") {
           await restartRunningPolarWorlds(runOperation, (target) => this.flushPendingMapWrites(task, "mapsDespawn", target));
           result = { code: 0 };
-        } else result = await runOperation(operation);
+        } else {
+          result = await runOperation(operation);
+          if (operation === "sietchesSetMax" && payload.combatModes?.length) {
+            const partitions = new Set(Array.from(result.stdout.matchAll(/^POLAR_COMBAT_PARTITION=([1-9]\d*)$/gm), (match) => match[1]));
+            if (partitions.size !== payload.combatModes.length) {
+              throw new Error("Could not verify which Polar Sink partitions need a restart. Retry saving the combat modes.");
+            }
+            await restartRunningPolarWorlds(runOperation, (target) => this.flushPendingMapWrites(task, "mapsDespawn", target), partitions);
+          }
+        }
 
         const grantWarning = itemGrantTaskWarning(operation, result);
         if (grantWarning) throw Object.assign(new Error(grantWarning), { code: 1, stdout: result.stdout, stderr: result.stderr });
@@ -586,10 +595,11 @@ function shellQuote(value) {
   return `'${String(value).replace(/'/g, "'\\''")}'`;
 }
 
-export async function restartRunningPolarWorlds(runOperation, flushMapWrites) {
+export async function restartRunningPolarWorlds(runOperation, flushMapWrites, selectedPartitions) {
   const { stdout } = await runOperation("mapsRunningPolarWorlds");
   const partitions = stdout.split(/\r?\n/).map((line) => line.trim()).filter((line) => /^[1-9]\d*$/.test(line));
   for (const partition of partitions) {
+    if (selectedPartitions && !selectedPartitions.has(partition)) continue;
     const target = { target: partition, map: "PolarCap_1" };
     await runOperation("mapsDespawn", target);
     await flushMapWrites(target);

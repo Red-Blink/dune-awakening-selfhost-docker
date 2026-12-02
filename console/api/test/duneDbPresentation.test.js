@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { RESEARCH_TAB_NAME, RESEARCH_TAB_SECTIONS, researchStackGroups, researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
 import {
   factionDisplayName,
   factionIdByName,
@@ -20,6 +21,9 @@ import {
   researchDisplayName,
   researchProductGroup,
   researchRecipeId,
+  researchStackOf,
+  researchTab,
+  researchTabEntries,
   researchType,
   schematicRecipeId,
   specializationXpToLevel,
@@ -102,6 +106,61 @@ test("category helpers classify common recipe and research identifiers", () => {
   assert.equal(researchRecipeId("BLD_Windtrap"), "Windtrap_Patent");
   assert.equal(researchCategory("BLD_Turbine"), "Construction");
   assert.equal(researchProductGroup("T5_DuraluminumThing"), "Duraluminum Products");
+});
+
+test("Water Discipline tab table flags its 64 entries and keeps their categories", () => {
+  const keys = researchTabKeys();
+  assert.equal(keys.length, 64);
+  assert.equal(new Set(keys).size, 64);
+  assert.equal(RESEARCH_TAB_NAME, "Water Discipline");
+  assert.deepEqual(RESEARCH_TAB_SECTIONS, ["Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"]);
+  // An entry of the tab keeps its own category; the tab is a separate flag and the product group is its section.
+  assert.equal(researchCategory("BLD_WaterTower_Patent"), "Water Discipline");
+  assert.equal(researchTab("BLD_WaterTower_Patent"), "Water Discipline");
+  assert.equal(researchProductGroup("BLD_WaterTower_Patent", "Water Discipline"), "Water Discipline");
+  assert.equal(researchProductGroup("BLD_IceRefinery_Patent", "Construction"), "Construction");
+  assert.equal(researchCategory("DA_GRP_ChromiumSandbike"), "Vehicles");
+  assert.equal(researchCategory("BLD_IceRefinery_Patent"), "Construction");
+  assert.equal(researchCategory("RCP_Insulated_Combat_Choam_Heavy06_Top_Recipe"), "Combat");
+  assert.equal(researchCategory("RCP_B1C4_Unique_Consumable_T2_Recipe"), "Exploration");
+  // Keys outside the table keep the word rules.
+  assert.equal(researchCategory("BLD_WaterCistern_Patent"), "Water Discipline");
+  assert.equal(researchTab("BLD_WaterCistern_Patent"), "");
+  assert.equal(researchCategory("RCP_HealthPackRecipe"), "Essentials");
+  assert.equal(researchTab("RCP_HealthPackRecipe"), "");
+  assert.equal(researchProductGroup("T5_DuraluminumThing", ""), "Duraluminum Products");
+  // Every building key has the _Patent form that unlocks its building set.
+  for (const key of keys.filter((entry) => entry.startsWith("BLD_"))) assert.match(key, /^BLD_[A-Za-z0-9]+_Patent$/);
+  for (const key of keys) assert.match(key, /^(BLD_|RCP_|DA_GRP_)/);
+});
+
+test("the tab's cards are the entries that are not a member of a group: 2, 2, 11, 2 and 23", () => {
+  const entries = researchTabEntries();
+  assert.equal(entries.length, 64);
+  const cards = {};
+  for (const entry of entries) if (!entry.stackOf) cards[entry.category] = (cards[entry.category] || 0) + 1;
+  assert.deepEqual(cards, { "Water Discipline": 2, Combat: 2, Construction: 11, Exploration: 2, Vehicles: 23 });
+  assert.equal(Object.values(cards).reduce((total, count) => total + count, 0), 40);
+  // Five groups, 24 pieces in all; the group is a card of its own and its pieces are the stack on it.
+  assert.equal(researchStackGroups().length, 5);
+  assert.equal(entries.filter((entry) => entry.stackOf).length, 24);
+  assert.equal(researchStackOf("RCP_Insulated_Combat_Choam_Heavy06_Top_Recipe"), "DA_GRP_Insulated_Combat_Choam_Heavy06");
+  for (const group of researchStackGroups()) {
+    assert.equal(researchStackOf(group), "");
+    assert.equal(researchType(group), "Group");
+    assert.ok(researchTabKeys().includes(group));
+  }
+  assert.equal(researchStackOf("BLD_WaterTower_Patent"), "");
+  // The display name and type are the ones the listing uses.
+  const tower = entries.find((entry) => entry.itemKey === "BLD_WaterTower_Patent");
+  assert.equal(tower.displayName, researchDisplayName("BLD_WaterTower_Patent"));
+  assert.equal(tower.type, "Building");
+});
+
+test("no research tab, category or product group says Polar", () => {
+  for (const entry of researchTabEntries()) {
+    assert.doesNotMatch(`${researchTab(entry.itemKey)} ${researchCategory(entry.itemKey)} ${researchProductGroup(entry.itemKey, entry.category)}`, /polar/i);
+  }
 });
 
 test("schematic catalog helpers map item schematics to crafting recipes", () => {

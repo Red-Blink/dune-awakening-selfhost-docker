@@ -1,4 +1,71 @@
 {
+  "equipmentSlots": {
+    "HoltzmanShieldActiveDrain_Unique_01": {
+      "kind": "shield",
+      "slots": 1,
+      "tag": "Items.Holsters.UtilityTools.Shield"
+    },
+    "D_HoltzmanShield_Unique_Dashcost": {
+      "kind": "shield",
+      "slots": 1,
+      "tag": "Items.Holsters.UtilityTools.Shield"
+    },
+    "PowerPack_Unique_Capacity_06": {
+      "kind": "powerPack",
+      "slots": 1,
+      "tag": "Items.Holsters.UtilityTools.Power"
+    },
+    "PowerPack_Unique_PoisRadMitigation_06": {
+      "kind": "powerPack",
+      "slots": 1,
+      "tag": "Items.Holsters.UtilityTools.Power"
+    },
+    "PowerPack_Unique_Regen_06": {
+      "kind": "powerPack",
+      "slots": 1,
+      "tag": "Items.Holsters.UtilityTools.Power"
+    },
+    "PowerPack_Unique_CompactorYield_06": {
+      "kind": "powerPack",
+      "slots": 1,
+      "tag": "Items.Holsters.UtilityTools.Power"
+    },
+    "BuggyGenerator_PolarCap_6_Unique": {
+      "kind": "vehiclePsu",
+      "slots": 2,
+      "tag": "Items.Holsters.Deployables.VehicleBase.BuggyChoam.PSU"
+    },
+    "OrnithopterLightGenerator_PolarCap_6_Unique": {
+      "kind": "vehiclePsu",
+      "slots": 2,
+      "tag": "Items.Holsters.Deployables.VehicleBase.LightOrniCHOAM.PSU"
+    },
+    "OrnithopterMediumGenerator_PolarCap_6_Unique": {
+      "kind": "vehiclePsu",
+      "slots": 2,
+      "tag": "Items.Holsters.Deployables.VehicleBase.MediumOrniCHOAM.PSU"
+    },
+    "OrnithopterTransportGenerator_PolarCap_6_Unique": {
+      "kind": "vehiclePsu",
+      "slots": 2,
+      "tag": "Items.Holsters.Deployables.VehicleBase.TransportOrniCHOAM.PSU"
+    },
+    "SandbikeGenerator_PolarCap_6_Unique": {
+      "kind": "vehiclePsu",
+      "slots": 2,
+      "tag": "Items.Holsters.Deployables.VehicleBase.Sandbike.PSU"
+    },
+    "SandcrawlerGenerator_PolarCap_6_Unique": {
+      "kind": "vehiclePsu",
+      "slots": 2,
+      "tag": "Items.Holsters.Deployables.VehicleBase.SandcrawlerCHOAM.PSU"
+    },
+    "TreadwheelGenerator_PolarCap_6_Unique": {
+      "kind": "vehiclePsu",
+      "slots": 2,
+      "tag": "Items.Holsters.Deployables.VehicleBase.Treadwheel.PSU"
+    }
+  },
   "source": "https://www.method.gg/dune-awakening/augmentations-database",
   "generatedFrom": "Method augmentation compatibility and effect data, July 2026",
   "matchRule": "An augment is compatible when any item tag starts with any augment tag.",

@@ -133,8 +133,19 @@ export type MapCombatStateResult = {
 };
 
 export type ChoamTransform = { x: number; y: number; z: number; qx: number; qy: number; qz: number; qw: number };
-export type ChoamTradeCenter = { key: string; name: string; transform: ChoamTransform; defaultTransform: ChoamTransform; custom: boolean; updatedAt?: string };
 export type ChoamSietch = { partition_id: string; dimension_index: number; label: string };
+export type ChoamTradeCenter = {
+  key: string;
+  name: string;
+  mapName?: string;
+  transform: ChoamTransform;
+  defaultTransform: ChoamTransform;
+  custom: boolean;
+  updatedAt?: string;
+  // Active partitions of this post's own map. Older APIs omit both fields.
+  instances?: ChoamSietch[];
+  instanceCount?: number;
+};
 export type ChoamTerminalPlacement = {
   trade_center_key: string;
   trade_center_name: string;
@@ -216,10 +227,11 @@ export const mapsApi = {
   updateSpicefield: (typeId: number | string, body: { max_globally_active: number; max_globally_primed: number; is_spawning_active: boolean; global_spawn_weight: number }) =>
     api<{ ok: boolean; updatedRows: number; row: SpicefieldTypeRow }>(`/api/maps/spicefields/${encodeURIComponent(String(typeId))}`, { method: "PATCH", body: JSON.stringify(body) }),
   choamTerminals: () => api<ChoamTerminalOverview>("/api/maps/choam-terminals"),
-  installChoamTerminals: (tradeCenterKey: string) =>
-    post<{ ok: boolean; created: { dimensionIndex: number; partitionId: string; actorId: string; label: string }[]; unchanged: number; restartRequired: boolean }>("/api/maps/choam-terminals", { tradeCenterKey }),
-  removeChoamTerminals: (tradeCenterKey: string) =>
-    api<{ ok: boolean; removed: number; restartRequired: boolean }>("/api/maps/choam-terminals", { method: "DELETE", body: JSON.stringify({ tradeCenterKey }) }),
+  // dimensionIndex limits the call to one partition; omitted means all of them.
+  installChoamTerminals: (tradeCenterKey: string, dimensionIndex?: number) =>
+    post<{ ok: boolean; created: { dimensionIndex: number; partitionId: string; actorId: string; label: string }[]; unchanged: number; restartRequired: boolean }>("/api/maps/choam-terminals", { tradeCenterKey, dimensionIndex }),
+  removeChoamTerminals: (tradeCenterKey: string, dimensionIndex?: number) =>
+    api<{ ok: boolean; removed: number; restartRequired: boolean }>("/api/maps/choam-terminals", { method: "DELETE", body: JSON.stringify({ tradeCenterKey, dimensionIndex }) }),
   // Polled rather than awaited: the caller passes back the baseline from its
   // first call and keeps calling until `ready`, because waiting for the game's
   // row heartbeat can take up to ~2 minutes.

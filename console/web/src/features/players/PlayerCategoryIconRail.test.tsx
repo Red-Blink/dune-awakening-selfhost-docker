@@ -1,0 +1,36 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { PlayerCategoryIconRail } from "./PlayerCategoryIconRail";
+
+describe("PlayerCategoryIconRail", () => {
+  it("draws a plain category with its icon picture", () => {
+    const onChange = vi.fn();
+    render(<PlayerCategoryIconRail options={["Combat", "Uniques"]} value="" onChange={onChange} />);
+    expect(screen.getByTitle("Combat").querySelector("img")).not.toBeNull();
+    fireEvent.click(screen.getByTitle("Uniques"));
+    expect(onChange).toHaveBeenCalledWith("Uniques");
+  });
+
+  it("shows a text-only entry as text, with its own value, title and caption, beside a category of the same name", () => {
+    const onChange = vi.fn();
+    const options = [
+      "Vehicles",
+      { value: "Water Discipline", label: "Water Discipline", title: "The category" },
+      { value: "tab:Water Discipline", label: "Water Discipline", title: "The tab", caption: "Water Discipline Tab", textOnly: true },
+      "Augmentations"
+    ];
+    const { rerender } = render(<PlayerCategoryIconRail options={options} value="" onChange={onChange} />);
+    const tab = screen.getByTitle("The tab");
+    expect(tab.querySelector("img")).toBeNull();
+    expect(tab.textContent).toBe("Water Discipline");
+    expect(screen.getByTitle("The category").querySelector("img")).not.toBeNull();
+    // The tab sits where it is listed: between Vehicles and Augmentations.
+    expect(Array.from(document.querySelectorAll(".playerAdmin_iconRailButton")).map((button) => button.getAttribute("data-category"))).toEqual(["all_categories", "vehicles", "water_discipline", "tab_water_discipline", "augmentations"]);
+    fireEvent.click(tab);
+    expect(onChange).toHaveBeenCalledWith("tab:Water Discipline");
+    rerender(<PlayerCategoryIconRail options={options} value="tab:Water Discipline" onChange={onChange} />);
+    expect(screen.getByTitle("The tab")).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByTitle("The category")).toHaveAttribute("aria-pressed", "false");
+    expect(document.querySelector(".playerAdmin_iconRailLabel")?.textContent).toBe("Water Discipline Tab");
+  });
+});
