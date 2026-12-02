@@ -26,12 +26,13 @@ export function mapCategory(map) {
   if (id.startsWith("sh_")) return "socialHub";
   if (id.includes("halloween") || id.includes("_event_")) return "event";
   if (id.startsWith("cb_dungeon_") || id.startsWith("cb_ecolab_") || id.includes("dungeon")) return "dungeon";
-  if (id.includes("story")) return "story";
+  // SietchTabr is the game map name; its service id (Standalone_Story_SietchTabr) already matches "story".
+  if (id.includes("story") || id === "sietchtabr") return "story";
   if (id.startsWith("cb_overland_") || id === "overmap" || id === "overland") return "overland";
   return "other";
 }
 
-const FRIENDLY_NAMES = Object.freeze({
+export const FRIENDLY_NAMES = Object.freeze({
   survival_1: "Hagga Basin",
   overmap: "Overland",
   sh_arrakeen: "Arrakeen",
@@ -70,10 +71,14 @@ const FRIENDLY_NAMES = Object.freeze({
   dlc_story_lostharvest_ecolabb: "Lost Harvest Ecolab B",
   dlc_story_lostharvest_forgottenlab: "Lost Harvest Forgotten Lab",
   story_faction_outpost_atre: "Arsunt Garrison (Atreides)",
-  story_faction_outpost_hark: "Arsunt Garrison (Harkonnen)"
+  story_faction_outpost_hark: "Arsunt Garrison (Harkonnen)",
+  sietchtabr: "Sietch Tabr",
+  standalone_story_sietchtabr: "Sietch Tabr"
 });
 
 export function friendlyMapName(map) {
   const raw = String(map || "").trim();
-  return FRIENDLY_NAMES[raw.toLowerCase()] || raw || "Unknown map";
+  const key = raw.toLowerCase();
+  // Own-property check: a map id such as "constructor" must not resolve to an inherited function.
+  return (Object.hasOwn(FRIENDLY_NAMES, key) ? FRIENDLY_NAMES[key] : "") || raw || "Unknown map";
 }

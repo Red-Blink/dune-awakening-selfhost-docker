@@ -56,6 +56,36 @@ const KNOWN_DLC_REQUIREMENTS = Object.freeze([
   }
 ]);
 
+// A display name can match more than one catalog row. This rule decides which
+// row wins, and runtime/scripts/admin-tools.sh (resolve_item, used by
+// "dune admin grant-item") applies the same four steps, so the console and the
+// command line agree:
+//   1. Rows with the same id are one item (the catalog lists a few ids under
+//      two categories); the first row wins, like an id lookup.
+//   2. Of several different ids, the one that is exactly the text typed wins.
+//   3. Otherwise the only row that is not a schematic wins.
+//   4. Otherwise the name is ambiguous and the caller must pick by id.
+// Old names are not aliased: a name that no catalog row carries resolves only
+// if it is an exact id.
+function nameMatchIds(rows) {
+  return [...new Set(rows.map((item) => String(item.id || "")))];
+}
+
+function pickNameMatch(rows, typed) {
+  const firstById = new Map();
+  for (const item of rows) {
+    const id = String(item.id || "");
+    if (!firstById.has(id)) firstById.set(id, item);
+  }
+  const unique = [...firstById.values()];
+  if (unique.length === 1) return unique[0];
+  const sameId = unique.filter((item) => String(item.id || "") === typed);
+  if (sameId.length === 1) return sameId[0];
+  const nonSchematics = unique.filter((item) => String(item.category || "").toLowerCase() !== "schematics");
+  if (nonSchematics.length === 1) return nonSchematics[0];
+  return null;
+}
+
 export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}) {
   const value = String(itemId || itemName || "").trim();
   if (!value || value.length > 240 || /[\r\n]/.test(value)) throw new Error("Item name or id is required");
@@ -69,9 +99,10 @@ export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}
 
   const folded = value.toLowerCase();
   const exactNames = items.filter((item) => String(item.name || "").toLowerCase() === folded);
-  if (exactNames.length === 1) return normalizeItem(exactNames[0], repoRoot);
-  if (exactNames.length > 1) {
-    throw new Error(`Ambiguous item name: ${value}. Select the item by its exact catalog ID.`);
+  if (exactNames.length > 0) {
+    const winner = pickNameMatch(exactNames, value);
+    if (winner) return normalizeItem(winner, repoRoot);
+    throw new Error(`Ambiguous item name: ${value}. Select the item by its exact catalog ID: ${nameMatchIds(exactNames).join(", ")}.`);
   }
 
   const exactId = byId.get(value);
@@ -240,7 +271,7 @@ function buildingUnlockIsExperimental(item) {
   const value = `${item.id || ""} ${item.name || ""}`;
   return /(?:^|[_\s])(Developer|Polar|Test|Placeholder|Debug)(?:$|[_\s])/i.test(value) ||
     /^(?:IceRefinery|WaterTower)_Patent$/i.test(String(item.id || "")) ||
-    /^(?:PH_|XX|BUILDING_SET_)/i.test(String(item.name || "")) ||
+    hasPlaceholderName(item) ||
     String(item.id || "") === String(item.name || "");
 }
 
@@ -283,15 +314,24 @@ export function itemIsRankedSchematic(item = {}, grade = 0) {
   return itemIsSchematic(item) && Number.isInteger(value) && value > 0 && value <= 5;
 }
 
-// Funcom ships some rows with an unfinished name: a PH_/XX_/NA_ prefix (cut or
-// placeholder text) or the untranslated string key (for example
-// "CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME"). They stay in the catalog so an
+// Funcom ships some rows with an unfinished name. They stay in the catalog so an
 // admin can still grant them by id, but they are flagged and sorted after the
-// named items so a search shows the real ones first.
-const PLACEHOLDER_NAME = /^(?:PH_|XX_|NA_)|^[A-Z][A-Z0-9_]*_NAME$/;
+// named items so a search shows the real ones first. One rule, also used to put
+// building sets under "Experimental". A name is unfinished when it is:
+//   - a PH_, XX_, NA_ or NOTUSED_ prefix (cut or placeholder text), or BUILDING_SET_,
+//   - an untranslated string key such as CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME,
+//   - the text EMPTY_TEXT,
+//   - the row's own id with no spaces, when that id has an underscore, ends in a
+//     digit or runs several words together (RocketLauncher_1, SmugDmrParaNPC).
+// A single-word name that happens to equal its id ("Dew", "Literjon") is a real name.
+const UNFINISHED_NAME_PREFIX = /^(?:PH_|XX_|NA_|NOTUSED_|BUILDING_SET_)/i;
+const UNTRANSLATED_NAME_KEY = /^[A-Z][A-Z0-9_]*_NAME$/;
 
 export function hasPlaceholderName(item = {}) {
-  return PLACEHOLDER_NAME.test(String(item.name || "").trim());
+  const name = String(item.name || "").trim();
+  if (!name) return false;
+  if (UNFINISHED_NAME_PREFIX.test(name) || UNTRANSLATED_NAME_KEY.test(name) || name === "EMPTY_TEXT") return true;
+  return name === String(item.id || "") && !/\s/.test(name) && (/_/.test(name) || /\d$/.test(name) || /[a-z][A-Z]/.test(name));
 }
 
 function normalizeItem(item, repoRoot = "") {

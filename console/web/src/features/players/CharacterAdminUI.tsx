@@ -11,8 +11,8 @@ import { ItemCatalogSelector, ItemGradeSelect, PackageItemPreview, catalogItemId
 import { firstDefined, formatCell } from "../../lib/display";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions } from "../../lib/augmentEligibility";
 import { PlayerCategoryIconRail, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
-import { ResearchTabCards } from "./ResearchTabCards";
-import { buildResearchCards, RESEARCH_TAB_NAME, RESEARCH_TAB_VALUE, type ResearchCard, type ResearchTabEntry } from "./researchTabCards";
+import { ResearchCardResult, ResearchTabCardsView, type ResearchCardFocusRequest, type ResearchCardResultState } from "./ResearchTabCardsView";
+import { buildResearchCards, groupFailedMessage, groupConfirmMessage, groupResultLines, isResearchTabValue, researchTabValue, type ResearchCard, type ResearchGroupResult, type ResearchTabEntry, type ResearchTabInfo } from "./researchTabCards";
 import { PlayerDetailTab } from "./PlayerDetailTab";
 import { CombatPanel } from "./CombatPanel";
 import { PlayerFactionAssignment } from "./PlayerFactionAssignment";
@@ -154,6 +154,8 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_filteredAugments, playerAdmin_setFilteredAugments] = useState<{ id: string; name: string }[]>([]);
   const [playerAdmin_actionResult, playerAdmin_setActionResult] = useState<{ key: string; tone: "success" | "danger" | "neutral"; text: string; pending?: boolean } | null>(null);
   const [playerAdmin_busyActionKey, playerAdmin_setBusyActionKey] = useState("");
+  const [playerAdmin_researchCardResult, playerAdmin_setResearchCardResult] = useState<ResearchCardResultState | null>(null);
+  const [playerAdmin_researchFocus, playerAdmin_setResearchFocus] = useState<ResearchCardFocusRequest | null>(null);
   const [playerAdmin_characterLog, playerAdmin_setCharacterLog] = useState<Record<string, string>[]>([]);
   const [playerAdmin_adminLog, playerAdmin_setAdminLog] = useState<Record<string, string>[]>([]);
   useEffect(() => {
@@ -169,6 +171,8 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_craftingError, playerAdmin_setCraftingError] = useState("");
   const [playerAdmin_researchRows, playerAdmin_setResearchRows] = useState<ResearchItemRow[]>([]);
   const [playerAdmin_researchTabEntries, playerAdmin_setResearchTabEntries] = useState<ResearchTabEntry[]>([]);
+  // The tab's name and the order of its sections, from the research listing (null until it has arrived, or when it names no tab).
+  const [playerAdmin_researchTabInfo, playerAdmin_setResearchTabInfo] = useState<ResearchTabInfo | null>(null);
   const [playerAdmin_researchLoading, playerAdmin_setResearchLoading] = useState(false);
   const [playerAdmin_researchError, playerAdmin_setResearchError] = useState("");
   const [playerAdmin_skillPointsAmount, playerAdmin_setSkillPointsAmount] = useState("10");
@@ -195,6 +199,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_characterRecoveryError, playerAdmin_setCharacterRecoveryError] = useState("");
   const [playerAdmin_recoveryCandidateId, playerAdmin_setRecoveryCandidateId] = useState("");
   const playerAdmin_resultTimer = useRef<number | null>(null);
+  const playerAdmin_cardResultTimer = useRef<number | null>(null);
   const playerAdmin_skillBaselineRequest = useRef(0);
   useEffect(() => {
     playerAdmin_setFilteredAugments(filterAugmentsForItem({
@@ -242,6 +247,14 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     if (playerAdmin_resultTimer.current) window.clearTimeout(playerAdmin_resultTimer.current);
     playerAdmin_resultTimer.current = null;
     if (!pending) playerAdmin_resultTimer.current = window.setTimeout(() => playerAdmin_setActionResult(null), 8000);
+  }
+  // The outcome of a card of the Water Discipline tab, as lines (each a phrase of its own), and a request to put keyboard focus back
+  // on that card: its button is disabled while the write runs, and a card that is done stops being a button.
+  function playerAdmin_showCardResult(key: string, lines: string[], tone: "success" | "danger") {
+    playerAdmin_setResearchCardResult({ key, lines, tone });
+    playerAdmin_setResearchFocus((current) => ({ key, nonce: (current?.nonce || 0) + 1 }));
+    if (playerAdmin_cardResultTimer.current) window.clearTimeout(playerAdmin_cardResultTimer.current);
+    playerAdmin_cardResultTimer.current = window.setTimeout(() => playerAdmin_setResearchCardResult(null), 8000);
   }
   function playerAdmin_addLog(actionType: string, target: string, amount: string, notes: string) {
     const row = { "Date / Time": new Date().toLocaleString(), Admin: "Console", "Action Type": actionType, Target: target, Amount: amount, Notes: notes };
@@ -483,12 +496,15 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     if (!dbPlayerId) {
       playerAdmin_setResearchRows([]);
       playerAdmin_setResearchTabEntries([]);
+      playerAdmin_setResearchTabInfo(null);
       return;
     }
     playerAdmin_setResearchLoading(true);
     playerAdmin_setResearchError("");
     try {
       const response = await playersApi.researchItems(dbPlayerId);
+      const tabName = String(response.tabInfo?.name || "");
+      playerAdmin_setResearchTabInfo(tabName ? { name: tabName, sections: (response.tabInfo?.sections || []).map(String) } : null);
       playerAdmin_setResearchTabEntries((response.tabEntries || []).map((entry) => ({
         itemKey: String(entry.itemKey || ""),
         displayName: String(entry.displayName || entry.itemKey || ""),
@@ -519,10 +535,11 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       })).filter((row) => row.itemKey);
       playerAdmin_setResearchRows(playerAdmin_nextResearchRows);
       // A character with no entry on the Water Discipline tab has no such view to stay on.
-      if (!playerAdmin_nextResearchRows.some((row) => row.tab === RESEARCH_TAB_NAME)) playerAdmin_setResearchCategory((current) => current === RESEARCH_TAB_VALUE ? "" : current);
+      if (!tabName || !playerAdmin_nextResearchRows.some((row) => row.tab === tabName)) playerAdmin_setResearchCategory((current) => isResearchTabValue(current) ? "" : current);
     } catch (error) {
       playerAdmin_setResearchRows([]);
       playerAdmin_setResearchTabEntries([]);
+      playerAdmin_setResearchTabInfo(null);
       playerAdmin_setResearchError(friendlyInlineError(error));
     } finally {
       playerAdmin_setResearchLoading(false);
@@ -555,35 +572,47 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     }
   }
   // A click on a card of the Water Discipline tab. A plain card is one entry and takes the same single unlock as a table row. A
-  // group card unlocks the pieces of its stack that are not purchased (or are broken): one request each through the same single
-  // unlock, one at a time; the first refusal stops the rest and says how far it got. Pieces the game keeps locked, and pieces the
-  // character does not have yet, are never sent.
+  // group card is one request to the group unlock: the server unlocks every piece that can be unlocked in one transaction (all or
+  // nothing), leaves out pieces the game keeps locked or the character does not have yet, and marks the group entry when every
+  // piece is done. More than one piece asks for confirmation first, because it writes to the character's save.
   async function playerAdmin_unlockResearchCard(card: ResearchCard) {
     if (!card.unlockKeys.length || playerAdmin_busyActionKey) return;
     if (!card.isGroup) {
       const row = playerAdmin_researchRows.find((candidate) => candidate.itemKey === card.key);
-      if (row) await playerAdmin_unlockResearchItem(row);
+      if (row) {
+        await playerAdmin_unlockResearchItem(row);
+        playerAdmin_setResearchFocus((current) => ({ key: card.key, nonce: (current?.nonce || 0) + 1 }));
+      }
       return;
+    }
+    if (card.unlockKeys.length > 1) {
+      const confirmed = await confirmAction(groupConfirmMessage(card.unlockKeys.length), {
+        title: "Research the pieces of this card",
+        confirmLabel: "Research",
+        danger: false,
+        details: [
+          { label: "Card", value: card.name, tone: "accent" },
+          { label: "Pieces to write", value: String(card.unlockKeys.length), tone: "success" },
+          ...(card.leftOut ? [{ label: "Pieces left out", value: String(card.leftOut), tone: "danger" as const }] : [])
+        ]
+      });
+      if (!confirmed) return;
     }
     const key = `research:${card.key}`;
     onError("");
     playerAdmin_setBusyActionKey(key);
-    let done = 0;
     try {
-      for (const itemKey of card.unlockKeys) {
-        await playersApi.unlockResearchItem(dbPlayerId, { itemKey, confirmation: "UNLOCK RESEARCH ITEM" });
-        done += 1;
-        playerAdmin_addLog("Unlock Research", itemKey, "1", "Succeeded");
-      }
+      const response = await playersApi.unlockResearchGroup(dbPlayerId, { groupKey: card.key, confirmation: "UNLOCK RESEARCH GROUP" });
+      const result = (response.result || {}) as ResearchGroupResult;
+      const written = (result.unlocked?.length || 0) + (result.repaired?.length || 0);
+      playerAdmin_addLog("Unlock Research", card.key, String(written), result.changed ? "Succeeded" : "Nothing to unlock");
       await playerAdmin_loadResearchItems();
       await playerAdmin_loadCraftingRecipes();
-      playerAdmin_showResult(key, `Researched ${done} piece${done === 1 ? "" : "s"} of ${card.name}${card.leftOut ? `; ${card.leftOut} left out (locked by the game, or not in the game data yet)` : ""}. Player will see it on next login.`, "success");
+      playerAdmin_showCardResult(card.key, groupResultLines(result), "success");
     } catch (error) {
       const message = friendlyInlineError(error);
-      const rest = card.unlockKeys.length - done - 1;
-      if (done) await playerAdmin_loadResearchItems().catch(() => undefined);
-      playerAdmin_showResult(key, `${done ? `${done} piece${done === 1 ? "" : "s"} of ${card.name} unlocked, then: ` : ""}${message}${rest > 0 ? ` The other ${rest} ${rest === 1 ? "was" : "were"} not tried.` : ""}`, "danger");
-      playerAdmin_addLog("Unlock Research", card.key, String(card.unlockKeys.length), `Failed after ${done}: ${message}`);
+      playerAdmin_showCardResult(card.key, [message, groupFailedMessage], "danger");
+      playerAdmin_addLog("Unlock Research", card.key, String(card.unlockKeys.length), `Failed: ${message}`);
     } finally {
       playerAdmin_setBusyActionKey("");
     }
@@ -892,7 +921,10 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   useEffect(() => {
     if (!playerAdmin_canRunLiveAction) playerAdmin_setSkillChanges({});
   }, [playerAdmin_canRunLiveAction]);
-  useEffect(() => () => { if (playerAdmin_resultTimer.current) window.clearTimeout(playerAdmin_resultTimer.current); }, []);
+  useEffect(() => () => {
+    if (playerAdmin_resultTimer.current) window.clearTimeout(playerAdmin_resultTimer.current);
+    if (playerAdmin_cardResultTimer.current) window.clearTimeout(playerAdmin_cardResultTimer.current);
+  }, []);
   const playerAdmin_table = (playerAdmin_columns: string[], playerAdmin_rows: Record<string, string>[]) => (
     <div className="playerAdmin_tableWrap">
       <table className="playerAdmin_table">
@@ -947,13 +979,15 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     ? playerAdmin_craftingCategoryFilteredRows.filter((row) =>
         playerAdmin_craftingFilterTerms.every((term) => [row.displayName, row.recipeId, row.source, row.category].join(" ").toLowerCase().includes(term)))
     : playerAdmin_craftingCategoryFilteredRows;
-  // The Water Discipline tab of the game's Research screen (game 1.6.0.0) is one button, named like the game's tab, as the Tau
-  // editor names it: its entries keep their own category (the sections of its card view) and are not counted under the main
-  // buttons. The main category button of the same name stays; the tab button's value is RESEARCH_TAB_VALUE (never a category
-  // name) and the tab's rows say tab === RESEARCH_TAB_NAME.
-  const playerAdmin_researchInCategory = (row: ResearchItemRow, category: string) => category === RESEARCH_TAB_VALUE ? row.tab === RESEARCH_TAB_NAME : row.category === category && row.tab !== RESEARCH_TAB_NAME;
-  const playerAdmin_researchTabView = playerAdmin_researchCategory === RESEARCH_TAB_VALUE;
-  const playerAdmin_researchHasTab = playerAdmin_researchRows.some((row) => row.tab === RESEARCH_TAB_NAME);
+  // The Water Discipline tab of the game's Research screen is one button, named like the game's tab: its entries keep their own
+  // category (the sections of its card view) and are not counted under the main buttons. The main category button of the same
+  // name stays; the tab button's value is researchTabValue(name) (never a category name) and the tab's rows say tab === name.
+  // The name comes from the listing; with no name there is no tab.
+  const playerAdmin_researchTabName = playerAdmin_researchTabInfo?.name || "";
+  const playerAdmin_researchTabButtonValue = playerAdmin_researchTabName ? researchTabValue(playerAdmin_researchTabName) : "";
+  const playerAdmin_researchInCategory = (row: ResearchItemRow, category: string) => playerAdmin_researchTabButtonValue && category === playerAdmin_researchTabButtonValue ? row.tab === playerAdmin_researchTabName : row.category === category && !row.tab;
+  const playerAdmin_researchTabView = Boolean(playerAdmin_researchTabButtonValue) && playerAdmin_researchCategory === playerAdmin_researchTabButtonValue;
+  const playerAdmin_researchHasTab = Boolean(playerAdmin_researchTabName) && playerAdmin_researchRows.some((row) => row.tab === playerAdmin_researchTabName);
   const playerAdmin_researchCategoryFilteredRows = playerAdmin_researchRows.filter((row) =>
     (!playerAdmin_researchCategory || playerAdmin_researchInCategory(row, playerAdmin_researchCategory)) &&
     (!playerAdmin_productGroup || row.productGroup === playerAdmin_productGroup)
@@ -963,7 +997,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     ? playerAdmin_researchCategoryFilteredRows.filter((row) =>
         playerAdmin_researchFilterTerms.every((term) => [row.displayName, row.itemKey, row.type, row.productGroup].join(" ").toLowerCase().includes(term)))
     : playerAdmin_researchCategoryFilteredRows;
-  const playerAdmin_researchCards = playerAdmin_researchTabView ? buildResearchCards(playerAdmin_researchRows, playerAdmin_researchTabEntries) : [];
+  const playerAdmin_researchCards = playerAdmin_researchTabView ? buildResearchCards(playerAdmin_researchRows, playerAdmin_researchTabEntries, playerAdmin_researchTabName) : [];
   const playerAdmin_researchCardsShown = playerAdmin_researchCards.filter((card) => playerAdmin_researchFilterTerms.every((term) => card.searchText.toLowerCase().includes(term)));
   const playerAdmin_craftingCategoryCount = (category: string) => playerAdmin_craftingRows.filter((row) => !category || row.category === category).length;
   const playerAdmin_researchCategoryCount = (category: string) => playerAdmin_researchRows.filter((row) => !category || playerAdmin_researchInCategory(row, category)).length;
@@ -1234,24 +1268,24 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     Uniques: ["Copper Products", "Iron Products", "Steel Products", "Aluminum Products", "Duraluminum Products", "Plastanium Products"]
   };
   // The rail follows the game's own strip: the Water Discipline tab button sits between Vehicles and Augmentations (the game
-  // puts its tab between Vehicles and Augments), as the Tau editor places it. The console's main category of the same name
+  // puts its tab between Vehicles and Augments). The console's main category of the same name
   // stays a button of its own, with a title that says which is which; once the tab holds the entries of the tab and the
   // category has nothing left in it, the category button is left out (and put back when it is chosen or not empty).
   const playerAdmin_researchRailOptions: Array<string | PlayerCategoryRailOption> = [];
   for (const category of Object.keys(playerAdmin_researchGroups)) {
     if (category === "Augmentations" && playerAdmin_researchHasTab) {
       playerAdmin_researchRailOptions.push({
-        value: RESEARCH_TAB_VALUE,
-        label: RESEARCH_TAB_NAME,
+        value: playerAdmin_researchTabButtonValue,
+        label: playerAdmin_researchTabName,
         caption: "Water Discipline Tab",
-        title: "The Water Discipline tab of the game's Research screen (game 1.6.0.0): its entries in sections, one card each",
+        title: "The Water Discipline tab of the game's Research screen: its entries in sections, one card each",
         textOnly: true
       });
     }
-    if (category === RESEARCH_TAB_NAME && playerAdmin_researchHasTab) {
+    if (category === playerAdmin_researchTabName && playerAdmin_researchHasTab) {
       const empty = !playerAdmin_researchRows.some((row) => playerAdmin_researchInCategory(row, category));
       if (empty && playerAdmin_researchCategory !== category) continue;
-      playerAdmin_researchRailOptions.push({ value: category, label: category, title: "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)" });
+      playerAdmin_researchRailOptions.push({ value: category, label: category, caption: "Water Discipline Category", title: "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)" });
       continue;
     }
     playerAdmin_researchRailOptions.push(category);
@@ -1356,7 +1390,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
             </div>
             <div className="playerAdmin_filterRow playerAdmin_filterActionLine">
               <div className="playerAdmin_filterToolsRow">
-                <input className="playerAdmin_filterTextInput" value={playerAdmin_researchFilter} onChange={(event) => playerAdmin_setResearchFilter(event.target.value)} placeholder={playerAdmin_researchTabView ? "Filter the cards by name" : "Filter by name, item key, type, or product group"} aria-label={playerAdmin_researchTabView ? "Filter Research Cards" : "Filter Research Schematics"} />
+                <input className="playerAdmin_filterTextInput" value={playerAdmin_researchFilter} onChange={(event) => playerAdmin_setResearchFilter(event.target.value)} placeholder={playerAdmin_researchTabView ? "Filter by name, item key or piece" : "Filter by name, item key, type, or product group"} aria-label={playerAdmin_researchTabView ? "Filter Research Cards" : "Filter Research Schematics"} />
                 {playerAdmin_researchFilter && <button type="button" onClick={() => playerAdmin_setResearchFilter("")}>Clear</button>}
                 {playerAdmin_researchTabView
                   ? <>
@@ -1382,13 +1416,16 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
             {playerAdmin_researchError
               ? <p className="playerAdmin_note danger">{playerAdmin_researchError}</p>
               : playerAdmin_researchTabView
-                ? <ResearchTabCards
+                ? <ResearchTabCardsView
                     cards={playerAdmin_researchCards}
+                    sections={playerAdmin_researchTabInfo?.sections || []}
                     filterTerms={playerAdmin_researchFilterTerms}
                     canAct={Boolean(dbPlayerId) && !playerAdmin_busyActionKey}
                     busyKey={playerAdmin_busyActionKey}
                     onUnlock={(card) => void playerAdmin_unlockResearchCard(card)}
-                    renderResult={(resultKey) => <InlineActionResult result={playerAdmin_actionResult} resultKey={`research:${resultKey}`} />}
+                    renderResult={(resultKey) => <><InlineActionResult result={playerAdmin_actionResult} resultKey={`research:${resultKey}`} /><ResearchCardResult result={playerAdmin_researchCardResult} resultKey={resultKey} /></>}
+                    announcement={playerAdmin_researchCardResult ? playerAdmin_researchCardResult.lines.join(" ") : playerAdmin_actionResult?.key.startsWith("research:") ? playerAdmin_actionResult.text : ""}
+                    focusRequest={playerAdmin_researchFocus}
                   />
                 : playerAdmin_researchTable}
           </section>
