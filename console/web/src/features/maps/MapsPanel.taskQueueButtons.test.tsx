@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mapsApi } from "../../api/maps";
 import { MapsPanel } from "./MapsPanel";
 import { invalidateInstanceNames } from "./instanceNames";
+import { setConsoleAccess } from "../../lib/consoleAccess";
 
 // Save and Restart share one per-target queue slot, so both are disabled while
 // either runs. Only the button that started the task may show its progress
@@ -163,6 +164,22 @@ it("shows the pinned Polar Sink world count only in Always On mode and registers
   fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" }));
   await waitFor(() => expect(api.updateSietches).toHaveBeenCalledWith({ action: "set-max", map: "PolarCap_1", count: 2, confirmation: "UPDATE SIETCHES" }));
   expect(props.confirmAction).toHaveBeenCalledWith(expect.stringContaining("refresh the server automatically"));
+});
+
+it("offers the Polar Sink world counts and Save only to someone who may write Sietches, because the save uses that endpoint", async () => {
+  setConsoleAccess("ready", { username: "ops", displayName: "Ops", tier: "admin" }, ["maps:read", "maps:write-config"]);
+  const api = stubMapsApi();
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "PolarCap_1", status: "Not Running", mode: "Dynamic", memory: "14 GB" }] }) },
+    services: { stdout: "" }, readiness: { stdout: "" }
+  });
+  api.sietches.mockResolvedValue({ stdout: "PolarCap_1 1 1 14Gi Shared Worlds", exitCode: 0 });
+  renderMapsPanel();
+  const row = (await screen.findByText("Polar Sink")).closest("tr") as HTMLElement;
+  fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
+  await screen.findByLabelText("Mode");
+  expect(screen.queryByLabelText("Maximum Worlds")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save Map Settings" })).toBeNull();
 });
 
 beforeEach(() => {
