@@ -18,7 +18,7 @@ function augmentRollRow(templateId, hash) {
   return { template_id: templateId, stats: { FAugmentItemStats: [[], { StatRolls: [hash / 100] }] } };
 }
 
-function fakePlayerDb(calls) {
+function fakePlayerDb(calls, { templateId = WEAPON_SWORD, augmentedStats, slotNames = [] } = {}) {
   const db = {
     query: async (text, values = []) => {
       calls.push({ text, values });
@@ -37,7 +37,12 @@ function fakePlayerDb(calls) {
       }
       if (text.includes("count(*)::int") && text.includes("dune.items")) return { rows: [{ count: 1 }] };
       if (text.includes("max(position_index)")) return { rows: [{ position_index: 2 }] };
-      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 501, stats: { FCustomizationStats: [[], {}], FItemStackAndDurabilityStats: [[], { CurrentDurability: 80, MaxDurability: 100 }] }, template_id: "UniqueSword_05" }] };
+      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 501, stats: {
+        FCustomizationStats: [[], {}],
+        FItemStackAndDurabilityStats: [[], { CurrentDurability: 80, MaxDurability: 100 }],
+        ...(augmentedStats ? { FAugmentedItemStats: augmentedStats } : {})
+      }, template_id: templateId }] };
+      if (text.startsWith("select name from dune.specialization_keystones_map")) return { rows: slotNames.map((name) => ({ name })) };
       if (text.includes("stats ? 'FAugmentItemStats'")) {
         const requested = Array.isArray(values[0]) ? values[0] : [];
         const known = new Map([
@@ -246,4 +251,33 @@ test("augment regression: prevent duplicate augment application", async () => {
   assert.deepEqual(result.augments, [AUGMENT_MELEE_DAMAGE]);
   assert.deepEqual(result.previous, [AUGMENT_MELEE_DAMAGE]);
   assert.deepEqual(result.slotUnlocks.keystoneIds, [44, 45, 46]);
+});
+
+test("Blood and Ice utility and carried PSU edits enforce compatibility and preserve native fields", async () => {
+  const entries = [
+    ["HoltzmanShieldActiveDrain_Unique_01", ["T6_Augment_Shield1"], ["Crafting_CraftingKeystone_UtilityAugmentSlots11"], [211]],
+    ["PowerPack_Unique_Regen_06", ["T6_Augment_Powerpack1"], ["Crafting_CraftingKeystone_UtilityAugmentSlots11"], [211]],
+    ["BuggyGenerator_PolarCap_6_Unique", ["T6_Augment_Vehicle_Armor1", "T6_Augment_Vehicle_GroundHandling1"],
+      ["Crafting_CraftingKeystone_VehicleAugmentSlots9", "Crafting_CraftingKeystone_VehicleAugmentSlots81"], [222, 228]]
+  ];
+  for (const [templateId, augments, slotNames, ids] of entries) {
+    const calls = [];
+    const db = fakePlayerDb(calls, { templateId, slotNames, augmentedStats: [["Native"], { NativeField: 42 }] });
+    const result = await augmentInventoryItem(db, 123, 501, { augments });
+    assert.deepEqual(result.slotUnlocks.keystoneIds, ids);
+    const row = calls.find((query) => query.text.includes("update dune.items set stats"));
+    const stats = JSON.parse(row.values[0]);
+    assert.deepEqual(stats.FAugmentedItemStats[0], ["Native"]);
+    assert.equal(stats.FAugmentedItemStats[1].NativeField, 42);
+    assert.deepEqual(stats.FAugmentedItemStats[1].AppliedAugments, augments.map((Name) => ({ Name })));
+  }
+});
+
+test("new slots reject the wrong augment family, excess augments and older game builds", async () => {
+  const calls = [];
+  const shield = fakePlayerDb(calls, { templateId: "HoltzmanShieldActiveDrain_Unique_01" });
+  await assert.rejects(augmentInventoryItem(shield, 123, 501, { augments: ["T6_Augment_Powerpack1"] }), /Select compatible/);
+  await assert.rejects(augmentInventoryItem(shield, 123, 501, { augments: ["T6_Augment_Shield1", "T6_Augment_Shield2"] }), /up to 1/);
+  await assert.rejects(augmentInventoryItem(shield, 123, 501, { augments: ["T6_Augment_Shield1"] }), /Blood and Ice game update/);
+  assert.ok(!calls.some((query) => query.text.includes("update dune.items")));
 });

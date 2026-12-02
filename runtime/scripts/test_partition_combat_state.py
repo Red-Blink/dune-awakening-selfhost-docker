@@ -59,6 +59,42 @@ class BoolNormalizationTests(unittest.TestCase):
             self.assertIsNone(usersettings.bool_or_none(text), msg=repr(text))
 
 
+class PolarCombatModeTests(unittest.TestCase):
+    def test_updates_selected_worlds_without_touching_other_partition_selectors(self):
+        profile = usersettings.parse_profile_text(
+            "[Global:/Script/DuneSandbox.PvpPveSettings]\n"
+            "m_bShouldForceEnablePvpOnAllPartitions=False\n"
+            "+m_PvpEnabledPartitions=8\n"
+            "+m_PvpEnabledPartitions=45\n"
+            "[Map:PolarCap_1:/Script/DuneSandbox.PvpPveSettings]\n"
+            "+m_PveEnabledPartitions=46\n"
+            "[Partition:PolarCap_1:45:/Script/DuneSandbox.PvpPveSettings]\n"
+            "+m_PvpEnabledPartitions=45\n"
+        )
+        existing = usersettings.profile_partition_values(profile, "PolarCap_1", "45")
+        self.assertEqual(usersettings.resolve_partition_combat_state(existing)["state"], "PVP")
+        usersettings.set_polar_combat_modes(profile, [("45", "pve"), ("46", "pvp")])
+        for map_name, partition, expected in [("DeepDesert_1", "8", "PVP"), ("PolarCap_1", "45", "PVE"), ("PolarCap_1", "46", "PVP")]:
+            values = usersettings.profile_partition_values(profile, map_name, partition)
+            self.assertEqual(usersettings.resolve_partition_combat_state(values)["state"], expected)
+        compiled = usersettings.compiled_usergame_ini(profile, "PolarCap_1", "46")
+        self.assertIn("m_bShouldForceEnablePvpOnAllPartitions=False", compiled)
+        self.assertIn("bServerPVE=False", compiled)
+        self.assertIn("+m_PvpEnabledPartitions=8", compiled)
+        self.assertEqual(compiled.count("+m_PvpEnabledPartitions=46"), 1)
+        self.assertNotIn("Partitions=45", compiled)
+        self.assertNotIn("+m_PveEnabledPartitions=46", compiled)
+
+    def test_rejects_pve_under_force_all_without_partially_applying_other_changes(self):
+        profile = usersettings.parse_profile_text(
+            "[Global:/Script/DuneSandbox.PvpPveSettings]\nm_bShouldForceEnablePvpOnAllPartitions=True\n"
+        )
+        original = usersettings.serialize_profile(profile)
+        with self.assertRaisesRegex(SystemExit, "PvP On All Partitions"):
+            usersettings.set_polar_combat_modes(profile, [("45", "pvp"), ("46", "pve")])
+        self.assertEqual(usersettings.serialize_profile(profile), original)
+
+
 class PartitionResolverPrecedenceTests(unittest.TestCase):
     def test_partition_pvp_true_pve_false_is_pvp(self):
         result = usersettings.resolve_partition_combat_state(

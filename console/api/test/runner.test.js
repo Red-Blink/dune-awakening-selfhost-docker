@@ -9,6 +9,14 @@ import { CURRENT_GAME_LOG_SCRIPT, appendBoundedOutput, buildDuneArgs, dockerCont
 import { redact } from "../src/redact.js";
 import { taskOperations } from "../src/tasks.js";
 
+test("validates Polar Sink combat configuration before dispatching it", () => {
+  const payload = { map: "PolarCap_1", count: 2, combatModes: [{ world: 2, mode: "pvp" }] };
+  assert.deepEqual(buildDuneArgs("sietchesSetMax", payload), ["sietches", "set-max", "PolarCap_1", "2", "2:pvp"]);
+  assert.throws(() => buildDuneArgs("sietchesSetMax", { ...payload, map: "Survival_1" }), /Invalid Polar Sink/);
+  assert.throws(() => buildDuneArgs("sietchesSetMax", { ...payload, count: 1 }), /one combat mode/);
+  assert.throws(() => buildDuneArgs("sietchesSetMax", { ...payload, combatModes: [...payload.combatModes, ...payload.combatModes] }), /one combat mode/);
+});
+
 test("validates known service names and aliases", () => {
   assert.equal(validateServiceName("gateway"), "gateway");
   assert.equal(validateServiceName("sgw"), "gateway");
