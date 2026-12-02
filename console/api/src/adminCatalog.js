@@ -163,6 +163,8 @@ export function listCatalogItems(repoRoot, { q = "", limit = 500 } = {}) {
         String(item.name || "").toLowerCase().includes(term) ||
         String(item.category || "").toLowerCase().includes(term);
     })
+    // Array.prototype.sort is stable, so named items keep catalog order.
+    .sort((a, b) => Number(hasPlaceholderName(a)) - Number(hasPlaceholderName(b)))
     .slice(0, max)
     .map((item) => normalizeItem(item, repoRoot));
 }
@@ -281,6 +283,17 @@ export function itemIsRankedSchematic(item = {}, grade = 0) {
   return itemIsSchematic(item) && Number.isInteger(value) && value > 0 && value <= 5;
 }
 
+// Funcom ships some rows with an unfinished name: a PH_/XX_/NA_ prefix (cut or
+// placeholder text) or the untranslated string key (for example
+// "CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME"). They stay in the catalog so an
+// admin can still grant them by id, but they are flagged and sorted after the
+// named items so a search shows the real ones first.
+const PLACEHOLDER_NAME = /^(?:PH_|XX_|NA_)|^[A-Z][A-Z0-9_]*_NAME$/;
+
+export function hasPlaceholderName(item = {}) {
+  return PLACEHOLDER_NAME.test(String(item.name || "").trim());
+}
+
 function normalizeItem(item, repoRoot = "") {
   const id = String(item.id || "").trim();
   if (!/^[A-Za-z0-9_./:&-]{1,240}$/.test(id)) throw new Error("Invalid resolved item id");
@@ -294,6 +307,7 @@ function normalizeItem(item, repoRoot = "") {
     image
   };
   if (item.group) result.group = String(item.group);
+  if (hasPlaceholderName(item)) result.placeholderName = true;
   if (isDirectCustomizationUnlock(item)) result.directUnlock = true;
   if (item.volume !== undefined && item.volume !== null) result.volume = Number(item.volume);
   if (isValidStackSize(item.stackSize)) result.stackSize = item.stackSize;

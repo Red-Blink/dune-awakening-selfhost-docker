@@ -23,6 +23,17 @@ test("Polar Sink rolling restart waits for each world and preserves the write wi
   ]);
 });
 
+test("Polar Sink combat changes restart only affected running worlds", async () => {
+  const touched = [];
+  await restartRunningPolarWorlds(async (operation, target) => {
+    if (operation === "mapsRunningPolarWorlds") return { stdout: "69\n71\n" };
+    touched.push([operation, target.target]);
+  }, async (target) => touched.push(["flush", target.target]), new Set(["71", "73"]));
+  assert.deepEqual(touched, [
+    ["mapsDespawn", "71"], ["flush", "71"], ["mapsSpawnPolarWorld", "71"], ["mapsWaitPolarWorld", "71"]
+  ]);
+});
+
 test("task manager creates and completes allowlisted dune tasks", async () => {
   const dir = mkdtempSync(join(tmpdir(), "arrakis-task-"));
   const duneScript = join(dir, "dune");

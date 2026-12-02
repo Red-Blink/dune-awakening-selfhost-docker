@@ -18,6 +18,7 @@ type AugmentCompatibilityCatalog = {
   augments: Record<string, { name: string; tags: string[]; gradeEffects?: Record<string, string[]>; effectSummary?: string }>;
   methodItems: Record<string, string[]>;
   itemAliases?: Record<string, string[]>;
+  equipmentSlots: Record<string, { kind: "shield" | "powerPack" | "vehiclePsu"; slots: number; tag: string }>;
 };
 
 const catalog = augmentCompatibility as AugmentCompatibilityCatalog;
@@ -42,11 +43,18 @@ function itemDisplayName(item: AugmentableItem) {
   return String(item.name || "").trim();
 }
 
-export function augmentItemKind(item: AugmentableItem): "schematic" | "clothing" | "weapon" | "other" {
+function equipmentAugmentProfile(item: AugmentableItem) {
+  const template = item.templateId || item.template_id || item.itemId || item.id || "";
+  return Object.hasOwn(catalog.equipmentSlots, template) ? catalog.equipmentSlots[template] : undefined;
+}
+
+export function augmentItemKind(item: AugmentableItem): "schematic" | "clothing" | "weapon" | "other" | "shield" | "powerPack" | "vehiclePsu" {
   const text = itemText(item);
   const category = String(item.category || "").toLowerCase();
   const source = String(item.source || "").toLowerCase();
   if (category === "schematics" || source === "schematics" || /_schematic$/i.test(text) || /schematic$/i.test(text)) return "schematic";
+  const equipment = equipmentAugmentProfile(item);
+  if (equipment) return equipment.kind;
   if (
     category === "clothing" ||
     source === "clothing" ||
@@ -61,6 +69,8 @@ export function augmentItemKind(item: AugmentableItem): "schematic" | "clothing"
 }
 
 function inferItemTags(item: AugmentableItem) {
+  const equipment = equipmentAugmentProfile(item);
+  if (equipment) return [equipment.tag];
   const nameTags = namedItemTags.get(normalizeName(itemDisplayName(item)));
   if (nameTags?.length) return nameTags;
   for (const value of [item.templateId, item.template_id, item.itemId, item.id]) {
@@ -71,12 +81,12 @@ function inferItemTags(item: AugmentableItem) {
 }
 
 export function augmentLimitForItem(item: AugmentableItem) {
-  return augmentItemKind(item) === "clothing" ? 2 : 3;
+  return equipmentAugmentProfile(item)?.slots ?? (augmentItemKind(item) === "clothing" ? 2 : 3);
 }
 
 export function itemCanUseAugments(item: AugmentableItem) {
   const kind = augmentItemKind(item);
-  if (kind !== "clothing" && kind !== "weapon") return false;
+  if (kind === "schematic" || kind === "other") return false;
   return inferItemTags(item).length > 0;
 }
 

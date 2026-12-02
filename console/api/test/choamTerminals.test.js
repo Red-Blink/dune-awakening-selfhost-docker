@@ -1,9 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CHOAM_TRADE_CENTERS, choamTerminalInternals, derivePlacementFromPlayer, evaluatePlacementBounds, setChoamTerminalPosition, choamTerminalOverview, evaluateCaptureFreshness, clearChoamTerminalPosition } from "../src/services/choamTerminals.js";
+import { CHOAM_TRADE_CENTERS, choamTerminalInternals, derivePlacementFromPlayer, evaluatePlacementBounds, setChoamTerminalPosition, choamTerminalOverview, evaluateCaptureFreshness, clearChoamTerminalPosition, installChoamTerminals, removeChoamTerminals } from "../src/services/choamTerminals.js";
 
-test("CHOAM trade-center catalog contains the four Hagga Basin trade centers", () => {
-  assert.deepEqual(CHOAM_TRADE_CENTERS.map((entry) => entry.key), ["griffins-reach", "the-crossroads", "pinnacle-station", "the-anvil"]);
+test("CHOAM trade-center catalog contains the four Hagga Basin posts and the Polar Cap post", () => {
+  assert.deepEqual(CHOAM_TRADE_CENTERS.map((entry) => entry.key), ["griffins-reach", "the-crossroads", "pinnacle-station", "the-anvil", "polar-cap-trade-post"]);
+});
+
+// dune.actors.map and dune.world_partition.map use different names for Hagga
+// Basin; mixing them up installs terminals no partition loads.
+test("every trade center names both its actor map and its partition map", () => {
+  const maps = Object.fromEntries(CHOAM_TRADE_CENTERS.map((entry) => [entry.key, [entry.actorMap, entry.partitionMap]]));
+  assert.deepEqual(maps["the-anvil"], ["HaggaBasin", "Survival_1"]);
+  assert.deepEqual(maps["polar-cap-trade-post"], ["PolarCap_1", "PolarCap_1"]);
+  assert.ok(CHOAM_TRADE_CENTERS.every((entry) => entry.mapName && entry.actorMap && entry.partitionMap));
 });
 
 test("every CHOAM trade center has a complete verified transform", () => {
@@ -75,7 +84,7 @@ test("yaw survives a quaternion round trip, including the negative-w half", () =
 test("non-numeric capture input is rejected rather than coerced", () => {
   assert.throws(() => derivePlacementFromPlayer("the-anvil", { x: "nope", y: 0, z: 0, yaw: 0 }), /X must be a number/);
   assert.throws(() => derivePlacementFromPlayer("the-anvil", { x: 0, y: 0, z: 0, yaw: null }), /Facing must be a number/);
-  assert.throws(() => derivePlacementFromPlayer("not-a-post", { x: 0, y: 0, z: 0, yaw: 0 }), /valid Hagga Basin trade post/);
+  assert.throws(() => derivePlacementFromPlayer("not-a-post", { x: 0, y: 0, z: 0, yaw: 0 }), /valid trade post/);
 });
 
 const ANVIL = CHOAM_TRADE_CENTERS.find((entry) => entry.key === "the-anvil").transform;
@@ -117,12 +126,126 @@ function stubDb(overrideRows) {
       }
       if (sql.includes("to_regclass('dune.admin_choam_terminals')")) return { rows: [{ exists: true }] };
       if (sql.includes("to_regclass('dune.actors')")) return { rows: [{ actors: true, inventories: true, world_partition: true }] };
+      if (sql.includes("map = any(")) {
+        return { rows: [
+          { partition_map: "Survival_1", partition_id: "1", dimension_index: 0, label: "Sietch 1" },
+          { partition_map: "Survival_1", partition_id: "37", dimension_index: 1, label: "Sietch 2" },
+          { partition_map: "PolarCap_1", partition_id: "42", dimension_index: 0, label: "PolarCap_1_0" },
+          { partition_map: "PolarCap_1", partition_id: "45", dimension_index: 1, label: "PolarCap_1_1" },
+          { partition_map: "PolarCap_1", partition_id: "46", dimension_index: 2, label: "PolarCap_1_2" }
+        ] };
+      }
       if (sql.includes("dune.world_partition")) return { rows: [{ partition_id: "1", dimension_index: 0, label: "Sietch 1" }] };
       if (sql.includes("dune.admin_choam_terminals t")) return { rows: [] };
       throw new Error(`unexpected query: ${sql.slice(0, 60)}`);
     }
   };
 }
+
+test("overview counts active instances on each trade post's own map", async () => {
+  const overview = await choamTerminalOverview(stubDb([]));
+  const counts = Object.fromEntries(overview.tradeCenters.map((entry) => [entry.key, entry.instanceCount]));
+  assert.equal(counts["the-anvil"], 2);
+  assert.equal(counts["polar-cap-trade-post"], 3);
+  const polar = overview.tradeCenters.find((entry) => entry.key === "polar-cap-trade-post");
+  assert.deepEqual(polar.instances.map((entry) => entry.partition_id), ["42", "45", "46"]);
+});
+
+test("a single-partition install only writes that partition", async () => {
+  const inserted = [];
+  const tx = {
+    query: async (sql, params = []) => {
+      if (sql.includes("to_regclass('dune.actors')")) return { rows: [{ actors: true, inventories: true, world_partition: true }] };
+      if (sql.includes("from dune.admin_choam_terminal_positions")) return { rows: [] };
+      if (sql.includes("from dune.world_partition")) {
+        return { rows: [{ partition_id: "42", dimension_index: 0, label: "PolarCap_1_0" }, { partition_id: "45", dimension_index: 1, label: "PolarCap_1_1" }] };
+      }
+      if (sql.includes("insert into dune.actors")) {
+        inserted.push(params[8]);
+        return { rows: [{ id: "77" }] };
+      }
+      return { rows: [], rowCount: 0 };
+    }
+  };
+  const db = { query: tx.query, transaction: async (fn) => fn(tx) };
+  const result = await installChoamTerminals(db, { tradeCenterKey: "polar-cap-trade-post", dimensionIndex: 1 });
+  assert.deepEqual(inserted, ["45"]);
+  assert.deepEqual(result.created.map((entry) => entry.dimensionIndex), [1]);
+  await assert.rejects(() => installChoamTerminals(db, { tradeCenterKey: "polar-cap-trade-post", dimensionIndex: 9 }), /Polar Cap partitions are inactive/);
+  await assert.rejects(() => installChoamTerminals(db, { tradeCenterKey: "polar-cap-trade-post", dimensionIndex: -1 }), /non-negative/);
+});
+
+test("a single-partition remove scopes both deletes to that partition", async () => {
+  const calls = [];
+  const tx = {
+    query: async (sql, params = []) => {
+      calls.push({ sql, params });
+      if (sql.includes("select actor_id::text")) return { rows: [{ actor_id: "5", dimension_index: 1 }] };
+      return { rows: [], rowCount: 1 };
+    }
+  };
+  const db = { query: async () => ({ rows: [{ exists: true }] }), transaction: async (fn) => fn(tx) };
+  const result = await removeChoamTerminals(db, { tradeCenterKey: "polar-cap-trade-post", dimensionIndex: 1 });
+  assert.equal(result.removed, 1);
+  const scoped = calls.filter((call) => call.sql.includes("admin_choam_terminals") && !call.sql.includes("advisory"));
+  assert.equal(scoped.length, 2);
+  assert.ok(scoped.every((call) => call.params[1] === 1), "select and delete must both carry the partition");
+});
+
+test("moving an installed terminal reinstalls only the partitions that had one", async () => {
+  const inserted = [];
+  const tx = {
+    query: async (sql, params = []) => {
+      if (sql.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (sql.includes("count(*)::int as installed")) return { rows: [{ installed: 1 }] };
+      if (sql.includes("from dune.admin_choam_terminal_positions")) return { rows: [] };
+      if (sql.includes("select actor_id::text")) return { rows: [{ actor_id: "5", dimension_index: 1 }] };
+      if (sql.includes("from dune.world_partition")) {
+        return { rows: [{ partition_id: "42", dimension_index: 0, label: "PolarCap_1_0" }, { partition_id: "45", dimension_index: 1, label: "PolarCap_1_1" }] };
+      }
+      if (sql.includes("insert into dune.actors")) {
+        inserted.push(params[8]);
+        return { rows: [{ id: "78" }] };
+      }
+      return { rows: [], rowCount: 0 };
+    }
+  };
+  const db = { transaction: async (fn) => fn(tx) };
+  const base = CHOAM_TRADE_CENTERS.find((entry) => entry.key === "polar-cap-trade-post").transform;
+  const result = await setChoamTerminalPosition(db, { tradeCenterKey: "polar-cap-trade-post", x: base.x, y: base.y, z: base.z, yaw: 0, applyNow: true });
+  assert.deepEqual(inserted, ["45"]);
+  assert.deepEqual(result.moved, { removed: 1, created: 1 });
+});
+
+test("installing the Polar Cap post writes PolarCap_1 actors into PolarCap_1 partitions", async () => {
+  const partitionMaps = [];
+  const actorMaps = [];
+  const tx = {
+    query: async (sql, params = []) => {
+      if (sql.includes("to_regclass('dune.actors')")) return { rows: [{ actors: true, inventories: true, world_partition: true }] };
+      if (sql.includes("from dune.admin_choam_terminal_positions")) return { rows: [] };
+      if (sql.includes("from dune.world_partition")) {
+        partitionMaps.push(params[0]);
+        return { rows: [{ partition_id: "42", dimension_index: 0, label: "PolarCap_1_0" }, { partition_id: "45", dimension_index: 1, label: "PolarCap_1_1" }] };
+      }
+      if (sql.includes("from dune.actors") && sql.includes("power(")) {
+        actorMaps.push(params[7]);
+        return { rows: [] };
+      }
+      if (sql.includes("insert into dune.actors")) {
+        actorMaps.push(params[11]);
+        return { rows: [{ id: String(900 + actorMaps.length) }] };
+      }
+      return { rows: [], rowCount: 0 };
+    }
+  };
+  const db = { query: tx.query, transaction: async (fn) => fn(tx) };
+  const result = await installChoamTerminals(db, { tradeCenterKey: "polar-cap-trade-post" });
+  assert.deepEqual(partitionMaps, ["PolarCap_1"]);
+  assert.equal(result.created.length, 2);
+  assert.deepEqual(result.created.map((entry) => entry.partitionId), ["42", "45"]);
+  assert.ok(actorMaps.length === 4 && actorMaps.every((map) => map === "PolarCap_1"), `actor maps: ${actorMaps}`);
+});
 
 test("overview reports shipped defaults when nothing is overridden", async () => {
   const overview = await choamTerminalOverview(stubDb([]));
@@ -289,4 +412,28 @@ test("clearing a position probes for the table only after taking the lock", asyn
   const result = await clearChoamTerminalPosition(db, { tradeCenterKey: "the-anvil" });
   assert.equal(result.cleared, 1);
   assert.deepEqual(order.slice(0, 2), ["lock", "probe"]);
+});
+
+test("invalid dimensions cannot fall back to the first partition or all partitions", async () => {
+  for (const dimensionIndex of [false, [], {}, "", " ", "1e0", -1, 2147483648]) {
+    const options = { tradeCenterKey: "polar-cap-trade-post", dimensionIndex };
+    await assert.rejects(installChoamTerminals({}, options), /non-negative dimension index/);
+    await assert.rejects(removeChoamTerminals({}, options), /non-negative dimension index/);
+  }
+});
+
+test("moving a terminal refuses a partial reinstall when a dimension became inactive", async () => {
+  const tx = {
+    query: async (sql) => {
+      if (sql.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (sql.includes("count(*)::int as installed")) return { rows: [{ installed: 2 }] };
+      if (sql.includes("select actor_id::text")) return { rows: [{ actor_id: "4", dimension_index: 0 }, { actor_id: "5", dimension_index: 1 }] };
+      if (sql.includes("dune.world_partition")) return { rows: [{ partition_id: "42", dimension_index: 0 }] };
+      assert.ok(!sql.includes("insert into dune.actors"), "must not reinstall only the active subset");
+      return { rows: [] };
+    }
+  };
+  await assert.rejects(setChoamTerminalPosition({ transaction: (fn) => fn(tx) }, {
+    tradeCenterKey: "the-anvil", x: ANVIL.x, y: ANVIL.y, z: ANVIL.z, yaw: 0, applyNow: true
+  }), /Hagga Basin partitions are inactive/);
 });

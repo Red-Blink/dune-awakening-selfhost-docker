@@ -697,7 +697,7 @@ effective_memory_for_map() {
   local partition="${2:-}"
   local partition_key map_key configured recommended
 
-  if [ -n "$partition" ]; then
+  if [ -n "$partition" ] && [ "${map,,}" != "polarcap_1" ]; then
     partition_key="DUNE_MEMORY_PARTITION_${partition}"
     configured="${!partition_key:-}"
     if [ -n "$configured" ]; then

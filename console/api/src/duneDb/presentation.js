@@ -1,3 +1,5 @@
+import { RESEARCH_TAB_NAME, researchStackOf, researchTabCategory, researchTabKeys } from "./researchWaterDisciplineTab.js";
+
 const CUMULATIVE_XP_BY_LEVEL = [
   0, 40, 215, 440, 740, 1240, 1790, 2390, 2990, 3590, 4190,
   4790, 5390, 5990, 6590, 7190, 7790, 8390, 8990, 9590, 10190,
@@ -372,7 +374,34 @@ export function researchType(itemKey) {
   return "Research";
 }
 
+// The Research screen tab an entry sits on when it is not one of the main ones: "Water Discipline" for the entries of the
+// game's Water Discipline tab (game 1.6.0.0), else "". The tab is named like the game's tab, as the Tau editor names it.
+export function researchTab(itemKey) {
+  return researchTabCategory(itemKey) ? RESEARCH_TAB_NAME : "";
+}
+
+// researchStackOf(itemKey) is, for an entry that is a member of a group card of the tab, the key of that group (the page draws
+// the group, not the member), else "".
+export { researchStackOf };
+
+// Every entry of the tab as the table has it, listed whether or not the character has it: the game writes research entries
+// lazily, so the page takes its sections, cards and totals from this list and draws the ones a listing lacks as not available.
+// Read-only display data.
+export function researchTabEntries() {
+  return researchTabKeys()
+    .map((itemKey) => ({
+      itemKey,
+      displayName: researchDisplayName(itemKey),
+      category: researchTabCategory(itemKey),
+      type: researchType(itemKey),
+      stackOf: researchStackOf(itemKey)
+    }))
+    .sort((a, b) => a.itemKey.localeCompare(b.itemKey));
+}
+
 export function researchCategory(itemKey) {
+  const tabCategory = researchTabCategory(itemKey);
+  if (tabCategory) return tabCategory;
   const value = String(itemKey || "").toLowerCase();
   if (/(unique|recyclerdummy)/.test(value)) return "Uniques";
   if (/(vehicle|sandbike|buggy|orni|ornithopter|thopter|repairtool|welding|fuel)/.test(value)) return "Vehicles";
@@ -385,6 +414,9 @@ export function researchCategory(itemKey) {
 }
 
 export function researchProductGroup(itemKey, category = "") {
+  // The product group of an entry of the tab is its section (the game's own group label is not known).
+  const tabCategory = researchTabCategory(itemKey);
+  if (tabCategory) return tabCategory;
   const value = String(itemKey || "").toLowerCase();
   if (/(t6|plastanium|regis)/.test(value)) return "Plastanium Products";
   if (/(t5|duraluminum|duraluminium)/.test(value)) return "Duraluminum Products";
