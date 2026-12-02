@@ -76,8 +76,13 @@ facility_text = facility_line.group(1).replace("\\n", "\n")
 facility_config = configparser.ConfigParser(strict=True)
 facility_config.read_string(facility_text)
 assert facility_config.getint(facility, "NumExtraServers") == 0, facility
-# Mirror the other CB_Dungeon sections exactly: no cap or party overrides.
-assert set(facility_config.options(facility)) == {"numextraservers"}, facility_config.options(facility)
+# Funcom's own 1.6.0 config admits one party of up to four players per copy of
+# the Facility (and the same for The Pit and the party-isolated Overland maps).
+assert facility_config.getint(facility, "MaxParties") == 1, "The Facility must admit one party per copy"
+assert facility_config.getint(facility, "PlayerHardCap") == 4, "The Facility is a four-player copy"
+assert facility_config.get(facility, "QueueFailMap") == "Overmap"
+assert facility_config.getboolean(facility, "AllowQueueingOnLogin") is False
+# The other CB_Dungeon sections carry no cap or party override.
 for dungeon in ["CB_Dungeon_Hephaestus", "CB_Dungeon_OldCarthag", "CB_Dungeon_ThePit"]:
     assert set(config.options(dungeon)) == {"numextraservers"}, dungeon
 assert config.get("InstancingModes", "Survival_1") == "Dimension"
