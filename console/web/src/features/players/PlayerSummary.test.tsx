@@ -10,6 +10,7 @@ vi.mock("../../api/players", () => ({
     progression: vi.fn(),
     intel: vi.fn(),
     solarisCoin: vi.fn(),
+    processedIce: vi.fn(),
     vitals: vi.fn(),
     dungeons: vi.fn()
   }
@@ -33,6 +34,7 @@ beforeEach(() => {
   vi.mocked(playersApi.progression).mockResolvedValue({ capabilities: {} });
   vi.mocked(playersApi.intel).mockResolvedValue({ capabilities: {} });
   vi.mocked(playersApi.solarisCoin).mockResolvedValue({ capabilities: {} });
+  vi.mocked(playersApi.processedIce).mockResolvedValue({ capabilities: {} });
   vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: {} });
   vi.mocked(playersApi.dungeons).mockResolvedValue({ capabilities: {} });
 });
@@ -822,6 +824,38 @@ describe("PlayerSummary", () => {
         expect(playersApi.solarisCoin).toHaveBeenCalledWith("91");
       });
       expect(screen.queryByText("Solari Coin")).not.toBeInTheDocument();
+    });
+  });
+
+  describe("Processed Ice", () => {
+    it("renders the summed Processed Ice stacks next to the other currencies", async () => {
+      vi.mocked(playersApi.processedIce).mockResolvedValue({ capabilities: { processedIce: true }, total: 1234 });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByText("Processed Ice")).toBeInTheDocument();
+        expect(screen.getByText((1234).toLocaleString())).toBeInTheDocument();
+      });
+    });
+
+    it("renders nothing extra when Processed Ice is unsupported by the schema", async () => {
+      vi.mocked(playersApi.processedIce).mockResolvedValue({ capabilities: { processedIce: false }, reason: "Unsupported" });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(playersApi.processedIce).toHaveBeenCalledWith("91");
+      });
+      expect(screen.queryByText("Processed Ice")).not.toBeInTheDocument();
     });
   });
 });

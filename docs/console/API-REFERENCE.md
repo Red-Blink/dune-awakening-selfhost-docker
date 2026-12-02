@@ -253,6 +253,7 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | GET | `/api/players/{playerId}/bases` | List the bases the player holds a roster rank on (one request, capped at 5,000 rows), with the player's access relationship. Optional `?access=owner\|coowner` narrows to rank 1 / rank 2 (default and any other value: all roster ranks; guild/public access is per-piece, so it is not listed here), and the totals follow the filter. Also accepts `q`, `sortColumn`, `sortDirection` | `playerId`, `q?`, `access?` (`owner` or `coowner`), `sortColumn?`, `sortDirection?` |
 | GET | `/api/players/{playerId}/currency` | Get player currency totals | `playerId` |
 | GET | `/api/players/{playerId}/solaris-coin` | Get Solaris Coin total | `playerId` |
+| GET | `/api/players/{playerId}/processed-ice` | Get Processed Ice total (game 1.6.0 item currency, stacks held in the player's inventories) | `playerId` |
 | GET | `/api/players/{playerId}/factions` | Get faction reputation | `playerId` |
 | GET | `/api/players/{playerId}/intel` | Get intel data | `playerId` |
 | GET | `/api/players/{playerId}/specs` | Get skill specializations. Each `skillModules` row carries the raw `skill_points_spent` (the game stores a cumulative point *cost*, not a rank) plus `max_level` from the catalog and the `level` resolved against that module's `pointLadder` in `runtime/data/admin-skill-modules.json` — read `level` for the rank | `playerId` |
