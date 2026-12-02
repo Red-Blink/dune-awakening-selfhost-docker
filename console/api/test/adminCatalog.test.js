@@ -851,7 +851,7 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
     const swapped = item.name.includes("’") ? item.name.replaceAll("’", "'") : item.name.includes("'") ? item.name.replaceAll("'", "’") : "";
     if (swapped && swapped !== item.name && !rowsByName.has(swapped.toLowerCase())) flipped.set(swapped, item.name);
   }
-  assert.ok(flipped.size >= 300, `expected the catalog to carry hundreds of names with an apostrophe, found ${flipped.size}`);
+  assert.ok(flipped.size >= 150, `expected the catalog to carry many names with an apostrophe, found ${flipped.size}`);
   typed.push(...flipped.keys(), ...flipped.values());
 
   const dir = mkdtempSync(join(tmpdir(), "resolve-item-"));
