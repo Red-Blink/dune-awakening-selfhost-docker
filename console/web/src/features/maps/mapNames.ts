@@ -47,7 +47,9 @@ const MAP_FRIENDLY_NAMES: Readonly<Record<string, string>> = Object.freeze({
   dlc_story_lostharvest_ecolabb: "Lost Harvest Ecolab B",
   dlc_story_lostharvest_forgottenlab: "Lost Harvest Forgotten Lab",
   story_faction_outpost_atre: "Arsunt Garrison (Atreides)",
-  story_faction_outpost_hark: "Arsunt Garrison (Harkonnen)"
+  story_faction_outpost_hark: "Arsunt Garrison (Harkonnen)",
+  sietchtabr: "Sietch Tabr",
+  standalone_story_sietchtabr: "Sietch Tabr"
 });
 
 export function friendlyMapName(mapId: unknown) {
