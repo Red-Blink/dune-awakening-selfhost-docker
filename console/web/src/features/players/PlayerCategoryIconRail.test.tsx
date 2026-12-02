@@ -33,4 +33,20 @@ describe("PlayerCategoryIconRail", () => {
     expect(screen.getByTitle("The category")).toHaveAttribute("aria-pressed", "false");
     expect(document.querySelector(".playerAdmin_iconRailLabel")?.textContent).toBe("Water Discipline Tab");
   });
+
+  it("gives two entries with the same label different keys, so React reports no duplicate key", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const options = [
+        { value: "Water Discipline", label: "Water Discipline" },
+        { value: "tab:Water Discipline", label: "Water Discipline", textOnly: true }
+      ];
+      render(<PlayerCategoryIconRail options={options} value="" onChange={vi.fn()} />);
+      expect(document.querySelectorAll(".playerAdmin_iconRailButton")).toHaveLength(3);
+      const messages = errors.mock.calls.map((call) => String(call[0]) + " " + call.slice(1).join(" "));
+      expect(messages.filter((message) => /same key|unique "key"/.test(message))).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
 });

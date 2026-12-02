@@ -248,6 +248,30 @@ describe("CharacterAdminUI research tab", () => {
     await waitFor(() => expect(document.activeElement).toBe(card));
   });
 
+  it("does not reload the listing after a group unlock that was refused, because nothing was written", async () => {
+    vi.mocked(playersApi.unlockResearchGroup).mockRejectedValueOnce(new Error("The write failed. Nothing was changed."));
+    await openTabView();
+    const loads = vi.mocked(playersApi.researchItems).mock.calls.length;
+    fireEvent.click(within(cardOf("Insulated Stillsuit")).getByRole("button"));
+    await within(cardOf("Insulated Stillsuit")).findByText("No piece of this card was changed.");
+    expect(vi.mocked(playersApi.researchItems).mock.calls.length).toBe(loads);
+    // A group that was written does reload the listing, once.
+    fireEvent.click(within(cardOf("Insulated Stillsuit")).getByRole("button"));
+    await waitFor(() => expect(vi.mocked(playersApi.researchItems).mock.calls.length).toBe(loads + 1));
+  });
+
+  it("leaves the tab view when a reload brings back no entry of the tab", async () => {
+    await openTabView();
+    expect(screen.getByTitle(TAB_TITLE)).toHaveAttribute("aria-pressed", "true");
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: [rows[0], rows[1]], tabEntries, capabilities: { researchItems: true } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Reload" })[0]);
+    await waitFor(() => expect(screen.queryByTitle(TAB_TITLE)).toBeNull());
+    // The view is the whole list again, with the rows the listing has, and not an empty tab.
+    expect(screen.queryByRole("region", { name: "Construction" })).toBeNull();
+    expect(screen.getByText("Wall Panel")).toBeInTheDocument();
+    expect(screen.getByTitle("All Categories")).toHaveAttribute("aria-pressed", "true");
+  });
+
   it("shows Repairing... on a card that repairs and Researching... on one that researches, while the write runs", async () => {
     const broken = rows.map((row) => row.itemKey === iceName ? { ...row, researchPurchased: true, unlocked: false, needsUnlockRepair: true, unlockedState: "Purchased" } : row);
     vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: broken, tabEntries, capabilities: { researchItems: true } });

@@ -76,6 +76,51 @@ describe("research tab cards", () => {
     expect(filtered[0]).toMatchObject({ learned: 1 });
   });
 
+  it("keeps a group the game locks as one locked card with no action, even when its pieces could be unlocked", () => {
+    const rows = [marker({ locked: true }), piece("PieceA"), piece("PieceB"), piece("PieceC")];
+    const [card] = buildResearchCards(rows, stackEntries);
+    expect(card).toMatchObject({ kind: "lock", label: "Locked by the game", unlockKeys: [], isGroup: true });
+    // The pieces stay findable by the filter on the locked card.
+    expect(card.searchText).toContain("PieceB");
+  });
+
+  it("orders the cards of a section by name, whatever order the listing has them in", () => {
+    const names = ["Zulu", "alpha", "Mike", "Bravo"];
+    const cards = buildResearchCards(names.map((name) => row(name, { displayName: name })), []);
+    const [section] = researchCardSections(cards, []);
+    expect(section.shown.map((card) => card.name)).toEqual(["alpha", "Bravo", "Mike", "Zulu"]);
+  });
+
+  it("puts a card with no category, or one the table does not know, in a section of its own after the known ones", () => {
+    const cards = buildResearchCards([row("LoneA", { category: "Vehicles" }), row("LoneB", { category: "Zebra" }), row("LoneC", { category: "Apple" })], []);
+    expect(researchCardSections(cards, []).map((section) => section.category)).toEqual(["Vehicles", "Apple", "Zebra"]);
+  });
+
+  it("words a group whose remaining pieces cannot be bought by why they cannot", () => {
+    const heldBack = (over: Partial<ResearchCardRow> = {}) => ({ actionable: false, ...over });
+    // Nothing bought, one piece locked by the game and none buyable.
+    const [byGame] = buildResearchCards([marker(), piece("PieceA", heldBack({ locked: true })), piece("PieceB", heldBack({ locked: true })), piece("PieceC", heldBack({ locked: true }))], stackEntries);
+    expect(byGame).toMatchObject({ kind: "lock", label: "Locked by the game", unlockKeys: [], partial: false, leftOut: 3 });
+    // Nothing bought and the pieces are in the listing but cannot be unlocked here, and none is locked by the game.
+    const [here] = buildResearchCards([marker(), piece("PieceA", heldBack()), piece("PieceB", heldBack()), piece("PieceC", heldBack())], stackEntries);
+    expect(here).toMatchObject({ kind: "lock", label: "Cannot be unlocked here", unlockKeys: [] });
+    // Some bought: the count is part of the label.
+    const [some] = buildResearchCards([marker(), piece("PieceA", bought), piece("PieceB", heldBack({ locked: true })), piece("PieceC", heldBack({ locked: true }))], stackEntries);
+    expect(some).toMatchObject({ kind: "lock", label: "Locked: 1 of 3 pieces purchased", partial: true, leftOut: 2 });
+    // None of the pieces is in the listing: the game has not written them.
+    const [missing] = buildResearchCards([marker()], stackEntries);
+    expect(missing).toMatchObject({ kind: "miss", label: "Not purchased", unlockKeys: [] });
+    const [absent] = buildResearchCards([], stackEntries);
+    expect(absent).toMatchObject({ kind: "miss", label: "Not in the game data yet" });
+  });
+
+  it("keeps a card that has no name, sorted first", () => {
+    const rows = [row("LoneA", { displayName: "" }), row("LoneB", { displayName: "Beta" })];
+    const cards = buildResearchCards(rows, [entryOf("LoneA", "Construction", "Building"), entryOf("LoneB", "Construction", "Building")]);
+    expect(cards.map((card) => card.key)).toEqual(["LoneA", "LoneB"]);
+    expect(researchCardSections(cards, [])[0].shown.map((card) => card.key)).toEqual(["LoneA", "LoneB"]);
+  });
+
   it("words a group result in whole phrases, singular and plural, and counts the pieces left out", () => {
     expect(groupResultLines({ changed: true, unlocked: ["A"], repaired: [], skippedLocked: [], skippedMissing: [], groupMarked: true })).toEqual([
       "Researched 1 piece.", "The group entry is marked purchased.", "The player will see it on next login."
