@@ -7147,18 +7147,24 @@ td .inline-action-result-wrap { flex: 1 0 100%; justify-content: flex-start; min
 .choam-terminals-editor { display: grid; gap: 14px; }
 .choam-terminals-toolbar { display: flex; align-items: center; gap: 12px; }
 .choam-terminals-toolbar p { margin: 0; color: var(--ink-k, #bcae98); }
-.choam-terminals-table { min-width: 720px; }
+.choam-terminals-table { min-width: 860px; }
 .choam-terminals-table th, .choam-terminals-table td { vertical-align: middle; }
-.choam-terminals-table th:first-child, .choam-terminals-table td:first-child { width: 28%; }
-.choam-terminals-table th:nth-child(2), .choam-terminals-table td:nth-child(2) { width: 18%; text-align: center; }
-.choam-terminals-table th:nth-child(3), .choam-terminals-table td:nth-child(3) { width: 14%; text-align: center; }
-.choam-terminals-table th:nth-child(4), .choam-terminals-table td:nth-child(4) { width: 18%; text-align: center; }
-.choam-terminals-table th:last-child, .choam-terminals-table td:last-child { width: 22%; text-align: center; }
+.choam-terminals-table th:first-child, .choam-terminals-table td:first-child { width: 20%; }
+.choam-terminals-table th:nth-child(2), .choam-terminals-table td:nth-child(2) { width: 14%; text-align: center; }
+.choam-terminals-table th:nth-child(3), .choam-terminals-table td:nth-child(3) { width: 12%; text-align: center; }
+.choam-terminals-table th:nth-child(4), .choam-terminals-table td:nth-child(4) { width: 14%; text-align: center; }
+.choam-terminals-table th:last-child, .choam-terminals-table td:last-child { width: 40%; text-align: center; }
 .choam-terminal-status .badge-pass { background: var(--tint-dc, rgba(61, 139, 98, .12)); }
 .choam-terminal-actions { justify-content: center; flex-wrap: wrap; margin: 0; }
 .choam-terminal-actions button { min-width: 96px; white-space: nowrap; }
 .choam-terminal-actions .choam-position-toggle { width: 128px; min-width: 128px; justify-content: center; padding-inline: 8px; }
 .choam-position-editor-row td { background: var(--panel-soft); }
+.choam-terminal-map { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.choam-terminal-actions .choam-partitions-toggle { width: 116px; min-width: 116px; justify-content: center; padding-inline: 8px; }
+.choam-terminals-table .choam-partitions-row td { background: var(--panel-soft); text-align: left; }
+.choam-partition-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.choam-partition-item { display: grid; grid-template-columns: minmax(0, 1fr) auto 96px; align-items: center; gap: 12px; }
+.choam-partition-item button { min-width: 96px; }
 .choam-position-editor { display: grid; gap: 12px; padding: 4px 2px; text-align: left; }
 .choam-position-editor-hint { margin: 0; color: var(--text-subtle); }
 .choam-position-editor-controls { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }

@@ -2623,7 +2623,7 @@ async function mapsSpicefieldUpdateRoute(req, res, path) {
 async function mapsChoamTerminalInstallRoute(req, res) {
   const body = await readJson(req);
   if (!applyMutationRateLimit(req, res, "maps.choam-terminals.install")) return;
-  audit(config, req, "maps.choam-terminals.install", { tradeCenterKey: body.tradeCenterKey });
+  audit(config, req, "maps.choam-terminals.install", { tradeCenterKey: body.tradeCenterKey, dimensionIndex: body.dimensionIndex ?? null });
   return dbJson(res, () => installChoamTerminals(db, body));
 }
 
@@ -2677,7 +2677,7 @@ async function mapsChoamTerminalPositionClearRoute(req, res) {
 async function mapsChoamTerminalRemoveRoute(req, res) {
   const body = await readJson(req);
   if (!applyMutationRateLimit(req, res, "maps.choam-terminals.remove")) return;
-  audit(config, req, "maps.choam-terminals.remove", { tradeCenterKey: body.tradeCenterKey });
+  audit(config, req, "maps.choam-terminals.remove", { tradeCenterKey: body.tradeCenterKey, dimensionIndex: body.dimensionIndex ?? null });
   return dbJson(res, () => removeChoamTerminals(db, body));
 }
 

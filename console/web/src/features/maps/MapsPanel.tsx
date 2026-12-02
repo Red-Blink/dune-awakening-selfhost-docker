@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { AlertTriangle, ChevronDown, ChevronUp, Download, Grid2X2, Info, List, Lock, MapPin, RotateCcw } from "lucide-react";
-import { mapsApi, type ChoamTransform, type ChoamCaptureBaseline, type ActiveSpicefieldRow, type ChoamCapturedPlacement, type ChoamTerminalOverview, type ChoamTradeCenter, type LiveMapMemoryRow, type MapCombatStateResult, type MapRuntimeSettings, type MemoryBalancerState, type MemorySwapState, type PartitionCombatStateRow, type UserSettingField, type UserSettingsSchema } from "../../api/maps";
+import { mapsApi, type ChoamTransform, type ChoamCaptureBaseline, type ActiveSpicefieldRow, type ChoamCapturedPlacement, type ChoamTerminalOverview, type ChoamTradeCenter, type ChoamSietch, type LiveMapMemoryRow, type MapCombatStateResult, type MapRuntimeSettings, type MemoryBalancerState, type MemorySwapState, type PartitionCombatStateRow, type UserSettingField, type UserSettingsSchema } from "../../api/maps";
 import { CombatSettingsNotice } from "./CombatSettingsNotice";
 import { playersApi } from "../../api/players";
 import { runGatedRestart, type RestartGate, type RestartGateChoice } from "../server/restartQueueGuard";
@@ -1042,17 +1042,17 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     setChoamOverview(overview);
     if (!overview.supported) setChoamResult({ status: "failed", title: "CHOAM Terminals Unavailable", message: overview.reason || "This database schema does not support CHOAM terminal placement." });
   }
-  async function installChoamCenter(center: ChoamTradeCenter) {
-    const sietchCount = choamOverview?.sietches.length || 0;
+  async function installChoamCenter(center: ChoamTradeCenter, instance?: ChoamSietch) {
+    const sietchCount = center.instanceCount ?? (choamOverview?.sietches.length || 0);
     if (!(await confirmAction(`Install a CHOAM Exchange terminal at ${center.name}?`, {
       title: `Install at ${center.name}`,
       confirmLabel: "Install Terminals",
-      details: [["Installation Scope", `All ${sietchCount} active Sietches`], ["Reload Required", "Restart Map"]].map(([label, value]) => ({ label, value }))
+      details: [["Installation Scope", instance ? instance.label : `All ${sietchCount} active Sietches`], ["Reload Required", "Restart Map"]].map(([label, value]) => ({ label, value }))
     }))) return;
     setChoamSavingKey(center.key);
     setChoamResult({ status: "running", title: `Installing ${center.name} Terminals...` });
     try {
-      const result = await mapsApi.installChoamTerminals(center.key);
+      const result = await mapsApi.installChoamTerminals(center.key, instance?.dimension_index);
       await loadChoamTerminals();
       const created = result.created.length;
       setChoamResult({
@@ -1066,18 +1066,23 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       setChoamSavingKey("");
     }
   }
-  async function removeChoamCenter(center: ChoamTradeCenter) {
-    const installed = choamOverview?.placements.filter((entry) => entry.trade_center_key === center.key && entry.actor_present).length || 0;
+  async function removeChoamCenter(center: ChoamTradeCenter, instance?: ChoamSietch) {
+    const installed = choamOverview?.placements.filter((entry) => entry.trade_center_key === center.key && entry.actor_present
+      && (!instance || Number(entry.dimension_index) === instance.dimension_index)).length || 0;
     if (!(await confirmAction(`Remove the console-managed CHOAM Exchange terminals from ${center.name}?`, {
       title: `Remove from ${center.name}`,
       confirmLabel: "Remove Terminals",
       danger: true,
-      details: [["Tracked Terminals", String(installed)], ["Reload Required", "Restart Map"]].map(([label, value]) => ({ label, value, tone: label === "Tracked Terminals" ? "danger" as const : undefined }))
+      details: [
+        ...(instance ? [["Installation Scope", instance.label]] : []),
+        ["Tracked Terminals", String(installed)],
+        ["Reload Required", "Restart Map"]
+      ].map(([label, value]) => ({ label, value, tone: label === "Tracked Terminals" ? "danger" as const : undefined }))
     }))) return;
     setChoamSavingKey(center.key);
     setChoamResult({ status: "running", title: `Removing ${center.name} Terminals...` });
     try {
-      const result = await mapsApi.removeChoamTerminals(center.key);
+      const result = await mapsApi.removeChoamTerminals(center.key, instance?.dimension_index);
       await loadChoamTerminals();
       setChoamResult({ status: "succeeded", title: "CHOAM Terminals Removed", message: result.removed ? `${result.removed} terminal${result.removed === 1 ? "" : "s"} removed. Restart the map to unload them in-game.` : "No console-managed terminals were installed at this trade post." });
     } catch (error) {
@@ -2784,8 +2789,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
           overview={choamOverview}
           savingKey={choamSavingKey}
           result={choamResult}
-          onInstall={(center) => run(() => installChoamCenter(center))}
-          onRemove={(center) => run(() => removeChoamCenter(center))}
+          onInstall={(center, instance) => run(() => installChoamCenter(center, instance))}
+          onRemove={(center, instance) => run(() => removeChoamCenter(center, instance))}
           onSavePosition={(center, position, playerId) => run(() => saveChoamPosition(center, position, playerId))}
           onResetPosition={(center) => run(() => resetChoamPosition(center))}
         />
@@ -2845,13 +2850,14 @@ export function ChoamTerminalsEditor({
   overview: ChoamTerminalOverview | null;
   savingKey: string;
   result: HomeTaskResult | null;
-  onInstall: (center: ChoamTradeCenter) => void;
-  onRemove: (center: ChoamTradeCenter) => void;
+  onInstall: (center: ChoamTradeCenter, instance?: ChoamSietch) => void;
+  onRemove: (center: ChoamTradeCenter, instance?: ChoamSietch) => void;
   onSavePosition: (center: ChoamTradeCenter, position: { x: number; y: number; z: number; yaw: number }, playerId: string) => void;
   onResetPosition: (center: ChoamTradeCenter) => void;
 }) {
   const [expandedKey, setExpandedKey] = useState("");
-  const activeSietches = overview?.sietches.length || 0;
+  const [partitionsKey, setPartitionsKey] = useState("");
+  const fallbackSietches = overview?.sietches || [];
   return <section className="choam-terminals-editor">
     <div className="choam-terminals-toolbar">
       <p>Restart the map after installing, moving or removing terminals for the changes to appear in-game.</p>
@@ -2864,12 +2870,18 @@ export function ChoamTerminalsEditor({
       <tbody>{overview.tradeCenters.map((center) => {
         const placements = overview.placements.filter((entry) => entry.trade_center_key === center.key && entry.actor_present);
         const installed = placements.length;
+        // Each post covers the partitions of its own map; older APIs only sent
+        // the Hagga Basin list.
+        const instances = center.instances || fallbackSietches;
+        const activeSietches = center.instanceCount ?? instances.length;
+        const installedDimensions = new Set(placements.map((entry) => Number(entry.dimension_index)));
         const complete = activeSietches > 0 && installed >= activeSietches;
         const saving = savingKey === center.key;
         const expanded = expandedKey === center.key;
+        const partitionsOpen = partitionsKey === center.key;
         return <Fragment key={center.key}>
           <tr>
-            <td><strong>{center.name}</strong></td>
+            <td><strong>{center.name}</strong>{center.mapName ? <span className="choam-terminal-map">{center.mapName}</span> : null}</td>
             <td className="choam-terminal-coverage">{installed} / {activeSietches} Sietches</td>
             <td className="choam-terminal-position">
               <span className={`badge ${center.custom ? "badge-warn" : "badge-info"}`}>{center.custom ? "Custom" : "Default"}</span>
@@ -2883,9 +2895,24 @@ export function ChoamTerminalsEditor({
               {installed
                 ? <button className="danger" disabled={saving} onClick={() => onRemove(center)}>{saving ? "Working..." : "Remove"}</button>
                 : <button disabled={saving} onClick={() => onInstall(center)}>{saving ? "Working..." : "Install"}</button>}
+              <button className="choam-partitions-toggle" disabled={saving || !instances.length} title="Install or remove this trade post's terminal in one partition" aria-expanded={partitionsOpen} onClick={() => setPartitionsKey(partitionsOpen ? "" : center.key)}><List size={16} /> {partitionsOpen ? "Close" : "Partitions"}</button>
               <button className="choam-position-toggle" disabled={saving} title="Set the position this trade post's terminals install at" onClick={() => setExpandedKey(expanded ? "" : center.key)}><MapPin size={16} /> {expanded ? "Close" : "Set Position"}</button>
             </div></td>
           </tr>
+          {partitionsOpen ? <tr className="choam-partitions-row"><td colSpan={5}>
+            <ul className="choam-partition-list">
+              {instances.map((instance) => {
+                const here = installedDimensions.has(Number(instance.dimension_index));
+                return <li key={instance.partition_id} className="choam-partition-item">
+                  <span className="choam-partition-label">{instance.label}</span>
+                  <span className={`badge ${here ? "badge-pass" : "badge-info"}`}>{here ? "Installed" : "Not Installed"}</span>
+                  {here
+                    ? <button className="danger" disabled={saving} onClick={() => onRemove(center, instance)}>{saving ? "Working..." : "Remove"}</button>
+                    : <button disabled={saving} onClick={() => onInstall(center, instance)}>{saving ? "Working..." : "Install"}</button>}
+                </li>;
+              })}
+            </ul>
+          </td></tr> : null}
           {expanded ? <tr className="choam-position-editor-row"><td colSpan={5}>
             <ChoamPositionEditor
               center={center}
