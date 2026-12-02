@@ -5185,7 +5185,7 @@ test("container item add rejects augments on an item that cannot take them", asy
   const db = fakeContainerAddDb(calls, { containerRows: [CONTAINER_ADD_ROW] });
   await assert.rejects(
     () => addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1, augments: ["T6_Augment_Melee1"] }),
-    /Only clothing and weapons support augments/
+    /This template has no supported augment slots/
   );
   assert.equal(insertCalls(calls).length, 0);
 });

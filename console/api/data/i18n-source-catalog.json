@@ -8397,7 +8397,6 @@
         "file": "console/web/src/features/players/PlayerDetailTab.tsx",
         "line": 413,
         "nearby": [
-          "Only weapons and clothing can be augmented.",
           "No matching augments for this item type.",
           "Aug. Grade",
           "Selected"
@@ -32556,21 +32555,21 @@
     "negative": [
       {
         "file": "console/web/src/lib/augmentEligibility.ts",
-        "line": 136,
+        "line": 146,
         "nearby": [
           "positive"
         ]
       },
       {
         "file": "console/web/src/lib/augmentEligibility.ts",
-        "line": 137,
+        "line": 147,
         "nearby": [
           "positive"
         ]
       },
       {
         "file": "console/web/src/lib/augmentEligibility.ts",
-        "line": 138,
+        "line": 148,
         "nearby": [
           "positive"
         ]
@@ -33642,10 +33641,18 @@
     "No matching augments for this item type.": [
       {
         "file": "console/web/src/features/players/PlayerDetailTab.tsx",
+        "line": 407,
+        "nearby": [
+          "The player must be offline so live server state cannot overwrite this database edit.",
+          "Schematics cannot be augmented.",
+          "Augments"
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
         "line": 410,
         "nearby": [
           "Schematics cannot be augmented.",
-          "Only weapons and clothing can be augmented.",
           "Augments",
           "Aug. Grade"
         ]
@@ -35700,18 +35707,6 @@
           "Name for Credits (Optional)",
           "Submitting…",
           "Submit Correction"
-        ]
-      }
-    ],
-    "Only weapons and clothing can be augmented.": [
-      {
-        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
-        "line": 407,
-        "nearby": [
-          "The player must be offline so live server state cannot overwrite this database edit.",
-          "Schematics cannot be augmented.",
-          "No matching augments for this item type.",
-          "Augments"
         ]
       }
     ],
@@ -38464,21 +38459,21 @@
     "positive": [
       {
         "file": "console/web/src/lib/augmentEligibility.ts",
-        "line": 136,
+        "line": 146,
         "nearby": [
           "negative"
         ]
       },
       {
         "file": "console/web/src/lib/augmentEligibility.ts",
-        "line": 137,
+        "line": 147,
         "nearby": [
           "negative"
         ]
       },
       {
         "file": "console/web/src/lib/augmentEligibility.ts",
-        "line": 138,
+        "line": 148,
         "nearby": [
           "negative"
         ]
@@ -47017,7 +47012,6 @@
         "nearby": [
           "Apply Augments",
           "The player must be offline so live server state cannot overwrite this database edit.",
-          "Only weapons and clothing can be augmented.",
           "No matching augments for this item type."
         ]
       }
@@ -53482,7 +53476,7 @@
           "Delete item",
           "Apply Augments",
           "Schematics cannot be augmented.",
-          "Only weapons and clothing can be augmented."
+          "No matching augments for this item type."
         ]
       }
     ],

@@ -7931,9 +7931,9 @@ function augmentCompatibilityCatalog() {
     for (const [name, tags] of Object.entries(data.methodItems || {})) {
       if (Array.isArray(tags)) namedItems.set(normalizeAugmentName(name), tags.map(String));
     }
-    augmentCompatibilityCache = { augments: data.augments || {}, namedItems };
+    augmentCompatibilityCache = { augments: data.augments || {}, namedItems, equipmentSlots: data.equipmentSlots || {} };
   } catch {
-    augmentCompatibilityCache = { augments: {}, namedItems: new Map() };
+    augmentCompatibilityCache = { augments: {}, namedItems: new Map(), equipmentSlots: {} };
   }
   return augmentCompatibilityCache;
 }
@@ -10391,6 +10391,11 @@ function augmentTemplateMetadata(templateId) {
   return adminItemMetadata().get(String(templateId || "")) || {};
 }
 
+function equipmentAugmentProfile(templateId) {
+  const equipment = augmentCompatibilityCatalog().equipmentSlots;
+  return Object.hasOwn(equipment, templateId) ? equipment[templateId] : undefined;
+}
+
 function augmentItemKindForTemplate(templateId) {
   const metadata = augmentTemplateMetadata(templateId);
   const category = String(metadata.category || "").toLowerCase();
@@ -10411,6 +10416,8 @@ function augmentItemKindForTemplate(templateId) {
 }
 
 function inferredAugmentItemTags(templateId) {
+  const equipment = equipmentAugmentProfile(templateId);
+  if (equipment) return [equipment.tag];
   const metadata = augmentTemplateMetadata(templateId);
   const namedTags = augmentCompatibilityCatalog().namedItems.get(normalizeAugmentName(metadata.name));
   if (namedTags?.length) return namedTags;
@@ -10431,19 +10438,23 @@ function augmentAllowedForTemplate(templateId, augmentId) {
 
 function validateAugmentsForTemplate(templateId, augmentIds) {
   if (!augmentIds.length) return;
-  const kind = augmentItemKindForTemplate(templateId);
-  if (kind !== "clothing" && kind !== "weapon") {
-    throw new Error(`Cannot apply augments to ${templateId}. Only clothing and weapons support augments.`);
+  const equipment = equipmentAugmentProfile(templateId);
+  const kind = equipment?.kind ?? augmentItemKindForTemplate(templateId);
+  if (!equipment && kind !== "clothing" && kind !== "weapon") {
+    throw new Error(`Cannot apply augments to ${templateId}. This template has no supported augment slots.`);
   }
-  const maxAugments = kind === "clothing" ? 2 : 3;
+  const maxAugments = equipment?.slots ?? (kind === "clothing" ? 2 : 3);
   if (augmentIds.length > maxAugments) throw new Error(`${templateId} supports up to ${maxAugments} augment(s).`);
   const invalid = augmentIds.filter((id) => !augmentAllowedForTemplate(templateId, id));
   if (invalid.length > 0) {
-    throw new Error(`Cannot apply ${invalid.join(", ")} to ${templateId}. Select augment(s) that match this ${kind}.`);
+    const guidance = equipment ? "Select compatible augment(s) for this item." : `Select augment(s) that match this ${kind}.`;
+    throw new Error(`Cannot apply ${invalid.join(", ")} to ${templateId}. ${guidance}`);
   }
 }
 
 function augmentSlotKeystoneIdsForTemplate(templateId) {
+  const equipment = equipmentAugmentProfile(templateId);
+  if (equipment) return equipment.kind === "vehiclePsu" ? [222, 228] : [211];
   const kind = augmentItemKindForTemplate(templateId);
   if (kind === "clothing") return [42, 43];
   if (kind !== "weapon") return [];
@@ -10496,6 +10507,20 @@ function augmentRollScore(rowTemplateId, sourceTemplateId, rollPayload) {
 async function loadAugmentRollPayloads(tx, augmentIds = [], qualityOverride = null, { sourceTemplateId = "", excludeItemId = 0 } = {}) {
   const uniqueIds = [...new Set(augmentIds)];
   if (uniqueIds.length === 0) return new Map();
+  const equipment = equipmentAugmentProfile(sourceTemplateId);
+  if (equipment) {
+    const expected = equipment.kind === "vehiclePsu"
+      ? ["Crafting_CraftingKeystone_VehicleAugmentSlots9", "Crafting_CraftingKeystone_VehicleAugmentSlots81"]
+      : ["Crafting_CraftingKeystone_UtilityAugmentSlots11"];
+    const available = (await tableExists(tx, "specialization_keystones_map"))
+      ? (await tx.query(
+        "select name from dune.specialization_keystones_map where id = any($1::smallint[])",
+        [augmentSlotKeystoneIdsForTemplate(sourceTemplateId)]
+      )).rows : [];
+    if (!expected.every((name) => available.some((row) => row.name === name))) {
+      throw new Error("This item requires the Blood and Ice game update before its augments can be applied.");
+    }
+  }
   const overrideQuality = qualityOverride === null || qualityOverride === undefined ? null : normalizeAugmentQuality(qualityOverride);
   const scoredPayloads = new Map();
   const rows = await tx.query(`
@@ -10548,14 +10573,15 @@ async function loadAugmentRollPayloads(tx, augmentIds = [], qualityOverride = nu
   return payloads;
 }
 
-function buildAugmentedItemStats(augmentIds = [], rollPayloads = new Map()) {
+function buildAugmentedItemStats(augmentIds = [], rollPayloads = new Map(), existing = []) {
   const missing = augmentIds.filter((id) => !rollPayloads.has(id));
   if (missing.length > 0) {
     throw new Error(`Cannot build augment payloads for: ${missing.join(", ")}.`);
   }
   return [
-    [],
+    Array.isArray(existing[0]) ? existing[0] : [],
     {
+      ...existing[1],
       AppliedAugments: augmentIds.map((id) => ({ Name: id })),
       AppliedAugmentQualities: augmentIds.map((id) => rollPayloads.get(id).quality),
       AppliedAugmentRollData: augmentIds.map((id) => rollPayloads.get(id).rollData)
@@ -10678,11 +10704,11 @@ export async function augmentInventoryItem(db, playerId, itemId, { augments = []
     const existingAugments = extractAugmentIdsFromStats(existing);
     const nextAugments = [...new Set(augmentIds)].slice(0, 20);
     validateAugmentsForTemplate(owned.rows[0].template_id, nextAugments);
-    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, owned.rows[0].template_id, nextAugments);
     const rollPayloads = await loadAugmentRollPayloads(tx, nextAugments, augmentQualityLevel, { sourceTemplateId: owned.rows[0].template_id, excludeItemId: safeItemId });
+    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, owned.rows[0].template_id, nextAugments);
     const nextStats = {
       ...normalizeAugmentableBaseStats(owned.rows[0].template_id, existing),
-      FAugmentedItemStats: buildAugmentedItemStats(nextAugments, rollPayloads)
+      FAugmentedItemStats: buildAugmentedItemStats(nextAugments, rollPayloads, existing.FAugmentedItemStats || [])
     };
     const setClauses = ["stats = $1::jsonb"];
     const values = [JSON.stringify(nextStats)];
@@ -10755,11 +10781,11 @@ export async function augmentNewestPlayerItem(db, playerId, templateId, { afterI
       where player_pawn_id = $1::bigint or id = $1::bigint
       limit 1`, [target]);
     const player = { actorId: target, controllerId: Number(owner.rows[0]?.controller_id || target) };
-    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, resolvedTemplate, augmentIds);
     const rollPayloads = await loadAugmentRollPayloads(tx, augmentIds, augmentQualityLevel, { sourceTemplateId: resolvedTemplate, excludeItemId: Number(item.id) });
+    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, resolvedTemplate, augmentIds);
     const nextStats = {
       ...normalizeAugmentableBaseStats(resolvedTemplate, item.stats || {}, { current: 100, max: 100 }),
-      FAugmentedItemStats: buildAugmentedItemStats(augmentIds, rollPayloads)
+      FAugmentedItemStats: buildAugmentedItemStats(augmentIds, rollPayloads, item.stats?.FAugmentedItemStats || [])
     };
     const setClauses = ["stats = $1::jsonb"];
     const values = [JSON.stringify(nextStats)];
@@ -14679,7 +14705,6 @@ export async function giveItemToPlayer(db, playerId, { itemName = "", itemId = "
     // In-range position claiming, same H-1 fix as the fill paths -- see
     // createSequentialPositionClaimer's comment.
     const claimPosition = await createStackPositionClaimer(tx, inv.id, inv.max_item_count, "low");
-    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, resolvedTemplate, augmentIds);
     const standaloneAugment = isStandaloneAugmentTemplate(resolvedTemplate);
     const rollPayloads = await loadAugmentRollPayloads(
       tx,
@@ -14687,6 +14712,7 @@ export async function giveItemToPlayer(db, playerId, { itemName = "", itemId = "
       standaloneAugment ? qualityLevel : augmentQualityLevel,
       { sourceTemplateId: resolvedTemplate }
     );
+    const slotUnlocks = await ensureAugmentSlotKeystones(tx, player, resolvedTemplate, augmentIds);
     const stats = buildItemStats({ templateId: resolvedTemplate, augments: augmentIds, durability: { current: 100, max: 100 }, rollPayloads });
     const insertedRows = [];
     for (const rowStackSize of plan.stacks) {
