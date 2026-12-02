@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -780,4 +780,18 @@ test("names whose owner changed with the renames, and the two names that now bel
   // Two different items now carry these names; a name lookup cannot choose between them.
   assert.deepEqual(idsNamed("Castra's Armor").sort(), ["Polarcap_Legendary_Heavy", "ThePit_Cosmetic_Armor_Light"]);
   assert.deepEqual(idsNamed("Jail Building Kit").sort(), ["MTX_Jail_Building_Set_Patent", "MTX_Neut_JailSet_Patent"]);
+});
+
+test("retired items are not offered by search or name lookup, and no bundled data file lists them", () => {
+  assert.deepEqual(listCatalogItems(REAL_REPO_ROOT, { q: "EventChoamCargo" }), []);
+  assert.deepEqual(listCatalogItems(REAL_REPO_ROOT, { q: "Emote_SillySalute" }), []);
+  assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: "CHOAM Cargo" }), /No item found/);
+  assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: "XX_Silly Salute" }), /No item found/);
+  // Existing rows keep working: a grant by exact id still resolves, as a manual item.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "EventChoamCargo" }).source, "manual");
+  const dataDir = join(REAL_REPO_ROOT, "runtime/data");
+  for (const file of readdirSync(dataDir)) {
+    const text = readFileSync(join(dataDir, file), "utf8");
+    assert.equal(/EventChoamCargo|Emote_SillySalute/.test(text), false, `${file} still lists a retired item`);
+  }
 });
