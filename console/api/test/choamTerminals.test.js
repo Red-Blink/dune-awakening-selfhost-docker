@@ -171,7 +171,7 @@ test("a single-partition install only writes that partition", async () => {
   const result = await installChoamTerminals(db, { tradeCenterKey: "polar-cap-trade-post", dimensionIndex: 1 });
   assert.deepEqual(inserted, ["45"]);
   assert.deepEqual(result.created.map((entry) => entry.dimensionIndex), [1]);
-  await assert.rejects(() => installChoamTerminals(db, { tradeCenterKey: "polar-cap-trade-post", dimensionIndex: 9 }), /not an active Polar Cap partition/);
+  await assert.rejects(() => installChoamTerminals(db, { tradeCenterKey: "polar-cap-trade-post", dimensionIndex: 9 }), /Polar Cap partitions are inactive/);
   await assert.rejects(() => installChoamTerminals(db, { tradeCenterKey: "polar-cap-trade-post", dimensionIndex: -1 }), /non-negative/);
 });
 
@@ -412,4 +412,28 @@ test("clearing a position probes for the table only after taking the lock", asyn
   const result = await clearChoamTerminalPosition(db, { tradeCenterKey: "the-anvil" });
   assert.equal(result.cleared, 1);
   assert.deepEqual(order.slice(0, 2), ["lock", "probe"]);
+});
+
+test("invalid dimensions cannot fall back to the first partition or all partitions", async () => {
+  for (const dimensionIndex of [false, [], {}, "", " ", "1e0", -1, 2147483648]) {
+    const options = { tradeCenterKey: "polar-cap-trade-post", dimensionIndex };
+    await assert.rejects(installChoamTerminals({}, options), /non-negative dimension index/);
+    await assert.rejects(removeChoamTerminals({}, options), /non-negative dimension index/);
+  }
+});
+
+test("moving a terminal refuses a partial reinstall when a dimension became inactive", async () => {
+  const tx = {
+    query: async (sql) => {
+      if (sql.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (sql.includes("count(*)::int as installed")) return { rows: [{ installed: 2 }] };
+      if (sql.includes("select actor_id::text")) return { rows: [{ actor_id: "4", dimension_index: 0 }, { actor_id: "5", dimension_index: 1 }] };
+      if (sql.includes("dune.world_partition")) return { rows: [{ partition_id: "42", dimension_index: 0 }] };
+      assert.ok(!sql.includes("insert into dune.actors"), "must not reinstall only the active subset");
+      return { rows: [] };
+    }
+  };
+  await assert.rejects(setChoamTerminalPosition({ transaction: (fn) => fn(tx) }, {
+    tradeCenterKey: "the-anvil", x: ANVIL.x, y: ANVIL.y, z: ANVIL.z, yaw: 0, applyNow: true
+  }), /Hagga Basin partitions are inactive/);
 });

@@ -270,9 +270,12 @@ async function activeInstancesByMap(db) {
 // Optional single-partition scope for install/remove. Absent means every
 // active partition of the trade post's map.
 function optionalDimension(value) {
-  if (value === undefined || value === null || value === "") return null;
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed < 0) throw serviceError("Partition must be a non-negative dimension index.");
+  if (value === undefined || value === null) return null;
+  const parsed = typeof value === "number" || (typeof value === "string" && /^\d+$/.test(value))
+    ? Number(value) : NaN;
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 2147483647) {
+    throw serviceError("Partition must be a non-negative dimension index.");
+  }
   return parsed;
 }
 
@@ -366,7 +369,9 @@ async function installWithin(tx, baseCenter, onlyDimensions = null) {
     const sietches = onlyDimensions
       ? activeOnMap.filter((sietch) => onlyDimensions.has(Number(sietch.dimension_index)))
       : activeOnMap;
-    if (!sietches.length) throw serviceError(`That partition is not an active ${center.mapName} partition.`, 409);
+    if (onlyDimensions && sietches.length !== onlyDimensions.size) {
+      throw serviceError(`One or more selected ${center.mapName} partitions are inactive. Activate them before moving or installing the terminal.`, 409);
+    }
     const created = [];
     for (const sietch of sietches) {
       const dimensionIndex = Number(sietch.dimension_index);

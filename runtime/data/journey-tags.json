@@ -3631,6 +3631,15 @@
     "DA_FQ_ClimbTheRanks.TransitionToCh3_Hark.TheCall.AnswerTheCall": [
       "DialogueFlags.Factions.CannotBetray"
     ],
+    "DA_LDR_Combat_ClearTheRun.Neutralize the first camp": [
+      "Contract.Target.Interaction.Landsraad.ClearTheRun.SecondCampAmbush"
+    ],
+    "DA_LDR_Combat_ClearTheRun.Neutralize the second camp": [
+      "Contract.Target.Interaction.Landsraad.ClearTheRun.ThirdCampAmbush"
+    ],
+    "DA_LDR_Combat_ClearTheRun.Travel to the Smuggler's Run from the Overland map": [
+      "Contract.Target.Interaction.Landsraad.ClearTheRun.FirstCampAmbush"
+    ],
     "DA_LDR_Combat_EnvironmentalControl.TestingArea.SearchForStims": [
       "Contract.Target.Interaction.Landsraad.EnvironmentalControl.CanReadDoctorsNote"
     ],
@@ -3676,6 +3685,9 @@
     ],
     "DA_LDR_Crafting_RareMetals.Extracting the Essence.Reach the Field Research Office": [
       "Contract.Target.Interaction.Landsraad.RareMetals.CanReadFieldResearchNotes"
+    ],
+    "DA_LDR_Exploration_SampleRecovery.Recover the final sample container.Investigate the opened container": [
+      "Contract.Location.Landsraad.SampleRecovery.CanScanForTracks"
     ],
     "DA_LDR_Exploration_SignalInstability.Recover the package.Search the cave": [
       "Contract.Target.Interaction.Landsraad.PolarCap.CanScanExplodedCrate"
@@ -3960,6 +3972,25 @@
     ],
     "DA_MQ_TheGreatConventionPt2.TheArtOfKanly5.Task4Intro": [
       "Journey.Chapter3.ArtOfKanly.Task4.Progression.Unlocked"
+    ],
+    "DA_MQ_TheGreatConventionPt3": [
+      "Journey.Chapter4.Progression.Completed",
+      "Journey.Chapter4.Progression.Awakened"
+    ],
+    "DA_MQ_TheGreatConventionPt3.DangerousAllies": [
+      "Journey.Chapter4.DangerousAllies.Progression.Completed"
+    ],
+    "DA_MQ_TheGreatConventionPt3.DangerousAllies.SpeakWithStabanTuek.TravelToBase": [
+      "Journey.Chapter4.DangerousAllies.Progression.Part1Complete",
+      "Journey.Chapter4.DangerousAllies.Events.StabanAnnouncement_1",
+      "Journey.Chapter4.DangerousAllies.Events.StabanAnnouncement_2",
+      "Journey.Chapter4.DangerousAllies.Events.StabanAnnouncement_3"
+    ],
+    "DA_MQ_TheGreatConventionPt3.DangerousAllies.StartDangerousAllies.MeetEsmar": [
+      "Journey.Chapter4.DangerousAllies.Progression.Unlocked"
+    ],
+    "DA_MQ_TheGreatConventionPt3.FourtyFears.Awakening.Awaken": [
+      "Journey.Chapter4.Progression.Awakened"
     ],
     "DA_SQ_WaterWars": [
       "Journey.WaterWars.Completed"
