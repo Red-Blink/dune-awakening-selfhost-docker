@@ -8376,6 +8376,11 @@ function craftingRecipeCatalog() {
   return craftingRecipeCatalogCache;
 }
 
+// The release name of a catalog item (admin-items.json) by id, or "" when the catalog has none; research cards are named from it.
+function catalogItemName(id) {
+  return adminItemMetadata().get(String(id || ""))?.name || "";
+}
+
 export function adminItemMetadata() {
   if (adminItemMetadataCache) return adminItemMetadataCache;
   const metadata = new Map();
@@ -8704,7 +8709,7 @@ export async function playerResearchItems(db, id) {
     player,
     // Every entry of the Water Discipline tab as the table has it, listed here or not (display data for the page).
     tabInfo: researchTabInfo(),
-    tabEntries: researchTabEntries(),
+    tabEntries: researchTabEntries(catalogItemName),
     rows: result.rows.map((row) => {
       const unlock = linkedResearchUnlock(row.item_key);
       const recipeId = unlock.kind === "recipe" ? unlock.id : "";
@@ -8717,7 +8722,7 @@ export async function playerResearchItems(db, id) {
           : true;
       return {
         itemKey: row.item_key,
-        displayName: researchDisplayName(row.item_key),
+        displayName: researchDisplayName(row.item_key, catalogItemName),
         category: researchCategory(row.item_key),
         productGroup: researchProductGroup(row.item_key, researchCategory(row.item_key)),
         tab: researchTab(row.item_key),

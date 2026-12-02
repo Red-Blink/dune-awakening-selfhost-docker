@@ -8849,6 +8849,29 @@ test("research listing flags the entries of the Water Discipline tab, marks game
   assert.equal(result.rows.length, 6);
 });
 
+test("research listing names the cards from the catalog's release names, and keeps the key's own name for a key the catalog lacks", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchListRows: researchListFixture([
+      ["BLD_AmmoContainer_Patent", "NotPurchased", true],
+      ["RCP_ExplorationSuit_Choam_06_Top_Recipe", "NotPurchased", true],
+      ["DA_GRP_ExplorationSuit_Choam_06", "NotPurchased", true],
+      ["RCP_NotInTheCatalogAtAll_Recipe", "NotPurchased", true]
+    ]),
+    craftingListRows: []
+  });
+  const result = await playerResearchItems(db, 123);
+  const names = Object.fromEntries(result.rows.map((row) => [row.itemKey, row.displayName]));
+  assert.equal(names.BLD_AmmoContainer_Patent, "Ammunition Chest");
+  assert.equal(names.RCP_ExplorationSuit_Choam_06_Top_Recipe, "Insulated Stillsuit Garment");
+  assert.equal(names.DA_GRP_ExplorationSuit_Choam_06, "Insulated Stillsuit");
+  assert.equal(names.RCP_NotInTheCatalogAtAll_Recipe, "Not In The Catalog At All");
+  // The tab's own entries are named the same way, listed for this character or not.
+  const tabNames = Object.fromEntries(result.tabEntries.map((entry) => [entry.itemKey, entry.displayName]));
+  assert.equal(tabNames.RCP_ExplorationSuit_Choam_06_Gloves_Recipe, "Insulated Stillsuit Gloves");
+  assert.equal(tabNames.DA_GRP_Insulated_Combat_Choam_Heavy06, "Water Shipper Heavy");
+});
+
 test("research unlock refuses an entry the game keeps locked and writes nothing", async () => {
   const calls = [];
   const lockedName = "BLD_AmmoContainer_Patent";
