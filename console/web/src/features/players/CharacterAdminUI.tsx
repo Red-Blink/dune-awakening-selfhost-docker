@@ -11,8 +11,8 @@ import { ItemCatalogSelector, ItemGradeSelect, PackageItemPreview, catalogItemId
 import { firstDefined, formatCell } from "../../lib/display";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions } from "../../lib/augmentEligibility";
 import { PlayerCategoryIconRail, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
-import { ResearchTabCardsView } from "./ResearchTabCardsView";
-import { buildResearchCards, RESEARCH_TAB_NAME, RESEARCH_TAB_VALUE, type ResearchCard, type ResearchTabEntry } from "./researchTabCards";
+import { ResearchCardResult, ResearchTabCardsView, type ResearchCardFocusRequest, type ResearchCardResultState } from "./ResearchTabCardsView";
+import { buildResearchCards, groupFailedMessage, groupConfirmMessage, groupResultLines, RESEARCH_TAB_NAME, RESEARCH_TAB_VALUE, type ResearchCard, type ResearchGroupResult, type ResearchTabEntry } from "./researchTabCards";
 import { PlayerDetailTab } from "./PlayerDetailTab";
 import { CombatPanel } from "./CombatPanel";
 import { PlayerFactionAssignment } from "./PlayerFactionAssignment";
@@ -154,6 +154,8 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_filteredAugments, playerAdmin_setFilteredAugments] = useState<{ id: string; name: string }[]>([]);
   const [playerAdmin_actionResult, playerAdmin_setActionResult] = useState<{ key: string; tone: "success" | "danger" | "neutral"; text: string; pending?: boolean } | null>(null);
   const [playerAdmin_busyActionKey, playerAdmin_setBusyActionKey] = useState("");
+  const [playerAdmin_researchCardResult, playerAdmin_setResearchCardResult] = useState<ResearchCardResultState | null>(null);
+  const [playerAdmin_researchFocus, playerAdmin_setResearchFocus] = useState<ResearchCardFocusRequest | null>(null);
   const [playerAdmin_characterLog, playerAdmin_setCharacterLog] = useState<Record<string, string>[]>([]);
   const [playerAdmin_adminLog, playerAdmin_setAdminLog] = useState<Record<string, string>[]>([]);
   useEffect(() => {
@@ -195,6 +197,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_characterRecoveryError, playerAdmin_setCharacterRecoveryError] = useState("");
   const [playerAdmin_recoveryCandidateId, playerAdmin_setRecoveryCandidateId] = useState("");
   const playerAdmin_resultTimer = useRef<number | null>(null);
+  const playerAdmin_cardResultTimer = useRef<number | null>(null);
   const playerAdmin_skillBaselineRequest = useRef(0);
   useEffect(() => {
     playerAdmin_setFilteredAugments(filterAugmentsForItem({
@@ -242,6 +245,14 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     if (playerAdmin_resultTimer.current) window.clearTimeout(playerAdmin_resultTimer.current);
     playerAdmin_resultTimer.current = null;
     if (!pending) playerAdmin_resultTimer.current = window.setTimeout(() => playerAdmin_setActionResult(null), 8000);
+  }
+  // The outcome of a card of the Water Discipline tab, as lines (each a phrase of its own), and a request to put keyboard focus back
+  // on that card: its button is disabled while the write runs, and a card that is done stops being a button.
+  function playerAdmin_showCardResult(key: string, lines: string[], tone: "success" | "danger") {
+    playerAdmin_setResearchCardResult({ key, lines, tone });
+    playerAdmin_setResearchFocus((current) => ({ key, nonce: (current?.nonce || 0) + 1 }));
+    if (playerAdmin_cardResultTimer.current) window.clearTimeout(playerAdmin_cardResultTimer.current);
+    playerAdmin_cardResultTimer.current = window.setTimeout(() => playerAdmin_setResearchCardResult(null), 8000);
   }
   function playerAdmin_addLog(actionType: string, target: string, amount: string, notes: string) {
     const row = { "Date / Time": new Date().toLocaleString(), Admin: "Console", "Action Type": actionType, Target: target, Amount: amount, Notes: notes };
@@ -555,35 +566,47 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     }
   }
   // A click on a card of the Water Discipline tab. A plain card is one entry and takes the same single unlock as a table row. A
-  // group card unlocks the pieces of its stack that are not purchased (or are broken): one request each through the same single
-  // unlock, one at a time; the first refusal stops the rest and says how far it got. Pieces the game keeps locked, and pieces the
-  // character does not have yet, are never sent.
+  // group card is one request to the group unlock: the server unlocks every piece that can be unlocked in one transaction (all or
+  // nothing), leaves out pieces the game keeps locked or the character does not have yet, and marks the group entry when every
+  // piece is done. More than one piece asks for confirmation first, because it writes to the character's save.
   async function playerAdmin_unlockResearchCard(card: ResearchCard) {
     if (!card.unlockKeys.length || playerAdmin_busyActionKey) return;
     if (!card.isGroup) {
       const row = playerAdmin_researchRows.find((candidate) => candidate.itemKey === card.key);
-      if (row) await playerAdmin_unlockResearchItem(row);
+      if (row) {
+        await playerAdmin_unlockResearchItem(row);
+        playerAdmin_setResearchFocus((current) => ({ key: card.key, nonce: (current?.nonce || 0) + 1 }));
+      }
       return;
+    }
+    if (card.unlockKeys.length > 1) {
+      const confirmed = await confirmAction(groupConfirmMessage(card.unlockKeys.length), {
+        title: "Research the pieces of this card",
+        confirmLabel: "Research",
+        danger: false,
+        details: [
+          { label: "Card", value: card.name, tone: "accent" },
+          { label: "Pieces to write", value: String(card.unlockKeys.length), tone: "success" },
+          ...(card.leftOut ? [{ label: "Pieces left out", value: String(card.leftOut), tone: "danger" as const }] : [])
+        ]
+      });
+      if (!confirmed) return;
     }
     const key = `research:${card.key}`;
     onError("");
     playerAdmin_setBusyActionKey(key);
-    let done = 0;
     try {
-      for (const itemKey of card.unlockKeys) {
-        await playersApi.unlockResearchItem(dbPlayerId, { itemKey, confirmation: "UNLOCK RESEARCH ITEM" });
-        done += 1;
-        playerAdmin_addLog("Unlock Research", itemKey, "1", "Succeeded");
-      }
+      const response = await playersApi.unlockResearchGroup(dbPlayerId, { groupKey: card.key, confirmation: "UNLOCK RESEARCH GROUP" });
+      const result = (response.result || {}) as ResearchGroupResult;
+      const written = (result.unlocked?.length || 0) + (result.repaired?.length || 0);
+      playerAdmin_addLog("Unlock Research", card.key, String(written), result.changed ? "Succeeded" : "Nothing to unlock");
       await playerAdmin_loadResearchItems();
       await playerAdmin_loadCraftingRecipes();
-      playerAdmin_showResult(key, `Researched ${done} piece${done === 1 ? "" : "s"} of ${card.name}${card.leftOut ? `; ${card.leftOut} left out (locked by the game, or not in the game data yet)` : ""}. Player will see it on next login.`, "success");
+      playerAdmin_showCardResult(card.key, groupResultLines(result), "success");
     } catch (error) {
       const message = friendlyInlineError(error);
-      const rest = card.unlockKeys.length - done - 1;
-      if (done) await playerAdmin_loadResearchItems().catch(() => undefined);
-      playerAdmin_showResult(key, `${done ? `${done} piece${done === 1 ? "" : "s"} of ${card.name} unlocked, then: ` : ""}${message}${rest > 0 ? ` The other ${rest} ${rest === 1 ? "was" : "were"} not tried.` : ""}`, "danger");
-      playerAdmin_addLog("Unlock Research", card.key, String(card.unlockKeys.length), `Failed after ${done}: ${message}`);
+      playerAdmin_showCardResult(card.key, [message, groupFailedMessage], "danger");
+      playerAdmin_addLog("Unlock Research", card.key, String(card.unlockKeys.length), `Failed: ${message}`);
     } finally {
       playerAdmin_setBusyActionKey("");
     }
@@ -892,7 +915,10 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   useEffect(() => {
     if (!playerAdmin_canRunLiveAction) playerAdmin_setSkillChanges({});
   }, [playerAdmin_canRunLiveAction]);
-  useEffect(() => () => { if (playerAdmin_resultTimer.current) window.clearTimeout(playerAdmin_resultTimer.current); }, []);
+  useEffect(() => () => {
+    if (playerAdmin_resultTimer.current) window.clearTimeout(playerAdmin_resultTimer.current);
+    if (playerAdmin_cardResultTimer.current) window.clearTimeout(playerAdmin_cardResultTimer.current);
+  }, []);
   const playerAdmin_table = (playerAdmin_columns: string[], playerAdmin_rows: Record<string, string>[]) => (
     <div className="playerAdmin_tableWrap">
       <table className="playerAdmin_table">
@@ -1388,7 +1414,9 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
                     canAct={Boolean(dbPlayerId) && !playerAdmin_busyActionKey}
                     busyKey={playerAdmin_busyActionKey}
                     onUnlock={(card) => void playerAdmin_unlockResearchCard(card)}
-                    renderResult={(resultKey) => <InlineActionResult result={playerAdmin_actionResult} resultKey={`research:${resultKey}`} />}
+                    renderResult={(resultKey) => <><InlineActionResult result={playerAdmin_actionResult} resultKey={`research:${resultKey}`} /><ResearchCardResult result={playerAdmin_researchCardResult} resultKey={resultKey} /></>}
+                    announcement={playerAdmin_researchCardResult ? playerAdmin_researchCardResult.lines.join(" ") : playerAdmin_actionResult?.key.startsWith("research:") ? playerAdmin_actionResult.text : ""}
+                    focusRequest={playerAdmin_researchFocus}
                   />
                 : playerAdmin_researchTable}
           </section>

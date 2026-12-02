@@ -41,14 +41,15 @@ export type ResearchCard = {
   label: string;
   detail: string;
   title: string;
-  // The entries a click unlocks, in order: the entry itself, or the pieces of a group that are not purchased (or are broken).
-  // Empty when the card has no action.
+  // The entries a click writes, in order: the entry itself, or the pieces of a group that the group unlock will write (not
+  // purchased, or purchased with the unlock missing, and not locked by the game). Empty when the card has no action.
   unlockKeys: string[];
   isGroup: boolean;
   partial: boolean;
   learned: boolean;
   repairCount: number;
-  // For a group: how many pieces that are not purchased a click leaves out (locked by the game, or not in the listing).
+  // For a group: how many pieces a click leaves as they are because they cannot be unlocked: locked by the game, or not in the
+  // listing. Pieces that are done already are not counted.
   leftOut: number;
   searchText: string;
 };
@@ -85,7 +86,11 @@ function lockedCard(card: ResearchCard): ResearchCard {
 function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchCardRow[]): ResearchCard {
   const bought = pieces.filter((piece) => piece.researchPurchased);
   const left = pieces.filter((piece) => !piece.researchPurchased);
+  // What the group unlock writes: every piece that is not done and that the game does not lock. A piece that is purchased but
+  // missing its unlock is in it (a repair), and so is a piece that is not purchased.
   const canBuy = pieces.filter((piece) => piece.actionable && !piece.unlocked);
+  // The pieces the click leaves as they are: not done, and not written (locked by the game, or not in the listing).
+  const leftOut = pieces.filter((piece) => !piece.unlocked && !canBuy.includes(piece)).length;
   const held = left.filter((piece) => !piece.notInSave && !piece.actionable);
   const total = pieces.length;
   const named = { ...card, searchText: [card.searchText, ...pieces.map((piece) => piece.displayName)].join(" ") };
@@ -95,7 +100,7 @@ function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchC
     const count = broken.length;
     if (count) {
       return {
-        ...named, kind: "fix", learned: true, repairCount: count, unlockKeys: broken.map((piece) => piece.itemKey),
+        ...named, kind: "fix", learned: true, repairCount: count, unlockKeys: canBuy.map((piece) => piece.itemKey), leftOut,
         label: count === 1 ? "Needs repair: purchased, 1 piece is missing its unlock" : `Needs repair: purchased, ${count} pieces are missing their unlock`,
         detail: "Click to repair",
         title: "Click to repair the unlock of the pieces that are missing it"
@@ -113,7 +118,7 @@ function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchC
     const partial = bought.length > 0;
     const count = bought.length;
     return {
-      ...named, partial, unlockKeys: canBuy.map((piece) => piece.itemKey), leftOut: left.length - canBuy.length,
+      ...named, partial, unlockKeys: canBuy.map((piece) => piece.itemKey), leftOut,
       label: partial ? `${count} of ${total} pieces purchased` : "Not purchased",
       detail: !partial && canBuy.length === left.length ? `Click to unlock all ${total} pieces` : "Click to unlock the pieces left",
       title: "Unlocks every piece of this entry that is not purchased yet"
@@ -130,7 +135,7 @@ function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchC
   const partial = bought.length > 0;
   const count = bought.length;
   return {
-    ...named, kind: "lock", partial,
+    ...named, kind: "lock", partial, leftOut,
     label: partial ? `Locked: ${count} of ${total} pieces purchased` : held.some((piece) => piece.locked) ? "Locked by the game" : "Cannot be unlocked here",
     detail: "The pieces left cannot be unlocked here.",
     title: "The console cannot unlock the pieces left"
@@ -193,4 +198,56 @@ export function researchCardSections(cards: ResearchCard[], filterTerms: string[
       return { category, cards: all, shown, learned: all.filter((card) => card.learned).length };
     })
     .filter((section) => section.cards.length && (!filterTerms.length || section.shown.length));
+}
+
+// What the group unlock endpoint reports (the fields the page reads).
+export type ResearchGroupResult = {
+  changed?: boolean;
+  unlocked?: string[];
+  repaired?: string[];
+  alreadyUnlocked?: string[];
+  skippedLocked?: string[];
+  skippedMissing?: string[];
+  leftOut?: number;
+  groupMarked?: boolean;
+};
+
+// The sentences of a group result. Each is a whole phrase with numeric-only placeholders, singular and plural written out, so
+// the translation catalog can hold it; the card the result belongs to is the card it is drawn on, so no name is spliced in.
+export function groupConfirmMessage(count: number) {
+  return `Research ${count} pieces of this card for the character? The character must be offline. This writes to the character's save. Either every piece is written or none is.`;
+}
+
+export function groupResearchedLine(count: number) {
+  return count === 1 ? "Researched 1 piece." : `Researched ${count} pieces.`;
+}
+
+export function groupRepairedLine(count: number) {
+  return count === 1 ? "Repaired 1 piece." : `Repaired ${count} pieces.`;
+}
+
+export function groupLeftOutLine(count: number) {
+  return count === 1
+    ? "1 piece was left out: the game keeps it locked, or it is not in the game data yet."
+    : `${count} pieces were left out: the game keeps them locked, or they are not in the game data yet.`;
+}
+
+export const groupMarkedMessage = "The group entry is marked purchased.";
+export const groupNothingMessage = "Nothing to unlock: every piece that can be unlocked here is done already.";
+export const groupNextLoginMessage = "The player will see it on next login.";
+export const groupFailedMessage = "No piece of this card was changed.";
+
+// The lines to show after a group unlock succeeded.
+export function groupResultLines(result: ResearchGroupResult): string[] {
+  const unlocked = result.unlocked?.length || 0;
+  const repaired = result.repaired?.length || 0;
+  const leftOut = Number(result.leftOut ?? ((result.skippedLocked?.length || 0) + (result.skippedMissing?.length || 0)));
+  const lines: string[] = [];
+  if (unlocked) lines.push(groupResearchedLine(unlocked));
+  if (repaired) lines.push(groupRepairedLine(repaired));
+  if (result.groupMarked) lines.push(groupMarkedMessage);
+  if (!unlocked && !repaired && !result.groupMarked) lines.push(groupNothingMessage);
+  if (leftOut) lines.push(groupLeftOutLine(leftOut));
+  if (result.changed) lines.push(groupNextLoginMessage);
+  return lines;
 }

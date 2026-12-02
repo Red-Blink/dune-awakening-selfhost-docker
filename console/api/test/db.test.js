@@ -5,7 +5,7 @@ import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
 import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertIdentifier, bigintParam, discoverDbConfig, isReadOnlySql, quoteQualified, redactDbError, rowsResult } from "../src/db.js";
@@ -24,7 +24,7 @@ import {
   supportsGeneratorRefillQueue
 } from "../src/duneDb.js";
 import { BASE_REFILL_BACKED_UP_MESSAGE, deleteBaseCompletely } from "../src/duneDb.js";
-import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, assertResearchUnlockNotGameLocked, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests } from "../src/duneDb.js";
+import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, assertResearchUnlockNotGameLocked, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchGroup, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests } from "../src/duneDb.js";
 import { listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime } from "../src/duneDb.js";
 
 beforeEach(() => {
@@ -8323,6 +8323,205 @@ test("the only Water Discipline tab keys a journey reward grants are the ten Ins
   assert.ok(reaching[0][1].every((recipe) => /^Insulated_Combat_Choam_(Heavy|Light)06_/.test(recipe)));
   // No group of the tab is one of the journey's own groups.
   for (const group of ["DA_GRP_CrudeStillsuit", "DA_GRP_Treadwheel4"]) assert.equal(tabKeys.has(group), false);
+});
+
+// unlockResearchGroup: one transaction for a whole group card. The mini database below keeps the research list and the known
+// recipes as state, applies the writes the code makes, and restores both when the transaction callback throws, so the tests can
+// check what a failed group unlock leaves behind.
+function researchGroupDb(calls, { items = [], recipes = [], failOnRecipe = "", ...fixtures } = {}) {
+  const state = { items: structuredClone(items), recipes: structuredClone(recipes) };
+  const base = fakeMutationDb(calls, { researchExists: true, ...fixtures });
+  const db = {
+    state,
+    async query(text, values = []) {
+      if (text.includes("TechKnowledgePlayerComponent") && text.includes("m_TechKnowledgeData") && text.includes("as items") && !text.includes("update dune.actors")) {
+        calls.push({ text, values });
+        return { rows: [{ items: structuredClone(state.items) }] };
+      }
+      if (text.includes("TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData") && text.includes("update dune.actors")) {
+        calls.push({ text, values });
+        state.items = JSON.parse(values[1]);
+        return { rows: [{ ok: true }] };
+      }
+      if (text.includes("CraftingRecipesLibraryActorComponent") && text.includes("for update")) {
+        calls.push({ text, values });
+        return { rows: [{ recipes: structuredClone(state.recipes) }] };
+      }
+      if (text.includes("CraftingRecipesLibraryActorComponent,m_KnownItemRecipes") && text.includes("update dune.actors")) {
+        calls.push({ text, values });
+        const next = JSON.parse(values[1]);
+        const added = next[next.length - 1]?.BaseRecipeId?.Name;
+        if (failOnRecipe && added === failOnRecipe) throw new Error(`The database refused ${added}.`);
+        state.recipes = next;
+        return { rows: [{ ok: true }] };
+      }
+      return base.query(text, values);
+    },
+    async transaction(fn) {
+      const before = structuredClone(state);
+      calls.push({ text: "begin", values: [] });
+      try {
+        const result = await fn(db);
+        calls.push({ text: "commit", values: [] });
+        return result;
+      } catch (error) {
+        state.items = before.items;
+        state.recipes = before.recipes;
+        calls.push({ text: "rollback", values: [] });
+        throw error;
+      }
+    }
+  };
+  return db;
+}
+
+const EXPLORATION_GROUP = "DA_GRP_ExplorationSuit_Choam_06";
+const EXPLORATION_PIECES = ["Top", "Boots", "Gloves", "Mask"].map((piece) => `RCP_ExplorationSuit_Choam_06_${piece}_Recipe`);
+const recipeRow = (key) => ({ BaseRecipeId: { Name: key.replace(/^RCP_/, "") }, m_Source: "SchematicPickup" });
+const researchState = (db, key) => db.state.items.find((item) => item.ItemKey === key)?.UnlockedState;
+const techUpdates = (calls) => calls.filter((call) => call.text.includes("TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData") && call.text.includes("update dune.actors"));
+
+test("research group unlock buys every piece and marks the group in one transaction with one research write", async () => {
+  const calls = [];
+  const db = researchGroupDb(calls, { items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], ...EXPLORATION_PIECES.map((key) => [key, "NotPurchased"])]) });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.equal(result.ok, true);
+  assert.equal(result.changed, true);
+  assert.deepEqual(result.unlocked, EXPLORATION_PIECES);
+  assert.deepEqual([result.repaired, result.alreadyUnlocked, result.skippedLocked, result.skippedMissing], [[], [], [], []]);
+  assert.equal(result.leftOut, 0);
+  assert.equal(result.groupMarked, true);
+  for (const key of [EXPLORATION_GROUP, ...EXPLORATION_PIECES]) assert.equal(researchState(db, key), "Purchased", key);
+  assert.deepEqual(db.state.recipes.map((recipe) => recipe.BaseRecipeId.Name), EXPLORATION_PIECES.map((key) => key.slice(4)));
+  assert.equal(techUpdates(calls).length, 1, "one research write for the whole group");
+  assert.equal(calls.filter((call) => call.text === "begin").length, 1);
+  assert.equal(calls.filter((call) => call.text === "commit").length, 1);
+});
+
+test("research group unlock appends the group entry when the character has none", async () => {
+  const db = researchGroupDb([], { items: researchStoredFixture(EXPLORATION_PIECES.map((key) => [key, "NotPurchased"])) });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.equal(result.groupMarked, true);
+  assert.deepEqual(db.state.items.at(-1), { ItemKey: EXPLORATION_GROUP, bIsNewEntry: false, UnlockedState: "Purchased" });
+});
+
+test("research group unlock skips what is purchased, repairs a purchased piece missing its recipe, and counts each", async () => {
+  const calls = [];
+  const [top, boots, gloves, mask] = EXPLORATION_PIECES;
+  const db = researchGroupDb(calls, {
+    items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [top, "Purchased"], [boots, "Purchased"], [gloves, "NotPurchased"], [mask, "NotPurchased"]]),
+    recipes: [recipeRow(top)]
+  });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.deepEqual(result.alreadyUnlocked, [top], "purchased and materialized: left alone");
+  assert.deepEqual(result.repaired, [boots], "purchased but its recipe was missing");
+  assert.deepEqual(result.unlocked, [gloves, mask]);
+  assert.equal(result.groupMarked, true);
+  assert.equal(db.state.recipes.length, 4);
+});
+
+test("research group unlock leaves a piece the game keeps locked out, counts it, and does not mark the group", async () => {
+  const calls = [];
+  const [top, boots, gloves, mask] = EXPLORATION_PIECES;
+  const db = researchGroupDb(calls, {
+    items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [top, "NotPurchased"], [boots, "ManuallyLocked"], [gloves, "NotPurchased"], [mask, "NotPurchased"]])
+  });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.deepEqual(result.skippedLocked, [boots]);
+  assert.deepEqual(result.unlocked, [top, gloves, mask]);
+  assert.equal(result.leftOut, 1);
+  assert.equal(result.groupMarked, false);
+  assert.equal(researchState(db, boots), "ManuallyLocked");
+  assert.equal(researchState(db, EXPLORATION_GROUP), "NotPurchased");
+});
+
+test("research group unlock leaves out a piece that is locked on another character's list and has no row here", async () => {
+  const calls = [];
+  const db = researchGroupDb(calls, {
+    items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], ...EXPLORATION_PIECES.slice(1).map((key) => [key, "NotPurchased"])]),
+    researchLockedElsewhere: [EXPLORATION_PIECES[0]]
+  });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.deepEqual(result.skippedLocked, [EXPLORATION_PIECES[0]]);
+  assert.equal(result.unlocked.length, 3);
+  assert.equal(result.groupMarked, false);
+});
+
+test("research group unlock leaves out pieces that are not in the game data and does not mark the group", async () => {
+  const calls = [];
+  const db = researchGroupDb(calls, {
+    items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [EXPLORATION_PIECES[0], "NotPurchased"]]),
+    researchKnownKeys: [EXPLORATION_GROUP, EXPLORATION_PIECES[0], EXPLORATION_PIECES[1]]
+  });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.deepEqual(result.unlocked, [EXPLORATION_PIECES[0], EXPLORATION_PIECES[1]]);
+  assert.deepEqual(result.skippedMissing, [EXPLORATION_PIECES[2], EXPLORATION_PIECES[3]]);
+  assert.equal(result.leftOut, 2);
+  assert.equal(result.groupMarked, false);
+});
+
+test("research group unlock refuses a group the game keeps locked as a whole and writes nothing", async () => {
+  for (const placement of ["own", "elsewhere"]) {
+    const calls = [];
+    const db = researchGroupDb(calls, {
+      items: researchStoredFixture([[EXPLORATION_GROUP, placement === "own" ? "ManuallyLocked" : "NotPurchased"], ...EXPLORATION_PIECES.map((key) => [key, "NotPurchased"])]),
+      researchLockedElsewhere: placement === "elsewhere" ? [EXPLORATION_GROUP] : []
+    });
+    await assert.rejects(
+      () => unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP }),
+      (error) => error.code === "research_locked_by_game" && /locked by the game.*Nothing was changed/.test(error.message),
+      placement
+    );
+    assert.equal(techUpdates(calls).length, 0, placement);
+    assert.equal(db.state.recipes.length, 0, placement);
+    assert.equal(researchLockCheckAfterRowLock(calls), true, `${placement}: refused after the row lock`);
+  }
+});
+
+test("research group unlock that fails partway leaves nothing behind: the whole group rolls back", async () => {
+  const calls = [];
+  const items = researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], ...EXPLORATION_PIECES.map((key) => [key, "NotPurchased"])]);
+  const db = researchGroupDb(calls, { items, failOnRecipe: EXPLORATION_PIECES[2].slice(4) });
+  await assert.rejects(() => unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP }), /The database refused/);
+  assert.deepEqual(db.state.items, items, "the research list is as it was");
+  assert.deepEqual(db.state.recipes, [], "the two recipes written before the failure are rolled back");
+  assert.equal(calls.some((call) => call.text === "rollback"), true);
+  assert.equal(calls.some((call) => call.text === "commit"), false);
+  assert.equal(techUpdates(calls).length, 0);
+});
+
+test("research group unlock with nothing to do writes nothing", async () => {
+  const calls = [];
+  const db = researchGroupDb(calls, {
+    items: researchStoredFixture([[EXPLORATION_GROUP, "Purchased"], ...EXPLORATION_PIECES.map((key) => [key, "Purchased"])]),
+    recipes: EXPLORATION_PIECES.map(recipeRow)
+  });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.equal(result.changed, false);
+  assert.deepEqual(result.alreadyUnlocked, EXPLORATION_PIECES);
+  assert.equal(techUpdates(calls).length, 0);
+  assert.equal(calls.some((call) => call.text.includes("update dune.actors")), false);
+});
+
+test("research group unlock takes only the tab's group cards, and only for an offline character", async () => {
+  const calls = [];
+  const db = researchGroupDb(calls, { items: [] });
+  for (const groupKey of ["RCP_ExplorationSuit_Choam_06_Top_Recipe", "DA_GRP_CrudeStillsuit", "DA_GRP_Nope", "BLD_WaterTower_Patent", "", "__proto__"]) {
+    await assert.rejects(() => unlockResearchGroup(db, 123, { groupKey }), /not a group card of the Water Discipline tab|Research key is invalid/, groupKey);
+  }
+  assert.equal(calls.some((call) => call.text.includes("update dune.actors")), false);
+  const online = researchGroupDb([], { playerRows: [{ actor_id: 123, account_id: 44, controller_id: 55, online_status: "Online" }], items: [] });
+  await assert.rejects(() => unlockResearchGroup(online, 123, { groupKey: EXPLORATION_GROUP }), /require the player to be offline/);
+});
+
+test("the group endpoint is one route with its own confirmation phrase, permission and audit action", () => {
+  const source = readFileSync(new URL("../src/server.js", import.meta.url), "utf8");
+  const line = source.split("\n").find((entry) => entry.includes("research-items\\/unlock-group"));
+  assert.ok(line, "route present");
+  assert.match(line, /playerDbMutation\(req, res, path, "players\.research-items\.unlock-group", "UNLOCK RESEARCH GROUP", .*duneDb\.unlockResearchGroup\(db, playerId, body\)/);
+  // One request is one mutation-rate-limit action: the limiter runs once in directDbMutation, not per piece.
+  const mutation = source.slice(source.indexOf("async function directDbMutation("), source.indexOf("async function giveItemsRoute("));
+  assert.equal(mutation.split("applyMutationRateLimit(").length - 1, 1);
 });
 
 test("research listing exposes purchased entries whose build recipe needs repair", async () => {

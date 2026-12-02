@@ -45,6 +45,7 @@ import {
   specializationXpToLevel,
   xpToLevel
 } from "./duneDb/presentation.js";
+import { researchStackMembers } from "./duneDb/researchWaterDisciplineTab.js";
 import {
   findResearchLock,
   researchGroupMembers,
@@ -8205,6 +8206,88 @@ export async function unlockResearchItem(db, id, { itemKey }) {
   });
 }
 
+// Unlocks the pieces of one group card of the Water Discipline tab in one transaction: either every piece that can be unlocked is
+// written, or (on any error) nothing is. A piece that is already purchased and materialized, locked by the game, or not in the
+// game data is left as it is and counted. When every piece is purchased afterwards the group's own DA_GRP_* node is set to
+// Purchased, as the journey path does when a group's recipes are all known (see journeyTechGroups).
+export async function unlockResearchGroup(db, id, { groupKey }) {
+  await requireCapability(await supportsResearchItems(db), "Research unlocks require dune.actors.properties with TechKnowledgePlayerComponent.");
+  const safeGroupKey = validateResearchKey(groupKey);
+  const members = researchStackMembers(safeGroupKey);
+  if (!members.length) throw new Error(`Research entry ${safeGroupKey} is not a group card of the Water Discipline tab.`);
+  return db.transaction(async (tx) => {
+    const player = await resolvePlayerMutationTarget(tx, id);
+    requireOfflinePlayer(player, "Research unlocks");
+    const current = await tx.query(`
+      select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+      from dune.actors
+      where id = $1 and properties ? 'TechKnowledgePlayerComponent'
+      for update`, [player.actorId]);
+    if (!current.rows.length) throw new UnsupportedCapabilityError(`TechKnowledgePlayerComponent not found for player ${player.actorId}.`);
+    const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
+    const known = await scanKnownResearchKeys(tx, [safeGroupKey, ...members]);
+    for (const item of items) if (item?.ItemKey) known.add(item.ItemKey);
+    const groupMembers = researchGroupMemberMap();
+    const lockedElsewhere = await scanLockedResearchKeys(tx, researchLockCandidates([safeGroupKey, ...members], groupMembers));
+    const lockContext = { items, lockedElsewhere, groupMembers };
+    // A group the game keeps locked is refused as a whole. A single piece the game keeps locked is left out and counted.
+    const groupLock = findResearchLock([safeGroupKey], lockContext);
+    if (groupLock) throw researchLockError(groupLock);
+    const stateOf = new Map(items.filter((item) => item?.ItemKey).map((item) => [item.ItemKey, item.UnlockedState]));
+    const outcome = { unlocked: [], repaired: [], alreadyUnlocked: [], skippedLocked: [], skippedMissing: [] };
+    let nextItems = items;
+    for (const member of members) {
+      if (findResearchLock([member], lockContext)) { outcome.skippedLocked.push(member); continue; }
+      const unlock = linkedResearchUnlock(member);
+      if (!known.has(member) || !unlock.id) { outcome.skippedMissing.push(member); continue; }
+      const materialized = unlock.kind === "building"
+        ? await materializeResearchBuildingUnlock(tx, player.playerStateId, unlock.id, unlock.pieceId)
+        : await materializeResearchCraftingRecipe(tx, player.actorId, unlock.id);
+      const added = unlock.kind === "building" ? materialized.added : materialized.recipeAdded;
+      const wasPurchased = stateOf.get(member) === "Purchased";
+      if (wasPurchased && !added) { outcome.alreadyUnlocked.push(member); continue; }
+      (wasPurchased ? outcome.repaired : outcome.unlocked).push(member);
+      nextItems = markResearchPurchased(nextItems, member).items;
+    }
+    const complete = !outcome.skippedLocked.length && !outcome.skippedMissing.length;
+    const marked = complete ? markResearchPurchased(nextItems, safeGroupKey) : { items: nextItems, changed: false };
+    nextItems = marked.items;
+    const changed = Boolean(outcome.unlocked.length || outcome.repaired.length || marked.changed);
+    if (changed) {
+      await tx.query(`
+        update dune.actors
+        set properties = jsonb_set(properties, '{TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData}', $2::jsonb, true)
+        where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [player.actorId, JSON.stringify(nextItems)]);
+    }
+    return {
+      ok: true,
+      player,
+      groupKey: safeGroupKey,
+      changed,
+      ...outcome,
+      leftOut: outcome.skippedLocked.length + outcome.skippedMissing.length,
+      groupMarked: marked.changed
+    };
+  });
+}
+
+// items with the entry set to Purchased (appended when the list has no such entry), as grantJourneyTechRecipe writes it.
+function markResearchPurchased(items, key) {
+  let found = false;
+  let changed = false;
+  const next = items.map((item) => {
+    if (item?.ItemKey !== key) return item;
+    found = true;
+    if (item.UnlockedState === "Purchased" && item.bIsNewEntry === false) return item;
+    changed = true;
+    return { ...item, bIsNewEntry: false, UnlockedState: "Purchased" };
+  });
+  if (!found) {
+    changed = true;
+    next.push({ ItemKey: key, bIsNewEntry: false, UnlockedState: "Purchased" });
+  }
+  return { items: changed ? next : items, changed };
+}
 export async function playerJourney(db, id, journeyTagsData = {}) {
   const schema = await journeyIdentitySchema(db);
   await requireCapability(await supportsJourneySchema(db, schema), "Journey data is unavailable for this game database schema.");
@@ -15426,6 +15509,19 @@ async function scanLockedResearchKeys(db, candidates) {
         and ($1::text[] is null or lower(item->>'ItemKey') = any($1::text[]))
     )
     select item_key from locked_research`, [candidates]);
+  return new Set(result.rows.map((row) => String(row.item_key || "")).filter(Boolean));
+}
+
+// Which of `keys` (exact spelling) appear in some character's TechKnowledge list.
+async function scanKnownResearchKeys(db, keys) {
+  const result = await db.query(`
+    with known_research as (
+      select distinct item->>'ItemKey' as item_key
+      from dune.actors a
+      cross join lateral jsonb_array_elements(coalesce(a.properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData', '[]'::jsonb)) item
+      where item->>'ItemKey' = any($1::text[])
+    )
+    select item_key from known_research`, [keys]);
   return new Set(result.rows.map((row) => String(row.item_key || "")).filter(Boolean));
 }
 

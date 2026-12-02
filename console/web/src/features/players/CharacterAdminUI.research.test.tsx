@@ -11,7 +11,8 @@ vi.mock("../../api/players", () => ({
     characterRecovery: vi.fn(),
     craftingRecipes: vi.fn(),
     researchItems: vi.fn(),
-    unlockResearchItem: vi.fn()
+    unlockResearchItem: vi.fn(),
+    unlockResearchGroup: vi.fn()
   }
 }));
 vi.mock("./PlayerSummary", () => ({ PlayerSummary: () => <div>Summary</div> }));
@@ -56,7 +57,8 @@ const tabEntries = [
 const TAB_TITLE = /Water Discipline tab of the game's Research screen/;
 const CATEGORY_TITLE = /Water Discipline research category, not the game's Water Discipline tab/;
 
-function renderResearch() {
+type Confirm = ReturnType<typeof vi.fn>;
+function renderResearch(confirmAction: Confirm = vi.fn().mockResolvedValue(true)) {
   render(<CharacterAdminUI
     detail={{ player: { actual_online_status: "Offline" }, capabilities: {} }}
     fallback={{}}
@@ -66,15 +68,15 @@ function renderResearch() {
     onError={vi.fn()}
     onRefresh={vi.fn()}
     onClose={vi.fn()}
-    confirmAction={vi.fn().mockResolvedValue(true)}
+    confirmAction={confirmAction as never}
     waitForTask={vi.fn()}
     formatMutationResult={() => "Action completed."}
     restartGate={vi.fn().mockResolvedValue("immediate")}
   />);
 }
 
-async function openResearchTab() {
-  renderResearch();
+async function openResearchTab(confirmAction?: Confirm) {
+  renderResearch(confirmAction);
   fireEvent.click(screen.getByRole("button", { name: "Research" }));
   await waitFor(() => expect(playersApi.researchItems).toHaveBeenCalled());
   await screen.findByTitle("Uniques");
@@ -82,8 +84,8 @@ async function openResearchTab() {
   await waitFor(() => expect(screen.getAllByRole("button", { name: "Reload" }).every((button) => !(button as HTMLButtonElement).disabled)).toBe(true));
 }
 
-async function openTabView() {
-  await openResearchTab();
+async function openTabView(confirmAction?: Confirm) {
+  await openResearchTab(confirmAction);
   fireEvent.click(await screen.findByTitle(TAB_TITLE));
   return screen.findByRole("region", { name: "Construction" });
 }
@@ -98,6 +100,7 @@ describe("CharacterAdminUI research tab", () => {
     vi.mocked(playersApi.craftingRecipes).mockResolvedValue({ rows: [], capabilities: {} } as unknown as Awaited<ReturnType<typeof playersApi.craftingRecipes>>);
     vi.mocked(playersApi.researchItems).mockResolvedValue({ rows, tabEntries, capabilities: { researchItems: true } });
     vi.mocked(playersApi.unlockResearchItem).mockResolvedValue({ supported: true, result: {} });
+    vi.mocked(playersApi.unlockResearchGroup).mockResolvedValue({ supported: true, result: { changed: true, unlocked: [maskName, glovesName], repaired: [], skippedLocked: ["RCP_ExplorationSuit_Choam_06_Boots_Recipe"], skippedMissing: [], leftOut: 1, groupMarked: false } });
   });
 
   it("puts the Water Discipline tab between Vehicles and Augmentations, next to the main category of the same name", async () => {
@@ -178,24 +181,89 @@ describe("CharacterAdminUI research tab", () => {
     expect(playersApi.unlockResearchItem).toHaveBeenCalledWith("4832", { itemKey: iceName, confirmation: "UNLOCK RESEARCH ITEM" });
   });
 
-  it("unlocks a group card piece by piece, skipping purchased and locked pieces and the marker", async () => {
-    await openTabView();
+  it("unlocks a group card with one request for the whole group, after a confirmation that names the pieces", async () => {
+    const confirmAction = vi.fn().mockResolvedValue(true);
+    await openTabView(confirmAction);
     fireEvent.click(within(cardOf("Insulated Stillsuit")).getByRole("button"));
-    await waitFor(() => expect(playersApi.unlockResearchItem).toHaveBeenCalledTimes(2));
-    expect(playersApi.unlockResearchItem).toHaveBeenNthCalledWith(1, "4832", { itemKey: maskName, confirmation: "UNLOCK RESEARCH ITEM" });
-    expect(playersApi.unlockResearchItem).toHaveBeenNthCalledWith(2, "4832", { itemKey: glovesName, confirmation: "UNLOCK RESEARCH ITEM" });
-    const sent = vi.mocked(playersApi.unlockResearchItem).mock.calls.map((call) => call[1].itemKey);
-    expect(sent).not.toContain(groupName);
-    expect(await screen.findByText(/Researched 2 pieces of Insulated Stillsuit; 1 left out/)).toBeInTheDocument();
+    await waitFor(() => expect(playersApi.unlockResearchGroup).toHaveBeenCalledTimes(1));
+    expect(playersApi.unlockResearchGroup).toHaveBeenCalledWith("4832", { groupKey: groupName, confirmation: "UNLOCK RESEARCH GROUP" });
+    // No piece-by-piece writes and no write of the marker as a piece.
+    expect(playersApi.unlockResearchItem).not.toHaveBeenCalled();
+    expect(confirmAction).toHaveBeenCalledTimes(1);
+    expect(confirmAction.mock.calls[0][0]).toMatch(/^Research 2 pieces of this card/);
+    expect(confirmAction.mock.calls[0][1]).toMatchObject({
+      title: "Research the pieces of this card",
+      confirmLabel: "Research",
+      danger: false,
+      details: [{ label: "Card", value: "Insulated Stillsuit" }, { label: "Pieces to write", value: "2" }, { label: "Pieces left out", value: "1" }]
+    });
+    const card = cardOf("Insulated Stillsuit");
+    expect(await within(card).findByText("Researched 2 pieces.")).toBeInTheDocument();
+    expect(within(card).getByText("1 piece was left out: the game keeps it locked, or it is not in the game data yet.")).toBeInTheDocument();
+    expect(within(card).getByText("The player will see it on next login.")).toBeInTheDocument();
   });
 
-  it("stops a group at the first refusal and says how far it got", async () => {
-    vi.mocked(playersApi.unlockResearchItem).mockRejectedValueOnce(new Error("The game keeps this entry locked."));
+  it("writes nothing when the confirmation is declined", async () => {
+    const confirmAction = vi.fn().mockResolvedValue(false);
+    await openTabView(confirmAction);
+    fireEvent.click(within(cardOf("Insulated Stillsuit")).getByRole("button"));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    expect(playersApi.unlockResearchGroup).not.toHaveBeenCalled();
+    expect(playersApi.unlockResearchItem).not.toHaveBeenCalled();
+  });
+
+  it("does not ask for a confirmation when a group card has one piece to write, or for a plain card", async () => {
+    const confirmAction = vi.fn().mockResolvedValue(true);
+    const single = rows.map((row) => row.itemKey === glovesName ? { ...row, unlockedState: "Purchased", researchPurchased: true, unlocked: true, unlockMaterialized: true } : row);
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: single, tabEntries, capabilities: { researchItems: true } });
+    await openTabView(confirmAction);
+    fireEvent.click(within(cardOf("Insulated Stillsuit")).getByRole("button"));
+    await waitFor(() => expect(playersApi.unlockResearchGroup).toHaveBeenCalledTimes(1));
+    fireEvent.click(within(cardOf("Ice Refinery")).getByRole("button"));
+    await waitFor(() => expect(playersApi.unlockResearchItem).toHaveBeenCalledTimes(1));
+    expect(confirmAction).not.toHaveBeenCalled();
+  });
+
+  it("announces a group result in a live region and puts keyboard focus back on the card", async () => {
+    await openTabView();
+    const live = document.querySelector('[role="status"][aria-live="polite"]') as HTMLElement;
+    expect(live.textContent).toBe("");
+    const button = within(cardOf("Insulated Stillsuit")).getByRole("button");
+    button.focus();
+    fireEvent.click(button);
+    await within(cardOf("Insulated Stillsuit")).findByText("Researched 2 pieces.");
+    await waitFor(() => expect(document.activeElement).toBe(cardOf("Insulated Stillsuit")));
+    expect(live.textContent).toBe("Researched 2 pieces. 1 piece was left out: the game keeps it locked, or it is not in the game data yet. The player will see it on next login.");
+  });
+
+  it("reports a refused group as one failure with nothing changed, and announces it", async () => {
+    vi.mocked(playersApi.unlockResearchGroup).mockRejectedValueOnce(new Error("Research entry DA_GRP_ExplorationSuit_Choam_06 is locked by the game (ManuallyLocked) and cannot be unlocked here. Nothing was changed."));
     await openTabView();
     fireEvent.click(within(cardOf("Insulated Stillsuit")).getByRole("button"));
-    await waitFor(() => expect(playersApi.unlockResearchItem).toHaveBeenCalledTimes(1));
-    expect(await screen.findByText(/The other 1 was not tried/)).toBeInTheDocument();
-    expect(playersApi.unlockResearchItem).toHaveBeenCalledTimes(1);
+    const card = cardOf("Insulated Stillsuit");
+    expect(await within(card).findByText(/is locked by the game/)).toBeInTheDocument();
+    expect(within(card).getByText("No piece of this card was changed.")).toBeInTheDocument();
+    expect(within(card).getByText(/is locked by the game/).closest(".inline-action-result")?.className).toContain("danger");
+    expect((document.querySelector('[role="status"][aria-live="polite"]') as HTMLElement).textContent).toContain("No piece of this card was changed.");
+    await waitFor(() => expect(document.activeElement).toBe(card));
+  });
+
+  it("shows Repairing... on a card that repairs and Researching... on one that researches, while the write runs", async () => {
+    const broken = rows.map((row) => row.itemKey === iceName ? { ...row, researchPurchased: true, unlocked: false, needsUnlockRepair: true, unlockedState: "Purchased" } : row);
+    vi.mocked(playersApi.researchItems).mockResolvedValue({ rows: broken, tabEntries, capabilities: { researchItems: true } });
+    vi.mocked(playersApi.unlockResearchItem).mockReturnValue(new Promise(() => undefined));
+    await openTabView();
+    expect(cardOf("Ice Refinery").textContent).toContain("Needs repair");
+    fireEvent.click(within(cardOf("Ice Refinery")).getByRole("button"));
+    await waitFor(() => expect(cardOf("Ice Refinery").textContent).toContain("Repairing..."));
+    expect(cardOf("Ice Refinery").textContent).not.toContain("Researching...");
+  });
+
+  it("shows Researching... on a card that researches while the write runs", async () => {
+    vi.mocked(playersApi.unlockResearchItem).mockReturnValue(new Promise(() => undefined));
+    await openTabView();
+    fireEvent.click(within(cardOf("Ice Refinery")).getByRole("button"));
+    await waitFor(() => expect(cardOf("Ice Refinery").textContent).toContain("Researching..."));
   });
 
   it("has no tab button when no entry belongs to the tab, and keeps the main category button", async () => {

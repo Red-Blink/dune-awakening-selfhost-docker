@@ -375,7 +375,7 @@ export function researchType(itemKey) {
 }
 
 // The Research screen tab an entry sits on when it is not one of the main ones: "Water Discipline" for the entries of the
-// game's Water Discipline tab (game 1.6.0.0), else "". The tab is named like the game's tab, as the Tau editor names it.
+// game's Water Discipline tab (game 1.6.0.0), else "". The tab is named like the game's tab.
 export function researchTab(itemKey) {
   return researchTabCategory(itemKey) ? RESEARCH_TAB_NAME : "";
 }
