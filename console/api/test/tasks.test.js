@@ -3,7 +3,25 @@ import assert from "node:assert/strict";
 import { appendFileSync, chmodSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildSelfUpdateHelperDockerArgs, cleanupStaleSelfUpdateHelpers, publicTask, selfUpdateHelperAgeMs, taskWarnings, TaskManager, taskTimeoutMs } from "../src/tasks.js";
+import { buildSelfUpdateHelperDockerArgs, cleanupStaleSelfUpdateHelpers, publicTask, restartRunningPolarWorlds, selfUpdateHelperAgeMs, taskWarnings, TaskManager, taskTimeoutMs, taskOperations } from "../src/tasks.js";
+
+test("Polar Sink rolling restart waits for each world and preserves the write window", async () => {
+  assert.deepEqual(taskOperations("mapsRespawn", { target: "PolarCap_1" }), ["mapsRestartPolarWorlds"]);
+  assert.deepEqual(taskOperations("mapsRespawn", { target: "71" }), ["mapsDespawn", "mapsSpawn"]);
+  const events = [];
+  const run = async (operation, target) => {
+    events.push([operation, target?.target]);
+    if (operation === "mapsRunningPolarWorlds") return { stdout: "69\n71\n73\n" };
+    if (operation === "mapsWaitPolarWorld" && target.target === "71") throw new Error("World did not become ready");
+  };
+  const flush = async (target) => events.push(["flush", target.target]);
+  await assert.rejects(restartRunningPolarWorlds(run, flush), /did not become ready/);
+  assert.deepEqual(events, [
+    ["mapsRunningPolarWorlds", undefined],
+    ["mapsDespawn", "69"], ["flush", "69"], ["mapsSpawnPolarWorld", "69"], ["mapsWaitPolarWorld", "69"],
+    ["mapsDespawn", "71"], ["flush", "71"], ["mapsSpawnPolarWorld", "71"], ["mapsWaitPolarWorld", "71"]
+  ]);
+});
 
 test("task manager creates and completes allowlisted dune tasks", async () => {
   const dir = mkdtempSync(join(tmpdir(), "arrakis-task-"));

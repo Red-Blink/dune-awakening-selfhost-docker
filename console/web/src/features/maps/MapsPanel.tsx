@@ -534,6 +534,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [startupSettingsOpen, setStartupSettingsOpen] = useState(false);
   const [memory, setMemory] = useState("8");
   const [modeDraft, setModeDraft] = useState("dynamic");
+  const worldFieldId = useId();
   const [polarWorldDraft, setPolarWorldDraft] = useState({ alwaysOn: "1", maximum: "1" });
   const [loading, setLoading] = useState(false);
   const [mapsLoaded, setMapsLoaded] = useState(false);
@@ -1621,14 +1622,14 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   }
   function selectMap(row: Record<string, unknown>) {
     const name = String(row.map || "");
-    if (selectedMapName === name) {
+    if (selectedMapName === name && (name !== "PolarCap_1" || !selectedPartitionId)) {
       setSelectedMapName("");
       setSelectedPartitionId("");
       return;
     }
     setSelectedMapName(name);
     const rowPartition = String(row.partitionId || row.partition || "").trim();
-    const defaultPartition = name === "Survival_1" || /^DeepDesert_/i.test(name) ? "" : /^Overmap$/i.test(name) ? "2" : rowPartition;
+    const defaultPartition = name === "Survival_1" || name === "PolarCap_1" || /^DeepDesert_/i.test(name) ? "" : /^Overmap$/i.test(name) ? "2" : rowPartition;
     clearMapActionResultForTarget(mapResultTarget(name, defaultPartition));
     setSelectedPartitionId(defaultPartition);
     setSelectedGameCategory("");
@@ -1639,21 +1640,21 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     }
     void loadSelectedSettings(name, defaultPartition || undefined).catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
-  function selectDeepDesertPartition(row: Record<string, unknown>) {
+  function selectMapPartition(map: string, row: Record<string, unknown>) {
     const partitionId = String(row.partitionId || "").trim();
-    if (selectedMapName === "DeepDesert_1" && selectedPartitionId === partitionId) {
+    if (selectedMapName === map && selectedPartitionId === partitionId) {
       setSelectedMapName("");
       setSelectedPartitionId("");
       return;
     }
-    const parent = mapRows.find((item) => String(item.map || "") === "DeepDesert_1");
-    clearMapActionResultForTarget(mapResultTarget("DeepDesert_1", partitionId));
-    setSelectedMapName("DeepDesert_1");
+    const parent = mapRows.find((item) => String(item.map || "") === map);
+    clearMapActionResultForTarget(mapResultTarget(map, partitionId));
+    setSelectedMapName(map);
     setSelectedPartitionId(partitionId);
     setSelectedGameCategory("");
-    setMemory(memoryInputValue(partitionMemoryValue(memoryText, partitionId, String(parent?.memory || ""), "DeepDesert_1")));
+    setMemory(memoryInputValue(partitionMemoryValue(memoryText, partitionId, String(parent?.memory || ""), map)));
     setModeDraft(modeInputValue(String(parent?.mode || "")));
-    void loadSelectedSettings("DeepDesert_1", partitionId).catch((error) => onError(error instanceof Error ? error.message : String(error)));
+    void loadSelectedSettings(map, partitionId).catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
   function selectSietch(row: SietchRow) {
     if (selectedMapName === "Survival_1" && selectedPartitionId === row.partitionId) {
@@ -2030,17 +2031,17 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       loadSietches({ preserveDrafts: true })
     ]);
   }
-  async function saveDeepDesertPartitionSettings(row: Record<string, unknown>) {
-    const parent = mapRows.find((item) => String(item.map || "") === "DeepDesert_1") || {};
+  async function saveMapPartitionMemory(map: string, row: Record<string, unknown>, label: string) {
+    const parent = mapRows.find((item) => String(item.map || "") === map) || {};
     const partitionId = String(row.partitionId || "").trim();
-    const originalMemory = memoryInputValue(partitionMemoryValue(memoryText, partitionId, String(parent.memory || ""), "DeepDesert_1"));
+    const originalMemory = memoryInputValue(partitionMemoryValue(memoryText, partitionId, String(parent.memory || ""), map));
     const memoryChanged = memory !== originalMemory;
     if (!memoryChanged || !partitionId) return;
     const running = mapRuntimeNeedsLiveApply(row.status || parent.status);
-    if (!(await confirmAction(`Save memory settings for ${deepDesertPartitionName(row)}?`))) return;
+    if (!(await confirmAction(`Save memory settings for ${label}?`))) return;
     await runTaskAndRefresh(
       () => mapsApi.saveMapSettings({
-        map: "DeepDesert_1",
+        map,
         partitionId,
         memory: memoryCliValue(memory),
         modeChanged: false,
@@ -2048,9 +2049,19 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         running,
         confirmation: "SAVE MAP SETTINGS"
       }),
-      `Saving ${deepDesertPartitionName(row)} Settings`,
-      "Deep Desert Saved",
-      { memoryUpdates: [{ map: "DeepDesert_1", partitionId, memory: memoryCliValue(memory) }], resultTarget: mapResultTarget("DeepDesert_1", partitionId), taskKind: "save" }
+      `Saving ${label} Settings`,
+      map === "DeepDesert_1" ? "Deep Desert Saved" : "Map Settings Saved",
+      { memoryUpdates: [{ map, partitionId, memory: memoryCliValue(memory) }], resultTarget: mapResultTarget(map, partitionId), taskKind: "save" }
+    );
+  }
+  async function resetPolarWorldMemory(partitionId: string, defaultMemory: string) {
+    if (!(await confirmAction("Use the default memory limit for this Polar Sink world?"))) return;
+    setMemory(memoryInputValue(defaultMemory));
+    await runTaskAndRefresh(
+      () => mapsApi.unsetMemory(`partition:${partitionId}`),
+      "Restoring Polar Sink World Memory",
+      "Map Settings Saved",
+      { resultTarget: mapResultTarget("PolarCap_1", partitionId), taskKind: "save" }
     );
   }
   async function forceDespawnMap(row: Record<string, unknown>) {
@@ -2069,11 +2080,15 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       );
       return;
     }
-    if (!(await confirmAction(`Force despawn ${rowName}?`))) return;
+    const polar = rowName === "PolarCap_1";
+    if (!(await confirmAction(polar
+      ? "Force despawn all Polar Sink worlds? Players in every running world will disconnect. Always On worlds will start again automatically."
+      : `Force despawn ${rowName}?`))) return;
     // A map row represents every dimension of that map. Passing its first
     // partition id only removed one dimension and made operators repeat the
     // action. The runtime map-name path intentionally drains all dimensions.
-    await runTaskAndRefresh(() => mapsApi.despawn(rowName, "DESPAWN MAP"), `Despawning ${rowName}`, `${rowName} Despawned`, { resultTarget: mapResultTarget(rowName) });
+    const label = polar ? "All Polar Sink Worlds" : rowName;
+    await runTaskAndRefresh(() => mapsApi.despawn(rowName, "DESPAWN MAP"), `Despawning ${label}`, `${label} Despawned`, { resultTarget: mapResultTarget(rowName) });
   }
   async function forceSpawnMap(row: Record<string, unknown>) {
     const rowName = String(row.map || "").trim();
@@ -2087,36 +2102,42 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   // respawning its partition. One task so a failed spawn cannot look like a
   // completed restart, and always by partition id -- a map name would let
   // spawn-server.sh pick the first unassigned partition instead.
-  async function respawnMap(row: Record<string, unknown>) {
+  async function respawnMap(row: Record<string, unknown>, worldName?: string) {
     const rowName = String(row.map || "").trim();
     if (!rowName || rowName === "Survival_1" || rowName === "Overmap") return;
+    const allPolarWorlds = rowName === "PolarCap_1" && !worldName;
     const partitionId = String(row.partitionId || row.partition || "").trim();
-    if (!partitionId) return;
-    const gated = await runGatedRestart({ restartGate, label: rowName, target: { partitionId }, dispatch: (opts) => mapsApi.respawn(partitionId, "RESTART MAP", { ...opts, label: rowName }) });
+    if (!partitionId && !allPolarWorlds) return;
+    const label = allPolarWorlds ? "All Polar Sink Worlds" : worldName || rowName;
+    const resultTarget = mapResultTarget(rowName, worldName ? partitionId : "");
+    const gated = await runGatedRestart({
+      restartGate, label,
+      target: allPolarWorlds ? { map: rowName } : { partitionId },
+      note: allPolarWorlds ? "Each running Polar Sink world will restart in order. The next world waits until the previous one is ready." : undefined,
+      dispatch: (opts) => mapsApi.respawn(allPolarWorlds ? rowName : partitionId, "RESTART MAP", { ...opts, label, ...(worldName ? { map: rowName } : {}) })
+    });
     if (gated.outcome === "cancelled") return;
     if (gated.outcome === "queued") {
       setMapsResultScope("maps");
-      setMapsResultTarget(mapResultTarget(rowName));
-      setMapsResult({ status: "succeeded", title: "Restart Queued", message: `${rowName} restart queued — see the Restart Queue panel in Admin Tools.` });
+      setMapsResultTarget(resultTarget);
+      setMapsResult({ status: "succeeded", title: "Restart Queued", message: `${label} restart queued — see the Restart Queue panel in Admin Tools.` });
       return;
     }
     if (!gated.task) return;
     const task = gated.task;
-    await runTaskAndRefresh(() => Promise.resolve({ task }), `Restarting ${rowName}`, `${rowName} Restarted`, { resultTarget: mapResultTarget(rowName), taskKind: "restart" });
+    await runTaskAndRefresh(() => Promise.resolve({ task }), `Restarting ${label}`, `${label} Restarted`, { resultTarget, taskKind: "restart" });
   }
-  async function forceDespawnDeepDesertPartition(row: Record<string, unknown>) {
+  async function forceDespawnMapPartition(map: string, row: Record<string, unknown>, label: string) {
     const partitionId = String(row.partitionId || "").trim();
     if (!partitionId) return;
-    const label = deepDesertPartitionName(row);
     if (!(await confirmAction(`Force despawn ${label}?`))) return;
-    await runTaskAndRefresh(() => mapsApi.despawn(partitionId, "DESPAWN MAP"), `Despawning ${label}`, `${label} Despawned`, { resultTarget: mapResultTarget("DeepDesert_1", partitionId) });
+    await runTaskAndRefresh(() => mapsApi.despawn(partitionId, "DESPAWN MAP"), `Despawning ${label}`, `${label} Despawned`, { resultTarget: mapResultTarget(map, partitionId) });
   }
-  async function forceSpawnDeepDesertPartition(row: Record<string, unknown>) {
+  async function forceSpawnMapPartition(map: string, row: Record<string, unknown>, label: string) {
     const partitionId = String(row.partitionId || "").trim();
     if (!partitionId) return;
-    const label = deepDesertPartitionName(row);
     if (!(await confirmAction(`Force spawn ${label}?`, { danger: false, confirmLabel: "Force Spawn" }))) return;
-    await runTaskAndRefresh(() => mapsApi.spawn(partitionId, "SPAWN MAP"), `Spawning ${label}`, `${label} Spawned`, { resultTarget: mapResultTarget("DeepDesert_1", partitionId) });
+    await runTaskAndRefresh(() => mapsApi.spawn(partitionId, "SPAWN MAP"), `Spawning ${label}`, `${label} Spawned`, { resultTarget: mapResultTarget(map, partitionId) });
   }
   async function saveGame() {
     if (!userGameName || invalidGameDirty.length) return;
@@ -2401,11 +2422,18 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         const isDeepDesertRow = /^DeepDesert_/i.test(rowName);
         const isPolarRow = rowName === "PolarCap_1";
         const requiresFreshProcess = isFreshProcessMap(rowName);
-        const isSelected = selectedMapName === rowName && (!(isSurvivalRow || isDeepDesertRow) || !selectedPartitionId);
+        const isSelected = selectedMapName === rowName && (!(isSurvivalRow || isDeepDesertRow || isPolarRow) || !selectedPartitionId);
         const mapSettingsDirty = isSelected && ((modeDraft !== modeInputValue(String(row.mode || "")) && String(row.mode) !== "Core Map") || memory !== memoryInputValue(String(row.memory || "")) || (isSurvivalRow && (activeSietchesDirty || primarySietchDirty)) || (isPolarRow && polarWorldsDirty));
         const primaryDraft = primarySurvivalSietch ? sietchDrafts[primarySurvivalSietch.partitionId] || { displayName: primarySurvivalSietch.displayName, password: primarySurvivalSietch.password } : undefined;
         const primaryDeepDesertPartition = isDeepDesertRow ? deepDesertPartitionRows.find(isPrimaryDeepDesertPartition) || deepDesertPartitionRows[0] : undefined;
-        const memoryRow = memoryForDisplayedMap(liveMemory, rowName, row, primaryDeepDesertPartition);
+        const polarWorlds = isPolarRow ? polarPartitionRows.map((world, index) => {
+          const partitionId = String(world.partitionId);
+          const pinned = row.mode === "Always On" && index < (polarWorldCounts?.alwaysOn ?? 1);
+          const measuredMemory = memoryForMap(liveMemory, rowName, { partitionId });
+          const status = statusWithLiveMemory(partitionStatusById.get(partitionId) || String(world.status), measuredMemory, pinned ? "Always On" : "Dynamic");
+          return { world, partitionId, pinned, measuredMemory, status, index };
+        }) : [];
+        const memoryRow = isPolarRow ? combinePolarWorldMemory(polarWorlds) : memoryForDisplayedMap(liveMemory, rowName, row, primaryDeepDesertPartition);
         const resolvedPrimaryDeepDesertCombatRow = isDeepDesertRow && primaryDeepDesertPartition
           ? combatStateByMap["DeepDesert_1"]?.partitions.find((p) => p.partitionId === String(primaryDeepDesertPartition.partitionId || "")) || null
           : null;
@@ -2426,19 +2454,22 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         const baseStatus = isDeepDesertRow && primaryDeepDesertPartition ? partitionStatusById.get(String(primaryDeepDesertPartition.partitionId || "")) || String(primaryDeepDesertPartition.status || row.status || "Not Available")
           : isSurvivalRow && primarySurvivalSietch ? readinessStatusByPartitionId.get(primarySurvivalSietch.partitionId) || partitionStatusById.get(primarySurvivalSietch.partitionId) || String(row.status || "Not Available") : String(row.status || "Not Available");
         const displayStatus = isSurvivalRow && /^Ready$/i.test(baseStatus) ? "Ready" : statusWithLiveMemory(baseStatus, memoryRow, row.mode);
-        const canForceDespawn = isDeepDesertRow && deepDesertMultiEnabled
+        const canForceDespawn = isPolarRow
+          ? polarWorlds.some((world) => mapCanForceDespawn(world))
+          : isDeepDesertRow && deepDesertMultiEnabled
           ? [displayStatus, ...dynamicDeepDesertRows.map((deepRow) => partitionStatusById.get(String(deepRow.partitionId || "")) || String(deepRow.status || ""))].some((status) => mapCanForceDespawn({ status }))
           : mapCanForceDespawn({ ...row, status: displayStatus });
         const canForceSpawn = !canForceDespawn && mapCanForceSpawn({ ...row, status: displayStatus });
         const deepDesertLayoutResultActive = Boolean(mapsResult && mapsResultScope === "maps" && isDeepDesertLayoutResult(mapsResult));
         const rowTarget = mapResultTarget(rowName);
         const rowTaskQueueState = mapsTaskQueueStates[rowTarget];
+        const polarChildBusy = isPolarRow && polarWorlds.some((world) => Boolean(mapsTaskQueueStates[mapResultTarget(rowName, world.partitionId)]));
         const rowResultActive = mapsResultTarget === rowTarget;
         const rowMapSettingsResultActive = Boolean(rowResultActive && mapsResult && mapsResultScope === "maps" && isMapSettingsResult(mapsResult));
         const rowSietchRestartResultActive = Boolean(rowResultActive && mapsResult && mapsResultScope === "maps" && isSietchRestartResult(mapsResult));
         const rowForceDespawnResultActive = Boolean(rowResultActive && mapsResult && mapsResultScope === "maps" && isForceDespawnResult(mapsResult) && !isDeepDesertLayoutResult(mapsResult));
         const rowForceSpawnResultActive = Boolean(rowResultActive && mapsResult && mapsResultScope === "maps" && isForceSpawnResult(mapsResult));
-        return <Fragment key={rowName}><tr><td><MapDisplayName mapId={rowName} instanceName={isDeepDesertRow ? primaryDeepDesertName : undefined} sietch={isSurvivalRow ? primarySurvivalSietch : null} draft={isSurvivalRow ? primaryDraft : undefined} combatState={isDeepDesertRow ? primaryDeepDesertCombatRow?.configuredState || "UNKNOWN" : isSurvivalRow ? primarySietchCombatRow?.configuredState || "UNKNOWN" : undefined} combatRestartRequired={Boolean(isDeepDesertRow ? primaryDeepDesertCombatRow?.configurationDrift : primarySietchCombatRow?.configurationDrift)} /></td><td><MapRuntimeStatus value={displayStatus} detail={row.statusDetail} /></td><td>{String(row.mode || "Not Available")}</td><td><MemoryUsageBar row={memoryRow} fallback={liveMemoryFallback(row)} configuredLimit={row.memory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMap(row)}>{isSelected ? "Close" : "Edit"}</button></td></tr>
+        return <Fragment key={rowName}><tr><td><MapDisplayName mapId={rowName} instanceName={isDeepDesertRow ? primaryDeepDesertName : undefined} sietch={isSurvivalRow ? primarySurvivalSietch : null} draft={isSurvivalRow ? primaryDraft : undefined} combatState={isDeepDesertRow ? primaryDeepDesertCombatRow?.configuredState || "UNKNOWN" : isSurvivalRow ? primarySietchCombatRow?.configuredState || "UNKNOWN" : undefined} combatRestartRequired={Boolean(isDeepDesertRow ? primaryDeepDesertCombatRow?.configurationDrift : primarySietchCombatRow?.configurationDrift)} /></td><td><MapRuntimeStatus value={displayStatus} detail={row.statusDetail} /></td><td>{String(row.mode || "Not Available")}</td><td><MemoryUsageBar row={memoryRow} fallback={isPolarRow ? (canForceDespawn ? "Waiting for Sample" : "Unallocated") : liveMemoryFallback(row)} configuredLimit={isPolarRow ? undefined : row.memory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMap(row)}>{isSelected ? "Close" : "Edit"}</button></td></tr>
           {isSelected && <tr className="inline-edit-row" key={`${rowName}-edit`}><td colSpan={5}>
             <section className="inline-edit-panel">
               <div className="panel-title"><h4>Edit {isPolarRow ? "Polar Sink" : isDeepDesertRow && primaryDeepDesertName ? primaryDeepDesertName : rowName}</h4></div>
@@ -2450,16 +2481,25 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                 : isVehicleDeployMap(rowName) && <p className="muted">Vehicle-deploy Overland maps use Overmap Active instead of Always On by default to avoid vehicle ownership restore races during startup.</p>}
               <div className="action-line">
                 <label className="compact-select">Mode<select value={modeDraft} disabled={String(row.mode) === "Core Map"} onChange={(event) => setModeDraft(event.target.value)}><option value="dynamic">Dynamic</option>{!requiresFreshProcess && <option value="always-on">Always On</option>}{!requiresFreshProcess && <option value="overmap-active">Overmap Active</option>}<option value="disabled">Disabled</option></select></label>
-                <label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
+                <label className="memory-number-field">{isPolarRow ? "Memory per World" : "Memory"}<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
                 <span className="unit-label">GB</span>
                 {isSurvivalRow && <label className="memory-number-field">Active Sietches<input type="number" min="1" max="64" step="1" value={activeSietches} onChange={(event) => setActiveSietches(event.target.value)} /></label>}
                 {isPolarRow && polarWorldCounts && <>
-                  {modeDraft === "always-on" && <label className="memory-number-field">Always On Worlds<input type="number" min="1" max={polarWorldDraft.maximum} step="1" value={polarWorldDraft.alwaysOn} onChange={(event) => setPolarWorldDraft({ ...polarWorldDraft, alwaysOn: event.target.value })} /></label>}
-                  <label className="memory-number-field">Maximum Worlds<input type="number" min="1" max="64" step="1" value={polarWorldDraft.maximum} onChange={(event) => setPolarWorldDraft({ ...polarWorldDraft, maximum: event.target.value })} /></label>
+                  <div className="polar-world-field">
+                    <div className="polar-world-field-heading"><label htmlFor={`${worldFieldId}-maximum`}>Maximum Worlds</label></div>
+                    <input id={`${worldFieldId}-maximum`} type="number" min="1" max="64" step="1" value={polarWorldDraft.maximum} onChange={(event) => setPolarWorldDraft({ ...polarWorldDraft, maximum: event.target.value })} />
+                  </div>
+                  {modeDraft === "always-on" && <div className="polar-world-field">
+                    <div className="polar-world-field-heading">
+                      <label htmlFor={`${worldFieldId}-always-on`}>Always On Worlds</label>
+                      <InfoTooltip id={`${worldFieldId}-help`} label="About Always On Worlds" portal>Always On Worlds stay running. Extra worlds start on demand and stop when idle.</InfoTooltip>
+                    </div>
+                    <input id={`${worldFieldId}-always-on`} type="number" min="1" max={polarWorldDraft.maximum} step="1" value={polarWorldDraft.alwaysOn} onChange={(event) => setPolarWorldDraft({ ...polarWorldDraft, alwaysOn: event.target.value })} />
+                  </div>}
                 </>}
                 {isSurvivalRow && primarySurvivalSietch && primarySietchDraft && <label>Name<input value={primarySietchDraft.displayName} placeholder="Default name" onChange={(event) => setSietchDrafts({ ...sietchDrafts, [primarySurvivalSietch.partitionId]: { ...primarySietchDraft, displayName: event.target.value } })} /></label>}
                 {isSurvivalRow && primarySurvivalSietch && primarySietchDraft && <label>Password<SecretInput value={sietchPasswordInputValue(primarySurvivalSietch, primarySietchDraft, Boolean(sietchPasswordTouched[primarySurvivalSietch.partitionId]))} placeholder={passwordPlaceholder(sietchHasPassword(primarySurvivalSietch, primarySietchDraft))} onFocus={(event) => { if (!sietchPasswordTouched[primarySurvivalSietch.partitionId] && primarySurvivalSietch.passwordSet) event.currentTarget.select(); }} onChange={(event) => { setSietchPasswordTouched({ ...sietchPasswordTouched, [primarySurvivalSietch.partitionId]: true }); setSietchDrafts({ ...sietchDrafts, [primarySurvivalSietch.partitionId]: { ...primarySietchDraft, password: event.target.value } }); }} /></label>}
-                <button disabled={!mapSettingsDirty || Boolean(rowTaskQueueState)} onClick={() => run(() => saveSelectedMapSettings(row))}>{taskQueueButtonLabel(rowTaskQueueState, "save", "Saving...", "Save Map Settings")}</button>
+                <button disabled={!mapSettingsDirty || Boolean(rowTaskQueueState) || polarChildBusy} onClick={() => run(() => saveSelectedMapSettings(row))}>{taskQueueButtonLabel(rowTaskQueueState, "save", "Saving...", "Save Map Settings")}</button>
                 {/* Survival_1 restarts per Sietch, so scope the badge to the
                     primary partition; every other map only respawns whole, so
                     show everything queued anywhere on it. */}
@@ -2470,9 +2510,10 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                 {/* Only offered while the map is up -- a stopped map wants Force
                     Spawn, not a despawn+spawn cycle. */}
                 {rowName !== "Survival_1" && rowName !== "Overmap" && canForceDespawn && String(row.partitionId || row.partition || "").trim()
-                  && <button disabled={Boolean(rowTaskQueueState)} title="Restart this map by despawning and respawning its partition" onClick={() => run(() => respawnMap(row))}>{taskQueueButtonLabel(rowTaskQueueState, "restart", "Restarting...", "Restart")}</button>}
-                {rowName !== "Survival_1" && rowName !== "Overmap" && canForceSpawn && <button title="Force spawn this stopped map" onClick={() => run(() => forceSpawnMap(row))}>Force Spawn</button>}
-                {rowName !== "Survival_1" && rowName !== "Overmap" && canForceDespawn && <button className="danger" title="Force despawn this running map" onClick={() => run(() => forceDespawnMap(row))}>Force Despawn</button>}
+                  && !isPolarRow && <button disabled={Boolean(rowTaskQueueState)} title="Restart this map by despawning and respawning its partition" onClick={() => run(() => respawnMap(row))}>{taskQueueButtonLabel(rowTaskQueueState, "restart", "Restarting...", "Restart")}</button>}
+                {isPolarRow && canForceDespawn && <button disabled={Boolean(rowTaskQueueState) || polarChildBusy} onClick={() => run(() => respawnMap(row))}>{taskQueueButtonLabel(rowTaskQueueState, "restart", "Restarting...", "Restart All Worlds")}</button>}
+                {rowName !== "Survival_1" && rowName !== "Overmap" && !isPolarRow && canForceSpawn && <button title="Force spawn this stopped map" onClick={() => run(() => forceSpawnMap(row))}>Force Spawn</button>}
+                {rowName !== "Survival_1" && rowName !== "Overmap" && canForceDespawn && <button className="danger" disabled={isPolarRow && (Boolean(rowTaskQueueState) || polarChildBusy)} title={isPolarRow ? undefined : "Force despawn this running map"} onClick={() => run(() => forceDespawnMap(row))}>{isPolarRow ? "Force Despawn All Worlds" : "Force Despawn"}</button>}
                 {rowMapSettingsResultActive && mapsResult ? <span className={`inline-task-result map-action-result result-${inlineTaskResultClass(mapsResult)}`}>
                   <strong className={mapsResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(mapsResult.title, mapsResult.status === "running")}</strong>
                   {mapsResult.message && <span className="inline-task-message">{formatResultMessage(mapsResult.message)}</span>}
@@ -2490,10 +2531,6 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                   {mapsResult.message && <span className="inline-task-message">{formatResultMessage(mapsResult.message)}</span>}
                 </span> : null}
               </div>
-              {isPolarRow && <>
-                {modeDraft === "always-on" && <p className="muted">Always On Worlds stay running. Extra worlds start on demand and stop when idle.</p>}
-                {polarPartitionRows.length > 0 && <KeyValueGrid items={polarPartitionRows.map((world) => [`World ${Number(world.dimension ?? 0) + 1}`, partitionStatusById.get(String(world.partitionId || "")) || world.status])} />}
-              </>}
               {isDeepDesert && <section className="action-section nested-action deep-desert-layout-section">
                 <div className="deep-desert-layout-heading">
                   <div><strong>Deep Desert Layout</strong><p>Choose how many independent Deep Desert instances this battlegroup provides.</p></div>
@@ -2515,6 +2552,45 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
               </section>}
             </section>
           </td></tr>}
+          {polarWorlds.map(({ world, partitionId, pinned, measuredMemory, status, index }) => {
+            const name = `Polar Sink World ${Number(world.dimension ?? index) + 1}`;
+            const selected = selectedMapName === rowName && selectedPartitionId === partitionId;
+            const target = mapResultTarget(rowName, partitionId);
+            const task = mapsTaskQueueStates[target];
+            const busy = Boolean(task || rowTaskQueueState);
+            const defaultMemory = String(row.memory || "");
+            const override = partitionMemoryValue(memoryText, partitionId, "", rowName);
+            const effectiveMemory = override || defaultMemory;
+            const running = mapCanForceDespawn({ status });
+            const canSpawn = !running && row.mode !== "Disabled" && index < (polarWorldCounts?.maximum ?? 1)
+              && (status === "Queued" || mapCanForceSpawn({ status }));
+            return <Fragment key={partitionId}>
+              <tr className="sietch-child-row">
+                <td>{name}<span className="sietch-child-meta">Partition {partitionId}</span></td>
+                <td><MapRuntimeStatus value={status} /></td>
+                <td>{pinned ? "Always On" : row.mode === "Always On" ? "Dynamic" : String(row.mode || "Dynamic")}</td>
+                <td><MemoryUsageBar row={measuredMemory} fallback={running ? "Waiting for Sample" : "Unallocated"} swapEnabled={Boolean(memorySwap?.enabled)} /></td>
+                <td className="actions-column"><button className="stable-action-button" onClick={() => selectMapPartition(rowName, world)}>{selected ? "Close" : "Edit"}</button></td>
+              </tr>
+              {selected && <tr className="inline-edit-row"><td colSpan={5}><section className="inline-edit-panel">
+                <div className="panel-title"><h4>Edit {name}</h4></div>
+                <KeyValueGrid items={[["Partition", partitionId], ["Status", status], ["Memory", effectiveMemory], ["Last Restart", mapRestartReading(restartHistory, rowName, partitionId)]]} />
+                <div className="action-line">
+                  <label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} /></label>
+                  <span className="unit-label">GB</span>
+                  <button disabled={busy || memory === memoryInputValue(effectiveMemory)} onClick={() => run(() => saveMapPartitionMemory(rowName, { ...world, status }, name))}>{taskQueueButtonLabel(task, "save", "Saving...", "Save")}</button>
+                  {override && <button disabled={busy} onClick={() => run(() => resetPolarWorldMemory(partitionId, defaultMemory))}>Use Default Memory</button>}
+                  {running && <button disabled={busy} onClick={() => run(() => respawnMap(world, name))}>{taskQueueButtonLabel(task, "restart", "Restarting...", "Restart")}</button>}
+                  {canSpawn && <button disabled={busy} onClick={() => run(() => forceSpawnMapPartition(rowName, world, name))}>Force Spawn</button>}
+                  {running && !pinned && <button className="danger" disabled={busy} onClick={() => run(() => forceDespawnMapPartition(rowName, world, name))}>Force Despawn</button>}
+                  {mapsResultTarget === target && mapsResultScope === "maps" && mapsResult && (isMapSettingsResult(mapsResult) || isForceDespawnResult(mapsResult) || isForceSpawnResult(mapsResult)) && <span className={`inline-task-result map-action-result result-${inlineTaskResultClass(mapsResult)}`}>
+                    <strong className={mapsResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(mapsResult.title, mapsResult.status === "running")}</strong>
+                    {mapsResult.message && <span className="inline-task-message">{formatResultMessage(mapsResult.message)}</span>}
+                  </span>}
+                </div>
+              </section></td></tr>}
+            </Fragment>;
+          })}
           {isDeepDesertRow && dynamicDeepDesertRows.map((deepRow) => {
             const childSelected = selectedMapName === "DeepDesert_1" && selectedPartitionId === String(deepRow.partitionId || "");
             const deepMemory = partitionMemoryValue(memoryText, String(deepRow.partitionId || ""), String(row.memory || ""), "DeepDesert_1");
@@ -2532,16 +2608,16 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             const resolvedChildCombatRow = combatStateByMap["DeepDesert_1"]?.partitions.find((p) => p.partitionId === String(deepRow.partitionId || "")) || null;
             const childCombatRow = deepDesertLayoutCombatRow(deepRow, resolvedChildCombatRow, deepDesertLayoutConfiguring, deepDesertThirdRoleDraft);
             const childName = deepDesertPartitionName(deepRow, childCombatRow);
-            return <Fragment key={`deepdesert-${String(deepRow.partitionId || deepRow.dimension || "")}`}><tr className="sietch-child-row"><td><MapDisplayName mapId="DeepDesert_1" instanceName={childName} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {String(deepRow.partitionId || "Unknown")} / Dimension {String(deepRow.dimension || "Unknown")}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></td><td><MapRuntimeStatus value={childStatus} /></td><td>{String(row.mode || "Dynamic")}</td><td><MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback({ ...row, status: childStatus })} configuredLimit={deepMemory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectDeepDesertPartition(deepRow)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
+            return <Fragment key={`deepdesert-${String(deepRow.partitionId || deepRow.dimension || "")}`}><tr className="sietch-child-row"><td><MapDisplayName mapId="DeepDesert_1" instanceName={childName} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {String(deepRow.partitionId || "Unknown")} / Dimension {String(deepRow.dimension || "Unknown")}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></td><td><MapRuntimeStatus value={childStatus} /></td><td>{String(row.mode || "Dynamic")}</td><td><MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback({ ...row, status: childStatus })} configuredLimit={deepMemory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMapPartition("DeepDesert_1", deepRow)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
               {childSelected && <tr className="inline-edit-row"><td colSpan={5}><section className="inline-edit-panel">
                 <div className="panel-title"><h4>Edit {childName}</h4></div>
                 <KeyValueGrid items={[["Name", childName], ["Role", childCombatRow?.configuredState === "PVP" ? "PvP" : childCombatRow?.configuredState === "PVE" ? "PvE" : "Not Available"], ["Partition", deepRow.partitionId], ["Dimension", deepRow.dimension], ["Status", childStatus], ["Memory", deepMemory], ["Last Restart", mapRestartReading(restartHistory, "DeepDesert_1", String(deepRow.partitionId || ""))]]} />
                 <div className="action-line">
                   <label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
                   <span className="unit-label">GB</span>
-                  <button disabled={!childMemoryDirty || Boolean(childTaskQueueState)} onClick={() => run(() => saveDeepDesertPartitionSettings(deepRow))}>{taskQueueButtonLabel(childTaskQueueState, "save", "Saving...", "Save")}</button>
-                  {childCanForceSpawn && <button title="Force spawn this stopped Deep Desert instance" onClick={() => run(() => forceSpawnDeepDesertPartition(deepRow))}>Force Spawn</button>}
-                  {childCanForceDespawn && <button className="danger" title="Force despawn this running Deep Desert instance" onClick={() => run(() => forceDespawnDeepDesertPartition(deepRow))}>Force Despawn</button>}
+                  <button disabled={!childMemoryDirty || Boolean(childTaskQueueState)} onClick={() => run(() => saveMapPartitionMemory("DeepDesert_1", deepRow, deepDesertPartitionName(deepRow)))}>{taskQueueButtonLabel(childTaskQueueState, "save", "Saving...", "Save")}</button>
+                  {childCanForceSpawn && <button title="Force spawn this stopped Deep Desert instance" onClick={() => run(() => forceSpawnMapPartition("DeepDesert_1", deepRow, deepDesertPartitionName(deepRow)))}>Force Spawn</button>}
+                  {childCanForceDespawn && <button className="danger" title="Force despawn this running Deep Desert instance" onClick={() => run(() => forceDespawnMapPartition("DeepDesert_1", deepRow, deepDesertPartitionName(deepRow)))}>Force Despawn</button>}
                   {childMapSettingsResultActive && mapsResult ? <span className={`inline-task-result map-action-result result-${inlineTaskResultClass(mapsResult)}`}>
                     <strong className={mapsResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(mapsResult.title, mapsResult.status === "running")}</strong>
                     {mapsResult.message && <span className="inline-task-message">{formatResultMessage(mapsResult.message)}</span>}
@@ -3518,7 +3594,7 @@ function memoryForMap(rows: LiveMapMemoryRow[], map: string, row?: Record<string
     return container.endsWith(`-${partitionId.toLowerCase()}`);
   }) || null : null;
   if (partitionMatch) return partitionMatch;
-  if (partitionId && (normalized === "survival_1" || normalized === "deepdesert_1")) return null;
+  if (partitionId && (normalized === "survival_1" || normalized === "deepdesert_1" || normalized === "polarcap_1")) return null;
   return rows.find((memoryRow) => {
     const memoryMap = normalizeMapKey(memoryRow.map);
     const memoryContainerMap = normalizeContainerMapKey(memoryRow.map);
@@ -3529,6 +3605,24 @@ function memoryForMap(rows: LiveMapMemoryRow[], map: string, row?: Record<string
     if (container.startsWith(`dune-server-${containerMap}-`)) return true;
     return false;
   }) || null;
+}
+
+function combinePolarWorldMemory(worlds: { measuredMemory: LiveMapMemoryRow | null; status: string }[]): LiveMapMemoryRow | null {
+  const running = worlds.filter((world) => world.measuredMemory || mapCanForceDespawn(world));
+  if (running.some((world) => !world.measuredMemory)) return null;
+  const rows = running.flatMap((world) => world.measuredMemory ? [world.measuredMemory] : []);
+  if (!rows.length) return null;
+  return {
+    container: "",
+    map: "PolarCap_1",
+    raw: "",
+    percent: 0,
+    usedBytes: rows.reduce((sum, row) => sum + row.usedBytes, 0),
+    limitBytes: rows.reduce((sum, row) => sum + row.limitBytes, 0),
+    swapUsedBytes: rows.reduce((sum, row) => sum + (row.swapUsedBytes ?? 0), 0),
+    swapLimitBytes: rows.reduce((sum, row) => sum + (row.swapLimitBytes ?? 0), 0),
+    swapSupported: rows.every((row) => row.swapSupported === true)
+  };
 }
 
 export function memoryForDisplayedMap(rows: LiveMapMemoryRow[], map: string, row?: Record<string, unknown>, primaryDeepDesertPartition?: Record<string, unknown>) {

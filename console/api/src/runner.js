@@ -266,11 +266,17 @@ export function buildDuneArgs(operation, payload = {}) {
     case "mapsReconcile":
       return ["maps", "reconcile"];
     case "mapsRespawn":
-      // Composite: taskOperations expands this into mapsDespawn + mapsSpawn, so
+      // Composite: taskOperations expands this into the restart steps, so
       // these argv never run. The validate call is the point -- it lets the route
       // reject a bad target before a task is created.
       validateMapOrPartition(payload.target);
       return ["true"];
+    case "mapsRunningPolarWorlds":
+      return ["maps", "running-polar-worlds"];
+    case "mapsSpawnPolarWorld":
+      return ["maps", "spawn-polar-world", validatePartitionId(payload.target)];
+    case "mapsWaitPolarWorld":
+      return ["maps", "wait-polar-world", validatePartitionId(payload.target)];
     case "mapsSpawn":
       return ["spawn", validateMapOrPartition(payload.target)];
     case "mapsDespawn":
