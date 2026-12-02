@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -1002,4 +1002,32 @@ test("retired items are not offered by search or name lookup, and no bundled dat
     const text = readFileSync(join(dataDir, file), "utf8");
     assert.equal(/EventChoamCargo|Emote_SillySalute/.test(text), false, `${file} still lists a retired item`);
   }
+});
+
+test("Heartbeat of War stays grantable and reports the missing ability on Blood and Ice", (t) => {
+  const root = fixtureRepo();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "runtime/data/admin-items.json"), readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json")));
+  const generated = join(root, "runtime/generated");
+  mkdirSync(generated);
+  const tags = join(generated, "image-tags.env");
+  const selection = { itemId: "Emote_Chestpump" };
+
+  assert.equal(resolveCatalogItem(root, selection).abilityRemoved, undefined, "unknown build");
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2181988-0-shipping\n");
+  assert.equal(resolveCatalogItem(root, selection).abilityRemoved, undefined, "pre-Blood and Ice build");
+  assert.equal(listCatalogItems(root, { q: "Heartbeat of War" })[0].abilityRemoved, undefined);
+
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2194562-0-shipping\n");
+  assert.equal(hasRemovedAbility({ id: selection.itemId }, root), true);
+  assert.equal(hasRemovedAbility({ id: "Emote_Wave" }, root), false);
+  assert.equal(hasRemovedAbility({ id: "toString" }, root), false);
+  assert.equal(hasRemovedAbility({}, root), false);
+  const flagged = resolveCatalogItem(root, selection);
+  assert.equal(flagged.abilityRemoved, true);
+  assert.equal(flagged.name, "Heartbeat of War");
+  assert.equal(resolveCatalogItem(root, { itemId: "Dew" }).abilityRemoved, undefined);
+
+  const rows = listCatalogItems(root, { limit: 10000 });
+  assert.deepEqual(rows.filter((row) => row.abilityRemoved).map((row) => row.id), ["Emote_Chestpump"]);
 });

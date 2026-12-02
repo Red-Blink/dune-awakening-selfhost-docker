@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { supportsBloodAndIce } from "./services/installedGameBuild.js";
 
 const adminItemsCache = new Map();
 
@@ -334,6 +335,15 @@ export function hasPlaceholderName(item = {}) {
   return name === String(item.id || "") && !/\s/.test(name) && (/_/.test(name) || /\d$/.test(name) || /[a-z][A-Z]/.test(name));
 }
 
+// Blood and Ice still lists this emote in its item table after removing
+// GA_Emote_Chestpump. Keep the item selectable for existing saves.
+const BLOOD_AND_ICE_REMOVED_ABILITIES = new Set(["Emote_Chestpump"]);
+
+export function hasRemovedAbility(item = {}, repoRoot = "") {
+  const id = String(item.itemId || item.id || "").trim();
+  return BLOOD_AND_ICE_REMOVED_ABILITIES.has(id) && Boolean(repoRoot) && supportsBloodAndIce(repoRoot);
+}
+
 function normalizeItem(item, repoRoot = "") {
   const id = String(item.id || "").trim();
   if (!/^[A-Za-z0-9_./:&-]{1,240}$/.test(id)) throw new Error("Invalid resolved item id");
@@ -348,6 +358,7 @@ function normalizeItem(item, repoRoot = "") {
   };
   if (item.group) result.group = String(item.group);
   if (hasPlaceholderName(item)) result.placeholderName = true;
+  if (hasRemovedAbility(item, repoRoot)) result.abilityRemoved = true;
   if (isDirectCustomizationUnlock(item)) result.directUnlock = true;
   if (item.volume !== undefined && item.volume !== null) result.volume = Number(item.volume);
   if (isValidStackSize(item.stackSize)) result.stackSize = item.stackSize;
