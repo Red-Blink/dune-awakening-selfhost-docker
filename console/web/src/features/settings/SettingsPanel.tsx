@@ -98,9 +98,12 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   const [discordSessionActing, setDiscordSessionActing] = useState(false);
   const [passwordTotpCode, setPasswordTotpCode] = useState("");
   const [twoFactorOpen, setTwoFactorOpen] = useState(false);
-  // #676 §7: same one-shot pattern as autoOpenDiscordSetup above.
+  const { active: activeTab, select: selectTab, layoutEditMode, shows } = usePageTabs("arrakis.settingsTab", SETTINGS_TABS);
+  // #676 §7: same one-shot pattern as autoOpenDiscordSetup above. Both sections sit on the Security tab, so the
+  // auto-open also selects that tab; otherwise the section would open on a tab nobody is looking at.
   useEffect(() => {
     if (autoOpenTwoFactor) {
+      selectTab("security");
       setTwoFactorOpen(true);
       onTwoFactorAutoOpened?.();
     }
@@ -139,6 +142,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   // get silently reopened by a stale prop value from a parent re-render.
   useEffect(() => {
     if (autoOpenDiscordSetup) {
+      selectTab("security");
       setDiscordOAuthOpenOverride(true);
       onDiscordSetupAutoOpened?.();
     }
@@ -219,7 +223,6 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   const [serverStartupOpen, setServerStartupOpen] = useState(true);
   const [serverStartupSaving, setServerStartupSaving] = useState(false);
   const [serverStartupResult, setServerStartupResult] = useState<SettingsTaskResult | null>(null);
-  const { active: activeTab, select: selectTab, layoutEditMode, shows } = usePageTabs("arrakis.settingsTab", SETTINGS_TABS);
   async function refresh() {
     await refreshCredentialState();
     const nextSettings = await api<Record<string, unknown>>("/api/settings");
