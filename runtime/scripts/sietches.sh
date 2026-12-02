@@ -383,6 +383,7 @@ Usage:
   dune sietches show <map-name>
   dune sietches dimensions <map-name> [--active-only] [--numbered|--labels|--ids|--partition-at=N]
   dune sietches set-max <map-name> <count>
+  dune sietches set-max PolarCap_1 <count> [<world-number>:pve|pvp ...]
   dune sietches ensure-pool <map-name> <count>
   dune sietches set-active <map-name> <count> [--defer-start]
   dune sietches set-display <partition-id> <display-name>
@@ -1680,8 +1681,23 @@ PY
 }
 
 set_polar_maximum_worlds() {
-  local count="$1" previous running
+  local count="$1" previous running entry world partition partitions
+  shift
+  local -a partition_ids=() combat_modes=()
+  local -A seen_worlds=()
   [ "$count" -le 64 ] || { echo "Polar Sink supports up to 64 configured worlds." >&2; return 1; }
+  for entry in "$@"; do
+    if [[ ! "$entry" =~ ^([1-9][0-9]?):(pve|pvp)$ ]]; then
+      echo "Invalid Polar Sink world combat mode." >&2
+      return 1
+    fi
+    world="${BASH_REMATCH[1]}"
+    if [ "$world" -gt "$count" ] || [ -n "${seen_worlds[$world]:-}" ]; then
+      echo "Select one combat mode per configured Polar Sink world." >&2
+      return 1
+    fi
+    seen_worlds[$world]=1
+  done
   docker_postgres_running || { echo "Start PostgreSQL before changing Polar Sink world limits." >&2; return 1; }
   mkdir -p runtime/generated
   exec 8>runtime/generated/dynamic-instance-pool-polarcap-1.lock
@@ -1689,10 +1705,21 @@ set_polar_maximum_worlds() {
 
   previous="$(polar_world_count max_dimensions)"
   ensure_map_partitions PolarCap_1 "$count" || return 1
-  if [ "$count" -gt "$previous" ] || [ "$ENSURE_MAP_PARTITIONS_CHANGED" -eq 1 ]; then
+  if [ "$#" -gt 0 ]; then
+    partitions="$(psql_value "select partition_id from dune.world_partition where map = 'PolarCap_1' order by dimension_index, partition_id limit $count;")" || return 1
+    mapfile -t partition_ids <<<"$partitions"
+    for entry in "$@"; do
+      world="${entry%:*}"
+      partition="${partition_ids[world-1]:-}"
+      [[ "$partition" =~ ^[1-9][0-9]*$ ]] || { echo "Polar Sink World $world has no registered partition." >&2; return 1; }
+      combat_modes+=("$partition:${entry#*:}")
+    done
+    python3 runtime/scripts/usersettings.py polar-combat-set "${combat_modes[@]}" || return 1
+  fi
+  if [ "$count" -gt "$previous" ] || [ "$ENSURE_MAP_PARTITIONS_CHANGED" -eq 1 ] || [ "$#" -gt 0 ]; then
     running="$(docker ps --format '{{.Names}}')" || return 1
     if grep -qxE 'dune-director|dune-server-survival-1|dune-server-overmap' <<<"$running"; then
-      echo "Refreshing the server so it can route players to the new Polar Sink worlds..."
+      echo "Refreshing the server so it can route players with the updated Polar Sink settings..."
       # The primary Sietch may fail to republish after a Director-only restart.
       # Use the normal coordinated restart. Keep the saved maximum unchanged
       # until it succeeds so retrying the same settings retries registration.
@@ -1711,6 +1738,9 @@ set_polar_maximum_worlds() {
   fi
   set_map_value PolarCap_1 max_dimensions "$count" || return 1
   echo "Maximum Worlds for Polar Sink set to $count."
+  for entry in "${combat_modes[@]}"; do
+    echo "POLAR_COMBAT_PARTITION=${entry%:*}"
+  done
 }
 
 reconcile_map_dimensions() {
@@ -2274,7 +2304,7 @@ case "$cmd" in
     dimensions "$@"
     ;;
   set-max)
-    [ "$#" -eq 3 ] || { usage; exit 2; }
+    [ "$#" -ge 3 ] || { usage; exit 2; }
     count="$(sanitize_positive_integer_arg "$3")"
     validate_positive_integer "$count" || { echo "Max dimensions must be a positive integer."; exit 1; }
     if [ "${2,,}" = "polarcap_1" ]; then
@@ -2289,9 +2319,10 @@ case "$cmd" in
           exit "$rc"
         fi
       fi
-      set_polar_maximum_worlds "$count"
+      set_polar_maximum_worlds "$count" "${@:4}"
       exit 0
     fi
+    [ "$#" -eq 3 ] || { usage; exit 2; }
     set_map_value "$2" max_dimensions "$count"
     if docker_postgres_running; then
       ensure_map_partitions "$2" "$count"

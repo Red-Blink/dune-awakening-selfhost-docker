@@ -404,7 +404,7 @@ export function PlayerDetailTab({
               category: String(row.category || ""),
               source: String(row.source || "")
             };
-            if (!itemCanUseAugments(itemMeta)) return <p>Only weapons and clothing can be augmented.</p>;
+            if (!itemCanUseAugments(itemMeta)) return <p>No matching augments for this item type.</p>;
             const limit = inventoryRowAugmentLimit(row);
             const filtered = formatAugmentOptions(filterAugmentsForItem(itemMeta, all), augmentGrade);
             return filtered.length === 0 ? <p>No matching augments for this item type.</p> : <>

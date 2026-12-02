@@ -10,7 +10,9 @@ import { AugmentDropdown } from "../../components/common/AugmentDropdown";
 import { ItemCatalogSelector, ItemGradeSelect, PackageItemPreview, catalogItemId, catalogItemMinimumGrade, catalogItemName, grantItemDurability, itemGrade, normalizeItemGrade, type CatalogItem } from "../../components/common/ItemCatalog";
 import { firstDefined, formatCell } from "../../lib/display";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions } from "../../lib/augmentEligibility";
-import { PlayerCategoryIconRail } from "./PlayerCategoryIconRail";
+import { PlayerCategoryIconRail, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
+import { ResearchTabCards } from "./ResearchTabCards";
+import { buildResearchCards, RESEARCH_TAB_NAME, RESEARCH_TAB_VALUE, type ResearchCard, type ResearchTabEntry } from "./researchTabCards";
 import { PlayerDetailTab } from "./PlayerDetailTab";
 import { CombatPanel } from "./CombatPanel";
 import { PlayerFactionAssignment } from "./PlayerFactionAssignment";
@@ -29,7 +31,7 @@ import type { RestartGate } from "../server/restartQueueGuard";
 const PlayerBasesPanel = lazy(() => import("../bases/BasesPanel").then((module) => ({ default: module.BasesPanel })));
 
 type CraftingRecipeRow = { recipeId: string; displayName: string; category: string; source: string; qualityLevel: number; unlocked: boolean };
-type ResearchItemRow = { itemKey: string; displayName: string; category: string; productGroup: string; type: string; unlockedState: string; unlocked: boolean; isNew: boolean; recipeId: string; recipeUnlocked: boolean; unlockKind: string; unlockId: string; unlockMaterialized: boolean; researchPurchased: boolean; actionable: boolean; needsUnlockRepair: boolean };
+type ResearchItemRow = { itemKey: string; displayName: string; category: string; productGroup: string; tab?: string; stackOf?: string; type: string; unlockedState: string; unlocked: boolean; isNew: boolean; recipeId: string; recipeUnlocked: boolean; unlockKind: string; unlockId: string; unlockMaterialized: boolean; researchPurchased: boolean; locked?: boolean; actionable: boolean; needsUnlockRepair: boolean };
 type SkillModuleCatalogRow = { skillModule: string; category: string; id: string; maxLevel: number };
 type LearnedSkillModuleRow = { module_id?: unknown; moduleId?: unknown; id?: unknown; level?: unknown; rank?: unknown; skill_points_spent?: unknown; skillPointsSpent?: unknown };
 type SkillCard = { name: string; type: string; rank: string };
@@ -166,6 +168,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_craftingLoading, playerAdmin_setCraftingLoading] = useState(false);
   const [playerAdmin_craftingError, playerAdmin_setCraftingError] = useState("");
   const [playerAdmin_researchRows, playerAdmin_setResearchRows] = useState<ResearchItemRow[]>([]);
+  const [playerAdmin_researchTabEntries, playerAdmin_setResearchTabEntries] = useState<ResearchTabEntry[]>([]);
   const [playerAdmin_researchLoading, playerAdmin_setResearchLoading] = useState(false);
   const [playerAdmin_researchError, playerAdmin_setResearchError] = useState("");
   const [playerAdmin_skillPointsAmount, playerAdmin_setSkillPointsAmount] = useState("10");
@@ -495,17 +498,27 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   async function playerAdmin_loadResearchItems() {
     if (!dbPlayerId) {
       playerAdmin_setResearchRows([]);
+      playerAdmin_setResearchTabEntries([]);
       return;
     }
     playerAdmin_setResearchLoading(true);
     playerAdmin_setResearchError("");
     try {
       const response = await playersApi.researchItems(dbPlayerId);
-      playerAdmin_setResearchRows((response.rows || []).map((row) => ({
+      playerAdmin_setResearchTabEntries((response.tabEntries || []).map((entry) => ({
+        itemKey: String(entry.itemKey || ""),
+        displayName: String(entry.displayName || entry.itemKey || ""),
+        category: String(entry.category || ""),
+        type: String(entry.type || "Research"),
+        stackOf: String(entry.stackOf || "")
+      })).filter((entry) => entry.itemKey));
+      const playerAdmin_nextResearchRows: ResearchItemRow[] = (response.rows || []).map((row) => ({
         itemKey: String(row.itemKey || ""),
         displayName: String(row.displayName || row.itemKey || ""),
         category: String(row.category || "Essentials"),
         productGroup: String(row.productGroup || "Salvage Products"),
+        tab: String(row.tab || ""),
+        stackOf: String(row.stackOf || ""),
         type: String(row.type || "Research"),
         unlockedState: String(row.unlockedState || "Unknown"),
         unlocked: Boolean(row.unlocked),
@@ -516,11 +529,16 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         unlockId: String(row.unlockId || row.recipeId || ""),
         unlockMaterialized: Boolean(row.unlockMaterialized ?? row.recipeUnlocked),
         researchPurchased: Boolean(row.researchPurchased),
+        locked: Boolean(row.locked),
         actionable: Boolean(row.actionable),
         needsUnlockRepair: Boolean(row.needsUnlockRepair ?? row.needsRecipeRepair)
-      })).filter((row) => row.itemKey));
+      })).filter((row) => row.itemKey);
+      playerAdmin_setResearchRows(playerAdmin_nextResearchRows);
+      // A character with no entry on the Water Discipline tab has no such view to stay on.
+      if (!playerAdmin_nextResearchRows.some((row) => row.tab === RESEARCH_TAB_NAME)) playerAdmin_setResearchCategory((current) => current === RESEARCH_TAB_VALUE ? "" : current);
     } catch (error) {
       playerAdmin_setResearchRows([]);
+      playerAdmin_setResearchTabEntries([]);
       playerAdmin_setResearchError(friendlyInlineError(error));
     } finally {
       playerAdmin_setResearchLoading(false);
@@ -573,6 +591,40 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       const message = friendlyInlineError(error);
       playerAdmin_showResult(key, message, "danger");
       playerAdmin_addLog("Unlock All Research", playerName, "0", `Failed: ${message}`);
+    } finally {
+      playerAdmin_setBusyActionKey("");
+    }
+  }
+  // A click on a card of the Water Discipline tab. A plain card is one entry and takes the same single unlock as a table row. A
+  // group card unlocks the pieces of its stack that are not purchased (or are broken): one request each through the same single
+  // unlock, one at a time; the first refusal stops the rest and says how far it got. Pieces the game keeps locked, and pieces the
+  // character does not have yet, are never sent.
+  async function playerAdmin_unlockResearchCard(card: ResearchCard) {
+    if (!card.unlockKeys.length || playerAdmin_busyActionKey) return;
+    if (!card.isGroup) {
+      const row = playerAdmin_researchRows.find((candidate) => candidate.itemKey === card.key);
+      if (row) await playerAdmin_unlockResearchItem(row);
+      return;
+    }
+    const key = `research:${card.key}`;
+    onError("");
+    playerAdmin_setBusyActionKey(key);
+    let done = 0;
+    try {
+      for (const itemKey of card.unlockKeys) {
+        await playersApi.unlockResearchItem(dbPlayerId, { itemKey, confirmation: "UNLOCK RESEARCH ITEM" });
+        done += 1;
+        playerAdmin_addLog("Unlock Research", itemKey, "1", "Succeeded");
+      }
+      await playerAdmin_loadResearchItems();
+      await playerAdmin_loadCraftingRecipes();
+      playerAdmin_showResult(key, `Researched ${done} piece${done === 1 ? "" : "s"} of ${card.name}${card.leftOut ? `; ${card.leftOut} left out (locked by the game, or not in the game data yet)` : ""}. Player will see it on next login.`, "success");
+    } catch (error) {
+      const message = friendlyInlineError(error);
+      const rest = card.unlockKeys.length - done - 1;
+      if (done) await playerAdmin_loadResearchItems().catch(() => undefined);
+      playerAdmin_showResult(key, `${done ? `${done} piece${done === 1 ? "" : "s"} of ${card.name} unlocked, then: ` : ""}${message}${rest > 0 ? ` The other ${rest} ${rest === 1 ? "was" : "were"} not tried.` : ""}`, "danger");
+      playerAdmin_addLog("Unlock Research", card.key, String(card.unlockKeys.length), `Failed after ${done}: ${message}`);
     } finally {
       playerAdmin_setBusyActionKey("");
     }
@@ -936,8 +988,15 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     ? playerAdmin_craftingCategoryFilteredRows.filter((row) =>
         playerAdmin_craftingFilterTerms.every((term) => [row.displayName, row.recipeId, row.source, row.category].join(" ").toLowerCase().includes(term)))
     : playerAdmin_craftingCategoryFilteredRows;
+  // The Water Discipline tab of the game's Research screen (game 1.6.0.0) is one button, named like the game's tab, as the Tau
+  // editor names it: its entries keep their own category (the sections of its card view) and are not counted under the main
+  // buttons. The main category button of the same name stays; the tab button's value is RESEARCH_TAB_VALUE (never a category
+  // name) and the tab's rows say tab === RESEARCH_TAB_NAME.
+  const playerAdmin_researchInCategory = (row: ResearchItemRow, category: string) => category === RESEARCH_TAB_VALUE ? row.tab === RESEARCH_TAB_NAME : row.category === category && row.tab !== RESEARCH_TAB_NAME;
+  const playerAdmin_researchTabView = playerAdmin_researchCategory === RESEARCH_TAB_VALUE;
+  const playerAdmin_researchHasTab = playerAdmin_researchRows.some((row) => row.tab === RESEARCH_TAB_NAME);
   const playerAdmin_researchCategoryFilteredRows = playerAdmin_researchRows.filter((row) =>
-    (!playerAdmin_researchCategory || row.category === playerAdmin_researchCategory) &&
+    (!playerAdmin_researchCategory || playerAdmin_researchInCategory(row, playerAdmin_researchCategory)) &&
     (!playerAdmin_productGroup || row.productGroup === playerAdmin_productGroup)
   );
   const playerAdmin_researchFilterTerms = playerAdmin_researchFilter.toLowerCase().split(/\s+/).map((term) => term.trim()).filter(Boolean);
@@ -945,8 +1004,10 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     ? playerAdmin_researchCategoryFilteredRows.filter((row) =>
         playerAdmin_researchFilterTerms.every((term) => [row.displayName, row.itemKey, row.type, row.productGroup].join(" ").toLowerCase().includes(term)))
     : playerAdmin_researchCategoryFilteredRows;
+  const playerAdmin_researchCards = playerAdmin_researchTabView ? buildResearchCards(playerAdmin_researchRows, playerAdmin_researchTabEntries) : [];
+  const playerAdmin_researchCardsShown = playerAdmin_researchCards.filter((card) => playerAdmin_researchFilterTerms.every((term) => card.searchText.toLowerCase().includes(term)));
   const playerAdmin_craftingCategoryCount = (category: string) => playerAdmin_craftingRows.filter((row) => !category || row.category === category).length;
-  const playerAdmin_researchCategoryCount = (category: string) => playerAdmin_researchRows.filter((row) => !category || row.category === category).length;
+  const playerAdmin_researchCategoryCount = (category: string) => playerAdmin_researchRows.filter((row) => !category || playerAdmin_researchInCategory(row, category)).length;
   const playerAdmin_journeyEntryCount = playerAdmin_journeyRows.story.length + playerAdmin_journeyRows.contract.length + playerAdmin_journeyRows.codex.length + playerAdmin_journeyRows.tutorial.length;
   const playerAdmin_journeyFilterTerms = playerAdmin_journeyFilter.toLowerCase().split(/\s+/).map((term) => term.trim()).filter(Boolean);
   const playerAdmin_filterJourneyRows = (rows: JourneyRow[]) => {
@@ -1180,7 +1241,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       secondaryActionLabel="Result"
       secondaryActionClassName="playerAdmin_schematicResultCell"
       actionClassName="playerAdmin_schematicActionCell"
-      action={(row) => <button className="playerAdmin_stateActionButton" title={!row.actionable && !row.unlocked ? "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries." : undefined} disabled={!dbPlayerId || !Boolean(row.actionable) || Boolean(row.unlocked) || Boolean(playerAdmin_busyActionKey)} onClick={() => playerAdmin_unlockResearchItem(row as unknown as ResearchItemRow)}>{playerAdmin_busyActionKey === `research:${row.itemKey}` ? (row.needsUnlockRepair ? "Repairing..." : "Researching...") : row.unlocked ? "Researched" : !row.actionable ? "Group Entry" : row.needsUnlockRepair ? "Repair Unlock" : "Research"}</button>}
+      action={(row) => <button className="playerAdmin_stateActionButton" title={!row.actionable && !row.unlocked ? (row.locked ? "The game keeps this entry locked, so it cannot be unlocked here." : "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries.") : undefined} disabled={!dbPlayerId || !Boolean(row.actionable) || Boolean(row.unlocked) || Boolean(playerAdmin_busyActionKey)} onClick={() => playerAdmin_unlockResearchItem(row as unknown as ResearchItemRow)}>{playerAdmin_busyActionKey === `research:${row.itemKey}` ? (row.needsUnlockRepair ? "Repairing..." : "Researching...") : row.unlocked ? "Researched" : !row.actionable ? (row.locked ? "Locked" : "Group Entry") : row.needsUnlockRepair ? "Repair Unlock" : "Research"}</button>}
     />
   );
   const playerAdmin_journeySortStory = useSortState();
@@ -1270,6 +1331,29 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     Augmentations: ["Garment Augmentations", "Melee Weapon Augmentations", "Ranged Weapon Augmentations", "Generic Augmentations"],
     Uniques: ["Copper Products", "Iron Products", "Steel Products", "Aluminum Products", "Duraluminum Products", "Plastanium Products"]
   };
+  // The rail follows the game's own strip: the Water Discipline tab button sits between Vehicles and Augmentations (the game
+  // puts its tab between Vehicles and Augments), as the Tau editor places it. The console's main category of the same name
+  // stays a button of its own, with a title that says which is which; once the tab holds the entries of the tab and the
+  // category has nothing left in it, the category button is left out (and put back when it is chosen or not empty).
+  const playerAdmin_researchRailOptions: Array<string | PlayerCategoryRailOption> = [];
+  for (const category of Object.keys(playerAdmin_researchGroups)) {
+    if (category === "Augmentations" && playerAdmin_researchHasTab) {
+      playerAdmin_researchRailOptions.push({
+        value: RESEARCH_TAB_VALUE,
+        label: RESEARCH_TAB_NAME,
+        caption: "Water Discipline Tab",
+        title: "The Water Discipline tab of the game's Research screen (game 1.6.0.0): its entries in sections, one card each",
+        textOnly: true
+      });
+    }
+    if (category === RESEARCH_TAB_NAME && playerAdmin_researchHasTab) {
+      const empty = !playerAdmin_researchRows.some((row) => playerAdmin_researchInCategory(row, category));
+      if (empty && playerAdmin_researchCategory !== category) continue;
+      playerAdmin_researchRailOptions.push({ value: category, label: category, title: "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)" });
+      continue;
+    }
+    playerAdmin_researchRailOptions.push(category);
+  }
   const playerAdmin_skillTrees = PLAYER_ADMIN_SKILL_TREES;
 
   function playerAdmin_openSkillTreeToggles(school: string) {
@@ -1372,19 +1456,24 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
             </div>
             <div className="playerAdmin_filterRow playerAdmin_filterActionLine">
               <div className="playerAdmin_filterToolsRow">
-                <input className="playerAdmin_filterTextInput" value={playerAdmin_researchFilter} onChange={(event) => playerAdmin_setResearchFilter(event.target.value)} placeholder="Filter by name, item key, type, or product group" aria-label="Filter Research Schematics" />
+                <input className="playerAdmin_filterTextInput" value={playerAdmin_researchFilter} onChange={(event) => playerAdmin_setResearchFilter(event.target.value)} placeholder={playerAdmin_researchTabView ? "Filter the cards by name" : "Filter by name, item key, type, or product group"} aria-label={playerAdmin_researchTabView ? "Filter Research Cards" : "Filter Research Schematics"} />
                 {playerAdmin_researchFilter && <button type="button" onClick={() => playerAdmin_setResearchFilter("")}>Clear</button>}
-                <span className="playerAdmin_note">{playerAdmin_researchFilterTerms.length ? `${playerAdmin_filteredResearchRows.length} of ${playerAdmin_researchCategoryFilteredRows.length}` : playerAdmin_researchCategoryFilteredRows.length} Research Entr{(playerAdmin_researchFilterTerms.length ? playerAdmin_filteredResearchRows.length : playerAdmin_researchCategoryFilteredRows.length) === 1 ? "y" : "ies"} Detected</span>
+                {playerAdmin_researchTabView
+                  ? <>
+                    <span className="playerAdmin_note">{playerAdmin_researchFilterTerms.length ? `${playerAdmin_researchCardsShown.length} of ${playerAdmin_researchCards.length}` : playerAdmin_researchCards.length} Research Cards Detected</span>
+                    <span className="playerAdmin_note">{playerAdmin_researchCards.filter((card) => card.learned).length} Purchased</span>
+                  </>
+                  : <span className="playerAdmin_note">{playerAdmin_researchFilterTerms.length ? `${playerAdmin_filteredResearchRows.length} of ${playerAdmin_researchCategoryFilteredRows.length}` : playerAdmin_researchCategoryFilteredRows.length} Research Entr{(playerAdmin_researchFilterTerms.length ? playerAdmin_filteredResearchRows.length : playerAdmin_researchCategoryFilteredRows.length) === 1 ? "y" : "ies"} Detected</span>}
               </div>
               <div className="playerAdmin_filterActionsRight">
-                {playerAdmin_researchCategory && <select value={playerAdmin_productGroup} onChange={(playerAdmin_event) => playerAdmin_setProductGroup(playerAdmin_event.target.value)}><option value="">All Product Groups</option>{playerAdmin_researchGroups[playerAdmin_researchCategory].map((playerAdmin_option) => <option key={playerAdmin_option}>{playerAdmin_option}</option>)}</select>}
+                {playerAdmin_researchCategory && !playerAdmin_researchTabView && <select value={playerAdmin_productGroup} onChange={(playerAdmin_event) => playerAdmin_setProductGroup(playerAdmin_event.target.value)}><option value="">All Product Groups</option>{playerAdmin_researchGroups[playerAdmin_researchCategory].map((playerAdmin_option) => <option key={playerAdmin_option}>{playerAdmin_option}</option>)}</select>}
                 <button disabled={!dbPlayerId || playerAdmin_researchLoading} onClick={() => playerAdmin_loadResearchItems()}>{playerAdmin_researchLoading ? "Loading..." : "Reload"}</button>
                 <button disabled={!dbPlayerId || playerAdmin_researchLoading || Boolean(playerAdmin_busyActionKey)} onClick={() => playerAdmin_unlockAllResearchItems()}>{playerAdmin_busyActionKey === "research:all" ? "Unlocking..." : "Unlock All"}</button>
                 <InlineActionResult result={playerAdmin_actionResult} resultKey="research:all" />
               </div>
             </div>
             <PlayerCategoryIconRail
-              options={Object.keys(playerAdmin_researchGroups)}
+              options={playerAdmin_researchRailOptions}
               value={playerAdmin_researchCategory}
               onChange={(nextCategory) => {
                 playerAdmin_setResearchCategory(nextCategory);
@@ -1392,7 +1481,18 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
               }}
               allLabel="All Categories"
             />
-            {playerAdmin_researchError ? <p className="playerAdmin_note danger">{playerAdmin_researchError}</p> : playerAdmin_researchTable}
+            {playerAdmin_researchError
+              ? <p className="playerAdmin_note danger">{playerAdmin_researchError}</p>
+              : playerAdmin_researchTabView
+                ? <ResearchTabCards
+                    cards={playerAdmin_researchCards}
+                    filterTerms={playerAdmin_researchFilterTerms}
+                    canAct={Boolean(dbPlayerId) && !playerAdmin_busyActionKey}
+                    busyKey={playerAdmin_busyActionKey}
+                    onUnlock={(card) => void playerAdmin_unlockResearchCard(card)}
+                    renderResult={(resultKey) => <InlineActionResult result={playerAdmin_actionResult} resultKey={`research:${resultKey}`} />}
+                  />
+                : playerAdmin_researchTable}
           </section>
         </div>
       )}

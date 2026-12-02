@@ -851,11 +851,16 @@ The existing `maps`, `services`, `readiness`, and `autoscaler` command result ob
 | GET | `/api/maps/spicefields` | List spicefields | None |
 | PATCH | `/api/maps/spicefields/{typeId}` | Update spicefield config | `typeId` (path, positive integer); at least one of `max_globally_active?`, `max_globally_primed?` (integers 0-10000), `is_spawning_active?` (boolean), `global_spawn_weight?` (number 0-100000) |
 | GET | `/api/maps/choam-terminals` | Get CHOAM terminal overview | None |
-| POST | `/api/maps/choam-terminals` | Install CHOAM terminals | `tradeCenterKey` |
-| DELETE | `/api/maps/choam-terminals` | Remove CHOAM terminals | `tradeCenterKey` |
+| POST | `/api/maps/choam-terminals` | Install CHOAM terminals in every active partition of the trade post's map, or only in `dimensionIndex` | `tradeCenterKey`, `dimensionIndex?` |
+| DELETE | `/api/maps/choam-terminals` | Remove CHOAM terminals from every partition, or only from `dimensionIndex` | `tradeCenterKey`, `dimensionIndex?` |
 | GET | `/api/maps/choam-terminals/capture` | Preview where a terminal would sit if placed at a character's position (saves nothing). Polled — see below | `tradeCenterKey`, `playerId`, and on follow-up polls `afterSerial`, `afterX`, `afterY`, `afterZ`, `afterYaw` (query params) |
 | POST | `/api/maps/choam-terminals/position` | Save a custom terminal position for a trade post | `tradeCenterKey`, `x`, `y`, `z`, `yaw`, `sourcePlayerId?`, `applyNow?` |
 | DELETE | `/api/maps/choam-terminals/position` | Clear a custom position and fall back to the shipped default | `tradeCenterKey` |
+
+Trade posts live on more than one map: four in Hagga Basin and the Polar Cap Trade Post. Each
+post carries `mapName` and, in the overview, `instances` — the active partitions of its own map —
+so coverage and per-partition install/remove are counted against that map, not Hagga Basin.
+Moving an installed terminal (`applyNow`) reinstalls only in partitions that already had one.
 
 A custom position is bounded to its trade post: `CHOAM_POSITION_RADIUS_UU` (default 5000 uu / 50 m)
 horizontally and `CHOAM_POSITION_VERTICAL_UU` (default 2000 uu) vertically, measured from the

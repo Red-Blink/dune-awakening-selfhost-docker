@@ -17,6 +17,11 @@ const PLAYER_ADMIN_ICON_RAIL_LABELS = [
   "Planetologist"
 ];
 
+// A rail entry. A plain string is a category whose value, label and icon are its name. An object lets an entry have a value that
+// differs from its name (the Research rail has two entries named Water Discipline: the category and the game's tab), a
+// hover title, and the name shown as text where the game has no icon picture for it here (textOnly).
+export type PlayerCategoryRailOption = { value: string; label: string; title?: string; caption?: string; textOnly?: boolean };
+
 let playerAdminIconRailPreloadStarted = false;
 
 function duneCategoryAssetKey(label: string) {
@@ -55,16 +60,17 @@ export function PlayerCategoryIconRail({
   emptyLabel = "Select Category",
   includeAll = true
 }: {
-  options: string[];
+  options: Array<string | PlayerCategoryRailOption>;
   value: string;
   onChange: (value: string) => void;
   allLabel?: string;
   emptyLabel?: string;
   includeAll?: boolean;
 }) {
-  const items = includeAll ? [{ value: "", label: allLabel }, ...options.map((option) => ({ value: option, label: option }))] : options.map((option) => ({ value: option, label: option }));
+  const entries: PlayerCategoryRailOption[] = options.map((option) => typeof option === "string" ? { value: option, label: option } : option);
+  const items: PlayerCategoryRailOption[] = includeAll ? [{ value: "", label: allLabel }, ...entries] : entries;
   const selectedItem = items.find((item) => item.value === value);
-  const selectedLabel = selectedItem?.label || emptyLabel;
+  const selectedLabel = selectedItem?.caption || selectedItem?.label || emptyLabel;
 
   return (
     <div className="playerAdmin_iconRail" aria-label="Category selector">
@@ -72,18 +78,20 @@ export function PlayerCategoryIconRail({
         <div className="playerAdmin_iconRailIconGroup">
           {items.map((item) => {
             const selected = item.value === value;
-            const categoryKey = duneCategoryAssetKey(item.label);
+            const categoryKey = duneCategoryAssetKey(item.textOnly ? item.value : item.label);
             return (
               <button
-                key={item.label}
+                key={item.value || item.label}
                 type="button"
                 className={`playerAdmin_iconRailButton ${selected ? "active" : ""}`}
                 aria-pressed={selected}
-                title={item.label}
+                title={item.title || item.label}
                 data-category={categoryKey}
                 onClick={() => onChange(item.value)}
               >
-                <img src={duneCategoryIconPath(item.label, selected)} alt="" loading="eager" decoding="async" fetchPriority="high" />
+                {item.textOnly
+                  ? <span className="playerAdmin_iconRailText">{item.label}</span>
+                  : <img src={duneCategoryIconPath(item.label, selected)} alt="" loading="eager" decoding="async" fetchPriority="high" />}
               </button>
             );
           })}
