@@ -83,6 +83,21 @@ describe("SettingsPanel: embedded Discord OAuth wizard (#643)", () => {
     expect(onAutoOpened).toHaveBeenCalledTimes(1);
   });
 
+  it("autoOpenDiscordSetup switches to the Security tab when another tab was showing", async () => {
+    window.localStorage.setItem("arrakis.settingsTab", "general");
+    mockBackend();
+    render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={vi.fn()} onTotpEnrollmentStarted={vi.fn()} autoOpenDiscordSetup onDiscordSetupAutoOpened={vi.fn()} />);
+    expect(await screen.findByTestId("discord-setup-wizard-stub")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Security" }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("autoOpenTwoFactor switches to the Security tab when another tab was showing", async () => {
+    window.localStorage.setItem("arrakis.settingsTab", "general");
+    mockBackend();
+    render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={vi.fn()} onTotpEnrollmentStarted={vi.fn()} autoOpenTwoFactor onTwoFactorAutoOpened={vi.fn()} />);
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Security" }).getAttribute("aria-selected")).toBe("true"));
+  });
+
   it("without autoOpenDiscordSetup, the accordion stays collapsed and onDiscordSetupAutoOpened is never called", async () => {
     mockBackend();
     const onAutoOpened = vi.fn();
