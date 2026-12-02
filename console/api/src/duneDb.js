@@ -33,6 +33,9 @@ import {
   researchDisplayName,
   researchProductGroup,
   researchRecipeId,
+  researchStackOf,
+  researchTab,
+  researchTabEntries,
   researchType,
   tutorialStatus,
   validateMapName,
@@ -7979,10 +7982,13 @@ export async function playerResearchItems(db, id) {
   return {
     capabilities: { researchItems: true },
     player,
+    // Every entry of the Water Discipline tab as the table has it, listed here or not (display data for the page).
+    tabEntries: researchTabEntries(),
     rows: result.rows.map((row) => {
       const unlock = linkedResearchUnlock(row.item_key);
       const recipeId = unlock.kind === "recipe" ? unlock.id : "";
       const researchPurchased = row.unlocked_state === "Purchased";
+      const researchLocked = row.unlocked_state === "ManuallyLocked";
       const unlockMaterialized = unlock.kind === "building"
         ? buildingProgressionSupported && learnedBuildingSets.has(unlock.id)
         : unlock.kind === "recipe"
@@ -7993,6 +7999,8 @@ export async function playerResearchItems(db, id) {
         displayName: researchDisplayName(row.item_key),
         category: researchCategory(row.item_key),
         productGroup: researchProductGroup(row.item_key, researchCategory(row.item_key)),
+        tab: researchTab(row.item_key),
+        stackOf: researchStackOf(row.item_key),
         type: researchType(row.item_key),
         unlockedState: row.unlocked_state || "Unknown",
         isNew: Boolean(row.is_new),
@@ -8002,7 +8010,8 @@ export async function playerResearchItems(db, id) {
         unlockId: unlock.id,
         unlockMaterialized,
         researchPurchased,
-        actionable: Boolean(unlock.id) && (unlock.kind !== "building" || buildingProgressionSupported),
+        locked: researchLocked,
+        actionable: Boolean(unlock.id) && !researchLocked && (unlock.kind !== "building" || buildingProgressionSupported),
         needsRecipeRepair: Boolean(unlock.id && researchPurchased && !unlockMaterialized),
         needsUnlockRepair: Boolean(unlock.id && researchPurchased && !unlockMaterialized),
         unlocked: researchPurchased && unlockMaterialized
@@ -8132,6 +8141,9 @@ export async function unlockResearchItem(db, id, { itemKey }) {
       for update`, [player.actorId]);
     if (!current.rows.length) throw new UnsupportedCapabilityError(`TechKnowledgePlayerComponent not found for player ${player.actorId}.`);
     const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
+    if (items.some((item) => item?.ItemKey === safeItemKey && item.UnlockedState === "ManuallyLocked")) {
+      throw new Error(`Research entry ${safeItemKey} is locked by the game (ManuallyLocked) and cannot be unlocked here. Nothing was changed.`);
+    }
     let alreadyUnlocked = false;
     let found = false;
     const nextItems = items.map((item) => {
