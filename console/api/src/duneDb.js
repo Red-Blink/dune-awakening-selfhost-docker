@@ -37,6 +37,7 @@ import {
   researchStackOf,
   researchTab,
   researchTabEntries,
+  researchTabInfo,
   researchType,
   tutorialStatus,
   validateMapName,
@@ -46,6 +47,13 @@ import {
   specializationXpToLevel,
   xpToLevel
 } from "./duneDb/presentation.js";
+import { researchStackMembers } from "./duneDb/researchWaterDisciplineTab.js";
+import {
+  findResearchLock,
+  researchGroupMembers,
+  researchKeysForUnlockId,
+  researchLockError
+} from "./duneDb/researchLock.js";
 
 const MAX_INTEL_POINTS = 2779;
 const VITALITY_HEALTH_TIERS = [
@@ -58,6 +66,24 @@ const VITALITY_HEALTH_TIERS = [
 const BASE_MAX_HEALTH = 150;
 const BASE_MAX_HYDRATION = 100;
 const BASE_MAX_ADDICTION = 10;
+// Sunstroke: the HeatExhaustion bar fills to HeatstrokeMax (100, DT_HydrationAttributes)
+// and Sunstroke starts at HeatstrokeThreshold (100).
+const BASE_MAX_HEAT_EXHAUSTION = 100;
+// Cold (game 1.6.0): ColdLevelCurrent / ColdLevelMax is the Frostbite bar. The game data has
+// no default for ColdLevelMax; 100 is inferred from the percentage-point effects, so it is
+// only used when the save does not hold a maximum. DA_ColdDebuffSettings starts stage 1 at
+// 33% and stage 2 at 70%; the Frostbite stage (health loss) is taken to start at a full bar.
+const BASE_MAX_COLD_LEVEL = 100;
+export const FROSTBITE_THRESHOLDS = Object.freeze([0.33, 0.7]);
+const FROSTBITE_STAGE_NAMES = ["None", "Cold", "Deep Cold", "Frostbite"];
+export function frostbiteStage(coldLevel, maxColdLevel) {
+  if (coldLevel === null || !(maxColdLevel > 0)) return null;
+  const ratio = coldLevel / maxColdLevel;
+  if (ratio >= 1) return 3;
+  if (ratio >= FROSTBITE_THRESHOLDS[1]) return 2;
+  if (ratio >= FROSTBITE_THRESHOLDS[0]) return 1;
+  return 0;
+}
 const journeyTechGroups = {
   DA_GRP_CrudeStillsuit: [
     "LeakyStillsuit_Top_Recipe",
@@ -3092,18 +3118,30 @@ export async function playerCurrency(db, id) {
   return { capabilities: { currency: true }, rows };
 }
 
-export async function playerSolarisCoinTotal(db, id) {
+// Some game currencies are not wallet rows but stacks of an item in the
+// player's own inventories (Solari Coin, Processed Ice).
+async function playerItemCurrencyTotal(db, id, templateId, capability) {
   if (!(await tableExists(db, "items")) || !(await tableExists(db, "inventories"))) {
-    return { capabilities: { solarisCoin: false }, reason: "Unsupported by detected schema. Missing required table(s): dune.items, dune.inventories" };
+    return { capabilities: { [capability]: false }, reason: "Unsupported by detected schema. Missing required table(s): dune.items, dune.inventories" };
   }
-  const actorId = intParam(id, "player id", 1);
+  const actorId = capability === "processedIce"
+    ? (await resolvePlayerTargetCached(db, id)).actorId
+    : intParam(id, "player id", 1);
   const result = await db.query(`
     select coalesce(sum(i.stack_size), 0)::bigint as total
     from dune.items i
     join dune.inventories inv on inv.id = i.inventory_id
     where inv.actor_id = $1
-      and i.template_id = 'SolarisCoin'`, [actorId]);
-  return { capabilities: { solarisCoin: true }, total: Number(result.rows[0]?.total || 0) };
+      and i.template_id = $2`, [actorId, templateId]);
+  return { capabilities: { [capability]: true }, total: Number(result.rows[0]?.total || 0) };
+}
+
+export async function playerSolarisCoinTotal(db, id) {
+  return playerItemCurrencyTotal(db, id, "SolarisCoin", "solarisCoin");
+}
+
+export async function playerProcessedIceTotal(db, id) {
+  return playerItemCurrencyTotal(db, id, "ProcessedIce", "processedIce");
 }
 
 export async function playerFactions(db, id, journeyTagsData = {}) {
@@ -3240,6 +3278,7 @@ export async function playerVitals(db, id) {
   }
   const player = await resolvePlayerTargetCached(db, id);
   const hasSpecTracks = await tableExists(db, "specialization_tracks");
+  const hasProperties = (await columnsFor(db, "actors")).has("properties");
   const [healthResult, gasResult, combatResult] = await Promise.all([
     db.query(`
       select (fe.components->'FHealthComponent'->1->>'m_CurrentHealth')::numeric as current_health
@@ -3250,7 +3289,11 @@ export async function playerVitals(db, id) {
       limit 1`, [player.actorId]),
     db.query(`
       select (gas_attributes->'DuneHydrationAttributeSet'->'CurrentHydration'->>'CurrentValue')::numeric as hydration,
-             (gas_attributes->'DuneSpiceAddictionAttributeSet'->'SpiceAddictionLevel'->>'CurrentValue')::numeric as spice_addiction_level
+             (gas_attributes->'DuneSpiceAddictionAttributeSet'->'SpiceAddictionLevel'->>'CurrentValue')::numeric as spice_addiction_level,
+             (gas_attributes->'DuneHydrationAttributeSet'->'HeatExhaustion'->>'CurrentValue')::numeric as heat_exhaustion,
+             ${hasProperties ? "(properties->'BP_DunePlayerCharacter_C'->>'m_bHeatstroke')" : "null::text"} as sunstroke,
+             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelCurrent'->>'CurrentValue')::numeric as cold_level,
+             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelMax'->>'CurrentValue')::numeric as cold_level_max
       from dune.actors
       where id = $1`, [player.actorId]),
     hasSpecTracks
@@ -3260,7 +3303,14 @@ export async function playerVitals(db, id) {
   const health = healthResult.rows[0];
   const gas = gasResult.rows[0];
   const combatLevel = Number(combatResult.rows[0]?.level || 0);
-  const toNum = (v) => (v === undefined || v === null ? null : Number(v));
+  const toNum = (v) => (v === undefined || v === null || !Number.isFinite(Number(v)) ? null : Number(v));
+  const coldLevel = toNum(gas?.cold_level);
+  const storedColdMax = toNum(gas?.cold_level_max);
+  const maxColdLevel = coldLevel === null ? null : storedColdMax !== null && storedColdMax > 0 ? storedColdMax : BASE_MAX_COLD_LEVEL;
+  const stage = frostbiteStage(coldLevel, maxColdLevel);
+  // The flag is read as text so a value the game writes in another shape cannot fail the query.
+  const sunstrokeText = String(gas?.sunstroke ?? "").toLowerCase();
+  const sunstroke = sunstrokeText === "true" ? true : sunstrokeText === "false" ? false : null;
   return {
     capabilities: { vitals: true },
     player,
@@ -3273,7 +3323,18 @@ export async function playerVitals(db, id) {
     hydration: toNum(gas?.hydration),
     maxHydration: BASE_MAX_HYDRATION,
     spiceAddictionLevel: toNum(gas?.spice_addiction_level),
-    maxSpiceAddictionLevel: BASE_MAX_ADDICTION
+    maxSpiceAddictionLevel: BASE_MAX_ADDICTION,
+    heatExhaustion: toNum(gas?.heat_exhaustion),
+    maxHeatExhaustion: BASE_MAX_HEAT_EXHAUSTION,
+    sunstroke,
+    // Null when the save holds no cold value (no character has been seen with one yet, so it is
+    // not proven that the game saves the bar). The maximum and its estimate flag are null with it.
+    coldLevel,
+    maxColdLevel,
+    maxColdLevelEstimated: coldLevel === null ? null : storedColdMax === null || storedColdMax <= 0,
+    frostbiteStage: stage,
+    frostbiteStageName: stage === null ? null : FROSTBITE_STAGE_NAMES[stage],
+    frostbiteThresholds: FROSTBITE_THRESHOLDS
   };
 }
 
@@ -4445,6 +4506,9 @@ export async function liveMapStorage(db, map = "") {
         )` : "";
   const values = [];
   const where = mapFilterClause(map, values, "a");
+  // Pushed after the optional map value so the map filter keeps its placeholder.
+  values.push(storageBuildingTypeKeys());
+  const storageTypes = `$${values.length}::text[]`;
   const partitionWhere = validActorPartitionClause(hasWorldPartition, "a");
   try {
     const result = await db.query(`
@@ -4463,11 +4527,13 @@ export async function liveMapStorage(db, map = "") {
       left join dune.permission_actor pa on pa.actor_id = p.id
       left join dune.inventories inv on inv.actor_id = p.id
       left join dune.items i on i.inventory_id = inv.id
-      where p.building_type in ${STORAGE_BUILDING_TYPES_SQL}
+      where lower(p.building_type) = any(${storageTypes})
         and a.transform is not null ${partitionWhere} ${where} ${storedBaseExclusion}
       group by p.id, p.building_type, a.map, a.partition_id, a.transform
       order by a.map, a.partition_id, p.id`, values);
-    return { capabilities: { storage: true }, rows: result.rows.map(normalizeMarker) };
+    // A container nobody named is labelled with its class; show the readable type name instead.
+    const rows = result.rows.map((row) => normalizeMarker(row.name === row.class ? { ...row, name: storageTypeLabel(row.class) } : row));
+    return { capabilities: { storage: true }, rows };
   } catch (error) {
     return { capabilities: { storage: false }, rows: [], reason: `Storage marker transform query is unsupported by this schema: ${error.message}` };
   }
@@ -6914,37 +6980,24 @@ export async function exportBaseAsBlueprint(db, id) {
   };
 }
 
+// The Storage list and the live-map storage markers show the same containers as
+// the Bases inventory tab: the keys of BASE_INVENTORY_TYPES.storage, so a new
+// container is added in one place. Those keys are lower-cased, so both queries
+// compare lower(p.building_type), as the base-inventory queries do; before this
+// they compared the exact spelling. The two differ only for a row whose
+// building_type is spelled with other letter case, and the Bases tab already
+// lists such a row. The list is passed as one bound text array, not spliced
+// into the SQL.
+export function storageBuildingTypeKeys() {
+  return Object.keys(BASE_INVENTORY_TYPES.storage.buildingTypes);
+}
 
-// Every building_type that listStorage, the storage map markers and the
-// per-player storage query treat as a container. These are exact building_type
-// strings (the base-inventory table keys are lower-cased, these are not). An
-// entry that never matches is inert, a missing one silently hides a container,
-// so the 1.6.0 containers are listed under both spellings: the shipped asset is
-// DA_BLD_C4<Name>_Placeable while its placement-data row drops the C4, and no
-// placed instance has been seen yet. SmallStorageContainer_Placeable is the
-// asset name of the building every live world still stores as SpiceSilo.
-const STORAGE_BUILDING_TYPES = Object.freeze([
-  "SpiceSilo_Placeable",
-  "SmallStorageContainer_Placeable",
-  "GenericContainer_Placeable",
-  "StorageContainer_Placeable",
-  "MediumStorageContainer_Placeable",
-  "Developer_StorageContainer_Placeable",
-  "AmmoContainer_Placeable",
-  "C4AmmoContainer_Placeable",
-  "ComponentsContainer_Placeable",
-  "C4ComponentsContainer_Placeable",
-  "MedicalContainer_Placeable",
-  "C4MedicalContainer_Placeable",
-  "OreContainer_Placeable",
-  "C4OreContainer_Placeable",
-  "SandContainer_Placeable",
-  "C4SandContainer_Placeable",
-  "SchematicContainer_Placeable",
-  "C4SchematicContainer_Placeable"
-]);
-export const STORAGE_BUILDING_TYPES_SQL = "(" + STORAGE_BUILDING_TYPES.map((type) => "'" + type + "'").join(",") + ")";
-export { STORAGE_BUILDING_TYPES };
+// Readable label for a container class (`SpiceSilo_Placeable` ->
+// "Small Storage Container"); the raw class when the table has no label.
+function storageTypeLabel(buildingType) {
+  const raw = String(buildingType || "");
+  return BASE_INVENTORY_TYPES.storage.buildingTypes[raw.toLowerCase()] || raw;
+}
 
 // listStorage's placeable/vehicle rows previously surfaced raw internal
 // IDs (building_type like "SpiceSilo_Placeable", vehicle actor_class
@@ -6995,10 +7048,10 @@ export async function listStorage(db) {
         order by ps2.character_name asc
         limit 1
       ) owner_lat on true
-      where p.building_type in ${STORAGE_BUILDING_TYPES_SQL}
+      where lower(p.building_type) = any($1::text[])
         and p.is_hologram = false and p.owner_entity_id is not null and p.owner_entity_id != 0
       group by p.id, p.building_type, a.map
-      order by p.id`);
+      order by p.id`, [storageBuildingTypeKeys()]);
     rows = placeableResult.rows;
     capabilities.storage = true;
     capabilities.storageGiveItem = await supportsStorageGiveItem(db);
@@ -7058,7 +7111,8 @@ export async function listStorage(db) {
   capabilities.storageFillItem = await supportsStorageFillItem(db);
   rows = rows.map((row) => {
     if (row.type !== "vehicle") {
-      return { ...row, class_name: resolveBuildingDisplayName(row.class) };
+      // A container without a custom name shows its readable type, not an empty cell.
+      return { ...row, name: row.name || storageTypeLabel(row.class), class_name: resolveBuildingDisplayName(row.class) };
     }
     // Per explicit operator direction: a vehicle's storage row must
     // show the real name of its attached inventory MODULE (e.g. "Buggy
@@ -7107,10 +7161,10 @@ export async function listOwnedStorage(db, controllerId) {
       and par.player_id = $1 and par.rank = ${PERMISSION_OWNER_RANK}
     left join dune.actors player_a on player_a.id = par.player_id
     left join dune.player_state ps on ps.account_id = player_a.owner_account_id
-    where p.building_type in ${STORAGE_BUILDING_TYPES_SQL}
+    where lower(p.building_type) = any($2::text[])
       and p.is_hologram = false and p.owner_entity_id is not null and p.owner_entity_id != 0
     group by p.id, p.building_type, a.map
-    order by p.id`, [owner]);
+    order by p.id`, [owner, storageBuildingTypeKeys()]);
   return { capabilities: { storage: true, storageGiveItem: false }, rows: result.rows };
 }
 
@@ -8228,6 +8282,14 @@ export async function unlockCraftingRecipe(db, id, { recipeId }) {
     if (recipes.some((recipe) => recipe?.BaseRecipeId?.Name === safeRecipeId)) {
       return { ok: true, player, recipeId: safeRecipeId, alreadyUnlocked: true };
     }
+    // Giving the recipe gives what the research entry gives, so the game's lock on that entry holds here too. The player's row
+    // is already locked by the select above; this reads the research list of the same row.
+    const research = await tx.query(`
+      select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+      from dune.actors
+      where id = $1
+      for update`, [player.actorId]);
+    refuseGameLockedResearch(researchKeysForUnlockId(safeRecipeId), Array.isArray(research.rows[0]?.items) ? research.rows[0].items : []);
     const nextRecipes = [...recipes, {
       m_Source: "SchematicPickup",
       m_bIsNew: true,
@@ -8264,7 +8326,24 @@ export async function unlockAllCraftingRecipes(db, id) {
     if (!current.rows.length) throw new UnsupportedCapabilityError(`CraftingRecipesLibraryActorComponent not found for player ${player.actorId}.`);
     const recipes = Array.isArray(current.rows[0]?.recipes) ? current.rows[0].recipes : [];
     const known = new Set(recipes.map((recipe) => recipe?.BaseRecipeId?.Name).filter(Boolean));
-    const missing = catalogIds.filter((recipeId) => !known.has(recipeId));
+    const notKnown = catalogIds.filter((recipeId) => !known.has(recipeId));
+    // The same game lock as the single unlock (see researchLock.js): a recipe whose research entry the game keeps locked is
+    // left out and named instead of written. Only a character that has a ManuallyLocked entry can have such a recipe.
+    const research = await tx.query(`
+      select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+      from dune.actors
+      where id = $1`, [player.actorId]);
+    const researchItems = Array.isArray(research.rows[0]?.items) ? research.rows[0].items : [];
+    const skippedLocked = [];
+    const missing = [];
+    if (researchItems.some((item) => item?.UnlockedState === "ManuallyLocked")) {
+      const lockContext = { items: researchItems, groupMembers: researchGroupMemberMap() };
+      for (const recipeId of notKnown) {
+        if (findResearchLock(researchKeysForUnlockId(recipeId), lockContext)) skippedLocked.push(recipeId); else missing.push(recipeId);
+      }
+    } else {
+      missing.push(...notKnown);
+    }
     if (missing.length) {
       const nextRecipes = [...recipes, ...missing.map((recipeId) => ({
         m_Source: "SchematicPickup",
@@ -8279,7 +8358,7 @@ export async function unlockAllCraftingRecipes(db, id) {
         set properties = jsonb_set(properties, '{CraftingRecipesLibraryActorComponent,m_KnownItemRecipes}', $2::jsonb, true)
         where id = $1 and properties ? 'CraftingRecipesLibraryActorComponent'`, [player.actorId, JSON.stringify(nextRecipes)]);
     }
-    return { ok: true, player, total: catalogIds.length, unlocked: missing.length, alreadyUnlocked: catalogIds.length - missing.length };
+    return { ok: true, player, total: catalogIds.length, unlocked: missing.length, alreadyUnlocked: catalogIds.length - missing.length - skippedLocked.length, skippedLocked };
   }, { queryTimeoutMs: 60000 });
 }
 
@@ -8607,6 +8686,11 @@ export async function playerResearchItems(db, id) {
     )
     select recipe_id from player_recipes`, [player.actorId]);
   const unlockedRecipes = new Set(playerRecipes.rows.map((row) => String(row.recipe_id || "")).filter(Boolean));
+  // The same lock rule the writes use: this character's row, aliases and groups (see researchLock.js).
+  const groupMembers = researchGroupMemberMap();
+  const ownItems = result.rows
+    .filter((row) => row.unlocked_state !== "Missing")
+    .map((row) => ({ ItemKey: row.item_key, UnlockedState: row.unlocked_state }));
   const progressionColumns = await tableExists(db, "building_progression") ? await columnsFor(db, "building_progression") : new Set();
   const buildingProgressionSupported = ["character_id", "learned_building_sets"].every((column) => progressionColumns.has(column));
   const progression = buildingProgressionSupported && player.playerStateId ? await db.query(`
@@ -8619,12 +8703,13 @@ export async function playerResearchItems(db, id) {
     capabilities: { researchItems: true },
     player,
     // Every entry of the Water Discipline tab as the table has it, listed here or not (display data for the page).
+    tabInfo: researchTabInfo(),
     tabEntries: researchTabEntries(),
     rows: result.rows.map((row) => {
       const unlock = linkedResearchUnlock(row.item_key);
       const recipeId = unlock.kind === "recipe" ? unlock.id : "";
       const researchPurchased = row.unlocked_state === "Purchased";
-      const researchLocked = row.unlocked_state === "ManuallyLocked";
+      const researchLocked = Boolean(findResearchLock([row.item_key], { items: ownItems, groupMembers }));
       const unlockMaterialized = unlock.kind === "building"
         ? buildingProgressionSupported && learnedBuildingSets.has(unlock.id)
         : unlock.kind === "recipe"
@@ -8790,9 +8875,7 @@ async function unlockResearchItemWithin(tx, player, safeItemKey, { verifyKnown =
     for update`, [player.actorId]);
   if (!current.rows.length) throw new UnsupportedCapabilityError(`TechKnowledgePlayerComponent not found for player ${player.actorId}.`);
   const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
-  if (items.some((item) => item?.ItemKey === safeItemKey && item.UnlockedState === "ManuallyLocked")) {
-    throw new Error(`Research entry ${safeItemKey} is locked by the game (ManuallyLocked) and cannot be unlocked here. Nothing was changed.`);
-  }
+  refuseGameLockedResearch([safeItemKey], items);
   let alreadyUnlocked = false;
   let found = false;
   const nextItems = items.map((item) => {
@@ -8901,6 +8984,87 @@ export async function unlockAllResearchItems(db, id) {
   }, { queryTimeoutMs: 120000 });
 }
 
+// Unlocks the pieces of one group card of the Water Discipline tab in one transaction: either every piece that can be unlocked is
+// written, or (on any error) nothing is. A piece that is already purchased and materialized, locked by the game, or not in the
+// game data is left as it is and counted. When every piece is purchased afterwards the group's own DA_GRP_* node is set to
+// Purchased, as the journey path does when a group's recipes are all known (see journeyTechGroups).
+export async function unlockResearchGroup(db, id, { groupKey }) {
+  await requireCapability(await supportsResearchItems(db), "Research unlocks require dune.actors.properties with TechKnowledgePlayerComponent.");
+  const safeGroupKey = validateResearchKey(groupKey);
+  const members = researchStackMembers(safeGroupKey);
+  if (!members.length) throw new Error(`Research entry ${safeGroupKey} is not a group card of the Water Discipline tab.`);
+  return db.transaction(async (tx) => {
+    const player = await resolvePlayerMutationTarget(tx, id);
+    requireOfflinePlayer(player, "Research unlocks");
+    const current = await tx.query(`
+      select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+      from dune.actors
+      where id = $1 and properties ? 'TechKnowledgePlayerComponent'
+      for update`, [player.actorId]);
+    if (!current.rows.length) throw new UnsupportedCapabilityError(`TechKnowledgePlayerComponent not found for player ${player.actorId}.`);
+    const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
+    const known = await scanKnownResearchKeys(tx, [safeGroupKey, ...members]);
+    for (const item of items) if (item?.ItemKey) known.add(item.ItemKey);
+    const groupMembers = researchGroupMemberMap();
+    const lockContext = { items, groupMembers };
+    // A group the game keeps locked is refused as a whole. A single piece the game keeps locked is left out and counted.
+    const groupLock = findResearchLock([safeGroupKey], lockContext);
+    if (groupLock) throw researchLockError(groupLock);
+    const stateOf = new Map(items.filter((item) => item?.ItemKey).map((item) => [item.ItemKey, item.UnlockedState]));
+    const outcome = { unlocked: [], repaired: [], alreadyUnlocked: [], skippedLocked: [], skippedMissing: [] };
+    let nextItems = items;
+    for (const member of members) {
+      if (findResearchLock([member], lockContext)) { outcome.skippedLocked.push(member); continue; }
+      const unlock = linkedResearchUnlock(member);
+      if (!known.has(member) || !unlock.id) { outcome.skippedMissing.push(member); continue; }
+      const materialized = unlock.kind === "building"
+        ? await materializeResearchBuildingUnlock(tx, player.playerStateId, unlock.id, unlock.pieceId)
+        : await materializeResearchCraftingRecipe(tx, player.actorId, unlock.id);
+      const added = unlock.kind === "building" ? materialized.added : materialized.recipeAdded;
+      const wasPurchased = stateOf.get(member) === "Purchased";
+      if (wasPurchased && !added) { outcome.alreadyUnlocked.push(member); continue; }
+      (wasPurchased ? outcome.repaired : outcome.unlocked).push(member);
+      nextItems = markResearchPurchased(nextItems, member).items;
+    }
+    const complete = !outcome.skippedLocked.length && !outcome.skippedMissing.length;
+    const marked = complete ? markResearchPurchased(nextItems, safeGroupKey) : { items: nextItems, changed: false };
+    nextItems = marked.items;
+    const changed = Boolean(outcome.unlocked.length || outcome.repaired.length || marked.changed);
+    if (changed) {
+      await tx.query(`
+        update dune.actors
+        set properties = jsonb_set(properties, '{TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData}', $2::jsonb, true)
+        where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [player.actorId, JSON.stringify(nextItems)]);
+    }
+    return {
+      ok: true,
+      player,
+      groupKey: safeGroupKey,
+      changed,
+      ...outcome,
+      leftOut: outcome.skippedLocked.length + outcome.skippedMissing.length,
+      groupMarked: marked.changed
+    };
+  });
+}
+
+// items with the entry set to Purchased (appended when the list has no such entry), as grantJourneyTechRecipe writes it.
+function markResearchPurchased(items, key) {
+  let found = false;
+  let changed = false;
+  const next = items.map((item) => {
+    if (item?.ItemKey !== key) return item;
+    found = true;
+    if (item.UnlockedState === "Purchased" && item.bIsNewEntry === false) return item;
+    changed = true;
+    return { ...item, bIsNewEntry: false, UnlockedState: "Purchased" };
+  });
+  if (!found) {
+    changed = true;
+    next.push({ ItemKey: key, bIsNewEntry: false, UnlockedState: "Purchased" });
+  }
+  return { items: changed ? next : items, changed };
+}
 export async function playerJourney(db, id, journeyTagsData = {}) {
   const schema = await journeyIdentitySchema(db);
   await requireCapability(await supportsJourneySchema(db, schema), "Journey data is unavailable for this game database schema.");
@@ -9326,7 +9490,7 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
   for (const identity of matched) {
     const actorId = Number(identity.actor_id);
     const controllerId = Number(identity.controller_id);
-    const [currency, factions, specs, crafting, research, journeys, bases, intel, keystones, blueprints, vehicles, guild, storage, landsraad] = await Promise.all([
+    const [currency, factions, specs, crafting, research, journeys, bases, intel, keystones, blueprints, vehicles, guild, storage, landsraad, ice] = await Promise.all([
       playerCurrency(db, actorId).catch(() => ({ rows: [] })),
       playerFactions(db, actorId).catch(() => ({ rows: [] })),
       playerSpecs(db, actorId).catch(() => ({ rows: [], skillModules: [] })),
@@ -9340,7 +9504,8 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
       portalVehicles(db, [actorId, controllerId, Number(identity.account_id)]).catch(() => ({ rows: [] })),
       portalGuild(db, identity).catch(() => null),
       portalStorage(db, identity.controller_id, identity.character_name).catch(() => ({ containers: [], items: [], available: false })),
-      portalLandsraad(db, controllerId).catch(() => null)
+      portalLandsraad(db, controllerId).catch(() => null),
+      portalContext.includeProcessedIce ? playerProcessedIceTotal(db, actorId).catch(() => null) : null
     ]);
     const leader = leaders.get(String(actorId)) || {};
     const baseRows = bases;
@@ -9380,6 +9545,8 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
         wallet: {
           solaris: Number(solaris) || 0,
           intel: Number(intel.rows[0]?.intel) || 0,
+          ...(ice?.capabilities?.processedIce === true && Number.isSafeInteger(ice.total) && ice.total >= 0
+            ? { processedIce: ice.total } : {}),
           factionReputation: (factions.rows || []).map((row) => ({
             faction: row.faction_name || `Faction ${row.faction_id}`,
             reputation: Number(row.reputation_amount) || 0
@@ -16084,7 +16251,12 @@ async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEven
   await applyDirectJourneyTags(tx, player, plan.remove, "remove", schema.tagIdColumn, identity);
   const { factionBumps } = await applyDirectJourneyTags(tx, player, plan.add, "add", schema.tagIdColumn, identity);
   let recipesGranted = 0;
+  let recipesSkippedLocked = 0;
+  // The game's lock holds for journey rewards too: a recipe or group the game keeps locked for this character is left out and
+  // counted, the rest of the journey change goes ahead (a refusal would roll back tags and states that have nothing to do with it).
+  const lockContext = plan.recipes.length ? await journeyResearchLockContext(tx, player.actorId) : null;
   for (const recipe of plan.recipes) {
+    if (findResearchLock(["RCP_" + recipe], lockContext)) { recipesSkippedLocked++; continue; }
     const result = await materializeResearchCraftingRecipe(tx, player.actorId, recipe);
     await grantJourneyTechRecipe(tx, player.actorId, "RCP_" + recipe);
     if (result.recipeAdded) recipesGranted++;
@@ -16096,13 +16268,23 @@ async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEven
       where a.id = $1`, [player.actorId]);
     const knownIds = new Set(known.rows.map(row => row.id));
     for (const [groupId, required] of Object.entries(journeyTechGroups)) {
-      if (required.some(id => plan.recipes.includes(id)) && required.every(id => knownIds.has(id))) {
+      if (required.some(id => plan.recipes.includes(id)) && required.every(id => knownIds.has(id)) && !findResearchLock([groupId], lockContext)) {
         await grantJourneyTechRecipe(tx, player.actorId, groupId);
       }
     }
   }
   return { ok: true, player, nodeId, updatedRows: plan.changes.length, tagsApplied: plan.add.length,
-    tagsRemoved: plan.remove.length, recipesGranted, factionBumps };
+    tagsRemoved: plan.remove.length, recipesGranted, recipesSkippedLocked, factionBumps };
+}
+
+// The lock context for the recipes (and the journey groups) a journey change is about to give, read inside its transaction.
+async function journeyResearchLockContext(db, actorId) {
+  const current = await db.query(`
+    select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+    from dune.actors where id = $1`, [actorId]);
+  const items = Array.isArray(current.rows[0]?.items) ? current.rows[0].items : [];
+  const groupMembers = researchGroupMemberMap();
+  return { items, groupMembers };
 }
 
 function contractShortNames(nodeId, journeyTagsData = {}) {
@@ -16143,6 +16325,8 @@ async function applyJourneyFactionBumps(db, player, tags) {
   return { factionBumps };
 }
 
+// Journey rewards write the research entry of a recipe (and of a group, see journeyTechGroups). changeJourneyCard checks the
+// game lock (researchLock.js) before it calls this, so a reward the game keeps locked for the character is not written.
 async function grantJourneyTechRecipe(db, actorId, recipeId) {
   const current = await db.query(`select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
     from dune.actors where id = $1 for update`, [actorId]);
@@ -16205,6 +16389,43 @@ async function clearDanglingTrackedContract(db, actorId) {
       and not exists (select 1 from dune.items item
         where ('!!itm#' || item.id::text) = a.properties->'ContractsCoordinatorComponent'->>'m_TrackedContractItemUid')`, [actorId]);
   return Number(result.rowCount || 0) > 0;
+}
+
+// The groups that name a member for the lock rule: the tab's group cards and the journey groups (members as research keys).
+function researchGroupMemberMap() {
+  return researchGroupMembers(Object.fromEntries(Object.entries(journeyTechGroups).map(([group, ids]) => [group, ids.map((recipeId) => `RCP_${recipeId}`)])));
+}
+
+// Which of `keys` (exact spelling) appear in some character's TechKnowledge list.
+async function scanKnownResearchKeys(db, keys) {
+  const result = await db.query(`
+    with known_research as (
+      select distinct item->>'ItemKey' as item_key
+      from dune.actors a
+      cross join lateral jsonb_array_elements(coalesce(a.properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData', '[]'::jsonb)) item
+      where item->>'ItemKey' = any($1::text[])
+    )
+    select item_key from known_research`, [keys]);
+  return new Set(result.rows.map((row) => String(row.item_key || "")).filter(Boolean));
+}
+
+// Throws ResearchLockedError when the game keeps any of `keys` locked (see researchLock.js for the rule). `items` is the
+// character's stored research list, read by the caller under its own row lock.
+function refuseGameLockedResearch(keys, items) {
+  const groupMembers = researchGroupMemberMap();
+  const lock = findResearchLock(keys, { items, groupMembers });
+  if (lock) throw researchLockError(lock);
+}
+
+// For a grant that gives a recipe or a building unlock without going through the research writers (the building grant, the
+// reward delivery): refuses it when the game keeps the matching research entry locked for the character. Read only.
+export async function assertResearchUnlockNotGameLocked(db, id, unlockId) {
+  const player = await resolvePlayerMutationTarget(db, id);
+  const current = await db.query(`
+    select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+    from dune.actors
+    where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [player.actorId]);
+  refuseGameLockedResearch(researchKeysForUnlockId(unlockId), Array.isArray(current.rows[0]?.items) ? current.rows[0].items : []);
 }
 
 function linkedResearchUnlock(itemKey) {

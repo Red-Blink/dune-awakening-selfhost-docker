@@ -49,14 +49,32 @@
 //   node scripts/repair-volume-override.mjs            (dry run, default)
 //   node scripts/repair-volume-override.mjs --apply     (writes changes)
 //
-// Run from console/api/ inside the console container (or with
-// DUNE_DOCKER_DIR/RUNTIME_DIR pointed at the repo root), e.g.:
-//   docker exec dune-console-api node scripts/repair-volume-override.mjs
-//   docker exec dune-console-api node scripts/repair-volume-override.mjs --apply
+// On an installed server run it inside the console container, whose name is
+// redblink-dune-docker-console (docker-compose.web.yml). The checkout is
+// bind-mounted at /repo without node_modules, so the script loads the console's
+// own copy of src/db.js (with its pg dependency) from /app when ../src/db.js
+// cannot be loaded:
+//   docker exec redblink-dune-docker-console node /repo/console/api/scripts/repair-volume-override.mjs
+//   docker exec redblink-dune-docker-console node /repo/console/api/scripts/repair-volume-override.mjs --apply
+// From a development checkout, run it from console/api/ with the database
+// settings in the environment (ADMIN_DATABASE_URL or DUNE_DB_*).
 
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { createDb } from "../src/db.js";
+import { pathToFileURL } from "node:url";
+
+// DUNE_CONSOLE_APP_DIR is where the console image keeps its own copy of the API
+// (src and node_modules); it only matters when ../src/db.js cannot be loaded.
+async function loadCreateDb() {
+  try {
+    return (await import("../src/db.js")).createDb;
+  } catch (error) {
+    if (error?.code !== "ERR_MODULE_NOT_FOUND") throw error;
+    const appDir = resolve(process.env.DUNE_CONSOLE_APP_DIR || "/app");
+    return (await import(pathToFileURL(resolve(appDir, "src/db.js")).href)).createDb;
+  }
+}
+const createDb = await loadCreateDb();
 
 const apply = process.argv.includes("--apply");
 const repoRoot = resolve(process.env.DUNE_DOCKER_DIR || process.env.RUNTIME_DIR || process.cwd());

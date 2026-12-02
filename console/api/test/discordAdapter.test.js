@@ -1880,7 +1880,7 @@ test("ops/activity, ops/inventory, ops/soc, and ops/prometheus routes return rea
       if (text.includes("from dune.items") && text.includes("group by i.template_id")) {
         return { rows: [{ template_id: "Stone", count: 5, total_stack: 2477 }] };
       }
-      if (text.includes("from dune.placeables p") && text.includes("building_type in")) {
+      if (text.includes("from dune.placeables p") && text.includes("lower(p.building_type) = any(")) {
         return { rows: [{ id: 13, name: "", class: "SpiceSilo_Placeable", map: "HaggaBasin", item_count: 5, owner_name: "Sihaya" }] };
       }
       return { rows: [] };

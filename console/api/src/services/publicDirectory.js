@@ -13,6 +13,8 @@ import * as duneDb from "../duneDb.js";
 import { playerPortalMarketSnapshot } from "../addonJobs.js";
 import { liveMapPoi } from "./liveMapPoi.js";
 import { liveMapSpice } from "./liveMapSpice.js";
+import { resolvePartitionCombatStatesFromRuntime } from "./mapCombatState.js";
+import { supportsBloodAndIce } from "./installedGameBuild.js";
 import { carePackageConfig, carePackageHistory } from "../carePackage.js";
 import { readCharacterTransferSettings, incomingCharacterTransferPolicies } from "./characterTransferSettings.js";
 import { readMessageOfTheDay } from "./messageOfTheDay.js";
@@ -313,8 +315,25 @@ export async function playerPortalMapSnapshot(config, db, options = {}) {
   const fetchPoi = options.fetchPoi || ((database, map) => liveMapPoi(database, map));
   const fetchSpice = options.fetchSpice || ((database, map) => liveMapSpice(database, config, map));
   const fetchPartitions = options.fetchPartitions || duneDb.liveMapPartitions;
+  const resolveCombatStates = options.resolveCombatStates ||
+    (config?.duneScript ? (map, ids) => resolvePartitionCombatStatesFromRuntime(config, map, ids) : null);
   const mapPayload = duneDb.liveMapConfigPayload();
   const partitionResult = await fetchPartitions(db).catch(() => ({ rows: [] }));
+  const partitionRows = (partitionResult.rows || []).map((partition) => {
+    const map = String(partition.map || "");
+    const runtimeMap = map === "HaggaBasin" ? "Survival_1" : map === "DeepDesert" ? "DeepDesert_1" : map;
+    return { ...partition, map, runtimeMap, partitionId: Number(partition.partition_id) || 0 };
+  });
+  const combat = new Map();
+  const combatReady = Promise.all([...new Set(partitionRows.map((row) => row.runtimeMap))].map(async (map) => {
+    const ids = partitionRows.filter((row) => row.runtimeMap === map && row.partitionId > 0).map((row) => row.partitionId);
+    if (!resolveCombatStates || !ids.length) return;
+    try {
+      combat.set(map, await resolveCombatStates(map, ids));
+    } catch {
+      // An unknown mode must not prevent any world layers from uploading.
+    }
+  }));
   // As in the console, a map the server may not run yet is left out until it has a partition.
   const maps = Object.fromEntries(Object.entries(mapPayload.maps || {}).filter(([, mapConfig]) =>
     !mapConfig?.requiresPartition || (partitionResult.rows || []).some((partition) => partition.map === mapConfig.actorMap)));
@@ -373,6 +392,7 @@ export async function playerPortalMapSnapshot(config, db, options = {}) {
   const instanceNames = config?.repoRoot
     ? readPublicInstanceNames(config.repoRoot)
     : { byPartition: new Map() };
+  await combatReady;
   return {
     maps,
     defaultMap: mapPayload.defaultMap || "HaggaBasin",
@@ -380,19 +400,14 @@ export async function playerPortalMapSnapshot(config, db, options = {}) {
     knownSubtypes,
     subtypeLabels,
     cycles,
-    partitions: (partitionResult.rows || []).map((partition) => {
-      const map = String(partition.map || "");
-      const partitionId = Number(partition.partition_id) || 0;
-      const configuredMap = map === "HaggaBasin"
-        ? "Survival_1"
-        : map === "DeepDesert"
-          ? "DeepDesert_1"
-          : map;
-      const configured = instanceNames.byPartition.get(`${configuredMap}\0${partitionId}`)?.name;
+    partitions: partitionRows.map(({ map, runtimeMap, partitionId, name }) => {
+      const configured = instanceNames.byPartition.get(`${runtimeMap}\0${partitionId}`)?.name;
+      const combatMode = combat.get(runtimeMap)?.get(String(partitionId))?.configuredState;
       return {
         map,
         partitionId,
-        name: String(configured || partition.name || `Partition ${partitionId}`)
+        name: String(configured || name || `Partition ${partitionId}`),
+        ...(combatMode === "PVP" || combatMode === "PVE" ? { combatMode } : {})
       };
     }),
     rows
@@ -415,6 +430,7 @@ export function createPublicDirectoryReporter(config, options = {}) {
   const buildPlayerPortalContext = options.collectPlayerPortalContext
     || (async (directorySnapshot) => {
       const context = collectPlayerPortalContext(config, directorySnapshot);
+      context.includeProcessedIce = supportsBloodAndIce(config.repoRoot);
       context.serverInfo.clientConfiguration = await collectPlayerPortalClientConfiguration(config);
       return context;
     });

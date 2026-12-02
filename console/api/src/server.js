@@ -2154,6 +2154,7 @@ async function handleApi(req, res, path) {
   if (path.match(/^\/api\/players\/[^/]+\/research-items\/unlock$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.research-items.unlock", "UNLOCK RESEARCH ITEM", (playerId, body) => duneDb.unlockResearchItem(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/research-items\/unlock-all$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.research-items.unlock-all", "UNLOCK ALL RESEARCH", (playerId) => bulkPlayerUnlock(playerId, "Research unlocks", duneDb.unlockAllResearchItems, "research"));
   if (path.match(/^\/api\/players\/[^/]+\/crafting-recipes\/unlock-all$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.crafting-recipes.unlock-all", "UNLOCK ALL CRAFTING RECIPES", (playerId) => bulkPlayerUnlock(playerId, "Crafting recipe unlocks", duneDb.unlockAllCraftingRecipes, "crafting"));
+  if (path.match(/^\/api\/players\/[^/]+\/research-items\/unlock-group$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.research-items.unlock-group", "UNLOCK RESEARCH GROUP", (playerId, body) => duneDb.unlockResearchGroup(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/journey\/complete$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.journey.complete", "COMPLETE JOURNEY NODE", (playerId, body) => editPlayerJourney(playerId, body, duneDb.completeJourneyNode));
   if (path.match(/^\/api\/players\/[^/]+\/journey\/reset$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.journey.reset", "RESET JOURNEY NODE", (playerId, body) => editPlayerJourney(playerId, body, duneDb.resetJourneyNode));
   if (path.match(/^\/api\/players\/[^/]+\/tutorials\/complete$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.tutorials.complete", "COMPLETE TUTORIAL", (playerId, body) => duneDb.completeTutorial(db, playerId, body));
@@ -2191,6 +2192,7 @@ async function handleApi(req, res, path) {
   })));
   if (path.match(/^\/api\/players\/[^/]+\/currency$/)) return dbPlayerRoute(res, path, duneDb.playerCurrency);
   if (path.match(/^\/api\/players\/[^/]+\/solaris-coin$/)) return dbPlayerRoute(res, path, duneDb.playerSolarisCoinTotal);
+  if (path.match(/^\/api\/players\/[^/]+\/processed-ice$/)) return dbPlayerRoute(res, path, duneDb.playerProcessedIceTotal);
   if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(res, path, (database, playerId) => duneDb.playerFactions(database, playerId, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/intel$/)) return dbPlayerRoute(res, path, duneDb.playerIntel);
   if (path.match(/^\/api\/players\/[^/]+\/specs$/)) return dbPlayerRoute(res, path, duneDb.playerSpecs);
@@ -6338,6 +6340,8 @@ async function deliverAddonPayload(payload, { addonId, requestId } = {}) {
     const resolved = resolveCatalogItem(config.repoRoot, { itemId: payload.itemId });
     if (!isBuildingUnlockItem(resolved)) throw new Error("The requested reward is not a verified Building Sets unlock.");
     if (target.actorId) {
+      // The game's lock on the matching research entry holds for this delivery too (see duneDb/researchLock.js).
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) throw new Error("This game database cannot verify building-set ownership.");
       const status = buildingUnlockStatus(resolved.itemId, { ...state, supported: true });
@@ -8164,6 +8168,11 @@ async function blueprintsDeleteRoute(req, res, path) {
   }
 }
 
+// The machine-readable code of a conflict error (for example research_locked_by_game), or nothing for any other error.
+function conflictCode(error) {
+  return error?.conflict && error.code ? { code: String(error.code) } : {};
+}
+
 async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
   const body = await readJson(req);
   if (phrase && body.confirmation !== phrase) {
@@ -8177,9 +8186,11 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
     // this defaults to false exactly as it did when the field was hardcoded.
     return json(res, 200, { supported: true, backupCreated: Boolean(result?.backupCreated), result });
   } catch (error) {
-    const status = error.unsupported ? 501 : 400;
-    audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error.") });
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    // A refusal because the game keeps the entry locked is a conflict with the game's own state (409 with a machine-readable
+    // code), not a malformed request (400).
+    const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
+    audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
+    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
   }
 }
 
@@ -8278,6 +8289,8 @@ async function buildingUnlockGrantRoute(req, res, path) {
     if (!config.mockMode && !target.actorId) throw new Error("A database actor ID is required to verify building-set ownership.");
 
     if (target.actorId) {
+      // The game's lock on the matching research entry holds for this grant too (see duneDb/researchLock.js).
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) {
         throw new Error("This game database cannot verify building-set ownership, so the grant was not attempted.");
@@ -8299,8 +8312,8 @@ async function buildingUnlockGrantRoute(req, res, path) {
     audit(config, req, "players.building-unlocks.grant", { playerId, itemId: resolved.itemId, status, deliveryVerified: result.ok, ownershipVerified, ok: result.ok });
     return json(res, result.ok ? 200 : 207, { ok: result.ok, status, deliveryVerified: result.ok, ownershipVerified, item: resolved, result });
   } catch (error) {
-    audit(config, req, "players.building-unlocks.grant", { playerId, itemId: body.itemId, ok: false, error: redact(error?.message || "Unexpected error.") });
-    return json(res, 400, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    audit(config, req, "players.building-unlocks.grant", { playerId, itemId: body.itemId, ok: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
+    return json(res, error.conflict ? 409 : 400, { ok: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
   }
 }
 
@@ -8335,8 +8348,21 @@ async function buildingUnlockGrantAllRoute(req, res, path) {
       ...plan.alreadyHave.map(({ item, status }) => ({ itemId: item.itemId, name: item.name, ok: true, status, skipped: true })),
       ...plan.experimental.map((item) => ({ itemId: item.itemId, name: item.name, ok: true, status: "Experimental", skipped: true, experimental: true }))
     ];
+    let lockedSkipped = 0;
     for (const item of plan.toGrant) {
       try {
+        if (target.actorId) {
+          // The single grant refuses a set whose research entry the game keeps locked (see duneDb/researchLock.js); the bulk
+          // grant leaves such a set out and names it instead of delivering it.
+          try {
+            await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, item.itemId);
+          } catch (lockError) {
+            if (lockError?.code !== "research_locked_by_game") throw lockError;
+            lockedSkipped += 1;
+            results.push({ itemId: item.itemId, name: item.name, ok: true, status: "Locked", skipped: true, lockedByGame: true });
+            continue;
+          }
+        }
         const result = await grantPlayerItem(playerId, { itemId: item.itemId, quantity: 1 }, target);
         results.push({ itemId: item.itemId, name: item.name, ok: Boolean(result.ok), status: result.ok ? (target.online ? "Delivered" : "Pending") : "Available", ...(result.ok ? {} : { error: redact(result.warning || result.error || "Delivery was not accepted.") }) });
       } catch (error) {
@@ -8346,10 +8372,10 @@ async function buildingUnlockGrantAllRoute(req, res, path) {
     const experimentalSkipped = plan.experimental.length;
     const skipped = plan.alreadyHave.length;
     const failed = results.filter((entry) => !entry.ok).length;
-    const granted = plan.toGrant.length - failed;
+    const granted = plan.toGrant.length - failed - lockedSkipped;
     const ok = failed === 0;
-    audit(config, req, "players.building-unlocks.grant-all", { playerId, requested: catalog.length, granted, skipped, experimentalSkipped, failed, ok, failures: results.filter((entry) => !entry.ok).map((entry) => ({ itemId: entry.itemId, error: entry.error })) });
-    return json(res, ok ? 200 : 207, { ok, requested: catalog.length, granted, skipped, experimentalSkipped, failed, ownershipVerified: false, results });
+    audit(config, req, "players.building-unlocks.grant-all", { playerId, requested: catalog.length, granted, skipped, experimentalSkipped, lockedSkipped, failed, ok, failures: results.filter((entry) => !entry.ok).map((entry) => ({ itemId: entry.itemId, error: entry.error })) });
+    return json(res, ok ? 200 : 207, { ok, requested: catalog.length, granted, skipped, experimentalSkipped, lockedSkipped, failed, ownershipVerified: false, results });
   } catch (error) {
     audit(config, req, "players.building-unlocks.grant-all", { playerId, ok: false, error: redact(error?.message || "Unexpected error.") });
     return json(res, 400, { ok: false, error: redact(error?.message || "Unexpected error.") });

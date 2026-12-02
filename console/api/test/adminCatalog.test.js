@@ -1,10 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, planBulkBuildingUnlockGrant, hasPlaceholderName, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, planBulkBuildingUnlockGrant, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -27,8 +28,8 @@ function fixtureRepo() {
     { id: "MTX_B1C3_Smuggler_Kindjal_Variant", name: "Smuggler Kindjal", category: "customizations", source: "Customizations" },
     { id: "MTX_B1C2_DuneManCoverallsSetVariant_Top", name: "Dune Man Jacket", category: "customizations", source: "Customizations" },
     { id: "MTX_Fremen_FedaykinArmor_SetVariant", name: "Aegis of an Unwalked Path", category: "customizations", source: "Customizations", requiredDlc: "Filmic Archive", requiredSteamDlc: "4857580" },
-    { id: "MTX_Atre_CaladanTrenchcoat_SetVariant", name: "Caladan Stormcoat", category: "customizations", source: "Customizations", requiredDlc: "Filmic Archive", requiredSteamDlc: "4857580" },
-    { id: "MTX_Sard_Scout_SetVariant", name: "Sardaukar Velites Armor", category: "customizations", source: "Customizations", requiredDlc: "Filmic Archive", requiredSteamDlc: "4857580" },
+    { id: "MTX_Atre_CaladanTrenchcoat_SetVariant", name: "Caladan Stormcoat Ensemble", category: "customizations", source: "Customizations", requiredDlc: "Filmic Archive", requiredSteamDlc: "4857580" },
+    { id: "MTX_Sard_Scout_SetVariant", name: "Sardaukar Velites Corslet", category: "customizations", source: "Customizations", requiredDlc: "Filmic Archive", requiredSteamDlc: "4857580" },
     { id: "Unrelated_Swatch", name: "Unrelated Swatch", category: "customizations", source: "Customizations" }
   ]));
   return root;
@@ -259,10 +260,10 @@ test("catalog resolver rejects duplicate display names instead of silently selec
   const root = fixtureRepo();
   const file = join(root, "runtime/data/admin-items.json");
   const rows = JSON.parse(readFileSync(file, "utf8"));
-  rows.push({ id: "PlantFiber_Schematic", name: "Plant Fiber", category: "schematics", source: "Schematics" });
+  rows.push({ id: "PlantFiber_Copy", name: "Plant Fiber", category: "materials", source: "Resources" });
   writeFileSync(file, JSON.stringify(rows));
-  assert.throws(() => resolveCatalogItem(root, { itemName: "Plant Fiber" }), /Ambiguous item name/);
-  assert.equal(resolveCatalogItem(root, { itemId: "PlantFiber_Schematic" }).itemId, "PlantFiber_Schematic");
+  assert.throws(() => resolveCatalogItem(root, { itemName: "Plant Fiber" }), /Ambiguous item name: Plant Fiber.*PlantFiber, PlantFiber_Copy/);
+  assert.equal(resolveCatalogItem(root, { itemId: "PlantFiber_Copy" }).itemId, "PlantFiber_Copy");
 });
 
 test("catalog resolver rejects metadata as item names", () => {
@@ -496,10 +497,9 @@ test("real catalog carries the verified stack sizes for the seeded items", () =>
 });
 
 // T2MuaddibComponent ("Muad'Dib Corpse" -- Muad'Dib is Fremen for kangaroo
-// mouse). It was 1 from the operator's 2026-08-20 statement (issue #441), when
-// the item 404'd against the external source. The game's own item table
-// (DT_BaseItems, StackAndDurability.MaxStackSize) says 500, and the operator
-// chose on 2026-12-01 to match the game, so the catalog now carries 500.
+// mouse) was 1 while the item could not be checked against the external source
+// (issue #441). The game's own item table (DT_BaseItems,
+// StackAndDurability.MaxStackSize) says 500, so the catalog follows the game.
 test("real catalog carries the game's stack size for T2MuaddibComponent", () => {
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 500);
 });
@@ -542,12 +542,12 @@ test("every fillable-group item has a curated stackSize", () => {
   assert.deepEqual(missing, []);
 });
 
-// Stackable items without a curated stackSize (issue #1217): a give or fill of
-// one of these used to insert a single row holding the whole quantity, past
-// what the game allows. The limits are the game's own: the largest stack in
-// its item tables (DT_BaseItems_*, StackAndDurability.MaxStackSize). Checked
-// against the catalog's 104 earlier curated values: 103 identical. Spot-check
-// one item per distinct limit.
+// Stackable items without a curated stackSize: a give or fill of one of them
+// used to insert a single row holding the whole quantity, past what the game
+// allows. The limits are the game's own, the largest stack in its item tables
+// (DT_BaseItems_*, StackAndDurability.MaxStackSize). Of the 134 values the
+// catalog already carried, 133 equal the table; the one difference is
+// T2MuaddibComponent (see above). Spot-check one item per distinct limit.
 test("stackable items that had no stackSize carry the game's own limit", () => {
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SolarisCoin"), 50000);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "EventRaiderToken"), 50000);
@@ -564,7 +564,15 @@ test("stackable items that had no stackSize carry the game's own limit", () => {
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "LandsraadMiningLaser"), 6);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SaphoJuice"), 5);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "JourneyElaccaShipment"), 3);
-  // matches the game's table (500) since 2026-12-01, see the dedicated test above
+  // game 1.6.0 items, and three healkits the first pass missed
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Polarcap_ColdProtection_Consumable_T2"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_2"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_3"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_4"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Halloween_Consumable"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HalloweenCoin"), 50000);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SurveyProbe_1"), 10);
+  // matches the game's table (500), see the dedicated test above
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 500);
 });
 
@@ -594,15 +602,25 @@ test("real catalog carries corrected volumes for previously-placeholder refined/
   assert.equal(resolveItemVolume(REAL_REPO_ROOT, "T6RefinedResourceA"), 1.0);
 });
 
+// The three components that never got external volume data (they 404'd against
+// the external source, see #441) still carried the 1.0 placeholder. The game's
+// own item table (StaticData.ItemSize) gives all three 0.1, like the other
+// components. Pinned so reverting the data change fails here, not in game.
+test("the three components that kept the 1.0 placeholder carry the game's 0.1 volume", () => {
+  for (const id of ["T2MuaddibComponent", "T4ShieldWallComponent", "ExperimentalWindTurbineComponent"]) {
+    assert.equal(resolveItemVolume(REAL_REPO_ROOT, id), 0.1, id);
+    assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: id }).volume, 0.1, id);
+    assert.equal(resolveFillableCatalogItem(REAL_REPO_ROOT, { itemId: id }).volume, 0.1, id);
+  }
+});
+
 // Coverage sentinel: no raw_resource/refined_resource/component item may
 // carry the old 1.0 placeholder except the one confirmed-genuine exception.
 // Catches a future catalog edit reintroducing the never-measured default.
-test("no fillable-group item still carries the 1.0 volume placeholder, except confirmed-genuine or still-unresolved items", () => {
+test("no fillable-group item still carries the 1.0 volume placeholder, except the confirmed-genuine one", () => {
   const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
-  // T6RefinedResourceA is genuinely 1.0 (confirmed, not a placeholder). The
-  // other three never got external volume data at all (404'd -- see #441,
-  // closed without further pursuit) and are correctly untouched.
-  const excluded = new Set(["T6RefinedResourceA", "T2MuaddibComponent", "T4ShieldWallComponent", "ExperimentalWindTurbineComponent"]);
+  // T6RefinedResourceA is genuinely 1.0 (confirmed, not a placeholder).
+  const excluded = new Set(["T6RefinedResourceA"]);
   const stillPlaceholder = items
     .filter((item) => ["raw_resource", "refined_resource", "component"].includes(item.group))
     .filter((item) => !excluded.has(item.id))
@@ -641,41 +659,405 @@ test("the real Building Sets catalog plans without losing or duplicating an item
   assert.ok(plan.toGrant.length > 0);
 });
 
-// Game 1.6.0 leftovers (#1400): seven stackable items had no stackSize, so a
-// grant put the whole quantity into one row. Limits are the game's own
-// (DT_BaseItems, StackAndDurability.MaxStackSize). Two entries the game has
-// retired are no longer offered.
-test("stackable items found without a stackSize in 1.6.0 carry the game's limit", () => {
-  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Polarcap_ColdProtection_Consumable_T2"), 20);
-  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_2"), 20);
-  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_3"), 20);
-  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_4"), 20);
-  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Halloween_Consumable"), 20);
-  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HalloweenCoin"), 50000);
-  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SurveyProbe_1"), 10);
+// Every catalog row whose name the matcher calls unfinished. Pinned as a list so
+// a change to the matcher shows exactly which rows moved. Emote_SillySalute
+// (name "XX_Silly Salute") is left out: the game retired it and it leaves the
+// catalog separately.
+const UNFINISHED_NAME_IDS = [
+  "MTX_Atreides_MovieGlowglobe_Patent", "MTX_Atre_BreakfastRoomSet_Patent", "Combat_Heavy_B1C4_Unique_Top1",
+  "Combat_Light_B1C4_Unique_Top1", "Combat_Light_B1C4_Unique_Helmet1", "ContractItem",
+  "ContractRewardItem", "ContractSeronVarlinGinazWrit", "JourneyElaccaShipmentInfoMap",
+  "LandsraadPoisonResearchData4", "LandsraadDarknessMedicalEquipment2", "PCContractLuvennesBody",
+  "LandsraadEnvironmentalControlStimBlueprint", "LandsraadTriangulator", "Polarcap_Legendary_Light",
+  "SmugglersReputation", "HoltzmanShieldActiveDrainNPC", "QualityLevelTest_Schematic",
+  "Contract_LandsraadPowerGenerator_Schematic", "T6SchematicFragmentQL2_Schematic", "T6SchematicFragmentQL3_Schematic",
+  "T6SchematicFragmentQL4_Schematic", "T6SchematicFragmentQL5_Schematic", "Contract_LandsraadPhaseDancersSolidoDissembler_Schematic",
+  "BoostAbility", "BoostOneShotAbility", "MOrnithopterLasgunAbility",
+  "MOrnithopterRocketsAbility", "OrnithopterDashAbility", "OrnithopterHarnessAbility",
+  "OrnithopterLasgunAbility", "OrnithopterRocketsAbility", "OrnithopterScannerDirectionalAbility",
+  "OrnithopterScannerOmniAbility", "OrnithopterTransportBoostAbility", "OrnithopterVultureAbility",
+  "SandbikeScannerDirectionalAbility", "SeekerDashAbility", "ThrusterAbility",
+  "VehicleHarvestingAbility", "Rifle_Long_T3_NPC", "HarkAr1",
+  "AtreSmg1", "ChoamFlameThrower_T4", "Rifle_Long_T4_Explosive_NPC",
+  "Hark_AR_T4_Poison", "HandHeldTorch_Story_TheBloodline_NPC", "RocketLauncher_1",
+  "Sandflies_Flamethrower_NPC", "Fireballer_NPC", "AtreLMGRadiationNPC",
+  "Scattergun_Prototype_RadiationNPC", "UniqueAr_Burst_RadiationNPC", "HarkHeavyPistolNPC",
+  "SmugDmrParaNPC", "ScattergunEliteNPC", "SmugShotEliteNPC",
+  "HarkArEliteNPC", "B1C4_NPCweapon_Cryo_Karpov", "B1C4_NPCweapon_Cryo_Spitdart",
+  "B1C4_NPCweapon_Cryo_MaulaPistol", "B1C4_NPCweapon_Cryo_HeavyPistol", "B1C4_NPCweapon_Cryo_SMG",
+  "B1C4_NPCweapon_Cryo_LMG", "B1C4_NPCweapon_Cryo_Shotgun", "B1C4_NPCweapon_Cryo_Scattergun",
+  "ContractRamiAtonementDetonator", "ContractRamiAtonementExplosives", "ContractRamiAtonementWSComms",
+  "B1C6_Unique_Kindjal1_Schematic", "B1C6_Unique_LMG1_Schematic", "B1C6_Unique_Sword1_Schematic",
+  "B1C6_Unique_Kindjal1", "B1C6_Unique_LMG1", "B1C6_Unique_Sword1"
+];
+
+test("hasPlaceholderName tells unfinished names from real ones, on a fixed list", () => {
+  const unfinished = [
+    ["Combat_Heavy_B1C4_Unique_Top1", "XX_Cut"],
+    ["LandsraadEnvironmentalControlStimBlueprint", "PH_Stim Blueprint"],
+    ["QualityLevelTest_Schematic", "NA_Quality Test Schematic"],
+    ["Contract_X", "CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME"],
+    ["MTX_Atre_BreakfastRoomSet_Patent", "EMPTY_TEXT"],
+    ["HarkAr1", "NOTUSED_BR"],
+    ["AtreSmg1", "NOTUSED_SMG"],
+    ["X_Set", "BUILDING_SET_FOO"],
+    ["RocketLauncher_1", "RocketLauncher_1"],
+    ["Contract_LandsraadPowerGenerator_Schematic", "Contract_LandsraadPowerGenerator_Schematic"],
+    ["MTX_Atreides_MovieGlowglobe_Patent", "MTX_Atreides_MovieGlowglobe_Patent"],
+    ["LandsraadPoisonResearchData4", "LandsraadPoisonResearchData4"],
+    ["SmugDmrParaNPC", "SmugDmrParaNPC"]
+  ];
+  for (const [id, name] of unfinished) assert.equal(hasPlaceholderName({ id, name }), true, name);
+  const real = [
+    ["Dew", "Dew"],
+    ["Literjon", "Literjon"],
+    ["Stilltent", "Stilltent"],
+    ["Thumper", "Thumper"],
+    ["Kindjal", "Kindjal"],
+    ["Plastone", "Plastone"],
+    ["ExplorationSuit_Choam_06_Boots", "Insulated Stillsuit Boots"],
+    ["Phase_Blade", "Phase Blade"],
+    ["Napalm_Pack", "Napalm Pack"],
+    // a name that merely looks like an id is only unfinished when it IS the row's id
+    ["Other_Id", "RocketLauncher_1"],
+    ["Plant_Fiber", "Plant Fiber"]
+  ];
+  for (const [id, name] of real) assert.equal(hasPlaceholderName({ id, name }), false, name);
+  assert.equal(hasPlaceholderName({}), false);
+  assert.equal(hasPlaceholderName({ id: "X", name: "" }), false);
 });
 
+test("the real catalog flags exactly the pinned rows, and lists them after the named items", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const flagged = items.filter(hasPlaceholderName).map((item) => item.id).filter((id) => id !== "Emote_SillySalute");
+  assert.deepEqual(flagged, UNFINISHED_NAME_IDS);
+
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "LandsraadEnvironmentalControlStimBlueprint" }).placeholderName, true);
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "RocketLauncher_1" }).placeholderName, true);
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Dew" }).placeholderName, undefined);
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Literjon" }).placeholderName, undefined);
+
+  const rows = listCatalogItems(REAL_REPO_ROOT, { limit: 10000 });
+  const firstFlagged = rows.findIndex((row) => row.placeholderName);
+  assert.ok(firstFlagged > 0);
+  assert.ok(rows.slice(firstFlagged).every((row) => row.placeholderName), "a named item is listed after a placeholder one");
+  // Building-set patents have their own browser and are not in this list.
+  const listedFlagged = rows.filter((row) => row.placeholderName).map((row) => row.itemId).filter((id) => id !== "Emote_SillySalute");
+  const buildingPatents = new Set(items.filter((item) => item.category === "buildings" && item.source === "BuildingSets").map((item) => item.id));
+  assert.deepEqual(listedFlagged, UNFINISHED_NAME_IDS.filter((id) => !buildingPatents.has(id)));
+});
+
+test("building sets with an unfinished name are filed under Experimental by the same rule", () => {
+  const root = fixtureRepo();
+  const file = join(root, "runtime/data/admin-items.json");
+  const rows = JSON.parse(readFileSync(file, "utf8"));
+  for (const [id, name] of [["Fixture_Empty_Patent", "EMPTY_TEXT"], ["Fixture_Unused_Patent", "NOTUSED_SET"], ["Fixture_Cut_Patent", "XX_Cut Set"], ["Fixture_Key_Patent", "BUILDING_SET_FOO_NAME"], ["Fixture_Named_Patent", "Garden Set"]]) {
+    rows.push({ id, name, category: "buildings", source: "BuildingSets" });
+  }
+  writeFileSync(file, JSON.stringify(rows));
+  const byId = new Map(listBuildingUnlockItems(root).map((row) => [row.itemId, row]));
+  for (const id of ["Fixture_Empty_Patent", "Fixture_Unused_Patent", "Fixture_Cut_Patent", "Fixture_Key_Patent"]) {
+    assert.equal(byId.get(id).experimental, true, id);
+    assert.equal(byId.get(id).group, "Experimental", id);
+  }
+  assert.equal(byId.get("Fixture_Named_Patent").experimental, false);
+});
+
+// Game 1.6.0 retired these two: EventChoamCargo is disabled in the item table
+// and Emote_SillySalute is deprecated.
 test("items the game has retired are not in the catalog", () => {
   const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => item.id));
   assert.equal(ids.has("EventChoamCargo"), false);
   assert.equal(ids.has("Emote_SillySalute"), false);
 });
 
-test("rows with an unfinished game name are flagged and listed after the named items", () => {
-  assert.equal(hasPlaceholderName({ name: "XX_Cut" }), true);
-  assert.equal(hasPlaceholderName({ name: "PH_Stim Blueprint" }), true);
-  assert.equal(hasPlaceholderName({ name: "NA_Quality Test Schematic" }), true);
-  assert.equal(hasPlaceholderName({ name: "CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME" }), true);
-  assert.equal(hasPlaceholderName({ name: "Dew" }), false);
-  assert.equal(hasPlaceholderName({ name: "Insulated Stillsuit Boots" }), false);
+// Name lookup rule, shared by the console API and "dune admin grant-item"
+// (runtime/scripts/admin-tools.sh): rows with one id are one item, then the row
+// whose id is the text typed, then the only row that is not a schematic,
+// otherwise the name is ambiguous.
+test("name lookup prefers the row whose id is the text typed, then the only non-schematic row", () => {
+  const root = fixtureRepo();
+  const file = join(root, "runtime/data/admin-items.json");
+  const rows = JSON.parse(readFileSync(file, "utf8"));
+  rows.push({ id: "Spice", name: "Spice", category: "resources", source: "Resources" });
+  rows.push({ id: "SpiceBlend", name: "Spice", category: "resources", source: "Resources" });
+  rows.push({ id: "SpiceDust", name: "Spice", category: "resources", source: "Resources" });
+  rows.push({ id: "SpiceDust_Schematic", name: "Spice Dust", category: "schematics", source: "Schematics" });
+  rows.push({ id: "SpiceDust_Copy", name: "Spice Dust", category: "resources", source: "Resources" });
+  rows.push({ id: "SpiceDust_Other", name: "Spice Dust", category: "resources", source: "Resources" });
+  rows.push({ id: "PlantFiber_Schematic", name: "Plant Fiber", category: "schematics", source: "Schematics" });
+  // The same id listed under two categories is one item, not a clash.
+  rows.push({ id: "Twice", name: "Listed Twice", category: "placeables", source: "Items" });
+  rows.push({ id: "Twice", name: "Listed Twice", category: "weapons", source: "Items" });
+  writeFileSync(file, JSON.stringify(rows));
+  assert.equal(resolveCatalogItem(root, { itemName: "Spice" }).itemId, "Spice");
+  assert.throws(() => resolveCatalogItem(root, { itemName: "spice" }), /Ambiguous item name: spice.*Spice, SpiceBlend, SpiceDust/);
+  // Only one non-schematic row: it wins over its schematic.
+  assert.equal(resolveCatalogItem(root, { itemName: "Plant Fiber" }).itemId, "PlantFiber");
+  // Two non-schematic rows plus a schematic: still ambiguous.
+  assert.throws(() => resolveCatalogItem(root, { itemName: "Spice Dust" }), /Ambiguous item name/);
+  assert.equal(resolveCatalogItem(root, { itemName: "Listed Twice" }).itemId, "Twice");
+  // Grants by id are never affected.
+  assert.equal(resolveCatalogItem(root, { itemId: "PlantFiber_Schematic" }).itemId, "PlantFiber_Schematic");
+});
 
-  const flagged = resolveCatalogItem(REAL_REPO_ROOT, { itemId: "LandsraadEnvironmentalControlStimBlueprint" });
-  assert.equal(flagged.placeholderName, true);
-  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Dew" }).placeholderName, undefined);
+test("name lookup on the real catalog: item beats schematic, one id is one item, two items stay ambiguous", () => {
+  const byName = (itemName) => resolveCatalogItem(REAL_REPO_ROOT, { itemName }).itemId;
+  // An item and its schematic share a name: the item wins.
+  assert.equal(byName("Precision Barrel Adjuster"), "T6_Augment_Acuracy1");
+  assert.equal(byName("Energy Resistant Weave"), "T6_Augment_Armor10");
+  // One id listed under two categories, with and without a schematic.
+  assert.equal(byName("Respawn Beacon"), "RespawnBeacon");
+  assert.equal(byName("Thumper"), "Thumper");
+  assert.equal(byName("Clapper Mk4"), "UniqueThumper");
+  // Two different items carry the name: the caller picks by id, and the error lists them.
+  assert.throws(() => byName("Helm Spires"), /Ambiguous item name: Helm Spires.*MTX_B1C3_RoofToppers_01_Placeables_Patent, MTX_Roof_Spire_Pack_1_Patent/);
+  assert.throws(() => byName("Atreides Flagpole"), /Ambiguous item name: Atreides Flagpole.*MTX_Atre_Flagpole_Patent, MTX_Leto_Flag_w\._Flagpole_Patent/);
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "MTX_Roof_Spire_Pack_1_Patent" }).itemId, "MTX_Roof_Spire_Pack_1_Patent");
+  // Names are not aliased: a text that is neither a name nor an id finds nothing.
+  assert.throws(() => byName("No Such Item Name"), /No item found/);
+});
 
-  const rows = listCatalogItems(REAL_REPO_ROOT, { limit: 10000 });
-  const firstFlagged = rows.findIndex((row) => row.placeholderName);
-  assert.ok(firstFlagged > 0);
-  assert.ok(rows.slice(firstFlagged).every((row) => row.placeholderName), "a named item is listed after a placeholder one");
-  assert.ok(rows.filter((row) => row.placeholderName).length >= 40);
+test("the command line resolver (admin-tools.sh) and the console agree on every name that more than one row carries", (t) => {
+  const python = spawnSync("python3", ["-c", "import sys; print(sys.version_info[0])"], { encoding: "utf8" });
+  if (python.status !== 0) {
+    t.skip("python3 is not available");
+    return;
+  }
+  const script = readFileSync(join(REAL_REPO_ROOT, "runtime/scripts/admin-tools.sh"), "utf8");
+  const start = script.indexOf("resolve_item() {");
+  const open = script.indexOf("<<'PY'\n", start);
+  const close = script.indexOf("\nPY\n", open);
+  assert.ok(start > 0 && open > start && close > open, "could not find the resolve_item python block");
+  const source = script.slice(open + "<<'PY'\n".length, close + 1);
+
+  const itemsFile = join(REAL_REPO_ROOT, "runtime/data/admin-items.json");
+  const items = JSON.parse(readFileSync(itemsFile, "utf8"));
+  // Every name that more than one row carries (the only names a tie-break can affect),
+  // plus every 40th single-row name and two names that are not names.
+  const rowsByName = new Map();
+  for (const item of items) rowsByName.set(item.name.toLowerCase(), [...(rowsByName.get(item.name.toLowerCase()) || []), item]);
+  const typed = [];
+  let single = 0;
+  for (const rows of rowsByName.values()) {
+    if (rows.length > 1 || single++ % 40 === 0) typed.push(rows[0].name);
+  }
+  typed.push("No Such Item Name", "T6_Augment_Acuracy1");
+
+  const dir = mkdtempSync(join(tmpdir(), "resolve-item-"));
+  writeFileSync(join(dir, "resolve_item.py"), source);
+  writeFileSync(join(dir, "names.json"), JSON.stringify(typed));
+  writeFileSync(join(dir, "harness.py"), [
+    "import contextlib, io, json, sys",
+    "sys.stdout.reconfigure(encoding='utf-8')",
+    "script, items, names_file = sys.argv[1:4]",
+    "code_text = open(script, encoding='utf-8').read()",
+    "result = {}",
+    "for name in json.load(open(names_file, encoding='utf-8')):",
+    "    sys.argv = ['-', items, 'name', name]",
+    "    out, err, status = io.StringIO(), io.StringIO(), 0",
+    "    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):",
+    "        try:",
+    "            exec(compile(code_text, 'resolve_item', 'exec'), {'__name__': '__main__'})",
+    "        except SystemExit as stop:",
+    "            status = stop.code or 0",
+    "    result[name] = {'status': status, 'out': out.getvalue(), 'err': err.getvalue()}",
+    "print(json.dumps(result))"
+  ].join("\n"));
+  const run = spawnSync("python3", ["-I", join(dir, "harness.py"), join(dir, "resolve_item.py"), itemsFile, join(dir, "names.json")], {
+    encoding: "utf8", maxBuffer: 256 * 1024 * 1024, env: { ...process.env, PYTHONUTF8: "1" }
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const cli = JSON.parse(run.stdout);
+
+  let ambiguous = 0;
+  for (const name of typed) {
+    let api;
+    try {
+      api = resolveCatalogItem(REAL_REPO_ROOT, { itemName: name }).itemId;
+    } catch (error) {
+      api = /Ambiguous item name/.test(error.message) ? "AMBIGUOUS" : "NOT_FOUND";
+    }
+    const row = cli[name];
+    let shell;
+    if (row.status === 0) shell = JSON.parse(row.out).id;
+    else if (row.status === 2) shell = "AMBIGUOUS";
+    else shell = "NOT_FOUND";
+    if (api === "AMBIGUOUS") {
+      ambiguous += 1;
+      // The command line lists the candidate ids, as the console error does.
+      assert.match(row.err, /id: /, name);
+    }
+    assert.equal(shell, api, `"${name}": command line says ${shell}, console says ${api}`);
+  }
+  assert.ok(ambiguous >= 2, "expected the names carried by two different items to stay ambiguous");
+});
+
+// The 1.6.0 release build renamed these catalog rows (public-test name on the
+// left of the commit, release name below). Pinned so that a catalog rebase or
+// regeneration cannot quietly bring the old names back.
+const RELEASE_NAMES = new Map([
+  ["T6_Augment_Lmg1", "Vulcan GAU-92 Expander"],
+  ["T6_Augment_Lmg4", "Vulcan GAU-92 Focuser"],
+  ["T6_Augment_Lmg5", "Vulcan GAU-92 Disruptive Coating"],
+  ["T6_Augment_Lmg6", "Vulcan GAU-92 Sprayer"],
+  ["T6_Augment_Ch5_LMG1", "Vulcan GAU-92 Accelerator"],
+  ["T6_Augment_Ch5_Spitdart1", "JABAL Spitdart Focuser"],
+  ["MTX_Neut_JailSet_Patent", "Jail Building Kit"],
+  ["MTX_Choam_TwitchReward_Stairs_Corner_Inverted_Patent", "Observer Stairs Inwards Corner"],
+  ["MTX_Choam_TwitchReward_Hatch_Door_Patent", "Observer Hatch"],
+  ["MTX_Choam_TwitchReward_Railing_01_Patent", "Observer Railing"],
+  ["MTX_Choam_TwitchReward_Window_Round_Patent", "Observer Rounded Window"],
+  ["MTX_Choam_TwitchReward_Railing_Corner_Round_Patent", "Observer Rounded Railing"],
+  ["MTX_Choam_TwitchReward_Roof_Corner_Inverted_Patent", "Observer Angled Roof Inwards Corner"],
+  ["MTX_Choam_TwitchReward_Roof_Corner_Round_Patent", "Observer Rounded Tall Roof Corner"],
+  ["MTX_Choam_TwitchReward_Roof_Half_Patent", "Observer Angled Roof"],
+  ["MTX_Atre_Flagship_Relief_Placeable_Patent", "Atreides Flagship Wall Relief"],
+  ["ExplorationSuit_Choam_06_Boots", "Insulated Stillsuit Boots"],
+  ["ExplorationSuit_Choam_06_Gloves", "Insulated Stillsuit Gloves"],
+  ["ExplorationSuit_Choam_06_Mask", "Insulated Stillsuit Mask"],
+  ["ExplorationSuit_Choam_06_Top", "Insulated Stillsuit Garment"],
+  ["ExplorationSuit_Choam_06_Unique_Boots", "Hannivar\u2019s Insulated Stillsuit Boots"],
+  ["ExplorationSuit_Choam_06_Unique_Gloves", "Hannivar\u2019s Insulated Stillsuit Gloves"],
+  ["ExplorationSuit_Choam_06_Unique_Mask", "Hannivar\u2019s Insulated Stillsuit Mask"],
+  ["ExplorationSuit_Choam_06_Unique_Top", "Hannivar\u2019s Insulated Stillsuit Garment"],
+  ["MTX_G-suit_Ornithopter_Swatch", "'Thopter Pilot Swatch"],
+  ["MTX_Atre_CaladanTrenchcoat_SetVariant_Top", "Caladan Stormcoat"],
+  ["MTX_Atre_CaladanTrenchcoat_SetVariant_Gloves", "Caladan Storm Gloves"],
+  ["MTX_Thorvald_LMG_Variant", "Thorvald Vulcan GAU-92"],
+  ["MTX_Richese_MaulaPistol_Variant", "Richese Elite"],
+  ["MTX_WaterFat_Ornithopter_01_Swatch", "Resplendent Seraph Ornithopter Swatch"],
+  ["MTX_Kirab_LMG_Variant", "Kirab Vulcan GAU-92 Variant"],
+  ["MTX_Sard_Scout_SetVariant", "Sardaukar Velites Corslet"],
+  ["B1C3_GSuit", "'Thopter Pilot Set"],
+  ["ThePit_Cosmetic_Armor_Light", "Castra's Armor"],
+  ["Emote_SlaveWarning", "Breaking Shackles"],
+  ["UniqueThumper_02", "Wormsong Echo"],
+  ["UniqueThumper_03", "Song of Shai-Hulud"],
+  ["T6DiamodineBladeParts", "Diamondine blade parts"],
+  ["T6_Augment_Lmg1_Schematic", "Vulcan GAU-92 Expander"],
+  ["T6_Augment_Lmg4_Schematic", "Vulcan GAU-92 Focuser"],
+  ["T6_Augment_Lmg5_Schematic", "Vulcan GAU-92 Disruptive Coating"],
+  ["T6_Augment_Lmg6_Schematic", "Vulcan GAU-92 Sprayer"],
+  ["T6_Augment_Ch5_LMG1_Schematic", "Vulcan GAU-92 Accelerator"],
+  ["T6_Augment_Ch5_Spitdart1_Schematic", "JABAL Spitdart Focuser"],
+  ["BuggyGenerator_7", "Chromium Buggy PSU"],
+  ["MTX_Fremen_FedaykinArmor_SetVariant", "Aegis of an Unwalked Path"],
+  ["MTX_Atre_CaladanTrenchcoat_SetVariant", "Caladan Stormcoat Ensemble"],
+  ["Halloween2026_PlagueDoctorMask_Hood", "Contagion Cowl"],
+  ["Halloween2026_PlagueDoctorMask_NoHood", "Contagion Visor"],
+  ["Swatch_Halloween2026", "Hot Zone"]
+]);
+
+test("the catalog carries the release names for the renamed items", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  assert.equal(RELEASE_NAMES.size, 50);
+  for (const [id, name] of RELEASE_NAMES) {
+    const rows = items.filter((item) => item.id === id);
+    assert.ok(rows.length >= 1, `${id} is missing from the catalog`);
+    // A few ids are listed under two categories; every row must agree.
+    for (const row of rows) assert.equal(row.name, name, `${id} (${row.category})`);
+  }
+});
+
+test("bundled augment and market data show the release names of the renamed items", () => {
+  const augments = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/augment-compatibility.json"), "utf8")).augments;
+  let augmentRows = 0;
+  for (const [id, entry] of Object.entries(augments)) {
+    if (!RELEASE_NAMES.has(id)) continue;
+    augmentRows += 1;
+    assert.equal(entry.name, RELEASE_NAMES.get(id), `augment-compatibility ${id}`);
+  }
+  assert.equal(augmentRows, 6);
+  const plan = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/market-seed-plan.json"), "utf8"));
+  let planRows = 0;
+  for (const row of plan.rows) {
+    if (!RELEASE_NAMES.has(row.template_id)) continue;
+    planRows += 1;
+    assert.equal(row.display_name, RELEASE_NAMES.get(row.template_id), `market-seed-plan ${row.template_id}`);
+  }
+  assert.ok(planRows >= 70, `expected the seed plan to list the renamed items, found ${planRows} rows`);
+});
+
+// Public-test names that no catalog row carries any more. Typing one of these in a
+// name lookup finds nothing: old names are not aliased.
+const OLD_NAMES_GONE = [
+  "JABAL Spitdart Ranger", "Jail Building Set", "Observer Stairs Corner Inverted",
+  "Observer Hatch Door", "Observer Railing 1", "Observer Round Wall Window",
+  "Observer Railing Round Corner", "Observer inverted Roof Corner", "Observer Round Roof Corner",
+  "Observer Roof Half", "Atreides Flagship Wall Art", "Cold Survival Exploration Suit, Boots",
+  "Cold Survival Exploration Suit, Gloves", "Cold Survival Exploration Suit, Mask", "Cold Survival Exploration Suit, Top",
+  "Cold Survival Exploration Suit, Boots (Unique)", "Cold Survival Exploration Suit, Gloves (Unique)", "Cold Survival Exploration Suit, Mask (Unique)",
+  "Cold Survival Exploration Suit, Top (Unique)", "Thopter Pilot Swatch", "Caladan Trenchcoat",
+  "Caladan Trenchcoat GLoves", "Thorvald LMG", "Richese Maula Pistol",
+  "Water Fat Scout Ornithopter Swatch", "Kirab LMG Variant", "Sardaukar Velites Armor",
+  "Thopter Pilot Set", "Paragon of the Polar Sink Armor Set", "Slave Warning",
+  "Diamodine blade parts", "Buggy PSU Mk7", "Aegis of an Unwalked Path Armor",
+  "Plague Doctor Mask (Hood)", "Plague Doctor Mask (No Hood)", "Halloween 2026 Swatch"
+];
+
+test("the old public-test names are no longer the name of any catalog row", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const names = new Set(items.map((item) => item.name.toLowerCase()));
+  assert.equal(OLD_NAMES_GONE.length, 36);
+  for (const oldName of OLD_NAMES_GONE) assert.equal(names.has(oldName.toLowerCase()), false, oldName);
+  for (const oldName of OLD_NAMES_GONE) assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: oldName }), /No item found/, oldName);
+});
+
+test("names whose owner changed with the renames, and the two names that now belong to two items", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const idsNamed = (name) => [...new Set(items.filter((item) => item.name.toLowerCase() === name.toLowerCase()).map((item) => item.id))];
+  // "Caladan Stormcoat" was the whole set; the set is now "... Ensemble" and the old name is the Top piece.
+  assert.deepEqual(idsNamed("Caladan Stormcoat"), ["MTX_Atre_CaladanTrenchcoat_SetVariant_Top"]);
+  assert.deepEqual(idsNamed("Caladan Stormcoat Ensemble"), ["MTX_Atre_CaladanTrenchcoat_SetVariant"]);
+  // The schematics keep "Clapper Mk2/Mk3"; the placeables are now "Wormsong Echo" and "Song of Shai-Hulud".
+  assert.deepEqual(idsNamed("Clapper Mk2"), ["UniqueThumper_02_Schematic"]);
+  assert.deepEqual(idsNamed("Clapper Mk3"), ["UniqueThumper_03_Schematic"]);
+  assert.deepEqual(idsNamed("Wormsong Echo"), ["UniqueThumper_02"]);
+  assert.deepEqual(idsNamed("Song of Shai-Hulud"), ["UniqueThumper_03"]);
+  // Two different items now carry these names; a name lookup cannot choose between them.
+  assert.deepEqual(idsNamed("Castra's Armor").sort(), ["Polarcap_Legendary_Heavy", "ThePit_Cosmetic_Armor_Light"]);
+  assert.deepEqual(idsNamed("Jail Building Kit").sort(), ["MTX_Jail_Building_Set_Patent", "MTX_Neut_JailSet_Patent"]);
+});
+
+test("retired items are not offered by search or name lookup, and no bundled data file lists them", () => {
+  assert.deepEqual(listCatalogItems(REAL_REPO_ROOT, { q: "EventChoamCargo" }), []);
+  assert.deepEqual(listCatalogItems(REAL_REPO_ROOT, { q: "Emote_SillySalute" }), []);
+  assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: "CHOAM Cargo" }), /No item found/);
+  assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: "XX_Silly Salute" }), /No item found/);
+  // Existing rows keep working: a grant by exact id still resolves, as a manual item.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "EventChoamCargo" }).source, "manual");
+  const dataDir = join(REAL_REPO_ROOT, "runtime/data");
+  for (const file of readdirSync(dataDir)) {
+    const text = readFileSync(join(dataDir, file), "utf8");
+    assert.equal(/EventChoamCargo|Emote_SillySalute/.test(text), false, `${file} still lists a retired item`);
+  }
+});
+
+test("Heartbeat of War stays grantable and reports the missing ability on Blood and Ice", (t) => {
+  const root = fixtureRepo();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "runtime/data/admin-items.json"), readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json")));
+  const generated = join(root, "runtime/generated");
+  mkdirSync(generated);
+  const tags = join(generated, "image-tags.env");
+  const selection = { itemId: "Emote_Chestpump" };
+
+  assert.equal(resolveCatalogItem(root, selection).abilityRemoved, undefined, "unknown build");
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2181988-0-shipping\n");
+  assert.equal(resolveCatalogItem(root, selection).abilityRemoved, undefined, "pre-Blood and Ice build");
+  assert.equal(listCatalogItems(root, { q: "Heartbeat of War" })[0].abilityRemoved, undefined);
+
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2194562-0-shipping\n");
+  assert.equal(hasRemovedAbility({ id: selection.itemId }, root), true);
+  assert.equal(hasRemovedAbility({ id: "Emote_Wave" }, root), false);
+  assert.equal(hasRemovedAbility({ id: "toString" }, root), false);
+  assert.equal(hasRemovedAbility({}, root), false);
+  const flagged = resolveCatalogItem(root, selection);
+  assert.equal(flagged.abilityRemoved, true);
+  assert.equal(flagged.name, "Heartbeat of War");
+  assert.equal(resolveCatalogItem(root, { itemId: "Dew" }).abilityRemoved, undefined);
+
+  const rows = listCatalogItems(root, { limit: 10000 });
+  assert.deepEqual(rows.filter((row) => row.abilityRemoved).map((row) => row.id), ["Emote_Chestpump"]);
 });

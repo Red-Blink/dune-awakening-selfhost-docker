@@ -154,6 +154,37 @@ test("player portal leaves out a map that needs a partition until one exists", a
   assert.ok(present.rows.some((row) => row.map === "PolarCap_1"));
 });
 
+test("player portal reports configured combat modes and keeps worlds with an unknown mode", async () => {
+  const calls = new Map();
+  const result = await playerPortalMapSnapshot({}, {}, {
+    fetchPoi: async () => ({ rows: [] }),
+    fetchSpice: async () => ({ rows: [] }),
+    fetchPartitions: async () => ({ rows: [
+      { map: "HaggaBasin", partition_id: 1, name: "Abbir" },
+      { map: "PolarCap_1", partition_id: 70, name: "Polar Sink World 1" },
+      { map: "PolarCap_1", partition_id: 71, name: "Polar Sink World 2" },
+      { map: "PolarCap_1", partition_id: 72, name: "Polar Sink World 3" }
+    ] }),
+    resolveCombatStates: async (map, ids) => {
+      calls.set(map, ids);
+      if (map === "Survival_1") throw new Error("Settings unavailable");
+      return new Map([
+        ["70", { configuredState: "PVE", source: "private" }],
+        ["71", { configuredState: "PVP" }],
+        ["72", { configuredState: "CONFLICT" }]
+      ]);
+    }
+  });
+  assert.deepEqual(calls.get("Survival_1"), [1]);
+  assert.deepEqual(calls.get("PolarCap_1"), [70, 71, 72]);
+  assert.deepEqual(result.partitions, [
+    { map: "HaggaBasin", partitionId: 1, name: "Abbir" },
+    { map: "PolarCap_1", partitionId: 70, name: "Polar Sink World 1", combatMode: "PVE" },
+    { map: "PolarCap_1", partitionId: 71, name: "Polar Sink World 2", combatMode: "PVP" },
+    { map: "PolarCap_1", partitionId: 72, name: "Polar Sink World 3" }
+  ]);
+});
+
 test("player portal map partitions use configured Sietch display names", async () => {
   const files = fixture();
   try {
