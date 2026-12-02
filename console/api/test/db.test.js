@@ -22,7 +22,7 @@ import {
   supportsGeneratorRefillQueue
 } from "../src/duneDb.js";
 import { BASE_REFILL_BACKED_UP_MESSAGE, deleteBaseCompletely } from "../src/duneDb.js";
-import { frostbiteStage, FROSTBITE_THRESHOLDS, addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests, listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime, storageBuildingTypeKeys } from "../src/duneDb.js";
+import { playerProcessedIceTotal, addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests, listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime, storageBuildingTypeKeys, frostbiteStage, FROSTBITE_THRESHOLDS } from "../src/duneDb.js";
 
 beforeEach(() => {
   _resetPlayerTargetCacheForTests();
@@ -1202,8 +1202,8 @@ test("player Solari Coin total sums stack sizes across every matching inventory 
   const db = {
     query: async (text, values = []) => {
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
-      if (text.includes("from dune.items i") && text.includes("i.template_id = 'SolarisCoin'")) {
-        assert.deepEqual(values, [1549]);
+      if (text.includes("from dune.items i") && text.includes("i.template_id = $2")) {
+        assert.deepEqual(values, [1549, "SolarisCoin"]);
         return { rows: [{ total: "51194" }] };
       }
       return { rows: [] };
@@ -1218,7 +1218,7 @@ test("player Solari Coin total reports zero when the player holds none", async (
   const db = {
     query: async (text) => {
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
-      if (text.includes("from dune.items i") && text.includes("i.template_id = 'SolarisCoin'")) {
+      if (text.includes("from dune.items i") && text.includes("i.template_id = $2")) {
         return { rows: [{ total: "0" }] };
       }
       return { rows: [] };
@@ -1238,6 +1238,40 @@ test("player Solari Coin total reports unsupported when inventory tables are mis
   };
   const result = await playerSolarisCoinTotal(db, "91");
   assert.equal(result.capabilities.solarisCoin, false);
+});
+
+test("player Processed Ice total sums the ProcessedIce stacks in the player's inventories", async () => {
+  const db = {
+    query: async (text, values = []) => {
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 1549, player_state_id: 21 }] };
+      }
+      if (text.includes("from dune.items i") && text.includes("i.template_id = $2")) {
+        assert.deepEqual(values, [1549, "ProcessedIce"]);
+        return { rows: [{ total: "1234" }] };
+      }
+      return { rows: [] };
+    }
+  };
+  const result = await playerProcessedIceTotal(db, "1549");
+  assert.equal(result.capabilities.processedIce, true);
+  assert.equal(result.total, 1234);
+});
+
+test("player Processed Ice total refuses an actor that is not a player", async () => {
+  const db = { query: async (text) => {
+    if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+    assert.doesNotMatch(text, /from dune.items i/);
+    return { rows: [] };
+  } };
+  await assert.rejects(() => playerProcessedIceTotal(db, "92"), { statusCode: 404 });
+});
+
+test("player Processed Ice total reports unsupported when inventory tables are missing", async () => {
+  const db = { query: async (text) => (text.includes("to_regclass") ? { rows: [{ exists: false }] } : { rows: [] }) };
+  const result = await playerProcessedIceTotal(db, "91");
+  assert.equal(result.capabilities.processedIce, false);
 });
 
 test("player factions lists every known faction, each with its own reputation", async () => {

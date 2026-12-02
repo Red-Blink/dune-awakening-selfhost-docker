@@ -38,6 +38,7 @@ export function playerData(url:URL):unknown|undefined {
  if(view==='inventory')return {rows:inventoryForPlayer(person.actor_id),capabilities,maxSlots:40};
  if(view==='currency')return {rows:[{currency_id:0,label:'Solari Credit',balance:128450},{currency_id:1,label:'House Credit',balance:850}],capabilities};
  if(view==='solaris-coin')return {total:5400,capabilities};
+ if(view==='processed-ice')return {total:1200,capabilities};
  if(view==='intel')return {intel:185,maxIntel:2779,capabilities};
  if(view==='progression')return {level:person.level,xp:25190+(person.level-45)*600+200,totalSkillPoints:96,unspentSkillPoints:8,capabilities};
  if(view==='vitals')return {heatExhaustion:35,maxHeatExhaustion:100,sunstroke:false,currentHealth:165,maxHealth:170,maxHealthEstimated:true,hydration:85,maxHydration:100,spiceAddictionLevel:2,maxSpiceAddictionLevel:10,capabilities};

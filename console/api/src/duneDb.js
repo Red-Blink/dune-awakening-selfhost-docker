@@ -2997,18 +2997,30 @@ export async function playerCurrency(db, id) {
   return { capabilities: { currency: true }, rows };
 }
 
-export async function playerSolarisCoinTotal(db, id) {
+// Some game currencies are not wallet rows but stacks of an item in the
+// player's own inventories (Solari Coin, Processed Ice).
+async function playerItemCurrencyTotal(db, id, templateId, capability) {
   if (!(await tableExists(db, "items")) || !(await tableExists(db, "inventories"))) {
-    return { capabilities: { solarisCoin: false }, reason: "Unsupported by detected schema. Missing required table(s): dune.items, dune.inventories" };
+    return { capabilities: { [capability]: false }, reason: "Unsupported by detected schema. Missing required table(s): dune.items, dune.inventories" };
   }
-  const actorId = intParam(id, "player id", 1);
+  const actorId = capability === "processedIce"
+    ? (await resolvePlayerTargetCached(db, id)).actorId
+    : intParam(id, "player id", 1);
   const result = await db.query(`
     select coalesce(sum(i.stack_size), 0)::bigint as total
     from dune.items i
     join dune.inventories inv on inv.id = i.inventory_id
     where inv.actor_id = $1
-      and i.template_id = 'SolarisCoin'`, [actorId]);
-  return { capabilities: { solarisCoin: true }, total: Number(result.rows[0]?.total || 0) };
+      and i.template_id = $2`, [actorId, templateId]);
+  return { capabilities: { [capability]: true }, total: Number(result.rows[0]?.total || 0) };
+}
+
+export async function playerSolarisCoinTotal(db, id) {
+  return playerItemCurrencyTotal(db, id, "SolarisCoin", "solarisCoin");
+}
+
+export async function playerProcessedIceTotal(db, id) {
+  return playerItemCurrencyTotal(db, id, "ProcessedIce", "processedIce");
 }
 
 export async function playerFactions(db, id, journeyTagsData = {}) {
