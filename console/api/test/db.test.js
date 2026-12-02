@@ -3,7 +3,7 @@ import { supportsStoredVehicleDelete } from "../src/duneDb.js";
 import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertIdentifier, bigintParam, discoverDbConfig, isReadOnlySql, quoteQualified, redactDbError, rowsResult } from "../src/db.js";
@@ -8418,6 +8418,18 @@ test("journey listing supports current character_id schema", async () => {
   const result = await playerJourney(db, 123, { journey_node_tags: { "DA_Story.Root": ["Story.Tag"] } });
   assert.equal(result.rows.story[0].status, "Complete");
   assert.ok(calls.some((call) => call.text.includes('where "character_id" = $1') && call.values[0] === 5));
+});
+
+test("journey listing shows the 1.6.0 nodes from the shipped tag map with their tag counts", async () => {
+  const shipped = JSON.parse(readFileSync(new URL("../../../runtime/data/journey-tags.json", import.meta.url), "utf8"));
+  const calls = [];
+  const db = fakeMutationDb(calls);
+  const result = await playerJourney(db, 123, shipped);
+  const story = new Map(result.rows.story.map((row) => [row.id, row]));
+  const contract = new Map(result.rows.contract.map((row) => [row.id, row]));
+  assert.equal(story.get("DA_MQ_TheGreatConventionPt3")?.tags, 2);
+  assert.equal(story.get("DA_MQ_TheGreatConventionPt3.DangerousAllies.SpeakWithStabanTuek.TravelToBase")?.tags, 4);
+  assert.equal(contract.get("DA_LDR_Combat_ClearTheRun.Neutralize the first camp")?.tags, 1);
 });
 
 test("faction quest journey nodes stay under story instead of contracts", async () => {
