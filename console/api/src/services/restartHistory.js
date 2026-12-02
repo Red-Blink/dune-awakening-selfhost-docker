@@ -12,6 +12,9 @@ export function restartDescriptor(operation, payload = {}) {
   if (operation === "sietchesRestart") {
     return { scope: "map", target: payload.restartLabel || payload.mapLabel || `Sietch Partition ${payload.partitionId}`, map: "Survival_1", partitionId: String(payload.partitionId || ""), reason: "Sietch restart" };
   }
+  if (operation === "mapsRespawn" && String(payload.target || "").trim().toLowerCase() === "polarcap_1") {
+    return { scope: "map", target: "All Polar Sink Worlds", map: "PolarCap_1", partitionId: "", reason: restartReason(operation) };
+  }
   if (operation === "mapsRespawn" || payload.restartMode === "respawn") {
     return { scope: "map", target: payload.restartLabel || payload.map || `Partition ${payload.target}`, map: String(payload.map || ""), partitionId: String(payload.partitionId || payload.target || ""), reason: restartReason(operation) };
   }
