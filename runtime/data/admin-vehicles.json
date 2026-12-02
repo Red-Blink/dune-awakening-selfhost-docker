@@ -8,7 +8,8 @@
       "T3_Boost",
       "T4_Scanner",
       "T5",
-      "T6"
+      "T6",
+      "T6_Polar"
     ]
   },
   {
@@ -18,7 +19,8 @@
       "T3_Inventory",
       "T4_Boost",
       "T5_Mining",
-      "T6_Combat"
+      "T6_Combat",
+      "T6_Polar"
     ]
   },
   {
@@ -42,7 +44,8 @@
     "templates": [
       "T4_Inventory",
       "T5_Boost",
-      "T6_Combat"
+      "T6_Combat",
+      "T6_Polar"
     ]
   },
   {
@@ -50,14 +53,16 @@
     "actor_class": "/Game/Dune/Systems/Vehicles/Blueprints/FlyingVehicles/BP_MediumOrnithopter_CHOAM.BP_MediumOrnithopter_CHOAM_C",
     "templates": [
       "T5_Inventory",
-      "T6_Combat"
+      "T6_Combat",
+      "T6_Polar"
     ]
   },
   {
     "id": "OrnithopterTransport",
     "actor_class": "/Game/Dune/Systems/Vehicles/Blueprints/FlyingVehicles/BP_TransportOrnithopter_CHOAM.BP_TransportOrnithopter_CHOAM_C",
     "templates": [
-      "T6_Boost"
+      "T6_Boost",
+      "T6_Polar"
     ]
   },
   {
@@ -72,6 +77,13 @@
   {
     "id": "ContainerVehicle",
     "actor_class": "/Game/Dune/Systems/Vehicles/Blueprints/GroundVehicles/BP_ContainerVehicle.BP_ContainerVehicle_C",
+    "templates": [
+      "Container"
+    ]
+  },
+  {
+    "id": "WaterContainerVehicle",
+    "actor_class": "/Game/Dune/Systems/Vehicles/Blueprints/GroundVehicles/BP_WaterContainerVehicle.BP_WaterContainerVehicle_C",
     "templates": [
       "Container"
     ]
