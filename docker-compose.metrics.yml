@@ -61,6 +61,10 @@ services:
     image: ${METRICS_POSTGRES_EXPORTER_IMAGE:-quay.io/prometheuscommunity/postgres-exporter:v0.17.1}
     container_name: dune-postgres-exporter
     restart: unless-stopped
+    # The wal collector runs pg_ls_waldir(), which the game DB role may not call
+    # (permission denied on every scrape, #1391). Nothing uses the WAL metrics.
+    command:
+      - "--no-collector.wal"
     networks:
       - dune-net
     environment:
