@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { supportsBloodAndIce } from "./services/installedGameBuild.js";
 
 const adminItemsCache = new Map();
 
@@ -334,17 +335,13 @@ export function hasPlaceholderName(item = {}) {
   return name === String(item.id || "") && !/\s/.test(name) && (/_/.test(name) || /\d$/.test(name) || /[a-z][A-Z]/.test(name));
 }
 
-// A few rows are still in the game's item tables although the ability they
-// grant is gone from the game files, so using the item does nothing. Granting
-// one is harmless (the item is added; the failure is only when it is used),
-// so these stay in the catalog and in the picker, flagged `abilityRemoved`.
-// Map of item id -> the ability asset the game no longer ships.
-const REMOVED_ABILITY_ITEMS = Object.freeze({
-  Emote_Chestpump: "GA_Emote_Chestpump"
-});
+// Blood and Ice still lists this emote in its item table after removing
+// GA_Emote_Chestpump. Keep the item selectable for existing saves.
+const BLOOD_AND_ICE_REMOVED_ABILITIES = new Set(["Emote_Chestpump"]);
 
-export function hasRemovedAbility(item = {}) {
-  return Object.hasOwn(REMOVED_ABILITY_ITEMS, String(item.itemId || item.id || "").trim());
+export function hasRemovedAbility(item = {}, repoRoot = "") {
+  const id = String(item.itemId || item.id || "").trim();
+  return BLOOD_AND_ICE_REMOVED_ABILITIES.has(id) && Boolean(repoRoot) && supportsBloodAndIce(repoRoot);
 }
 
 function normalizeItem(item, repoRoot = "") {
@@ -361,7 +358,7 @@ function normalizeItem(item, repoRoot = "") {
   };
   if (item.group) result.group = String(item.group);
   if (hasPlaceholderName(item)) result.placeholderName = true;
-  if (hasRemovedAbility(item)) result.abilityRemoved = true;
+  if (hasRemovedAbility(item, repoRoot)) result.abilityRemoved = true;
   if (isDirectCustomizationUnlock(item)) result.directUnlock = true;
   if (item.volume !== undefined && item.volume !== null) result.volume = Number(item.volume);
   if (isValidStackSize(item.stackSize)) result.stackSize = item.stackSize;

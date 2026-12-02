@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -1004,18 +1004,30 @@ test("retired items are not offered by search or name lookup, and no bundled dat
   }
 });
 
-test("an emote whose ability the game removed is flagged but stays grantable", () => {
-  assert.equal(hasRemovedAbility({ id: "Emote_Chestpump" }), true);
-  assert.equal(hasRemovedAbility({ itemId: "Emote_Chestpump" }), true);
-  assert.equal(hasRemovedAbility({ id: "Emote_Wave" }), false);
-  assert.equal(hasRemovedAbility({ id: "toString" }), false, "an inherited object key is not an item id");
-  assert.equal(hasRemovedAbility({}), false);
+test("Heartbeat of War stays grantable and reports the missing ability on Blood and Ice", (t) => {
+  const root = fixtureRepo();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "runtime/data/admin-items.json"), readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json")));
+  const generated = join(root, "runtime/generated");
+  mkdirSync(generated);
+  const tags = join(generated, "image-tags.env");
+  const selection = { itemId: "Emote_Chestpump" };
 
-  const flagged = resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Emote_Chestpump" });
+  assert.equal(resolveCatalogItem(root, selection).abilityRemoved, undefined, "unknown build");
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2181988-0-shipping\n");
+  assert.equal(resolveCatalogItem(root, selection).abilityRemoved, undefined, "pre-Blood and Ice build");
+  assert.equal(listCatalogItems(root, { q: "Heartbeat of War" })[0].abilityRemoved, undefined);
+
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2194562-0-shipping\n");
+  assert.equal(hasRemovedAbility({ id: selection.itemId }, root), true);
+  assert.equal(hasRemovedAbility({ id: "Emote_Wave" }, root), false);
+  assert.equal(hasRemovedAbility({ id: "toString" }, root), false);
+  assert.equal(hasRemovedAbility({}, root), false);
+  const flagged = resolveCatalogItem(root, selection);
   assert.equal(flagged.abilityRemoved, true);
-  assert.equal(flagged.name, "Heartbeat of War", "the row is not renamed or hidden");
-  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Dew" }).abilityRemoved, undefined);
+  assert.equal(flagged.name, "Heartbeat of War");
+  assert.equal(resolveCatalogItem(root, { itemId: "Dew" }).abilityRemoved, undefined);
 
-  const rows = listCatalogItems(REAL_REPO_ROOT, { limit: 10000 });
+  const rows = listCatalogItems(root, { limit: 10000 });
   assert.deepEqual(rows.filter((row) => row.abilityRemoved).map((row) => row.id), ["Emote_Chestpump"]);
 });
