@@ -8758,7 +8758,7 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
   for (const identity of matched) {
     const actorId = Number(identity.actor_id);
     const controllerId = Number(identity.controller_id);
-    const [currency, factions, specs, crafting, research, journeys, bases, intel, keystones, blueprints, vehicles, guild, storage, landsraad] = await Promise.all([
+    const [currency, factions, specs, crafting, research, journeys, bases, intel, keystones, blueprints, vehicles, guild, storage, landsraad, ice] = await Promise.all([
       playerCurrency(db, actorId).catch(() => ({ rows: [] })),
       playerFactions(db, actorId).catch(() => ({ rows: [] })),
       playerSpecs(db, actorId).catch(() => ({ rows: [], skillModules: [] })),
@@ -8772,7 +8772,8 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
       portalVehicles(db, [actorId, controllerId, Number(identity.account_id)]).catch(() => ({ rows: [] })),
       portalGuild(db, identity).catch(() => null),
       portalStorage(db, identity.controller_id, identity.character_name).catch(() => ({ containers: [], items: [], available: false })),
-      portalLandsraad(db, controllerId).catch(() => null)
+      portalLandsraad(db, controllerId).catch(() => null),
+      portalContext.includeProcessedIce ? playerProcessedIceTotal(db, actorId).catch(() => null) : null
     ]);
     const leader = leaders.get(String(actorId)) || {};
     const baseRows = bases;
@@ -8812,6 +8813,8 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
         wallet: {
           solaris: Number(solaris) || 0,
           intel: Number(intel.rows[0]?.intel) || 0,
+          ...(ice?.capabilities?.processedIce === true && Number.isSafeInteger(ice.total) && ice.total >= 0
+            ? { processedIce: ice.total } : {}),
           factionReputation: (factions.rows || []).map((row) => ({
             faction: row.faction_name || `Faction ${row.faction_id}`,
             reputation: Number(row.reputation_amount) || 0

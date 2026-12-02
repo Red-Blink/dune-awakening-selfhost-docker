@@ -623,8 +623,16 @@ test("player portal snapshot bases report generatorUnstockedCount and generatorA
       if (text.includes("to_regclass")) {
         const tableName = String(values[0] || "");
         const requiredForBases = ["buildings", "building_instances", "actor_fgl_entities", "actors", "placeables", "fgl_entities"];
-        const isRequired = requiredForBases.some(table => tableName.includes(table));
+        const isRequired = requiredForBases.some(table => tableName.includes(table))
+          || ["dune.items", "dune.inventories"].includes(tableName);
         return { rows: [{ exists: isRequired }] };
+      }
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 123, player_state_id: 55 }] };
+      }
+      if (text.includes("from dune.items i") && values[1] === "ProcessedIce") {
+        assert.deepEqual(values, [123, "ProcessedIce"]);
+        return { rows: [{ total: "1234" }] };
       }
       if (text.includes("from owned_claims c") && !text.includes("owned_containers as")) {
         assert.deepEqual(values, ["55"]);
@@ -712,6 +720,7 @@ test("player portal snapshot bases report generatorUnstockedCount and generatorA
     }]
   };
   const result = await playerPortalSnapshots(db, [accountHash], {}, [], marketSnapshot, {
+    includeProcessedIce: true,
     sietchNames: { "2": "Sietch Custom" },
     serverInfo: { messageOfTheDay: { enabled: true, title: "Welcome", message: "Welcome {playerName}!" } }
   });
@@ -720,6 +729,9 @@ test("player portal snapshot bases report generatorUnstockedCount and generatorA
   assert.equal(result[0].found, true, "account should be found");
   assert.equal(result[0].accountHash, accountHash, "account hash should match");
   assert.ok(result[0].data, "result should have data");
+  assert.equal(result[0].data.wallet.processedIce, 1234);
+  const legacy = await playerPortalSnapshots(db, [accountHash], {}, [], marketSnapshot);
+  assert.equal(Object.hasOwn(legacy[0].data.wallet, "processedIce"), false);
   assert.ok(result[0].data.bases, "data should have bases array");
   assert.ok(result[0].data.bases.length > 0, "should have at least one base");
   const base = result[0].data.bases[0];
