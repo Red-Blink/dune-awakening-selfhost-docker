@@ -637,30 +637,30 @@ already-live, already-tested system is its own separately-verified decision, not
 Current provenance of the five seeded items, all confirmed against dune.gaming.tools's `maxStackSize` field
 as of 2026-08-20: `MelangeSpice` 500, `Oil` 500, `SpicedFuelCell` 500, both lubricants 100.
 
-**Stackable items without a `stackSize`:** 62 more items now carry one (55 from the first pass, then seven that game 1.6.0 added or that the first pass missed: `Polarcap_ColdProtection_Consumable_T2`, `HealthPack_Channeled_2` to `_4` and `Halloween_Consumable` at 20, `HalloweenCoin` 50000, `SurveyProbe_1` 10): every item
-with a game limit above 1 that had none. The source is the game's own item data, the `DT_BaseItems_*` tables
-(`StackAndDurability.MaxStackSize` of each row). It was checked against the 104
-values already curated: 103 are identical, and the one difference, `T2MuaddibComponent` (operator-stated 1,
-the table says 500), was left as it was at the time. **Update:** the operator chose to match the game,
-so `T2MuaddibComponent` is now 500. The additions include `SolarisCoin` 50000, `WeldingMaterial` and its two
-variants 500, `HeavyAmmo` and `Ammo` 1000, the `SpiceAddictionConsumable` foods and drinks 200, the healkit and
-heat packs 20, and the Landsraad contract items 3 to 6; `T4ShieldWallComponent` and
-`ExperimentalWindTurbineComponent`, which 404ed against the earlier external source, are 500. **Items whose game
-limit is 1** (about 2,000 weapons, clothing, vehicles and schematics) were deliberately left without a
-`stackSize`: giving several of them still makes one row with the whole quantity, and giving each its own
-row would change what a give of several does, so that is a separate decision.
+**Stackable items without a `stackSize`:** every item whose game limit is above 1 carries one. The source
+is the game's own item data, the `DT_BaseItems_*` tables (`StackAndDurability.MaxStackSize` of each row), so a
+value is checked by comparing it with its row. When this rule was applied to the catalog, 61 items that had no
+`stackSize` gained one and `T2MuaddibComponent` changed from 1 to 500; of the 134 values the catalog already
+carried, 133 were identical to the table and that one was the only difference. Examples: `SolarisCoin` 50000,
+`WeldingMaterial` and its two variants 500, `HeavyAmmo` and `Ammo` 1000, the `SpiceAddictionConsumable`
+foods and drinks 200, the healkits and heat packs 20, and the Landsraad contract items 3 to 6.
+`T4ShieldWallComponent` and `ExperimentalWindTurbineComponent`, which could not be checked against the earlier
+external source, are 500. **Items whose game limit is 1** (about 2,000 weapons, clothing, vehicles and
+schematics) are deliberately left without a `stackSize`: giving several of them still makes one row with the
+whole quantity, and giving each its own row would change what a give of several does, so that is a separate
+decision.
 
 **Stack size correlates strongly with resource type, not per-item uniqueness** — an operator hypothesis
 tested 2026-08-20 by externally resolving all 96 (of 99) `raw_resource`/`refined_resource`/`component`
 catalog items against the same source. **500 is the default for 82/96 (85%)**, spanning raw ore, refined
 ingots, and components uniformly — no per-category split. The outliers, all semantically coherent: 1 for
 non-stackable corpse/bulky-canister items (`Mouse_Corpse`, `Corpse`, all 3 `FuelCanister` sizes, and
-`T2MuaddibComponent` — "Muad'Dib Corpse", Muad'Dib being Fremen for kangaroo mouse — was 1 by operator statement 2026-08-20 and is 500
-since the operator chose to match the game's table), 5 for all 4 `WindTrapFilter` tiers, 100 for
+`T2MuaddibComponent` — "Muad'Dib Corpse", Muad'Dib being Fremen for kangaroo mouse — which was 1 until the game's
+own table, which says 500, became the source), 5 for all 4 `WindTrapFilter` tiers, 100 for
 the two lubricants, and 1000–2500 for bulk sand/residue raw materials (`FlourSand`, `SpiceResidue`,
-`SpiceSand`). Three items (`T4ShieldWallComponent`, `ExperimentalWindTurbineComponent`, and originally
-`T2MuaddibComponent` before the operator statement above) 404 against the external source and were never
-individually verified further at the time (issue yacketrj/dune-awakening-selfhost-docker#441, closed 2026-08-20 per explicit operator direction); the game's own item tables, described above, have since settled all three at 500.
+`SpiceSand`). Three items (`T4ShieldWallComponent`, `ExperimentalWindTurbineComponent` and `T2MuaddibComponent`) 404 against
+the external source and were not verified further at the time (issue yacketrj/dune-awakening-selfhost-docker#441,
+closed 2026-08-20); the game's own item tables, described above, settle all three at 500.
 This made bulk curation cheap: all 91 remaining externally-resolved items were curated 2026-08-20 (issue
 yacketrj/dune-awakening-selfhost-docker#431), so **every `raw_resource`/`refined_resource`/`component` item now has a `stackSize`**
 — 99 of 99 items resolved.
@@ -672,7 +672,16 @@ measurement — except `T6RefinedResourceA` (genuinely 1.0). `raw_resource` item
 mismatched; all were individually measured from the start). Corroboration for trusting the external source
 on volume, not just stack size: those 19 raw-resource values, several with non-round fractional volumes
 (0.08, 0.4, …), matched the external source exactly. All 70 were bulk-corrected; real values range from 0.1
-(most components, a 10x understatement at the old 1.0) up to 5 (large fuel canisters).
+(most components, a 10x understatement at the old 1.0) up to 5 (large fuel canisters). The three items that 404ed against the external source
+(`T2MuaddibComponent`, `T4ShieldWallComponent`, `ExperimentalWindTurbineComponent`) still carried the 1.0
+placeholder for that reason; the game's own item table (`StaticData.ItemSize`) gives each of them 0.1, like
+the other components, and the catalog now carries 0.1 for all three.
+
+**Existing stacks keep the volume they were given.** A give or fill stores the catalog's per-unit volume in the
+row's `volume_override` when it inserts. Stacks of those three items inserted by the console before the
+correction hold 1 per unit, ten times the game's 0.1, so they still count ten times too much in the game and in
+the console's capacity numbers until the row is corrected; only new gives and fills use 0.1. Correct them once
+with the repair script below.
 
 **Give Multiple's batch-clamping design is deliberately left-to-right, not best-effort.** Once one item in
 the batch does not fully fit (clamped, or reduced all the way to zero), the batch **stops there** —
@@ -730,7 +739,18 @@ console-side convention, and that the engine's own real convention for it is per
 
 **Existing data repair:** `console/api/scripts/repair-volume-override.mjs` recomputes every already-affected
 row's `volume_override` from the current `runtime/data/admin-items.json` catalog (dry-run by default,
-`--apply` to write). An operator who used Give/Fill before this fix should run it once after updating.
+`--apply` to write). On an installed server run it inside the console container:
+
+```
+docker exec redblink-dune-docker-console node /repo/console/api/scripts/repair-volume-override.mjs
+docker exec redblink-dune-docker-console node /repo/console/api/scripts/repair-volume-override.mjs --apply
+```
+
+The checkout is bind-mounted at `/repo` without `node_modules`, so the script loads the console's own copy of
+`src/db.js` from `/app` when `../src/db.js` cannot be loaded. Run the first command and read the list before the
+second: it also corrects any other row whose stored volume differs from the catalog, and it writes straight to the
+database, so take a backup first (`dune db backup`). An operator who used
+Give/Fill before a volume or convention fix (the three components above are the latest) should run it once after updating.
 
 **Give and Fill use a compact type-to-search item picker (`ItemCatalogCombobox`), not a raw "item name or
 ID" text field.** Found during manual UI review of #347: the original plain text input required already

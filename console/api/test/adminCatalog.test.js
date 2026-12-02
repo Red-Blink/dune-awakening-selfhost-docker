@@ -496,10 +496,9 @@ test("real catalog carries the verified stack sizes for the seeded items", () =>
 });
 
 // T2MuaddibComponent ("Muad'Dib Corpse" -- Muad'Dib is Fremen for kangaroo
-// mouse). It was 1 from the operator's 2026-08-20 statement (issue #441), when
-// the item 404'd against the external source. The game's own item table
-// (DT_BaseItems, StackAndDurability.MaxStackSize) says 500, and the operator
-// chose on 2026-12-01 to match the game, so the catalog now carries 500.
+// mouse) was 1 while the item could not be checked against the external source
+// (issue #441). The game's own item table (DT_BaseItems,
+// StackAndDurability.MaxStackSize) says 500, so the catalog follows the game.
 test("real catalog carries the game's stack size for T2MuaddibComponent", () => {
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 500);
 });
@@ -542,12 +541,12 @@ test("every fillable-group item has a curated stackSize", () => {
   assert.deepEqual(missing, []);
 });
 
-// Stackable items without a curated stackSize a give or fill of
-// one of these used to insert a single row holding the whole quantity, past
-// what the game allows. The limits are the game's own: the largest stack in
-// its item tables (DT_BaseItems_*, StackAndDurability.MaxStackSize). Checked
-// against the catalog's 104 earlier curated values: 103 identical. Spot-check
-// one item per distinct limit.
+// Stackable items without a curated stackSize: a give or fill of one of them
+// used to insert a single row holding the whole quantity, past what the game
+// allows. The limits are the game's own, the largest stack in its item tables
+// (DT_BaseItems_*, StackAndDurability.MaxStackSize). Of the 134 values the
+// catalog already carried, 133 equal the table; the one difference is
+// T2MuaddibComponent (see above). Spot-check one item per distinct limit.
 test("stackable items that had no stackSize carry the game's own limit", () => {
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SolarisCoin"), 50000);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "EventRaiderToken"), 50000);
@@ -572,7 +571,7 @@ test("stackable items that had no stackSize carry the game's own limit", () => {
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Halloween_Consumable"), 20);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HalloweenCoin"), 50000);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SurveyProbe_1"), 10);
-  // matches the game's table (500) since 2026-12-01, see the dedicated test above
+  // matches the game's table (500), see the dedicated test above
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 500);
 });
 
@@ -602,15 +601,25 @@ test("real catalog carries corrected volumes for previously-placeholder refined/
   assert.equal(resolveItemVolume(REAL_REPO_ROOT, "T6RefinedResourceA"), 1.0);
 });
 
+// The three components that never got external volume data (they 404'd against
+// the external source, see #441) still carried the 1.0 placeholder. The game's
+// own item table (StaticData.ItemSize) gives all three 0.1, like the other
+// components. Pinned so reverting the data change fails here, not in game.
+test("the three components that kept the 1.0 placeholder carry the game's 0.1 volume", () => {
+  for (const id of ["T2MuaddibComponent", "T4ShieldWallComponent", "ExperimentalWindTurbineComponent"]) {
+    assert.equal(resolveItemVolume(REAL_REPO_ROOT, id), 0.1, id);
+    assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: id }).volume, 0.1, id);
+    assert.equal(resolveFillableCatalogItem(REAL_REPO_ROOT, { itemId: id }).volume, 0.1, id);
+  }
+});
+
 // Coverage sentinel: no raw_resource/refined_resource/component item may
 // carry the old 1.0 placeholder except the one confirmed-genuine exception.
 // Catches a future catalog edit reintroducing the never-measured default.
-test("no fillable-group item still carries the 1.0 volume placeholder, except confirmed-genuine or still-unresolved items", () => {
+test("no fillable-group item still carries the 1.0 volume placeholder, except the confirmed-genuine one", () => {
   const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
-  // T6RefinedResourceA is genuinely 1.0 (confirmed, not a placeholder). The
-  // other three never got external volume data at all (404'd -- see #441,
-  // closed without further pursuit) and are correctly untouched.
-  const excluded = new Set(["T6RefinedResourceA", "T2MuaddibComponent", "T4ShieldWallComponent", "ExperimentalWindTurbineComponent"]);
+  // T6RefinedResourceA is genuinely 1.0 (confirmed, not a placeholder).
+  const excluded = new Set(["T6RefinedResourceA"]);
   const stillPlaceholder = items
     .filter((item) => ["raw_resource", "refined_resource", "component"].includes(item.group))
     .filter((item) => !excluded.has(item.id))
