@@ -65,6 +65,24 @@ const VITALITY_HEALTH_TIERS = [
 const BASE_MAX_HEALTH = 150;
 const BASE_MAX_HYDRATION = 100;
 const BASE_MAX_ADDICTION = 10;
+// Sunstroke: the HeatExhaustion bar fills to HeatstrokeMax (100, DT_HydrationAttributes)
+// and Sunstroke starts at HeatstrokeThreshold (100).
+const BASE_MAX_HEAT_EXHAUSTION = 100;
+// Cold (game 1.6.0): ColdLevelCurrent / ColdLevelMax is the Frostbite bar. The game data has
+// no default for ColdLevelMax; 100 is inferred from the percentage-point effects, so it is
+// only used when the save does not hold a maximum. DA_ColdDebuffSettings starts stage 1 at
+// 33% and stage 2 at 70%; the Frostbite stage (health loss) is taken to start at a full bar.
+const BASE_MAX_COLD_LEVEL = 100;
+export const FROSTBITE_THRESHOLDS = Object.freeze([0.33, 0.7]);
+const FROSTBITE_STAGE_NAMES = ["None", "Cold", "Deep Cold", "Frostbite"];
+export function frostbiteStage(coldLevel, maxColdLevel) {
+  if (coldLevel === null || !(maxColdLevel > 0)) return null;
+  const ratio = coldLevel / maxColdLevel;
+  if (ratio >= 1) return 3;
+  if (ratio >= FROSTBITE_THRESHOLDS[1]) return 2;
+  if (ratio >= FROSTBITE_THRESHOLDS[0]) return 1;
+  return 0;
+}
 const journeyTechGroups = {
   DA_GRP_CrudeStillsuit: [
     "LeakyStillsuit_Top_Recipe",
@@ -2987,18 +3005,30 @@ export async function playerCurrency(db, id) {
   return { capabilities: { currency: true }, rows };
 }
 
-export async function playerSolarisCoinTotal(db, id) {
+// Some game currencies are not wallet rows but stacks of an item in the
+// player's own inventories (Solari Coin, Processed Ice).
+async function playerItemCurrencyTotal(db, id, templateId, capability) {
   if (!(await tableExists(db, "items")) || !(await tableExists(db, "inventories"))) {
-    return { capabilities: { solarisCoin: false }, reason: "Unsupported by detected schema. Missing required table(s): dune.items, dune.inventories" };
+    return { capabilities: { [capability]: false }, reason: "Unsupported by detected schema. Missing required table(s): dune.items, dune.inventories" };
   }
-  const actorId = intParam(id, "player id", 1);
+  const actorId = capability === "processedIce"
+    ? (await resolvePlayerTargetCached(db, id)).actorId
+    : intParam(id, "player id", 1);
   const result = await db.query(`
     select coalesce(sum(i.stack_size), 0)::bigint as total
     from dune.items i
     join dune.inventories inv on inv.id = i.inventory_id
     where inv.actor_id = $1
-      and i.template_id = 'SolarisCoin'`, [actorId]);
-  return { capabilities: { solarisCoin: true }, total: Number(result.rows[0]?.total || 0) };
+      and i.template_id = $2`, [actorId, templateId]);
+  return { capabilities: { [capability]: true }, total: Number(result.rows[0]?.total || 0) };
+}
+
+export async function playerSolarisCoinTotal(db, id) {
+  return playerItemCurrencyTotal(db, id, "SolarisCoin", "solarisCoin");
+}
+
+export async function playerProcessedIceTotal(db, id) {
+  return playerItemCurrencyTotal(db, id, "ProcessedIce", "processedIce");
 }
 
 export async function playerFactions(db, id, journeyTagsData = {}) {
@@ -3135,6 +3165,7 @@ export async function playerVitals(db, id) {
   }
   const player = await resolvePlayerTargetCached(db, id);
   const hasSpecTracks = await tableExists(db, "specialization_tracks");
+  const hasProperties = (await columnsFor(db, "actors")).has("properties");
   const [healthResult, gasResult, combatResult] = await Promise.all([
     db.query(`
       select (fe.components->'FHealthComponent'->1->>'m_CurrentHealth')::numeric as current_health
@@ -3145,7 +3176,11 @@ export async function playerVitals(db, id) {
       limit 1`, [player.actorId]),
     db.query(`
       select (gas_attributes->'DuneHydrationAttributeSet'->'CurrentHydration'->>'CurrentValue')::numeric as hydration,
-             (gas_attributes->'DuneSpiceAddictionAttributeSet'->'SpiceAddictionLevel'->>'CurrentValue')::numeric as spice_addiction_level
+             (gas_attributes->'DuneSpiceAddictionAttributeSet'->'SpiceAddictionLevel'->>'CurrentValue')::numeric as spice_addiction_level,
+             (gas_attributes->'DuneHydrationAttributeSet'->'HeatExhaustion'->>'CurrentValue')::numeric as heat_exhaustion,
+             ${hasProperties ? "(properties->'BP_DunePlayerCharacter_C'->>'m_bHeatstroke')" : "null::text"} as sunstroke,
+             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelCurrent'->>'CurrentValue')::numeric as cold_level,
+             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelMax'->>'CurrentValue')::numeric as cold_level_max
       from dune.actors
       where id = $1`, [player.actorId]),
     hasSpecTracks
@@ -3155,7 +3190,14 @@ export async function playerVitals(db, id) {
   const health = healthResult.rows[0];
   const gas = gasResult.rows[0];
   const combatLevel = Number(combatResult.rows[0]?.level || 0);
-  const toNum = (v) => (v === undefined || v === null ? null : Number(v));
+  const toNum = (v) => (v === undefined || v === null || !Number.isFinite(Number(v)) ? null : Number(v));
+  const coldLevel = toNum(gas?.cold_level);
+  const storedColdMax = toNum(gas?.cold_level_max);
+  const maxColdLevel = coldLevel === null ? null : storedColdMax !== null && storedColdMax > 0 ? storedColdMax : BASE_MAX_COLD_LEVEL;
+  const stage = frostbiteStage(coldLevel, maxColdLevel);
+  // The flag is read as text so a value the game writes in another shape cannot fail the query.
+  const sunstrokeText = String(gas?.sunstroke ?? "").toLowerCase();
+  const sunstroke = sunstrokeText === "true" ? true : sunstrokeText === "false" ? false : null;
   return {
     capabilities: { vitals: true },
     player,
@@ -3168,7 +3210,18 @@ export async function playerVitals(db, id) {
     hydration: toNum(gas?.hydration),
     maxHydration: BASE_MAX_HYDRATION,
     spiceAddictionLevel: toNum(gas?.spice_addiction_level),
-    maxSpiceAddictionLevel: BASE_MAX_ADDICTION
+    maxSpiceAddictionLevel: BASE_MAX_ADDICTION,
+    heatExhaustion: toNum(gas?.heat_exhaustion),
+    maxHeatExhaustion: BASE_MAX_HEAT_EXHAUSTION,
+    sunstroke,
+    // Null when the save holds no cold value (no character has been seen with one yet, so it is
+    // not proven that the game saves the bar). The maximum and its estimate flag are null with it.
+    coldLevel,
+    maxColdLevel,
+    maxColdLevelEstimated: coldLevel === null ? null : storedColdMax === null || storedColdMax <= 0,
+    frostbiteStage: stage,
+    frostbiteStageName: stage === null ? null : FROSTBITE_STAGE_NAMES[stage],
+    frostbiteThresholds: FROSTBITE_THRESHOLDS
   };
 }
 
@@ -4186,6 +4239,9 @@ export async function liveMapStorage(db, map = "") {
         )` : "";
   const values = [];
   const where = mapFilterClause(map, values, "a");
+  // Pushed after the optional map value so the map filter keeps its placeholder.
+  values.push(storageBuildingTypeKeys());
+  const storageTypes = `$${values.length}::text[]`;
   const partitionWhere = validActorPartitionClause(hasWorldPartition, "a");
   try {
     const result = await db.query(`
@@ -4204,11 +4260,13 @@ export async function liveMapStorage(db, map = "") {
       left join dune.permission_actor pa on pa.actor_id = p.id
       left join dune.inventories inv on inv.actor_id = p.id
       left join dune.items i on i.inventory_id = inv.id
-      where p.building_type in ${STORAGE_BUILDING_TYPES_SQL}
+      where lower(p.building_type) = any(${storageTypes})
         and a.transform is not null ${partitionWhere} ${where} ${storedBaseExclusion}
       group by p.id, p.building_type, a.map, a.partition_id, a.transform
       order by a.map, a.partition_id, p.id`, values);
-    return { capabilities: { storage: true }, rows: result.rows.map(normalizeMarker) };
+    // A container nobody named is labelled with its class; show the readable type name instead.
+    const rows = result.rows.map((row) => normalizeMarker(row.name === row.class ? { ...row, name: storageTypeLabel(row.class) } : row));
+    return { capabilities: { storage: true }, rows };
   } catch (error) {
     return { capabilities: { storage: false }, rows: [], reason: `Storage marker transform query is unsupported by this schema: ${error.message}` };
   }
@@ -6644,37 +6702,24 @@ export async function exportBaseAsBlueprint(db, id) {
   };
 }
 
+// The Storage list and the live-map storage markers show the same containers as
+// the Bases inventory tab: the keys of BASE_INVENTORY_TYPES.storage, so a new
+// container is added in one place. Those keys are lower-cased, so both queries
+// compare lower(p.building_type), as the base-inventory queries do; before this
+// they compared the exact spelling. The two differ only for a row whose
+// building_type is spelled with other letter case, and the Bases tab already
+// lists such a row. The list is passed as one bound text array, not spliced
+// into the SQL.
+export function storageBuildingTypeKeys() {
+  return Object.keys(BASE_INVENTORY_TYPES.storage.buildingTypes);
+}
 
-// Every building_type that the storage list and the live map storage markers
-// treat as a container. These are exact building_type
-// strings (the base-inventory table keys are lower-cased, these are not). An
-// entry that never matches is inert, a missing one silently hides a container,
-// so the 1.6.0 containers are listed under both spellings: the shipped asset is
-// DA_BLD_C4<Name>_Placeable while its placement-data row drops the C4, and no
-// placed instance has been seen yet. SmallStorageContainer_Placeable is the
-// asset name of the building every live world still stores as SpiceSilo.
-const STORAGE_BUILDING_TYPES = Object.freeze([
-  "SpiceSilo_Placeable",
-  "SmallStorageContainer_Placeable",
-  "GenericContainer_Placeable",
-  "StorageContainer_Placeable",
-  "MediumStorageContainer_Placeable",
-  "Developer_StorageContainer_Placeable",
-  "AmmoContainer_Placeable",
-  "C4AmmoContainer_Placeable",
-  "ComponentsContainer_Placeable",
-  "C4ComponentsContainer_Placeable",
-  "MedicalContainer_Placeable",
-  "C4MedicalContainer_Placeable",
-  "OreContainer_Placeable",
-  "C4OreContainer_Placeable",
-  "SandContainer_Placeable",
-  "C4SandContainer_Placeable",
-  "SchematicContainer_Placeable",
-  "C4SchematicContainer_Placeable"
-]);
-export const STORAGE_BUILDING_TYPES_SQL = "(" + STORAGE_BUILDING_TYPES.map((type) => "'" + type + "'").join(",") + ")";
-export { STORAGE_BUILDING_TYPES };
+// Readable label for a container class (`SpiceSilo_Placeable` ->
+// "Small Storage Container"); the raw class when the table has no label.
+function storageTypeLabel(buildingType) {
+  const raw = String(buildingType || "");
+  return BASE_INVENTORY_TYPES.storage.buildingTypes[raw.toLowerCase()] || raw;
+}
 
 export async function listStorage(db) {
   if (!(await tableExists(db, "placeables"))) return unsupported("storage", ["dune.placeables"]);
@@ -6694,11 +6739,12 @@ export async function listStorage(db) {
     left join dune.permission_actor_rank par on par.permission_actor_id = afe.actor_id
     left join dune.actors player_a on player_a.id = par.player_id
     left join dune.player_state ps on ps.account_id = player_a.owner_account_id
-    where p.building_type in ${STORAGE_BUILDING_TYPES_SQL}
+    where lower(p.building_type) = any($1::text[])
       and p.is_hologram = false and p.owner_entity_id is not null and p.owner_entity_id != 0
     group by p.id, p.building_type, a.map
-    order by p.id`);
-  return { capabilities: { storage: true, storageGiveItem: await supportsStorageGiveItem(db) }, rows: result.rows };
+    order by p.id`, [storageBuildingTypeKeys()]);
+  const rows = result.rows.map((row) => (row.name ? row : { ...row, name: storageTypeLabel(row.class) }));
+  return { capabilities: { storage: true, storageGiveItem: await supportsStorageGiveItem(db) }, rows };
 }
 
 export async function storageItems(db, id) {

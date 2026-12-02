@@ -54,9 +54,10 @@ const MAP_FRIENDLY_NAMES: Readonly<Record<string, string>> = Object.freeze({
 
 export function friendlyMapName(mapId: unknown) {
   const rawId = String(mapId || "").trim();
-  return MAP_FRIENDLY_NAMES[rawId.toLowerCase()] || rawId || "Unknown Map";
+  return (hasFriendlyMapName(rawId) ? MAP_FRIENDLY_NAMES[rawId.toLowerCase()] : rawId) || "Unknown Map";
 }
 
+// Own-property check: a map id such as "constructor" must not resolve to an inherited function.
 export function hasFriendlyMapName(mapId: unknown) {
   return Object.hasOwn(MAP_FRIENDLY_NAMES, String(mapId || "").trim().toLowerCase());
 }

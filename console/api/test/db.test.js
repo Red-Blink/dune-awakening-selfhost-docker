@@ -24,8 +24,7 @@ import {
   supportsGeneratorRefillQueue
 } from "../src/duneDb.js";
 import { BASE_REFILL_BACKED_UP_MESSAGE, deleteBaseCompletely } from "../src/duneDb.js";
-import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, assertResearchUnlockNotGameLocked, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchGroup, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests } from "../src/duneDb.js";
-import { listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime } from "../src/duneDb.js";
+import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, assertResearchUnlockNotGameLocked, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchGroup, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests, listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime, playerProcessedIceTotal, storageBuildingTypeKeys, frostbiteStage, FROSTBITE_THRESHOLDS } from "../src/duneDb.js";
 
 beforeEach(() => {
   _resetPlayerTargetCacheForTests();
@@ -1205,8 +1204,8 @@ test("player Solari Coin total sums stack sizes across every matching inventory 
   const db = {
     query: async (text, values = []) => {
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
-      if (text.includes("from dune.items i") && text.includes("i.template_id = 'SolarisCoin'")) {
-        assert.deepEqual(values, [1549]);
+      if (text.includes("from dune.items i") && text.includes("i.template_id = $2")) {
+        assert.deepEqual(values, [1549, "SolarisCoin"]);
         return { rows: [{ total: "51194" }] };
       }
       return { rows: [] };
@@ -1221,7 +1220,7 @@ test("player Solari Coin total reports zero when the player holds none", async (
   const db = {
     query: async (text) => {
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
-      if (text.includes("from dune.items i") && text.includes("i.template_id = 'SolarisCoin'")) {
+      if (text.includes("from dune.items i") && text.includes("i.template_id = $2")) {
         return { rows: [{ total: "0" }] };
       }
       return { rows: [] };
@@ -1241,6 +1240,40 @@ test("player Solari Coin total reports unsupported when inventory tables are mis
   };
   const result = await playerSolarisCoinTotal(db, "91");
   assert.equal(result.capabilities.solarisCoin, false);
+});
+
+test("player Processed Ice total sums the ProcessedIce stacks in the player's inventories", async () => {
+  const db = {
+    query: async (text, values = []) => {
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 1549, player_state_id: 21 }] };
+      }
+      if (text.includes("from dune.items i") && text.includes("i.template_id = $2")) {
+        assert.deepEqual(values, [1549, "ProcessedIce"]);
+        return { rows: [{ total: "1234" }] };
+      }
+      return { rows: [] };
+    }
+  };
+  const result = await playerProcessedIceTotal(db, "1549");
+  assert.equal(result.capabilities.processedIce, true);
+  assert.equal(result.total, 1234);
+});
+
+test("player Processed Ice total refuses an actor that is not a player", async () => {
+  const db = { query: async (text) => {
+    if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+    assert.doesNotMatch(text, /from dune.items i/);
+    return { rows: [] };
+  } };
+  await assert.rejects(() => playerProcessedIceTotal(db, "92"), { statusCode: 404 });
+});
+
+test("player Processed Ice total reports unsupported when inventory tables are missing", async () => {
+  const db = { query: async (text) => (text.includes("to_regclass") ? { rows: [{ exists: false }] } : { rows: [] }) };
+  const result = await playerProcessedIceTotal(db, "91");
+  assert.equal(result.capabilities.processedIce, false);
 });
 
 test("player factions lists every known faction, each with its own reputation", async () => {
@@ -1536,6 +1569,85 @@ test("player vitals reports health, hydration, and spice addiction with derived 
   assert.equal(result.maxHydration, 100);
   assert.equal(result.spiceAddictionLevel, 8.2);
   assert.equal(result.maxSpiceAddictionLevel, 10);
+});
+
+function heatColdDb(gasRow) {
+  return {
+    query: async (text, values = []) => {
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("information_schema.columns")) return { rows: [{ column_name: "gas_attributes" }, { column_name: "properties" }] };
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 91, account_id: 201, controller_id: 301, player_state_id: 1, online_status: "Offline" }] };
+      }
+      if (text.includes("gas_attributes->'DuneHydrationAttributeSet'")) {
+        assert.match(text, /'DuneHydrationAttributeSet'->'HeatExhaustion'/);
+        assert.match(text, /'BP_DunePlayerCharacter_C'->>'m_bHeatstroke'/);
+        assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelCurrent'/);
+        assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelMax'/);
+        return { rows: [gasRow] };
+      }
+      return { rows: [] };
+    }
+  };
+}
+
+test("player vitals reports Sunstroke and Frostbite from the saved attributes", async () => {
+  const result = await playerVitals(heatColdDb({ hydration: "50", heat_exhaustion: "42.5", sunstroke: false, cold_level: "75", cold_level_max: "100" }), "91");
+  assert.equal(result.heatExhaustion, 42.5);
+  assert.equal(result.maxHeatExhaustion, 100);
+  assert.equal(result.sunstroke, false);
+  assert.equal(result.coldLevel, 75);
+  assert.equal(result.maxColdLevel, 100);
+  assert.equal(result.maxColdLevelEstimated, false);
+  assert.equal(result.frostbiteStage, 2);
+  assert.equal(result.frostbiteStageName, "Deep Cold");
+  assert.deepEqual(result.frostbiteThresholds, [0.33, 0.7]);
+});
+
+test("player vitals keeps the cold fields null when the save holds none, and flags an assumed maximum", async () => {
+  const empty = await playerVitals(heatColdDb({ hydration: "50", heat_exhaustion: null, sunstroke: null, cold_level: null, cold_level_max: null }), "91");
+  assert.equal(empty.heatExhaustion, null);
+  assert.equal(empty.sunstroke, null);
+  assert.equal(empty.coldLevel, null);
+  assert.equal(empty.maxColdLevel, null);
+  assert.equal(empty.maxColdLevelEstimated, null);
+  assert.equal(empty.frostbiteStage, null);
+  assert.equal(empty.frostbiteStageName, null);
+  const noMax = await playerVitals(heatColdDb({ cold_level: "40", cold_level_max: null, sunstroke: true }), "91");
+  assert.equal(noMax.maxColdLevel, 100);
+  assert.equal(noMax.maxColdLevelEstimated, true);
+  assert.equal(noMax.frostbiteStage, 1);
+  assert.equal(noMax.sunstroke, true);
+});
+
+test("player vitals uses a saved cold maximum, ignores a zero maximum and a flag in another shape", async () => {
+  const saved = await playerVitals(heatColdDb({ cold_level: "100", cold_level_max: "200", sunstroke: "true", heat_exhaustion: "0" }), "91");
+  assert.equal(saved.maxColdLevel, 200);
+  assert.equal(saved.maxColdLevelEstimated, false);
+  assert.equal(saved.frostbiteStage, 1);
+  assert.equal(saved.sunstroke, true);
+  assert.equal(saved.heatExhaustion, 0);
+  const zero = await playerVitals(heatColdDb({ cold_level: "100", cold_level_max: "0", sunstroke: "None" }), "91");
+  assert.equal(zero.maxColdLevel, 100);
+  assert.equal(zero.maxColdLevelEstimated, true);
+  assert.equal(zero.frostbiteStage, 3);
+  assert.equal(zero.sunstroke, null);
+  const nan = await playerVitals(heatColdDb({ cold_level: "NaN", heat_exhaustion: "NaN" }), "91");
+  assert.equal(nan.coldLevel, null);
+  assert.equal(nan.heatExhaustion, null);
+});
+
+test("frostbite stages follow the game's two debuff tiers and a full bar", () => {
+  assert.deepEqual(FROSTBITE_THRESHOLDS, [0.33, 0.7]);
+  assert.equal(frostbiteStage(0, 100), 0);
+  assert.equal(frostbiteStage(32.9, 100), 0);
+  assert.equal(frostbiteStage(33, 100), 1);
+  assert.equal(frostbiteStage(69.9, 100), 1);
+  assert.equal(frostbiteStage(70, 100), 2);
+  assert.equal(frostbiteStage(99.9, 100), 2);
+  assert.equal(frostbiteStage(100, 100), 3);
+  assert.equal(frostbiteStage(50, 0), null);
+  assert.equal(frostbiteStage(null, 100), null);
 });
 
 test("player vitals reports unsupported when required addon tables/columns are missing", async () => {
@@ -2182,50 +2294,86 @@ test("playtime tracker recreates its Console-owned table after a database restor
   assert.equal(calls.filter((call) => call.text.includes("with currently_online as")).length, 2);
 });
 
-test("storage discovery includes verified developer storage containers", async () => {
+// Exact building_type spellings of every container the Storage list and the
+// live-map markers must show. The five that existed before 1.6.0 are listed first
+// on purpose: removing any one of them has to fail this test, not hide chests.
+const LEGACY_STORAGE_TYPES = [
+  "SpiceSilo_Placeable",
+  "GenericContainer_Placeable",
+  "StorageContainer_Placeable",
+  "MediumStorageContainer_Placeable",
+  "Developer_StorageContainer_Placeable"
+];
+const POLAR_STORAGE_TYPES = ["Ammo", "Components", "Medical", "Ore", "Sand", "Schematic"].flatMap((kind) => [`${kind}Container_Placeable`, `C4${kind}Container_Placeable`]);
+const EXPECTED_STORAGE_TYPES = [...LEGACY_STORAGE_TYPES, "SmallStorageContainer_Placeable", ...POLAR_STORAGE_TYPES];
+
+function storageDb(rowsFor = () => []) {
   const calls = [];
-  const db = {
+  return {
+    calls,
     query: async (text, values = []) => {
       calls.push({ text, values });
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("to_regprocedure")) return { rows: [{ exists: false }] };
       if (text.includes("information_schema.columns")) return { rows: [] };
+      if (text.includes("from dune.placeables p")) return { rows: rowsFor(text) };
       return { rows: [] };
     }
   };
+}
 
+test("the storage queries bind every storage container type from BASE_INVENTORY_TYPES as one text array", async () => {
+  const db = storageDb();
   await listStorage(db);
   await liveMapStorage(db);
-
-  const storageQueries = calls.filter((call) => call.text.includes("p.building_type in"));
-  assert.equal(storageQueries.length, 2);
-  for (const query of storageQueries) {
-    assert.match(query.text, /Developer_StorageContainer_Placeable/);
+  const queries = db.calls.filter((call) => call.text.includes("from dune.placeables p"));
+  assert.equal(queries.length, 2);
+  const expected = EXPECTED_STORAGE_TYPES.map((type) => type.toLowerCase()).sort();
+  for (const query of queries) {
+    const typeList = query.values.find(Array.isArray);
+    assert.ok(typeList, "the type list must be a bound array parameter");
+    assert.deepEqual([...typeList].sort(), expected);
+    assert.ok(query.text.includes("lower(p.building_type) = any($1::text[])"), "the type list must be matched as lower(p.building_type) = any($1::text[])");
+    assert.doesNotMatch(query.text, /_Placeable/i, "no building_type may be spliced into the SQL text");
   }
+  assert.deepEqual(storageBuildingTypeKeys(), queries[0].values.find(Array.isArray));
 });
 
-test("storage discovery includes the 1.6.0 type-restricted containers under both spellings", async () => {
-  const calls = [];
-  const db = {
-    query: async (text, values = []) => {
-      calls.push({ text, values });
-      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
-      if (text.includes("to_regprocedure")) return { rows: [{ exists: false }] };
-      if (text.includes("information_schema.columns")) return { rows: [] };
-      return { rows: [] };
-    }
-  };
+test("each pre-1.6.0 container type and each 1.6.0 type is in the storage list", () => {
+  const keys = new Set(storageBuildingTypeKeys());
+  for (const type of LEGACY_STORAGE_TYPES) assert.ok(keys.has(type.toLowerCase()), `${type} missing from the storage types`);
+  for (const type of POLAR_STORAGE_TYPES) assert.ok(keys.has(type.toLowerCase()), `${type} missing from the storage types`);
+  assert.ok(keys.has("smallstoragecontainer_placeable"));
+  assert.equal(keys.size, EXPECTED_STORAGE_TYPES.length, "an unexpected storage type was added; list it above");
+});
 
-  await listStorage(db);
-  await liveMapStorage(db);
+test("live map storage keeps the map filter on $1 and binds the type list after it", async () => {
+  const db = storageDb();
+  await liveMapStorage(db, "DeepDesert");
+  const query = db.calls.find((call) => call.text.includes("from dune.placeables p"));
+  assert.equal(query.values.length, 2);
+  assert.equal(query.values[0], "DeepDesert");
+  assert.deepEqual(query.values[1], storageBuildingTypeKeys());
+  assert.ok(query.text.includes("a.map = $1"));
+  assert.ok(query.text.includes("lower(p.building_type) = any($2::text[])"));
+});
 
-  const expected = ["Ammo", "Components", "Medical", "Ore", "Sand", "Schematic"].flatMap((kind) => [`${kind}Container_Placeable`, `C4${kind}Container_Placeable`]);
-  expected.push("SmallStorageContainer_Placeable");
-  const storageQueries = calls.filter((call) => call.text.includes("p.building_type in"));
-  assert.equal(storageQueries.length, 2);
-  for (const query of storageQueries) {
-    for (const type of expected) assert.ok(query.text.includes(`'${type}'`), `${type} missing from the storage query`);
-  }
+test("storage rows without a custom name show the readable container type", async () => {
+  const listDb = storageDb(() => [
+    { id: 1, name: "", class: "OreContainer_Placeable", map: "Survival_1", item_count: 0, owner_name: "" },
+    { id: 2, name: "", class: "SpiceSilo_Placeable", map: "Survival_1", item_count: 0, owner_name: "" },
+    { id: 3, name: "My chest", class: "GenericContainer_Placeable", map: "Survival_1", item_count: 0, owner_name: "" }
+  ]);
+  const list = await listStorage(listDb);
+  assert.deepEqual(list.rows.map((row) => row.name), ["Mineral Vault", "Small Storage Container", "My chest"]);
+  assert.equal(list.rows[0].class, "OreContainer_Placeable", "the class column stays the raw building_type");
+
+  const markerDb = storageDb(() => [
+    { id: 1, type: "storage", name: "C4SandContainer_Placeable", class: "C4SandContainer_Placeable", map: "DeepDesert", partition_id: 1, item_count: 0, x: 1, y: 2, z: 3 },
+    { id: 2, type: "storage", name: "Water store", class: "StorageContainer_Placeable", map: "DeepDesert", partition_id: 1, item_count: 0, x: 4, y: 5, z: 6 }
+  ]);
+  const markers = await liveMapStorage(markerDb);
+  assert.deepEqual(markers.rows.map((row) => row.name), ["Sand Silo", "Water store"]);
 });
 
 test("players query excludes the reserved fresh-install GM identity from rows and totals", async () => {
@@ -8811,6 +8959,18 @@ test("journey listing supports current character_id schema", async () => {
   const result = await playerJourney(db, 123, { journey_node_tags: { "DA_Story.Root": ["Story.Tag"] } });
   assert.equal(result.rows.story[0].status, "Complete");
   assert.ok(calls.some((call) => call.text.includes('where "character_id" = $1') && call.values[0] === 5));
+});
+
+test("journey listing shows the 1.6.0 nodes from the shipped tag map with their tag counts", async () => {
+  const shipped = JSON.parse(readFileSync(new URL("../../../runtime/data/journey-tags.json", import.meta.url), "utf8"));
+  const calls = [];
+  const db = fakeMutationDb(calls);
+  const result = await playerJourney(db, 123, shipped);
+  const story = new Map(result.rows.story.map((row) => [row.id, row]));
+  const contract = new Map(result.rows.contract.map((row) => [row.id, row]));
+  assert.equal(story.get("DA_MQ_TheGreatConventionPt3")?.tags, 2);
+  assert.equal(story.get("DA_MQ_TheGreatConventionPt3.DangerousAllies.SpeakWithStabanTuek.TravelToBase")?.tags, 4);
+  assert.equal(contract.get("DA_LDR_Combat_ClearTheRun.Neutralize the first camp")?.tags, 1);
 });
 
 test("faction quest journey nodes stay under story instead of contracts", async () => {

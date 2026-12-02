@@ -8631,7 +8631,7 @@
     },
     {
       "template_id": "T6DiamodineBladeParts",
-      "display_name": "Diamodine blade parts",
+      "display_name": "Diamondine blade parts",
       "kind": "resource",
       "stack_size": 500,
       "price": 2200,
@@ -17787,7 +17787,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_Spitdart1",
-      "display_name": "JABAL Spitdart Ranger",
+      "display_name": "JABAL Spitdart Focuser",
       "kind": "equippable",
       "stack_size": 1,
       "price": 19000000,
@@ -17801,7 +17801,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_Spitdart1",
-      "display_name": "JABAL Spitdart Ranger",
+      "display_name": "JABAL Spitdart Focuser",
       "kind": "equippable",
       "stack_size": 1,
       "price": 23500000,
@@ -17815,7 +17815,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_Spitdart1",
-      "display_name": "JABAL Spitdart Ranger",
+      "display_name": "JABAL Spitdart Focuser",
       "kind": "equippable",
       "stack_size": 1,
       "price": 28000000,
@@ -17829,7 +17829,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_Spitdart1",
-      "display_name": "JABAL Spitdart Ranger",
+      "display_name": "JABAL Spitdart Focuser",
       "kind": "equippable",
       "stack_size": 1,
       "price": 33000000,
@@ -17843,7 +17843,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_Spitdart1",
-      "display_name": "JABAL Spitdart Ranger",
+      "display_name": "JABAL Spitdart Focuser",
       "kind": "equippable",
       "stack_size": 1,
       "price": 37500000,
@@ -17857,7 +17857,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_Spitdart1_Schematic",
-      "display_name": "JABAL Spitdart Ranger",
+      "display_name": "JABAL Spitdart Focuser",
       "kind": "schematic",
       "stack_size": 1,
       "price": 1900000,
@@ -17871,7 +17871,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_Spitdart1_Schematic",
-      "display_name": "JABAL Spitdart Ranger",
+      "display_name": "JABAL Spitdart Focuser",
       "kind": "schematic",
       "stack_size": 1,
       "price": 2400000,
@@ -17885,7 +17885,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_Spitdart1_Schematic",
-      "display_name": "JABAL Spitdart Ranger",
+      "display_name": "JABAL Spitdart Focuser",
       "kind": "schematic",
       "stack_size": 1,
       "price": 2800000,
@@ -17899,7 +17899,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_Spitdart1_Schematic",
-      "display_name": "JABAL Spitdart Ranger",
+      "display_name": "JABAL Spitdart Focuser",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3300000,
@@ -17913,7 +17913,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_Spitdart1_Schematic",
-      "display_name": "JABAL Spitdart Ranger",
+      "display_name": "JABAL Spitdart Focuser",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3800000,
@@ -36785,7 +36785,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_LMG1",
-      "display_name": "VULCAN GAU-92 Accelerator",
+      "display_name": "Vulcan GAU-92 Accelerator",
       "kind": "equippable",
       "stack_size": 1,
       "price": 19000000,
@@ -36799,7 +36799,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_LMG1",
-      "display_name": "VULCAN GAU-92 Accelerator",
+      "display_name": "Vulcan GAU-92 Accelerator",
       "kind": "equippable",
       "stack_size": 1,
       "price": 23500000,
@@ -36813,7 +36813,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_LMG1",
-      "display_name": "VULCAN GAU-92 Accelerator",
+      "display_name": "Vulcan GAU-92 Accelerator",
       "kind": "equippable",
       "stack_size": 1,
       "price": 28000000,
@@ -36827,7 +36827,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_LMG1",
-      "display_name": "VULCAN GAU-92 Accelerator",
+      "display_name": "Vulcan GAU-92 Accelerator",
       "kind": "equippable",
       "stack_size": 1,
       "price": 33000000,
@@ -36841,7 +36841,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_LMG1",
-      "display_name": "VULCAN GAU-92 Accelerator",
+      "display_name": "Vulcan GAU-92 Accelerator",
       "kind": "equippable",
       "stack_size": 1,
       "price": 37500000,
@@ -36855,7 +36855,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_LMG1_Schematic",
-      "display_name": "VULCAN GAU-92 Accelerator",
+      "display_name": "Vulcan GAU-92 Accelerator",
       "kind": "schematic",
       "stack_size": 1,
       "price": 1900000,
@@ -36869,7 +36869,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_LMG1_Schematic",
-      "display_name": "VULCAN GAU-92 Accelerator",
+      "display_name": "Vulcan GAU-92 Accelerator",
       "kind": "schematic",
       "stack_size": 1,
       "price": 2400000,
@@ -36883,7 +36883,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_LMG1_Schematic",
-      "display_name": "VULCAN GAU-92 Accelerator",
+      "display_name": "Vulcan GAU-92 Accelerator",
       "kind": "schematic",
       "stack_size": 1,
       "price": 2800000,
@@ -36897,7 +36897,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_LMG1_Schematic",
-      "display_name": "VULCAN GAU-92 Accelerator",
+      "display_name": "Vulcan GAU-92 Accelerator",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3300000,
@@ -36911,7 +36911,7 @@
     },
     {
       "template_id": "T6_Augment_Ch5_LMG1_Schematic",
-      "display_name": "VULCAN GAU-92 Accelerator",
+      "display_name": "Vulcan GAU-92 Accelerator",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3800000,
@@ -36925,7 +36925,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg5",
-      "display_name": "VULCAN GAU-92 Disruptive Coating",
+      "display_name": "Vulcan GAU-92 Disruptive Coating",
       "kind": "equippable",
       "stack_size": 1,
       "price": 28000000,
@@ -36939,7 +36939,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg5",
-      "display_name": "VULCAN GAU-92 Disruptive Coating",
+      "display_name": "Vulcan GAU-92 Disruptive Coating",
       "kind": "equippable",
       "stack_size": 1,
       "price": 33000000,
@@ -36953,7 +36953,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg5",
-      "display_name": "VULCAN GAU-92 Disruptive Coating",
+      "display_name": "Vulcan GAU-92 Disruptive Coating",
       "kind": "equippable",
       "stack_size": 1,
       "price": 37500000,
@@ -36967,7 +36967,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg5_Schematic",
-      "display_name": "VULCAN GAU-92 Disruptive Coating",
+      "display_name": "Vulcan GAU-92 Disruptive Coating",
       "kind": "schematic",
       "stack_size": 1,
       "price": 2800000,
@@ -36981,7 +36981,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg5_Schematic",
-      "display_name": "VULCAN GAU-92 Disruptive Coating",
+      "display_name": "Vulcan GAU-92 Disruptive Coating",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3300000,
@@ -36995,7 +36995,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg5_Schematic",
-      "display_name": "VULCAN GAU-92 Disruptive Coating",
+      "display_name": "Vulcan GAU-92 Disruptive Coating",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3800000,
@@ -37009,7 +37009,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg1",
-      "display_name": "VULCAN GAU-92 Expander",
+      "display_name": "Vulcan GAU-92 Expander",
       "kind": "equippable",
       "stack_size": 1,
       "price": 23500000,
@@ -37023,7 +37023,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg1",
-      "display_name": "VULCAN GAU-92 Expander",
+      "display_name": "Vulcan GAU-92 Expander",
       "kind": "equippable",
       "stack_size": 1,
       "price": 28000000,
@@ -37037,7 +37037,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg1",
-      "display_name": "VULCAN GAU-92 Expander",
+      "display_name": "Vulcan GAU-92 Expander",
       "kind": "equippable",
       "stack_size": 1,
       "price": 33000000,
@@ -37051,7 +37051,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg1",
-      "display_name": "VULCAN GAU-92 Expander",
+      "display_name": "Vulcan GAU-92 Expander",
       "kind": "equippable",
       "stack_size": 1,
       "price": 37500000,
@@ -37065,7 +37065,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg1_Schematic",
-      "display_name": "VULCAN GAU-92 Expander",
+      "display_name": "Vulcan GAU-92 Expander",
       "kind": "schematic",
       "stack_size": 1,
       "price": 2400000,
@@ -37079,7 +37079,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg1_Schematic",
-      "display_name": "VULCAN GAU-92 Expander",
+      "display_name": "Vulcan GAU-92 Expander",
       "kind": "schematic",
       "stack_size": 1,
       "price": 2800000,
@@ -37093,7 +37093,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg1_Schematic",
-      "display_name": "VULCAN GAU-92 Expander",
+      "display_name": "Vulcan GAU-92 Expander",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3300000,
@@ -37107,7 +37107,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg1_Schematic",
-      "display_name": "VULCAN GAU-92 Expander",
+      "display_name": "Vulcan GAU-92 Expander",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3800000,
@@ -37121,7 +37121,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg4",
-      "display_name": "VULCAN GAU-92 Focuser",
+      "display_name": "Vulcan GAU-92 Focuser",
       "kind": "equippable",
       "stack_size": 1,
       "price": 23500000,
@@ -37135,7 +37135,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg4",
-      "display_name": "VULCAN GAU-92 Focuser",
+      "display_name": "Vulcan GAU-92 Focuser",
       "kind": "equippable",
       "stack_size": 1,
       "price": 28000000,
@@ -37149,7 +37149,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg4",
-      "display_name": "VULCAN GAU-92 Focuser",
+      "display_name": "Vulcan GAU-92 Focuser",
       "kind": "equippable",
       "stack_size": 1,
       "price": 33000000,
@@ -37163,7 +37163,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg4",
-      "display_name": "VULCAN GAU-92 Focuser",
+      "display_name": "Vulcan GAU-92 Focuser",
       "kind": "equippable",
       "stack_size": 1,
       "price": 37500000,
@@ -37177,7 +37177,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg4_Schematic",
-      "display_name": "VULCAN GAU-92 Focuser",
+      "display_name": "Vulcan GAU-92 Focuser",
       "kind": "schematic",
       "stack_size": 1,
       "price": 2400000,
@@ -37191,7 +37191,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg4_Schematic",
-      "display_name": "VULCAN GAU-92 Focuser",
+      "display_name": "Vulcan GAU-92 Focuser",
       "kind": "schematic",
       "stack_size": 1,
       "price": 2800000,
@@ -37205,7 +37205,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg4_Schematic",
-      "display_name": "VULCAN GAU-92 Focuser",
+      "display_name": "Vulcan GAU-92 Focuser",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3300000,
@@ -37219,7 +37219,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg4_Schematic",
-      "display_name": "VULCAN GAU-92 Focuser",
+      "display_name": "Vulcan GAU-92 Focuser",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3800000,
@@ -37233,7 +37233,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg6",
-      "display_name": "VULCAN GAU-92 Sprayer",
+      "display_name": "Vulcan GAU-92 Sprayer",
       "kind": "equippable",
       "stack_size": 1,
       "price": 33000000,
@@ -37247,7 +37247,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg6",
-      "display_name": "VULCAN GAU-92 Sprayer",
+      "display_name": "Vulcan GAU-92 Sprayer",
       "kind": "equippable",
       "stack_size": 1,
       "price": 37500000,
@@ -37261,7 +37261,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg6_Schematic",
-      "display_name": "VULCAN GAU-92 Sprayer",
+      "display_name": "Vulcan GAU-92 Sprayer",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3300000,
@@ -37275,7 +37275,7 @@
     },
     {
       "template_id": "T6_Augment_Lmg6_Schematic",
-      "display_name": "VULCAN GAU-92 Sprayer",
+      "display_name": "Vulcan GAU-92 Sprayer",
       "kind": "schematic",
       "stack_size": 1,
       "price": 3800000,
