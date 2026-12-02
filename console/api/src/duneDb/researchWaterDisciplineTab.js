@@ -1,15 +1,15 @@
-// The Water Discipline tab of the Research screen (game 1.6.0.0, Polar Cap), as the Tau editor draws it.
+// The Water Discipline tab of the Research screen (game 1.6.0.0, Polar Cap).
 //
 // The game's Research screen has a tab named Water Discipline (one icon between Vehicles and Augments) with the sections
 // Water Discipline, Combat, Construction, Exploration and Vehicles. The game's tech-tree data does not name the tab a node
 // belongs to, so this table is the rule that reproduces the tab's 40 cards (Water Discipline 2, Combat 2, Construction 11,
-// Exploration 2, Vehicles 23; a group node is one card and its member recipes are the stack on it). The 64 keys are the same
-// table the Tau editor ships (internal/ops/research_polar.go), so both editors draw the same tab. Keys are the ItemKey
+// Exploration 2, Vehicles 23; a group node is one card and its member recipes are the stack on it). Keys are the ItemKey
 // values a character stores in TechKnowledgePlayerComponent: RCP_<recipe id>, BLD_<building>_Patent, or a group's asset name
 // (DA_GRP_...). The cards that the tech-tree data could not settle (the Insulated Stillsuit group, the two Exploration
 // consumables) were checked against the hover cards in the game.
 //
-// Display data only: nothing in this file decides a write. Every piece is still bought through its own key.
+// The category of a key and the page's display data come from here. The stack members below also decide which pieces the
+// group unlock (unlockResearchGroup) writes; each piece is still bought through its own key and the game-lock rule.
 const TAB_ENTRIES_BY_CATEGORY = {
   "Water Discipline": [
     "BLD_WaterTower_Patent",
@@ -94,6 +94,11 @@ export const RESEARCH_TAB_NAME = "Water Discipline";
 // The sections of the tab, in the game's order.
 export const RESEARCH_TAB_SECTIONS = Object.keys(TAB_ENTRIES_BY_CATEGORY);
 
+// What the research listing sends so the page needs no copy of it: the tab's name and its sections in the game's order.
+export function researchTabInfo() {
+  return { name: RESEARCH_TAB_NAME, sections: [...RESEARCH_TAB_SECTIONS] };
+}
+
 const CATEGORY_BY_KEY = new Map(
   Object.entries(TAB_ENTRIES_BY_CATEGORY).flatMap(([category, keys]) => keys.map((key) => [key, category]))
 );
@@ -128,4 +133,9 @@ export function researchStackOf(itemKey) {
 
 export function researchStackGroups() {
   return Object.keys(STACK_MEMBERS);
+}
+
+// The member keys of a group card of the tab, in the table order; [] for a key that is not one of its groups.
+export function researchStackMembers(group) {
+  return Object.hasOwn(STACK_MEMBERS, group) ? [...STACK_MEMBERS[group]] : [];
 }

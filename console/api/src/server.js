@@ -1313,6 +1313,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/specializations\/keystones\/reset-all$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.specializations.keystones.reset-all", "RESET ALL KEYSTONES", (playerId) => duneDb.resetAllSpecializationKeystones(db, playerId));
   if (path.match(/^\/api\/players\/[^/]+\/crafting-recipes\/unlock$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.crafting-recipes.unlock", "UNLOCK CRAFTING RECIPE", (playerId, body) => duneDb.unlockCraftingRecipe(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/research-items\/unlock$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.research-items.unlock", "UNLOCK RESEARCH ITEM", (playerId, body) => duneDb.unlockResearchItem(db, playerId, body));
+  if (path.match(/^\/api\/players\/[^/]+\/research-items\/unlock-group$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.research-items.unlock-group", "UNLOCK RESEARCH GROUP", (playerId, body) => duneDb.unlockResearchGroup(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/journey\/complete$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.journey.complete", "COMPLETE JOURNEY NODE", (playerId, body) => editPlayerJourney(playerId, body, duneDb.completeJourneyNode));
   if (path.match(/^\/api\/players\/[^/]+\/journey\/reset$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.journey.reset", "RESET JOURNEY NODE", (playerId, body) => editPlayerJourney(playerId, body, duneDb.resetJourneyNode));
   if (path.match(/^\/api\/players\/[^/]+\/tutorials\/complete$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.tutorials.complete", "COMPLETE TUTORIAL", (playerId, body) => duneDb.completeTutorial(db, playerId, body));
@@ -4481,6 +4482,8 @@ async function deliverAddonPayload(payload, { addonId, requestId } = {}) {
     const resolved = resolveCatalogItem(config.repoRoot, { itemId: payload.itemId });
     if (!isBuildingUnlockItem(resolved)) throw new Error("The requested reward is not a verified Building Sets unlock.");
     if (target.actorId) {
+      // The game's lock on the matching research entry holds for this delivery too (see duneDb/researchLock.js).
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) throw new Error("This game database cannot verify building-set ownership.");
       const status = buildingUnlockStatus(resolved.itemId, { ...state, supported: true });
@@ -6280,6 +6283,11 @@ async function blueprintsDeleteRoute(req, res, path) {
   }
 }
 
+// The machine-readable code of a conflict error (for example research_locked_by_game), or nothing for any other error.
+function conflictCode(error) {
+  return error?.conflict && error.code ? { code: String(error.code) } : {};
+}
+
 async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
   const body = await readJson(req);
   if (phrase && body.confirmation !== phrase) {
@@ -6293,9 +6301,11 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
     // this defaults to false exactly as it did when the field was hardcoded.
     return json(res, 200, { supported: true, backupCreated: Boolean(result?.backupCreated), result });
   } catch (error) {
-    const status = error.unsupported ? 501 : 400;
-    audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error.") });
-    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
+    // A refusal because the game keeps the entry locked is a conflict with the game's own state (409 with a machine-readable
+    // code), not a malformed request (400).
+    const status = error.unsupported ? 501 : error.conflict ? 409 : 400;
+    audit(config, req, action, { ...meta, supported: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
+    return json(res, status, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
   }
 }
 
@@ -6394,6 +6404,8 @@ async function buildingUnlockGrantRoute(req, res, path) {
     if (!config.mockMode && !target.actorId) throw new Error("A database actor ID is required to verify building-set ownership.");
 
     if (target.actorId) {
+      // The game's lock on the matching research entry holds for this grant too (see duneDb/researchLock.js).
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) {
         throw new Error("This game database cannot verify building-set ownership, so the grant was not attempted.");
@@ -6415,8 +6427,8 @@ async function buildingUnlockGrantRoute(req, res, path) {
     audit(config, req, "players.building-unlocks.grant", { playerId, itemId: resolved.itemId, status, deliveryVerified: result.ok, ownershipVerified, ok: result.ok });
     return json(res, result.ok ? 200 : 207, { ok: result.ok, status, deliveryVerified: result.ok, ownershipVerified, item: resolved, result });
   } catch (error) {
-    audit(config, req, "players.building-unlocks.grant", { playerId, itemId: body.itemId, ok: false, error: redact(error?.message || "Unexpected error.") });
-    return json(res, 400, { ok: false, error: redact(error?.message || "Unexpected error.") });
+    audit(config, req, "players.building-unlocks.grant", { playerId, itemId: body.itemId, ok: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
+    return json(res, error.conflict ? 409 : 400, { ok: false, error: redact(error?.message || "Unexpected error."), ...conflictCode(error) });
   }
 }
 

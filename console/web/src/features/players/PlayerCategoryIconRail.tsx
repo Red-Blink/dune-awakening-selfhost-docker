@@ -19,7 +19,9 @@ const PLAYER_ADMIN_ICON_RAIL_LABELS = [
 
 // A rail entry. A plain string is a category whose value, label and icon are its name. An object lets an entry have a value that
 // differs from its name (the Research rail has two entries named Water Discipline: the category and the game's tab), a
-// hover title, and the name shown as text where the game has no icon picture for it here (textOnly).
+// hover title, a caption (the short name shown under the rail when the entry is selected, which is also the button's accessible
+// name, so a screen reader speaks it and not the long hover title), and the name shown as text where the game has no icon
+// picture for it here (textOnly).
 export type PlayerCategoryRailOption = { value: string; label: string; title?: string; caption?: string; textOnly?: boolean };
 
 let playerAdminIconRailPreloadStarted = false;
@@ -83,8 +85,10 @@ export function PlayerCategoryIconRail({
               <button
                 key={item.value || item.label}
                 type="button"
-                className={`playerAdmin_iconRailButton ${selected ? "active" : ""}`}
+                className={`playerAdmin_iconRailButton${item.textOnly ? " playerAdmin_iconRailButton--text" : ""}${selected ? " active" : ""}`}
                 aria-pressed={selected}
+                aria-current={selected ? "true" : undefined}
+                aria-label={item.caption || item.label}
                 title={item.title || item.label}
                 data-category={categoryKey}
                 onClick={() => onChange(item.value)}

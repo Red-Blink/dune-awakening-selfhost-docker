@@ -262,7 +262,7 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | GET | `/api/players/{playerId}/vitals` | Get health, hydration, addiction, Sunstroke (`heatExhaustion` of `maxHeatExhaustion`, `sunstroke` flag) and Frostbite (`coldLevel` of `maxColdLevel`, `frostbiteStage` 0 to 3 with `frostbiteStageName`, `frostbiteThresholds` 0.33 and 0.7 of the bar). The cold values are `null` when the save holds none (it is not yet confirmed that the game saves the cold bar at all), and then the maximum is `null` too. With a value, `maxColdLevel` is 100 and `maxColdLevelEstimated` is true when the save has no maximum. `frostbiteStage` is derived from the current bar, not read from saved state. Stages 1 and 2 are the game's two debuff tiers; stage 3 (health loss) is taken to start at a full bar (inferred) | `playerId` |
 | GET | `/api/players/{playerId}/dungeons` | List the dungeon runs the player took part in, from `dune.dungeon_completion` and `dune.dungeon_completion_players` (whose `player_id` is the Player Controller id). Returns `{ totalRuns, truncated, runs: [{ completionId, dungeonId, difficulty, durationMs, playerCount, party: [{ controllerId, actorId, characterName }] }] }`, newest first, at most 500 runs (`truncated` is true when there are more). The game stores no completion time, so order is by `completionId`. `difficulty` is the raw game integer. When either table is missing it returns `{ capabilities: { dungeons: false }, rows: [], reason }` instead. For every run on the server, see [Dungeons](#dungeons) | `playerId` |
 | GET | `/api/players/{playerId}/crafting-recipes` | Get unlocked recipes | `playerId` |
-| GET | `/api/players/{playerId}/research-items` | Get research progress | `playerId` |
+| GET | `/api/players/{playerId}/research-items` | Get research progress: `rows` (one per research entry the character has), `tabInfo` and `tabEntries` (the Water Discipline tab, see [Research and the Water Discipline tab](#research-and-the-water-discipline-tab)) and `capabilities`. Each row carries `itemKey`, `displayName`, `category`, `productGroup`, `type` (`Recipe`, `Building` or `Group`), `tab`, `stackOf`, `unlockedState`, `unlocked`, `researchPurchased`, `unlockKind`, `unlockId`, `unlockMaterialized`, `needsUnlockRepair`, `locked` (the game keeps the entry locked, on this character or on any other, or through its group) and `actionable` | `playerId` |
 | GET | `/api/players/{playerId}/journey` | Get journey progress, read-only contract rows and the detected server build when it differs from the catalog | `playerId` |
 | GET | `/api/players/{playerId}/events` | Get player events | `playerId` (unsupported) |
 | GET | `/api/players/{playerId}/stats` | Get player stats | `playerId` (unsupported) |
@@ -303,6 +303,30 @@ requirements. The response separates `unlocked` from `delivered` and
 `requested`; per-entry `ownershipVerified` applies only to direct event unlocks.
 These customization IDs are excluded from the general inventory catalog.
 
+### Research and the Water Discipline tab
+
+The game's Research screen has a tab named Water Discipline (game 1.6.0). The research listing describes it so a client keeps no copy:
+
+- `tabInfo`: `{ name, sections }`, the tab's name (`Water Discipline`) and its five sections in the game's order (Water Discipline, Combat, Construction, Exploration, Vehicles).
+- `tabEntries`: the 64 entries of the tab as the table has them, whether or not the character has a row for them yet (the game writes research rows lazily): `{ itemKey, displayName, category, type, stackOf }`. A `Group` entry (`DA_GRP_*`) is one card of the tab and the recipes that name it in `stackOf` are the stack on it.
+- On a row, `tab` is the tab's name for those 64 entries and empty for every other entry, and `stackOf` is the group a piece belongs to.
+
+The meaning of two existing fields changes for those 64 entries. `category` is the section the entry is drawn under on the tab (it was a keyword guess from the key); `productGroup` is the same section name (it was a material tier such as `Steel Products`; the game's own group label for the tab is not known). Every other entry keeps its category and product group. Clients that filter by category should leave out rows whose `tab` is not empty, or they count the tab's entries twice.
+
+A card has four states: purchased, not purchased, locked by the game, and needs repair. Needs repair means the entry is purchased but the recipe or building it gives is missing from the character; the single and the group unlock repair it by writing that recipe or building, which changes the character's save, so the character must be offline.
+
+#### The game lock (409)
+
+The game marks entries it keeps closed as `ManuallyLocked`. The console treats an entry as locked when the target character's row, the entry's alias (`BLD_X` and `BLD_X_Patent` are the same unlock), or a group the entry belongs to is `ManuallyLocked`. A purchased entry on this character is not treated as locked, so a damaged purchase can still be repaired. The check runs inside the write transaction, after the character's row is locked, for the single unlock, the group unlock, the crafting recipe unlock and for the recipes and groups a journey completion gives. The Building Sets grant and reward delivery also check the target character before sending a live grant. For a journey completion, one the game keeps locked for the character is left out of the journey change and counted in `recipesSkippedLocked` of the response, and the rest of the change goes ahead.
+
+A refusal answers `409 Conflict` (before this change a locked refusal answered `400`) with the usual `error` and `reason` text and a machine-readable code:
+
+```json
+{ "supported": false, "error": "Research entry BLD_AmmoContainer_Patent is locked by the game (ManuallyLocked) and cannot be unlocked here. Nothing was changed.", "reason": "...", "code": "research_locked_by_game" }
+```
+
+The building-set grant route answers `{ "ok": false, "error": "...", "code": "research_locked_by_game" }` with the same status. Every other validation failure still answers `400`.
+
 ### Player Actions (Kick/Teleport/Vehicles)
 
 | Method | Route | Description | Parameters |
@@ -335,13 +359,14 @@ These customization IDs are excluded from the general inventory catalog.
 | POST | `/api/players/{playerId}/specializations/reset` | Reset specialization | `trackType` (as add-xp), `confirmation: "RESET SPECIALIZATION"` |
 | POST | `/api/players/{playerId}/specializations/keystones/grant-all` | Grant all keystones | `confirmation: "GRANT ALL KEYSTONES"` |
 | POST | `/api/players/{playerId}/specializations/keystones/reset-all` | Reset all keystones | `confirmation: "RESET ALL KEYSTONES"` |
-| POST | `/api/players/{playerId}/crafting-recipes/unlock` | Unlock recipe | `recipeId`, `confirmation: "UNLOCK CRAFTING RECIPE"` |
-| POST | `/api/players/{playerId}/research-items/unlock` | Unlock research | `itemKey`, `confirmation: "UNLOCK RESEARCH ITEM"` |
+| POST | `/api/players/{playerId}/crafting-recipes/unlock` | Unlock recipe. A recipe whose research entry the game keeps locked is refused with `409` and `code: "research_locked_by_game"` | `recipeId`, `confirmation: "UNLOCK CRAFTING RECIPE"` |
+| POST | `/api/players/{playerId}/research-items/unlock` | Unlock one research entry and write the recipe or building it gives. The player must be offline. An entry the game keeps locked is refused with `409` and `code: "research_locked_by_game"` (see [the game lock](#the-game-lock-409)) | `itemKey`, `confirmation: "UNLOCK RESEARCH ITEM"` |
+| POST | `/api/players/{playerId}/research-items/unlock-group` | Unlock the pieces of one group card of the Water Discipline tab in one transaction (all or nothing), and mark the group entry purchased when every piece is done. Needs the same permission as the single unlock (`players:grant`), the player must be offline, and the request counts as one mutation for the rate limit. Pieces that are purchased and written already are left alone; pieces the game keeps locked, or that the character has no entry for yet, are skipped and counted. A group the game keeps locked is refused with `409` and `code: "research_locked_by_game"`. Returns `{ ok, player, groupKey, changed, unlocked, repaired, alreadyUnlocked, skippedLocked, skippedMissing, leftOut, groupMarked }` (`unlocked` and `repaired` list the keys written; `leftOut` counts the skipped ones) | `groupKey` (a `DA_GRP_*` key of the tab), `confirmation: "UNLOCK RESEARCH GROUP"` |
 | POST | `/api/players/{playerId}/journey/complete` | Complete an offline player's selected journey and update known dependencies, tags and schematic unlocks | `nodeId` (max 500 characters), `confirmation: "COMPLETE JOURNEY NODE"`, `confirmedBuild` when the Journey response supplies an `unverifiedBuild` |
 | POST | `/api/players/{playerId}/journey/reset` | Clear journey progress and cooldowns and reconcile dependent steps. Existing XP, inventory and recipes are retained | `nodeId`, `confirmation: "RESET JOURNEY NODE"`, `confirmedBuild` when the Journey response supplies an `unverifiedBuild` |
 | POST | `/api/players/{playerId}/tutorials/complete` | Complete tutorial | `tutorialId` (integer 1-32767), `confirmation: "COMPLETE TUTORIAL"` |
 | POST | `/api/players/{playerId}/tutorials/reset` | Reset tutorial | `tutorialId` (integer 1-32767), `confirmation: "RESET TUTORIAL"` |
-| POST | `/api/players/{playerId}/building-unlocks/grant` | Grant one Building Set. No-op if already owned or pending; `status` is `Delivered` (online) or `Pending` | `itemId`, `confirmation: "GRANT BUILDING UNLOCK"` |
+| POST | `/api/players/{playerId}/building-unlocks/grant` | Grant one Building Set. No-op if already owned or pending; `status` is `Delivered` (online) or `Pending`. A set whose research entry the game keeps locked is refused with `409` and `code: "research_locked_by_game"` | `itemId`, `confirmation: "GRANT BUILDING UNLOCK"` |
 | POST | `/api/players/{playerId}/repair-faction-reputation` | Resynchronise faction reputation and vendor access. The player must be offline | `confirmation: "REPAIR FACTION REPUTATION"` |
 | POST | `/api/players/{playerId}/repair-landsraad-quests` | Repair stuck Landsraad quests. Diagnoses first and takes a full-database backup only when a repair is needed. The player must be offline | `confirmation: "REPAIR LANDSRAAD QUESTS"` |
 | POST | `/api/players/{playerId}/character-recovery` | Recover a replaced (deleted) character: takes a safety backup, stops the Survival partition, restores, then restarts it (`mapRestarted`, `restartError`). The player must be offline | `candidateId`, `confirmation: "RECOVER DELETED CHARACTER"` |
