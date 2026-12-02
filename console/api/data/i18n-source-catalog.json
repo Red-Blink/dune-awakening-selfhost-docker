@@ -3384,7 +3384,7 @@
     "Unban Player",
     "Unclaimed Listing",
     "Unclassified Deaths",
-    "Unfinished name",
+    "Unfinished Name",
     "Unhealthy",
     "Uninstall",
     "Uninstall Failed",
@@ -35559,7 +35559,7 @@
           "Source",
           "Requires",
           "The game has not given this item a final name. It is listed after the named items and can still be selected.",
-          "Unfinished name"
+          "Unfinished Name"
         ]
       }
     ],
@@ -35658,7 +35658,7 @@
         "line": 278,
         "nearby": [
           "The game has not given this item a final name. It is listed after the named items and can still be selected.",
-          "Unfinished name",
+          "Unfinished Name",
           "Start typing to search…",
           "Unknown"
         ]
@@ -53657,7 +53657,7 @@
         "file": "console/web/src/components/common/ItemCatalog.tsx",
         "line": 278,
         "nearby": [
-          "Unfinished name",
+          "Unfinished Name",
           "No matching items.",
           "Unknown",
           "Resolved on grant"
@@ -56258,7 +56258,7 @@
         "nearby": [
           "Requires",
           "No items match your filters.",
-          "Unfinished name",
+          "Unfinished Name",
           "No matching items."
         ]
       }
@@ -59115,7 +59115,7 @@
         ]
       }
     ],
-    "Unfinished name": [
+    "Unfinished Name": [
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
         "line": 128,
