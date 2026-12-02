@@ -703,6 +703,39 @@ describe("PlayerSummary", () => {
       });
     });
 
+    it("renders Sunstroke and Frostbite with the stage name when the save holds them", async () => {
+      vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10, heatExhaustion: 100, maxHeatExhaustion: 100, sunstroke: true, coldLevel: 72, maxColdLevel: 100, frostbiteStage: 2, frostbiteStageName: "Deep Cold" });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByText("Sunstroke")).toBeInTheDocument();
+        expect(screen.getByText("100 / 100 (Active)")).toBeInTheDocument();
+        expect(screen.getByText("Frostbite")).toBeInTheDocument();
+        expect(screen.getByText("72 / 100 (Deep Cold)")).toBeInTheDocument();
+      });
+    });
+
+    it("hides the Sunstroke and Frostbite rows when the save holds no value", async () => {
+      vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: true }, currentHealth: 150, maxHealth: 150, maxHealthEstimated: false, hydration: 85, maxHydration: 100, spiceAddictionLevel: 0, maxSpiceAddictionLevel: 10, heatExhaustion: null, coldLevel: null });
+      render(
+        <PlayerSummary
+          {...baseProps}
+          detail={{ player: { character_name: "Benny Jesserette" } }}
+          fallback={{}}
+        />
+      );
+      await waitFor(() => {
+        expect(screen.getByText("Hydration")).toBeInTheDocument();
+      });
+      expect(screen.queryByText("Sunstroke")).not.toBeInTheDocument();
+      expect(screen.queryByText("Frostbite")).not.toBeInTheDocument();
+    });
+
     it("renders nothing extra when vitals are unsupported by the schema", async () => {
       vi.mocked(playersApi.vitals).mockResolvedValue({ capabilities: { vitals: false }, reason: "Unsupported" });
       render(

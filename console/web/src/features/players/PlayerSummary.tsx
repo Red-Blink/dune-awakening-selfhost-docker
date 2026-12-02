@@ -21,7 +21,7 @@ type FactionRow = { faction_id: number; faction_name?: string; reputation_amount
 type FactionRepairResult = { tone: "success" | "danger" | "neutral"; text: string; pending?: boolean };
 type Progression = { level?: number; xp?: number; totalSkillPoints?: number; unspentSkillPoints?: number };
 type DungeonRuns = { runs: DungeonRun[]; totalRuns: number; truncated: boolean };
-type Vitals = { currentHealth: number | null; maxHealth: number; maxHealthEstimated: boolean; hydration: number | null; maxHydration: number; spiceAddictionLevel: number | null; maxSpiceAddictionLevel: number };
+type Vitals = { currentHealth: number | null; maxHealth: number; maxHealthEstimated: boolean; hydration: number | null; maxHydration: number; spiceAddictionLevel: number | null; maxSpiceAddictionLevel: number; heatExhaustion: number | null; maxHeatExhaustion: number; sunstroke: boolean | null; coldLevel: number | null; maxColdLevel: number; frostbiteStage: number | null; frostbiteStageName: string | null };
 const PLAYER_STATS_REFRESH_MS = 30_000;
 const BEST_TIME_CHIP_LIMIT = 8;
 const DUNGEON_RUNS_PREVIEW_LIMIT = 5;
@@ -125,7 +125,14 @@ export function PlayerSummary({
               hydration: vitalsResult.value.hydration ?? null,
               maxHydration: vitalsResult.value.maxHydration ?? 0,
               spiceAddictionLevel: vitalsResult.value.spiceAddictionLevel ?? null,
-              maxSpiceAddictionLevel: vitalsResult.value.maxSpiceAddictionLevel ?? 0
+              maxSpiceAddictionLevel: vitalsResult.value.maxSpiceAddictionLevel ?? 0,
+              heatExhaustion: vitalsResult.value.heatExhaustion ?? null,
+              maxHeatExhaustion: vitalsResult.value.maxHeatExhaustion ?? 100,
+              sunstroke: vitalsResult.value.sunstroke ?? null,
+              coldLevel: vitalsResult.value.coldLevel ?? null,
+              maxColdLevel: vitalsResult.value.maxColdLevel ?? 100,
+              frostbiteStage: vitalsResult.value.frostbiteStage ?? null,
+              frostbiteStageName: vitalsResult.value.frostbiteStageName ?? null
             }
           : null);
         setDungeonRuns(dungeonsResult.status === "fulfilled" && dungeonsResult.value.capabilities?.dungeons
@@ -236,6 +243,14 @@ export function PlayerSummary({
       <div className="summary-vital-row"><span>Spice Addiction</span><strong>{vitals.spiceAddictionLevel !== null ? `${Math.round(vitals.spiceAddictionLevel).toLocaleString()} / ${vitals.maxSpiceAddictionLevel.toLocaleString()}` : "—"}</strong></div>
       <VitalMeter value={vitals.spiceAddictionLevel} max={vitals.maxSpiceAddictionLevel} tone="warn" />
     </div>
+    {vitals.heatExhaustion !== null && <div className="summary-vital">
+      <div className="summary-vital-row"><span>Sunstroke</span><strong>{`${Math.round(vitals.heatExhaustion).toLocaleString()} / ${vitals.maxHeatExhaustion.toLocaleString()}${vitals.sunstroke ? " (Active)" : ""}`}</strong></div>
+      <VitalMeter value={vitals.heatExhaustion} max={vitals.maxHeatExhaustion} tone="warn" />
+    </div>}
+    {vitals.coldLevel !== null && <div className="summary-vital">
+      <div className="summary-vital-row"><span>Frostbite</span><strong>{`${Math.round(vitals.coldLevel).toLocaleString()} / ${vitals.maxColdLevel.toLocaleString()}${vitals.frostbiteStageName && vitals.frostbiteStage ? ` (${vitals.frostbiteStageName})` : ""}`}</strong></div>
+      <VitalMeter value={vitals.coldLevel} max={vitals.maxColdLevel} tone="warn" />
+    </div>}
   </div>;
 
   const currencyCard = showCurrency && <div className="summary-block summary-card">

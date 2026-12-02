@@ -22,7 +22,7 @@ import {
   supportsGeneratorRefillQueue
 } from "../src/duneDb.js";
 import { BASE_REFILL_BACKED_UP_MESSAGE, deleteBaseCompletely } from "../src/duneDb.js";
-import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests } from "../src/duneDb.js";
+import { frostbiteStage, FROSTBITE_THRESHOLDS, addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests } from "../src/duneDb.js";
 import { listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime } from "../src/duneDb.js";
 
 beforeEach(() => {
@@ -1534,6 +1534,66 @@ test("player vitals reports health, hydration, and spice addiction with derived 
   assert.equal(result.maxHydration, 100);
   assert.equal(result.spiceAddictionLevel, 8.2);
   assert.equal(result.maxSpiceAddictionLevel, 10);
+});
+
+function heatColdDb(gasRow) {
+  return {
+    query: async (text, values = []) => {
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("information_schema.columns")) return { rows: [{ column_name: "gas_attributes" }] };
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 91, account_id: 201, controller_id: 301, player_state_id: 1, online_status: "Offline" }] };
+      }
+      if (text.includes("gas_attributes->'DuneHydrationAttributeSet'")) {
+        assert.match(text, /'DuneHydrationAttributeSet'->'HeatExhaustion'/);
+        assert.match(text, /'BP_DunePlayerCharacter_C'->>'m_bHeatstroke'/);
+        assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelCurrent'/);
+        assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelMax'/);
+        return { rows: [gasRow] };
+      }
+      return { rows: [] };
+    }
+  };
+}
+
+test("player vitals reports Sunstroke and Frostbite from the saved attributes", async () => {
+  const result = await playerVitals(heatColdDb({ hydration: "50", heat_exhaustion: "42.5", sunstroke: false, cold_level: "75", cold_level_max: "100" }), "91");
+  assert.equal(result.heatExhaustion, 42.5);
+  assert.equal(result.maxHeatExhaustion, 100);
+  assert.equal(result.sunstroke, false);
+  assert.equal(result.coldLevel, 75);
+  assert.equal(result.maxColdLevel, 100);
+  assert.equal(result.maxColdLevelEstimated, false);
+  assert.equal(result.frostbiteStage, 2);
+  assert.equal(result.frostbiteStageName, "Deep Cold");
+  assert.deepEqual(result.frostbiteThresholds, [0.33, 0.7]);
+});
+
+test("player vitals keeps the cold fields null when the save holds none, and flags an assumed maximum", async () => {
+  const empty = await playerVitals(heatColdDb({ hydration: "50", heat_exhaustion: null, sunstroke: null, cold_level: null, cold_level_max: null }), "91");
+  assert.equal(empty.heatExhaustion, null);
+  assert.equal(empty.sunstroke, null);
+  assert.equal(empty.coldLevel, null);
+  assert.equal(empty.frostbiteStage, null);
+  assert.equal(empty.frostbiteStageName, null);
+  const noMax = await playerVitals(heatColdDb({ cold_level: "40", cold_level_max: null, sunstroke: true }), "91");
+  assert.equal(noMax.maxColdLevel, 100);
+  assert.equal(noMax.maxColdLevelEstimated, true);
+  assert.equal(noMax.frostbiteStage, 1);
+  assert.equal(noMax.sunstroke, true);
+});
+
+test("frostbite stages follow the game's two debuff tiers and a full bar", () => {
+  assert.deepEqual(FROSTBITE_THRESHOLDS, [0.33, 0.7]);
+  assert.equal(frostbiteStage(0, 100), 0);
+  assert.equal(frostbiteStage(32.9, 100), 0);
+  assert.equal(frostbiteStage(33, 100), 1);
+  assert.equal(frostbiteStage(69.9, 100), 1);
+  assert.equal(frostbiteStage(70, 100), 2);
+  assert.equal(frostbiteStage(99.9, 100), 2);
+  assert.equal(frostbiteStage(100, 100), 3);
+  assert.equal(frostbiteStage(50, 0), null);
+  assert.equal(frostbiteStage(null, 100), null);
 });
 
 test("player vitals reports unsupported when required addon tables/columns are missing", async () => {
