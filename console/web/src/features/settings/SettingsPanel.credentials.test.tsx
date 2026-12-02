@@ -312,7 +312,7 @@ describe("the two credential forms are distinguishable", () => {
     mockBackend({ enrolled: true });
     render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn()} onTotpEnrollmentStarted={vi.fn()} />);
     await openLoginPasswordSection();
-    fireEvent.click(screen.getByLabelText("Expand Two Factor Authentication"));
+    fireEvent.click(await screen.findByLabelText("Expand Two Factor Authentication"));
 
     // Would throw "Found multiple elements" if the two sections still shared
     // placeholder text -- which is precisely the regression being pinned.
@@ -334,7 +334,7 @@ describe("the two credential forms are distinguishable", () => {
     mockBackend({ enrolled: true });
     render(<SettingsPanel onPasswordChanged={onPasswordChanged} confirmAction={vi.fn()} onTotpEnrollmentStarted={vi.fn()} />);
     await openLoginPasswordSection();
-    fireEvent.click(screen.getByLabelText("Expand Two Factor Authentication"));
+    fireEvent.click(await screen.findByLabelText("Expand Two Factor Authentication"));
 
     fireEvent.change(screen.getByPlaceholderText("Current 6-digit code"), { target: { value: "111111" } });
     expect((screen.getByPlaceholderText("Current 6-digit code") as HTMLInputElement).value).toBe("111111");
