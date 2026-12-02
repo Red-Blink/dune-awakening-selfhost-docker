@@ -4450,6 +4450,37 @@ def partition_combat_states_command(map_name: str, partition_ids: list[str]) -> 
     return 0
 
 
+def set_polar_combat_modes(profile: dict, modes: list[tuple[str, str]]) -> None:
+    map_name = "PolarCap_1"
+    section = "/Script/DuneSandbox.PvpPveSettings"
+    scopes = [("global", "", ""), ("map", map_name, "")]
+    global_force_pvp = truthy(profile_global_values(profile)["force_pvp_all_partitions"])
+    for partition, mode in modes:
+        values = profile_partition_values(profile, map_name, partition)
+        if mode == "pve" and (global_force_pvp or truthy(values["force_pvp_all_partitions"])):
+            raise SystemExit("Turn off PvP On All Partitions in UserGame Settings before selecting PvE for a Polar Sink world.")
+    for partition, mode in modes:
+        for scope, target_map, target_partition in [*scopes, ("partition", map_name, partition)]:
+            for key in ("m_PvpEnabledPartitions", "m_PveEnabledPartitions"):
+                profile_remove_key(profile, scope, section, key, target_map, target_partition, {"", "+", ".", "-"}, partition)
+        if mode == "pvp":
+            profile_set_key(profile, "global", section, "m_PvpEnabledPartitions", partition, prefix="+")
+            if not global_force_pvp:
+                set_profile_field(profile, "global", "", "", "force_pvp_all_partitions", "False")
+        set_profile_field(profile, "partition", map_name, partition, "legacy_pvp_enabled", "True" if mode == "pvp" else "False")
+        set_profile_field(profile, "partition", map_name, partition, "server_pve", "True" if mode == "pve" else "False")
+
+
+def set_polar_combat_modes_command(args: list[str]) -> int:
+    if not args or any(not re.fullmatch(r"[1-9]\d{0,8}:(?:pve|pvp)", arg) for arg in args):
+        raise SystemExit("Invalid Polar Sink partition combat modes.")
+    profile = read_profile()
+    set_polar_combat_modes(profile, [tuple(arg.split(":", 1)) for arg in args])
+    write_profile(profile)
+    print("Polar Sink combat settings saved.")
+    return 0
+
+
 def partition_engine_values_many_command(map_name: str, partition_ids: list[str]) -> int:
     """Resolve effective per-partition engine values (e.g. server_display_name) for
     several partitions in one process and one profile read path."""
@@ -4526,6 +4557,8 @@ def main(argv: list[str]) -> int:
         return partition_combat_state_command(argv[2], argv[3])
     if command == "partition-combat-states" and len(argv) >= 4:
         return partition_combat_states_command(argv[2], argv[3:])
+    if command == "polar-combat-set" and len(argv) >= 3:
+        return set_polar_combat_modes_command(argv[2:])
     if command == "partition-engine-values" and len(argv) == 4:
         return print_rows(merged_partition_engine_values(config, canonical_map(argv[2]), argv[3]), PARTITION_ENGINE_FIELDS)
     if command == "partition-engine-values-many" and len(argv) >= 4:

@@ -180,7 +180,7 @@ it("shows the pinned Polar Sink world count only in Always On mode and registers
   expect(props.confirmAction).toHaveBeenCalledWith(expect.stringContaining("refresh the server automatically"));
 });
 
-it("shows each Polar Sink memory sample and scopes world controls", async () => {
+it("shows each Polar Sink memory sample but edits memory only on the main row", async () => {
   const api = stubMapsApi();
   api.status.mockResolvedValue({
     maps: { stdout: JSON.stringify({ maps: [{ map: "PolarCap_1", status: "Ready", mode: "Always On", memory: "6 GB" }] }) },
@@ -192,45 +192,55 @@ it("shows each Polar Sink memory sample and scopes world controls", async () => 
     readiness: { stdout: "" }
   });
   api.sietches.mockResolvedValue({ stdout: "PolarCap_1 3 1 6Gi Shared Worlds", exitCode: 0 });
+  api.combatState.mockImplementation(async (map: string) => ({ partitions: map === "PolarCap_1" ? [
+    { partitionId: "69", configuredState: "PVE" },
+    { partitionId: "71", configuredState: "PVP" },
+    { partitionId: "73", configuredState: "PVE" }
+  ] : [] }));
   api.memory.mockResolvedValue({ stdout: "PolarCap_1 6g\nPolarCap_1:71 8g" });
   const gib = 1024 ** 3;
   api.liveMemory.mockResolvedValue({ rows: [
     { container: "dune-server-polarcap-1-69", map: "PolarCap_1", usedBytes: 3 * gib, limitBytes: 6 * gib },
-    { container: "dune-server-polarcap-1-71", map: "PolarCap_1", usedBytes: 2 * gib, limitBytes: 8 * gib }
+    { container: "dune-server-polarcap-1-71", map: "PolarCap_1", usedBytes: 2 * gib, limitBytes: 6 * gib }
   ] });
   for (const operation of ["saveMapSettings", "respawn", "despawn", "spawn", "unsetMemory"]) {
     api[operation].mockResolvedValue({ task: { id: operation, status: "succeeded" } });
   }
   const props = renderMapsPanel();
   const parent = (await screen.findByText("Polar Sink")).closest("tr") as HTMLElement;
-  const first = (await screen.findByText("Polar Sink World 1")).closest("tr") as HTMLElement;
   const second = screen.getByText("Polar Sink World 2").closest("tr") as HTMLElement;
   const third = screen.getByText("Polar Sink World 3").closest("tr") as HTMLElement;
-  await waitFor(() => expect(within(parent).getByText("5.0 GB / 14.0 GB")).toBeVisible());
-  expect(within(first).getByText("3.0 GB / 6.0 GB")).toBeVisible();
-  expect(within(second).getByText("2.0 GB / 8.0 GB")).toBeVisible();
+  await waitFor(() => expect(within(parent).getByText("5.0 GB / 12.0 GB")).toBeVisible());
+  expect(within(parent).getByText("World 1")).toBeVisible();
+  expect(within(parent).getByText("PvE")).toBeVisible();
+  expect(within(second).getByText("PvP")).toBeVisible();
+  expect(within(second).getByText("2.0 GB / 6.0 GB")).toBeVisible();
   expect(within(third).queryByRole("progressbar")).toBeNull();
+  expect(screen.queryByRole("button", { name: /Force Spawn World/ })).toBeNull();
 
-  fireEvent.click(within(first).getByRole("button", { name: "Edit" }));
-  expect(screen.queryByRole("button", { name: "Force Despawn" })).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Restart" }));
-  await waitFor(() => expect(api.respawn).toHaveBeenCalledWith("69", "RESTART MAP", expect.anything()));
-
-  fireEvent.click(within(second).getByRole("button", { name: "Edit" }));
-  fireEvent.change(screen.getByLabelText("Memory"), { target: { value: "9" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(api.saveMapSettings).toHaveBeenCalledWith(expect.objectContaining({ map: "PolarCap_1", partitionId: "71", memory: "9g" })));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Use Default Memory" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Use Default Memory" }));
-  await waitFor(() => expect(api.unsetMemory).toHaveBeenCalledWith("partition:71"));
-  await waitFor(() => expect(screen.getByRole("button", { name: "Force Despawn" })).toBeEnabled());
-  fireEvent.click(screen.getByRole("button", { name: "Force Despawn" }));
+  fireEvent.click(within(parent).getByRole("button", { name: "Edit" }));
+  expect(screen.queryByRole("button", { name: "World 1 Settings" })).toBeNull();
+  expect(within(second).queryByRole("button", { name: "Edit" })).toBeNull();
+  expect(within(third).queryByRole("button", { name: "Edit" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Memory per World"), { target: { value: "9" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" }));
+  await waitFor(() => expect(api.saveMapSettings).toHaveBeenCalledWith(expect.objectContaining({ map: "PolarCap_1", partitionId: undefined, memory: "9g" })));
+  expect(await screen.findByText("Map Settings Saved.")).toBeVisible();
+  await waitFor(() => expect(within(second).getByRole("button", { name: "Restart" })).toBeEnabled());
+  fireEvent.click(within(second).getByRole("button", { name: "Restart" }));
+  await waitFor(() => expect(api.respawn).toHaveBeenCalledWith("71", "RESTART MAP", expect.anything()));
+  await waitFor(() => expect(within(second).getByRole("button", { name: "Force Despawn" })).toBeEnabled());
+  fireEvent.click(within(second).getByRole("button", { name: "Force Despawn" }));
   await waitFor(() => expect(api.despawn).toHaveBeenCalledWith("71", "DESPAWN MAP"));
 
-  fireEvent.click(within(third).getByRole("button", { name: "Edit" }));
-  fireEvent.click(screen.getByRole("button", { name: "Force Spawn" }));
+  expect(within(third).queryByRole("button", { name: /Force Spawn/ })).toBeNull();
+  const combatModes = screen.getByRole("region", { name: "Combat Modes" });
+  expect(within(combatModes).queryByRole("button", { name: "Force Spawn World 2" })).toBeNull();
+  const worldThreeMode = within(combatModes).getByLabelText("World 3 Combat Mode");
+  const worldThreeSpawn = within(combatModes).getByRole("button", { name: "Force Spawn World 3" });
+  expect(worldThreeMode.closest(".polar-combat-row")).toContainElement(worldThreeSpawn);
+  fireEvent.click(worldThreeSpawn);
   await waitFor(() => expect(api.spawn).toHaveBeenCalledWith("73", "SPAWN MAP"));
-  fireEvent.click(within(parent).getByRole("button", { name: "Edit" }));
   expect(screen.getByLabelText("Memory per World")).toBeVisible();
   await waitFor(() => expect(screen.getByRole("button", { name: "Restart All Worlds" })).toBeEnabled());
   fireEvent.click(screen.getByRole("button", { name: "Restart All Worlds" }));
@@ -238,8 +248,132 @@ it("shows each Polar Sink memory sample and scopes world controls", async () => 
   expect(props.restartGate).toHaveBeenLastCalledWith(expect.objectContaining({ label: "All Polar Sink Worlds", mapScoped: true }));
 });
 
+it.each([1, 2])("shows Deep Desert combat only in the badges with %i world(s)", async (count) => {
+  const api = stubMapsApi();
+  const partitions = [
+    { partitionId: "8", configuredState: "PVE" },
+    { partitionId: "59", configuredState: "PVP", serverDisplayName: "Deep Desert PvP" }
+  ].slice(0, count);
+  api.combatState.mockImplementation(async (map: string) => ({ partitions: map === "DeepDesert_1" ? partitions : [] }));
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "DeepDesert_1", status: "Ready", mode: "Dynamic", memory: "16 GB" }] }) },
+    services: { stdout: partitions.map(({ partitionId }, index) => `${partitionId} | DeepDesert_1 | ${index} | DeepDesert_${index} | a1 | 7780 | 7890 | t | t`).join("\n") },
+    readiness: { stdout: "" }
+  });
+  renderMapsPanel();
+  const pve = await screen.findByText("PvE");
+  const primary = pve.closest("tr") as HTMLElement;
+  expect(within(primary).getByText("Deep Desert")).toBeVisible();
+  expect(within(primary).getByText("DeepDesert_1: Deep Desert 1")).toBeVisible();
+  expect(primary).not.toHaveTextContent("(PvE)");
+  if (count === 2) {
+    const pvp = (await screen.findByText("PvP")).closest("tr") as HTMLElement;
+    expect(within(pvp).getByText("DeepDesert_1: Deep Desert 2")).toBeVisible();
+    expect(pvp).not.toHaveTextContent("Deep Desert PvP");
+  }
+});
+
+it("folds a single Polar Sink world into the map row and saves only edited combat modes", async () => {
+  const api = stubMapsApi();
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "PolarCap_1", status: "Not Running", mode: "Dynamic", memory: "14 GB" }] }) },
+    services: { stdout: "45 | PolarCap_1 | 0 | PolarCap_1_0 | | | | f | f" },
+    readiness: { stdout: "" }
+  });
+  api.sietches.mockResolvedValue({ stdout: "PolarCap_1 1 1 14Gi Shared Worlds", exitCode: 0 });
+  api.combatState.mockImplementation(async (map: string) => ({ partitions: map === "PolarCap_1" ? [{ partitionId: "45", configuredState: "PVP" }] : [] }));
+  api.updateSietches.mockResolvedValue({ task: { id: "polar-save", status: "succeeded" } });
+  renderMapsPanel();
+  const mapRow = (await screen.findByText("Polar Sink")).closest("tr") as HTMLElement;
+  expect(within(mapRow).getByText("PvP")).toBeVisible();
+  expect(screen.queryByText("PolarCap_1")).toBeNull();
+  expect(screen.queryByText("Polar Sink World 1")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Force Spawn World 1" })).toBeNull();
+  fireEvent.click(within(mapRow).getByRole("button", { name: "Edit" }));
+  expect(screen.getByLabelText("Combat Mode")).toHaveValue("pvp");
+  expect(screen.getByRole("button", { name: "Force Spawn World 1" })).toBeEnabled();
+  fireEvent.change(screen.getByLabelText("Maximum Worlds"), { target: { value: "2" } });
+  expect(screen.queryByRole("button", { name: "Force Spawn World 2" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("World 2 Combat Mode"), { target: { value: "pve" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" }));
+  await waitFor(() => expect(api.updateSietches).toHaveBeenCalledWith({
+    action: "set-max", map: "PolarCap_1", count: 2, combatModes: [{ world: 2, mode: "pve" }], confirmation: "UPDATE SIETCHES"
+  }));
+});
+
+it("keeps the Polar Sink save visible until every queued world starts loading", async () => {
+  const api = stubMapsApi();
+  const maps = { stdout: JSON.stringify({ maps: [{ map: "PolarCap_1", status: "Not Running", mode: "Always On", memory: "14 GB" }] }) };
+  function runtime(firstAlive: boolean, secondAssigned: boolean, secondAlive: boolean) {
+    api.status.mockResolvedValue({
+      maps,
+      services: { stdout: [
+        "1 | Survival_1 | 0 | Hagga Basin | hagga | 7778 | 7888 | f | t",
+        `45 | PolarCap_1 | 0 | PolarCap_1_0 | ${firstAlive ? "polar-1" : ""} | 7781 | 7891 | f | ${firstAlive ? "t" : "f"}`,
+        `46 | PolarCap_1 | 1 | PolarCap_1_1 | ${secondAssigned ? "polar-2" : ""} | 7782 | 7892 | f | ${secondAlive ? "t" : "f"}`
+      ].join("\n") },
+      readiness: { stdout: "" }
+    });
+  }
+  runtime(false, false, false);
+  api.sietches.mockResolvedValue({ stdout: "PolarCap_1 2 1 14Gi Shared Worlds", exitCode: 0 });
+  const props = renderMapsPanel();
+  let finishTask!: () => void;
+  const taskCompletion = new Promise<void>((resolve) => { finishTask = resolve; });
+  props.waitForTaskWithUpdates.mockImplementation(async (task, update) => {
+    update({ ...task, status: "running", progressMessage: "Restarting Survival_1 so it registers with the new Director..." });
+    await taskCompletion;
+    return { ...task, status: "succeeded" };
+  });
+  const parent = (await screen.findByText("Polar Sink")).closest("tr") as HTMLElement;
+  fireEvent.click(within(parent).getByRole("button", { name: "Edit" }));
+  fireEvent.change(screen.getByLabelText("Always On Worlds"), { target: { value: "2" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" }));
+  expect(await screen.findByText("Saving Polar Sink Settings")).toBeVisible();
+  expect(screen.queryByText("Map Settings Saved.")).toBeNull();
+  finishTask();
+  const waitingMessage = "Waiting for map startup.";
+  expect(await screen.findByText(waitingMessage)).toBeVisible();
+
+  fireEvent.click(within(parent).getByRole("button", { name: "Close" }));
+  expect(screen.getByText(waitingMessage).closest(".home-task-result")).toBeVisible();
+  runtime(true, true, false);
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => expect(JSON.parse(localStorage.getItem("dune.maps.result") || "{}").result?.startupTargets).toHaveLength(1));
+  expect(screen.getByText(waitingMessage).closest(".map-result-fading")).toBeNull();
+
+  runtime(true, true, true);
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => expect(screen.getByText(waitingMessage).closest(".map-result-fading")).toBeTruthy());
+  await waitFor(() => expect(screen.queryByText(waitingMessage)).toBeNull());
+});
+
+it("waits for the selected map to start after switching it to Always On", async () => {
+  const api = stubMapsApi();
+  const map = "CB_Dungeon_ThePit";
+  function runtime(alive: boolean) {
+    api.status.mockResolvedValue({
+      maps: { stdout: JSON.stringify({ maps: [{ map, status: alive ? "Loading" : "Not Running", mode: alive ? "Always On" : "Dynamic", memory: "4 GB" }] }) },
+      services: { stdout: `30 | ${map} | 0 | The Pit | ${alive ? "the-pit" : ""} | 7781 | 7891 | f | ${alive ? "t" : "f"}` },
+      readiness: { stdout: "" }
+    });
+  }
+  runtime(false);
+  api.saveMapSettings.mockResolvedValue({ task: { id: "the-pit-save", status: "succeeded" } });
+  renderMapsPanel();
+  const mapRow = (await screen.findByText("The Old Quarry")).closest("tr") as HTMLElement;
+  fireEvent.click(within(mapRow).getByRole("button", { name: "Edit" }));
+  fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "always-on" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" }));
+  expect(await screen.findByText("Waiting for map startup.")).toBeVisible();
+  runtime(true);
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => expect(screen.getByText("Waiting for map startup.").closest(".map-result-fading")).toBeTruthy());
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.removeItem("dune.maps.result");
   invalidateInstanceNames();
 });
 

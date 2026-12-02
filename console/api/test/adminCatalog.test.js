@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -496,13 +496,12 @@ test("real catalog carries the verified stack sizes for the seeded items", () =>
 });
 
 // T2MuaddibComponent ("Muad'Dib Corpse" -- Muad'Dib is Fremen for kangaroo
-// mouse) is a corpse-type item and doesn't stack, matching the same pattern
-// as Mouse_Corpse/Corpse (both externally confirmed stackSize 1, see #431's
-// stack-size/resource-type correlation analysis). Operator-stated from the
-// live game (2026-08-20, issue #441) after the item 404'd against the
-// external source used to verify the rest of this catalog.
-test("real catalog carries the verified stack size for T2MuaddibComponent", () => {
-  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 1);
+// mouse). It was 1 from the operator's 2026-08-20 statement (issue #441), when
+// the item 404'd against the external source. The game's own item table
+// (DT_BaseItems, StackAndDurability.MaxStackSize) says 500, and the operator
+// chose on 2026-12-01 to match the game, so the catalog now carries 500.
+test("real catalog carries the game's stack size for T2MuaddibComponent", () => {
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 500);
 });
 
 // Bulk curation (2026-08-20, issue #431): all 91 remaining externally
@@ -528,19 +527,53 @@ test("bulk-curated catalog carries the verified stack size for a representative 
 });
 
 // Coverage sentinel: every raw_resource/refined_resource/component item
-// must now carry a curated stackSize EXCEPT the two still awaiting live-game
-// verification (issue #441). Catches a future catalog edit silently
+// must carry a curated stackSize. Catches a future catalog edit silently
 // dropping a curated value, or a new item added to these groups without
-// stackSize curation being remembered.
-test("every fillable-group item has a curated stackSize except the two still under verification", () => {
+// stackSize curation being remembered. (The two items that 404ed against
+// the external source, T4ShieldWallComponent and
+// ExperimentalWindTurbineComponent, were resolved from the game's own item
+// tables -- see the next test -- so no exception remains.)
+test("every fillable-group item has a curated stackSize", () => {
   const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
-  const stillUnverified = new Set(["T4ShieldWallComponent", "ExperimentalWindTurbineComponent"]);
   const missing = items
     .filter((item) => ["raw_resource", "refined_resource", "component"].includes(item.group))
-    .filter((item) => !stillUnverified.has(item.id))
     .filter((item) => !(Number.isInteger(item.stackSize) && item.stackSize > 0))
     .map((item) => item.id);
   assert.deepEqual(missing, []);
+});
+
+// Stackable items without a curated stackSize a give or fill of
+// one of these used to insert a single row holding the whole quantity, past
+// what the game allows. The limits are the game's own: the largest stack in
+// its item tables (DT_BaseItems_*, StackAndDurability.MaxStackSize). Checked
+// against the catalog's 104 earlier curated values: 103 identical. Spot-check
+// one item per distinct limit.
+test("stackable items that had no stackSize carry the game's own limit", () => {
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SolarisCoin"), 50000);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "EventRaiderToken"), 50000);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "AtreidesReputation"), 10000);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HeavyAmmo"), 1000);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Ammo"), 1000);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Dew"), 1000);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "WeldingMaterial"), 500);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T4ShieldWallComponent"), 500);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "RocketAmmo"), 250);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SpiceAddictionConsumable_01"), 200);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "MissionariaProtectivaDoc3"), 10);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "LandsraadMiningLaser"), 6);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SaphoJuice"), 5);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "JourneyElaccaShipment"), 3);
+  // game 1.6.0 items, and three healkits the first pass missed
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Polarcap_ColdProtection_Consumable_T2"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_2"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_3"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_4"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Halloween_Consumable"), 20);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HalloweenCoin"), 50000);
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SurveyProbe_1"), 10);
+  // matches the game's table (500) since 2026-12-01, see the dedicated test above
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T2MuaddibComponent"), 500);
 });
 
 // Volume placeholder correction (issue #440, 2026-08-20): every
@@ -584,4 +617,31 @@ test("no fillable-group item still carries the 1.0 volume placeholder, except co
     .filter((item) => Number(item.volume) === 1.0)
     .map((item) => item.id);
   assert.deepEqual(stillPlaceholder, []);
+});
+
+test("rows with an unfinished game name are flagged and listed after the named items", () => {
+  assert.equal(hasPlaceholderName({ name: "XX_Cut" }), true);
+  assert.equal(hasPlaceholderName({ name: "PH_Stim Blueprint" }), true);
+  assert.equal(hasPlaceholderName({ name: "NA_Quality Test Schematic" }), true);
+  assert.equal(hasPlaceholderName({ name: "CONTRACT_CONTRACTRAMIATONEMENTDETONATOR_NAME" }), true);
+  assert.equal(hasPlaceholderName({ name: "Dew" }), false);
+  assert.equal(hasPlaceholderName({ name: "Insulated Stillsuit Boots" }), false);
+
+  const flagged = resolveCatalogItem(REAL_REPO_ROOT, { itemId: "LandsraadEnvironmentalControlStimBlueprint" });
+  assert.equal(flagged.placeholderName, true);
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: "Dew" }).placeholderName, undefined);
+
+  const rows = listCatalogItems(REAL_REPO_ROOT, { limit: 10000 });
+  const firstFlagged = rows.findIndex((row) => row.placeholderName);
+  assert.ok(firstFlagged > 0);
+  assert.ok(rows.slice(firstFlagged).every((row) => row.placeholderName), "a named item is listed after a placeholder one");
+  assert.ok(rows.filter((row) => row.placeholderName).length >= 40);
+});
+
+// Game 1.6.0 retired these two: EventChoamCargo is disabled in the item table
+// and Emote_SillySalute is deprecated.
+test("items the game has retired are not in the catalog", () => {
+  const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => item.id));
+  assert.equal(ids.has("EventChoamCargo"), false);
+  assert.equal(ids.has("Emote_SillySalute"), false);
 });
