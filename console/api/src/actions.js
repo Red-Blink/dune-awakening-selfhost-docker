@@ -862,6 +862,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/research-items\/unlock$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/research-items\/unlock-all$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/crafting-recipes\/unlock-all$/, action: "players:grant" },
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/research-items\/unlock-group$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/specializations\/add-xp$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/specializations\/grant-max$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/specializations\/keystones\/grant-all$/, action: "players:grant" },

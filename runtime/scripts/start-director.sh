@@ -75,9 +75,13 @@ if [ -s runtime/generated/director-character-transfer.ini ]; then
   ' runtime/generated/director-character-transfer.ini >> runtime/director/config/director_config.ini
 fi
 
+# Host installs do not ship jq, and a missing jq read as "map not in the
+# catalog", which silently dropped the Polar Sink and Facility sections.
 has_catalog_map() {
   [ -s runtime/generated/server-catalog.json ] &&
-    jq -e --arg map "$1" 'any(.[]; .map == $map)' runtime/generated/server-catalog.json >/dev/null
+    python3 -c 'import json, sys
+catalog = json.load(open("runtime/generated/server-catalog.json"))
+sys.exit(0 if any(isinstance(row, dict) and row.get("map") == sys.argv[1] for row in catalog) else 1)' "$1"
 }
 
 cat >> runtime/director/config/director_config.ini <<'EOF'
@@ -122,99 +126,201 @@ QueueFailLocation=-32289.657183, -138433.689956, 500.000000
 [CB_Story_Hephaestus]
 PlayerHardCap=1
 KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=278.255458, -45336.603485, 500.000000
 NumExtraServers=0
 
 [CB_Story_Ecolab_Carthag]
 PlayerHardCap=1
 KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=14560.111047, -78569.378242, 2390.000000
 NumExtraServers=0
 
 [CB_Story_WaterFatManor]
 PlayerHardCap=1
 KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=38542.170095, -89861.716059, 1700.000000
 NumExtraServers=0
 
 [CB_Arrakis_Generic_Sietch_Room]
 PlayerHardCap=1
 KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Survival_1
+QueueFailLocation=-144599.7, -246176.2, 1265.6
 NumExtraServers=0
 
 [CB_Arrakis_Story_Paranoid_PrayerRoom]
 PlayerHardCap=1
 KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Survival_1
+QueueFailLocation=-298368.2, -206812.8, 1948.7
 NumExtraServers=0
 
 [CB_Arrakis_Story_Glutton_DiningRoom]
 PlayerHardCap=1
 KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Survival_1
+QueueFailLocation=146334.6, -132665.4, 6837.8
 NumExtraServers=0
 
 [CB_Story_DestroyedZanovar]
 PlayerHardCap=1
 KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=36871.078528, -99648.087500, 1153.591409
 NumExtraServers=0
 
 [CB_Story_OrbitalMonitor]
 PlayerHardCap=1
 KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=36871.078528, -99648.087500, 1153.591409
 NumExtraServers=0
 
 [CB_Dungeon_Hephaestus]
+PlayerHardCap=1
+MaxParties=1
+KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=60278.3, -17656.6, 500.0
 NumExtraServers=0
 
 [CB_Dungeon_OldCarthag]
+PlayerHardCap=1
+MaxParties=1
+KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=14560.111047, -78569.378242, 2390.000000
 NumExtraServers=0
 
 ; Preserve the native event contract: one party of up to four players.
 [CB_Halloween_Event_Shipwreck_01]
 PlayerHardCap=4
 MaxParties=1
+AllowQueueingOnLogin=false
 QueueFailMap=Overmap
+QueueFailLocation=-41949.661852, -113319.995006, 2074.113113
 
 [CB_Ecolab_Bronze_Green_024]
+PlayerHardCap=4
+MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=46670.000000,-47954.000000, 1600.000000
 NumExtraServers=0
 
 [CB_Ecolab_Bronze_Green_089]
+PlayerHardCap=4
+MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=-6370.000000, -71040.000000, 664.000000
 NumExtraServers=0
 
 [CB_Ecolab_Bronze_Green_136]
+PlayerHardCap=4
+MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=26980.000000, -75485.000000, 0.000000
 NumExtraServers=0
 
 [CB_Ecolab_Bronze_Green_152]
+PlayerHardCap=4
+MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=-6140.160848,-115209.689765, 1465.625190
 NumExtraServers=0
 
 [CB_Ecolab_Bronze_Green_195]
+PlayerHardCap=4
+MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=4760.000000, -81010.000000, 0.000000
 NumExtraServers=0
 
 [CB_Overland_M_01]
+PlayerHardCap=4
+MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=45227.908650, -62924.369047, 130.000000
 NumExtraServers=0
 
 [CB_Overland_S_04]
+PlayerHardCap=4
+MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=-22975.685896, -65113.079227, 600.000000
 NumExtraServers=0
 
 [CB_Overland_S_05]
+PlayerHardCap=4
+MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=11672.526897, -93728.259750, 1250.000000
 NumExtraServers=0
 
 [CB_Overland_S_06]
-NumExtraServers=0
+PlayerHardCap=4
 MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=-4739.667957, -59417.076442, 2470.000000
+NumExtraServers=0
 
 [CB_Overland_S_07]
-NumExtraServers=0
+PlayerHardCap=4
 MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=422.526897, -91826.259750, 1250.000000
+NumExtraServers=0
 
 [CB_Overland_S_08]
-NumExtraServers=0
+PlayerHardCap=4
 MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=-31145.000000, -15159.000000, 450.000000
+NumExtraServers=0
 
 [CB_Story_BanditFortress01]
+PlayerHardCap=4
+MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=11672.526897,-95150.259750, 1394.000000
 NumExtraServers=0
 
 [CB_Dungeon_ThePit]
+PlayerHardCap=4
+MaxParties=1
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=22636.000000, -14506.000000, 450.000000
 NumExtraServers=0
 
 [SH_Arrakeen]
 PlayerHardCap=80
+QueueFailMap=Overmap
+QueueFailLocation=40083.099918, -94483.577649, 610.000000
 ShouldUpdatePlayerCountOnFls=false
 AllowGroupTravel=false
 NumExtraServers=0
@@ -222,36 +328,54 @@ MinServers=0
 
 [SH_HarkoVillage]
 PlayerHardCap=80
+QueueFailMap=Overmap
+QueueFailLocation=-19327.278891, -53446.194066, 664.000000
 ShouldUpdatePlayerCountOnFls=false
 AllowGroupTravel=false
 NumExtraServers=0
 MinServers=0
 
 [Story_ArtOfKanly]
-PlayerHardCap=30
+PlayerHardCap=15
+KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=SH_HarkoVillage
+QueueFailLocation=9108.0, -567.0, 13913.0
 ShouldUpdatePlayerCountOnFls=false
 AllowGroupTravel=false
 NumExtraServers=0
 
 [Story_Faction_Outpost_Atre]
 PlayerHardCap=1
+MaxParties=1
+KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=16495.004851, -65186.816235, 2120.000000
 ShouldUpdatePlayerCountOnFls=false
 AllowGroupTravel=false
-KeepPartiesTogether=false
 NumExtraServers=0
 
 [Story_Faction_Outpost_Hark]
 PlayerHardCap=1
+MaxParties=1
+KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=13184.358656, -62286.091564, 2120.000000
 ShouldUpdatePlayerCountOnFls=false
 AllowGroupTravel=false
-KeepPartiesTogether=false
 NumExtraServers=0
 
 [Story_HeighlinerDungeon]
 PlayerHardCap=1
+MaxParties=1
+KeepPartiesTogether=false
+AllowQueueingOnLogin=false
+QueueFailMap=Overmap
+QueueFailLocation=47132.526897, -126618.259750, 1120.000000
 ShouldUpdatePlayerCountOnFls=false
 AllowGroupTravel=false
-KeepPartiesTogether=false
 NumExtraServers=0
 EOF
 
@@ -259,7 +383,77 @@ if has_catalog_map PolarCap_1; then
   printf '\n[PolarCap_1]\nNumExtraServers=0\nMinServers=0\n' >> runtime/director/config/director_config.ini
 fi
 if has_catalog_map CB_Dungeon_TheFacility; then
-  printf '\n[CB_Dungeon_TheFacility]\nNumExtraServers=0\n' >> runtime/director/config/director_config.ini
+  # Funcom's own 1.6.0 director_config.ini admits one party of up to four
+  # players per copy of the Facility. Without these values the Director fills
+  # one copy with several parties, and a party member who was not in the
+  # copy's instance lock is refused (TravelFail_PlayerNotIncludedInInstanceLock).
+  printf '\n[CB_Dungeon_TheFacility]\nPlayerHardCap=4\nMaxParties=1\nAllowQueueingOnLogin=false\nQueueFailMap=Overmap\nQueueFailLocation=-3619.800000, 3846.100000, 450.000000\nNumExtraServers=0\n' >> runtime/director/config/director_config.ini
+fi
+
+# Funcom's own caps, party rules and queue-failure destinations for the story,
+# DLC and hub maps this file did not yet describe (copied from the stock
+# director_config.ini in the Director image). Written only when the server's
+# map catalog has the map, like the sections above.
+if has_catalog_map Story_ProcesVerbal; then
+  cat >> runtime/director/config/director_config.ini <<'EOF'
+
+[Story_ProcesVerbal]
+PlayerHardCap=20
+AllowQueueingOnLogin=false
+QueueFailMap=SH_Arrakeen
+QueueFailLocation=-1087.6, -843.1, 52331.5
+NumExtraServers=0
+EOF
+fi
+if has_catalog_map DLC_Story_LostHarvest; then
+  cat >> runtime/director/config/director_config.ini <<'EOF'
+
+[DLC_Story_LostHarvest]
+PlayerHardCap=20
+NumExtraServers=0
+EOF
+fi
+if has_catalog_map DLC_Story_LostHarvest_EcolabA; then
+  cat >> runtime/director/config/director_config.ini <<'EOF'
+
+[DLC_Story_LostHarvest_EcolabA]
+PlayerHardCap=20
+AllowQueueingOnLogin=false
+QueueFailMap=Survival_1
+QueueFailLocation=-267053.3, -406807.3, 5546.4
+NumExtraServers=0
+EOF
+fi
+if has_catalog_map DLC_Story_LostHarvest_EcolabB; then
+  cat >> runtime/director/config/director_config.ini <<'EOF'
+
+[DLC_Story_LostHarvest_EcolabB]
+PlayerHardCap=20
+AllowQueueingOnLogin=false
+QueueFailMap=Survival_1
+QueueFailLocation=-358716.5, -256879.3, 665.2
+NumExtraServers=0
+EOF
+fi
+if has_catalog_map DLC_Story_LostHarvest_ForgottenLab; then
+  cat >> runtime/director/config/director_config.ini <<'EOF'
+
+[DLC_Story_LostHarvest_ForgottenLab]
+PlayerHardCap=20
+AllowQueueingOnLogin=false
+QueueFailMap=Survival_1
+QueueFailLocation=147114.8, -295481.5, -15773.8
+NumExtraServers=0
+EOF
+fi
+if has_catalog_map SH_FallenLight; then
+  cat >> runtime/director/config/director_config.ini <<'EOF'
+
+[SH_FallenLight]
+PlayerHardCap=80
+NumExtraServers=0
+MinServers=0
+EOF
 fi
 
 if [ -s runtime/generated/director-deepdesert-dual.ini ]; then

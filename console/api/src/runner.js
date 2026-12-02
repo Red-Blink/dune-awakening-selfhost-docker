@@ -765,7 +765,8 @@ function validateVehicleId(value) {
   throw new Error("Invalid vehicle id");
 }
 
-function validateVehicleTemplate(value) {
+// Exported so the vehicle catalog test checks every template against this rule itself.
+export function validateVehicleTemplate(value) {
   const raw = String(value || "").trim();
   if (/^[A-Za-z0-9_./:-]{1,160}$/.test(raw)) return raw;
   throw new Error("Invalid vehicle template");

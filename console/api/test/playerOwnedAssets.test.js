@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { redactSharedWith, ownedListOptions, ownPawnId, playerMayCall, effectiveAccess, ownedViewForSession, statusBodyForSession } from "../src/playerOwnedScope.js";
-import { listOwnedStorage } from "../src/duneDb.js";
+import { listOwnedStorage, storageBuildingTypeKeys } from "../src/duneDb.js";
 
 // #1276: a player sees only the bases/vehicles/storage they OWN (rank 1), and
 // never another player's name on them.
@@ -68,7 +68,9 @@ test("listOwnedStorage binds only the caller's controller id and joins only the 
   await listOwnedStorage(db, "55");
   const q = calls.find((c) => c.sql.includes("from dune.placeables p"));
   assert.ok(q, "storage query not issued");
-  assert.deepEqual(q.values, [55]);
+  assert.deepEqual(q.values, [55, storageBuildingTypeKeys()]);
+  assert.match(q.sql, /lower\(p\.building_type\) = any\(\$2::text\[\]\)/);
+  assert.doesNotMatch(q.sql, /_Placeable/i, "no building_type is spliced into the SQL");
   assert.match(q.sql, /join dune\.permission_actor_rank par on par\.permission_actor_id = afe\.actor_id\s+and par\.player_id = \$1 and par\.rank = 1/);
   assert.doesNotMatch(q.sql, /left join dune\.permission_actor_rank par/);
 });

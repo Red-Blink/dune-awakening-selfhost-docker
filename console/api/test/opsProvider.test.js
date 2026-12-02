@@ -182,7 +182,7 @@ test("opsInventoryProvider returns real inventory/storage data wrapped in { ok, 
       if (text.includes("from dune.items i") && text.includes("group by i.template_id")) {
         return { rows: [{ template_id: "Stone", count: 5, total_stack: 2477 }] };
       }
-      if (text.includes("from dune.placeables p") && text.includes("building_type in")) {
+      if (text.includes("from dune.placeables p") && text.includes("lower(p.building_type) = any(")) {
         return { rows: [{ id: 13, name: "", class: "SpiceSilo_Placeable", map: "HaggaBasin", item_count: 5, owner_name: "Sihaya" }] };
       }
       return null;
@@ -284,7 +284,7 @@ test("opsDashboardProvider aggregates a mix of real data and planned placeholder
       if (text.includes("from dune.items i") && text.includes("group by i.template_id")) {
         return { rows: [{ template_id: "Stone", count: 2, total_stack: 100 }] };
       }
-      if (text.includes("from dune.placeables p") && text.includes("building_type in")) {
+      if (text.includes("from dune.placeables p") && text.includes("lower(p.building_type) = any(")) {
         return { rows: [{ id: 1, name: "", class: "GenericContainer_Placeable", map: "HaggaBasin", item_count: 2, owner_name: "Test" }] };
       }
       return null;

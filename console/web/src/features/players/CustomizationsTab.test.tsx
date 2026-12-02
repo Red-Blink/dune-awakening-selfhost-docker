@@ -112,7 +112,7 @@ describe("CustomizationsTab", () => {
     const confirmAction = vi.fn().mockResolvedValue(false);
     vi.mocked(playersApi.customizations).mockResolvedValue({
       groups: [{ id: "filmic-archive", name: "Filmic Archive", count: 1 }],
-      rows: [{ itemId: "MTX_Fremen_FedaykinArmor_SetVariant", name: "Aegis of an Unwalked Path Armor", groupId: "filmic-archive", group: "Filmic Archive", status: "Available", requiredDlc: "Filmic Archive", image: "/images/items/MTX_Fremen_FedaykinArmor_SetVariant.png" }],
+      rows: [{ itemId: "MTX_Fremen_FedaykinArmor_SetVariant", name: "Aegis of an Unwalked Path", groupId: "filmic-archive", group: "Filmic Archive", status: "Available", requiredDlc: "Filmic Archive", image: "/images/items/MTX_Fremen_FedaykinArmor_SetVariant.png" }],
       capabilities: { customizationOwnership: false, customizationPending: true }
     });
     render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={confirmAction} />);
