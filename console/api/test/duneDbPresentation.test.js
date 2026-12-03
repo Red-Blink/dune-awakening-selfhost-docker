@@ -174,6 +174,7 @@ test("schematic catalog helpers map item schematics to crafting recipes", () => 
   ]), [
     {
       recipeId: "HealthPackRecipe",
+      itemId: "HealthPackSchematic",
       displayName: "Healkit",
       category: "Essentials",
       source: "Schematics",
@@ -181,6 +182,7 @@ test("schematic catalog helpers map item schematics to crafting recipes", () => 
     },
     {
       recipeId: "WaterCistern_Patent",
+      itemId: "WaterCistern_Patent",
       displayName: "Water Cistern Patent",
       category: "Water Discipline",
       source: "Building Patents",

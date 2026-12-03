@@ -11,6 +11,8 @@ import { ItemCatalogSelector, ItemGradeSelect, PackageItemPreview, catalogItemId
 import { firstDefined, formatCell } from "../../lib/display";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions } from "../../lib/augmentEligibility";
 import { PlayerCategoryIconRail, RESEARCH_TAB_ICON_KEY, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
+import { RowNameWithPicture } from "./RowNameWithPicture";
+import { itemPictureUrl, researchRowPicture } from "./researchRowPictures";
 import { ResearchCardResult, ResearchTabCardsView, type ResearchCardFocusRequest, type ResearchCardResultState } from "./ResearchTabCardsView";
 import { buildResearchCards, groupFailedMessage, groupConfirmMessage, groupResultLines, isResearchTabValue, researchTabValue, type ResearchCard, type ResearchGroupResult, type ResearchTabEntry, type ResearchTabInfo } from "./researchTabCards";
 import { PlayerDetailTab } from "./PlayerDetailTab";
@@ -30,7 +32,7 @@ import type { RestartGate } from "../server/restartQueueGuard";
 
 const PlayerBasesPanel = lazy(() => import("../bases/BasesPanel").then((module) => ({ default: module.BasesPanel })));
 
-type CraftingRecipeRow = { recipeId: string; displayName: string; category: string; source: string; qualityLevel: number; unlocked: boolean };
+type CraftingRecipeRow = { recipeId: string; itemId: string; displayName: string; category: string; source: string; qualityLevel: number; unlocked: boolean };
 type ResearchItemRow = { itemKey: string; displayName: string; category: string; productGroup: string; tab?: string; stackOf?: string; type: string; unlockedState: string; unlocked: boolean; isNew: boolean; recipeId: string; recipeUnlocked: boolean; unlockKind: string; unlockId: string; unlockMaterialized: boolean; researchPurchased: boolean; locked?: boolean; actionable: boolean; needsUnlockRepair: boolean };
 type SkillModuleCatalogRow = { skillModule: string; category: string; id: string; maxLevel: number };
 type LearnedSkillModuleRow = { module_id?: unknown; moduleId?: unknown; id?: unknown; level?: unknown; rank?: unknown; skill_points_spent?: unknown; skillPointsSpent?: unknown };
@@ -461,6 +463,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       const response = await playersApi.craftingRecipes(dbPlayerId);
       playerAdmin_setCraftingRows((response.rows || []).map((row) => ({
         recipeId: String(row.recipeId || ""),
+        itemId: String(row.itemId || ""),
         displayName: String(row.displayName || row.recipeId || ""),
         category: String(row.category || "Essentials"),
         source: String(row.source || "Unknown"),
@@ -1149,6 +1152,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       rowKey={(row) => String(row.recipeId)}
       renderCell={(row, col) =>
         col === "recipeId" ? <code>{String(row.recipeId)}</code> :
+        col === "recipeName" ? <RowNameWithPicture src={itemPictureUrl(String(row.itemId || ""))} name={formatCell(row[col])} /> :
         col === "source" ? friendlyCraftingSource(String(row.source)) :
         formatCell(row[col])
       }
@@ -1172,7 +1176,10 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       resizableColumns
       tableClassName="playerAdmin_schematicTable playerAdmin_researchTable"
       rowKey={(row) => String(row.itemKey)}
-      renderCell={(row, col) => col === "itemKey" ? <code>{String(row.itemKey)}</code> : formatCell(row[col])}
+      renderCell={(row, col) =>
+        col === "itemKey" ? <code>{String(row.itemKey)}</code> :
+        col === "researchName" ? <RowNameWithPicture src={researchRowPicture(String(row.itemKey))} name={formatCell(row[col])} /> :
+        formatCell(row[col])}
       secondaryAction={(row) => <InlineActionResult result={playerAdmin_actionResult} resultKey={`research:${row.itemKey}`} />}
       secondaryActionLabel="Result"
       secondaryActionClassName="playerAdmin_schematicResultCell"

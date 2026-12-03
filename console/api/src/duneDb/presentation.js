@@ -326,6 +326,8 @@ export function craftingRecipeCatalogRows(items = []) {
       if (!recipeId) return null;
       return {
         recipeId,
+        // The catalog item the row lists (the schematic, or the building patent): the console shows its picture next to the name.
+        itemId: String(item.id),
         displayName: String(item.name || "").trim() || recipeDisplayName(recipeId),
         category: recipeCategory(recipeId),
         source: category === "buildings" ? "Building Patents" : "Schematics",
