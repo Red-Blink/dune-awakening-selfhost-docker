@@ -188,12 +188,9 @@ None of the delete routes (`DELETE …/items/{itemId}`, Delete Selected, Delete 
 stopped. An earlier version of delete refused all three until it could verify a safely-stopped map, on the
 theory that a running map's own in-memory/autosave state could resurrect or conflict with a row deleted
 out from under it. Extensive live testing (the same investigation that produced
-`docs/incidents/INC-2026-08-19-VOLUME-OVERRIDE-DOUBLE-MULTIPLIED.md`) found two things that together make
+`docs/incidents/INC-2026-08-19-VOLUME-OVERRIDE-DOUBLE-MULTIPLIED.md`) found what makes
 that theory wrong:
 
-- The standalone Storage tab's own delete route (`storageRemoveItemsRoute` → `duneDb.removeItemsFromStorage`)
-  has **never** gated on map state at all, and has been tested for hours and shipped without incident. This
-  is the established precedent this feature now matches.
 - The live game engine only reads/claims a container's item rows from Postgres **at server startup** — proven
   directly by incident `INC-2026-07-31-001`'s audit-trigger
   evidence, never mid-session. A database-side delete while the map stays running is therefore exactly as
@@ -242,11 +239,11 @@ row — unacceptable for a destructive operation.
 ```
 { supported, baseId,
   groups:     [{ key, name, containerCount, itemCount }],
-  containers: [{ placeableId, name, typeName, group, usedSlots, maxSlots, currentVolume, maxVolume, itemCount,
-                 items: [{ templateId, name, quantity }] }],
+  containers: [{ placeableId, name, typeName, group, usedSlots, maxSlots, currentVolume, maxVolume, volumeComplete,
+                 itemCount, items: [{ templateId, name, quantity }] }],
   items:      [{ templateId, name, image, category, quantity, containerCount,
                  containers: [{ placeableId, name, typeName, group, quantity }] }],
-  totals:     { items, distinct, containers, usedSlots, maxSlots, currentVolume, maxVolume } }
+  totals:     { items, distinct, containers, usedSlots, maxSlots, currentVolume, maxVolume, volumeComplete } }
 ```
 
 One response backs both views, so switching between Items and Containers never refetches. Item `name`/`category` come from `adminItemMetadata()` over `runtime/data/admin-items.json`, falling back to the raw `template_id`; `image` resolves through `itemImagePath()` and falls back to `image-unavailable.png`.
@@ -257,21 +254,16 @@ One response backs both views, so switching between Items and Containers never r
 in "Per-container slots" below** — a schema without `dune.inventories.max_item_volume` or
 `dune.items.volume_override` degrades both to `0` rather than failing the tab, and the UI shows "—" instead
 of a percentage, or withholds the row entirely on a per-container card, whenever `maxVolume` is `0`.
-`currentVolume` sums `volume_override × stack_size` per inventory, since `volume_override` itself stores
-each item's **PER-UNIT** volume, not a per-stack total (see "`volume_override` is per-unit, not per-stack"
-below for why) — the same convention `giveItemToStorage`/`fillItemToStorage` use for their own volume-cap
+`currentVolume` sums unit volume × `stack_size` per inventory, where the unit volume is `volume_override`
+(which stores each item's **PER-UNIT** volume, not a per-stack total — see "`volume_override` is per-unit,
+not per-stack" below) or, when that is `NULL`, the item catalog's volume for the template
+(`resolvedItemUnitVolume`). A row with neither is skipped from the sum and sets `volumeComplete: false` on
+its container and on `totals`; the UI then labels the figure "Known volume" and prefixes the percentage with
+`≥` (for example "Known volume ≥42%"), since the real usage is at least that. Per-container cards show
+"Known Volume" with the same `≥` prefix, and `GET /api/bases/{baseId}/containers/{placeableId}` returns
+`volumeComplete` on the container and on each inventory. This is the same convention `giveItemToStorage`/`fillItemToStorage` use for their own volume-cap
 checks (see "Both Give and Fill enforce the same slot and volume caps" below), so a displayed volume total
 always agrees with what the next give/fill against that container will actually enforce.
-
-**Why this exists instead of a backfill:** an item given via the storage give-item route before it started
-recording `volume_override` (or given directly by the game engine) has a permanent `NULL` there, which
-every `sum(coalesce(volume_override, 0))` query already treats as `0` — so a pre-existing container's real
-volume usage was silently invisible rather than wrong. A one-time backfill script was considered and
-rejected: it would mean running an `UPDATE` against every operator's live `dune.items` table on their next
-pull, which is exactly the update-path risk Strict Requirement 0/26 exist to catch for a LOW-MEDIUM
-accuracy gap in a capacity message, not a data-integrity or security issue. Surfacing the real, current
-total directly — rather than trying to reconstruct history that was never recorded — was judged the lower-risk
-fix.
 
 **A container's `items[]` is not its stacks.** Rows sharing a template are merged into one entry, so `items.length` is the number of distinct templates and is **≤ `usedSlots`**. On the reference base, Chem Storage fills 8 slots with 3 templates, and 5 of 17 containers disagree the same way. The UI therefore says "3 distinct", never "3 stacks" — the stack count is `usedSlots`, already shown as Slots Used. The type is named `BaseInventoryEntry` rather than `…Stack` for the same reason.
 
@@ -282,8 +274,8 @@ filter, both of which genuinely mean distinct templates. The per-slot truth live
 
 ```
 GET /api/bases/{baseId}/containers/{placeableId}
-{ supported, found, baseId, placeableId, typeName, group, maxSlots, usedSlots, maxVolume, currentVolume,
-  inventories: [{ inventoryId, maxSlots, usedSlots, maxVolume, currentVolume,
+{ supported, found, baseId, placeableId, typeName, group, maxSlots, usedSlots, maxVolume, currentVolume, volumeComplete,
+  inventories: [{ inventoryId, maxSlots, usedSlots, maxVolume, currentVolume, volumeComplete,
                   slots: [{ itemId, templateId, name, positionIndex, quantity,
                             qualityLevel, currentDurability, maxDurability,
                             augments: [{ templateId, name, qualityLevel }] }] }],
@@ -570,8 +562,8 @@ map keeps running** at any time. If a console insert and a live in-game action l
 in-game, though not deleted or corrupted. This was directly reproduced and traced end-to-end through
 `dune.item_audit_log`, not inferred.
 
-**Give and Give Multiple mitigate this** (per explicit operator direction): `nextHighPositionIndex()` in
-`duneDb.js` picks the **highest unused slot below `max_item_count`** instead of the lowest-next-free slot
+**Give and Give Multiple mitigate this** (per explicit operator direction): `createStackPositionClaimer(..., "high")` (Give) and the
+matching inline `claimPositionIndex()` (Give Multiple) in `duneDb.js` pick the **highest unused slot below `max_item_count`** instead of the lowest-next-free slot
 the old convention used. In-game additions/moves typically fill a container low-to-high starting from slot
 0, so inserting from the high end reduces — does not eliminate — the chance of colliding with a slot the
 engine is about to claim. A genuinely full or nearly-full container can still collide; this is a
@@ -716,6 +708,12 @@ volume check against the same container silently undercounted real usage. Fixed 
 volume accounting exactly (`volume_override` on an inserted row is the item's declared **per-unit** volume —
 see "`volume_override` is per-unit, not per-stack" immediately below for why it is not the stack's total).
 
+Give, Give Multiple and Fill resolve every existing stack's unit volume the same way the read path does
+(`volume_override`, else the catalog volume) and, when the container has a volume cap (and, for Give and Fill, the item has a volume), refuse to add anything when a stack's volume cannot be
+determined (`requireCompleteInventoryVolume`). The error starts "Storage volume cannot be calculated safely
+because …" and names up to three templates (plus "and N more") that have no known item volume; it asks the
+operator to remove the unknown item or update the item catalog before adding more.
+
 ### `volume_override` is per-unit, not per-stack
 
 **A real, live in-game bug, not a design choice.** `dune.items.volume_override` is stored as
@@ -782,9 +780,8 @@ restarts** — the game engine only claims newly-inserted `dune.items` rows at p
 deleted item shares a version of the same limitation in the other direction: the database row is gone
 immediately, but if the engine had already claimed and loaded that row into its own live state, the live
 map keeps showing it until the next restart. The console UI states the Give/Fill restart requirement
-directly above the panel every time it is shown, matching the standalone Storage tab's own "Apply Fills
-(Restart Survival)" note — this page deliberately does not offer an inline restart button of its own;
-Server Control and Bases already own that action, and duplicating a player-disconnecting restart trigger in
+directly above the panel every time it is shown — this page deliberately does not offer an inline restart
+button of its own; Server Control and Bases already own that action, and duplicating a player-disconnecting restart trigger in
 a third place was judged riskier than one extra tab switch.
 
 ## Removing items in bulk: Delete Selected and Delete All
@@ -856,10 +853,11 @@ and the container is only locked for that shorter window.
 refuse to guess and throw, rather than silently picking one and leaving items behind in the other.** This
 page's own "Slots hang off an inventory, not the container" section above documents that a placeable can
 back more than one surviving inventory as a general schema fact — the read path (`baseContainerSlots`)
-already sums across every qualifying inventory a placeable has for exactly this reason. Give/Fill resolve
-their target inventory with `order by id limit 1`, deterministically picking the lowest id if more than one
-ever exists (single-item delete has no such ambiguity — it resolves by the specific `itemId` it was given,
-whose `inventory_id` is already known). The two bulk functions instead throw
+already sums across every qualifying inventory a placeable has for exactly this reason. Give, Give Multiple,
+Fill and both bulk deletes resolve their target inventory through `resolveOwnedStorageContainer`, which locks
+the matching inventory rows and throws when more than one qualifies (single-item delete has no such
+ambiguity — it resolves by the specific `itemId` it was given, whose `inventory_id` is already known). The
+error is
 `"This container backs N separate inventories, which this action does not support yet. Please report this
 so it can be fixed."` — found during this feature's own Layer 3 review that an earlier version had no
 `ORDER BY`/`LIMIT` at all and took whichever row Postgres's planner returned first, which could have

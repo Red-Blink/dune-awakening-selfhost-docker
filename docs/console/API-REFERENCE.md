@@ -29,6 +29,7 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 - [Care Package System](#care-package-system)
 - [Addons](#addons)
 - [Logs & Monitoring](#logs--monitoring)
+- [Chat](#chat)
 - [Settings & Public Directory](#settings--public-directory)
 - [Localization (i18n)](#localization-i18n)
 - [IAM Policies](#iam-policies)
@@ -280,7 +281,7 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | POST | `/api/players/{playerId}/give-item-id` | Give item by template ID | `itemId`, `quantity?` (integer 1-1000000, default 1), `quality?` or `grade?` (integer 0-5), `augments?` (array, max 20; player must be offline), `augmentQuality?` (integer 1-5, default 1) |
 | POST | `/api/players/{playerId}/add-xp` | Add XP | `amount` (integer 1-100000000) |
 | POST | `/api/players/{playerId}/set-skill-points` | Set skill points | `points` (integer 0-100000; player must be online, else 409) |
-| POST | `/api/players/{playerId}/set-skill-module` | Set skill module | `module` (string, 1-120 characters), `level` (integer 0-100); player must be online, else 409 |
+| POST | `/api/players/{playerId}/set-skill-module` | Set skill module | `module` (slug-like value `[A-Za-z0-9_./:-]` up to 200 characters, or free text up to 120 characters), `level` (integer 0-100); player must be online, else 409 |
 | POST | `/api/players/{playerId}/refill-water` | Refill hydration | `amount?` (integer 1-1000000000, default 1000000) |
 | GET | `/api/players/{playerId}/customizations` | Cosmetic catalog and current status | `playerId` |
 | POST | `/api/players/{playerId}/customizations/grant` | Grant a cosmetic or set | `itemId` or `groupId` (`all` grants every group), `confirmation: "GRANT CUSTOMIZATIONS"` |
@@ -815,7 +816,7 @@ See [blueprints.md](blueprints.md) for the full import/export design.
 | GET | `/api/map/status` | Get structured status of all maps | `raw?` (`0` omits legacy command output) |
 | GET | `/api/maps/mode` | Get map mode (static/dynamic) | `map?` (query param) |
 | POST | `/api/maps/mode` | Set map mode | `map`, `mode` (`dynamic`\|`always-on`\|`overmap-active`\|`disabled`), `confirmation: "SET MAP MODE"` |
-| POST | `/api/maps/settings` | Save map settings | `map`, `partitionId?`, `mode?` (as `/api/maps/mode`; used when `modeChanged`), `memory?` (e.g. `12G`; used when `memoryChanged`), `modeChanged?`, `memoryChanged?` (at least one must be true, else 400), `confirmation: "SAVE MAP SETTINGS"` |
+| POST | `/api/maps/settings` | Save map settings | `map`, `partitionId?`, `mode?` (as `/api/maps/mode`; used when `modeChanged`), `memory?` (e.g. `12G`; used when `memoryChanged`), `modeChanged?`, `memoryChanged?` (at least one must be true, else 400), `confirmation: "SAVE MAP SETTINGS"`. For `PolarCap_1`, sending `memoryChanged` with `partitionId` returns 400 (`Set Memory per World on Polar Sink to update all its worlds.`) |
 | GET | `/api/maps/runtime-settings` | Get runtime configuration | None |
 | POST | `/api/maps/runtime-settings` | Save runtime configuration. 400 unless `hostMemoryProtectionEnabled` is a boolean | `alwaysOnStartupParallelism`, `hostMemoryProtectionEnabled` (required boolean), `hostMemoryReserveGiB?` (whole GB below physical RAM; `null` or empty for Automatic) |
 | POST | `/api/maps/reconcile` | Reconcile map state | `confirmation: "RECONCILE MAPS"` |
@@ -925,7 +926,7 @@ terminal. Without it the save only changes what the next install writes, and the
 |--------|-------|-------------|------------|
 | GET | `/api/sietches` | List sietches | None |
 | GET | `/api/sietches/dimensions` | Get sietch dimensions | `map?` (default `Survival_1`), `ids?` (`1` returns ids only) |
-| POST | `/api/sietches/update` | Update sietch config | `action` plus its fields. `set-max`, `set-active`: `map`, `count` (1-64). `set-display`: `partitionId`, `displayName`. `set-password`: `partitionId`, `password?`. `set-settings`: `partitionId`, `displayName`, `password?`. `restart`: `partitionId`. `reconcile`: `map`. `sync`, `validate`: nothing. `confirmation`: `UPDATE SIETCHES` for `set-active`, `set-display`, `set-password`, `set-settings` and `reconcile`; `RESTART SIETCH` for `restart`; none otherwise |
+| POST | `/api/sietches/update` | Update sietch config | `action` plus its fields. `set-max`, `set-active`: `map`, `count` (1-64); `set-max` also accepts `combatModes?` (`[{ world, mode }]`, `mode` `pve`\|`pvp`, `PolarCap_1` only, at most one entry per `world` 1..`count`, so at most `count` entries). `set-display`: `partitionId`, `displayName`. `set-password`: `partitionId`, `password?`. `set-settings`: `partitionId`, `displayName`, `password?`. `restart`: `partitionId`. `reconcile`: `map`. `sync`, `validate`: nothing. `confirmation`: `UPDATE SIETCHES` for `set-active`, `set-display`, `set-password`, `set-settings` and `reconcile`, and for `set-max` when `map` is `PolarCap_1`; `RESTART SIETCH` for `restart`; none otherwise |
 | GET | `/api/deepdesert` | Get Deep Desert status | None |
 | POST | `/api/deepdesert/update` | Update Deep Desert | `action` (`enable`\|`disable`\|`bootstrap`\|`repair`; required unless `instances` is sent), `instances?` (integer 1-3; when sent `action` is ignored), `thirdRole?` (`pve`\|`pvp`, default `pve`; used with `instances`), `confirmation: "UPDATE DEEP DESERT"` |
 
@@ -1141,11 +1142,23 @@ semantics.
 
 ---
 
+## Chat
+
+Opt-in Map, Guild and Proximity chat history; see [CHAT-HISTORY-RESEARCH.md](../runtime/CHAT-HISTORY-RESEARCH.md). Collection is disabled by default.
+
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| GET | `/api/chat/history` | Read stored chat, newest first. Requires `chat:read`. Returns `{ settings, state, lastCheckedAt, maxRows, maxBytes, channels, rows, total, page, limit, canConfigure }`; 400 on invalid filters | `q?` (truncated to 200 characters), `channel?` (`Map`\|`Guild`\|`Proximity`), `context?` (truncated to 180 characters), `page?` (0-10000, default 0), `limit?` (`25`\|`50`\|`100`\|`200`, default 50) |
+| POST | `/api/chat/settings` | Save collection settings. Requires `chat:configure`; audited. Returns the updated status; 400 on invalid values | `enabled` (boolean), `retentionDays` (integer 1-30). Defaults: disabled, 7 days |
+| DELETE | `/api/chat/history` | Clear stored chat history. Requires `chat:configure`; audited | None |
+
+---
+
 ## Settings & Public Directory
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| POST | `/api/settings/admin-password` | Change admin password | `currentPassword`, `newPassword` |
+| POST | `/api/settings/admin-password` | Change admin password. `newPassword` needs at least 13 characters with a lowercase letter, an uppercase letter, a digit and a symbol. Returns 400 when `ADMIN_PASSWORD` manages the password or admin authentication is disabled | `currentPassword`, `newPassword` |
 | POST | `/api/settings/web-port` | Change web console port | `port` (number 1-65535) |
 | POST | `/api/settings` | Write config | Config object |
 | GET | `/api/settings` | Get setup state | None |
@@ -1224,7 +1237,7 @@ Named, revocable bearer credentials for calling this API from outside the browse
 |--------|-------|-------------|------------|
 | GET | `/api/settings/api-keys` | List API keys, without any secret or hash | None |
 | GET | `/api/settings/api-keys/catalog` | List the namespaces a key can be scoped to, and whether each supports writes | None |
-| POST | `/api/settings/api-keys` | Create a key. Returns the full key once, in `secret` | `name`, `scopes?` (map of namespace to `"read"` \| `"write"`), `expiresAt?` (ISO date or null), `rateLimitPerMinute?` (1-10000, default 60) |
+| POST | `/api/settings/api-keys` | Create a key. Returns the full key once, in `secret` | `name`, `scopes?` (map of namespace to `"read"` \| `"write"`, or to an array of explicit action names; only the array form can grant actions a level never covers, such as `backups:download-system`), `expiresAt?` (ISO date or null), `rateLimitPerMinute?` (1-10000, default 60) |
 | PUT | `/api/settings/api-keys/{id}` | Update a key. `scopes` replaces wholesale | `id`, `name?`, `scopes?`, `enabled?`, `expiresAt?`, `rateLimitPerMinute?` |
 | DELETE | `/api/settings/api-keys/{id}` | Revoke a key permanently | `id` |
 
@@ -1337,7 +1350,7 @@ Failed requests return error objects:
 List endpoints with paginated results use these query parameters:
 - `q` — search query (optional)
 - `page` — page number (default: 0)
-- `pageSize` — results per page (default: 20)
+- `pageSize` — results per page (default: 50; `/api/players/online` defaults to 200)
 - `sortColumn` — column to sort by
 - `sortDirection` — "asc" or "desc"
 

@@ -129,7 +129,7 @@ being dropped.
   deleted characters hold none — the latter are not listed, but they are counted.
 - Each character row expands to its bases and vehicles, with account id, character-state id,
   FLS id and last-seen time.
-- **Open** on a base jumps to that base on the Bases tab, with the ID already in the search
+- **Open Base** on a base jumps to that base on the Bases tab, with the ID already in the search
   box.
 - The trash icon on a vehicle asks for confirmation, then deletes it in place or reports
   that deletion was safely queued until its running map next restarts or stops.

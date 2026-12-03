@@ -333,8 +333,9 @@ LogWorldLayout: Display: BP_DuneGameState_C_...: 'DA_DeepDesert_1_Layout_03'
                 layout selected with 678 content blocks.
 ```
 
-`/api/map/markers` reports that number as `coriolisLayout` (`0`-`11`), or
-`null` when it cannot be read. It is parsed from the log line rather than
+`/api/map/markers` reports that number as `coriolisLayout` (accepted
+range `0`-`63`; 12 layouts, `0`-`11`, ship today), or `null` when it cannot be
+read. It is parsed from the log line rather than
 derived from the seed: the two have matched every time they have been observed
 together, but this is the game stating its own choice, so it needs no mapping
 assumption and stays correct if they ever diverge.
@@ -353,9 +354,9 @@ Two details worth knowing when reading `coriolisSeed.js`:
   no "All Partitions" entry -- but other API callers need not supply one.
 
 `coriolisLayout` is `null` whenever the layout cannot be determined -- the
-container is down, the line is not in the log, or the game reports a layout
-this console has no terrain for. Consumers must treat `null` as
-"fall back", never as an error.
+container is down, the line is not in the log, or the layout is above `63`.
+A layout of `12`-`63` is reported as-is, and the client falls back on it. Consumers must
+treat `null` as "fall back", never as an error.
 
 **It is also null once the cycle boundary has passed**, for exactly the reason
 the seed is (above): the layout line is printed only at container startup, so
@@ -394,7 +395,7 @@ lazy-loaded so a Hagga Basin user never downloads it.
   `worldToLiveMapPoint` allows 16 px of tolerance, and such markers are drawn at
   their true position, never clamped.
 - **The canvas covers the viewport, not the scaled map**, and is translated to
-  follow the scroll. At maximum zoom the map is 16,384 px across, beyond
+  follow the scroll. At maximum zoom (8x) the 4096 px map is 32,768 px across, beyond
   `MAX_TEXTURE_SIZE` on many GPUs.
 - **That translation is clamped to the map's extent, and the clamp must stay.** A
   transform counts toward the frame's scrollable width, so an unclamped one
