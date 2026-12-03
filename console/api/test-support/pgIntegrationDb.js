@@ -33,6 +33,13 @@ export function pgConnectionConfig(database = "dune") {
   };
 }
 
+// The same database as a URL, for a console process started by a test.
+export function databaseUrl(database) {
+  const config = pgConnectionConfig(database);
+  if (config.connectionString) return config.connectionString;
+  return `postgres://${encodeURIComponent(config.user)}:${encodeURIComponent(config.password)}@${config.host}:${config.port}/${database}`;
+}
+
 export function pgTransactionalDb(pool) {
   return {
     query: (text, values = []) => pool.query(text, values),

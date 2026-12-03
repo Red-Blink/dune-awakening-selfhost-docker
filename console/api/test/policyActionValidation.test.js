@@ -54,6 +54,7 @@ test("the exact documented example is now refused", () => {
   assert.equal(result.ok, false);
   assert.match(result.error, /do not exist/);
   assert.match(result.error, /players:reset-progression/);
+  assert.doesNotMatch(result.error, /\/api\//,"the message is shown to people in the Console, so it must not point at an API route");
   assert.deepEqual(result.unknownActions, [{ tier: "admin", pattern: "players:reset-progression" }]);
   restoreDefaults();
 });
@@ -130,7 +131,7 @@ test("every shipped default policy passes its own validator", () => {
 // ---- setPolicies ----
 
 test("a valid policy still saves, and the structural checks still run first", () => {
-  assert.equal(setPolicies(withAdmin([{ Effect: "Allow", Action: ["players:read", "bases:*"] }])).ok, true);
+  assert.equal(setPolicies(withAdmin([{ Effect: "Allow", Action: ["players:read", "bases:read", "vehicles:*"] }])).ok, true);
   // An unknown action must not mask the two older failures.
   assert.match(setPolicies({ owner: { tier: "owner", statements: [{ Effect: "Maybe", Action: "nope:nope" }] } }).error,
     /valid tier documents/);
@@ -162,9 +163,8 @@ function writePolicyFile(docs) {
 
 test("a hand-edited file with a dead pattern loads, and says so", () => {
   // Reported, NOT discarded. setPolicies refuses these on save, so a stored
-  // file can only acquire one by hand-editing -- and throwing the whole
-  // document away would silently revert the operator's entire policy to
-  // defaults, a far bigger surprise than the dead pattern itself.
+  // file can only acquire one by hand-editing, and the operator's document
+  // stays in force.
   const root = writePolicyFile(withAdmin([
     { Effect: "Deny", Action: ["players:reset-progression"] },
     { Effect: "Allow", Action: ["players:read", "bases:*"] }
@@ -183,13 +183,14 @@ test("a hand-edited file with a dead pattern loads, and says so", () => {
   }
 });
 
-test("a structurally invalid file falls back to defaults and reports it", () => {
+test("a structurally invalid file keeps the owner able to repair it and reports it", () => {
   const root = writePolicyFile({ owner: { tier: "owner", statements: [{ Effect: "Maybe", Action: "*" }] } });
   try {
     const result = loadPolicies(root);
-    assert.equal(result.source, "defaults");
+    assert.equal(result.source, "partial");
     assert.equal(result.invalid, true);
-    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "defaults must be in force");
+    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "the built-in owner policy must be in force");
+    assert.equal(evaluate({ tier: "admin" }, "server:read"), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
     restoreDefaults();
@@ -250,7 +251,16 @@ const escalationDoc = () => ({
     version: 1,
     tier: "moderator",
     statements: [
-      { Effect: "Deny", Action: ["players:mutate", "guilds:mutate", "addons:mutate", "blueprints:mutate"] },
+      // addons:install/addons:update are crown-jewel (#711) but are NOT
+      // among addons:mutate's successors (addons:remove/toggle/bridge/
+      // unclassified -- see REMOVED_ACTION_ALIASES) -- without denying them
+      // explicitly too, "Allow addons:*" would genuinely hand moderator
+      // third-party-code-install, which loadPolicies()'s crown-jewel
+      // backstop correctly refuses to load. Every OTHER namespace here
+      // (players/guilds/blueprints) has no such gap: either its crown-jewel
+      // actions are fully covered by its own alias's successors (players),
+      // or it carries no crown-jewel action at all (guilds, blueprints).
+      { Effect: "Deny", Action: ["players:mutate", "guilds:mutate", "addons:mutate", "blueprints:mutate", "addons:install", "addons:update"] },
       { Effect: "Allow", Action: ["players:*", "guilds:*", "addons:*", "blueprints:*"] }
     ]
   }

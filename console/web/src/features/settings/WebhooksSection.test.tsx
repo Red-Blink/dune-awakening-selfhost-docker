@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, expect, test, vi } from "vitest";
 import { WebhooksSection } from "./WebhooksSection";
+import { setConsoleAccess } from "../../lib/consoleAccess";
 
 vi.mock("../../api/client", () => ({ api: vi.fn(), post: vi.fn(), friendlyApiError: (error: unknown) => (error instanceof Error ? error.message : String(error)) }));
 
@@ -38,6 +39,19 @@ function lastSavedHooks() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+});
+
+test("a session without settings:write can read webhooks but not change or test them", async () => {
+  setConsoleAccess("ready", { username: "mod", displayName: "Mod", tier: "moderator" }, ["settings:read"]);
+  mockedApi.mockResolvedValue(settings([saved]));
+  render(<WebhooksSection />);
+  expect(await screen.findByRole("group", { name: "Webhook 1" })).toBeDisabled();
+  expect(screen.getByRole("switch", { name: "Enabled" })).toBeDisabled();
+  expect(screen.getByLabelText("Update check interval (minutes)")).toBeDisabled();
+  for (const name of ["Send Test", "Remove", "Add Webhook", "Save Webhooks"]) {
+    expect(screen.queryByRole("button", { name })).toBeNull();
+  }
+  expect(mockedPost).not.toHaveBeenCalled();
 });
 
 test("adds a webhook and saves it with its URL and sensible defaults", async () => {

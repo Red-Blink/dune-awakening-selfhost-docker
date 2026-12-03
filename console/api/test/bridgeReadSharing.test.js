@@ -4,6 +4,7 @@ import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import { createInFlightShare } from "../src/inFlightShare.js";
 import { bridgeActionStartsNewGeneration } from "../src/bridgeReadActions.js";
+import { assertBridgeCaller } from "../src/addonBridgeAccess.js";
 
 const source = readFileSync(new URL("../src/server.js", import.meta.url), "utf8");
 const routeSource = source.slice(source.indexOf("async function addonBridgeRoute("), source.indexOf("// Typed scheduler actions:"));
@@ -49,18 +50,22 @@ function bridgeFixture() {
       if (id === "denied") throw new Error("Permission denied");
       return { id, permission };
     },
+    assertBridgeCaller,
     duneDb,
     db: {},
     audit: (_config, _req, _action, detail) => audits.push(detail),
     json: (_res, status, body) => ({ status, body }),
     hasExecutableStatement: () => true,
     isReadOnlySql: () => false,
-    applyMutationRateLimit: () => true
+    applyMutationRateLimit: () => true,
+    // The integration uses the shared resolver so signed TLS identities retain
+    // precedence over optional trusted-proxy headers.
+    remoteIpOf: () => "127.0.0.1"
   };
   const route = new Function(...Object.keys(dependencies), `${routeSource}\nreturn addonBridgeRoute;`)(...Object.values(dependencies));
   function request(action, id = "allowed") {
     const res = new EventEmitter();
-    const req = { socket: { remoteAddress: "127.0.0.1" }, body: { action, query: "update dune.test set value = 1" } };
+    const req = { socket: { remoteAddress: "127.0.0.1" }, authSession: { tier: "owner" }, body: { action, query: "update dune.test set value = 1" } };
     const result = route(req, res, `/api/addons/installed/${id}/bridge`);
     return { res, result };
   }

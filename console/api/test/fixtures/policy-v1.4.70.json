@@ -1,0 +1,274 @@
+{
+ "release": "v1.4.70",
+ "catalog": ["addons:bridge","addons:install","addons:read","addons:remove","addons:toggle","addons:unclassified","addons:update","admin:announcements:read","admin:announcements:write","admin:broadcast","admin:broadcast-shutdown","admin:history:clear","admin:history:read","admin:items:read","admin:map-chat","admin:motd:read","admin:motd:write","admin:skills:read","admin:transfer-settings:read","admin:transfer-settings:write","admin:vehicles:read","backups:create","backups:create-system","backups:delete","backups:delete-system","backups:download-system","backups:import","backups:import-system","backups:read","backups:restore","backups:restore-system","backups:set-system-passphrase","backups:write-config","bases:add-item","bases:bulk-delete-items","bases:delete","bases:delete-backup","bases:delete-item","bases:edit-backup","bases:export-backup","bases:fill-item","bases:give-item","bases:import-backup","bases:mutate","bases:read","bases:write-config","blueprints:delete","blueprints:export","blueprints:import","blueprints:read","blueprints:unclassified","carepackage:clear-history","carepackage:grant","carepackage:read","carepackage:scan","carepackage:write-config","chat:configure","chat:read","community:suggest-translation","database:execute","database:export","database:mutate","database:query","database:read","database:write-config","deepdesert:read","deepdesert:write","exchange:market","exchange:market-write","exchange:read","exchange:write-config","guilds:disband","guilds:membership","guilds:rank","guilds:read","guilds:unclassified","landsraad:read","landsraad:write","logs:read","maps:despawn","maps:read","maps:reconcile","maps:restart","maps:spawn","maps:teleport","maps:write-config","players:configure-list","players:delete-item","players:edit-item","players:give-item","players:grant","players:kick-all","players:moderate","players:read","players:recover","players:repair","players:reset","players:teleport","players:unclassified","realtime:read","server:console-reload","server:network-fix","server:read","server:restart","server:restart-service","server:start","server:stop","server:storage-cleanup","server:write-config","settings:change-password","settings:change-port","settings:read","settings:write","setup:read","setup:write","sietches:read","sietches:write","storage:mutate","storage:read","updates:apply","updates:check","updates:fix","updates:install-assets","updates:read","updates:repair","updates:self-check","updates:write-config","vehicles:bulk-delete-items","vehicles:delete","vehicles:delete-item","vehicles:mutate","vehicles:read","vehicles:stored-delete"],
+ "variants": {
+  "saved-defaults": {
+   "policies": {
+    "owner": {
+     "version": 1,
+     "tier": "owner",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": "*"
+      }
+     ]
+    },
+    "admin": {
+     "version": 1,
+     "tier": "admin",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": "community:suggest-translation"
+      },
+      {
+       "Effect": "Allow",
+       "Action": ["setup:*","server:*","logs:*","chat:read","backups:*","database:read","database:query","database:export","updates:*","players:*","guilds:*","bases:*","storage:*","blueprints:*","vehicles:*","exchange:*","maps:*","sietches:*","deepdesert:*","admin:*","landsraad:*","addons:*","carepackage:*","realtime:*"]
+      },
+      {
+       "Effect": "Deny",
+       "Action": ["settings:*","database:write-config","database:mutate","database:execute","backups:download-system","backups:import-system","backups:restore-system","backups:set-system-passphrase"]
+      }
+     ]
+    },
+    "moderator": {
+     "version": 1,
+     "tier": "moderator",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": "community:suggest-translation"
+      },
+      {
+       "Effect": "Allow",
+       "Action": ["server:read","maps:read","sietches:read","deepdesert:read","players:read","players:kick-all","guilds:read","bases:read","storage:read","blueprints:read","vehicles:read","exchange:read","logs:*","landsraad:read","admin:broadcast","admin:map-chat"]
+      }
+     ]
+    },
+    "player": {
+     "version": 1,
+     "tier": "player",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": "community:suggest-translation"
+      },
+      {
+       "Effect": "Allow",
+       "Action": ["server:read","maps:read","sietches:read","deepdesert:read","players:read","guilds:read","bases:read","storage:read","blueprints:read","vehicles:read","exchange:read","landsraad:read"]
+      }
+     ]
+    },
+    "observer": {
+     "version": 1,
+     "tier": "observer",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": "community:suggest-translation"
+      },
+      {
+       "Effect": "Allow",
+       "Action": ["server:read","maps:read","sietches:read","deepdesert:read","players:read","guilds:read","bases:read","storage:read","blueprints:read","vehicles:read","exchange:read","landsraad:read"]
+      }
+     ]
+    }
+   },
+   "actions": {
+    "owner": ["addons:bridge","addons:install","addons:read","addons:remove","addons:toggle","addons:unclassified","addons:update","admin:announcements:read","admin:announcements:write","admin:broadcast","admin:broadcast-shutdown","admin:history:clear","admin:history:read","admin:items:read","admin:map-chat","admin:motd:read","admin:motd:write","admin:skills:read","admin:transfer-settings:read","admin:transfer-settings:write","admin:vehicles:read","backups:create","backups:create-system","backups:delete","backups:delete-system","backups:download-system","backups:import","backups:import-system","backups:read","backups:restore","backups:restore-system","backups:set-system-passphrase","backups:write-config","bases:add-item","bases:bulk-delete-items","bases:delete","bases:delete-backup","bases:delete-item","bases:edit-backup","bases:export-backup","bases:fill-item","bases:give-item","bases:import-backup","bases:mutate","bases:read","bases:write-config","blueprints:delete","blueprints:export","blueprints:import","blueprints:read","blueprints:unclassified","carepackage:clear-history","carepackage:grant","carepackage:read","carepackage:scan","carepackage:write-config","chat:configure","chat:read","community:suggest-translation","database:execute","database:export","database:mutate","database:query","database:read","database:write-config","deepdesert:read","deepdesert:write","exchange:market","exchange:market-write","exchange:read","exchange:write-config","guilds:disband","guilds:membership","guilds:rank","guilds:read","guilds:unclassified","landsraad:read","landsraad:write","logs:read","maps:despawn","maps:read","maps:reconcile","maps:restart","maps:spawn","maps:teleport","maps:write-config","players:configure-list","players:delete-item","players:edit-item","players:give-item","players:grant","players:kick-all","players:moderate","players:read","players:recover","players:repair","players:reset","players:teleport","players:unclassified","realtime:read","server:console-reload","server:network-fix","server:read","server:restart","server:restart-service","server:start","server:stop","server:storage-cleanup","server:write-config","settings:change-password","settings:change-port","settings:read","settings:write","setup:read","setup:write","sietches:read","sietches:write","storage:mutate","storage:read","updates:apply","updates:check","updates:fix","updates:install-assets","updates:read","updates:repair","updates:self-check","updates:write-config","vehicles:bulk-delete-items","vehicles:delete","vehicles:delete-item","vehicles:mutate","vehicles:read","vehicles:stored-delete"],
+    "admin": ["addons:bridge","addons:install","addons:read","addons:remove","addons:toggle","addons:unclassified","addons:update","admin:announcements:read","admin:announcements:write","admin:broadcast","admin:broadcast-shutdown","admin:history:clear","admin:history:read","admin:items:read","admin:map-chat","admin:motd:read","admin:motd:write","admin:skills:read","admin:transfer-settings:read","admin:transfer-settings:write","admin:vehicles:read","backups:create","backups:create-system","backups:delete","backups:delete-system","backups:import","backups:read","backups:restore","backups:write-config","bases:add-item","bases:bulk-delete-items","bases:delete","bases:delete-backup","bases:delete-item","bases:edit-backup","bases:export-backup","bases:fill-item","bases:give-item","bases:import-backup","bases:mutate","bases:read","bases:write-config","blueprints:delete","blueprints:export","blueprints:import","blueprints:read","blueprints:unclassified","carepackage:clear-history","carepackage:grant","carepackage:read","carepackage:scan","carepackage:write-config","chat:read","community:suggest-translation","database:export","database:query","database:read","deepdesert:read","deepdesert:write","exchange:market","exchange:market-write","exchange:read","exchange:write-config","guilds:disband","guilds:membership","guilds:rank","guilds:read","guilds:unclassified","landsraad:read","landsraad:write","logs:read","maps:despawn","maps:read","maps:reconcile","maps:restart","maps:spawn","maps:teleport","maps:write-config","players:configure-list","players:delete-item","players:edit-item","players:give-item","players:grant","players:kick-all","players:moderate","players:read","players:recover","players:repair","players:reset","players:teleport","players:unclassified","realtime:read","server:console-reload","server:network-fix","server:read","server:restart","server:restart-service","server:start","server:stop","server:storage-cleanup","server:write-config","setup:read","setup:write","sietches:read","sietches:write","storage:mutate","storage:read","updates:apply","updates:check","updates:fix","updates:install-assets","updates:read","updates:repair","updates:self-check","updates:write-config","vehicles:bulk-delete-items","vehicles:delete","vehicles:delete-item","vehicles:mutate","vehicles:read","vehicles:stored-delete"],
+    "moderator": ["admin:broadcast","admin:map-chat","bases:read","blueprints:read","community:suggest-translation","deepdesert:read","exchange:read","guilds:read","landsraad:read","logs:read","maps:read","players:kick-all","players:read","server:read","sietches:read","storage:read","vehicles:read"],
+    "player": ["bases:read","blueprints:read","community:suggest-translation","deepdesert:read","exchange:read","guilds:read","landsraad:read","maps:read","players:read","server:read","sietches:read","storage:read","vehicles:read"]
+   }
+  },
+  "custom-admin": {
+   "policies": {
+    "owner": {
+     "version": 1,
+     "tier": "owner",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["*"]
+      }
+     ]
+    },
+    "admin": {
+     "version": 1,
+     "tier": "admin",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["server:read","server:restart","backups:read","backups:create","database:read","database:query","storage:read","storage:mutate","bases:read","bases:fill-item","players:read","players:moderate","settings:read"]
+      },
+      {
+       "Effect": "Deny",
+       "Action": ["backups:delete"]
+      }
+     ]
+    },
+    "moderator": {
+     "version": 1,
+     "tier": "moderator",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["players:read","players:moderate","server:read","server:restart"]
+      }
+     ]
+    },
+    "player": {
+     "version": 1,
+     "tier": "player",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["players:read"]
+      }
+     ]
+    },
+    "observer": {
+     "version": 1,
+     "tier": "observer",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["server:read"]
+      }
+     ]
+    }
+   },
+   "actions": {
+    "owner": ["addons:bridge","addons:install","addons:read","addons:remove","addons:toggle","addons:unclassified","addons:update","admin:announcements:read","admin:announcements:write","admin:broadcast","admin:broadcast-shutdown","admin:history:clear","admin:history:read","admin:items:read","admin:map-chat","admin:motd:read","admin:motd:write","admin:skills:read","admin:transfer-settings:read","admin:transfer-settings:write","admin:vehicles:read","backups:create","backups:create-system","backups:delete","backups:delete-system","backups:download-system","backups:import","backups:import-system","backups:read","backups:restore","backups:restore-system","backups:set-system-passphrase","backups:write-config","bases:add-item","bases:bulk-delete-items","bases:delete","bases:delete-backup","bases:delete-item","bases:edit-backup","bases:export-backup","bases:fill-item","bases:give-item","bases:import-backup","bases:mutate","bases:read","bases:write-config","blueprints:delete","blueprints:export","blueprints:import","blueprints:read","blueprints:unclassified","carepackage:clear-history","carepackage:grant","carepackage:read","carepackage:scan","carepackage:write-config","chat:configure","chat:read","community:suggest-translation","database:execute","database:export","database:mutate","database:query","database:read","database:write-config","deepdesert:read","deepdesert:write","exchange:market","exchange:market-write","exchange:read","exchange:write-config","guilds:disband","guilds:membership","guilds:rank","guilds:read","guilds:unclassified","landsraad:read","landsraad:write","logs:read","maps:despawn","maps:read","maps:reconcile","maps:restart","maps:spawn","maps:teleport","maps:write-config","players:configure-list","players:delete-item","players:edit-item","players:give-item","players:grant","players:kick-all","players:moderate","players:read","players:recover","players:repair","players:reset","players:teleport","players:unclassified","realtime:read","server:console-reload","server:network-fix","server:read","server:restart","server:restart-service","server:start","server:stop","server:storage-cleanup","server:write-config","settings:change-password","settings:change-port","settings:read","settings:write","setup:read","setup:write","sietches:read","sietches:write","storage:mutate","storage:read","updates:apply","updates:check","updates:fix","updates:install-assets","updates:read","updates:repair","updates:self-check","updates:write-config","vehicles:bulk-delete-items","vehicles:delete","vehicles:delete-item","vehicles:mutate","vehicles:read","vehicles:stored-delete"],
+    "admin": ["backups:create","backups:read","bases:fill-item","bases:read","database:query","database:read","players:moderate","players:read","server:read","server:restart","settings:read","storage:mutate","storage:read"],
+    "moderator": ["players:moderate","players:read","server:read","server:restart"],
+    "player": ["players:read"]
+   }
+  },
+  "wildcard-admin": {
+   "policies": {
+    "owner": {
+     "version": 1,
+     "tier": "owner",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["*"]
+      }
+     ]
+    },
+    "admin": {
+     "version": 1,
+     "tier": "admin",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["server:*","players:read","backups:read"]
+      }
+     ]
+    },
+    "moderator": {
+     "version": 1,
+     "tier": "moderator",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["players:read","players:moderate","server:read","server:restart"]
+      }
+     ]
+    },
+    "player": {
+     "version": 1,
+     "tier": "player",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["players:read"]
+      }
+     ]
+    },
+    "observer": {
+     "version": 1,
+     "tier": "observer",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["server:read"]
+      }
+     ]
+    }
+   },
+   "actions": {
+    "owner": ["addons:bridge","addons:install","addons:read","addons:remove","addons:toggle","addons:unclassified","addons:update","admin:announcements:read","admin:announcements:write","admin:broadcast","admin:broadcast-shutdown","admin:history:clear","admin:history:read","admin:items:read","admin:map-chat","admin:motd:read","admin:motd:write","admin:skills:read","admin:transfer-settings:read","admin:transfer-settings:write","admin:vehicles:read","backups:create","backups:create-system","backups:delete","backups:delete-system","backups:download-system","backups:import","backups:import-system","backups:read","backups:restore","backups:restore-system","backups:set-system-passphrase","backups:write-config","bases:add-item","bases:bulk-delete-items","bases:delete","bases:delete-backup","bases:delete-item","bases:edit-backup","bases:export-backup","bases:fill-item","bases:give-item","bases:import-backup","bases:mutate","bases:read","bases:write-config","blueprints:delete","blueprints:export","blueprints:import","blueprints:read","blueprints:unclassified","carepackage:clear-history","carepackage:grant","carepackage:read","carepackage:scan","carepackage:write-config","chat:configure","chat:read","community:suggest-translation","database:execute","database:export","database:mutate","database:query","database:read","database:write-config","deepdesert:read","deepdesert:write","exchange:market","exchange:market-write","exchange:read","exchange:write-config","guilds:disband","guilds:membership","guilds:rank","guilds:read","guilds:unclassified","landsraad:read","landsraad:write","logs:read","maps:despawn","maps:read","maps:reconcile","maps:restart","maps:spawn","maps:teleport","maps:write-config","players:configure-list","players:delete-item","players:edit-item","players:give-item","players:grant","players:kick-all","players:moderate","players:read","players:recover","players:repair","players:reset","players:teleport","players:unclassified","realtime:read","server:console-reload","server:network-fix","server:read","server:restart","server:restart-service","server:start","server:stop","server:storage-cleanup","server:write-config","settings:change-password","settings:change-port","settings:read","settings:write","setup:read","setup:write","sietches:read","sietches:write","storage:mutate","storage:read","updates:apply","updates:check","updates:fix","updates:install-assets","updates:read","updates:repair","updates:self-check","updates:write-config","vehicles:bulk-delete-items","vehicles:delete","vehicles:delete-item","vehicles:mutate","vehicles:read","vehicles:stored-delete"],
+    "admin": ["backups:read","players:read","server:console-reload","server:network-fix","server:read","server:restart","server:restart-service","server:start","server:stop","server:storage-cleanup","server:write-config"],
+    "moderator": ["players:moderate","players:read","server:read","server:restart"],
+    "player": ["players:read"]
+   }
+  },
+  "invalid-pattern": {
+   "policies": {
+    "owner": {
+     "version": 1,
+     "tier": "owner",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["*"]
+      }
+     ]
+    },
+    "admin": {
+     "version": 1,
+     "tier": "admin",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["server:read","server:restart","backups:read","backups:create","database:read","database:query","storage:read","storage:mutate","bases:read","bases:fill-item","players:read","players:moderate","settings:read"]
+      },
+      {
+       "Effect": "Deny",
+       "Action": ["backups:delete"]
+      }
+     ]
+    },
+    "moderator": {
+     "version": 1,
+     "tier": "moderator",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["Players:Read","server:read"]
+      }
+     ]
+    },
+    "player": {
+     "version": 1,
+     "tier": "player",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["players:read"]
+      }
+     ]
+    },
+    "observer": {
+     "version": 1,
+     "tier": "observer",
+     "statements": [
+      {
+       "Effect": "Allow",
+       "Action": ["server:read"]
+      }
+     ]
+    }
+   },
+   "actions": {
+    "owner": ["addons:bridge","addons:install","addons:read","addons:remove","addons:toggle","addons:unclassified","addons:update","admin:announcements:read","admin:announcements:write","admin:broadcast","admin:broadcast-shutdown","admin:history:clear","admin:history:read","admin:items:read","admin:map-chat","admin:motd:read","admin:motd:write","admin:skills:read","admin:transfer-settings:read","admin:transfer-settings:write","admin:vehicles:read","backups:create","backups:create-system","backups:delete","backups:delete-system","backups:download-system","backups:import","backups:import-system","backups:read","backups:restore","backups:restore-system","backups:set-system-passphrase","backups:write-config","bases:add-item","bases:bulk-delete-items","bases:delete","bases:delete-backup","bases:delete-item","bases:edit-backup","bases:export-backup","bases:fill-item","bases:give-item","bases:import-backup","bases:mutate","bases:read","bases:write-config","blueprints:delete","blueprints:export","blueprints:import","blueprints:read","blueprints:unclassified","carepackage:clear-history","carepackage:grant","carepackage:read","carepackage:scan","carepackage:write-config","chat:configure","chat:read","community:suggest-translation","database:execute","database:export","database:mutate","database:query","database:read","database:write-config","deepdesert:read","deepdesert:write","exchange:market","exchange:market-write","exchange:read","exchange:write-config","guilds:disband","guilds:membership","guilds:rank","guilds:read","guilds:unclassified","landsraad:read","landsraad:write","logs:read","maps:despawn","maps:read","maps:reconcile","maps:restart","maps:spawn","maps:teleport","maps:write-config","players:configure-list","players:delete-item","players:edit-item","players:give-item","players:grant","players:kick-all","players:moderate","players:read","players:recover","players:repair","players:reset","players:teleport","players:unclassified","realtime:read","server:console-reload","server:network-fix","server:read","server:restart","server:restart-service","server:start","server:stop","server:storage-cleanup","server:write-config","settings:change-password","settings:change-port","settings:read","settings:write","setup:read","setup:write","sietches:read","sietches:write","storage:mutate","storage:read","updates:apply","updates:check","updates:fix","updates:install-assets","updates:read","updates:repair","updates:self-check","updates:write-config","vehicles:bulk-delete-items","vehicles:delete","vehicles:delete-item","vehicles:mutate","vehicles:read","vehicles:stored-delete"],
+    "admin": ["backups:create","backups:read","bases:fill-item","bases:read","database:query","database:read","players:moderate","players:read","server:read","server:restart","settings:read","storage:mutate","storage:read"],
+    "moderator": ["server:read"],
+    "player": ["players:read"]
+   }
+  }
+ }
+}

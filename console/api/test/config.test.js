@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 // The checked-out repo, not a temp fixture: the forwarding test below reads the
 // real compose file and .env.example.
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
-import { loadConfig, publicConfig, readConsoleBuildId, resolvePorts } from "../src/config.js";
+import { loadConfig, publicConfig, readConsoleBuildId, resolvePorts, APP_NAME } from "../src/config.js";
 
 test("frontend build ID changes when the built entry file changes", () => {
   const staticDir = mkdtempSync(join(tmpdir(), "arrakis-build-id-"));
@@ -45,6 +45,25 @@ test("web config exposes safe deployment flags and JSON body limit", () => {
 
     process.env.ADMIN_SECURE_COOKIES = "0";
     assert.equal(loadConfig().secureCookies, false);
+  } finally {
+    process.env = previous;
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});
+
+// #690: totpIssuer itself is just the static fallback (APP_NAME) -- the real,
+// live SERVER_TITLE-based issuer is computed per-request from the .env FILE
+// in the /api/auth/2fa/setup route handler, not baked into boot-time config
+// via process.env (docker-compose.web.yml's environment: passthrough doesn't
+// carry SERVER_TITLE, so a process.env-based version of this silently never
+// worked -- found live). See totpOptIn.integration.test.js's two issuer
+// tests for the real, route-level coverage.
+test("totpIssuer is the static fallback app name", () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-"));
+  const previous = { ...process.env };
+  process.env.DUNE_DOCKER_DIR = repoRoot;
+  try {
+    assert.equal(loadConfig().totpIssuer, APP_NAME);
   } finally {
     process.env = previous;
     rmSync(repoRoot, { recursive: true, force: true });
@@ -481,4 +500,39 @@ test("the documented restore preview window is forwarded into the console contai
   const envExample = readFileSync(resolve(REPO_ROOT, ".env.example"), "utf8");
   assert.match(compose, /^\s+ADMIN_RESTORE_PREVIEW_TTL_MS:\s+"\$\{ADMIN_RESTORE_PREVIEW_TTL_MS:-900000\}"$/m);
   assert.match(envExample, /^ADMIN_RESTORE_PREVIEW_TTL_MS=900000$/m);
+});
+
+// "Disable Discord sign-in" is written to .env, and a container that was only
+// restarted still carries the value it was created with.
+test("a Discord sign-in disable in .env is read in every form Compose accepts", () => {
+  const forms = [
+    ["DISCORD_OAUTH_DISABLED=1", true],
+    ['DISCORD_OAUTH_DISABLED="1"', true],
+    ["DISCORD_OAUTH_DISABLED='1'", true],
+    ["export DISCORD_OAUTH_DISABLED=1", true],
+    ["  export   DISCORD_OAUTH_DISABLED = 1", true],
+    ["DISCORD_OAUTH_DISABLED=1 # note", true],
+    ['DISCORD_OAUTH_DISABLED="1" # note', true],
+    ["export DISCORD_OAUTH_DISABLED=1 # note", true],
+    ["DISCORD_OAUTH_DISABLED=0\nDISCORD_OAUTH_DISABLED=1", true],
+    ["DISCORD_OAUTH_DISABLED=1\nDISCORD_OAUTH_DISABLED=0", false],
+    ["DISCORD_OAUTH_DISABLED=0 # note", false],
+    ["# DISCORD_OAUTH_DISABLED=1", false],
+    ["DISCORD_OAUTH_DISABLED_NOTE=1", false],
+    ["", false]
+  ];
+  const previous = { ...process.env };
+  for (const [text, disabled] of forms) {
+    const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-disable-"));
+    process.env.DUNE_DOCKER_DIR = repoRoot;
+    // The container was created before the disable was saved.
+    process.env.DISCORD_OAUTH_DISABLED = "0";
+    try {
+      writeFileSync(join(repoRoot, ".env"), `${text}\n`);
+      assert.equal(loadConfig().discordOAuthDisabled, disabled, JSON.stringify(text));
+    } finally {
+      process.env = { ...previous };
+      rmSync(repoRoot, { recursive: true, force: true });
+    }
+  }
 });

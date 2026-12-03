@@ -15,8 +15,11 @@ import {
   namespaceOf,
   normalizeScopes,
   scopeAllowsAction,
-  scopesGrantAnything
+  scopesGrantAnything,
+  KEY_DENIED_ACTIONS,
 } from "./apiKeyScopes.js";
+import { isCrownJewelAction } from "./policy.js";
+import { keepOriginalCopy } from "./originalCopy.js";
 
 export const KEY_PREFIX = "dak_";
 const KEY_ID_LENGTH = 8;
@@ -87,6 +90,14 @@ export function keyAllows(key, action) {
   if (!key || typeof action !== "string" || !action) return false;
   const namespace = namespaceOf(action);
   if (!namespace) return false;
+  // Credential/identity actions are never key-reachable, mirroring their
+  // owner-only status for tiered sessions.
+  if (KEY_DENIED_ACTIONS.has(action)) return false;
+  // #710: the crown-jewel backstop (policy.js's CROWN_JEWEL_DENY_ACTIONS,
+  // owner-only for every tiered/Discord session) applies to keys too -- a
+  // key scoped e.g. players:"write" must not reach players:give-item/reset/
+  // recover just because KEY_DENIED_ACTIONS never independently listed them.
+  if (isCrownJewelAction(action)) return false;
   // Checked before the scope lookup on purpose: a hand-edited api-keys.json
   // granting `settings: write` still cannot mint keys.
   if (KEY_DENIED_NAMESPACES.has(namespace)) return false;
@@ -156,7 +167,22 @@ export function publicKey(record, expired = false) {
   };
 }
 
+// True when normalizing a stored scope map left out anything it named.
+function losesScopes(stored, kept) {
+  if (stored === undefined || stored === null) return false;
+  if (typeof stored !== "object" || Array.isArray(stored)) return true;
+  return Object.entries(stored).some(([namespace, value]) => {
+    const keptValue = Object.hasOwn(kept, namespace) ? kept[namespace] : undefined;
+    return Array.isArray(value)
+      ? value.some((action) => !keptValue?.includes(action))
+      : keptValue !== value;
+  });
+}
+
 export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST_USED_FLUSH_MS } = {}) {
+  // Set by load() when the next save would drop records or permissions that the
+  // file holds, so the file is copied aside first.
+  let keepBeforeSave = false;
   let state = load();
   const pendingLastUsed = new Map();
   let flushTimer = null;
@@ -198,7 +224,10 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
     try {
       const parsed = JSON.parse(readFileSync(file, "utf8"));
       const rawKeys = Array.isArray(parsed?.keys) ? parsed.keys : [];
-      const keys = rawKeys.filter(validRecord).map(normalizeRecord);
+      const records = rawKeys.filter(validRecord);
+      const keys = records.map(normalizeRecord);
+      keepBeforeSave = !Array.isArray(parsed?.keys) || records.length !== rawKeys.length
+        || records.some((record, index) => losesScopes(record.scopes, keys[index].scopes));
       // A dropped record is a key the operator believes exists. The next write
       // serializes this pruned list back over the file, so saying nothing here
       // meant the record vanished from disk with no diagnostic at all.
@@ -244,6 +273,11 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
   }
 
   function persist() {
+    if (keepBeforeSave) {
+      const copy = keepOriginalCopy(file);
+      if (copy) console.log(`Kept a copy of the original API key file at ${copy} before saving it with permissions removed.`);
+      keepBeforeSave = false;
+    }
     writeJsonAtomic(file, state, 0o600);
   }
 

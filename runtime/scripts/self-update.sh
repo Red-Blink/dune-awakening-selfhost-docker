@@ -4,6 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 ROOT_DIR="$(pwd)"
 
+# shellcheck disable=SC1091
 . runtime/scripts/compose-project.sh
 DUNE_COMPOSE_PROJECT_NAME="$(dune_resolve_compose_project_name "$ROOT_DIR")"
 export DUNE_COMPOSE_PROJECT_NAME
@@ -131,6 +132,12 @@ self_update_write_status() {
   local percent="$3"
   local message="$4"
   local finished_at="${5:-}"
+  # Optional extra "key=value" line(s), written into the SAME atomic
+  # tmp-file+mv as every other field below -- e.g. Discord adapter health's
+  # discord_health_ok=<0|1> must land in the exact write that also sets
+  # state=succeeded, not a separate later append, or a poller can observe
+  # state=succeeded with no discord_health_ok yet (audit finding #2, HIGH).
+  local extra_line="${6:-}"
   local status_file tmp_file updated_at
 
   self_update_status_enabled || return 0
@@ -152,6 +159,7 @@ self_update_write_status() {
     printf 'started_at=%s\n' "$SELF_UPDATE_STATUS_STARTED_AT"
     printf 'updated_at=%s\n' "$updated_at"
     printf 'finished_at=%s\n' "$finished_at"
+    [ -z "$extra_line" ] || printf '%s\n' "$extra_line"
   } > "$tmp_file"
   chmod 600 "$tmp_file"
   mv -f "$tmp_file" "$status_file"
@@ -1229,6 +1237,40 @@ persist_env_file_value() {
   fi
 }
 
+# migrate_discord_role_ids_env: one-time .env migration for Finding 1
+# (CRITICAL, final review). DISCORD_PLAYER_ROLE_IDS superseded the legacy
+# DISCORD_OBSERVER_ROLE_IDS var when this feature shipped, and
+# discordRoleMappingFromEnv() (console/api/src/integrations/discord/adapter.js)
+# correctly falls back to the legacy var ONLY when DISCORD_PLAYER_ROLE_IDS
+# is genuinely `undefined` in process.env -- but docker-compose.web.yml's
+# own interpolated map-form `environment:` entry for DISCORD_PLAYER_ROLE_IDS
+# ALWAYS sets it in the container (empty string when unset in .env, never
+# actually omitted), so that JS fallback could never fire inside a real
+# deployed container. An existing operator who has DISCORD_OBSERVER_ROLE_IDS
+# set (and no DISCORD_PLAYER_ROLE_IDS, since it didn't exist before this
+# feature) would silently lose that role mapping's bot access on their next
+# `docker compose up`/self-update, with no warning (Requirement 0
+# violation). Copy the legacy value into the new key, once, directly in
+# .env -- a durable, testable-without-Docker belt-and-braces layer
+# alongside docker-compose.web.yml's own nested-default fix
+# ("${DISCORD_PLAYER_ROLE_IDS:-${DISCORD_OBSERVER_ROLE_IDS:-}}"), which
+# closes the same gap at the Compose-interpolation layer.
+#
+# Deliberately conservative: only acts when DISCORD_PLAYER_ROLE_IDS is
+# genuinely ABSENT from .env (never overwrites an operator's explicit,
+# already-migrated value -- including a deliberately-cleared empty string,
+# which must stay empty per adapter.js's own `!== undefined` distinction)
+# and DISCORD_OBSERVER_ROLE_IDS has a real, non-empty value to migrate.
+migrate_discord_role_ids_env() {
+  [ -f .env ] || return 0
+  grep -q '^DISCORD_PLAYER_ROLE_IDS=' .env && return 0
+  local legacy_value
+  legacy_value="$(read_env_file_value DISCORD_OBSERVER_ROLE_IDS || true)"
+  [ -n "$legacy_value" ] || return 0
+  persist_env_file_value DISCORD_PLAYER_ROLE_IDS "$legacy_value"
+  echo "Migrated legacy DISCORD_OBSERVER_ROLE_IDS into DISCORD_PLAYER_ROLE_IDS in .env."
+}
+
 running_console_env_value() {
   local key="$1"
   command -v docker >/dev/null 2>&1 || return 1
@@ -1413,6 +1455,24 @@ prepare_web_console_rebuild_env() {
   persist_env_file_value DUNE_HOST_UID "$DUNE_HOST_UID"
   persist_env_file_value DUNE_HOST_GID "$DUNE_HOST_GID"
   restore_local_state_ownership
+  # dune-awakening-selfhost-docker#901 (Layer 2 audit finding on PR
+  # #902): the only other place besides console.sh's own
+  # restart_console() that force-recreates the web console --
+  # rebuild_web_console_now() (the real self-update apply flow) calls
+  # this shared prep function immediately before
+  # `docker compose ... up --force-recreate`. Without this, an operator
+  # who migrated discord-hosted-bot-oauth-client-secret and ran
+  # cleanup-legacy (deleting the plaintext .txt) would have hosted-bot
+  # OAuth silently break on the very next self-update, since the
+  # container's env var would go unset and config.js's
+  # readInlineOrFile() falls back to a now-deleted file.
+  # This updater keeps running after it replaces the project files. A release
+  # from before this library does not have it and has nothing to resolve.
+  if [ -f runtime/scripts/lib/console-secrets-env.sh ]; then
+    # shellcheck disable=SC1091
+    . runtime/scripts/lib/console-secrets-env.sh
+    export_discord_hosted_bot_oauth_client_secret
+  fi
 }
 
 rebuild_web_console_now() {
@@ -1455,6 +1515,7 @@ rebuild_web_console_with_helper() {
   local service="$1"
   local helper_name
   helper_name="dune-console-self-update-$(date +%s)"
+  WEB_CONSOLE_HELPER_NAME="$helper_name"
   local compose_project="$DUNE_COMPOSE_PROJECT_NAME"
   local helper_image="${DUNE_SYSTEMD_HELPER_IMAGE:-redblink-dune-docker-console:dev}"
 
@@ -1474,6 +1535,7 @@ rebuild_web_console_with_helper() {
     -e "DUNE_HOST_GID=${DUNE_HOST_GID:-0}" \
     -e "DOCKER_SOCKET_GID=${DOCKER_SOCKET_GID:-0}" \
     -e "DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS=$(self_update_build_timeout_seconds)" \
+    -e DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET \
     -w /repo \
     "$helper_image" \
     sh -lc "sleep 2; runtime/scripts/self-update.sh rebuild-web-console '$service' >> runtime/generated/web-console-rebuild.log 2>&1"
@@ -1495,13 +1557,25 @@ rebuild_web_console_after_update() {
   echo
   echo "Rebuilding Dune Docker Console container: $service"
   if { [ -n "${DUNE_CONTAINER_REPO_ROOT:-}" ] || [ -f /.dockerenv ]; } && [ "${DUNE_WEB_SELF_UPDATE_HELPER:-0}" != "1" ]; then
-    echo "The rebuild will continue in a helper container because this update is running from the web console."
+    echo "The rebuild will run in a helper container because this update is running from the web console."
     echo "Rebuild log: $log_file"
     rebuild_web_console_with_helper "$service" >"$log_file" 2>&1 || {
       echo "Could not launch the Dune Docker Console rebuild helper."
       echo "Run this from the server folder if the web panel does not return:"
       echo "  dune console restart"
+      return 1
     }
+    # The helper is detached so that it survives replacing the Console, which
+    # may be where this script runs. Its exit status is the result of the update.
+    echo "Waiting for the rebuild. A session inside the Console container ends when the Console is replaced."
+    local helper_status
+    helper_status="$(docker wait "$WEB_CONSOLE_HELPER_NAME")" || helper_status=""
+    if [ "$helper_status" != "0" ]; then
+      echo "The Dune Docker Console rebuild did not succeed. Review $log_file, then run this from the server folder:"
+      echo "  dune console restart"
+      return 1
+    fi
+    echo "Dune Docker Console was rebuilt successfully."
   else
     rebuild_web_console_now "$service"
     echo "Dune Docker Console was rebuilt successfully."
@@ -1731,6 +1805,11 @@ case "$cmd" in
     ensure_self_update_preflight
     install_release_tag "$tag"
     install_cli_command_after_update
+    # Finding 1 (CRITICAL, final review): run before the console recreate
+    # below, so a legacy-only DISCORD_OBSERVER_ROLE_IDS config is already
+    # migrated into DISCORD_PLAYER_ROLE_IDS in .env by the time the new
+    # container reads it.
+    migrate_discord_role_ids_env
     refresh_shutdown_protection_after_update
     rebuild_web_console_after_update
     self_update_finish_success
@@ -1747,6 +1826,21 @@ case "$cmd" in
     ensure_self_update_preflight
     install_qa_commit "$tag"
     install_cli_command_after_update
+    # #1341 (Layer 3 review): this call was present in the install|apply
+    # branch above (Finding 1, CRITICAL) but missing here. A real operator
+    # upgrading via install|apply from a release that predates this
+    # migration runs the OLD, already-running script, which never migrates
+    # DISCORD_OBSERVER_ROLE_IDS -- install-qa's own script invocation is
+    # always fresh (it is downloaded/checked out, then run directly, never
+    # an already-running process), so an operator testing a QA build gets
+    # no belt-and-braces migration either, unlike install|apply's eventual
+    # second call once a release that HAS this fix is installed. Calling it
+    # here too closes that gap for the QA path.
+    # Only a script that defines the migration runs it; calling an undefined
+    # function would stop the install here under `set -e`.
+    if declare -F migrate_discord_role_ids_env >/dev/null; then
+      migrate_discord_role_ids_env
+    fi
     refresh_shutdown_protection_after_update
     rebuild_web_console_after_update
     self_update_finish_success

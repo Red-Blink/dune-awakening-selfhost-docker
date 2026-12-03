@@ -14,7 +14,7 @@ function actionBlock(action, length = 1500) {
 test("typed addon player reads require players:read before querying", () => {
   for (const action of ["players.summary.list", "players.progression.get"]) {
     const block = actionBlock(action);
-    const permissionAt = block.indexOf('assertInstalledAddonPermission(config, id, "players:read")');
+    const permissionAt = block.indexOf('bridgePermission(req, id, "players:read")');
     assert.ok(permissionAt >= 0, `${action} is not protected by players:read`);
     assert.ok(permissionAt < block.indexOf("duneDb."), `${action} reads data before checking permission`);
   }
@@ -22,16 +22,16 @@ test("typed addon player reads require players:read before querying", () => {
 
 test("addon storage is isolated behind files:addon-data", () => {
   const block = actionBlock("addon.storage.get", 2200);
-  assert.match(block, /assertInstalledAddonPermission\(config, id, "files:addon-data"\)/);
+  assert.match(block, /bridgePermission\(req, id, "files:addon-data"\)/);
   assert.match(block, /readAddonData\(config, addon\.id/);
   assert.match(block, /writeAddonData\(config, addon\.id/);
 });
 
 test("reward and message delivery use separate explicit permissions", () => {
   const rewards = actionBlock("rewards.deliver", 1800);
-  assert.match(rewards, /assertInstalledAddonPermission\(config, id, "rewards:grant"\)/);
+  assert.match(rewards, /bridgePermission\(req, id, "rewards:grant"\)/);
   const messages = actionBlock("players.message.send", 1800);
-  assert.match(messages, /assertInstalledAddonPermission\(config, id, "players:message"\)/);
+  assert.match(messages, /bridgePermission\(req, id, "players:message"\)/);
 });
 
 test("queued addon deliveries are processed by the existing background tick", () => {
