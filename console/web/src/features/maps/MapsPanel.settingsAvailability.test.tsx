@@ -274,6 +274,46 @@ describe("MapsPanel modifier availability", () => {
     expect(backupCooldown).not.toHaveAttribute("max");
   });
 
+  it("shows Sub-fief Limit only while Override Per-Map Sub-fief Limits is on, and still saves it", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({
+      maps: { stdout: JSON.stringify({ maps: [{ map: "Overmap", status: "Ready", mode: "Core Map", partitionId: "2" }] }) },
+      services: { stdout: "" },
+      readiness: { stdout: "" }
+    });
+    const base = { scope: "serverCustom", section: "/Script/DuneSandbox.UserServerCustomSettings", clientFile: "", category: "Building", description: "" };
+    api.userSettingsSchema.mockResolvedValue({
+      engine: [], mapEngine: [], partitionEngine: [], game: [], partition: [],
+      serverCustom: [
+        { ...base, id: "override_fiefdom_map_limits", key: "bOverrideFiefdomMapLimits", label: "Override Per-Map Sub-fief Limits", default: "False", type: "boolean" },
+        { ...base, id: "fiefdom_limit", key: "FiefdomLimit", label: "Sub-fief Limit", default: "3", type: "number", minimum: 1 }
+      ]
+    });
+    api.userSettingsValues.mockResolvedValue({ stdout: "override_fiefdom_map_limits\tFalse\nfiefdom_limit\t3\n" });
+
+    renderMapsPanel();
+    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
+    await waitFor(() => expect(modifiers).toBeEnabled());
+    fireEvent.click(modifiers);
+    fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
+    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "Overmap::2" } });
+
+    const override = await screen.findByLabelText("Override Per-Map Sub-fief Limits");
+    expect(override).toHaveValue("False");
+    expect(screen.queryByLabelText("Sub-fief Limit")).not.toBeInTheDocument();
+
+    fireEvent.change(override, { target: { value: "True" } });
+    const limit = await screen.findByLabelText("Sub-fief Limit");
+    fireEvent.change(limit, { target: { value: "7" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(expect.objectContaining({
+      values: { override_fiefdom_map_limits: "True", fiefdom_limit: "7" }
+    })));
+
+    fireEvent.change(override, { target: { value: "False" } });
+    await waitFor(() => expect(screen.queryByLabelText("Sub-fief Limit")).not.toBeInTheDocument());
+  });
+
   it("shows global settings below the Spice Fields table and saves them at Global scope", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
     api.status.mockResolvedValue({

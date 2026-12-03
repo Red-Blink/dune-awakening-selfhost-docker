@@ -95,6 +95,8 @@ const MAP_SORT_COLUMNS: Array<[MapSortColumn, string]> = [
   ["mode", "Mode"],
   ["memory", "Memory"]
 ];
+const FIEFDOM_OVERRIDE_FIELD_ID = "override_fiefdom_map_limits";
+const FIEFDOM_LIMIT_FIELD_ID = "fiefdom_limit";
 const CORIOLIS_CYCLE_START_HOUR_FIELD_ID = "coriolis_cycle_start_hour";
 const CORIOLIS_CYCLE_START_DAY_FIELD_ID = "coriolis_cycle_start_day";
 // UTC regional master schedules. Must stay in sync with the
@@ -1485,9 +1487,14 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const activeGameFields = activeGameCategory === "All" ? userGameFields : gameGroups.find(([category]) => category === activeGameCategory)?.[1] || [];
   const filteredGameFields = filterSettingsFields(activeGameFields, modifierFilter);
   const serverCustomFields = schema?.serverCustom || [];
-  const serverCustomGroups = groupSettingsFields(serverCustomFields, true, modifiedSettingsFields(serverCustomFields, serverCustomValues, serverCustomDraft));
+  // Like the game, show Sub-fief Limit only while Override Per-Map Sub-fief Limits is on. The
+  // hidden field stays in serverCustomFields, so dirty detection and saving are unchanged.
+  const fiefdomOverrideField = serverCustomFields.find((field) => field.id === FIEFDOM_OVERRIDE_FIELD_ID);
+  const fiefdomOverrideOn = normalizeBooleanText(serverCustomDraft[FIEFDOM_OVERRIDE_FIELD_ID] ?? fiefdomOverrideField?.default ?? "False") === "True";
+  const visibleServerCustomFields = fiefdomOverrideOn ? serverCustomFields : serverCustomFields.filter((field) => field.id !== FIEFDOM_LIMIT_FIELD_ID);
+  const serverCustomGroups = groupSettingsFields(visibleServerCustomFields, true, modifiedSettingsFields(visibleServerCustomFields, serverCustomValues, serverCustomDraft));
   const activeServerCustomCategory = serverCustomGroups.some(([category]) => category === selectedServerCustomCategory) ? selectedServerCustomCategory : serverCustomGroups[0]?.[0] || "";
-  const activeServerCustomFields = activeServerCustomCategory === "All" ? serverCustomFields : serverCustomGroups.find(([category]) => category === activeServerCustomCategory)?.[1] || [];
+  const activeServerCustomFields = activeServerCustomCategory === "All" ? visibleServerCustomFields : serverCustomGroups.find(([category]) => category === activeServerCustomCategory)?.[1] || [];
   const filteredServerCustomFields = filterSettingsFields(activeServerCustomFields, modifierFilter);
   // Reads schema.partition when a partition is selected, matching
   // userGameFields' own scope switch just above -- the two schema arrays
