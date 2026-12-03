@@ -12,6 +12,7 @@ function loadAdminItemsCatalog(repoRoot) {
   } catch {
     const items = JSON.parse(readFileSync(file, "utf8"));
     const byId = new Map(items.map((item) => [String(item?.id || ""), item]));
+    addGrantIdLookups(byId, items);
     return { items, byId };
   }
   const stamp = `${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}`;
@@ -23,10 +24,26 @@ function loadAdminItemsCatalog(repoRoot) {
     const id = String(item?.id || "");
     if (id && !byId.has(id)) byId.set(id, item);
   }
+  addGrantIdLookups(byId, items);
   const entry = { stamp, items, byId };
   if (adminItemsCache.size > 16) adminItemsCache.clear();
   adminItemsCache.set(file, entry);
   return entry;
+}
+
+// A catalog row may carry `grantId`: the id the game's item tables use for the item,
+// when that differs from the row's `id`. The row's `id` is the key of the game's
+// building-unlock data (which spells "MTX_Neut_DesertMechanicSet02_Patent" without
+// the underscore the item table has), so the unlock list, the ownership status and
+// the research lock keep using it, while everything that hands the item to a player
+// (give, fill, care packages, the command line) sends the grantId. A lookup by
+// either spelling finds the same row. An id that is also some row's own id is never
+// taken over by an alias.
+function addGrantIdLookups(byId, items) {
+  for (const item of items) {
+    const grantId = String(item?.grantId || "");
+    if (grantId && !byId.has(grantId)) byId.set(grantId, item);
+  }
 }
 
 const FILLABLE_GROUPS = new Set(["refined_resource", "component", "raw_resource"]);
@@ -95,19 +112,19 @@ export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}
   const mode = itemId ? "id" : "name";
   if (mode === "id") {
     const exact = byId.get(value);
-    return normalizeItem(exact || { id: value, name: value, category: "manual", source: "manual" }, repoRoot);
+    return normalizeItem(exact || { id: value, name: value, category: "manual", source: "manual" }, repoRoot, { forGrant: true });
   }
 
   const folded = value.toLowerCase();
   const exactNames = items.filter((item) => String(item.name || "").toLowerCase() === folded);
   if (exactNames.length > 0) {
     const winner = pickNameMatch(exactNames, value);
-    if (winner) return normalizeItem(winner, repoRoot);
+    if (winner) return normalizeItem(winner, repoRoot, { forGrant: true });
     throw new Error(`Ambiguous item name: ${value}. Select the item by its exact catalog ID: ${nameMatchIds(exactNames).join(", ")}.`);
   }
 
   const exactId = byId.get(value);
-  if (exactId) return normalizeItem(exactId, repoRoot);
+  if (exactId) return normalizeItem(exactId, repoRoot, { forGrant: true });
   throw new Error(`No item found for: ${value}`);
 }
 
@@ -251,14 +268,23 @@ export function customizationGrantStatus(itemId, { pending = [], owned = [] } = 
   return pendingIds.has(String(itemId || "").toLowerCase()) ? "Pending" : "Available";
 }
 
-export function buildingUnlockStatus(itemId, { owned = [], pending = [], supported = true } = {}) {
+// `grantId` is the id a delivered unlock token carries in the player's inventory
+// when it differs from the catalog id, so a token that is still pending is found.
+export function buildingUnlockStatus(itemId, { owned = [], pending = [], supported = true, grantId = "" } = {}) {
   if (!supported) return "Unknown";
-  const aliases = buildingUnlockAliases(itemId);
+  const aliases = [...new Set([...buildingUnlockAliases(itemId), ...buildingUnlockAliases(grantId)])];
   const ownedIds = new Set((owned || []).map((value) => String(value).toLowerCase()));
   const pendingIds = new Set((pending || []).map((value) => String(value).toLowerCase()));
   if (aliases.some((value) => ownedIds.has(value.toLowerCase()))) return "Owned";
   if (aliases.some((value) => pendingIds.has(value.toLowerCase()))) return "Pending";
   return "Available";
+}
+
+// Status of one Building Sets item, whether it comes from listBuildingUnlockItems
+// (itemId is the catalog id) or from resolveCatalogItem (itemId is the grant id and
+// catalogId the catalog id).
+export function buildingUnlockStatusOf(item, state = {}) {
+  return buildingUnlockStatus(item.catalogId || item.itemId, { ...state, grantId: item.grantId || "" });
 }
 
 function buildingUnlockAliases(itemId) {
@@ -344,10 +370,17 @@ export function hasRemovedAbility(item = {}, repoRoot = "") {
   return BLOOD_AND_ICE_REMOVED_ABILITIES.has(id) && Boolean(repoRoot) && supportsBloodAndIce(repoRoot);
 }
 
-function normalizeItem(item, repoRoot = "") {
-  const id = String(item.id || "").trim();
-  if (!/^[A-Za-z0-9_./:&-]{1,240}$/.test(id)) throw new Error("Invalid resolved item id");
-  const image = itemImagePath(repoRoot, id);
+// forGrant is set by the resolvers that pick the item a player is given. For a row
+// with a grantId, id and itemId then carry the grantId (the id the game knows the
+// item by) and catalogId carries the row's own id. Lists keep the row's id as itemId
+// and show the grantId next to it.
+function normalizeItem(item, repoRoot = "", { forGrant = false } = {}) {
+  const catalogId = String(item.id || "").trim();
+  if (!/^[A-Za-z0-9_./:&-]{1,240}$/.test(catalogId)) throw new Error("Invalid resolved item id");
+  const grantId = String(item.grantId || "").trim();
+  if (grantId && !/^[A-Za-z0-9_./:&-]{1,240}$/.test(grantId)) throw new Error("Invalid resolved item id");
+  const id = forGrant && grantId ? grantId : catalogId;
+  const image = itemImagePath(repoRoot, catalogId);
   const result = {
     id,
     itemId: id,
@@ -356,18 +389,20 @@ function normalizeItem(item, repoRoot = "") {
     source: String(item.source || "manual"),
     image
   };
+  if (grantId) result.grantId = grantId;
+  if (forGrant && grantId && grantId !== catalogId) result.catalogId = catalogId;
   if (item.group) result.group = String(item.group);
   if (hasPlaceholderName(item)) result.placeholderName = true;
   if (hasRemovedAbility(item, repoRoot)) result.abilityRemoved = true;
   if (isDirectCustomizationUnlock(item)) result.directUnlock = true;
   if (item.volume !== undefined && item.volume !== null) result.volume = Number(item.volume);
   if (isValidStackSize(item.stackSize)) result.stackSize = item.stackSize;
-  const knownRequirement = KNOWN_DLC_REQUIREMENTS.find((entry) => entry.matches(id));
+  const knownRequirement = KNOWN_DLC_REQUIREMENTS.find((entry) => entry.matches(catalogId));
   const requiredDlc = item.requiredDlc || knownRequirement?.name;
   const requiredSteamDlc = item.requiredSteamDlc || knownRequirement?.steamAppId;
   if (requiredDlc) result.requiredDlc = String(requiredDlc);
   if (requiredSteamDlc) result.requiredSteamDlc = String(requiredSteamDlc);
-  if (item.entitlementControlled || requiredDlc || /^MTX_/i.test(id)) result.entitlementControlled = true;
+  if (item.entitlementControlled || requiredDlc || /^MTX_/i.test(catalogId)) result.entitlementControlled = true;
   return result;
 }
 
