@@ -2126,6 +2126,13 @@ button.playerAdmin_researchCard:disabled { cursor: not-allowed; opacity: .6; }
 .playerAdmin_skillCard.dirty { border-color: var(--accent); background: var(--tint-d, rgba(198, 139, 74, .08)); }
 .playerAdmin_skillCardHeader { display: flex; justify-content: space-between; align-items: start; gap: 10px; }
 .playerAdmin_skillCardHeader span { color: var(--title); font-weight: 700; white-space: nowrap; }
+.playerAdmin_skillCardTitle { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.playerAdmin_skillCardTitle strong { min-width: 0; overflow-wrap: anywhere; }
+.playerAdmin_skillSchoolHeading { display: flex; align-items: center; gap: 8px; }
+.playerAdmin_skillPicture { flex: none; display: inline-grid; place-items: center; box-sizing: border-box; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-a, #1c2024); }
+.playerAdmin_skillPicture--skill { width: 48px; height: 48px; }
+.playerAdmin_skillPicture--school { width: 40px; height: 40px; }
+.playerAdmin_skillPicture img { display: block; }
 .playerAdmin_skillCard code { color: var(--ink-v, #8f826f); font-size: 11px; white-space: normal; word-break: break-word; }
 .playerAdmin_rankBars { display: flex; align-items: center; gap: 6px; min-height: 28px; }
 .playerAdmin_rankBars button { width: 34px; height: 12px; min-height: 12px; padding: 0; border-radius: 3px; border: 1px solid var(--surface-ak, #5a4a35); background: var(--surface-a, #1c2024); }

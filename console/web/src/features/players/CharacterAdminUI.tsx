@@ -26,6 +26,8 @@ import { BaseBackupsView } from "../bases/BaseBackupsView";
 import { BuildingUnlocksTab } from "./BuildingUnlocksTab";
 import { CustomizationsTab } from "./CustomizationsTab";
 import { PlayerTeleportControls } from "./PlayerTeleportControls";
+import { SkillPicture } from "./SkillPicture";
+import { schoolPicturePath, skillPicturePath } from "./skillPictures";
 import type { RestartGate } from "../server/restartQueueGuard";
 
 const PlayerBasesPanel = lazy(() => import("../bases/BasesPanel").then((module) => ({ default: module.BasesPanel })));
@@ -947,7 +949,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       const value = playerAdmin_skillValue(playerAdmin_school, playerAdmin_item);
       const dirty = key in playerAdmin_skillChanges;
       return <article className={`playerAdmin_card playerAdmin_skillCard ${dirty ? "dirty" : ""}`} key={`${playerAdmin_school}-${playerAdmin_item.name}-${playerAdmin_item.type}`}>
-        <div className="playerAdmin_skillCardHeader"><strong>{playerAdmin_item.name}</strong><span>{value}/{maxRank}</span></div>
+        <div className="playerAdmin_skillCardHeader"><div className="playerAdmin_skillCardTitle"><SkillPicture src={skillPicturePath(playerAdmin_school, playerAdmin_item.name, module?.id)} alt="" /><strong>{playerAdmin_item.name}</strong></div><span>{value}/{maxRank}</span></div>
         <span>Type: {playerAdmin_item.type}</span>
         <div className="playerAdmin_rankBars" aria-label={`${playerAdmin_item.name} rank`}>
           {Array.from({ length: maxRank }, (_, index) => {
@@ -1462,7 +1464,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
             />
             {playerAdmin_skillCatalogError && <p className="playerAdmin_note danger">{playerAdmin_skillCatalogError}</p>}
             {playerAdmin_skillBaselineError && <p className="playerAdmin_note danger">{playerAdmin_skillBaselineError}</p>}
-            {playerAdmin_skillSchool && <div className="playerAdmin_section"><h5>{playerAdmin_skillSchool}</h5>{playerAdmin_skillTrees[playerAdmin_skillSchool].map((playerAdmin_tree) => playerAdmin_toggleBox(`skill_${playerAdmin_skillSchool}_${playerAdmin_tree.tree}`, playerAdmin_tree.tree, playerAdmin_tree.cards.length ? playerAdmin_skillCards(playerAdmin_skillSchool, playerAdmin_tree.cards) : <p>Leave empty for now.</p>))}{playerAdmin_skillChangeCount > 0 && <div className="playerAdmin_saveBar"><button disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={() => playerAdmin_saveSkillChanges()}>Save</button><button disabled={playerAdmin_actionResult?.pending} onClick={() => playerAdmin_discardSkillChanges()}>Discard</button><InlineActionResult result={playerAdmin_actionResult} resultKey="skillSave" /></div>}</div>}
+            {playerAdmin_skillSchool && <div className="playerAdmin_section"><h5 className="playerAdmin_skillSchoolHeading"><SkillPicture src={schoolPicturePath(playerAdmin_skillSchool)} alt="" size="school" />{playerAdmin_skillSchool}</h5>{playerAdmin_skillTrees[playerAdmin_skillSchool].map((playerAdmin_tree) => playerAdmin_toggleBox(`skill_${playerAdmin_skillSchool}_${playerAdmin_tree.tree}`, playerAdmin_tree.tree, playerAdmin_tree.cards.length ? playerAdmin_skillCards(playerAdmin_skillSchool, playerAdmin_tree.cards) : <p>Leave empty for now.</p>))}{playerAdmin_skillChangeCount > 0 && <div className="playerAdmin_saveBar"><button disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={() => playerAdmin_saveSkillChanges()}>Save</button><button disabled={playerAdmin_actionResult?.pending} onClick={() => playerAdmin_discardSkillChanges()}>Discard</button><InlineActionResult result={playerAdmin_actionResult} resultKey="skillSave" /></div>}</div>}
           </section>
         </div>
       )}
