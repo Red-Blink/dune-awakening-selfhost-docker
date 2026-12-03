@@ -26,6 +26,12 @@ Both write to `dune.items.stats` under `FAugmentedItemStats`. The player must be
 The new slots use exact item IDs and game compatibility tags. To use the inventory
 editor on a PSU, it must be carried in the player's inventory.
 
+Blood and Ice augments carry the game's `MinQualityLevel`. The catalog stores it as
+`minQuality`, keys `gradeEffects` by quality from that level up to 5, and the API
+writes `AppliedAugmentQualities` at no less than the minimum. A unique power pack
+the game's `m_AugmentableItemsFilter` excludes (`PowerPack_Unique_PoisRadMitigation_06`,
+no `LootTier.6` tag) has no augment slot.
+
 Both flows auto-purchase missing Crafting specialization keystones via
 `ensureAugmentSlotKeystones()`.
 
