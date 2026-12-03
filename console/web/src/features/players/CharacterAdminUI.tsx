@@ -1002,7 +1002,9 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const playerAdmin_craftingCategoryCount = (category: string) => playerAdmin_craftingRows.filter((row) => !category || row.category === category).length;
   const playerAdmin_researchCategoryCount = (category: string) => playerAdmin_researchRows.filter((row) => !category || playerAdmin_researchInCategory(row, category)).length;
   const playerAdmin_journeyEntryCount = playerAdmin_journeyRows.story.length + playerAdmin_journeyRows.contract.length + playerAdmin_journeyRows.codex.length + playerAdmin_journeyRows.tutorial.length;
-  const playerAdmin_journeyFilterTerms = playerAdmin_journeyFilter.toLowerCase().split(/\s+/).map((term) => term.trim()).filter(Boolean);
+  // Game titles use curly apostrophes; a typed straight one still matches.
+  const playerAdmin_foldApostrophes = (text: string) => text.replace(/[\u2018\u2019]/g, "'");
+  const playerAdmin_journeyFilterTerms = playerAdmin_foldApostrophes(playerAdmin_journeyFilter).toLowerCase().split(/\s+/).map((term) => term.trim()).filter(Boolean);
   const playerAdmin_filterJourneyRows = (rows: JourneyRow[]) => {
     if (!playerAdmin_journeyFilterTerms.length) return rows;
     const byKey = new Map<string, JourneyRow>();
@@ -1035,7 +1037,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       }
     };
     for (const row of rows) {
-      const haystack = [row.name, row.rawName, row.id, row.category, row.status, row.dependency || "", row.pendingReward ? "pending reward" : ""].join(" ").toLowerCase();
+      const haystack = playerAdmin_foldApostrophes([row.name, row.rawName, row.id, row.category, row.status, row.dependency || "", row.pendingReward ? "pending reward" : ""].join(" ")).toLowerCase();
       if (!playerAdmin_journeyFilterTerms.every((term) => haystack.includes(term))) continue;
       addRow(row);
       addDescendants(row);

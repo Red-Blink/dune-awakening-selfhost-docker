@@ -8985,6 +8985,27 @@ test("journey listing shows the 1.6.0 nodes from the shipped tag map with their 
   assert.equal(contract.get("DA_LDR_Combat_ClearTheRun.Neutralize the first camp")?.tags, 1);
 });
 
+test("journey listing shows the game's contract titles and keeps the derived name where the game has none", async () => {
+  const shipped = JSON.parse(readFileSync(new URL("../../../runtime/data/journey-tags.json", import.meta.url), "utf8"));
+  const result = await playerJourney(fakeMutationDb([]), 123, shipped);
+  const contract = new Map(result.rows.contract.map((row) => [row.id, row]));
+  assert.equal(contract.get("DA_CT_PolarCap_CairnHouse_1")?.name, "My Missing Mentor");
+  assert.equal(contract.get("DA_CT_PolarCap_CairnHouse_1")?.rawName, "PolarCap_CairnHouse_1");
+  assert.equal(contract.get("DA_CT_PolarCap_Chingo1_BareShelves")?.name, "Bare Shelves");
+  assert.equal(contract.get("DA_CT_PolarCap_Esope_1_PriceOfFreedom")?.name, "Off With Their Helms");
+  assert.equal(contract.get("DA_CT_PolarCap_RamiAtonement")?.name, "Polar Cap Rami Atonement");
+  assert.equal(contract.get("DA_CT_Harko_Intrigue_03")?.name, "Harko Intrigue 03");
+  const catalogIds = new Set(Object.values(shipped.contract_aliases));
+  const derived = result.rows.contract.filter((row) => catalogIds.has(row.id) && !shipped.contract_titles[row.id]);
+  assert.equal(derived.length, 12);
+  // A catalog without titles lists the same contracts under their derived names.
+  const { contract_titles: omitted, ...withoutTitles } = shipped;
+  const plain = await playerJourney(fakeMutationDb([]), 123, withoutTitles);
+  assert.deepEqual(plain.rows.contract.map((row) => row.id), result.rows.contract.map((row) => row.id));
+  assert.equal(plain.rows.contract.find((row) => row.id === "DA_CT_PolarCap_CairnHouse_1")?.name, "Polar Cap Cairn House 1");
+  assert.equal(omitted && Object.keys(omitted).length, 304);
+});
+
 test("faction quest journey nodes stay under story instead of contracts", async () => {
   const calls = [];
   const db = fakeMutationDb(calls);
