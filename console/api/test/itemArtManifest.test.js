@@ -355,6 +355,22 @@ function shown(problems) {
   return problems.length > SHOWN ? [...problems.slice(0, SHOWN), `... and ${problems.length - SHOWN} more`] : problems;
 }
 
+const OPEN_SOURCES = ["unverified", "non-game-image"];
+
+// Entries whose source is an open finding (a picture not proven to be the game's, a file that is not a game picture), in items and uncatalogued.
+export function openFindings(manifest) {
+  const out = [];
+  for (const section of ["items", "uncatalogued"]) {
+    const entries = manifest[section];
+    if (entries && typeof entries === "object" && !Array.isArray(entries)) {
+      for (const id of Object.keys(entries).sort()) {
+        if (entries[id] && OPEN_SOURCES.includes(entries[id].source)) out.push(`${id}: source ${entries[id].source} is an open finding, not a proven picture`);
+      }
+    }
+  }
+  return out;
+}
+
 const catalogIds = () => readCatalogIds(CATALOG, process.env.ART_CATALOG_FIELD || "id");
 let checked = null; // the check reads every picture once; the tests share the result
 const run = () => (checked ??= checkRepo({ publicDir: PUBLIC, catalog: catalogIds(), manifestRel: MANIFEST, genericMapPath: GENERIC_MAP }));
@@ -371,6 +387,11 @@ test("every catalog item has a manifest entry or an explicit no-picture reason, 
   const { problems } = run();
   const coverage = problems.filter((p) => /no manifest entry|not in the catalog|needs a reason|is not one of|not an object|id field/.test(p));
   assert.deepEqual(shown(coverage), [], `${coverage.length} of ${ids.length} catalog items have no usable manifest entry`);
+});
+
+test("no manifest entry is an open finding (unverified or non-game-image)", { skip: process.env.ART_ALLOW_OPEN_FINDINGS === "1" ? "ART_ALLOW_OPEN_FINDINGS=1" : false }, () => {
+  const manifest = JSON.parse(readFileSync(join(PUBLIC, MANIFEST), "utf8"));
+  assert.deepEqual(shown(openFindings(manifest)), [], "every picture is proven to be the game's, or recorded as no-picture or a shared texture");
 });
 
 test("every shipped picture still has the pixel hash and file hash the manifest recorded", () => {
