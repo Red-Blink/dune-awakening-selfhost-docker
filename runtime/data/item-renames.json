@@ -1,0 +1,205 @@
+{
+  "_comment": "Names the game changed in the 1.6.0 release build (Steam build 26983797), taken from the catalog before and after the change. A name typed in a saved Care Package is checked against this list so the grant can say which item the old name belonged to and what it is called now. Changes of letter case only are left out: they still resolve. Names are not aliased: this list explains a lookup that failed or changed meaning, it never makes an old name resolve.",
+  "renames": [
+    {
+      "id": "T6_Augment_Ch5_Spitdart1",
+      "oldName": "JABAL Spitdart Ranger",
+      "newName": "JABAL Spitdart Focuser"
+    },
+    {
+      "id": "MTX_Neut_JailSet_Patent",
+      "oldName": "Jail Building Set",
+      "newName": "Jail Building Kit"
+    },
+    {
+      "id": "MTX_Choam_TwitchReward_Stairs_Corner_Inverted_Patent",
+      "oldName": "Observer Stairs Corner Inverted",
+      "newName": "Observer Stairs Inwards Corner"
+    },
+    {
+      "id": "MTX_Choam_TwitchReward_Hatch_Door_Patent",
+      "oldName": "Observer Hatch Door",
+      "newName": "Observer Hatch"
+    },
+    {
+      "id": "MTX_Choam_TwitchReward_Railing_01_Patent",
+      "oldName": "Observer Railing 1",
+      "newName": "Observer Railing"
+    },
+    {
+      "id": "MTX_Choam_TwitchReward_Window_Round_Patent",
+      "oldName": "Observer Round Wall Window",
+      "newName": "Observer Rounded Window"
+    },
+    {
+      "id": "MTX_Choam_TwitchReward_Railing_Corner_Round_Patent",
+      "oldName": "Observer Railing Round Corner",
+      "newName": "Observer Rounded Railing"
+    },
+    {
+      "id": "MTX_Choam_TwitchReward_Roof_Corner_Inverted_Patent",
+      "oldName": "Observer inverted Roof Corner",
+      "newName": "Observer Angled Roof Inwards Corner"
+    },
+    {
+      "id": "MTX_Choam_TwitchReward_Roof_Corner_Round_Patent",
+      "oldName": "Observer Round Roof Corner",
+      "newName": "Observer Rounded Tall Roof Corner"
+    },
+    {
+      "id": "MTX_Choam_TwitchReward_Roof_Half_Patent",
+      "oldName": "Observer Roof Half",
+      "newName": "Observer Angled Roof"
+    },
+    {
+      "id": "MTX_Atre_Flagship_Relief_Placeable_Patent",
+      "oldName": "Atreides Flagship Wall Art",
+      "newName": "Atreides Flagship Wall Relief"
+    },
+    {
+      "id": "ExplorationSuit_Choam_06_Boots",
+      "oldName": "Cold Survival Exploration Suit, Boots",
+      "newName": "Insulated Stillsuit Boots"
+    },
+    {
+      "id": "ExplorationSuit_Choam_06_Gloves",
+      "oldName": "Cold Survival Exploration Suit, Gloves",
+      "newName": "Insulated Stillsuit Gloves"
+    },
+    {
+      "id": "ExplorationSuit_Choam_06_Mask",
+      "oldName": "Cold Survival Exploration Suit, Mask",
+      "newName": "Insulated Stillsuit Mask"
+    },
+    {
+      "id": "ExplorationSuit_Choam_06_Top",
+      "oldName": "Cold Survival Exploration Suit, Top",
+      "newName": "Insulated Stillsuit Garment"
+    },
+    {
+      "id": "ExplorationSuit_Choam_06_Unique_Boots",
+      "oldName": "Cold Survival Exploration Suit, Boots (Unique)",
+      "newName": "Hannivar’s Insulated Stillsuit Boots"
+    },
+    {
+      "id": "ExplorationSuit_Choam_06_Unique_Gloves",
+      "oldName": "Cold Survival Exploration Suit, Gloves (Unique)",
+      "newName": "Hannivar’s Insulated Stillsuit Gloves"
+    },
+    {
+      "id": "ExplorationSuit_Choam_06_Unique_Mask",
+      "oldName": "Cold Survival Exploration Suit, Mask (Unique)",
+      "newName": "Hannivar’s Insulated Stillsuit Mask"
+    },
+    {
+      "id": "ExplorationSuit_Choam_06_Unique_Top",
+      "oldName": "Cold Survival Exploration Suit, Top (Unique)",
+      "newName": "Hannivar’s Insulated Stillsuit Garment"
+    },
+    {
+      "id": "MTX_G-suit_Ornithopter_Swatch",
+      "oldName": "Thopter Pilot Swatch",
+      "newName": "'Thopter Pilot Swatch"
+    },
+    {
+      "id": "MTX_Atre_CaladanTrenchcoat_SetVariant_Top",
+      "oldName": "Caladan Trenchcoat",
+      "newName": "Caladan Stormcoat"
+    },
+    {
+      "id": "MTX_Atre_CaladanTrenchcoat_SetVariant_Gloves",
+      "oldName": "Caladan Trenchcoat GLoves",
+      "newName": "Caladan Storm Gloves"
+    },
+    {
+      "id": "MTX_Thorvald_LMG_Variant",
+      "oldName": "Thorvald LMG",
+      "newName": "Thorvald Vulcan GAU-92"
+    },
+    {
+      "id": "MTX_Richese_MaulaPistol_Variant",
+      "oldName": "Richese Maula Pistol",
+      "newName": "Richese Elite"
+    },
+    {
+      "id": "MTX_WaterFat_Ornithopter_01_Swatch",
+      "oldName": "Water Fat Scout Ornithopter Swatch",
+      "newName": "Resplendent Seraph Ornithopter Swatch"
+    },
+    {
+      "id": "MTX_Kirab_LMG_Variant",
+      "oldName": "Kirab LMG Variant",
+      "newName": "Kirab Vulcan GAU-92 Variant"
+    },
+    {
+      "id": "MTX_Sard_Scout_SetVariant",
+      "oldName": "Sardaukar Velites Armor",
+      "newName": "Sardaukar Velites Corslet"
+    },
+    {
+      "id": "B1C3_GSuit",
+      "oldName": "Thopter Pilot Set",
+      "newName": "'Thopter Pilot Set"
+    },
+    {
+      "id": "ThePit_Cosmetic_Armor_Light",
+      "oldName": "Paragon of the Polar Sink Armor Set",
+      "newName": "Castra's Armor"
+    },
+    {
+      "id": "Emote_SlaveWarning",
+      "oldName": "Slave Warning",
+      "newName": "Breaking Shackles"
+    },
+    {
+      "id": "UniqueThumper_02",
+      "oldName": "Clapper Mk2",
+      "newName": "Wormsong Echo"
+    },
+    {
+      "id": "UniqueThumper_03",
+      "oldName": "Clapper Mk3",
+      "newName": "Song of Shai-Hulud"
+    },
+    {
+      "id": "T6DiamodineBladeParts",
+      "oldName": "Diamodine blade parts",
+      "newName": "Diamondine blade parts"
+    },
+    {
+      "id": "T6_Augment_Ch5_Spitdart1_Schematic",
+      "oldName": "JABAL Spitdart Ranger",
+      "newName": "JABAL Spitdart Focuser"
+    },
+    {
+      "id": "BuggyGenerator_7",
+      "oldName": "Buggy PSU Mk7",
+      "newName": "Chromium Buggy PSU"
+    },
+    {
+      "id": "MTX_Fremen_FedaykinArmor_SetVariant",
+      "oldName": "Aegis of an Unwalked Path Armor",
+      "newName": "Aegis of an Unwalked Path"
+    },
+    {
+      "id": "MTX_Atre_CaladanTrenchcoat_SetVariant",
+      "oldName": "Caladan Stormcoat",
+      "newName": "Caladan Stormcoat Ensemble"
+    },
+    {
+      "id": "Halloween2026_PlagueDoctorMask_Hood",
+      "oldName": "Plague Doctor Mask (Hood)",
+      "newName": "Contagion Cowl"
+    },
+    {
+      "id": "Halloween2026_PlagueDoctorMask_NoHood",
+      "oldName": "Plague Doctor Mask (No Hood)",
+      "newName": "Contagion Visor"
+    },
+    {
+      "id": "Swatch_Halloween2026",
+      "oldName": "Halloween 2026 Swatch",
+      "newName": "Hot Zone"
+    }
+  ]
+}
