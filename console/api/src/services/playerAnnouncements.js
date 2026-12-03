@@ -60,7 +60,9 @@ const FRIENDLY_MAP_NAMES = {
   CB_Story_OrbitalMonitor: "Sardaukar Orbital Monitor",
   CB_Arrakis_Story_Paranoid_PrayerRoom: "Place of Contemplation",
   CB_Arrakis_Story_Glutton_DiningRoom: "The Glutton's Dining Room",
-  CB_Arrakis_Generic_Sietch_Room: "Sietch Talab"
+  CB_Arrakis_Generic_Sietch_Room: "Sietch Talab",
+  SietchTabr: "Sietch Tabr",
+  Standalone_Story_SietchTabr: "Sietch Tabr"
 };
 
 export function readPlayerAnnouncements(config) {
@@ -281,7 +283,7 @@ function normalizeDimension(value) {
 function friendlyMapName(map) {
   const raw = String(map || "").trim();
   if (!raw) return "Arrakis";
-  if (FRIENDLY_MAP_NAMES[raw]) return FRIENDLY_MAP_NAMES[raw];
+  if (Object.hasOwn(FRIENDLY_MAP_NAMES, raw)) return FRIENDLY_MAP_NAMES[raw];
   return raw
     .replace(/^SH_/, "")
     .replace(/^CB_Story_/, "")
@@ -299,7 +301,7 @@ function friendlyMapName(map) {
 function chatMapName(map) {
   const raw = String(map || "").trim();
   if (!raw) return DEFAULT_CHAT_MAP;
-  return MAP_CHAT_REGIONS[raw] || raw.replace(/^SH_/, "");
+  return (Object.hasOwn(MAP_CHAT_REGIONS, raw) ? MAP_CHAT_REGIONS[raw] : "") || raw.replace(/^SH_/, "");
 }
 
 function normalizeTemplate(value, label, oldDefault, newDefault) {
