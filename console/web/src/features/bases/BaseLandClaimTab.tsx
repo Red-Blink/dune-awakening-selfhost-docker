@@ -101,8 +101,10 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
     ...(claim?.segments || []).map((segment) => keyOf(segment.x, segment.y))
   ]), [claim]);
   const occupied = useMemo(() => new Set([...existing, ...selected]), [existing, selected]);
+  const atSegmentLimit = claim?.maxSegments != null && claim.segmentCount + selected.size >= claim.maxSegments;
   const frontier = useMemo(() => {
     const result = new Set<string>();
+    if (atSegmentLimit) return result;
     for (const key of occupied) {
       for (const neighbor of neighbors(parseKey(key))) {
         const neighborKey = keyOf(neighbor.x, neighbor.y);
@@ -110,7 +112,7 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
       }
     }
     return result;
-  }, [occupied]);
+  }, [occupied, atSegmentLimit]);
   const plotted = useMemo(() => [...new Set([...occupied, ...frontier])].map(parseKey), [occupied, frontier]);
   const bounds = useMemo(() => {
     const worldCells = plotted.map((cell) => rotateToWorld(cell, claim?.yaw || 0));
@@ -187,7 +189,7 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
       <div className="land-claim-summary">
         <div><span>Totem ID</span><strong>{claim.totemId}</strong></div>
         <div><span>Original Yaw</span><strong>{formatYaw(claim.yaw)}</strong></div>
-        <div><span>Horizontal Segments</span><strong>{claim.segmentCount}</strong></div>
+        <div><span>Horizontal Segments</span><strong>{claim.maxSegments == null ? claim.segmentCount : `${claim.segmentCount} / ${claim.maxSegments}`}</strong></div>
         <div><span>Vertical Level</span><strong>{claim.verticalLevel} / {claim.maxVerticalLevel}</strong></div>
       </div>
 
@@ -238,7 +240,7 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
           <label><span>Vertical Level</span><select value={verticalLevel} disabled={saving || loading} onChange={(event) => setVerticalLevel(Number(event.target.value))}>
             {Array.from({ length: maxVertical - claim.verticalLevel + 1 }, (_, index) => claim.verticalLevel + index).map((level) => <option key={level} value={level}>{level}</option>)}
           </select></label>
-          <p className="muted">Vertical expansion grows equally upward and downward. The game hard-caps it at level 5.</p>
+          <p className="muted">Vertical expansion grows equally upward and downward. The game hard-caps it at level {claim.maxVerticalLevel}.</p>
           <dl><dt>Pending Horizontal</dt><dd>{selected.size}</dd><dt>Pending Vertical</dt><dd>{verticalLevel === claim.verticalLevel ? "No Change" : `${claim.verticalLevel} → ${verticalLevel}`}</dd></dl>
           <button className="primary-action" disabled={!canSave} onClick={() => void save()}>{saving ? "Applying…" : "Apply Changes"}</button>
           {selected.size > 0 && <button className="secondary-action" disabled={saving || loading} onClick={() => setSelected(new Set())}>Clear Selection</button>}

@@ -19,6 +19,7 @@ const claim: BaseLandClaim = {
   yaw: 90,
   verticalLevel: 1,
   maxVerticalLevel: 5,
+  maxSegments: null,
   segments: [{ x: 1, y: 0, rowCount: 1 }],
   segmentCount: 1,
   duplicateCoordinates: 0
@@ -125,5 +126,24 @@ describe("BaseLandClaimTab", () => {
     expect(screen.getByLabelText("Remove selected segment 3, 0")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Remove selected segment 2, 0"));
     expect(screen.queryByLabelText("Remove selected segment 3, 0")).not.toBeInTheDocument();
+  });
+
+  it("stops offering new cells once a map's segment limit is reached and shows the map's vertical cap", async () => {
+    vi.mocked(basesApi.landClaim).mockResolvedValue({ ...claim, map: "PolarCap_1", maxVerticalLevel: 3, maxSegments: 1 });
+    renderEditor();
+    expect(await screen.findByText("1 / 1")).toBeInTheDocument();
+    expect(screen.getByText(/The game hard-caps it at level 3/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Add segment 2, 0")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Existing segment 1, 0")).toBeInTheDocument();
+  });
+
+  it("offers one cell on a map allowing one more segment, then no more", async () => {
+    vi.mocked(basesApi.landClaim).mockResolvedValue({ ...claim, segmentCount: 0, segments: [], maxSegments: 1 });
+    renderEditor();
+    fireEvent.click(await screen.findByLabelText("Add segment 1, 0"));
+    expect(screen.getByLabelText("Remove selected segment 1, 0")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Add segment 2, 0")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Remove selected segment 1, 0"));
+    expect(screen.getByLabelText("Add segment 1, 0")).toBeInTheDocument();
   });
 });
