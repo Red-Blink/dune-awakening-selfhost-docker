@@ -4563,7 +4563,7 @@
     "{count0} distinct": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1235,
+        "line": 1242,
         "nearby": [
           "Contents",
           "View Contents",
@@ -5085,7 +5085,7 @@
     "A database snapshot, not a live view. Adding an item via \"Add Item to Container\" requires the owning map to be safely stopped first; Give, Fill, and deletion do not, but none of these changes are reflected in-game until the Survival server restarts.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1025,
+        "line": 1027,
         "nearby": [
           "Retry",
           "Base inventory is unsupported by the detected schema.",
@@ -5578,7 +5578,7 @@
     "Access": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 20,
+        "line": 22,
         "nearby": [
           "Vehicle",
           "Type",
@@ -5792,7 +5792,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 363,
+        "line": 365,
         "nearby": [
           "Keystone",
           "Add XP",
@@ -5965,12 +5965,12 @@
     "Active Decree": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 338,
+        "line": 343,
         "nearby": [
           "Starts",
           "Ends",
-          "None",
-          "Elected Decree"
+          "Elected Decree",
+          "Winning Faction"
         ]
       }
     ],
@@ -6088,7 +6088,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 405,
+        "line": 410,
         "nearby": [
           "Add XP",
           "Actions",
@@ -6098,7 +6098,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 691,
+        "line": 693,
         "nearby": [
           "Removing",
           "Add Item to Container",
@@ -6110,7 +6110,7 @@
     "Add an item to this container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1379,
+        "line": 1386,
         "nearby": [
           "Inventory #",
           "slots",
@@ -6119,7 +6119,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1381,
+        "line": 1388,
         "nearby": [
           "slots",
           "Adding items is unavailable for this container.",
@@ -6128,7 +6128,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1787,
+        "line": 1794,
         "nearby": [
           "Filling…",
           "Fill to Capacity",
@@ -6223,7 +6223,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1447,
+        "line": 1454,
         "nearby": [
           "Qty",
           "Delete this stack",
@@ -6233,7 +6233,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1790,
+        "line": 1797,
         "nearby": [
           "Add an item to this container",
           "Adding items is unavailable for this container.",
@@ -6244,7 +6244,7 @@
     "Add Item to Container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 690,
+        "line": 692,
         "nearby": [
           "Item",
           "Removing",
@@ -6328,7 +6328,7 @@
     "Add to Batch": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1741,
+        "line": 1748,
         "nearby": [
           "Quantity to give",
           "Quantity to fill",
@@ -6340,7 +6340,7 @@
     "Add to container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1514,
+        "line": 1521,
         "nearby": [
           "Enter a quantity between 1 and 1,000,000.",
           "Adding…",
@@ -6374,7 +6374,7 @@
     "Add XP": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 362,
+        "line": 364,
         "nearby": [
           "Level",
           "Keystone",
@@ -6398,7 +6398,7 @@
     "Adding items is unavailable for this container.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1382,
+        "line": 1389,
         "nearby": [
           "Add an item to this container",
           "item has",
@@ -6407,7 +6407,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1788,
+        "line": 1795,
         "nearby": [
           "Fill to Capacity",
           "Add an item to this container",
@@ -6430,7 +6430,7 @@
     "Adding…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1514,
+        "line": 1521,
         "nearby": [
           "Aug. Grade",
           "Enter a quantity between 1 and 1,000,000.",
@@ -6977,7 +6977,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1047,
+        "line": 1049,
         "nearby": [
           "Volume used",
           "Filter by container group",
@@ -7702,7 +7702,7 @@
     "Appends to the next free slot. Existing stacks are never topped up — this always creates a new slot.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1456,
+        "line": 1463,
         "nearby": [
           "Add Item",
           "slots used",
@@ -7726,7 +7726,7 @@
     "Applied To Term": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 385,
+        "line": 390,
         "nearby": [
           "Milestone Preset",
           "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.",
@@ -7853,7 +7853,7 @@
     "Apply Automatically Each Cycle": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 395,
+        "line": 400,
         "nearby": [
           "Level",
           "Reward Threshold",
@@ -7910,7 +7910,7 @@
     "Apply Landsraad Milestones": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 255,
+        "line": 258,
         "nearby": [
           "Update Landsraad Goals",
           "Update Goals",
@@ -8002,7 +8002,7 @@
     "Apply To Term": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 406,
+        "line": 411,
         "nearby": [
           "Reward levels will appear after the current Landsraad term generates its milestones.",
           "Set All Current Goals",
@@ -8374,7 +8374,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1492,
+        "line": 1499,
         "nearby": [
           "Grade",
           "Augments",
@@ -8476,7 +8476,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 697,
+        "line": 699,
         "nearby": [
           "Item",
           "Grade",
@@ -8486,7 +8486,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1483,
+        "line": 1490,
         "nearby": [
           "Quantity to add",
           "Grade",
@@ -8508,7 +8508,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1547,
+        "line": 1554,
         "nearby": [
           "held",
           "Grade",
@@ -9573,7 +9573,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 635,
+        "line": 637,
         "nearby": [
           "Delete",
           "Remove",
@@ -9583,7 +9583,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 693,
+        "line": 695,
         "nearby": [
           "Add Item to Container",
           "Add",
@@ -9593,7 +9593,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 751,
+        "line": 753,
         "nearby": [
           "Delete Selected Items",
           "Delete",
@@ -9603,7 +9603,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 788,
+        "line": 790,
         "nearby": [
           "Delete All Items",
           "Delete All",
@@ -9613,7 +9613,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 853,
+        "line": 855,
         "nearby": [
           "Give Item",
           "Give",
@@ -9623,7 +9623,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 932,
+        "line": 934,
         "nearby": [
           "Fill Container",
           "Fill",
@@ -9856,7 +9856,7 @@
     "Base inventory is unsupported by the detected schema.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 998,
+        "line": 1000,
         "nearby": [
           "Loading base inventory…",
           "Retry",
@@ -10063,7 +10063,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 187,
+        "line": 190,
         "nearby": [
           "Save Landsraad Modifiers",
           "Save Changes",
@@ -11384,7 +11384,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 328,
+        "line": 333,
         "nearby": [
           "Estimated",
           "Delete queued — applies when this map next restarts or stops",
@@ -12029,7 +12029,7 @@
     "Changes apply to every map after a battlegroup restart.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 368,
+        "line": 373,
         "nearby": [
           "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.",
           "Pending Restart",
@@ -13740,7 +13740,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1280,
+        "line": 1287,
         "nearby": [
           "List",
           "Grid",
@@ -14642,7 +14642,7 @@
     "component": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 372,
+        "line": 377,
         "nearby": [
           "Delete Stored Vehicle",
           "Delete Vehicle",
@@ -14664,7 +14664,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 398,
+        "line": 403,
         "nearby": [
           "View Contents",
           "No components fitted.",
@@ -15211,7 +15211,7 @@
     "container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1154,
+        "line": 1156,
         "nearby": [
           "No containers match this filter.",
           "No storage at this base.",
@@ -15231,7 +15231,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 636,
+        "line": 638,
         "nearby": [
           "Remove",
           "Base",
@@ -15241,7 +15241,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 694,
+        "line": 696,
         "nearby": [
           "Add",
           "Base",
@@ -15251,7 +15251,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 752,
+        "line": 754,
         "nearby": [
           "Delete",
           "Base",
@@ -15261,7 +15261,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 789,
+        "line": 791,
         "nearby": [
           "Delete All",
           "Base",
@@ -15271,7 +15271,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 854,
+        "line": 856,
         "nearby": [
           "Give",
           "Base",
@@ -15281,7 +15281,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 933,
+        "line": 935,
         "nearby": [
           "Fill",
           "Base",
@@ -15317,7 +15317,7 @@
     "containers": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1154,
+        "line": 1156,
         "nearby": [
           "No storage at this base.",
           "container",
@@ -15339,7 +15339,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1033,
+        "line": 1035,
         "nearby": [
           "Items",
           "Distinct",
@@ -15349,7 +15349,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1067,
+        "line": 1069,
         "nearby": [
           "Inventory view",
           "Items",
@@ -15359,7 +15359,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1089,
+        "line": 1091,
         "nearby": [
           "Item",
           "Qty",
@@ -15403,7 +15403,7 @@
     "Contents": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1215,
+        "line": 1222,
         "nearby": [
           "Volume Used",
           "Items",
@@ -15425,7 +15425,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1268,
+        "line": 1275,
         "nearby": [
           "{count0} distinct",
           "Empty",
@@ -15461,7 +15461,7 @@
     "Contract Abandon Cooldown": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 43,
+        "line": 45,
         "nearby": [
           "Maximum Active Contracts",
           "Contract Repeat Cooldown",
@@ -15473,7 +15473,7 @@
     "Contract Repeat Cooldown": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 42,
+        "line": 44,
         "nearby": [
           "Contracts Per Voting Block",
           "Maximum Active Contracts",
@@ -15497,7 +15497,7 @@
     "Contracts Per Voting Block": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 40,
+        "line": 42,
         "nearby": [
           "Suspended Period",
           "Term History Retention",
@@ -15509,19 +15509,19 @@
     "Contribution": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 448,
+        "line": 453,
         "nearby": [
           "Player",
           "Task",
           "Save",
-          "Enabled"
+          "None"
         ]
       }
     ],
     "Control Points Per Cycle": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 52,
+        "line": 54,
         "nearby": [
           "Task Progress Update",
           "Task Reveal Frequency",
@@ -16275,7 +16275,7 @@
     "current": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 90,
+        "line": 92,
         "nearby": [
           "var(--danger)",
           "Current value is known; maximum capacity is unavailable.",
@@ -16368,7 +16368,7 @@
     "Current Term": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 330,
+        "line": 335,
         "nearby": [
           "None",
           "Landsraad",
@@ -16392,7 +16392,7 @@
     "Current value is known; maximum capacity is unavailable.": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 90,
+        "line": 92,
         "nearby": [
           "var(--warning)",
           "var(--danger)",
@@ -16597,7 +16597,7 @@
     "Cycle Duration": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 35,
+        "line": 37,
         "nearby": [
           "Landsraad System",
           "Voting Period",
@@ -16631,7 +16631,7 @@
     "Daily Bonus Refresh": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 46,
+        "line": 48,
         "nearby": [
           "Daily Contract Bonus",
           "Maximum Daily Bonus",
@@ -16643,7 +16643,7 @@
     "Daily Contract Bonus": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 44,
+        "line": 46,
         "nearby": [
           "Contract Repeat Cooldown",
           "Contract Abandon Cooldown",
@@ -17092,7 +17092,7 @@
     "Decrees To Nominate": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 55,
+        "line": 57,
         "nearby": [
           "Player Voting",
           "Territory Control",
@@ -17217,7 +17217,7 @@
     "DeepDesert_1": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 104,
+        "line": 106,
         "nearby": [
           "Estimated",
           "Survival_1",
@@ -17332,7 +17332,7 @@
     "Default Task Goal": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 47,
+        "line": 49,
         "nearby": [
           "Maximum Daily Bonus",
           "Daily Bonus Refresh",
@@ -17491,7 +17491,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 785,
+        "line": 787,
         "nearby": [
           "Items",
           "Delete All Items",
@@ -17501,7 +17501,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1529,
+        "line": 1536,
         "nearby": [
           "Deleting…",
           "Unplaced",
@@ -17554,7 +17554,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 784,
+        "line": 786,
         "nearby": [
           "Container",
           "Items",
@@ -17750,7 +17750,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 324,
+        "line": 329,
         "nearby": [
           "Durability not reported",
           "Estimated",
@@ -17827,7 +17827,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 747,
+        "line": 749,
         "nearby": [
           "Augments",
           "Slot",
@@ -17839,7 +17839,7 @@
     "Delete stack": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1565,
+        "line": 1572,
         "nearby": [
           "Augments:",
           "Remove",
@@ -17863,7 +17863,7 @@
     "Delete Stored Item": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 631,
+        "line": 633,
         "nearby": [
           "Show Controls",
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.",
@@ -17893,7 +17893,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 336,
+        "line": 341,
         "nearby": [
           "Delete queued — applies when this map next restarts or stops",
           "Cancel Queued Delete",
@@ -17950,7 +17950,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1431,
+        "line": 1438,
         "nearby": [
           "Slot",
           "Qty",
@@ -18002,7 +18002,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 336,
+        "line": 341,
         "nearby": [
           "Cancel Queued Delete",
           "Delete Stored Vehicle",
@@ -18090,7 +18090,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1524,
+        "line": 1531,
         "nearby": [
           "Add to container",
           "Cancel",
@@ -18099,7 +18099,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1529,
+        "line": 1536,
         "nearby": [
           "Cancel",
           "Delete All",
@@ -19286,7 +19286,7 @@
     "distinct": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1156,
+        "line": 1158,
         "nearby": [
           "container",
           "containers",
@@ -19308,7 +19308,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1032,
+        "line": 1034,
         "nearby": [
           "A database snapshot, not a live view. Adding an item via \"Add Item to Container\" requires the owning map to be safely stopped first; Give, Fill, and deletion do not, but none of these changes are reflected in-game until the Survival server restarts.",
           "Items",
@@ -19318,7 +19318,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1298,
+        "line": 1305,
         "nearby": [
           "Volume Used",
           "Items",
@@ -20123,7 +20123,7 @@
     "Durability not reported": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 204,
+        "line": 209,
         "nearby": [
           "Transfer Interrupted",
           "Unassigned",
@@ -20515,11 +20515,12 @@
     "Elected Decree": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 339,
+        "line": 344,
         "nearby": [
+          "Ends",
           "Active Decree",
-          "None",
-          "Winning Faction"
+          "Winning Faction",
+          "None"
         ]
       }
     ],
@@ -20604,7 +20605,7 @@
     "Empty": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1235,
+        "line": 1242,
         "nearby": [
           "View Contents",
           "{count0} distinct",
@@ -20917,10 +20918,10 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 463,
+        "line": 474,
         "nearby": [
-          "Contribution",
           "Save",
+          "None",
           "Disabled",
           "False"
         ]
@@ -21006,12 +21007,12 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 337,
+        "line": 342,
         "nearby": [
           "Term",
           "Starts",
           "Active Decree",
-          "None"
+          "Elected Decree"
         ]
       }
     ],
@@ -21053,7 +21054,7 @@
     "Enter a quantity between 1 and 1,000,000.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1505,
+        "line": 1512,
         "nearby": [
           "Augments",
           "Aug. Grade",
@@ -21120,7 +21121,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1568,
+        "line": 1575,
         "nearby": [
           "Remove",
           "Delete stack",
@@ -21243,7 +21244,7 @@
     "Estimated": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 96,
+        "line": 98,
         "nearby": [
           "current",
           "Estimated from multiple observed vehicles with the same component type.",
@@ -21253,7 +21254,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 205,
+        "line": 210,
         "nearby": [
           "Unassigned",
           "Durability not reported",
@@ -21265,7 +21266,7 @@
     "Estimated from multiple observed vehicles with the same component type.": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 94,
+        "line": 96,
         "nearby": [
           "Current value is known; maximum capacity is unavailable.",
           "current",
@@ -22298,7 +22299,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 482,
+        "line": 493,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -22390,7 +22391,7 @@
     "Fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 930,
+        "line": 932,
         "nearby": [
           "Container",
           "Fill Container",
@@ -22399,7 +22400,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1659,
+        "line": 1666,
         "nearby": [
           "Give",
           "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
@@ -22409,7 +22410,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1674,
+        "line": 1681,
         "nearby": [
           "Give or Fill",
           "Give",
@@ -22421,7 +22422,7 @@
     "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 255,
+        "line": 257,
         "nearby": [
           "Show Give / Fill / Delete Controls",
           "Show Controls",
@@ -22433,7 +22434,7 @@
     "Fill Amount": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1750,
+        "line": 1757,
         "nearby": [
           "Give Item",
           "Filling…",
@@ -22444,7 +22445,7 @@
     "Fill Container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 929,
+        "line": 931,
         "nearby": [
           "Base",
           "Container",
@@ -22455,7 +22456,7 @@
     "Fill to Capacity": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1754,
+        "line": 1761,
         "nearby": [
           "Fill Amount",
           "Filling…",
@@ -22467,7 +22468,7 @@
     "Filling…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1750,
+        "line": 1757,
         "nearby": [
           "Giving…",
           "Give Item",
@@ -22476,7 +22477,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1754,
+        "line": 1761,
         "nearby": [
           "Fill Amount",
           "Fill to Capacity",
@@ -22509,7 +22510,7 @@
     "Filter base inventory": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1074,
+        "line": 1076,
         "nearby": [
           "Items",
           "Containers",
@@ -22553,7 +22554,7 @@
     "Filter by container group": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1042,
+        "line": 1044,
         "nearby": [
           "Known volume",
           "Volume used",
@@ -22661,7 +22662,7 @@
     "Filter containers…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1075,
+        "line": 1077,
         "nearby": [
           "Filter base inventory",
           "Filter items…",
@@ -22745,7 +22746,7 @@
     "Filter items…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1075,
+        "line": 1077,
         "nearby": [
           "Containers",
           "Filter base inventory",
@@ -23209,7 +23210,7 @@
     "First Task Reveal Delay": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 48,
+        "line": 50,
         "nearby": [
           "Daily Bonus Refresh",
           "Default Task Goal",
@@ -23676,7 +23677,7 @@
     "Fuel": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 24,
+        "line": 26,
         "nearby": [
           "Shared With",
           "Lowest Condition",
@@ -24434,7 +24435,7 @@
     "Give": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 851,
+        "line": 853,
         "nearby": [
           "Items",
           "Give Item",
@@ -24444,7 +24445,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1658,
+        "line": 1665,
         "nearby": [
           "ON",
           "OFF",
@@ -24454,7 +24455,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1668,
+        "line": 1675,
         "nearby": [
           "tops up one item toward capacity, including filling it in one click.",
           "Give or Fill",
@@ -24466,7 +24467,7 @@
     "Give / Fill / Delete Controls": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1597,
+        "line": 1604,
         "nearby": [
           "Enter an amount between 1 and",
           "Give, Fill, and bulk delete are available only for Storage containers.",
@@ -24534,7 +24535,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 850,
+        "line": 852,
         "nearby": [
           "Container",
           "Items",
@@ -24544,7 +24545,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1745,
+        "line": 1752,
         "nearby": [
           "Add to Batch",
           "Giving…",
@@ -24590,7 +24591,7 @@
     "Give or Fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1662,
+        "line": 1669,
         "nearby": [
           "Fill",
           "tops up one item toward capacity, including filling it in one click.",
@@ -24625,7 +24626,7 @@
     "Give, Fill, and bulk delete are available only for Storage containers.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1594,
+        "line": 1601,
         "nearby": [
           "Delete stack",
           "Enter an amount between 1 and",
@@ -24637,7 +24638,7 @@
     "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1712,
+        "line": 1719,
         "nearby": [
           "Give",
           "Fill",
@@ -24649,7 +24650,7 @@
     "Giving…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1745,
+        "line": 1752,
         "nearby": [
           "Quantity to fill",
           "Add to Batch",
@@ -24700,7 +24701,7 @@
     "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 348,
+        "line": 353,
         "nearby": [
           "No Landsraad term found in the database.",
           "Landsraad Modifiers",
@@ -24811,7 +24812,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 696,
+        "line": 698,
         "nearby": [
           "Container",
           "Item",
@@ -24821,7 +24822,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1474,
+        "line": 1481,
         "nearby": [
           "Quantity",
           "Quantity to add",
@@ -24831,7 +24832,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1539,
+        "line": 1546,
         "nearby": [
           "Unplaced",
           "held",
@@ -24915,7 +24916,7 @@
     "Grant All": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 247,
+        "line": 249,
         "nearby": [
           "Track",
           "Grant All Keystones",
@@ -24927,7 +24928,7 @@
     "Grant All Keystones": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 246,
+        "line": 248,
         "nearby": [
           "Reset Specialization",
           "Track",
@@ -24937,7 +24938,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 325,
+        "line": 327,
         "nearby": [
           "Loading...",
           "Reload",
@@ -24946,7 +24947,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 327,
+        "line": 329,
         "nearby": [
           "Reload",
           "Reset All Keystones"
@@ -25067,7 +25068,7 @@
     "Grant Max": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 192,
+        "line": 194,
         "nearby": [
           "Granted",
           "Grant Max Specialization",
@@ -25077,7 +25078,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 415,
+        "line": 420,
         "nearby": [
           "Actions",
           "Add",
@@ -25089,7 +25090,7 @@
     "Grant Max Specialization": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 191,
+        "line": 193,
         "nearby": [
           "keystones",
           "Granted",
@@ -25159,7 +25160,7 @@
     "Granted": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 47,
+        "line": 49,
         "nearby": [
           "keystone",
           "keystones",
@@ -25236,7 +25237,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1278,
+        "line": 1285,
         "nearby": [
           "Contents view",
           "List",
@@ -25413,7 +25414,7 @@
     "Guilds In Highscore List": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 56,
+        "line": 58,
         "nearby": [
           "Territory Control",
           "Decrees To Nominate",
@@ -25525,7 +25526,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1538,
+        "line": 1545,
         "nearby": [
           "Delete All",
           "Unplaced",
@@ -26454,7 +26455,7 @@
     "In Transit": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 110,
+        "line": 112,
         "nearby": [
           "Survival_1",
           "DeepDesert_1",
@@ -26658,7 +26659,7 @@
     "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1658,
+        "line": 1665,
         "nearby": [
           "OFF",
           "Give",
@@ -27065,7 +27066,7 @@
     "Inventory #": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1341,
+        "line": 1348,
         "nearby": [
           "Retry",
           "That container is no longer at this base.",
@@ -27101,7 +27102,7 @@
     "Inventory view": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1057,
+        "line": 1059,
         "nearby": [
           "Filter by container group",
           "All",
@@ -27323,7 +27324,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 639,
+        "line": 641,
         "nearby": [
           "Container",
           "Slot",
@@ -27333,7 +27334,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 695,
+        "line": 697,
         "nearby": [
           "Base",
           "Container",
@@ -27343,7 +27344,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1089,
+        "line": 1091,
         "nearby": [
           "No items match this filter.",
           "No stored items at this base.",
@@ -27353,7 +27354,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1398,
+        "line": 1405,
         "nearby": [
           "items have",
           "no place in the grid — a duplicate or out-of-range slot number.",
@@ -27386,7 +27387,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1391,
+        "line": 1398,
         "nearby": [
           "Add an item to this container",
           "Adding items is unavailable for this container.",
@@ -27549,7 +27550,7 @@
     "Item to fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1722,
+        "line": 1729,
         "nearby": [
           "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.",
           "Item to give",
@@ -27561,7 +27562,7 @@
     "Item to give": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1722,
+        "line": 1729,
         "nearby": [
           "Fill",
           "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.",
@@ -27603,7 +27604,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 753,
+        "line": 755,
         "nearby": [
           "Base",
           "Container",
@@ -27613,7 +27614,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 790,
+        "line": 792,
         "nearby": [
           "Base",
           "Container",
@@ -27623,7 +27624,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1031,
+        "line": 1033,
         "nearby": [
           "Base inventory is unsupported by the detected schema.",
           "A database snapshot, not a live view. Adding an item via \"Add Item to Container\" requires the owning map to be safely stopped first; Give, Fill, and deletion do not, but none of these changes are reflected in-game until the Survival server restarts.",
@@ -27633,7 +27634,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1062,
+        "line": 1064,
         "nearby": [
           "All",
           "Inventory view",
@@ -27643,7 +27644,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1210,
+        "line": 1217,
         "nearby": [
           "Known Volume",
           "Volume Used",
@@ -27653,7 +27654,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1294,
+        "line": 1301,
         "nearby": [
           "Known Volume",
           "Volume Used",
@@ -27699,7 +27700,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1391,
+        "line": 1398,
         "nearby": [
           "Adding items is unavailable for this container.",
           "item has",
@@ -28007,7 +28008,7 @@
     "keystone": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 27,
+        "line": 29,
         "nearby": [
           "keystones",
           "Granted"
@@ -28017,7 +28018,7 @@
     "Keystone": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 361,
+        "line": 363,
         "nearby": [
           "XP",
           "Level",
@@ -28029,7 +28030,7 @@
     "keystones": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 27,
+        "line": 29,
         "nearby": [
           "keystone",
           "Granted",
@@ -28131,7 +28132,7 @@
     "Known volume": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1036,
+        "line": 1038,
         "nearby": [
           "Containers",
           "Slots used",
@@ -28153,7 +28154,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1200,
+        "line": 1207,
         "nearby": [
           "distinct",
           "Slots Used",
@@ -28163,7 +28164,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1291,
+        "line": 1298,
         "nearby": [
           "Close contents",
           "Slots Used",
@@ -28238,7 +28239,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 326,
+        "line": 331,
         "nearby": [
           "No",
           "None",
@@ -28260,7 +28261,7 @@
     "Landsraad Modifiers": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 347,
+        "line": 352,
         "nearby": [
           "None",
           "No Landsraad term found in the database.",
@@ -28272,7 +28273,7 @@
     "Landsraad System": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 34,
+        "line": 36,
         "nearby": [
           "Cycle Duration",
           "Voting Period"
@@ -28733,7 +28734,7 @@
     "Level": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 392,
+        "line": 397,
         "nearby": [
           "Use Current Term Levels",
           "Overall Goal",
@@ -28753,7 +28754,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 360,
+        "line": 362,
         "nearby": [
           "Track",
           "XP",
@@ -28809,7 +28810,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1273,
+        "line": 1280,
         "nearby": [
           "Empty",
           "Contents view",
@@ -29223,7 +29224,7 @@
     "Loading base inventory…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 984,
+        "line": 986,
         "nearby": [
           "Base",
           "Container",
@@ -29648,7 +29649,7 @@
     "Loading Landsraad data...": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 333,
+        "line": 338,
         "nearby": [
           "Loading...",
           "Reload",
@@ -29996,7 +29997,7 @@
     "Loading slots…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1301,
+        "line": 1308,
         "nearby": [
           "Items",
           "Distinct",
@@ -30008,7 +30009,7 @@
     "Loading specializations...": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 433,
+        "line": 438,
         "nearby": [
           "Grant Max",
           "Reset",
@@ -30233,7 +30234,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 331,
+        "line": 336,
         "nearby": [
           "Landsraad",
           "Current Term",
@@ -30243,7 +30244,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 371,
+        "line": 376,
         "nearby": [
           "Changes apply to every map after a battlegroup restart.",
           "Restart Battlegroup",
@@ -30263,7 +30264,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 320,
+        "line": 322,
         "nearby": [
           "Specialization Tracks",
           "Reload specializations",
@@ -30456,7 +30457,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 25,
+        "line": 27,
         "nearby": [
           "Lowest Condition",
           "Fuel",
@@ -30642,7 +30643,7 @@
     "Lowest Condition": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 23,
+        "line": 25,
         "nearby": [
           "Owner",
           "Shared With",
@@ -31420,7 +31421,7 @@
     "Maximum Active Contracts": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 41,
+        "line": 43,
         "nearby": [
           "Term History Retention",
           "Contracts Per Voting Block",
@@ -31432,7 +31433,7 @@
     "Maximum Daily Bonus": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 45,
+        "line": 47,
         "nearby": [
           "Contract Abandon Cooldown",
           "Daily Contract Bonus",
@@ -31943,7 +31944,7 @@
     "Milestone Preset": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 381,
+        "line": 386,
         "nearby": [
           "Loading...",
           "Save Changes",
@@ -33024,7 +33025,7 @@
     "No": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 308,
+        "line": 311,
         "nearby": [
           "Save And Apply",
           "Yes"
@@ -33032,7 +33033,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 309,
+        "line": 312,
         "nearby": [
           "Yes",
           "None",
@@ -33382,7 +33383,7 @@
     "No components fitted.": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 382,
+        "line": 387,
         "nearby": [
           "component",
           "View Contents",
@@ -33406,7 +33407,7 @@
     "No containers match this filter.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1139,
+        "line": 1141,
         "nearby": [
           "Show fewer items",
           "Show all {count0} items",
@@ -33430,7 +33431,7 @@
     "No current Landsraad tasks found.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 420,
+        "line": 425,
         "nearby": [
           "Apply To Term",
           "Save",
@@ -33441,7 +33442,7 @@
     "No current reward milestones found.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 435,
+        "line": 440,
         "nearby": [
           "Reward Milestones",
           "Save",
@@ -33628,7 +33629,7 @@
     "No items match this filter.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1086,
+        "line": 1088,
         "nearby": [
           "Search",
           "Clear",
@@ -33663,7 +33664,7 @@
     "No Landsraad term found in the database.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 342,
+        "line": 347,
         "nearby": [
           "Winning Faction",
           "None",
@@ -34008,7 +34009,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1391,
+        "line": 1398,
         "nearby": [
           "item has",
           "items have",
@@ -34371,7 +34372,7 @@
     "No specialization tracks were found.": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 434,
+        "line": 439,
         "nearby": [
           "Reset",
           "Loading specializations..."
@@ -34405,7 +34406,7 @@
     "No storage at this base.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1139,
+        "line": 1141,
         "nearby": [
           "Show all {count0} items",
           "No containers match this filter.",
@@ -34417,7 +34418,7 @@
     "No stored items at this base.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1086,
+        "line": 1088,
         "nearby": [
           "Clear",
           "No items match this filter.",
@@ -34588,7 +34589,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 310,
+        "line": 313,
         "nearby": [
           "Yes",
           "No",
@@ -34598,28 +34599,22 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 338,
-        "nearby": [
-          "Ends",
-          "Active Decree",
-          "Elected Decree"
-        ]
-      },
-      {
-        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 339,
+        "line": 345,
         "nearby": [
           "Elected Decree",
-          "Winning Faction"
-        ]
-      },
-      {
-        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 340,
-        "nearby": [
           "Winning Faction",
           "No Landsraad term found in the database.",
           "Landsraad Modifiers"
+        ]
+      },
+      {
+        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
+        "line": 464,
+        "nearby": [
+          "Contribution",
+          "Save",
+          "Enabled",
+          "Disabled"
         ]
       },
       {
@@ -35379,7 +35374,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 395,
+        "line": 400,
         "nearby": [
           "Apply Automatically Each Cycle",
           "ON",
@@ -35621,7 +35616,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 395,
+        "line": 400,
         "nearby": [
           "Reward Threshold",
           "Apply Automatically Each Cycle",
@@ -35932,7 +35927,7 @@
     "Open this section to load Landsraad data.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 333,
+        "line": 338,
         "nearby": [
           "Reload",
           "Loading Landsraad data...",
@@ -36183,7 +36178,7 @@
     "Overall Goal": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 391,
+        "line": 396,
         "nearby": [
           "Applied To Term",
           "Use Current Term Levels",
@@ -36438,7 +36433,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 21,
+        "line": 23,
         "nearby": [
           "Type",
           "Access",
@@ -37417,7 +37412,7 @@
     "Pending Restart": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 351,
+        "line": 356,
         "nearby": [
           "Landsraad Modifiers",
           "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.",
@@ -37564,7 +37559,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 406,
+        "line": 411,
         "nearby": [
           "No components fitted.",
           "Components"
@@ -37942,7 +37937,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 442,
+        "line": 447,
         "nearby": [
           "No current reward milestones found.",
           "Player Contribution",
@@ -38038,7 +38033,7 @@
     "Player Contribution": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 440,
+        "line": 445,
         "nearby": [
           "Save",
           "No current reward milestones found.",
@@ -38198,7 +38193,7 @@
     "Player Voting": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 53,
+        "line": 55,
         "nearby": [
           "Task Reveal Frequency",
           "Control Points Per Cycle",
@@ -39670,7 +39665,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1089,
+        "line": 1091,
         "nearby": [
           "No stored items at this base.",
           "Item",
@@ -39680,7 +39675,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1398,
+        "line": 1405,
         "nearby": [
           "Item",
           "Slot",
@@ -39772,7 +39767,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1463,
+        "line": 1470,
         "nearby": [
           "Appends to the next free slot. Existing stacks are never topped up — this always creates a new slot.",
           "Select item to add",
@@ -39784,7 +39779,7 @@
     "Quantity to add": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1469,
+        "line": 1476,
         "nearby": [
           "Select item to add",
           "Quantity",
@@ -39796,7 +39791,7 @@
     "Quantity to fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1733,
+        "line": 1740,
         "nearby": [
           "Type to search fillable items…",
           "Quantity to give",
@@ -39808,7 +39803,7 @@
     "Quantity to give": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1733,
+        "line": 1740,
         "nearby": [
           "Type to search items…",
           "Type to search fillable items…",
@@ -41795,7 +41790,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 331,
+        "line": 336,
         "nearby": [
           "Current Term",
           "Loading...",
@@ -41805,7 +41800,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 320,
+        "line": 322,
         "nearby": [
           "Reload specializations",
           "Loading...",
@@ -41855,7 +41850,7 @@
     "Reload specializations": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 318,
+        "line": 320,
         "nearby": [
           "Player",
           "Specialization Tracks",
@@ -41976,7 +41971,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 632,
+        "line": 634,
         "nearby": [
           "Remove From Stack",
           "Delete",
@@ -41986,7 +41981,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1551,
+        "line": 1558,
         "nearby": [
           "Grade",
           "Augments:",
@@ -42041,7 +42036,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 631,
+        "line": 633,
         "nearby": [
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.",
           "Delete Stored Item",
@@ -42177,7 +42172,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 639,
+        "line": 641,
         "nearby": [
           "Slot",
           "Item",
@@ -42995,7 +42990,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 423,
+        "line": 428,
         "nearby": [
           "Add",
           "Grant Max",
@@ -43017,7 +43012,7 @@
     "Reset All Keystones": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 279,
+        "line": 281,
         "nearby": [
           "Grant All",
           "Player",
@@ -43026,7 +43021,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 333,
+        "line": 335,
         "nearby": [
           "Grant All Keystones",
           "The player must be offline for all specialization changes. A relog is required to see changes in-game."
@@ -43034,7 +43029,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 335,
+        "line": 337,
         "nearby": [
           "Grant All Keystones",
           "The player must be offline for all specialization changes. A relog is required to see changes in-game.",
@@ -43090,7 +43085,7 @@
     "Reset Specialization": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 219,
+        "line": 221,
         "nearby": [
           "Track",
           "Player",
@@ -43221,7 +43216,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 370,
+        "line": 375,
         "nearby": [
           "Pending Restart",
           "Changes apply to every map after a battlegroup restart.",
@@ -44612,7 +44607,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 988,
+        "line": 990,
         "nearby": [
           "Container",
           "Loading base inventory…",
@@ -44622,7 +44617,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1303,
+        "line": 1310,
         "nearby": [
           "Distinct",
           "Loading slots…",
@@ -44908,7 +44903,7 @@
     "Reward levels will appear after the current Landsraad term generates its milestones.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 399,
+        "line": 404,
         "nearby": [
           "OFF",
           "Save And Apply",
@@ -44920,7 +44915,7 @@
     "Reward Milestones": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 424,
+        "line": 429,
         "nearby": [
           "Save",
           "No current Landsraad tasks found.",
@@ -44931,7 +44926,7 @@
     "Reward Threshold": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 392,
+        "line": 397,
         "nearby": [
           "Overall Goal",
           "Level",
@@ -45743,7 +45738,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 418,
+        "line": 423,
         "nearby": [
           "Set All Current Goals",
           "Apply To Term",
@@ -45753,7 +45748,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 433,
+        "line": 438,
         "nearby": [
           "No current Landsraad tasks found.",
           "Reward Milestones",
@@ -45763,12 +45758,12 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 449,
+        "line": 454,
         "nearby": [
           "Task",
           "Contribution",
-          "Enabled",
-          "Disabled"
+          "None",
+          "Enabled"
         ]
       },
       {
@@ -45816,7 +45811,7 @@
     "Save And Apply": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 255,
+        "line": 258,
         "nearby": [
           "Update Goals",
           "Apply Landsraad Milestones",
@@ -45826,7 +45821,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 397,
+        "line": 402,
         "nearby": [
           "ON",
           "OFF",
@@ -45940,7 +45935,7 @@
     "Save Changes": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 160,
+        "line": 163,
         "nearby": [
           "Guilds In Highscore List",
           "Save Landsraad Modifiers",
@@ -45950,7 +45945,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 371,
+        "line": 376,
         "nearby": [
           "Restart Battlegroup",
           "Loading...",
@@ -46028,7 +46023,7 @@
     "Save Landsraad Modifiers": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 160,
+        "line": 163,
         "nearby": [
           "Decrees To Nominate",
           "Guilds In Highscore List",
@@ -48029,7 +48024,7 @@
     "Select item to add": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1459,
+        "line": 1466,
         "nearby": [
           "slots used",
           "Appends to the next free slot. Existing stacks are never topped up — this always creates a new slot.",
@@ -49023,7 +49018,7 @@
     "Set All Current Goals": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 405,
+        "line": 410,
         "nearby": [
           "Save And Apply",
           "Reward levels will appear after the current Landsraad term generates its milestones.",
@@ -49155,7 +49150,7 @@
     "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 382,
+        "line": 387,
         "nearby": [
           "Save Changes",
           "Milestone Preset",
@@ -49452,7 +49447,7 @@
     "Shared With": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 22,
+        "line": 24,
         "nearby": [
           "Access",
           "Owner",
@@ -49525,7 +49520,7 @@
     "Show all {count0} items": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1134,
+        "line": 1136,
         "nearby": [
           "View Contents",
           "Show fewer items",
@@ -49570,7 +49565,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 254,
+        "line": 256,
         "nearby": [
           "Show Give / Fill / Delete Controls",
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.",
@@ -49593,7 +49588,7 @@
     "Show fewer items": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1134,
+        "line": 1136,
         "nearby": [
           "Containers",
           "View Contents",
@@ -49627,7 +49622,7 @@
     "Show Give / Fill / Delete Controls": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 253,
+        "line": 255,
         "nearby": [
           "Show Controls",
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details."
@@ -50261,7 +50256,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 637,
+        "line": 639,
         "nearby": [
           "Base",
           "Container",
@@ -50271,7 +50266,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 700,
+        "line": 702,
         "nearby": [
           "Grade",
           "Augments",
@@ -50281,7 +50276,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1398,
+        "line": 1405,
         "nearby": [
           "no place in the grid — a duplicate or out-of-range slot number.",
           "Item",
@@ -50293,7 +50288,7 @@
     "slots": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1341,
+        "line": 1348,
         "nearby": [
           "That container is no longer at this base.",
           "Inventory #",
@@ -50304,7 +50299,7 @@
     "slots used": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1449,
+        "line": 1456,
         "nearby": [
           "Delete this stack",
           "Add Item",
@@ -50316,7 +50311,7 @@
     "Slots used": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1034,
+        "line": 1036,
         "nearby": [
           "Distinct",
           "Containers",
@@ -50338,7 +50333,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1190,
+        "line": 1197,
         "nearby": [
           "containers",
           "distinct",
@@ -50348,7 +50343,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1287,
+        "line": 1294,
         "nearby": [
           "Grid",
           "Close contents",
@@ -50636,7 +50631,7 @@
     "Specialization Tracks": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 313,
+        "line": 315,
         "nearby": [
           "Reset All Keystones",
           "Player",
@@ -51074,7 +51069,7 @@
     "Starts": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 336,
+        "line": 341,
         "nearby": [
           "Open this section to load Landsraad data.",
           "Term",
@@ -51544,7 +51539,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 112,
+        "line": 114,
         "nearby": [
           "In Transit",
           "Vehicle Backup",
@@ -51859,7 +51854,7 @@
     "Survival_1": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 103,
+        "line": 105,
         "nearby": [
           "Estimated from multiple observed vehicles with the same component type.",
           "Estimated",
@@ -51883,7 +51878,7 @@
     "Suspended Period": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 38,
+        "line": 40,
         "nearby": [
           "Voting Period",
           "Voting Starts Before Coriolis",
@@ -52270,7 +52265,7 @@
     "Task": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 445,
+        "line": 450,
         "nearby": [
           "Player Contribution",
           "Player",
@@ -52289,7 +52284,7 @@
     "Task Progress Update": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 50,
+        "line": 52,
         "nearby": [
           "First Task Reveal Delay",
           "Task Reveal Spacing",
@@ -52301,7 +52296,7 @@
     "Task Reveal Frequency": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 51,
+        "line": 53,
         "nearby": [
           "Task Reveal Spacing",
           "Task Progress Update",
@@ -52313,7 +52308,7 @@
     "Task Reveal Spacing": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 49,
+        "line": 51,
         "nearby": [
           "Default Task Goal",
           "First Task Reveal Delay",
@@ -52763,7 +52758,7 @@
     "Term": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 335,
+        "line": 340,
         "nearby": [
           "Loading Landsraad data...",
           "Open this section to load Landsraad data.",
@@ -52775,7 +52770,7 @@
     "Term History Retention": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 39,
+        "line": 41,
         "nearby": [
           "Voting Starts Before Coriolis",
           "Suspended Period",
@@ -52816,7 +52811,7 @@
     "Territory Control": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 54,
+        "line": 56,
         "nearby": [
           "Control Points Per Cycle",
           "Player Voting",
@@ -52882,7 +52877,7 @@
     "That container is no longer at this base.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1320,
+        "line": 1327,
         "nearby": [
           "Loading slots…",
           "Retry",
@@ -53786,7 +53781,7 @@
     "The player must be offline for all specialization changes. A relog is required to see changes in-game.": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 340,
+        "line": 342,
         "nearby": [
           "Reset All Keystones",
           "Track",
@@ -55121,7 +55116,7 @@
     "tops up one item toward capacity, including filling it in one click.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1659,
+        "line": 1666,
         "nearby": [
           "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
           "Fill",
@@ -55234,7 +55229,7 @@
     "Track": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 194,
+        "line": 196,
         "nearby": [
           "Grant Max Specialization",
           "Grant Max",
@@ -55244,7 +55239,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 221,
+        "line": 223,
         "nearby": [
           "Player",
           "Reset Specialization",
@@ -55254,7 +55249,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 358,
+        "line": 360,
         "nearby": [
           "Reset All Keystones",
           "The player must be offline for all specialization changes. A relog is required to see changes in-game.",
@@ -55361,7 +55356,7 @@
     "Transfer Interrupted": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 113,
+        "line": 115,
         "nearby": [
           "Vehicle Backup",
           "Stored for Recovery",
@@ -55526,7 +55521,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 482,
+        "line": 493,
         "nearby": [
           "Disabled",
           "False",
@@ -55713,7 +55708,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 19,
+        "line": 21,
         "nearby": [
           "Vehicle",
           "Access",
@@ -55724,7 +55719,7 @@
     "Type to search fillable items…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1723,
+        "line": 1730,
         "nearby": [
           "Item to fill",
           "Type to search items…",
@@ -55736,7 +55731,7 @@
     "Type to search items…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1723,
+        "line": 1730,
         "nearby": [
           "Item to give",
           "Item to fill",
@@ -55782,7 +55777,7 @@
     "Unassigned": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 114,
+        "line": 116,
         "nearby": [
           "Stored for Recovery",
           "Transfer Interrupted",
@@ -56401,7 +56396,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1537,
+        "line": 1544,
         "nearby": [
           "Deleting…",
           "Delete All",
@@ -56805,7 +56800,7 @@
     "Update Goals": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 238,
+        "line": 241,
         "nearby": [
           "battlegroup",
           "Update Landsraad Goals",
@@ -56817,7 +56812,7 @@
     "Update Landsraad Goals": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 238,
+        "line": 241,
         "nearby": [
           "Save Changes",
           "battlegroup",
@@ -57240,7 +57235,7 @@
     "Use Current Term Levels": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 386,
+        "line": 391,
         "nearby": [
           "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.",
           "Applied To Term",
@@ -57461,7 +57456,7 @@
     "var(--danger)": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 79,
+        "line": 81,
         "nearby": [
           "var(--success)",
           "var(--warning)",
@@ -57473,7 +57468,7 @@
     "var(--success)": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 77,
+        "line": 79,
         "nearby": [
           "Fuel",
           "Location",
@@ -57485,7 +57480,7 @@
     "var(--warning)": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 78,
+        "line": 80,
         "nearby": [
           "Location",
           "var(--success)",
@@ -57549,7 +57544,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 18,
+        "line": 20,
         "nearby": [
           "Type",
           "Access"
@@ -57579,7 +57574,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 111,
+        "line": 113,
         "nearby": [
           "DeepDesert_1",
           "In Transit",
@@ -57965,7 +57960,7 @@
     "View Contents": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1122,
+        "line": 1124,
         "nearby": [
           "Qty",
           "Containers",
@@ -57975,7 +57970,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1229,
+        "line": 1236,
         "nearby": [
           "Items",
           "Contents",
@@ -57985,7 +57980,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 380,
+        "line": 385,
         "nearby": [
           "Delete Vehicle",
           "component",
@@ -58057,7 +58052,7 @@
     "Volume used": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1036,
+        "line": 1038,
         "nearby": [
           "Slots used",
           "Known volume",
@@ -58079,7 +58074,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1200,
+        "line": 1207,
         "nearby": [
           "Slots Used",
           "Known Volume",
@@ -58089,7 +58084,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1291,
+        "line": 1298,
         "nearby": [
           "Slots Used",
           "Known Volume",
@@ -58101,7 +58096,7 @@
     "Voting Period": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 36,
+        "line": 38,
         "nearby": [
           "Landsraad System",
           "Cycle Duration",
@@ -58113,7 +58108,7 @@
     "Voting Starts Before Coriolis": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 37,
+        "line": 39,
         "nearby": [
           "Cycle Duration",
           "Voting Period",
@@ -58787,8 +58782,9 @@
     "Winning Faction": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 340,
+        "line": 345,
         "nearby": [
+          "Active Decree",
           "Elected Decree",
           "None",
           "No Landsraad term found in the database."
@@ -58992,7 +58988,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 359,
+        "line": 361,
         "nearby": [
           "The player must be offline for all specialization changes. A relog is required to see changes in-game.",
           "Track",
@@ -59014,7 +59010,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 308,
+        "line": 311,
         "nearby": [
           "Apply Landsraad Milestones",
           "Save And Apply",
@@ -59023,7 +59019,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 309,
+        "line": 312,
         "nearby": [
           "No",
           "None"
