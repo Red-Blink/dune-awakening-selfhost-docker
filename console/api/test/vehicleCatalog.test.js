@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
+import { portalVehicleDisplayName } from "../src/duneDb.js";
 import { validateVehicleTemplate } from "../src/runner.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -37,4 +38,17 @@ test("the tread wheel does not list the mistyped T&_Polar template", () => {
   assert.ok(treadWheel, "TreadWheel missing from the vehicle catalog");
   assert.ok(!treadWheel.templates.some((template) => template.includes("&")));
   assert.throws(() => validateVehicleTemplate("T&_Polar"), /Invalid vehicle template/);
+});
+
+// The Vehicles page shows the type the vehicle list derives from the actor class (the friendly label
+// of VEHICLE_TYPE_MAP, else the class name without its path) and picks the vehicle's game picture by it.
+test("every vehicle in the spawn catalog has a game picture under the type the Vehicles page shows", () => {
+  const pictures = JSON.parse(readFileSync(resolve(here, "../../web/src/lib/gamePictures/vehicles.json"), "utf8"));
+  for (const vehicle of vehicles) {
+    const strippedClass = vehicle.actor_class.replace(/^.*\//, "").replace(/\..*$/, "");
+    const type = portalVehicleDisplayName(strippedClass);
+    const entry = pictures[type];
+    assert.ok(entry, `${vehicle.id}: no picture for type "${type}"`);
+    assert.ok(existsSync(resolve(here, "../../web/public/images", entry.file)), `${vehicle.id}: ${entry.file} is not shipped`);
+  }
 });

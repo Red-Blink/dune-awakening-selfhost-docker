@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import adminVehicles from "../../../../../runtime/data/admin-vehicles.json";
 import { decreePicture, decreePictureMap, housePicture, housePictureMap, placeablePicture, placeablePictureMap, specializationPicture, specializationPictureMap, vehiclePicture, vehiclePictureMap, type GamePictureMap } from "./index";
 
 // Keys only (the files themselves are never loaded): the path of every picture the Console ships
@@ -31,23 +30,6 @@ describe("vehicle pictures", () => {
     expect(vehiclePicture("")).toBeNull();
     expect(vehiclePicture(undefined)).toBeNull();
     expect(vehiclePicture(42)).toBeNull();
-  });
-
-  it("covers every vehicle in the spawn catalog", () => {
-    // The Vehicles page shows the type the API derives from the actor class:
-    // VEHICLE_TYPE_MAP in console/api/src/duneDb.js, else the class name without its path.
-    const labelByMatch: [string, string][] = [
-      ["lightornithopter", "Scout Ornithopter"], ["mediumornithopter", "Assault Ornithopter"],
-      ["transportornithopter", "Carrier Ornithopter"], ["sandcrawler", "Sandcrawler"],
-      ["sandbike", "Sandbike"], ["buggy", "Buggy"], ["tank", "Battle Tank"]
-    ];
-    expect(adminVehicles.length).toBe(10);
-    for (const vehicle of adminVehicles) {
-      const lower = vehicle.actor_class.toLowerCase();
-      const mapped = labelByMatch.find(([match]) => lower.includes(match));
-      const type = mapped ? mapped[1] : vehicle.actor_class.replace(/^.*\//, "").replace(/\..*$/, "");
-      expect(vehiclePicture(type), `${vehicle.id} (${type})`).not.toBeNull();
-    }
   });
 });
 
