@@ -291,8 +291,17 @@ ignoring case. When several catalog rows carry the name, the lookup picks the
 one that is the same item listed twice, then the row whose id is exactly the
 text sent, then the only row that is not a schematic. Otherwise the request
 fails with `Ambiguous item name`, listing the matching ids, and the caller
-repeats it with `itemId`. Names are not aliased: after the game renames an item,
-the old name stops resolving. Scripts should send `itemId`.
+repeats it with `itemId`. A straight and a typographic apostrophe are the same
+character in a name (`Smuggler's Stillsuit Boots` finds the row the game spells
+with `U+2019`), in the API and in the command line alike. Names are not aliased:
+after the game renames an item, the old name stops resolving. Scripts should send
+`itemId`. A Care Package item saved by name only is checked against the catalog
+before delivery: if its name no longer resolves, that item fails with a message
+that gives the new name where `runtime/data/item-renames.json` knows the rename;
+the rest of the package is still delivered, and a package in which every item
+fails sends no welcome message. A name that still resolves, but now belongs to a
+different item than it did before a rename, is delivered with a warning in the
+grant row.
 
 The Halloween 2026 set contains the Derelict Recovery Suit, both plague doctor
 mask variants, and the Halloween swatch. These four entries unlock directly in
