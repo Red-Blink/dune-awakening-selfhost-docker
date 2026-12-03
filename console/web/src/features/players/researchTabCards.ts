@@ -1,16 +1,17 @@
-// The Water Discipline tab of the game's Research screen (game 1.6.0.0), drawn as the Tau editor draws it: one section per
-// game category (Water Discipline, Combat, Construction, Exploration, Vehicles) with a "learned / total" count, each a grid of
-// cards with a name and a state. A group is one card and its member recipes are the stack on it; the page draws the group and
-// leaves its members out. The decisions here are copied from Tau's Research tab (internal/web/static/app.js, rsCards and
-// rsTabSections); the game writes research entries lazily, so the sections, cards and totals come from the table of the tab
-// that the API lists (tabEntries), and an entry the listing lacks is drawn as not in the game data yet and cannot be unlocked.
-// Display only: nothing here decides a write, and every piece is bought through the same single-entry unlock as a table row.
+// A tab of the game's Research screen (today only Water Discipline, game 1.6.0), drawn as one section per game category with a
+// "learned / total" count, each a grid of cards with a name and a state. A group is one card and its member recipes are the
+// stack on it; the page draws the group and leaves its members out. The game writes research entries lazily, so the sections,
+// cards and totals come from the table of the tab that the API lists (tabEntries), and an entry the listing lacks is drawn as
+// not in the game data yet and cannot be unlocked. The tab's name and the order of its sections come from the same listing
+// (tabInfo), so the page keeps no copy of them.
+// Display only: nothing here decides a write, and a single piece is bought through the same single-entry unlock as a table row.
 
-export const RESEARCH_TAB_NAME = "Water Discipline";
+// The tab as the listing describes it: its name (the value of each row's tab field) and its sections in the game's order.
+export type ResearchTabInfo = { name: string; sections: string[] };
+
 // The value of the tab's button in the category rail. It is never a category name: the main category button of the same name stays.
-export const RESEARCH_TAB_VALUE = "tab:Water Discipline";
-// The sections of the tab, in the game's order.
-export const RESEARCH_TAB_SECTIONS = ["Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"];
+export const researchTabValue = (tabName: string) => `tab:${tabName}`;
+export const isResearchTabValue = (value: string) => value.startsWith("tab:");
 
 export type ResearchCardRow = {
   itemKey: string;
@@ -41,20 +42,21 @@ export type ResearchCard = {
   label: string;
   detail: string;
   title: string;
-  // The entries a click unlocks, in order: the entry itself, or the pieces of a group that are not purchased (or are broken).
-  // Empty when the card has no action.
+  // The entries a click writes, in order: the entry itself, or the pieces of a group that the group unlock will write (not
+  // purchased, or purchased with the unlock missing, and not locked by the game). Empty when the card has no action.
   unlockKeys: string[];
   isGroup: boolean;
   partial: boolean;
   learned: boolean;
   repairCount: number;
-  // For a group: how many pieces that are not purchased a click leaves out (locked by the game, or not in the listing).
+  // For a group: how many pieces a click leaves as they are because they cannot be unlocked: locked by the game, or not in the
+  // listing. Pieces that are done already are not counted.
   leftOut: number;
   searchText: string;
 };
 
 // The rows of the tab: those the listing has, and one made-up row for each entry of the table that the listing lacks.
-export function researchTabRows(rows: ResearchCardRow[], tabEntries: ResearchTabEntry[]): ResearchCardRow[] {
+export function researchTabRows(rows: ResearchCardRow[], tabEntries: ResearchTabEntry[], tabName: string): ResearchCardRow[] {
   const have = new Set(rows.map((row) => row.itemKey));
   const absent: ResearchCardRow[] = tabEntries
     .filter((entry) => !have.has(entry.itemKey))
@@ -63,7 +65,7 @@ export function researchTabRows(rows: ResearchCardRow[], tabEntries: ResearchTab
       displayName: entry.displayName,
       category: entry.category,
       type: entry.type,
-      tab: RESEARCH_TAB_NAME,
+      tab: tabName,
       stackOf: entry.stackOf,
       unlocked: false,
       researchPurchased: false,
@@ -73,7 +75,7 @@ export function researchTabRows(rows: ResearchCardRow[], tabEntries: ResearchTab
       needsUnlockRepair: false,
       notInSave: true
     }));
-  return rows.filter((row) => row.tab === RESEARCH_TAB_NAME).concat(absent);
+  return rows.filter((row) => row.tab === tabName).concat(absent);
 }
 
 const groupLearned = (group: ResearchCardRow, pieces: ResearchCardRow[]) => group.researchPurchased || !pieces.some((piece) => !piece.researchPurchased);
@@ -85,7 +87,11 @@ function lockedCard(card: ResearchCard): ResearchCard {
 function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchCardRow[]): ResearchCard {
   const bought = pieces.filter((piece) => piece.researchPurchased);
   const left = pieces.filter((piece) => !piece.researchPurchased);
+  // What the group unlock writes: every piece that is not done and that the game does not lock. A piece that is purchased but
+  // missing its unlock is in it (a repair), and so is a piece that is not purchased.
   const canBuy = pieces.filter((piece) => piece.actionable && !piece.unlocked);
+  // The pieces the click leaves as they are: not done, and not written (locked by the game, or not in the listing).
+  const leftOut = pieces.filter((piece) => !piece.unlocked && !canBuy.includes(piece)).length;
   const held = left.filter((piece) => !piece.notInSave && !piece.actionable);
   const total = pieces.length;
   const named = { ...card, searchText: [card.searchText, ...pieces.map((piece) => piece.displayName)].join(" ") };
@@ -95,17 +101,18 @@ function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchC
     const count = broken.length;
     if (count) {
       return {
-        ...named, kind: "fix", learned: true, repairCount: count, unlockKeys: broken.map((piece) => piece.itemKey),
+        ...named, kind: "fix", learned: true, repairCount: count, unlockKeys: canBuy.map((piece) => piece.itemKey), leftOut,
         label: count === 1 ? "Needs repair: purchased, 1 piece is missing its unlock" : `Needs repair: purchased, ${count} pieces are missing their unlock`,
-        detail: "Click to repair",
-        title: "Click to repair the unlock of the pieces that are missing it"
+        detail: "Select to repair",
+        title: "Select to repair the unlock of the pieces that are missing it"
       };
     }
     const all = bought.length === total;
     return {
       ...named, kind: "ok", learned: true,
       label: "Purchased",
-      detail: all ? `${total} pieces` : `${bought.length} of ${total} pieces`,
+      // The entry itself is marked purchased while some pieces are not: say so on the card, not only in the hover text.
+      detail: all ? `${total} pieces` : `Entry purchased; ${bought.length} of ${total} pieces`,
       title: all ? "Every piece of this entry is purchased" : "The entry itself is marked purchased"
     };
   }
@@ -113,9 +120,9 @@ function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchC
     const partial = bought.length > 0;
     const count = bought.length;
     return {
-      ...named, partial, unlockKeys: canBuy.map((piece) => piece.itemKey), leftOut: left.length - canBuy.length,
+      ...named, partial, unlockKeys: canBuy.map((piece) => piece.itemKey), leftOut,
       label: partial ? `${count} of ${total} pieces purchased` : "Not purchased",
-      detail: !partial && canBuy.length === left.length ? `Click to unlock all ${total} pieces` : "Click to unlock the pieces left",
+      detail: !partial && canBuy.length === left.length ? `Select to unlock all ${total} pieces` : "Select to unlock the pieces left",
       title: "Unlocks every piece of this entry that is not purchased yet"
     };
   }
@@ -130,7 +137,7 @@ function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchC
   const partial = bought.length > 0;
   const count = bought.length;
   return {
-    ...named, kind: "lock", partial,
+    ...named, kind: "lock", partial, leftOut,
     label: partial ? `Locked: ${count} of ${total} pieces purchased` : held.some((piece) => piece.locked) ? "Locked by the game" : "Cannot be unlocked here",
     detail: "The pieces left cannot be unlocked here.",
     title: "The console cannot unlock the pieces left"
@@ -138,8 +145,8 @@ function groupCard(card: ResearchCard, group: ResearchCardRow, pieces: ResearchC
 }
 
 // One card per entry of the tab, except that a group is one card and its member recipes are the stack on it.
-export function buildResearchCards(rows: ResearchCardRow[], tabEntries: ResearchTabEntry[]): ResearchCard[] {
-  const tabRows = researchTabRows(rows, tabEntries);
+export function buildResearchCards(rows: ResearchCardRow[], tabEntries: ResearchTabEntry[], tabName: string): ResearchCard[] {
+  const tabRows = researchTabRows(rows, tabEntries, tabName);
   const keys = new Set(tabRows.map((row) => row.itemKey));
   const stacks = new Map<string, ResearchCardRow[]>();
   for (const row of tabRows) {
@@ -169,22 +176,22 @@ export function buildResearchCards(rows: ResearchCardRow[], tabEntries: Research
       return {
         ...card, kind: "fix", learned: true, repairCount: 1, unlockKeys: [row.itemKey],
         label: building ? "Needs repair: purchased, building missing" : "Needs repair: purchased, recipe missing",
-        detail: "Click to repair",
-        title: building ? "Click to repair the unlock: the building this entry gives is missing" : "Click to repair the unlock: the recipe this entry gives is missing"
+        detail: "Select to repair",
+        title: building ? "Select to repair the unlock: the building this entry gives is missing" : "Select to repair the unlock: the recipe this entry gives is missing"
       };
     }
-    if (row.actionable) return { ...card, unlockKeys: [row.itemKey], detail: "Click to unlock", title: "Click to unlock" };
+    if (row.actionable) return { ...card, unlockKeys: [row.itemKey], detail: "Select to unlock", title: "Select to unlock" };
     return { ...card, kind: "miss", detail: "It cannot be unlocked here.", title: "There is nothing to unlock for this entry here" };
   });
 }
 
 export type ResearchCardSection = { category: string; cards: ResearchCard[]; shown: ResearchCard[]; learned: number };
 
-// The sections in the game's order (a category the table does not know follows, sorted), each with the cards the filter lets
+// The sections in the order the listing gives (a category it does not name follows, sorted), each with the cards the filter lets
 // through and the "learned / total" count of all its cards. A section with no card, or none left by the filter, is left out.
-export function researchCardSections(cards: ResearchCard[], filterTerms: string[]): ResearchCardSection[] {
-  const extra = [...new Set(cards.map((card) => card.category))].filter((category) => !RESEARCH_TAB_SECTIONS.includes(category)).sort();
-  return [...RESEARCH_TAB_SECTIONS, ...extra]
+export function researchCardSections(cards: ResearchCard[], filterTerms: string[], sectionOrder: string[]): ResearchCardSection[] {
+  const extra = [...new Set(cards.map((card) => card.category))].filter((category) => !sectionOrder.includes(category)).sort();
+  return [...sectionOrder, ...extra]
     .map((category) => {
       const all = cards.filter((card) => card.category === category);
       const shown = all
@@ -193,4 +200,56 @@ export function researchCardSections(cards: ResearchCard[], filterTerms: string[
       return { category, cards: all, shown, learned: all.filter((card) => card.learned).length };
     })
     .filter((section) => section.cards.length && (!filterTerms.length || section.shown.length));
+}
+
+// What the group unlock endpoint reports (the fields the page reads).
+export type ResearchGroupResult = {
+  changed?: boolean;
+  unlocked?: string[];
+  repaired?: string[];
+  alreadyUnlocked?: string[];
+  skippedLocked?: string[];
+  skippedMissing?: string[];
+  leftOut?: number;
+  groupMarked?: boolean;
+};
+
+// The sentences of a group result. Each is a whole phrase with numeric-only placeholders, singular and plural written out, so
+// the translation catalog can hold it; the card the result belongs to is the card it is drawn on, so no name is spliced in.
+export function groupConfirmMessage(count: number) {
+  return `Research ${count} pieces of this card for the character? The character must be offline. This writes to the character's save. Either every piece is written or none is.`;
+}
+
+export function groupResearchedLine(count: number) {
+  return count === 1 ? "Researched 1 piece." : `Researched ${count} pieces.`;
+}
+
+export function groupRepairedLine(count: number) {
+  return count === 1 ? "Repaired 1 piece." : `Repaired ${count} pieces.`;
+}
+
+export function groupLeftOutLine(count: number) {
+  return count === 1
+    ? "1 piece was left out: the game keeps it locked, or it is not in the game data yet."
+    : `${count} pieces were left out: the game keeps them locked, or they are not in the game data yet.`;
+}
+
+export const groupMarkedMessage = "The group entry is marked purchased.";
+export const groupNothingMessage = "Nothing to unlock: every piece that can be unlocked here is done already.";
+export const groupNextLoginMessage = "The player will see it on next login.";
+export const groupFailedMessage = "No piece of this card was changed.";
+
+// The lines to show after a group unlock succeeded.
+export function groupResultLines(result: ResearchGroupResult): string[] {
+  const unlocked = result.unlocked?.length || 0;
+  const repaired = result.repaired?.length || 0;
+  const leftOut = Number(result.leftOut ?? ((result.skippedLocked?.length || 0) + (result.skippedMissing?.length || 0)));
+  const lines: string[] = [];
+  if (unlocked) lines.push(groupResearchedLine(unlocked));
+  if (repaired) lines.push(groupRepairedLine(repaired));
+  if (result.groupMarked) lines.push(groupMarkedMessage);
+  if (!unlocked && !repaired && !result.groupMarked) lines.push(groupNothingMessage);
+  if (leftOut) lines.push(groupLeftOutLine(leftOut));
+  if (result.changed) lines.push(groupNextLoginMessage);
+  return lines;
 }

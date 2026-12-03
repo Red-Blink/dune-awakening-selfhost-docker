@@ -28,6 +28,11 @@ describe("map friendly names", () => {
     expect(hasFriendlyMapName(mapId)).toBe(true);
   });
 
+  it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])("does not resolve the inherited property %s", (mapId) => {
+    expect(friendlyMapName(mapId)).toBe(mapId);
+    expect(hasFriendlyMapName(mapId)).toBe(false);
+  });
+
   it("matches IDs case-insensitively and preserves unknown IDs", () => {
     expect(friendlyMapName("sh_harkovillage")).toBe("Harko Village");
     expect(friendlyMapName("Community_Custom_Map")).toBe("Community_Custom_Map");
