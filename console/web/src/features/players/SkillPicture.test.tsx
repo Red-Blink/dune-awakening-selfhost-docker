@@ -1,11 +1,12 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { SkillPicture } from "./SkillPicture";
 
 describe("SkillPicture", () => {
-  it("renders a fixed-size lazy picture named after the skill", () => {
-    render(<SkillPicture src="/images/skills/T_UI_IconAbilityEnergyCapsule_D.png" alt="Energy Capsule" />);
-    const image = screen.getByRole("img", { name: "Energy Capsule" });
+  it("renders a fixed-size lazy picture", () => {
+    const { container } = render(<SkillPicture src="/images/skills/T_UI_IconAbilityEnergyCapsule_D.png" alt="" />);
+    const image = container.querySelector("img") as HTMLImageElement;
+    expect(image).toHaveAttribute("alt", "");
     expect(image).toHaveAttribute("src", "/images/skills/T_UI_IconAbilityEnergyCapsule_D.png");
     expect(image).toHaveAttribute("loading", "lazy");
     expect(image).toHaveAttribute("width", "40");
@@ -21,13 +22,13 @@ describe("SkillPicture", () => {
   });
 
   it("renders nothing when the skill has no picture", () => {
-    const { container } = render(<SkillPicture src={null} alt="Energy Capsule" />);
+    const { container } = render(<SkillPicture src={null} alt="" />);
     expect(container).toBeEmptyDOMElement();
   });
 
   it("renders nothing when the picture file fails to load", () => {
-    const { container } = render(<SkillPicture src="/images/skills/missing.png" alt="Energy Capsule" />);
-    fireEvent.error(screen.getByRole("img", { name: "Energy Capsule" }));
+    const { container } = render(<SkillPicture src="/images/skills/missing.png" alt="" />);
+    fireEvent.error(container.querySelector("img") as HTMLImageElement);
     expect(container).toBeEmptyDOMElement();
   });
 });

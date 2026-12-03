@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-// A game skill or school picture on a dark chip (the game's icons are white glyphs on transparency). The chip has a fixed size so the
+// A decorative game skill or school picture (pass alt="": the name is always the text beside it) on a dark chip (the game's icons are white glyphs on transparency). The chip has a fixed size so the
 // layout does not move while the picture loads; it renders nothing when there is no picture or the file fails to load, which leaves
 // the plain text card or heading.
 export function SkillPicture({ src, alt, size = "skill" }: { src: string | null; alt: string; size?: "skill" | "school" }) {

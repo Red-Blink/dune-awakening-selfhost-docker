@@ -949,7 +949,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       const value = playerAdmin_skillValue(playerAdmin_school, playerAdmin_item);
       const dirty = key in playerAdmin_skillChanges;
       return <article className={`playerAdmin_card playerAdmin_skillCard ${dirty ? "dirty" : ""}`} key={`${playerAdmin_school}-${playerAdmin_item.name}-${playerAdmin_item.type}`}>
-        <div className="playerAdmin_skillCardHeader"><div className="playerAdmin_skillCardTitle"><SkillPicture src={skillPicturePath(playerAdmin_school, playerAdmin_item.name, module?.id)} alt={playerAdmin_item.name} /><strong>{playerAdmin_item.name}</strong></div><span>{value}/{maxRank}</span></div>
+        <div className="playerAdmin_skillCardHeader"><div className="playerAdmin_skillCardTitle"><SkillPicture src={skillPicturePath(playerAdmin_school, playerAdmin_item.name, module?.id)} alt="" /><strong>{playerAdmin_item.name}</strong></div><span>{value}/{maxRank}</span></div>
         <span>Type: {playerAdmin_item.type}</span>
         <div className="playerAdmin_rankBars" aria-label={`${playerAdmin_item.name} rank`}>
           {Array.from({ length: maxRank }, (_, index) => {

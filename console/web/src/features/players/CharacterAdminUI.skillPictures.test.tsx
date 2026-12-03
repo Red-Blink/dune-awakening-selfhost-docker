@@ -60,12 +60,16 @@ describe("Skills tab pictures", () => {
     expect(schoolPicture).toHaveAttribute("alt", "");
     expect(heading).toHaveTextContent("Trooper");
 
-    const picture = await screen.findByRole("img", { name: "Energy Capsule" });
+    const name = await screen.findByText("Energy Capsule");
+    const card = name.closest("article") as HTMLElement;
+    const picture = card.querySelector("img") as HTMLImageElement;
+    // Decorative: the card title beside it names the skill, so a screen reader must not read the name twice.
+    expect(picture).toHaveAttribute("alt", "");
+    expect(screen.queryByRole("img", { name: "Energy Capsule" })).toBeNull();
     expect(picture).toHaveAttribute("src", "/images/skills/T_UI_IconAbilityEnergyCapsule_D.png");
     expect(picture).toHaveAttribute("loading", "lazy");
     expect(picture).toHaveAttribute("width", "40");
-    const card = picture.closest("article") as HTMLElement;
-    expect(within(card).getByText("Energy Capsule")).toBeVisible();
+    expect(name).toBeVisible();
     // 9 + 7 + 6 skills in the three Trooper trees, each with its own picture.
     expect(document.querySelectorAll("article.playerAdmin_skillCard img")).toHaveLength(22);
   });
@@ -87,6 +91,7 @@ describe("Skills tab pictures", () => {
     expect(within(card).getByText("Type: Ability")).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Set Energy Capsule rank 1" })).toBeInTheDocument();
     // The other cards still have theirs.
-    expect(screen.getByRole("img", { name: "Gunsmith" })).toBeInTheDocument();
+    const gunsmith = screen.getAllByText("Gunsmith")[0].closest("article") as HTMLElement;
+    expect(gunsmith.querySelector("img")).not.toBeNull();
   });
 });
