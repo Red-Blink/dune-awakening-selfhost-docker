@@ -289,6 +289,10 @@ export type BaseContainerDeleteSafety = {
 // running map holds, say) doing so does not silently retype the other one.
 export type BaseContainerAddSafety = BaseContainerDeleteSafety;
 
+// Set on a Give, Fill or Add response when a type-restricted 1.6.0 container
+// refused the item (see notAccepted.ts); nothing was written for it.
+export type SkippedNotAccepted = { templateId: string; name: string; reason?: string };
+
 // Mirrors giveItemToStorage's parameter surface. `quality` is the item grade
 // (0-5); `augmentQuality` is the grade rolled onto each selected augment.
 export type AddContainerItemRequest = {
@@ -619,7 +623,8 @@ export const basesApi = {
         inventoryId: string;
         typeName: string;
         group: BaseInventoryGroupKey;
-        added: {
+        // Absent when the container refused the item (skippedNotAccepted).
+        added?: {
           itemId: string;
           templateId: string;
           quantity: number;
@@ -627,7 +632,8 @@ export const basesApi = {
           positionIndex: number;
           augments?: string[];
         };
-        capacity: { usedSlots: number; maxSlots: number };
+        capacity?: { usedSlots: number; maxSlots: number };
+        skippedNotAccepted?: SkippedNotAccepted[];
         message: string;
         addSafety: BaseContainerAddSafety;
       };
@@ -682,7 +688,7 @@ export const basesApi = {
   giveContainerItem: (baseId: string, placeableId: string, body: { itemName?: string; itemId?: string; quantity: number; confirmation: string }) =>
     api<{
       supported: boolean;
-      result?: { ok: boolean; inserted: { id: string; template_id: string; stack_size: number; quality_level: number; position_index: number; inventory_id: string; volume_override: number | null }; insertedStacks?: { id: string; template_id: string; stack_size: number; quality_level: number; position_index: number; inventory_id: string; volume_override: number | null }[]; stacks?: number; requested: number; given: number; clamped: boolean; clampReason?: "volume" | "slots" | "stack-rows" | null; message?: string };
+      result?: { ok: boolean; inserted?: { id: string; template_id: string; stack_size: number; quality_level: number; position_index: number; inventory_id: string; volume_override: number | null }; insertedStacks?: { id: string; template_id: string; stack_size: number; quality_level: number; position_index: number; inventory_id: string; volume_override: number | null }[]; stacks?: number; requested: number; given: number; clamped: boolean; clampReason?: "volume" | "slots" | "stack-rows" | null; skippedNotAccepted?: SkippedNotAccepted[]; message?: string };
       error?: string;
       reason?: string;
     }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/give-item`,
@@ -715,8 +721,11 @@ export const basesApi = {
           clamped: boolean;
           clampReason?: "volume" | "slots" | "stack-rows" | null;
           attempted: boolean;
+          // True for an item the container refused; it never stops the batch.
+          notAccepted?: boolean;
           reason?: string;
         }[];
+        skippedNotAccepted?: SkippedNotAccepted[];
       };
       error?: string;
       reason?: string;
@@ -735,7 +744,7 @@ export const basesApi = {
   fillContainerItem: (baseId: string, placeableId: string, body: { itemName?: string; itemId?: string; quantity: number; confirmation: string }) =>
     api<{
       supported: boolean;
-      result?: { ok: boolean; inserted: { id: string; template_id: string; stack_size: number; quality_level: number; position_index: number; inventory_id: string; volume_override: number | null }; insertedStacks?: { id: string; template_id: string; stack_size: number; quality_level: number; position_index: number; inventory_id: string; volume_override: number | null }[]; stacks?: number; requested: number | null; given: number; clamped: boolean; clampReason?: "volume" | "slots" | "stack-rows" | null; message?: string };
+      result?: { ok: boolean; inserted?: { id: string; template_id: string; stack_size: number; quality_level: number; position_index: number; inventory_id: string; volume_override: number | null }; insertedStacks?: { id: string; template_id: string; stack_size: number; quality_level: number; position_index: number; inventory_id: string; volume_override: number | null }[]; stacks?: number; requested: number | null; given: number; clamped: boolean; clampReason?: "volume" | "slots" | "stack-rows" | null; skippedNotAccepted?: SkippedNotAccepted[]; message?: string };
       error?: string;
       reason?: string;
     }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/fill-item`,

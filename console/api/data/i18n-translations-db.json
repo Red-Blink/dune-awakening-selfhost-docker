@@ -3818,7 +3818,10 @@
     "Optional Content",
     "Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed.",
     "Partitions",
-    "Install or remove this trade post's terminal in one partition"
+    "Install or remove this trade post's terminal in one partition",
+    "Nothing was added to the container.",
+    "This container does not accept these items, so they were skipped:",
+    "This container does not accept this item, so it was skipped:"
   ],
   "translations": {
     "FR": {

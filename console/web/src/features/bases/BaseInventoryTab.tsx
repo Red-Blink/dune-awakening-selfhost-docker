@@ -22,6 +22,7 @@ import {
   type BaseInventoryItem,
   type BaseInventorySlot
 } from "../../api/bases";
+import { notAcceptedNotice } from "./notAccepted";
 
 // Mirrors FILLABLE_GROUPS in adminCatalog.js exactly -- both the Give and
 // Fill comboboxes must never offer an item the server would reject anyway.
@@ -716,6 +717,12 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
       if (!response.supported || !result?.ok) {
         throw new Error(response.error || response.reason || "The item could not be added.");
       }
+      if (result.skippedNotAccepted?.length) {
+        // Refused by a type-restricted container: nothing was written, so the
+        // form stays open for another item.
+        setAddError(notAcceptedNotice(result.skippedNotAccepted, false));
+        return;
+      }
       setAddNotice(result.message);
       setAddOpen(false);
       resetAddForm();
@@ -870,11 +877,13 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
         // is clamped to whatever fits (issue #347 follow-up). The
         // clamped case is reported plainly rather than claiming the full
         // requested amount was given when it was not.
-        const { given, requested, clamped, clampReason } = response.result;
+        const { given, requested, clamped, clampReason, skippedNotAccepted } = response.result;
         // "stack-rows" = only the runaway row backstop stopped it (the
         // container has room) -- saying it "fit" would be false. See the
         // fill handler's matching note.
-        setDeleteNotice(clamped
+        setDeleteNotice(skippedNotAccepted?.length
+          ? notAcceptedNotice(skippedNotAccepted, false)
+          : clamped
           ? (clampReason === "stack-rows"
             ? `${given.toLocaleString()} of the requested ${requested.toLocaleString()} x ${pending[0].itemName} was given -- stopped at the per-operation stack cap, not because the container is full; run Give again to add more.`
             : `Only ${given.toLocaleString()} of the requested ${requested.toLocaleString()} x ${pending[0].itemName} fit and was given to the container.`)
@@ -890,9 +899,12 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
         // claiming uniform success when the batch may have stopped partway.
         const results = response.result.results;
         const stoppedAt = results.find((entry) => entry.clamped || (entry.attempted && entry.given === 0));
-        setDeleteNotice(stoppedAt
-          ? `${results.filter((entry) => entry.given > 0).length} of ${results.length} items were given before the batch stopped at ${stoppedAt.templateId}${stoppedAt.given > 0 ? ` (partially, ${stoppedAt.given.toLocaleString()} of ${stoppedAt.requested.toLocaleString()})` : ""}.`
-          : `${pending.length} items were given to the container.`);
+        const givenCount = results.filter((entry) => entry.given > 0).length;
+        const outcome = stoppedAt
+          ? `${givenCount} of ${results.length} items were given before the batch stopped at ${stoppedAt.templateId}${stoppedAt.given > 0 ? ` (partially, ${stoppedAt.given.toLocaleString()} of ${stoppedAt.requested.toLocaleString()})` : ""}.`
+          : `${pending.length} items were given to the container.`;
+        const skippedLine = notAcceptedNotice(response.result.skippedNotAccepted, givenCount > 0);
+        setDeleteNotice(skippedLine ? (givenCount > 0 ? `${outcome} ${skippedLine}` : skippedLine) : outcome);
       }
       setAddBatch([]);
       setSelectedItem(null);
@@ -951,7 +963,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
       // manually against this feature ("Fill Container said it filled 100
       // when only 100 of a larger request fit -- and separately, sending
       // 100 when the operator meant 'fill it up' at all").
-      const { given, clamped, clampReason } = response.result;
+      const { given, clamped, clampReason, skippedNotAccepted } = response.result;
       const filledName = selectedItem.name;
       // clampReason "stack-rows" means only the per-operation stack-row cap
       // stopped the fill -- the container still has room, so claiming
@@ -959,7 +971,9 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
       // operator away from the correct recovery: running the action again
       // (issue #430 L2 audit, UI hat).
       const stackRowCapped = clamped && clampReason === "stack-rows";
-      setDeleteNotice(toCapacity
+      setDeleteNotice(skippedNotAccepted?.length
+        ? notAcceptedNotice(skippedNotAccepted, false)
+        : toCapacity
         ? (stackRowCapped
           ? `${given.toLocaleString()} x ${filledName} was filled into the container -- stopped at the per-operation stack cap, not because the container is full; run Fill again to add more.`
           : `${given.toLocaleString()} x ${filledName} was filled into the container (as much as fit).`)
