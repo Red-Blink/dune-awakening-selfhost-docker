@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import adminVehicles from "../../../../../runtime/data/admin-vehicles.json";
-import { placeablePicture, placeablePictureMap, vehiclePicture, vehiclePictureMap, type GamePictureMap } from "./index";
+import { decreePicture, decreePictureMap, housePicture, housePictureMap, placeablePicture, placeablePictureMap, vehiclePicture, vehiclePictureMap, type GamePictureMap } from "./index";
 
 // Keys only (the files themselves are never loaded): the path of every picture the Console ships
 // for these views, relative to this file, plus the two cargo-container item pictures that the
@@ -65,5 +65,29 @@ describe("placeable pictures", () => {
     expect(placeablePicture("developer_storagecontainer_placeable")).toBeNull();
     expect(placeablePicture("toString")).toBeNull();
     expect(placeablePicture(undefined)).toBeNull();
+  });
+});
+
+describe("Landsraad pictures", () => {
+  it("ships every mapped house and decree file", () => {
+    expectEveryFileExists(housePictureMap);
+    expectEveryFileExists(decreePictureMap);
+  });
+
+  it("has all 25 houses and all 15 decrees of the game tables", () => {
+    expect(Object.keys(housePictureMap)).toHaveLength(25);
+    expect(Object.keys(decreePictureMap)).toHaveLength(15);
+    for (const key of Object.keys(housePictureMap)) expect(key).toMatch(/^DA_House[A-Za-z]+$/);
+  });
+
+  it("resolves the saved house and decree ids and nothing else", () => {
+    // The game's own spelling: the Mikkarol data asset points at the Mikarrol texture.
+    expect(housePicture("DA_HouseMikkarol")).toBe("/images/landsraad/houses/T_UI_IconsLandsraadFactionHouseMikarrol_D.png");
+    expect(housePicture("DA_HouseAtreides")).toBeNull();
+    expect(housePicture("")).toBeNull();
+    expect(decreePicture("SpecialVendorActive_Armor")).toBe("/images/landsraad/decrees/T_UI_Landsraad_Decree_Special_Armor_Vendor_D.png");
+    // The generic vendor row has no game table row, hence no picture.
+    expect(decreePicture("SpecialVendorActive")).toBeNull();
+    expect(decreePicture(null)).toBeNull();
   });
 });

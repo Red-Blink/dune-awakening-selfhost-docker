@@ -34,6 +34,20 @@ building types have a picture (34 distinct textures); `developer_storagecontaine
 a developer-only container, has no game texture and shows the placeholder. An API test checks
 that every allowlisted building type is mapped and every mapping is for an allowlisted type.
 
+## Landsraad houses and decrees (`houses.json`, `decrees.json`, `images/landsraad/`)
+
+Houses: key is the saved `landsraad_tasks.house_name` (`DA_HouseAlexin`, ...). Picture: the
+`m_HouseIcon` of the house's `LandsraadHouseDataAsset` (25 houses, 64 px white symbols, shown on
+a dark chip so they stay visible on every theme). The game's own spelling is kept: the
+`DA_HouseMikkarol` asset points at the `...HouseMikarrol_D` texture. Shown beside the house in the
+current-term table and the reward-milestone table.
+
+Decrees: key is the saved `landsraad_decrees.decree_name` (`ExperienceRateIncrease`, ...).
+Picture: the `Icon` column of the game table `DT_LandsraadDecrees` (15 rows, scaled to fit
+140 x 100 px, shown as a 56 x 40 px tile), beside the Active and Elected Decree values. The plain
+`SpecialVendorActive` id the editor adds has no row in the game table and no picture. A house
+or decree id the files do not know shows the placeholder; "None" shows no picture.
+
 ## Regenerating
 
 The textures are exported from the game's own paks (any tool that writes the named

@@ -1,0 +1,77 @@
+{
+  "ExperienceRateIncrease": {
+    "texture": "T_UI_LandsraadDecree_XP_D",
+    "file": "landsraad/decrees/T_UI_LandsraadDecree_XP_D.png",
+    "source": "DT_LandsraadDecrees.ExperienceRateIncrease"
+  },
+  "RangedDamageIncreased": {
+    "texture": "T_UI_LandsraadDecree_WeaponRifle_D",
+    "file": "landsraad/decrees/T_UI_LandsraadDecree_WeaponRifle_D.png",
+    "source": "DT_LandsraadDecrees.RangedDamageIncreased"
+  },
+  "MeleeDamageIncreased": {
+    "texture": "T_UI_LandsraadDecree_Dagger_D",
+    "file": "landsraad/decrees/T_UI_LandsraadDecree_Dagger_D.png",
+    "source": "DT_LandsraadDecrees.MeleeDamageIncreased"
+  },
+  "CraftingCostReduced": {
+    "texture": "T_UI_LandsraadDecree_Choam_D",
+    "file": "landsraad/decrees/T_UI_LandsraadDecree_Choam_D.png",
+    "source": "DT_LandsraadDecrees.CraftingCostReduced"
+  },
+  "DropInventoryOnDefeatActive": {
+    "texture": "T_UI_Landsraad_Decree_Loot_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_Loot_D.png",
+    "source": "DT_LandsraadDecrees.DropInventoryOnDefeatActive"
+  },
+  "RepairAndRefiningTimes": {
+    "texture": "T_UI_Landsraad_Decree_Repair_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_Repair_D.png",
+    "source": "DT_LandsraadDecrees.RepairAndRefiningTimes"
+  },
+  "SpecialVendorActive_Vehicles": {
+    "texture": "T_UI_Landsraad_Decree_Sepecial_Vehicles_Vendor_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_Sepecial_Vehicles_Vendor_D.png",
+    "source": "DT_LandsraadDecrees.SpecialVendorActive_Vehicles"
+  },
+  "SpecialVendorActive_Weapons": {
+    "texture": "T_UI_Landsraad_Decree_Sepecial_Weapons_Vendor_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_Sepecial_Weapons_Vendor_D.png",
+    "source": "DT_LandsraadDecrees.SpecialVendorActive_Weapons"
+  },
+  "SpecialVendorActive_Armor": {
+    "texture": "T_UI_Landsraad_Decree_Special_Armor_Vendor_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_Special_Armor_Vendor_D.png",
+    "source": "DT_LandsraadDecrees.SpecialVendorActive_Armor"
+  },
+  "SpecialVendorActive_Utilities": {
+    "texture": "T_UI_Landsraad_Decree_Sepecial_Utilities_Vendor_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_Sepecial_Utilities_Vendor_D.png",
+    "source": "DT_LandsraadDecrees.SpecialVendorActive_Utilities"
+  },
+  "DampeningControllersRemoved": {
+    "texture": "T_UI_Landsraad_Decree_Crawler_Yield_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_Crawler_Yield_D.png",
+    "source": "DT_LandsraadDecrees.DampeningControllersRemoved"
+  },
+  "FavoredSurvivors": {
+    "texture": "T_UI_Landsraad_Decree_Cold_HeaProtection_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_Cold_HeaProtection_D.png",
+    "source": "DT_LandsraadDecrees.FavoredSurvivors"
+  },
+  "WaterRationsEased": {
+    "texture": "T_UI_Landsraad_Decree_Water_CosReduced_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_Water_CosReduced_D.png",
+    "source": "DT_LandsraadDecrees.WaterRationsEased"
+  },
+  "StolenGoodsRecovery": {
+    "texture": "T_UI_Landsraad_Decree_LooBoost_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_LooBoost_D.png",
+    "source": "DT_LandsraadDecrees.StolenGoodsRecovery"
+  },
+  "IncreasedCompetitionDirective": {
+    "texture": "T_UI_Landsraad_Decree_Mod_Boost_D",
+    "file": "landsraad/decrees/T_UI_Landsraad_Decree_Mod_Boost_D.png",
+    "source": "DT_LandsraadDecrees.IncreasedCompetitionDirective"
+  }
+}

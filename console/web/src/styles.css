@@ -6885,6 +6885,8 @@ td .inline-action-result-wrap { flex: 1 0 100%; justify-content: flex-start; min
 .landsraad-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; }
 .landsraad-summary-grid span { display: grid; gap: 3px; min-height: 56px; border: 1px solid var(--tint-a, rgba(214, 185, 140, .13)); background: rgba(255,255,255,.03); border-radius: 8px; padding: 10px 12px; color: var(--text-strong); overflow-wrap: anywhere; }
 .landsraad-summary-grid strong { color: var(--muted-warm); font-size: .78rem; text-transform: uppercase; }
+.landsraad-house-cell, .landsraad-decree-value { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.landsraad-house-cell > span:last-child, .landsraad-decree-value > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .landsraad-bulk-row, .landsraad-contribution-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .landsraad-bulk-row .compact-select { flex: 0 1 220px; }
 .landsraad-persistent-settings { display: grid; gap: 16px; padding: 14px; border: 1px solid var(--tint-a, rgba(214, 185, 140, .13)); border-radius: 8px; background: rgba(255,255,255,.025); }

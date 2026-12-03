@@ -1,3 +1,5 @@
+import decrees from "./decrees.json";
+import houses from "./houses.json";
 import placeables from "./placeables.json";
 import vehicles from "./vehicles.json";
 
@@ -19,6 +21,18 @@ export const vehiclePictureMap: GamePictureMap = vehicles;
 // Keyed by VehicleRow.type (the label the API derives from the actor class).
 export function vehiclePicture(type: unknown): string | null {
   return pictureUrl(vehiclePictureMap, type);
+}
+
+export const housePictureMap: GamePictureMap = houses;
+// Keyed by the saved Landsraad house id (LandsraadTask.house_name, e.g. "DA_HouseAlexin").
+export function housePicture(houseName: unknown): string | null {
+  return pictureUrl(housePictureMap, houseName);
+}
+
+export const decreePictureMap: GamePictureMap = decrees;
+// Keyed by the saved decree id (landsraad_decrees.decree_name, e.g. "ExperienceRateIncrease").
+export function decreePicture(decreeName: unknown): string | null {
+  return pictureUrl(decreePictureMap, decreeName);
 }
 
 export const placeablePictureMap: GamePictureMap = placeables;
