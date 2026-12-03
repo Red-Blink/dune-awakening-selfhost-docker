@@ -3861,6 +3861,7 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker.subtype-rhyoliteore, .live-map-legend-dot.subtype-rhyoliteore { background: url("/images/maps/rhyoliteore.webp") center / contain no-repeat; }
 .live-map-marker.subtype-stravidiumore, .live-map-legend-dot.subtype-stravidiumore { background: url("/images/maps/stravidiumore.webp") center / contain no-repeat; }
 .live-map-marker.subtype-titaniumore, .live-map-legend-dot.subtype-titaniumore { background: url("/images/maps/titaniumore.webp") center / contain no-repeat; }
+.live-map-marker.subtype-graniteore, .live-map-legend-dot.subtype-graniteore { background: url("/images/maps/graniteore.webp") center / contain no-repeat; }
 
 /* Pickup markers reuse their material's Ore/Rock icon (no separate Pickup
    art) but render smaller, so a bloom's node vs. its harvested drop stay
@@ -3875,8 +3876,9 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker.subtype-rhyolitepickup, .live-map-legend-dot.subtype-rhyolitepickup { background: url("/images/maps/rhyoliteore.webp") center / contain no-repeat; }
 .live-map-marker.subtype-stravidiumpickup, .live-map-legend-dot.subtype-stravidiumpickup { background: url("/images/maps/stravidiumore.webp") center / contain no-repeat; }
 .live-map-marker.subtype-titaniumpickup, .live-map-legend-dot.subtype-titaniumpickup { background: url("/images/maps/titaniumore.webp") center / contain no-repeat; }
-.live-map-marker.subtype-azuritepickup, .live-map-marker.subtype-basaltpickup, .live-map-marker.subtype-bauxitepickup, .live-map-marker.subtype-dolomitepickup, .live-map-marker.subtype-erythritepickup, .live-map-marker.subtype-jasmiumpickup, .live-map-marker.subtype-magnetitepickup, .live-map-marker.subtype-rhyolitepickup, .live-map-marker.subtype-stravidiumpickup, .live-map-marker.subtype-titaniumpickup { width: 14px; height: 14px; }
-.live-map-marker.subtype-azuritepickup:hover, .live-map-marker.subtype-basaltpickup:hover, .live-map-marker.subtype-bauxitepickup:hover, .live-map-marker.subtype-dolomitepickup:hover, .live-map-marker.subtype-erythritepickup:hover, .live-map-marker.subtype-jasmiumpickup:hover, .live-map-marker.subtype-magnetitepickup:hover, .live-map-marker.subtype-rhyolitepickup:hover, .live-map-marker.subtype-stravidiumpickup:hover, .live-map-marker.subtype-titaniumpickup:hover { width: 18px; height: 18px; }
+.live-map-marker.subtype-granitepickup, .live-map-legend-dot.subtype-granitepickup { background: url("/images/maps/graniteore.webp") center / contain no-repeat; }
+.live-map-marker.subtype-azuritepickup, .live-map-marker.subtype-basaltpickup, .live-map-marker.subtype-bauxitepickup, .live-map-marker.subtype-dolomitepickup, .live-map-marker.subtype-erythritepickup, .live-map-marker.subtype-jasmiumpickup, .live-map-marker.subtype-magnetitepickup, .live-map-marker.subtype-rhyolitepickup, .live-map-marker.subtype-stravidiumpickup, .live-map-marker.subtype-titaniumpickup, .live-map-marker.subtype-granitepickup { width: 14px; height: 14px; }
+.live-map-marker.subtype-azuritepickup:hover, .live-map-marker.subtype-basaltpickup:hover, .live-map-marker.subtype-bauxitepickup:hover, .live-map-marker.subtype-dolomitepickup:hover, .live-map-marker.subtype-erythritepickup:hover, .live-map-marker.subtype-jasmiumpickup:hover, .live-map-marker.subtype-magnetitepickup:hover, .live-map-marker.subtype-rhyolitepickup:hover, .live-map-marker.subtype-stravidiumpickup:hover, .live-map-marker.subtype-titaniumpickup:hover, .live-map-marker.subtype-granitepickup:hover { width: 18px; height: 18px; }
 
 .live-map-marker.subtype-cave, .live-map-legend-dot.subtype-cave { background: url("/images/maps/cave.webp") center / contain no-repeat; }
 /* Polar Sink (1.6.0): game glyphs from DT_PolarCap_FullscreenMapMarkers, composed in the cave/ore styles. */
@@ -3898,16 +3900,35 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker.subtype-tradingpost { width: 32px; height: 32px; }
 .live-map-marker.subtype-tradingpost:hover { width: 40px; height: 40px; }
 .live-map-marker.subtype-taxiservice, .live-map-legend-dot.subtype-taxiservice { background: url("/images/maps/taxiservice.webp") center / contain no-repeat; }
+/* Vendors and landmarks: pictures built from the game's own map textures (see public/images/maps/ATTRIBUTION.md). Vendors use the game's
+   shield frame, landmarks its round frame. The two faction Landsraad vendors share the generic Vendor glyph, as in the game's marker table. */
+.live-map-marker.subtype-vendor, .live-map-legend-dot.subtype-vendor { background: url("/images/maps/vendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-survivalvendor, .live-map-legend-dot.subtype-survivalvendor { background: url("/images/maps/survivalvendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-spicevendor, .live-map-legend-dot.subtype-spicevendor { background: url("/images/maps/spicevendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-vehiclevendor, .live-map-legend-dot.subtype-vehiclevendor { background: url("/images/maps/vehiclevendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-resourcevendor, .live-map-legend-dot.subtype-resourcevendor { background: url("/images/maps/resourcevendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-weaponsvendor, .live-map-legend-dot.subtype-weaponsvendor { background: url("/images/maps/weaponsvendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-structurevendor, .live-map-legend-dot.subtype-structurevendor { background: url("/images/maps/structurevendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-landsraadvendor, .live-map-legend-dot.subtype-landsraadvendor { background: url("/images/maps/Map_NPCLandsraadRepresentative.png") center / contain no-repeat; }
+.live-map-marker.subtype-barkeepvendor, .live-map-legend-dot.subtype-barkeepvendor { background: url("/images/maps/barkeepvendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-atreidesvendor, .live-map-legend-dot.subtype-atreidesvendor { background: url("/images/maps/atreidesvendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-harkonnenvendor, .live-map-legend-dot.subtype-harkonnenvendor { background: url("/images/maps/harkonnenvendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-atreideslandsraadvendor, .live-map-legend-dot.subtype-atreideslandsraadvendor { background: url("/images/maps/vendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-harkonnenlandsraadvendor, .live-map-legend-dot.subtype-harkonnenlandsraadvendor { background: url("/images/maps/vendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-bank, .live-map-legend-dot.subtype-bank { background: url("/images/maps/bank.webp") center / contain no-repeat; }
+.live-map-marker.subtype-choamexchange, .live-map-legend-dot.subtype-choamexchange { background: url("/images/maps/choamexchange.webp") center / contain no-repeat; }
+.live-map-marker.subtype-imperialconsulate, .live-map-legend-dot.subtype-imperialconsulate { background: url("/images/maps/imperialconsulate.webp") center / contain no-repeat; }
+.live-map-marker.subtype-duncansdojo, .live-map-legend-dot.subtype-duncansdojo { background: url("/images/maps/duncansdojo.webp") center / contain no-repeat; }
 .live-map-marker.subtype-trainerbenegesserit, .live-map-legend-dot.subtype-trainerbenegesserit { background: url("/images/maps/trainerbenegesserit.webp") center / contain no-repeat; }
 .live-map-marker.subtype-trainermentat, .live-map-legend-dot.subtype-trainermentat { background: url("/images/maps/trainermentat.webp") center / contain no-repeat; }
 .live-map-marker.subtype-trainerplanetologist, .live-map-legend-dot.subtype-trainerplanetologist { background: url("/images/maps/trainerplanetologist.webp") center / contain no-repeat; }
 .live-map-marker.subtype-trainerswordmaster, .live-map-legend-dot.subtype-trainerswordmaster { background: url("/images/maps/trainerswordmaster.webp") center / contain no-repeat; }
 .live-map-marker.subtype-trainertrooper, .live-map-legend-dot.subtype-trainertrooper { background: url("/images/maps/trainertrooper.webp") center / contain no-repeat; }
 .live-map-marker.subtype-shipwreck, .live-map-legend-dot.subtype-shipwreck { background: url("/images/maps/shipwreck.webp") center / contain no-repeat; }
-/* House Representative NPCs -- 19 of the 24 real HouseRepresentative*
-   subtypes have supplied art; the other 5 (Alexin, Mutelli, Spinette,
-   Varota, Wallach) fall back to the shared .marker-poi dot until icons are
-   supplied for them too. */
+/* House Representative NPCs -- every HouseRepresentative* subtype has art.
+   Alexin, Mutelli, Ordos, Spinette, Varota and Wallach are built from the
+   game's own house textures in the same banner frame as the rest; Tseida
+   reuses the banner picture that was already shipped for its house. */
 .live-map-marker.subtype-houserepresentativeargosaz, .live-map-legend-dot.subtype-houserepresentativeargosaz { background: url("/images/maps/houserepresentativeargosaz.webp") center / contain no-repeat; }
 .live-map-marker.subtype-houserepresentativedyvetz, .live-map-legend-dot.subtype-houserepresentativedyvetz { background: url("/images/maps/houserepresentativedyvetz.webp") center / contain no-repeat; }
 .live-map-marker.subtype-houserepresentativeecaz, .live-map-legend-dot.subtype-houserepresentativeecaz { background: url("/images/maps/houserepresentativeecaz.webp") center / contain no-repeat; }
@@ -3927,16 +3948,32 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker.subtype-houserepresentativevernius, .live-map-legend-dot.subtype-houserepresentativevernius { background: url("/images/maps/houserepresentativevernius.webp") center / contain no-repeat; }
 .live-map-marker.subtype-houserepresentativewayku, .live-map-legend-dot.subtype-houserepresentativewayku { background: url("/images/maps/houserepresentativewayku.webp") center / contain no-repeat; }
 .live-map-marker.subtype-houserepresentativewydras, .live-map-legend-dot.subtype-houserepresentativewydras { background: url("/images/maps/houserepresentativewydras.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativealexin, .live-map-legend-dot.subtype-houserepresentativealexin { background: url("/images/maps/houserepresentativealexin.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativemutelli, .live-map-legend-dot.subtype-houserepresentativemutelli { background: url("/images/maps/houserepresentativemutelli.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativeordos, .live-map-legend-dot.subtype-houserepresentativeordos { background: url("/images/maps/houserepresentativeordos.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativespinette, .live-map-legend-dot.subtype-houserepresentativespinette { background: url("/images/maps/houserepresentativespinette.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativevarota, .live-map-legend-dot.subtype-houserepresentativevarota { background: url("/images/maps/houserepresentativevarota.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativewallach, .live-map-legend-dot.subtype-houserepresentativewallach { background: url("/images/maps/houserepresentativewallach.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativetseida, .live-map-legend-dot.subtype-houserepresentativetseida { background: url("/images/maps/controlpointhousetseida.webp") center / contain no-repeat; }
 
 .live-map-marker.subtype-fuelcellwreckage, .live-map-legend-dot.subtype-fuelcellwreckage { background: url("/images/maps/fuelcellwreckage.webp") center / contain no-repeat; }
 .live-map-marker.subtype-scrapmetalwreckage, .live-map-legend-dot.subtype-scrapmetalwreckage { background: url("/images/maps/scrapmetalwreckage.webp") center / contain no-repeat; }
+.live-map-marker.subtype-scrapelectronicswreckage, .live-map-legend-dot.subtype-scrapelectronicswreckage { background: url("/images/maps/scrapelectronicswreckage.webp") center / contain no-repeat; }
 /* Part markers reuse their matching Wreckage's icon (no separate Part art)
    but render smaller, same Ore/Pickup-style size distinction between a
    wreck and the loose part harvested from it. */
 .live-map-marker.subtype-fuelcellpart, .live-map-legend-dot.subtype-fuelcellpart { background: url("/images/maps/fuelcellwreckage.webp") center / contain no-repeat; }
 .live-map-marker.subtype-scrapmetalpart, .live-map-legend-dot.subtype-scrapmetalpart { background: url("/images/maps/scrapmetalwreckage.webp") center / contain no-repeat; }
-.live-map-marker.subtype-fuelcellpart, .live-map-marker.subtype-scrapmetalpart { width: 14px; height: 14px; }
-.live-map-marker.subtype-fuelcellpart:hover, .live-map-marker.subtype-scrapmetalpart:hover { width: 18px; height: 18px; }
+.live-map-marker.subtype-scrapelectronicspart, .live-map-legend-dot.subtype-scrapelectronicspart { background: url("/images/maps/scrapelectronicswreckage.webp") center / contain no-repeat; }
+.live-map-marker.subtype-fuelcellpart, .live-map-marker.subtype-scrapmetalpart, .live-map-marker.subtype-scrapelectronicspart { width: 14px; height: 14px; }
+.live-map-marker.subtype-fuelcellpart:hover, .live-map-marker.subtype-scrapmetalpart:hover, .live-map-marker.subtype-scrapelectronicspart:hover { width: 18px; height: 18px; }
+/* Lore (a book collectible) and the Hazard zones: game textures too. Hazards are excluded from the icon reset above, so they square their corners here. */
+.live-map-marker.subtype-lore, .live-map-legend-dot.subtype-lore { background: url("/images/maps/lore.webp") center / contain no-repeat; }
+.live-map-marker.subtype-hazard_quicksand, .live-map-legend-dot.subtype-hazard_quicksand { background: url("/images/maps/hazard_quicksand.webp") center / contain no-repeat; border-radius: 0; }
+.live-map-marker.subtype-hazard_drumsand, .live-map-legend-dot.subtype-hazard_drumsand { background: url("/images/maps/hazard_drumsand.webp") center / contain no-repeat; border-radius: 0; }
+.live-map-marker.subtype-hazard_radiation, .live-map-legend-dot.subtype-hazard_radiation { background: url("/images/maps/hazard_radiation.webp") center / contain no-repeat; border-radius: 0; }
+.live-map-marker.subtype-hazard_fire, .live-map-legend-dot.subtype-hazard_fire { background: url("/images/maps/hazard_fire.webp") center / contain no-repeat; border-radius: 0; }
+.live-map-marker.subtype-hazard_poison, .live-map-legend-dot.subtype-hazard_poison { background: url("/images/maps/hazard_poison.webp") center / contain no-repeat; border-radius: 0; }
 .live-map-layer-group-header { margin: 4px 0 -2px; }
 .live-map-layer-group-header-toggle { display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex: 1 1 auto; min-width: 0; background: transparent; border: none; padding: 0; font: inherit; color: var(--muted-warm); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; cursor: pointer; text-align: left; }
 .live-map-layer-group-header-toggle:hover { color: var(--title); }
