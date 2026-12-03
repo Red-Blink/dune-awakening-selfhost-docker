@@ -418,7 +418,45 @@ export function itemImagePath(repoRoot, id) {
   const filename = `${id}.png`;
   const relativePath = `images/items/${filename}`;
   const absolutePath = resolve(repoRoot, "console/web/public", relativePath);
-  const resolved = existsSync(absolutePath) ? `/${relativePath}` : "/images/items/image-unavailable.png";
+  const resolved = existsSync(absolutePath)
+    ? `/${relativePath}`
+    : genericItemImagePath(repoRoot, id) || "/images/items/image-unavailable.png";
   byId.set(id, resolved);
   return resolved;
+}
+
+// Items the game gives no icon of their own: every Customizations row on the
+// shared Variant or Swatches texture, contracts and schematics on the wrapped
+// package, the NPC Bruiser hammers on the hammer outline. runtime/data/
+// item-generic-pictures.json maps each such id to the game's shared texture;
+// the textures live in console/web/public/images/items/generic. The map holds
+// ids only, never paths: the texture name is checked against a plain-name
+// pattern here and the path is built from it, so nothing in the file can point
+// outside that directory. A missing, unreadable or malformed file just means
+// no fallback.
+const GENERIC_TEXTURE_NAME = /^[A-Za-z0-9_]{1,120}$/;
+const genericItemPictureCache = new Map();
+
+function loadGenericItemPictures(repoRoot) {
+  let byId = genericItemPictureCache.get(repoRoot);
+  if (byId) return byId;
+  byId = new Map();
+  try {
+    const parsed = JSON.parse(readFileSync(resolve(repoRoot, "runtime/data/item-generic-pictures.json"), "utf8"));
+    const items = parsed && typeof parsed.items === "object" && parsed.items ? parsed.items : {};
+    for (const [id, texture] of Object.entries(items)) {
+      if (typeof texture === "string" && GENERIC_TEXTURE_NAME.test(texture)) byId.set(id, texture);
+    }
+  } catch {
+    // No map: items without a picture of their own show the unavailable image.
+  }
+  genericItemPictureCache.set(repoRoot, byId);
+  return byId;
+}
+
+function genericItemImagePath(repoRoot, id) {
+  const texture = loadGenericItemPictures(repoRoot).get(id);
+  if (!texture) return "";
+  const relativePath = `images/items/generic/${texture}.png`;
+  return existsSync(resolve(repoRoot, "console/web/public", relativePath)) ? `/${relativePath}` : "";
 }

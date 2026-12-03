@@ -14,6 +14,14 @@ pixels to fit thumbnail frames. Variant matching used the community wiki's
 [Cosmetics catalog](https://awakening.wiki/Cosmetics).
 The 406 icons added for game update 1.6.0, and 51 existing icons whose art changed
 in it, were made the same way by drkshrk from the 1.6.0 public test client.
+The five shared icons in `generic/` (customization variant, customization swatches,
+wrapped package, notebook, NPC hammer) and 14 per-item icons for weapons, vehicle parts
+and one contract were exported from the same game client textures
+(`T_UI_IconTmogItemVariant_D`, `T_UI_IconTmogItemSwatches_D`,
+`T_UI_IconContractWrappedPackage_D`, `T_UI_IconContractGenericNotebook_D`,
+`T_UI_IconWpn2HHammer01_D` and the item icon textures). The Console shows a shared icon
+only for catalog items that have no icon file of their own; the id-to-icon map is
+`runtime/data/item-generic-pictures.json`.
 See the repository [NOTICE](../../../../../NOTICE) for the project disclaimer.
 
 ## Generated Swatch Tiles
