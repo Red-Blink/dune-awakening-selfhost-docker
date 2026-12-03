@@ -1099,6 +1099,12 @@ button.summary-chip-more:hover, button.summary-chip-more:focus-visible { color: 
 .catalog-item-preview.small { width: 42px; height: 42px; flex-basis: 42px; margin-inline: auto; }
 .catalog-item-preview.large { width: 112px; height: 112px; flex-basis: 112px; }
 .catalog-item-preview img { width: 100%; height: 100%; display: block; object-fit: contain; }
+/* A small game texture beside a row's name (vehicles, base containers, Landsraad, specialization). */
+.game-picture { flex: 0 0 40px; width: 40px; height: 40px; display: inline-grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--panel-muted); overflow: hidden; vertical-align: middle; }
+.game-picture.wide { flex-basis: 56px; width: 56px; }
+.game-picture.glyph { background: #1b1814; }
+.game-picture.glyph img { padding: 4px; box-sizing: border-box; }
+.game-picture img { width: 100%; height: 100%; display: block; object-fit: contain; }
 .service-card, .check-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; min-width: 0; }
 .service-card div, .check-card div { display: grid; gap: 4px; min-width: 0; }
 .service-card span, .check-card p { margin: 0; color: var(--muted); }
@@ -2105,6 +2111,7 @@ button.playerAdmin_researchCard:disabled { cursor: not-allowed; opacity: .6; }
 .playerAdmin_specializationTable td:nth-child(6) { text-align: center; }
 .spec-track-name { display: flex; align-items: center; gap: 7px; color: var(--ink-d, #ead8b8); font-weight: 700; }
 .spec-track-icon { flex: 0 0 auto; color: var(--accent); }
+.spec-track-name .game-picture { flex-basis: 32px; width: 32px; height: 32px; }
 .playerAdmin_specializationTable td:first-child .inline-action-result-wrap { display: flex; justify-content: flex-start; width: 100%; min-height: 0; margin-top: 5px; white-space: normal; }
 .playerAdmin_specializationTable td:first-child .inline-action-result { font-size: 12px; line-height: 1.3; text-align: left; }
 .spec-level-badge, .spec-keystone-yes, .spec-keystone-partial { display: inline-flex; align-items: center; justify-content: center; gap: 5px; color: var(--muted-warm); }
@@ -2954,6 +2961,8 @@ tr.clickable:hover { background: var(--tint-d, rgba(198, 139, 74, .12)); }
   min-width: 0;
 }
 .vehicles-expand-chevron { opacity: 0.6; vertical-align: middle; }
+.vehicles-name-with-picture { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vehicles-name-with-picture .vehicles-name-cell { min-width: 0; }
 .vehicles-name-cell { display: flex; flex-direction: column; gap: 2px; white-space: normal; }
 .vehicles-name { color: var(--text-strong); font-weight: 500; }
 .vehicles-location { color: var(--muted); font-size: 13px; }
@@ -4545,6 +4554,8 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .bases-inventory { display: grid; width: 100%; min-width: 0; }
 /* Sits directly under .bases-card-title, which already carries the
    4px bottom margin, so this only needs to close that gap back up. */
+.bases-inventory-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bases-inventory-card-head-text { min-width: 0; flex: 1 1 auto; }
 .bases-inventory-card-subtitle {
   margin: -2px 0 0;
   display: flex;
@@ -6875,6 +6886,8 @@ td .inline-action-result-wrap { flex: 1 0 100%; justify-content: flex-start; min
 .landsraad-summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 8px; }
 .landsraad-summary-grid span { display: grid; gap: 3px; min-height: 56px; border: 1px solid var(--tint-a, rgba(214, 185, 140, .13)); background: rgba(255,255,255,.03); border-radius: 8px; padding: 10px 12px; color: var(--text-strong); overflow-wrap: anywhere; }
 .landsraad-summary-grid strong { color: var(--muted-warm); font-size: .78rem; text-transform: uppercase; }
+.landsraad-house-cell, .landsraad-decree-value { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+.landsraad-house-cell > span:last-child, .landsraad-decree-value > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .landsraad-bulk-row, .landsraad-contribution-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .landsraad-bulk-row .compact-select { flex: 0 1 220px; }
 .landsraad-persistent-settings { display: grid; gap: 16px; padding: 14px; border: 1px solid var(--tint-a, rgba(214, 185, 140, .13)); border-radius: 8px; background: rgba(255,255,255,.025); }

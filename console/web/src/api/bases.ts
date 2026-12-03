@@ -175,6 +175,9 @@ export type BaseInventoryContainer = {
   // '##' || building_type as the default, which the backend strips.
   name: string;
   typeName: string;
+  // Lowercase dune.placeables.building_type (e.g. "spicesilo_placeable"); picks the game
+  // picture. Absent from an older API.
+  buildingType?: string;
   group: BaseInventoryGroupKey;
   usedSlots: number;
   maxSlots: number;

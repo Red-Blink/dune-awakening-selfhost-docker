@@ -84,7 +84,7 @@ const PAYLOAD: BaseInventory = {
       // in this fixture with volume tracking on, so tests can assert the
       // Volume Used row renders with real numbers as well as being withheld
       // elsewhere (issue #356).
-      placeableId: "40001", name: "Vault", typeName: "Storage Container", group: "storage",
+      placeableId: "40001", name: "Vault", typeName: "Storage Container", buildingType: "storagecontainer_placeable", group: "storage",
       usedSlots: 2, maxSlots: 45, currentVolume: 120, maxVolume: 500, itemCount: 1200,
       items: [
         { templateId: "Stone", name: "Granite Stone", quantity: 1000 },
@@ -95,7 +95,7 @@ const PAYLOAD: BaseInventory = {
       // 0/0 -- a schema without volume tracking (issue #356), or a container
       // whose inventory just has no cap. Row must be withheld, not shown as
       // a misleading 0/0.
-      placeableId: "40002", name: "", typeName: "Small Storage Container", group: "storage",
+      placeableId: "40002", name: "", typeName: "Small Storage Container", buildingType: "spicesilo_placeable", group: "storage",
       usedSlots: 1, maxSlots: 10, currentVolume: 0, maxVolume: 0, itemCount: 40,
       items: [{ templateId: "SpiceSand", name: "Spice Sand", quantity: 40 }]
     },
@@ -411,6 +411,23 @@ describe("BaseInventoryTab", () => {
 
     const silo = cards().find((card) => card.textContent?.includes("Small Storage Container"));
     expect(silo?.textContent).toContain("#40002");
+  });
+
+  it("shows the game picture of each container's building type, and the placeholder without one", async () => {
+    mockInventory();
+    renderTab();
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Containers" }));
+
+    const pictureOf = (text: string) => {
+      const card = cards().find((candidate) => candidate.textContent?.includes(text));
+      return card?.querySelector(".game-picture img") as HTMLImageElement | null;
+    };
+    expect(pictureOf("Vault")?.getAttribute("src")).toBe("/images/placeables/T_UI_IconPlacEnvPropChoamStorageContainerMedium02_D.png");
+    expect(pictureOf("Small Storage Container")?.getAttribute("src")).toBe("/images/placeables/T_UI_IconPlacEnvPropNeutCrateSpice01_D.png");
+    // The refinery in the fixture carries no buildingType, as from an API without the field.
+    expect(pictureOf("Small Ore Refinery")?.getAttribute("src")).toBe("/images/items/image-unavailable.png");
+    expect(pictureOf("Vault")?.getAttribute("alt")).toBe("");
   });
 
   it("filters both views by group, restating quantities to the group's share", async () => {
