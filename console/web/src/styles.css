@@ -2062,9 +2062,12 @@ body.debug .technical-details { display: block; }
 .playerAdmin_researchSections { display: flex; flex-direction: column; gap: 18px; margin-top: 14px; }
 .playerAdmin_researchSectionHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 8px; padding: 0 0 6px; border-bottom: 1px solid var(--border); color: var(--title); font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .playerAdmin_researchSectionCount { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
-.playerAdmin_researchGrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.playerAdmin_researchGrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .playerAdmin_researchGrid > li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.playerAdmin_researchCard { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-width: 0; min-height: 56px; margin: 0; padding: 8px 10px; text-align: left; font: inherit; color: var(--text); background: var(--panel-soft); border: 1px solid var(--border-strong); border-radius: 6px; }
+.playerAdmin_researchCard { display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 56px; margin: 0; padding: 8px 10px; text-align: left; font: inherit; color: var(--text); background: var(--panel-soft); border: 1px solid var(--border-strong); border-radius: 6px; }
+.playerAdmin_researchCardText { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.playerAdmin_researchCardPic { flex: none; display: block; width: 44px; height: 44px; object-fit: contain; }
+.playerAdmin_researchCardPic--none { background: color-mix(in srgb, var(--border) 35%, transparent); border-radius: 4px; }
 .playerAdmin_researchCardName { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .playerAdmin_researchCardState, .playerAdmin_researchCardMore { font-size: 12px; color: var(--muted); }
 .playerAdmin_researchCard--ok { border-color: var(--success); background: color-mix(in srgb, var(--success) 12%, var(--panel)); }
@@ -2082,7 +2085,7 @@ button.playerAdmin_researchCard .playerAdmin_researchCardMore { color: var(--tex
 button.playerAdmin_researchCard:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel-soft)); }
 button.playerAdmin_researchCard:disabled { cursor: not-allowed; opacity: .6; }
 .playerAdmin_researchCard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 720px) { .playerAdmin_researchGrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+@media (max-width: 720px) { .playerAdmin_researchGrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
 .playerAdmin_iconRailButton img { display: block; width: 55px; height: 55px; object-fit: contain; transform: rotate(45deg); filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .45)); pointer-events: none; }
 .playerAdmin_iconRailButton[data-category="combat"] img { transform: rotate(135deg); }
 .playerAdmin_iconRailButton.active[data-category="construction"] img { transform: rotate(-45deg); }
