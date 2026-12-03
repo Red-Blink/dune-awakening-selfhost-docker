@@ -7,10 +7,11 @@ import { resolve } from "node:path";
 // this so the Console does not write an item into a container that the game
 // would refuse by hand.
 //
-// Fail open on purpose. The Console has no per-item tag data, so a container
-// that lists a tag cannot prove an item outside its id list is refused, and
-// such an item is allowed. The same holds when the data file cannot be read:
-// every container then accepts everything, the behaviour before this check.
+// Fail open on purpose, wherever the Console cannot prove the game refuses an
+// item: a tag with no tagMembers entry is unresolved, an item id outside the
+// catalog on a container that lists a tag may carry a tag the file does not
+// know, and an unreadable data file leaves every container open (the
+// behaviour before this check).
 let rulesCache = null;
 
 function rulesPath() {
@@ -38,7 +39,7 @@ export function buildTypedContainerRules(data) {
     for (const tag of tags) {
       if (tagMembers.has(tag)) for (const id of tagMembers.get(tag)) ids.add(id);
     }
-    rules.set(normalizeContainerType(type), { ids, unresolvedTags: tags.filter((tag) => !tagMembers.has(tag)) });
+    rules.set(normalizeContainerType(type), { ids, tagged: tags.length > 0, unresolvedTags: tags.filter((tag) => !tagMembers.has(tag)) });
   }
   return rules;
 }
@@ -57,11 +58,15 @@ function typedContainerRules() {
 // { accepted: true } when the item may go in; { accepted: false } only when
 // the container has a rule, every tag of it is resolved, and the id is not
 // allowed. Ids compare case-insensitively like the engine's template ids.
-export function containerAcceptsItem(buildingType, templateId, rules = typedContainerRules()) {
+// unknownItem marks an id the item catalog does not carry; the tag member
+// lists only cover catalog items, so such an id is allowed on a tagged
+// container.
+export function containerAcceptsItem(buildingType, templateId, rules = typedContainerRules(), { unknownItem = false } = {}) {
   const rule = rules.get(normalizeContainerType(buildingType));
   if (!rule) return { accepted: true };
   if (rule.ids.has(String(templateId || "").toLowerCase())) return { accepted: true };
   if (rule.unresolvedTags.length > 0) return { accepted: true, failOpen: true };
+  if (unknownItem && rule.tagged) return { accepted: true, failOpen: true };
   return { accepted: false };
 }
 

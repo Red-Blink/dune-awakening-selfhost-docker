@@ -11060,13 +11060,14 @@ function maxStackSizeForTemplate(templateId) {
 // Medical, Ammo) refuse items by hand that Give/Fill/Add would otherwise write
 // straight into the database. Returns the skipped-item entry the responses
 // carry as `skippedNotAccepted`, or null when the container takes the item
-// (every other container, and any tag-only rule that cannot be resolved --
-// see typedContainerRules.js, which fails open). Whether the game keeps or
+// (every other container, and anything the Console cannot prove the game
+// refuses -- see typedContainerRules.js, which fails open). Whether the game keeps or
 // removes an item the database wrote into a restricted container is unverified.
 function notAcceptedEntry(buildingType, templateId, typeName = "") {
-  if (containerAcceptsItem(buildingType, templateId).accepted) return null;
   const id = String(templateId || "");
-  const name = adminItemMetadata().get(id)?.name || id;
+  const metadata = adminItemMetadata();
+  if (containerAcceptsItem(buildingType, id, undefined, { unknownItem: !metadata.has(id) }).accepted) return null;
+  const name = metadata.get(id)?.name || id;
   const container = typeName || "this container";
   return { templateId: id, name, reason: `${name} is not on the allowed-item list of ${container}.` };
 }

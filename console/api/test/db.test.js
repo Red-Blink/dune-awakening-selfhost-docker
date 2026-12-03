@@ -11504,10 +11504,21 @@ test("an ordinary storage container takes any item and never reports a skip", as
   assert.equal(writesTo(calls).length, 1);
 });
 
-test("a tag-only rule fails open: the Medical bin accepts an item outside its id list", async () => {
+test("the Medical bin takes a Health-tagged item and refuses a catalog item that carries no medical tag", async () => {
   const calls = [];
-  const db = fakeMutationDb(calls, { containerRows: [MEDICAL_ROW], countRows: [{ count: 1 }], insertedRows: [insertedFor("Stone")] });
-  const result = await giveItemToBaseContainer(db, 16836, 42, { templateId: "Stone", quantity: 5 });
+  const db = fakeMutationDb(calls, { containerRows: [MEDICAL_ROW], countRows: [{ count: 1 }], insertedRows: [insertedFor("HealthPack_Channeled")] });
+  const taken = await giveItemToBaseContainer(db, 16836, 42, { templateId: "HealthPack_Channeled", quantity: 5 });
+  assert.equal(taken.skippedNotAccepted, undefined);
+  assert.equal(writesTo(calls).length, 1);
+  const refused = await giveItemToBaseContainer(fakeMutationDb(calls, { containerRows: [MEDICAL_ROW], countRows: [{ count: 1 }] }), 16836, 42, { templateId: "Stone", quantity: 5 });
+  assert.deepEqual(refused.skippedNotAccepted.map((entry) => entry.name), ["Granite Stone"]);
+  assert.equal(writesTo(calls).length, 1, "the refused item wrote nothing");
+});
+
+test("an id the catalog does not carry fails open on a tagged container", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { containerRows: [MEDICAL_ROW], countRows: [{ count: 1 }], insertedRows: [insertedFor("SomeUncatalogedItem")] });
+  const result = await giveItemToBaseContainer(db, 16836, 42, { templateId: "SomeUncatalogedItem", quantity: 5 });
   assert.equal(result.skippedNotAccepted, undefined);
   assert.equal(writesTo(calls).length, 1);
 });

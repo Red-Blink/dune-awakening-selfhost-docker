@@ -32,13 +32,43 @@ test("the data file matches the allowed-item table of issue 1418", () => {
   assert.deepEqual(data.containers, ISSUE_TABLE);
 });
 
-test("no tag is resolved yet, so the file says so and lists no tag members", () => {
-  assert.deepEqual(data.tagMembers, {});
-  assert.match(data.description, /fail open/);
+// Pinned so a regenerated member list that loses or gains items is a visible,
+// reviewed change. Counts are catalog items carrying the tag or a child tag in
+// the 1.6.0 base item tables.
+const TAG_MEMBER_COUNTS = {
+  "Items.Schematics": 629,
+  "Loot.Component": 55,
+  "Items.CraftedResources": 77,
+  "Items.Consumables.Health": 4,
+  "Items.Ammo": 6
+};
+
+test("every tag of every container is resolved, with a pinned member count", () => {
+  const listedTags = [...new Set(Object.values(data.containers).flatMap((entry) => entry.tags))].sort();
+  assert.deepEqual(listedTags, Object.keys(TAG_MEMBER_COUNTS).sort());
+  assert.deepEqual(Object.keys(data.tagMembers).sort(), listedTags);
+  for (const [tag, count] of Object.entries(TAG_MEMBER_COUNTS)) {
+    assert.equal(data.tagMembers[tag].length, count, tag);
+    assert.equal(new Set(data.tagMembers[tag]).size, count, `${tag} lists an id twice`);
+  }
+});
+
+test("every tag member is an item of the catalog", () => {
+  const catalog = new Set(readJson("../../../runtime/data/admin-items.json").map((item) => item.id));
+  const missing = Object.values(data.tagMembers).flat().filter((id) => !catalog.has(id));
+  assert.deepEqual(missing, []);
+});
+
+test("a few known members sit under the right tags", () => {
+  assert.ok(data.tagMembers["Items.Ammo"].includes("HeavyAmmo"), "Items.Ammo.Heavy counts as Items.Ammo");
+  assert.ok(data.tagMembers["Items.Ammo"].includes("WeldingMaterial"));
+  assert.ok(data.tagMembers["Items.Consumables.Health"].includes("HealthPack_Channeled"));
+  assert.ok(!data.tagMembers["Items.Ammo"].includes("Stone"));
 });
 
 test("the data file holds ids and tag names only", () => {
   assert.deepEqual(Object.keys(data).sort(), ["containers", "description", "tagMembers"]);
+  for (const ids of Object.values(data.tagMembers)) for (const id of ids) assert.match(id, /^[A-Za-z0-9_]+$/);
   for (const entry of Object.values(data.containers)) assert.deepEqual(Object.keys(entry).sort(), ["ids", "tags"]);
 });
 
@@ -65,15 +95,45 @@ test("matching ignores case and the C4 spelling of the building type", () => {
   assert.equal(containerAcceptsItem("ORECONTAINER_PLACEABLE", "stone").accepted, true);
 });
 
-test("tag-only containers fail open for an item outside their id list", () => {
+test("the four tagged containers refuse a catalog item outside their ids and tag members", () => {
   for (const type of ["SchematicContainer_Placeable", "ComponentsContainer_Placeable", "MedicalContainer_Placeable", "AmmoContainer_Placeable"]) {
-    const verdict = containerAcceptsItem(type, "SomeUnlistedItem");
+    assert.equal(containerAcceptsItem(type, "Stone", undefined, { unknownItem: false }).accepted, false, type);
+  }
+});
+
+test("the tagged containers accept their tag members and listed ids as real matches", () => {
+  const cases = [
+    ["SchematicContainer_Placeable", data.tagMembers["Items.Schematics"][0]],
+    ["ComponentsContainer_Placeable", data.tagMembers["Loot.Component"][0]],
+    ["ComponentsContainer_Placeable", data.tagMembers["Items.CraftedResources"][0]],
+    ["MedicalContainer_Placeable", "HealthPack_Channeled"],
+    ["MedicalContainer_Placeable", "AntiRadiationPill"],
+    ["AmmoContainer_Placeable", "HeavyAmmo"],
+    ["AmmoContainer_Placeable", "SurveyProbe_1"]
+  ];
+  for (const [type, id] of cases) {
+    const verdict = containerAcceptsItem(type, id);
+    assert.equal(verdict.accepted, true, `${type} ${id}`);
+    assert.equal(verdict.failOpen, undefined, `${type} ${id} is a real match, not a fail-open`);
+  }
+});
+
+test("an id outside the catalog fails open on a tagged container, but not on Ore or Sand", () => {
+  for (const type of ["SchematicContainer_Placeable", "ComponentsContainer_Placeable", "MedicalContainer_Placeable", "AmmoContainer_Placeable"]) {
+    const verdict = containerAcceptsItem(type, "NotInTheCatalog", undefined, { unknownItem: true });
     assert.equal(verdict.accepted, true, type);
     assert.equal(verdict.failOpen, true, type);
   }
-  const listed = containerAcceptsItem("AmmoContainer_Placeable", "WeldingMaterial");
-  assert.equal(listed.accepted, true);
-  assert.equal(listed.failOpen, undefined, "a listed id is a real match, not a fail-open");
+  for (const type of ["OreContainer_Placeable", "SandContainer_Placeable"]) {
+    assert.equal(containerAcceptsItem(type, "NotInTheCatalog", undefined, { unknownItem: true }).accepted, false, type);
+  }
+});
+
+test("a tag without members is unresolved and fails open", () => {
+  const rules = buildTypedContainerRules({ containers: { AmmoContainer_Placeable: { ids: [], tags: ["Items.Ammo"] } }, tagMembers: {} });
+  const verdict = containerAcceptsItem("AmmoContainer_Placeable", "Stone", rules);
+  assert.equal(verdict.accepted, true);
+  assert.equal(verdict.failOpen, true);
 });
 
 test("containers without a rule accept everything", () => {
