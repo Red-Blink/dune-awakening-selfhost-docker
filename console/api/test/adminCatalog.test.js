@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -102,6 +102,140 @@ test("real catalog uses the corrected Dune Man Set 2 patent ID", () => {
   }
   assert.equal(unlocks.some((item) => item.itemId === "MTX_Neut_DesertMechanicSet_02_Patent"), false);
   assert.equal(unlocks.find((item) => item.itemId === "MTX_Atre_BreakfastRoomSet_Patent")?.entitlementControlled, true);
+});
+
+// The game spells this set two ways: DT_BuildableUnlockableSetsData (the unlock data)
+// has MTX_Neut_DesertMechanicSet02_Patent, and the item tables (DT_BaseItems_BuildingSets
+// and CDT_BaseItems, build 1.6.0.0) have MTX_Neut_DesertMechanicSet_02_Patent, the only
+// one that is an item. The catalog row keeps the unlock key as its id (the unlock list,
+// the ownership status and the research lock use it) and carries the item id as grantId.
+const DESERT_MECHANIC_SET_02_UNLOCK_ID = "MTX_Neut_DesertMechanicSet02_Patent";
+const DESERT_MECHANIC_SET_02_ITEM = "MTX_Neut_DesertMechanicSet_02_Patent";
+
+test("Desert Mechanic Set 02 is given by the item id the game has, whichever spelling is sent", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const rows = items.filter((item) => item.id === DESERT_MECHANIC_SET_02_UNLOCK_ID || item.grantId === DESERT_MECHANIC_SET_02_ITEM);
+  assert.equal(rows.length, 1, "one catalog row, not two");
+  assert.equal(rows[0].grantId, DESERT_MECHANIC_SET_02_ITEM);
+  assert.equal(items.some((item) => item.id === DESERT_MECHANIC_SET_02_ITEM), false, "the item spelling is an alias, not a second row");
+
+  const lookups = [
+    { itemId: DESERT_MECHANIC_SET_02_UNLOCK_ID },
+    { itemId: DESERT_MECHANIC_SET_02_ITEM },
+    { itemName: "Desert Mechanic Set 02" }
+  ];
+  for (const query of lookups) {
+    const resolved = resolveCatalogItem(REAL_REPO_ROOT, query);
+    assert.equal(resolved.itemId, DESERT_MECHANIC_SET_02_ITEM, JSON.stringify(query));
+    assert.equal(resolved.id, DESERT_MECHANIC_SET_02_ITEM);
+    assert.equal(resolved.catalogId, DESERT_MECHANIC_SET_02_UNLOCK_ID);
+    assert.equal(resolved.name, "Desert Mechanic Set 02");
+    assert.equal(resolved.category, "buildings");
+    assert.equal(resolved.requiredDlc, "Lost Harvest");
+    assert.equal(resolved.image, `/images/items/${DESERT_MECHANIC_SET_02_UNLOCK_ID}.png`, "the picture is filed under the catalog id");
+  }
+  // A row without a grantId is given by its own id and carries no catalogId.
+  const plain = resolveCatalogItem(REAL_REPO_ROOT, { itemId: "MTX_Neut_DesertMechanicSet_Patent" });
+  assert.equal(plain.itemId, "MTX_Neut_DesertMechanicSet_Patent");
+  assert.equal(plain.catalogId, undefined);
+  assert.equal(plain.grantId, undefined);
+});
+
+test("the building unlock list keeps the unlock data key, and the unlock status sees a pending token under either spelling", () => {
+  const unlocks = listBuildingUnlockItems(REAL_REPO_ROOT);
+  const row = unlocks.find((item) => item.itemId === DESERT_MECHANIC_SET_02_UNLOCK_ID);
+  assert.ok(row, "listed under the unlock data key");
+  assert.equal(row.grantId, DESERT_MECHANIC_SET_02_ITEM);
+  assert.equal(row.catalogId, undefined);
+  assert.equal(unlocks.some((item) => item.itemId === DESERT_MECHANIC_SET_02_ITEM), false);
+
+  // The player's inventory holds the delivered token under the item id; the learned-set list holds the unlock key.
+  assert.equal(buildingUnlockStatusOf(row, { pending: [DESERT_MECHANIC_SET_02_ITEM] }), "Pending");
+  assert.equal(buildingUnlockStatusOf(row, { owned: ["MTX_Neut_DesertMechanicSet02"] }), "Owned");
+  assert.equal(buildingUnlockStatusOf(row, { owned: [], pending: [] }), "Available");
+  // The same row as resolveCatalogItem returns it for a grant gives the same answers.
+  const resolved = resolveCatalogItem(REAL_REPO_ROOT, { itemId: DESERT_MECHANIC_SET_02_UNLOCK_ID });
+  assert.equal(buildingUnlockStatusOf(resolved, { pending: [DESERT_MECHANIC_SET_02_ITEM] }), "Pending");
+  assert.equal(buildingUnlockStatusOf(resolved, { owned: [DESERT_MECHANIC_SET_02_UNLOCK_ID] }), "Owned");
+  // Without the grantId the pending token under the item id is not recognised: this is what the alias fixes.
+  assert.equal(buildingUnlockStatus(DESERT_MECHANIC_SET_02_UNLOCK_ID, { pending: [DESERT_MECHANIC_SET_02_ITEM] }), "Available");
+  // A row with no grantId behaves as before.
+  assert.equal(buildingUnlockStatusOf({ itemId: "BasicLighting_Patent" }, { owned: ["BasicLighting"] }), "Owned");
+});
+
+test("a grantId never takes over another row's own id", () => {
+  const root = fixtureRepo();
+  const file = join(root, "runtime/data/admin-items.json");
+  const rows = JSON.parse(readFileSync(file, "utf8"));
+  rows.push({ id: "Widget_Typo", name: "Widget", category: "buildings", source: "BuildingSets", grantId: "Widget_Real" });
+  rows.push({ id: "Widget_Real", name: "Other Widget", category: "placeables", source: "Items" });
+  rows.push({ id: "Gadget_Typo", name: "Gadget", category: "placeables", source: "Items", grantId: "Bad Id" });
+  rows.push({ id: "Bolt_Typo", name: "Bolt", category: "resources", source: "Resources", group: "component", volume: 2.5, stackSize: 50, grantId: "Bolt_Real" });
+  writeFileSync(file, JSON.stringify(rows));
+  // Volume, stack size and the fill check follow the id the item is given by.
+  assert.equal(resolveItemVolume(root, "Bolt_Real"), 2.5);
+  assert.equal(resolveItemStackSize(root, "Bolt_Real"), 50);
+  assert.equal(resolveFillableCatalogItem(root, { itemName: "Bolt" }).itemId, "Bolt_Real");
+  // The row whose own id is "Widget_Real" wins the lookup, and "Widget" is still given by its grantId.
+  assert.equal(resolveCatalogItem(root, { itemId: "Widget_Real" }).name, "Other Widget");
+  assert.equal(resolveCatalogItem(root, { itemId: "Widget_Real" }).catalogId, undefined);
+  assert.equal(resolveCatalogItem(root, { itemName: "Widget" }).itemId, "Widget_Real");
+  assert.equal(resolveCatalogItem(root, { itemName: "Widget" }).catalogId, "Widget_Typo");
+  // A grantId that is not a valid id is refused rather than sent to the game.
+  assert.throws(() => resolveCatalogItem(root, { itemName: "Gadget" }), /Invalid resolved item id/);
+});
+
+test("the command line resolver gives Desert Mechanic Set 02 by the item id the game has, like the console", (t) => {
+  const python = spawnSync("python3", ["-c", "import sys; print(sys.version_info[0])"], { encoding: "utf8" });
+  if (python.status !== 0) {
+    t.skip("python3 is not available");
+    return;
+  }
+  const script = readFileSync(join(REAL_REPO_ROOT, "runtime/scripts/admin-tools.sh"), "utf8");
+  const start = script.indexOf("resolve_item() {");
+  const open = script.indexOf("<<'PY'\n", start);
+  const close = script.indexOf("\nPY\n", open);
+  assert.ok(start > 0 && open > start && close > open, "could not find the resolve_item python block");
+  const dir = mkdtempSync(join(tmpdir(), "resolve-item-grant-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "resolve_item.py"), script.slice(open + "<<'PY'\n".length, close + 1));
+  writeFileSync(join(dir, "queries.json"), JSON.stringify([
+    ["id", DESERT_MECHANIC_SET_02_UNLOCK_ID], ["id", DESERT_MECHANIC_SET_02_ITEM], ["name", "Desert Mechanic Set 02"],
+    ["id", "MTX_Neut_DesertMechanicSet_Patent"], ["id", "No_Such_Id"]
+  ]));
+  writeFileSync(join(dir, "harness.py"), [
+    "import contextlib, io, json, sys",
+    "script, items, queries = sys.argv[1:4]",
+    "code_text = open(script, encoding='utf-8').read()",
+    "result = []",
+    "for mode, value in json.load(open(queries, encoding='utf-8')):",
+    "    sys.argv = ['-', items, mode, value]",
+    "    out = io.StringIO()",
+    "    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):",
+    "        try:",
+    "            exec(compile(code_text, 'resolve_item', 'exec'), {'__name__': '__main__'})",
+    "        except SystemExit:",
+    "            pass",
+    "    result.append(json.loads(out.getvalue()))",
+    "print(json.dumps(result))"
+  ].join("\n"));
+  const run = spawnSync("python3", ["-I", join(dir, "harness.py"), join(dir, "resolve_item.py"), join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), join(dir, "queries.json")], {
+    encoding: "utf8", env: { ...process.env, PYTHONUTF8: "1" }
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const shell = JSON.parse(run.stdout).map((row) => row.id);
+  assert.deepEqual(shell, [
+    DESERT_MECHANIC_SET_02_ITEM, DESERT_MECHANIC_SET_02_ITEM, DESERT_MECHANIC_SET_02_ITEM,
+    "MTX_Neut_DesertMechanicSet_Patent", "No_Such_Id"
+  ]);
+  const api = [
+    resolveCatalogItem(REAL_REPO_ROOT, { itemId: DESERT_MECHANIC_SET_02_UNLOCK_ID }).itemId,
+    resolveCatalogItem(REAL_REPO_ROOT, { itemId: DESERT_MECHANIC_SET_02_ITEM }).itemId,
+    resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Desert Mechanic Set 02" }).itemId,
+    resolveCatalogItem(REAL_REPO_ROOT, { itemId: "MTX_Neut_DesertMechanicSet_Patent" }).itemId,
+    resolveCatalogItem(REAL_REPO_ROOT, { itemId: "No_Such_Id" }).itemId
+  ];
+  assert.deepEqual(shell, api);
 });
 
 test("real catalog exposes only verified Filmic Archive grant tokens through their correct flows", () => {
