@@ -1099,6 +1099,12 @@ button.summary-chip-more:hover, button.summary-chip-more:focus-visible { color: 
 .catalog-item-preview.small { width: 42px; height: 42px; flex-basis: 42px; margin-inline: auto; }
 .catalog-item-preview.large { width: 112px; height: 112px; flex-basis: 112px; }
 .catalog-item-preview img { width: 100%; height: 100%; display: block; object-fit: contain; }
+/* A small game texture beside a row's name (vehicles, base containers, Landsraad, specialization). */
+.game-picture { flex: 0 0 40px; width: 40px; height: 40px; display: inline-grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--panel-muted); overflow: hidden; vertical-align: middle; }
+.game-picture.wide { flex-basis: 56px; width: 56px; }
+.game-picture.glyph { background: #1b1814; }
+.game-picture.glyph img { padding: 4px; box-sizing: border-box; }
+.game-picture img { width: 100%; height: 100%; display: block; object-fit: contain; }
 .service-card, .check-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 8px; padding: 14px; min-width: 0; }
 .service-card div, .check-card div { display: grid; gap: 4px; min-width: 0; }
 .service-card span, .check-card p { margin: 0; color: var(--muted); }
@@ -2954,6 +2960,8 @@ tr.clickable:hover { background: var(--tint-d, rgba(198, 139, 74, .12)); }
   min-width: 0;
 }
 .vehicles-expand-chevron { opacity: 0.6; vertical-align: middle; }
+.vehicles-name-with-picture { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.vehicles-name-with-picture .vehicles-name-cell { min-width: 0; }
 .vehicles-name-cell { display: flex; flex-direction: column; gap: 2px; white-space: normal; }
 .vehicles-name { color: var(--text-strong); font-weight: 500; }
 .vehicles-location { color: var(--muted); font-size: 13px; }

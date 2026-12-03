@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import adminVehicles from "../../../../../runtime/data/admin-vehicles.json";
+import { vehiclePicture, vehiclePictureMap, type GamePictureMap } from "./index";
+
+// Keys only (the files themselves are never loaded): the path of every picture the Console ships
+// for these views, relative to this file, plus the two cargo-container item pictures that the
+// vehicle map reuses.
+const shipped = new Set(Object.keys(import.meta.glob([
+  "../../../public/images/{vehicles,placeables,landsraad,specialization}/**/*.png",
+  "../../../public/images/items/*ContainerVehicle.png"
+], { query: "?url" })).map((path) => path.replace("../../../public/images/", "")));
+
+function expectEveryFileExists(map: GamePictureMap) {
+  for (const [key, entry] of Object.entries(map)) {
+    expect(entry.texture, key).toMatch(/\S/);
+    expect(shipped.has(entry.file), `${key} -> ${entry.file}`).toBe(true);
+  }
+}
+
+describe("vehicle pictures", () => {
+  it("ships every mapped file", () => {
+    expect(Object.keys(vehiclePictureMap).length).toBeGreaterThan(0);
+    expectEveryFileExists(vehiclePictureMap);
+  });
+
+  it("resolves a type to its picture and nothing else", () => {
+    expect(vehiclePicture("Sandbike")).toBe("/images/vehicles/T_UI_IconVehCHSandBikeR_D.png");
+    expect(vehiclePicture(" Buggy ")).toBe("/images/vehicles/T_UI_IconVehCHBuggyR_D.png");
+    expect(vehiclePicture("Hovercraft")).toBeNull();
+    expect(vehiclePicture("constructor")).toBeNull();
+    expect(vehiclePicture("")).toBeNull();
+    expect(vehiclePicture(undefined)).toBeNull();
+    expect(vehiclePicture(42)).toBeNull();
+  });
+
+  it("covers every vehicle in the spawn catalog", () => {
+    // The Vehicles page shows the type the API derives from the actor class:
+    // VEHICLE_TYPE_MAP in console/api/src/duneDb.js, else the class name without its path.
+    const labelByMatch: [string, string][] = [
+      ["lightornithopter", "Scout Ornithopter"], ["mediumornithopter", "Assault Ornithopter"],
+      ["transportornithopter", "Carrier Ornithopter"], ["sandcrawler", "Sandcrawler"],
+      ["sandbike", "Sandbike"], ["buggy", "Buggy"], ["tank", "Battle Tank"]
+    ];
+    expect(adminVehicles.length).toBe(10);
+    for (const vehicle of adminVehicles) {
+      const lower = vehicle.actor_class.toLowerCase();
+      const mapped = labelByMatch.find(([match]) => lower.includes(match));
+      const type = mapped ? mapped[1] : vehicle.actor_class.replace(/^.*\//, "").replace(/\..*$/, "");
+      expect(vehiclePicture(type), `${vehicle.id} (${type})`).not.toBeNull();
+    }
+  });
+});
