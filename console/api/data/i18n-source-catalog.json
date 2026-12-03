@@ -4258,7 +4258,7 @@
     ". Leave empty to use inherited or game defaults.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3469,
+        "line": 3491,
         "nearby": [
           "Allowed:",
           "(whole numbers)",
@@ -4532,7 +4532,7 @@
     "(whole numbers)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3469,
+        "line": 3491,
         "nearby": [
           "Use inherited or game defaults",
           "Allowed:",
@@ -5044,7 +5044,7 @@
     "16.00 GB (Default)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4071,
+        "line": 4093,
         "nearby": [
           "Unallocated",
           "maps",
@@ -5091,7 +5091,7 @@
     "3.00 GB (Default)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4072,
+        "line": 4094,
         "nearby": [
           "maps",
           "16.00 GB (Default)",
@@ -5100,7 +5100,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4073,
+        "line": 4095,
         "nearby": [
           "16.00 GB (Default)",
           "Ready",
@@ -5296,7 +5296,7 @@
     "A server is assigned, but it has not reported alive yet.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3601,
+        "line": 3623,
         "nearby": [
           "Travel-ready: the map has a server ID, endpoint, and farm readiness.",
           "The container/server is up, but travel should wait until farm readiness is true.",
@@ -5591,7 +5591,7 @@
     "Above Funcom's recommended range. Higher values may increase server and client load.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3471,
+        "line": 3493,
         "nearby": [
           ". Leave empty to use inherited or game defaults.",
           "Recommended:",
@@ -5691,7 +5691,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3541,
+        "line": 3563,
         "nearby": [
           "World",
           "Combat Mode",
@@ -7397,7 +7397,7 @@
     "Allowed:": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3469,
+        "line": 3491,
         "nearby": [
           "The slider covers common values. You can type a value beyond it.",
           "Use inherited or game defaults",
@@ -7537,7 +7537,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4251,
+        "line": 4273,
         "nearby": [
           "Not Running",
           "Dynamic",
@@ -10368,7 +10368,7 @@
     "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3472,
+        "line": 3494,
         "nearby": [
           "Recommended:",
           "Above Funcom's recommended range. Higher values may increase server and client load.",
@@ -13679,8 +13679,8 @@
         "nearby": [
           "empty",
           "Modified",
-          "True",
-          "False"
+          "The slider covers common values. You can type a value beyond it.",
+          "Use inherited or game defaults"
         ]
       }
     ],
@@ -14414,7 +14414,7 @@
     "Combat Mode": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3541,
+        "line": 3563,
         "nearby": [
           "Combat Modes",
           "World",
@@ -14424,7 +14424,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3548,
+        "line": 3570,
         "nearby": [
           "Action",
           "Polar Sink",
@@ -14436,7 +14436,7 @@
     "Combat Modes": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3538,
+        "line": 3560,
         "nearby": [
           "Sietch Abbir",
           "Sietch Alraab",
@@ -14445,7 +14445,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3539,
+        "line": 3561,
         "nearby": [
           "Sietch Alraab",
           "World",
@@ -14489,7 +14489,7 @@
     "Combined RAM and swap usage": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3495,
+        "line": 3517,
         "nearby": [
           "Above Funcom's recommended range. Higher values may increase server and client load.",
           "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior.",
@@ -14947,7 +14947,7 @@
     "Conflict": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3552,
+        "line": 3574,
         "nearby": [
           "Polar Sink",
           "Combat Mode",
@@ -14957,7 +14957,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3579,
+        "line": 3601,
         "nearby": [
           "PvP",
           "PvE",
@@ -15801,7 +15801,7 @@
     "Core Map": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4254,
+        "line": 4276,
         "nearby": [
           "Overmap Active",
           "Disabled",
@@ -17209,7 +17209,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3883,
+        "line": 3905,
         "nearby": [
           "Queued",
           "Loading",
@@ -20253,7 +20253,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4250,
+        "line": 4272,
         "nearby": [
           "Loading",
           "Not Running",
@@ -20679,7 +20679,7 @@
     "Empty for none": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3609,
+        "line": 3631,
         "nearby": [
           "Map configuration is being updated.",
           "Runtime state from map registration and readiness checks.",
@@ -21470,7 +21470,7 @@
     "Every setting is at its default value.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3629,
+        "line": 3651,
         "nearby": [
           "No modifiers available for this target.",
           "No modifiers match your filter.",
@@ -22362,17 +22362,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3440,
-        "nearby": [
-          "Client \"",
-          "True",
-          "The slider covers common values. You can type a value beyond it.",
-          "Use inherited or game defaults"
-        ]
-      },
-      {
-        "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3645,
+        "line": 3667,
         "nearby": [
           "Select a modifier category.",
           "True",
@@ -29024,7 +29014,7 @@
     "Loading": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3796,
+        "line": 3818,
         "nearby": [
           "True",
           "False",
@@ -29033,7 +29023,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3800,
+        "line": 3822,
         "nearby": [
           "Queued",
           "Deep Desert",
@@ -29042,7 +29032,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4222,
+        "line": 4244,
         "nearby": [
           "3.00 GB (Default)",
           "Ready",
@@ -29051,7 +29041,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4223,
+        "line": 4245,
         "nearby": [
           "Ready",
           "Not Running",
@@ -30918,7 +30908,7 @@
     "Map configuration is being updated.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3604,
+        "line": 3626,
         "nearby": [
           "This map is configured Always On and is waiting for the autoscaler to start it.",
           "No active server is assigned for this map.",
@@ -31083,7 +31073,7 @@
     "maps": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3967,
+        "line": 3989,
         "nearby": [
           "Waiting for Sample",
           "Unallocated",
@@ -32037,7 +32027,7 @@
           "Match Region",
           "empty",
           "Client \"",
-          "True"
+          "The slider covers common values. You can type a value beyond it."
         ]
       }
     ],
@@ -33034,7 +33024,7 @@
     "No active server is assigned for this map.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3603,
+        "line": 3625,
         "nearby": [
           "A server is assigned, but it has not reported alive yet.",
           "This map is configured Always On and is waiting for the autoscaler to start it.",
@@ -33849,7 +33839,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3627,
+        "line": 3649,
         "nearby": [
           "Empty for none",
           "Settings schema is loading.",
@@ -33861,7 +33851,7 @@
     "No modifiers match your filter.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3628,
+        "line": 3650,
         "nearby": [
           "Settings schema is loading.",
           "No modifiers available for this target.",
@@ -34674,7 +34664,7 @@
     "Not Available": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4255,
+        "line": 4277,
         "nearby": [
           "Disabled",
           "Core Map",
@@ -34683,7 +34673,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4339,
+        "line": 4361,
         "nearby": [
           "Core Map",
           "Waiting for map startup."
@@ -34921,7 +34911,7 @@
     "Not Running": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4224,
+        "line": 4246,
         "nearby": [
           "Loading",
           "Dynamic",
@@ -36327,7 +36317,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4252,
+        "line": 4274,
         "nearby": [
           "Dynamic",
           "Always On",
@@ -37249,7 +37239,7 @@
     "Password set": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3571,
+        "line": 3593,
         "nearby": [
           "PvE",
           "PvP"
@@ -38442,7 +38432,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3547,
+        "line": 3569,
         "nearby": [
           "Combat Mode",
           "Action",
@@ -39575,7 +39565,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3553,
+        "line": 3575,
         "nearby": [
           "Unknown",
           "Server Default",
@@ -39585,7 +39575,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3579,
+        "line": 3601,
         "nearby": [
           "Password set",
           "PvP",
@@ -39607,7 +39597,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3554,
+        "line": 3576,
         "nearby": [
           "Server Default",
           "PvE",
@@ -39616,7 +39606,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3579,
+        "line": 3601,
         "nearby": [
           "Password set",
           "PvE",
@@ -39946,7 +39936,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3796,
+        "line": 3818,
         "nearby": [
           "False",
           "Loading",
@@ -40162,7 +40152,7 @@
     "RAM usage": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3495,
+        "line": 3517,
         "nearby": [
           "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior.",
           "Combined RAM and swap usage",
@@ -40418,7 +40408,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4221,
+        "line": 4243,
         "nearby": [
           "3.00 GB (Default)",
           "Loading"
@@ -40635,7 +40625,7 @@
     "Recommended:": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3470,
+        "line": 3492,
         "nearby": [
           "(whole numbers)",
           ". Leave empty to use inherited or game defaults.",
@@ -45535,7 +45525,7 @@
     "Runtime state from map registration and readiness checks.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3605,
+        "line": 3627,
         "nearby": [
           "No active server is assigned for this map.",
           "Map configuration is being updated.",
@@ -48000,7 +47990,7 @@
     "Select a modifier category.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3630,
+        "line": 3652,
         "nearby": [
           "No modifiers match your filter.",
           "Every setting is at its default value.",
@@ -48647,7 +48637,7 @@
     "Server Default": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3552,
+        "line": 3574,
         "nearby": [
           "Conflict",
           "Unknown",
@@ -49486,7 +49476,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3626,
+        "line": 3648,
         "nearby": [
           "Runtime state from map registration and readiness checks.",
           "Empty for none",
@@ -50066,7 +50056,7 @@
     "Sietch Abbir": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3517,
+        "line": 3539,
         "nearby": [
           "Swap",
           "Used)",
@@ -50078,7 +50068,7 @@
     "Sietch Alraab": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3518,
+        "line": 3540,
         "nearby": [
           "Used)",
           "Sietch Abbir",
@@ -52035,7 +52025,7 @@
     "Swap": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3501,
+        "line": 3523,
         "nearby": [
           "Combined RAM and swap usage",
           "RAM usage",
@@ -53277,7 +53267,7 @@
     "The container/server is up, but travel should wait until farm readiness is true.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3600,
+        "line": 3622,
         "nearby": [
           "UserGame has overlapping PvP/PvE selections. This is a Console configuration warning, not a verified game error.",
           "Travel-ready: the map has a server ID, endpoint, and farm readiness.",
@@ -53985,7 +53975,7 @@
     "The saved UserGame combat selection could not be determined.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3581,
+        "line": 3603,
         "nearby": [
           "Conflict",
           "Unknown",
@@ -54029,10 +54019,10 @@
     "The slider covers common values. You can type a value beyond it.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3444,
+        "line": 3466,
         "nearby": [
-          "True",
-          "False",
+          "Modified",
+          "Client \"",
           "Use inherited or game defaults",
           "Allowed:"
         ]
@@ -54678,7 +54668,7 @@
     "This map is configured Always On and is waiting for the autoscaler to start it.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3602,
+        "line": 3624,
         "nearby": [
           "The container/server is up, but travel should wait until farm readiness is true.",
           "A server is assigned, but it has not reported alive yet.",
@@ -55522,7 +55512,7 @@
     "Travel-ready: the map has a server ID, endpoint, and farm readiness.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3599,
+        "line": 3621,
         "nearby": [
           "The saved UserGame combat selection could not be determined.",
           "UserGame has overlapping PvP/PvE selections. This is a Console configuration warning, not a verified game error.",
@@ -55633,17 +55623,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3440,
-        "nearby": [
-          "Modified",
-          "Client \"",
-          "False",
-          "The slider covers common values. You can type a value beyond it."
-        ]
-      },
-      {
-        "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3645,
+        "line": 3667,
         "nearby": [
           "Every setting is at its default value.",
           "Select a modifier category.",
@@ -55868,7 +55848,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3939,
+        "line": 3961,
         "nearby": [
           "Deep Desert",
           "Waiting for Sample",
@@ -57386,9 +57366,9 @@
     "Use inherited or game defaults": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3444,
+        "line": 3466,
         "nearby": [
-          "False",
+          "Client \"",
           "The slider covers common values. You can type a value beyond it.",
           "Allowed:",
           "(whole numbers)"
@@ -57444,7 +57424,7 @@
     "Used)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3501,
+        "line": 3523,
         "nearby": [
           "RAM usage",
           "Swap",
@@ -57530,7 +57510,7 @@
     "UserGame has overlapping PvP/PvE selections. This is a Console configuration warning, not a verified game error.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3583,
+        "line": 3605,
         "nearby": [
           "Unknown",
           "The saved UserGame combat selection could not be determined.",
@@ -58345,7 +58325,7 @@
     "Waiting for map startup.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4351,
+        "line": 4373,
         "nearby": [
           "Not Available"
         ]
@@ -58372,7 +58352,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3938,
+        "line": 3960,
         "nearby": [
           "Loading",
           "Deep Desert",
@@ -59079,7 +59059,7 @@
     "World": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3541,
+        "line": 3563,
         "nearby": [
           "Combat Modes",
           "Combat Mode",
