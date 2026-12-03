@@ -23,6 +23,17 @@ assembly group in the research tree (`DA_GRP_*`, `T_UI_IconVehCH*R_D` and
 (`items/ContainerVehicle.png`, `items/WaterContainerVehicle.png`). The ten vehicles of
 `runtime/data/admin-vehicles.json` are all covered.
 
+## Base containers (`placeables.json`, `images/placeables/`)
+
+Key: the lowercase `dune.placeables.building_type` of a container in the Bases inventory
+(the keys of `BASE_INVENTORY_TYPES` in `console/api/src/duneDb.js`), sent by the API as
+`container.buildingType`. Picture: the rendered override of the building's research node
+(`BLD_*_Patent`, `source` in the JSON), scaled to 128 px. Both spellings of a 1.6.0 building
+(`c4icerefinery_placeable` and `icerefinery_placeable`) share one picture. 44 of the 45 listed
+building types have a picture (34 distinct textures); `developer_storagecontainer_placeable`,
+a developer-only container, has no game texture and shows the placeholder. An API test checks
+that every allowlisted building type is mapped and every mapping is for an allowlisted type.
+
 ## Regenerating
 
 The textures are exported from the game's own paks (any tool that writes the named

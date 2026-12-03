@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import adminVehicles from "../../../../../runtime/data/admin-vehicles.json";
-import { vehiclePicture, vehiclePictureMap, type GamePictureMap } from "./index";
+import { placeablePicture, placeablePictureMap, vehiclePicture, vehiclePictureMap, type GamePictureMap } from "./index";
 
 // Keys only (the files themselves are never loaded): the path of every picture the Console ships
 // for these views, relative to this file, plus the two cargo-container item pictures that the
@@ -48,5 +48,22 @@ describe("vehicle pictures", () => {
       const type = mapped ? mapped[1] : vehicle.actor_class.replace(/^.*\//, "").replace(/\..*$/, "");
       expect(vehiclePicture(type), `${vehicle.id} (${type})`).not.toBeNull();
     }
+  });
+});
+
+describe("placeable pictures", () => {
+  it("ships every mapped file", () => {
+    expect(Object.keys(placeablePictureMap).length).toBeGreaterThan(0);
+    expectEveryFileExists(placeablePictureMap);
+  });
+
+  it("resolves a building type, in any letter case, and nothing else", () => {
+    expect(placeablePicture("spicesilo_placeable")).toBe("/images/placeables/T_UI_IconPlacEnvPropNeutCrateSpice01_D.png");
+    expect(placeablePicture("SpiceSilo_Placeable")).toBe("/images/placeables/T_UI_IconPlacEnvPropNeutCrateSpice01_D.png");
+    // Both spellings of a 1.6.0 building show the same picture.
+    expect(placeablePicture("c4icerefinery_placeable")).toBe(placeablePicture("icerefinery_placeable"));
+    expect(placeablePicture("developer_storagecontainer_placeable")).toBeNull();
+    expect(placeablePicture("toString")).toBeNull();
+    expect(placeablePicture(undefined)).toBeNull();
   });
 });

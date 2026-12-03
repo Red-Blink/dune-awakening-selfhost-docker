@@ -1,3 +1,4 @@
+import placeables from "./placeables.json";
 import vehicles from "./vehicles.json";
 
 // Game textures shown next to rows in the Vehicles, Bases (inventory containers), Landsraad
@@ -18,4 +19,11 @@ export const vehiclePictureMap: GamePictureMap = vehicles;
 // Keyed by VehicleRow.type (the label the API derives from the actor class).
 export function vehiclePicture(type: unknown): string | null {
   return pictureUrl(vehiclePictureMap, type);
+}
+
+export const placeablePictureMap: GamePictureMap = placeables;
+// Keyed by the lowercase dune.placeables.building_type the Bases inventory sends as
+// container.buildingType (both the plain and the C4-prefixed spelling of a 1.6.0 building).
+export function placeablePicture(buildingType: unknown): string | null {
+  return pictureUrl(placeablePictureMap, typeof buildingType === "string" ? buildingType.toLowerCase() : buildingType);
 }

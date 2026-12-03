@@ -4553,6 +4553,8 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .bases-inventory { display: grid; width: 100%; min-width: 0; }
 /* Sits directly under .bases-card-title, which already carries the
    4px bottom margin, so this only needs to close that gap back up. */
+.bases-inventory-card-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.bases-inventory-card-head-text { min-width: 0; flex: 1 1 auto; }
 .bases-inventory-card-subtitle {
   margin: -2px 0 0;
   display: flex;
