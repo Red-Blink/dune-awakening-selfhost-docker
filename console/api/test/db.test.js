@@ -1,6 +1,7 @@
 import test, { beforeEach } from "node:test";
 import { supportsStoredVehicleDelete } from "../src/duneDb.js";
 import { journeyCards } from "../src/duneDb/journeyProgress.js";
+import { researchDisplayName } from "../src/duneDb/presentation.js";
 import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
 import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
 import assert from "node:assert/strict";
@@ -8588,7 +8589,8 @@ test("research group unlock leaves a piece the game keeps locked out, counts it,
     items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [top, "NotPurchased"], [boots, "ManuallyLocked"], [gloves, "NotPurchased"], [mask, "NotPurchased"]])
   });
   const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
-  assert.deepEqual(result.skippedLocked, [boots]);
+  assert.deepEqual(result.skippedLocked, [{ key: boots, name: researchDisplayName(boots) }]);
+  assert.ok(result.skippedLocked[0].name, "the piece is named");
   assert.deepEqual(result.unlocked, [top, gloves, mask]);
   assert.equal(result.leftOut, 1);
   assert.equal(result.groupMarked, false);
@@ -8602,7 +8604,7 @@ test("research group unlock leaves out a piece locked for this character", async
     items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [EXPLORATION_PIECES[0], "ManuallyLocked"], ...EXPLORATION_PIECES.slice(1).map((key) => [key, "NotPurchased"])])
   });
   const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
-  assert.deepEqual(result.skippedLocked, [EXPLORATION_PIECES[0]]);
+  assert.deepEqual(result.skippedLocked.map((entry) => entry.key), [EXPLORATION_PIECES[0]]);
   assert.equal(result.unlocked.length, 3);
   assert.equal(result.groupMarked, false);
 });
