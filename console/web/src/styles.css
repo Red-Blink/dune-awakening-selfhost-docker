@@ -9528,6 +9528,19 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   .logs-service-list button.active { box-shadow: inset 0 -2px 0 var(--accent); }
 }
 
+/* True/False modifiers as switches. */
+.setting-switch { display: inline-flex; align-items: center; justify-content: flex-start; gap: 10px; box-sizing: border-box; width: 116px; min-width: 116px; min-height: 36px; padding: 4px 12px 4px 6px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--panel-soft); color: var(--text-subtle); font-weight: 700; cursor: pointer; }
+.settings-field .setting-switch, .settings-list-table .setting-switch { justify-self: start; }
+.setting-switch:hover:not(:disabled) { border-color: var(--accent); }
+.setting-switch:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.setting-switch:disabled { opacity: .45; cursor: not-allowed; }
+.setting-switch-track { position: relative; width: 40px; height: 22px; flex: 0 0 auto; border-radius: 999px; background: var(--panel-muted); border: 1px solid var(--border-strong); transition: background .15s ease; }
+.setting-switch-thumb { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-faint); transition: transform .15s ease, background .15s ease; }
+.setting-switch.on { border-color: var(--success); color: var(--success-text); }
+.setting-switch.on .setting-switch-track { background: var(--tint-al, rgba(61, 139, 98, .35)); border-color: var(--success); }
+.setting-switch.on .setting-switch-thumb { transform: translateX(18px); background: var(--success-text); }
+.setting-switch-text { text-align: left; font-size: 13px; }
+
 /* Maps modifiers editor: one "Applies To" target, topic navigation, one
    search over every modifier, a save bar for the sources with edits. */
 .modifier-editor { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }

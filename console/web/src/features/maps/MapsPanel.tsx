@@ -3417,7 +3417,8 @@ function SettingControl({ field, value, onChange, matchRegion }: { field: UserSe
         {field.clientFile && <span className="badge badge-info" title={`Also requires updating the client's ${field.clientFile}.`}>Client &quot;{field.clientFile}&quot;</span>}
         {modified && <ModifiedBadge field={field} label={label} onReset={() => onChange(field.default ?? "")} />}
       </span>}
-      <label htmlFor={inputId}><strong>{label}</strong></label>
+      {/* A label click activates a switch; for True/False fields the name only names it. */}
+      <label htmlFor={inputId} onClick={booleanSettingValues(field) ? (event) => event.preventDefault() : undefined}><strong>{label}</strong></label>
       <small>{field.key || field.id}</small>
     </div>
     {field.description && <span className="settings-field-description"><Info size={14} aria-hidden="true" /><span className="settings-field-description-text">{field.description}</span></span>}
@@ -3426,18 +3427,39 @@ function SettingControl({ field, value, onChange, matchRegion }: { field: UserSe
   </div>;
 }
 
+// True/False modifiers as a switch. Option lists that only hold True/False
+// keep their own spelling of the two values.
+function booleanSettingValues(field: UserSettingField): [string, string] | null {
+  if (field.options?.length) {
+    const on = field.options.find((option) => /^true$/i.test(option));
+    const off = field.options.find((option) => /^false$/i.test(option));
+    return field.options.length === 2 && on && off ? [on, off] : null;
+  }
+  return field.type === "boolean" ? ["True", "False"] : null;
+}
+
+function SettingSwitch({ inputId, checked, onLabel, offLabel, disabled, onChange }: { inputId: string; checked: boolean; onLabel: string; offLabel: string; disabled?: boolean; onChange: (checked: boolean) => void }) {
+  return <button type="button" id={inputId} role="switch" aria-checked={checked} disabled={disabled}
+    className={`setting-switch ${checked ? "on" : "off"}`} onClick={() => onChange(!checked)}>
+    <span className="setting-switch-track" aria-hidden="true"><span className="setting-switch-thumb" /></span>
+    <span className="setting-switch-text">{checked ? onLabel : offLabel}</span>
+  </button>;
+}
+
 function SettingInput({ field, value, inputId, onChange, disabled }: { field: UserSettingField; value: string; inputId: string; onChange: (value: string) => void; disabled?: boolean }) {
-  // Numbers get a slider beside the field.
-  const sliderRange = settingSliderRange(field, value);
+  const booleanValues = booleanSettingValues(field);
+  // Numbers get a slider beside the field; True/False is a switch.
+  const sliderRange = booleanValues ? null : settingSliderRange(field, value);
   // An empty value (inherit / game default) has no position; the track shows
   // without a handle until it is moved.
   const sliderUnset = Boolean(sliderRange) && String(value).trim() === "";
   // Seconds also read as days / hours / minutes, live while sliding or typing.
   const duration = isSecondsField(field) ? formatSecondsDuration(value) : "";
-  const input = field.options?.length
+  const input = booleanValues
+    ? <SettingSwitch inputId={inputId} checked={normalizeBooleanText(value) === "True"} onLabel={booleanValues[0]} offLabel={booleanValues[1]} disabled={disabled}
+      onChange={(checked) => onChange(checked ? booleanValues[0] : booleanValues[1])} />
+    : field.options?.length
     ? <select id={inputId} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select>
-    : field.type === "boolean"
-    ? <select id={inputId} value={normalizeBooleanText(value)} disabled={disabled} onChange={(event) => onChange(event.target.value)}><option value="True">True</option><option value="False">False</option></select>
     : field.type === "integer" || field.type === "number"
       ? <div className="setting-number-control">
         {sliderRange && <input type="range" className={`setting-slider${sliderUnset ? " unset" : ""}`} aria-label={`${friendlySettingLabel(field.id, field.key || field.id, field.label)} slider`} aria-valuetext={sliderUnset ? "Not set" : duration ? `${value} seconds, ${duration}` : undefined} style={{ "--slider-progress": sliderUnset ? 0 : sliderFraction(sliderRange, value) } as CSSProperties} min={sliderRange.origin} max={sliderRange.max} step={sliderRange.step} value={sliderPosition(sliderRange, value)} disabled={disabled} onChange={(event) => onChange(sliderValueText(sliderRange, Number(event.target.value)))} />}

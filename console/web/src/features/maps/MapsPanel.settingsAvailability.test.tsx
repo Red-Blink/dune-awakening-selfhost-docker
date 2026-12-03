@@ -177,10 +177,10 @@ describe("MapsPanel modifier availability", () => {
       expect(within(summary).getByText("PvP")).toBeVisible();
       // The UserGame selector and the Custom Settings mode sit in one list.
       expect(screen.getByLabelText("PvP Mode")).toHaveValue("NoPVP");
-      const pvpSelect = await screen.findByLabelText("Partition PvP Selection");
-      expect(pvpSelect).toHaveValue("True");
-      fireEvent.change(pvpSelect, { target: { value: "False" } });
-      expect(pvpSelect).toHaveValue("False");
+      const pvpSwitch = await screen.findByRole("switch", { name: "Partition PvP Selection" });
+      expect(pvpSwitch).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(pvpSwitch);
+      expect(pvpSwitch).toHaveAttribute("aria-checked", "false");
       expect(await within(summary).findByText(/excludes your unsaved edits/)).toBeVisible();
       expect(within(summary).getByText("PvP")).toBeVisible();
       expect(api.saveUserSettings).not.toHaveBeenCalled();
@@ -553,7 +553,7 @@ describe("MapsPanel modifier availability", () => {
     api.userSettingsValues.mockResolvedValue({ stdout: "" });
   });
 
-  it("pairs every number field with a slider and leaves True/False without one", async () => {
+  it("pairs every number field with a slider and leaves True/False as a switch", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
     api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
     api.userSettingsSchema.mockResolvedValue({
@@ -590,7 +590,7 @@ describe("MapsPanel modifier availability", () => {
     expect(screen.queryByText(/Slider:|documented limit|documented range/)).not.toBeInTheDocument();
     expect(xpSlider.style.getPropertyValue("--slider-progress")).toBe("0.2");
 
-    expect(screen.getByLabelText("Sandworms Enabled")).toHaveValue("True");
+    expect(screen.getByRole("switch", { name: "Sandworms Enabled" })).toHaveAttribute("aria-checked", "true");
     expect(screen.queryByRole("slider", { name: "Sandworms Enabled slider" })).not.toBeInTheDocument();
   });
 
