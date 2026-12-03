@@ -12,6 +12,8 @@ export type CatalogItem = {
   source?: string;
   image?: string;
   group?: string;
+  // The game has not given this item a final name (see hasPlaceholderName in the API).
+  placeholderName?: boolean;
   requiredDlc?: string;
   requiredSteamDlc?: string;
 };
@@ -66,7 +68,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
     const matchesCategory = category === "all" || item.category === category;
     const haystack = `${item.name} ${item.id} ${item.category || ""} ${item.source || ""}`.toLowerCase();
     return matchesCategory && (!query.trim() || haystack.includes(query.trim().toLowerCase()));
-  }).sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id.localeCompare(b.id, undefined, { sensitivity: "base" }));
+  }).sort((a, b) => Number(Boolean(a.placeholderName)) - Number(Boolean(b.placeholderName)) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.id.localeCompare(b.id, undefined, { sensitivity: "base" }));
 
   return <div className="catalog-selector">
     <div className="catalog-filter-row">
@@ -91,7 +93,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
           const fullName = catalogItemName(item);
           return <tr className={active ? "active" : ""} key={`${item.id}-${item.name}-${item.source}`} title={fullName} onClick={() => onSelect(active ? null : item)}>
             <td><CatalogItemThumb item={item} small /></td>
-            <td className="catalog-item-name-cell">{fullName}</td>
+            <td className="catalog-item-name-cell">{fullName}{item.placeholderName && <UnfinishedNameFlag />}</td>
             <td>{item.id}</td>
             <td>{item.category ? titleCase(item.category) : ""}</td>
             <td>{item.source || ""}</td>
@@ -105,6 +107,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
           <span>
             <strong>{fullName}</strong>
             <small>{item.id}{item.category ? ` - ${titleCase(item.category)}` : ""}</small>
+            {item.placeholderName && <UnfinishedNameFlag />}
             {item.requiredDlc && <small>Requires {item.requiredDlc}</small>}
           </span>
         </button>;
@@ -116,6 +119,13 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
       <KeyValueGrid items={[["Item Name", selected.name], ["Item ID", selected.id], ["Category", selected.category ? titleCase(selected.category) : ""], ["Source", selected.source || ""], ["Requires", selected.requiredDlc || ""]]} />
     </div>}
   </div>;
+}
+
+// Marks a catalog row whose name the game has not finished (PH_/XX_ text, an
+// untranslated key or an id used as the name). Such rows are listed after the
+// named ones and stay grantable by id.
+function UnfinishedNameFlag() {
+  return <span className="catalog-name-flag" title="The game has not given this item a final name. It is listed after the named items and can still be selected.">Unfinished Name</span>;
 }
 
 // Compact type-to-search dropdown, distinct from ItemCatalogSelector above:
