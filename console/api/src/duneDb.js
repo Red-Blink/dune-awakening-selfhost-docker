@@ -8345,6 +8345,7 @@ export async function playerJourney(db, id, journeyTagsData = {}) {
   const journeyAliases = journeyTagsData?.journey_aliases || {};
   const contractTags = journeyTagsData?.contract_tags || {};
   const contractAliases = journeyTagsData?.contract_aliases || {};
+  const contractTitles = journeyTagsData?.contract_titles || {};
   const taggedNodeIds = Object.keys(tagMap).sort((a, b) => a.localeCompare(b));
   const discovered = await db.query(`
     select story_node_id
@@ -8389,7 +8390,7 @@ export async function playerJourney(db, id, journeyTagsData = {}) {
   const journeyContractRows = knownNodeIds.filter((nodeId) => journeyGroup(nodeId) === "contract").map((nodeId) => journeyNodeRow(nodeId, "Contract", state, tagMap, knownNodeIds, journeyAliases));
   const contractRows = [
     ...journeyContractRows,
-    ...contractNodeIds.map((nodeId) => contractNodeRow(String(nodeId), contractTags, contractAliases, tagState))
+    ...contractNodeIds.map((nodeId) => contractNodeRow(String(nodeId), contractTags, contractAliases, tagState, contractTitles))
   ].sort((a, b) => a.rawName.localeCompare(b.rawName));
   const codexIds = codex.rows.map((row) => row.story_node_id).filter(Boolean);
   const codexRows = codexIds.map((nodeId) => journeyNodeRow(nodeId, "Codex", state, {}, codexIds, journeyAliases));
@@ -15327,13 +15328,15 @@ function journeyNodeRow(nodeId, category, state, tagMap, allNodeIds, journeyAlia
   };
 }
 
-function contractNodeRow(nodeId, contractTags, contractAliases, tagState) {
+// contract_titles holds the game's own title per contract id; a contract without one keeps the name derived from its id.
+function contractNodeRow(nodeId, contractTags, contractAliases, tagState, contractTitles = {}) {
   const tags = Array.isArray(contractTags?.[nodeId]) ? contractTags[nodeId] : [];
   const shortName = Object.entries(contractAliases || {}).find(([, full]) => full === nodeId)?.[0] || nodeId.replace(/^DA_CT_/, "");
   const complete = tags.length > 0 && tags.every((tag) => tagState.has(String(tag)));
+  const title = String(contractTitles?.[nodeId] || "").trim();
   return {
     id: nodeId,
-    name: journeyDisplayName(shortName),
+    name: title || journeyDisplayName(shortName),
     rawName: shortName,
     category: "Contract",
     depth: 0,
