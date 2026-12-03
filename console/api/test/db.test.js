@@ -1,9 +1,11 @@
 import test, { beforeEach } from "node:test";
 import { supportsStoredVehicleDelete } from "../src/duneDb.js";
+import { journeyCards } from "../src/duneDb/journeyProgress.js";
+import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
 import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { assertIdentifier, bigintParam, discoverDbConfig, intParam, isReadOnlySql, quoteQualified, redactDbError, rowsResult } from "../src/db.js";
@@ -22,8 +24,7 @@ import {
   supportsGeneratorRefillQueue
 } from "../src/duneDb.js";
 import { BASE_REFILL_BACKED_UP_MESSAGE, deleteBaseCompletely } from "../src/duneDb.js";
-import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests } from "../src/duneDb.js";
-import { listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime } from "../src/duneDb.js";
+import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, assertResearchUnlockNotGameLocked, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchGroup, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests, listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime, playerProcessedIceTotal, storageBuildingTypeKeys, frostbiteStage, FROSTBITE_THRESHOLDS } from "../src/duneDb.js";
 
 beforeEach(() => {
   _resetPlayerTargetCacheForTests();
@@ -632,8 +633,16 @@ test("player portal snapshot bases report generatorUnstockedCount and generatorA
       if (text.includes("to_regclass")) {
         const tableName = String(values[0] || "");
         const requiredForBases = ["buildings", "building_instances", "actor_fgl_entities", "actors", "placeables", "fgl_entities"];
-        const isRequired = requiredForBases.some(table => tableName.includes(table));
+        const isRequired = requiredForBases.some(table => tableName.includes(table))
+          || ["dune.items", "dune.inventories"].includes(tableName);
         return { rows: [{ exists: isRequired }] };
+      }
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 123, player_state_id: 55 }] };
+      }
+      if (text.includes("from dune.items i") && values[1] === "ProcessedIce") {
+        assert.deepEqual(values, [123, "ProcessedIce"]);
+        return { rows: [{ total: "1234" }] };
       }
       if (text.includes("from owned_claims c") && !text.includes("owned_containers as")) {
         assert.deepEqual(values, ["55"]);
@@ -721,6 +730,7 @@ test("player portal snapshot bases report generatorUnstockedCount and generatorA
     }]
   };
   const result = await playerPortalSnapshots(db, [accountHash], {}, [], marketSnapshot, {
+    includeProcessedIce: true,
     sietchNames: { "2": "Sietch Custom" },
     serverInfo: { messageOfTheDay: { enabled: true, title: "Welcome", message: "Welcome {playerName}!" } }
   });
@@ -729,6 +739,9 @@ test("player portal snapshot bases report generatorUnstockedCount and generatorA
   assert.equal(result[0].found, true, "account should be found");
   assert.equal(result[0].accountHash, accountHash, "account hash should match");
   assert.ok(result[0].data, "result should have data");
+  assert.equal(result[0].data.wallet.processedIce, 1234);
+  const legacy = await playerPortalSnapshots(db, [accountHash], {}, [], marketSnapshot);
+  assert.equal(Object.hasOwn(legacy[0].data.wallet, "processedIce"), false);
   assert.ok(result[0].data.bases, "data should have bases array");
   assert.ok(result[0].data.bases.length > 0, "should have at least one base");
   const base = result[0].data.bases[0];
@@ -1213,8 +1226,8 @@ test("player Solari Coin total sums stack sizes across every matching inventory 
   const db = {
     query: async (text, values = []) => {
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
-      if (text.includes("from dune.items i") && text.includes("i.template_id = 'SolarisCoin'")) {
-        assert.deepEqual(values, [1549]);
+      if (text.includes("from dune.items i") && text.includes("i.template_id = $2")) {
+        assert.deepEqual(values, [1549, "SolarisCoin"]);
         return { rows: [{ total: "51194" }] };
       }
       return { rows: [] };
@@ -1229,7 +1242,7 @@ test("player Solari Coin total reports zero when the player holds none", async (
   const db = {
     query: async (text) => {
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
-      if (text.includes("from dune.items i") && text.includes("i.template_id = 'SolarisCoin'")) {
+      if (text.includes("from dune.items i") && text.includes("i.template_id = $2")) {
         return { rows: [{ total: "0" }] };
       }
       return { rows: [] };
@@ -1249,6 +1262,40 @@ test("player Solari Coin total reports unsupported when inventory tables are mis
   };
   const result = await playerSolarisCoinTotal(db, "91");
   assert.equal(result.capabilities.solarisCoin, false);
+});
+
+test("player Processed Ice total sums the ProcessedIce stacks in the player's inventories", async () => {
+  const db = {
+    query: async (text, values = []) => {
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 1549, player_state_id: 21 }] };
+      }
+      if (text.includes("from dune.items i") && text.includes("i.template_id = $2")) {
+        assert.deepEqual(values, [1549, "ProcessedIce"]);
+        return { rows: [{ total: "1234" }] };
+      }
+      return { rows: [] };
+    }
+  };
+  const result = await playerProcessedIceTotal(db, "1549");
+  assert.equal(result.capabilities.processedIce, true);
+  assert.equal(result.total, 1234);
+});
+
+test("player Processed Ice total refuses an actor that is not a player", async () => {
+  const db = { query: async (text) => {
+    if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+    assert.doesNotMatch(text, /from dune.items i/);
+    return { rows: [] };
+  } };
+  await assert.rejects(() => playerProcessedIceTotal(db, "92"), { statusCode: 404 });
+});
+
+test("player Processed Ice total reports unsupported when inventory tables are missing", async () => {
+  const db = { query: async (text) => (text.includes("to_regclass") ? { rows: [{ exists: false }] } : { rows: [] }) };
+  const result = await playerProcessedIceTotal(db, "91");
+  assert.equal(result.capabilities.processedIce, false);
 });
 
 test("player factions lists every known faction, each with its own reputation", async () => {
@@ -1544,6 +1591,85 @@ test("player vitals reports health, hydration, and spice addiction with derived 
   assert.equal(result.maxHydration, 100);
   assert.equal(result.spiceAddictionLevel, 8.2);
   assert.equal(result.maxSpiceAddictionLevel, 10);
+});
+
+function heatColdDb(gasRow) {
+  return {
+    query: async (text, values = []) => {
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("information_schema.columns")) return { rows: [{ column_name: "gas_attributes" }, { column_name: "properties" }] };
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 91, account_id: 201, controller_id: 301, player_state_id: 1, online_status: "Offline" }] };
+      }
+      if (text.includes("gas_attributes->'DuneHydrationAttributeSet'")) {
+        assert.match(text, /'DuneHydrationAttributeSet'->'HeatExhaustion'/);
+        assert.match(text, /'BP_DunePlayerCharacter_C'->>'m_bHeatstroke'/);
+        assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelCurrent'/);
+        assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelMax'/);
+        return { rows: [gasRow] };
+      }
+      return { rows: [] };
+    }
+  };
+}
+
+test("player vitals reports Sunstroke and Frostbite from the saved attributes", async () => {
+  const result = await playerVitals(heatColdDb({ hydration: "50", heat_exhaustion: "42.5", sunstroke: false, cold_level: "75", cold_level_max: "100" }), "91");
+  assert.equal(result.heatExhaustion, 42.5);
+  assert.equal(result.maxHeatExhaustion, 100);
+  assert.equal(result.sunstroke, false);
+  assert.equal(result.coldLevel, 75);
+  assert.equal(result.maxColdLevel, 100);
+  assert.equal(result.maxColdLevelEstimated, false);
+  assert.equal(result.frostbiteStage, 2);
+  assert.equal(result.frostbiteStageName, "Deep Cold");
+  assert.deepEqual(result.frostbiteThresholds, [0.33, 0.7]);
+});
+
+test("player vitals keeps the cold fields null when the save holds none, and flags an assumed maximum", async () => {
+  const empty = await playerVitals(heatColdDb({ hydration: "50", heat_exhaustion: null, sunstroke: null, cold_level: null, cold_level_max: null }), "91");
+  assert.equal(empty.heatExhaustion, null);
+  assert.equal(empty.sunstroke, null);
+  assert.equal(empty.coldLevel, null);
+  assert.equal(empty.maxColdLevel, null);
+  assert.equal(empty.maxColdLevelEstimated, null);
+  assert.equal(empty.frostbiteStage, null);
+  assert.equal(empty.frostbiteStageName, null);
+  const noMax = await playerVitals(heatColdDb({ cold_level: "40", cold_level_max: null, sunstroke: true }), "91");
+  assert.equal(noMax.maxColdLevel, 100);
+  assert.equal(noMax.maxColdLevelEstimated, true);
+  assert.equal(noMax.frostbiteStage, 1);
+  assert.equal(noMax.sunstroke, true);
+});
+
+test("player vitals uses a saved cold maximum, ignores a zero maximum and a flag in another shape", async () => {
+  const saved = await playerVitals(heatColdDb({ cold_level: "100", cold_level_max: "200", sunstroke: "true", heat_exhaustion: "0" }), "91");
+  assert.equal(saved.maxColdLevel, 200);
+  assert.equal(saved.maxColdLevelEstimated, false);
+  assert.equal(saved.frostbiteStage, 1);
+  assert.equal(saved.sunstroke, true);
+  assert.equal(saved.heatExhaustion, 0);
+  const zero = await playerVitals(heatColdDb({ cold_level: "100", cold_level_max: "0", sunstroke: "None" }), "91");
+  assert.equal(zero.maxColdLevel, 100);
+  assert.equal(zero.maxColdLevelEstimated, true);
+  assert.equal(zero.frostbiteStage, 3);
+  assert.equal(zero.sunstroke, null);
+  const nan = await playerVitals(heatColdDb({ cold_level: "NaN", heat_exhaustion: "NaN" }), "91");
+  assert.equal(nan.coldLevel, null);
+  assert.equal(nan.heatExhaustion, null);
+});
+
+test("frostbite stages follow the game's two debuff tiers and a full bar", () => {
+  assert.deepEqual(FROSTBITE_THRESHOLDS, [0.33, 0.7]);
+  assert.equal(frostbiteStage(0, 100), 0);
+  assert.equal(frostbiteStage(32.9, 100), 0);
+  assert.equal(frostbiteStage(33, 100), 1);
+  assert.equal(frostbiteStage(69.9, 100), 1);
+  assert.equal(frostbiteStage(70, 100), 2);
+  assert.equal(frostbiteStage(99.9, 100), 2);
+  assert.equal(frostbiteStage(100, 100), 3);
+  assert.equal(frostbiteStage(50, 0), null);
+  assert.equal(frostbiteStage(null, 100), null);
 });
 
 test("player vitals reports unsupported when required addon tables/columns are missing", async () => {
@@ -2190,50 +2316,86 @@ test("playtime tracker recreates its Console-owned table after a database restor
   assert.equal(calls.filter((call) => call.text.includes("with currently_online as")).length, 2);
 });
 
-test("storage discovery includes verified developer storage containers", async () => {
+// Exact building_type spellings of every container the Storage list and the
+// live-map markers must show. The five that existed before 1.6.0 are listed first
+// on purpose: removing any one of them has to fail this test, not hide chests.
+const LEGACY_STORAGE_TYPES = [
+  "SpiceSilo_Placeable",
+  "GenericContainer_Placeable",
+  "StorageContainer_Placeable",
+  "MediumStorageContainer_Placeable",
+  "Developer_StorageContainer_Placeable"
+];
+const POLAR_STORAGE_TYPES = ["Ammo", "Components", "Medical", "Ore", "Sand", "Schematic"].flatMap((kind) => [`${kind}Container_Placeable`, `C4${kind}Container_Placeable`]);
+const EXPECTED_STORAGE_TYPES = [...LEGACY_STORAGE_TYPES, "SmallStorageContainer_Placeable", ...POLAR_STORAGE_TYPES];
+
+function storageDb(rowsFor = () => []) {
   const calls = [];
-  const db = {
+  return {
+    calls,
     query: async (text, values = []) => {
       calls.push({ text, values });
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("to_regprocedure")) return { rows: [{ exists: false }] };
       if (text.includes("information_schema.columns")) return { rows: [] };
+      if (text.includes("from dune.placeables p")) return { rows: rowsFor(text) };
       return { rows: [] };
     }
   };
+}
 
+test("the storage queries bind every storage container type from BASE_INVENTORY_TYPES as one text array", async () => {
+  const db = storageDb();
   await listStorage(db);
   await liveMapStorage(db);
-
-  const storageQueries = calls.filter((call) => call.text.includes("p.building_type in"));
-  assert.equal(storageQueries.length, 2);
-  for (const query of storageQueries) {
-    assert.match(query.text, /Developer_StorageContainer_Placeable/);
+  const queries = db.calls.filter((call) => call.text.includes("from dune.placeables p"));
+  assert.equal(queries.length, 2);
+  const expected = EXPECTED_STORAGE_TYPES.map((type) => type.toLowerCase()).sort();
+  for (const query of queries) {
+    const typeList = query.values.find(Array.isArray);
+    assert.ok(typeList, "the type list must be a bound array parameter");
+    assert.deepEqual([...typeList].sort(), expected);
+    assert.ok(query.text.includes("lower(p.building_type) = any($1::text[])"), "the type list must be matched as lower(p.building_type) = any($1::text[])");
+    assert.doesNotMatch(query.text, /_Placeable/i, "no building_type may be spliced into the SQL text");
   }
+  assert.deepEqual(storageBuildingTypeKeys(), queries[0].values.find(Array.isArray));
 });
 
-test("storage discovery includes the 1.6.0 type-restricted containers under both spellings", async () => {
-  const calls = [];
-  const db = {
-    query: async (text, values = []) => {
-      calls.push({ text, values });
-      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
-      if (text.includes("to_regprocedure")) return { rows: [{ exists: false }] };
-      if (text.includes("information_schema.columns")) return { rows: [] };
-      return { rows: [] };
-    }
-  };
+test("each pre-1.6.0 container type and each 1.6.0 type is in the storage list", () => {
+  const keys = new Set(storageBuildingTypeKeys());
+  for (const type of LEGACY_STORAGE_TYPES) assert.ok(keys.has(type.toLowerCase()), `${type} missing from the storage types`);
+  for (const type of POLAR_STORAGE_TYPES) assert.ok(keys.has(type.toLowerCase()), `${type} missing from the storage types`);
+  assert.ok(keys.has("smallstoragecontainer_placeable"));
+  assert.equal(keys.size, EXPECTED_STORAGE_TYPES.length, "an unexpected storage type was added; list it above");
+});
 
-  await listStorage(db);
-  await liveMapStorage(db);
+test("live map storage keeps the map filter on $1 and binds the type list after it", async () => {
+  const db = storageDb();
+  await liveMapStorage(db, "DeepDesert");
+  const query = db.calls.find((call) => call.text.includes("from dune.placeables p"));
+  assert.equal(query.values.length, 2);
+  assert.equal(query.values[0], "DeepDesert");
+  assert.deepEqual(query.values[1], storageBuildingTypeKeys());
+  assert.ok(query.text.includes("a.map = $1"));
+  assert.ok(query.text.includes("lower(p.building_type) = any($2::text[])"));
+});
 
-  const expected = ["Ammo", "Components", "Medical", "Ore", "Sand", "Schematic"].flatMap((kind) => [`${kind}Container_Placeable`, `C4${kind}Container_Placeable`]);
-  expected.push("SmallStorageContainer_Placeable");
-  const storageQueries = calls.filter((call) => call.text.includes("p.building_type in"));
-  assert.equal(storageQueries.length, 2);
-  for (const query of storageQueries) {
-    for (const type of expected) assert.ok(query.text.includes(`'${type}'`), `${type} missing from the storage query`);
-  }
+test("storage rows without a custom name show the readable container type", async () => {
+  const listDb = storageDb(() => [
+    { id: 1, name: "", class: "OreContainer_Placeable", map: "Survival_1", item_count: 0, owner_name: "" },
+    { id: 2, name: "", class: "SpiceSilo_Placeable", map: "Survival_1", item_count: 0, owner_name: "" },
+    { id: 3, name: "My chest", class: "GenericContainer_Placeable", map: "Survival_1", item_count: 0, owner_name: "" }
+  ]);
+  const list = await listStorage(listDb);
+  assert.deepEqual(list.rows.map((row) => row.name), ["Mineral Vault", "Small Storage Container", "My chest"]);
+  assert.equal(list.rows[0].class, "OreContainer_Placeable", "the class column stays the raw building_type");
+
+  const markerDb = storageDb(() => [
+    { id: 1, type: "storage", name: "C4SandContainer_Placeable", class: "C4SandContainer_Placeable", map: "DeepDesert", partition_id: 1, item_count: 0, x: 1, y: 2, z: 3 },
+    { id: 2, type: "storage", name: "Water store", class: "StorageContainer_Placeable", map: "DeepDesert", partition_id: 1, item_count: 0, x: 4, y: 5, z: 6 }
+  ]);
+  const markers = await liveMapStorage(markerDb);
+  assert.deepEqual(markers.rows.map((row) => row.name), ["Sand Silo", "Water store"]);
 });
 
 test("players query excludes the reserved fresh-install GM identity from rows and totals", async () => {
@@ -8122,6 +8284,10 @@ test("research listing flags the entries of the Water Discipline tab, marks game
   for (const entry of result.tabEntries) if (!entry.stackOf) cards.set(entry.category, (cards.get(entry.category) || 0) + 1);
   assert.deepEqual(Object.fromEntries(cards), { "Water Discipline": 2, Combat: 2, Construction: 11, Exploration: 2, Vehicles: 23 });
   assert.ok(result.tabEntries.every((entry) => entry.displayName && entry.type));
+  // The page takes the tab's name and the order of its sections from the listing, and every entry sits in one of them.
+  assert.deepEqual(result.tabInfo, { name: "Water Discipline", sections: ["Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"] });
+  assert.ok(result.tabEntries.every((entry) => result.tabInfo.sections.includes(entry.category)));
+  assert.ok(result.rows.filter((row) => row.tab).every((row) => row.tab === result.tabInfo.name));
   // The listing makes no row up: the rows are what the database has.
   assert.equal(result.rows.length, 6);
 });
@@ -8139,6 +8305,393 @@ test("research unlock refuses an entry the game keeps locked and writes nothing"
     /locked by the game.*Nothing was changed/
   );
   assert.equal(calls.some((call) => call.text.includes("update dune.actors") || call.text.includes("update dune.building_progression")), false);
+});
+
+// The game-lock rule (duneDb/researchLock.js) holds on every path that gives the same recipe or building: the lock on this
+// character's row, on an alias key and on a group.
+const researchWrites = (calls) => calls.filter((call) => /update dune\.(actors|building_progression)/.test(call.text));
+const researchLockCheckAfterRowLock = (calls) => {
+  const rowLock = calls.findIndex((call) => call.text.includes("m_TechKnowledgeData") && call.text.includes("for update"));
+  return rowLock >= 0;
+};
+
+test("research unlock refuses a member of a group the game keeps locked, on this character's list", async () => {
+  for (const placement of ["own"]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, {
+      researchExists: true,
+      currentResearchItems: researchStoredFixture([["DA_GRP_ExplorationSuit_Choam_06", "ManuallyLocked"]]),
+
+      currentCraftingRecipes: []
+    });
+    await assert.rejects(
+      () => unlockResearchItem(db, 123, { itemKey: "RCP_ExplorationSuit_Choam_06_Mask_Recipe" }),
+      /belongs to the group DA_GRP_ExplorationSuit_Choam_06.*Nothing was changed/,
+      placement
+    );
+    assert.equal(researchWrites(calls).length, 0, placement);
+  }
+});
+
+test("research unlock refuses an alias of a locked key: BLD_X against a locked BLD_X_Patent and the other way round", async () => {
+  for (const [asked, lockedKey] of [["BLD_AmmoContainer", "BLD_AmmoContainer_Patent"], ["BLD_AmmoContainer_Patent", "BLD_AmmoContainer"]]) {
+    for (const placement of ["own"]) {
+      const calls = [];
+      const db = fakeMutationDb(calls, {
+        researchExists: true,
+        currentResearchItems: researchStoredFixture([[lockedKey, "ManuallyLocked"]]),
+
+        buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
+      });
+      await assert.rejects(
+        () => unlockResearchItem(db, 123, { itemKey: asked }),
+        new RegExp(`is the same unlock as ${lockedKey}.*Nothing was changed`),
+        `${asked} / ${lockedKey} / ${placement}`
+      );
+      assert.equal(researchWrites(calls).length, 0);
+    }
+  }
+});
+
+test("research unlock matches a locked key without regard to case", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchExists: true,
+    currentResearchItems: researchStoredFixture([["bld_ammocontainer_patent", "ManuallyLocked"]]),
+    buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
+  });
+  await assert.rejects(() => unlockResearchItem(db, 123, { itemKey: "BLD_AmmoContainer_Patent" }), /locked by the game/);
+});
+
+test("research unlock still repairs an entry this character already holds as Purchased", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchExists: true,
+    currentResearchItems: researchStoredFixture([["BLD_AmmoContainer_Patent", "Purchased"]]),
+    buildingProgressionRows: [{ learned_building_sets: [], new_buildable_pieces: [] }]
+  });
+  const result = await unlockResearchItem(db, 123, { itemKey: "BLD_AmmoContainer_Patent" });
+  assert.equal(result.alreadyUnlocked, true);
+  assert.equal(result.buildingProgressionUpdated, true);
+});
+
+test("research unlock is unchanged for an entry nobody locks", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchExists: true,
+    currentResearchItems: researchStoredFixture([["RCP_HealthPackRecipe", "NotPurchased"]]),
+    currentCraftingRecipes: []
+  });
+  const result = await unlockResearchItem(db, 123, { itemKey: "RCP_HealthPackRecipe" });
+  assert.equal(result.alreadyUnlocked, false);
+  assert.equal(calls.some((call) => call.text.includes("locked_research")), false);
+});
+
+test("crafting recipe unlock refuses a recipe whose research entry the game keeps locked", async () => {
+  const cases = [
+    ["this character's own row", { currentResearchItems: researchStoredFixture([["RCP_BuggyEngine_4_Recipe", "ManuallyLocked"]]) }, "BuggyEngine_4_Recipe", /locked by the game.*Nothing was changed/],
+    ["a patent recipe through its building key", { currentResearchItems: researchStoredFixture([["BLD_AmmoContainer", "ManuallyLocked"]]) }, "AmmoContainer_Patent", /BLD_AmmoContainer is locked by the game/]
+  ];
+  for (const [name, fixtures, recipeId, message] of cases) {
+    const calls = [];
+    const db = fakeMutationDb(calls, { recipeExists: true, currentCraftingRecipes: [], ...fixtures });
+    await assert.rejects(() => unlockCraftingRecipe(db, 123, { recipeId }), (error) => error.code === "research_locked_by_game" && message.test(error.message), name);
+    assert.equal(calls.some((call) => call.text.includes("update dune.actors")), false, name);
+  }
+});
+
+test("crafting recipe unlock refuses a recipe of a locked group and keeps the check after the row lock", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    recipeExists: true,
+    currentCraftingRecipes: [],
+    currentResearchItems: researchStoredFixture([["DA_GRP_ChromiumSandbike", "ManuallyLocked"]])
+  });
+  await assert.rejects(() => unlockCraftingRecipe(db, 123, { recipeId: "SandbikeHull_7_Recipe" }), /belongs to the group DA_GRP_ChromiumSandbike/);
+  assert.equal(calls.some((call) => call.text.includes("update dune.actors")), false);
+  assert.equal(researchLockCheckAfterRowLock(calls), true);
+});
+
+test("crafting recipe unlock of a recipe nobody locks is unchanged", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { recipeExists: true, currentCraftingRecipes: [], currentResearchItems: [] });
+  const result = await unlockCraftingRecipe(db, 123, { recipeId: "BuggyEngine_4_Recipe" });
+  assert.equal(result.alreadyUnlocked, false);
+});
+
+test("a building-set grant is refused when the matching research entry is locked, on this character's row or alias", async () => {
+  for (const [name, fixtures] of [
+    ["own row", { currentResearchItems: researchStoredFixture([["BLD_AmmoContainer_Patent", "ManuallyLocked"]]) }],
+    ["the key without Patent", { currentResearchItems: researchStoredFixture([["BLD_AmmoContainer", "ManuallyLocked"]]) }]
+  ]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, fixtures);
+    await assert.rejects(
+      () => assertResearchUnlockNotGameLocked(db, 123, "AmmoContainer_Patent"),
+      (error) => error.code === "research_locked_by_game" && /Nothing was changed/.test(error.message),
+      name
+    );
+    assert.equal(researchWrites(calls).length, 0);
+  }
+  const calls = [];
+  await assertResearchUnlockNotGameLocked(fakeMutationDb(calls, { currentResearchItems: [] }), 123, "AmmoContainer_Patent");
+  assert.equal(calls.some((call) => call.text.includes("locked_research")), false);
+});
+
+test("research listing marks only the target character's locked entries, aliases and groups", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchListRows: researchListFixture([
+      ["BLD_AmmoContainer_Patent", "Missing", false],
+      ["BLD_OreContainer", "ManuallyLocked", false],
+      ["BLD_OreContainer_Patent", "NotPurchased", false],
+      ["DA_GRP_ExplorationSuit_Choam_06", "ManuallyLocked", false],
+      ["RCP_ExplorationSuit_Choam_06_Mask_Recipe", "NotPurchased", false],
+      ["RCP_SandbikeHull_7_Recipe", "Purchased", false],
+      ["RCP_HealthPackRecipe", "NotPurchased", false]
+    ]),
+    craftingListRows: []
+  });
+  const result = await playerResearchItems(db, 123);
+  const byKey = new Map(result.rows.map((row) => [row.itemKey, row]));
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").locked, false, "a missing row has no character lock");
+  assert.equal(byKey.get("BLD_AmmoContainer_Patent").actionable, true);
+  assert.equal(byKey.get("BLD_OreContainer_Patent").locked, true, "alias locked");
+  assert.equal(byKey.get("RCP_ExplorationSuit_Choam_06_Mask_Recipe").locked, true, "group locked");
+  assert.equal(byKey.get("RCP_SandbikeHull_7_Recipe").locked, false, "this character holds it as Purchased");
+  assert.equal(byKey.get("RCP_HealthPackRecipe").locked, false);
+  assert.equal(byKey.get("RCP_HealthPackRecipe").actionable, true);
+});
+
+// This pins which keys of the Water Discipline tab a journey reward reaches, so a change in that set shows up here. Today it is
+// the ten Insulated Combat pieces that the Water Wars vendor conversation (DA_SQ_WaterWars.FirstContact.FindHelp.TalkToVendor)
+// grants. The journey path checks the game lock like the other paths (next test).
+test("the only Water Discipline tab keys a journey reward grants are the ten Insulated Combat pieces of one Water Wars step", () => {
+  const tabKeys = new Set(researchTabKeys());
+  const reaching = Object.entries(journeyCards)
+    .map(([node, card]) => [node, (card.recipes || []).filter((recipe) => tabKeys.has(`RCP_${recipe}`))])
+    .filter(([, recipes]) => recipes.length);
+  assert.deepEqual(reaching.map(([node]) => node), ["DA_SQ_WaterWars.FirstContact.FindHelp.TalkToVendor"]);
+  assert.equal(reaching[0][1].length, 10);
+  assert.ok(reaching[0][1].every((recipe) => /^Insulated_Combat_Choam_(Heavy|Light)06_/.test(recipe)));
+  // No group of the tab is one of the journey's own groups.
+  for (const group of ["DA_GRP_CrudeStillsuit", "DA_GRP_Treadwheel4"]) assert.equal(tabKeys.has(group), false);
+});
+
+test("a journey step leaves out a recipe the game keeps locked for the character, counts it, and still grants the rest", async () => {
+  const node = "DA_SQ_WaterWars.FirstContact.FindHelp.TalkToVendor";
+  const recipes = journeyCards[node].recipes;
+  assert.equal(recipes.length, 10);
+  const tags = { journey_node_tags: { [node]: [] } };
+  const open = await completeJourneyNode(fakeMutationDb([], { currentResearchItems: [] }), 123, { nodeId: node }, tags);
+  assert.equal(open.recipesGranted, 10);
+  assert.equal(open.recipesSkippedLocked, 0);
+  const calls = [];
+  const locked = await completeJourneyNode(fakeMutationDb(calls, { currentResearchItems: researchStoredFixture([[`RCP_${recipes[0]}`, "ManuallyLocked"]]) }), 123, { nodeId: node }, tags);
+  assert.equal(locked.recipesSkippedLocked, 1);
+  assert.equal(locked.recipesGranted, 9);
+  const written = calls.filter((call) => call.text.includes("update dune.actors") && call.text.includes("m_TechKnowledgeData")).flatMap((call) => JSON.parse(call.values[1]));
+  assert.ok(written.some((entry) => entry.ItemKey === `RCP_${recipes[0]}` && entry.UnlockedState === "ManuallyLocked"));
+  assert.ok(!written.some((entry) => entry.ItemKey === `RCP_${recipes[0]}` && entry.UnlockedState === "Purchased"));
+  assert.ok(written.some((entry) => entry.ItemKey === `RCP_${recipes[1]}` && entry.UnlockedState === "Purchased"));
+});
+
+// unlockResearchGroup: one transaction for a whole group card. The mini database below keeps the research list and the known
+// recipes as state, applies the writes the code makes, and restores both when the transaction callback throws, so the tests can
+// check what a failed group unlock leaves behind.
+function researchGroupDb(calls, { items = [], recipes = [], failOnRecipe = "", ...fixtures } = {}) {
+  const state = { items: structuredClone(items), recipes: structuredClone(recipes) };
+  const base = fakeMutationDb(calls, { researchExists: true, ...fixtures });
+  const db = {
+    state,
+    async query(text, values = []) {
+      if (text.includes("TechKnowledgePlayerComponent") && text.includes("m_TechKnowledgeData") && text.includes("as items") && !text.includes("update dune.actors")) {
+        calls.push({ text, values });
+        return { rows: [{ items: structuredClone(state.items) }] };
+      }
+      if (text.includes("TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData") && text.includes("update dune.actors")) {
+        calls.push({ text, values });
+        state.items = JSON.parse(values[1]);
+        return { rows: [{ ok: true }] };
+      }
+      if (text.includes("CraftingRecipesLibraryActorComponent") && text.includes("for update")) {
+        calls.push({ text, values });
+        return { rows: [{ recipes: structuredClone(state.recipes) }] };
+      }
+      if (text.includes("CraftingRecipesLibraryActorComponent,m_KnownItemRecipes") && text.includes("update dune.actors")) {
+        calls.push({ text, values });
+        const next = JSON.parse(values[1]);
+        const added = next[next.length - 1]?.BaseRecipeId?.Name;
+        if (failOnRecipe && added === failOnRecipe) throw new Error(`The database refused ${added}.`);
+        state.recipes = next;
+        return { rows: [{ ok: true }] };
+      }
+      return base.query(text, values);
+    },
+    async transaction(fn) {
+      const before = structuredClone(state);
+      calls.push({ text: "begin", values: [] });
+      try {
+        const result = await fn(db);
+        calls.push({ text: "commit", values: [] });
+        return result;
+      } catch (error) {
+        state.items = before.items;
+        state.recipes = before.recipes;
+        calls.push({ text: "rollback", values: [] });
+        throw error;
+      }
+    }
+  };
+  return db;
+}
+
+const EXPLORATION_GROUP = "DA_GRP_ExplorationSuit_Choam_06";
+const EXPLORATION_PIECES = ["Top", "Boots", "Gloves", "Mask"].map((piece) => `RCP_ExplorationSuit_Choam_06_${piece}_Recipe`);
+const recipeRow = (key) => ({ BaseRecipeId: { Name: key.replace(/^RCP_/, "") }, m_Source: "SchematicPickup" });
+const researchState = (db, key) => db.state.items.find((item) => item.ItemKey === key)?.UnlockedState;
+const techUpdates = (calls) => calls.filter((call) => call.text.includes("TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData") && call.text.includes("update dune.actors"));
+
+test("research group unlock buys every piece and marks the group in one transaction with one research write", async () => {
+  const calls = [];
+  const db = researchGroupDb(calls, { items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], ...EXPLORATION_PIECES.map((key) => [key, "NotPurchased"])]) });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.equal(result.ok, true);
+  assert.equal(result.changed, true);
+  assert.deepEqual(result.unlocked, EXPLORATION_PIECES);
+  assert.deepEqual([result.repaired, result.alreadyUnlocked, result.skippedLocked, result.skippedMissing], [[], [], [], []]);
+  assert.equal(result.leftOut, 0);
+  assert.equal(result.groupMarked, true);
+  for (const key of [EXPLORATION_GROUP, ...EXPLORATION_PIECES]) assert.equal(researchState(db, key), "Purchased", key);
+  assert.deepEqual(db.state.recipes.map((recipe) => recipe.BaseRecipeId.Name), EXPLORATION_PIECES.map((key) => key.slice(4)));
+  assert.equal(techUpdates(calls).length, 1, "one research write for the whole group");
+  assert.equal(calls.filter((call) => call.text === "begin").length, 1);
+  assert.equal(calls.filter((call) => call.text === "commit").length, 1);
+});
+
+test("research group unlock appends the group entry when the character has none", async () => {
+  const db = researchGroupDb([], { items: researchStoredFixture(EXPLORATION_PIECES.map((key) => [key, "NotPurchased"])) });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.equal(result.groupMarked, true);
+  assert.deepEqual(db.state.items.at(-1), { ItemKey: EXPLORATION_GROUP, bIsNewEntry: false, UnlockedState: "Purchased" });
+});
+
+test("research group unlock skips what is purchased, repairs a purchased piece missing its recipe, and counts each", async () => {
+  const calls = [];
+  const [top, boots, gloves, mask] = EXPLORATION_PIECES;
+  const db = researchGroupDb(calls, {
+    items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [top, "Purchased"], [boots, "Purchased"], [gloves, "NotPurchased"], [mask, "NotPurchased"]]),
+    recipes: [recipeRow(top)]
+  });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.deepEqual(result.alreadyUnlocked, [top], "purchased and materialized: left alone");
+  assert.deepEqual(result.repaired, [boots], "purchased but its recipe was missing");
+  assert.deepEqual(result.unlocked, [gloves, mask]);
+  assert.equal(result.groupMarked, true);
+  assert.equal(db.state.recipes.length, 4);
+});
+
+test("research group unlock leaves a piece the game keeps locked out, counts it, and does not mark the group", async () => {
+  const calls = [];
+  const [top, boots, gloves, mask] = EXPLORATION_PIECES;
+  const db = researchGroupDb(calls, {
+    items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [top, "NotPurchased"], [boots, "ManuallyLocked"], [gloves, "NotPurchased"], [mask, "NotPurchased"]])
+  });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.deepEqual(result.skippedLocked, [boots]);
+  assert.deepEqual(result.unlocked, [top, gloves, mask]);
+  assert.equal(result.leftOut, 1);
+  assert.equal(result.groupMarked, false);
+  assert.equal(researchState(db, boots), "ManuallyLocked");
+  assert.equal(researchState(db, EXPLORATION_GROUP), "NotPurchased");
+});
+
+test("research group unlock leaves out a piece locked for this character", async () => {
+  const calls = [];
+  const db = researchGroupDb(calls, {
+    items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [EXPLORATION_PIECES[0], "ManuallyLocked"], ...EXPLORATION_PIECES.slice(1).map((key) => [key, "NotPurchased"])])
+  });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.deepEqual(result.skippedLocked, [EXPLORATION_PIECES[0]]);
+  assert.equal(result.unlocked.length, 3);
+  assert.equal(result.groupMarked, false);
+});
+
+test("research group unlock leaves out pieces that are not in the game data and does not mark the group", async () => {
+  const calls = [];
+  const db = researchGroupDb(calls, {
+    items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [EXPLORATION_PIECES[0], "NotPurchased"]]),
+    researchKnownKeys: [EXPLORATION_GROUP, EXPLORATION_PIECES[0], EXPLORATION_PIECES[1]]
+  });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.deepEqual(result.unlocked, [EXPLORATION_PIECES[0], EXPLORATION_PIECES[1]]);
+  assert.deepEqual(result.skippedMissing, [EXPLORATION_PIECES[2], EXPLORATION_PIECES[3]]);
+  assert.equal(result.leftOut, 2);
+  assert.equal(result.groupMarked, false);
+});
+
+test("research group unlock refuses a group the game keeps locked as a whole and writes nothing", async () => {
+  for (const placement of ["own"]) {
+    const calls = [];
+    const db = researchGroupDb(calls, {
+      items: researchStoredFixture([[EXPLORATION_GROUP, placement === "own" ? "ManuallyLocked" : "NotPurchased"], ...EXPLORATION_PIECES.map((key) => [key, "NotPurchased"])]),
+
+    });
+    await assert.rejects(
+      () => unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP }),
+      (error) => error.code === "research_locked_by_game" && /locked by the game.*Nothing was changed/.test(error.message),
+      placement
+    );
+    assert.equal(techUpdates(calls).length, 0, placement);
+    assert.equal(db.state.recipes.length, 0, placement);
+    assert.equal(researchLockCheckAfterRowLock(calls), true, `${placement}: refused after the row lock`);
+  }
+});
+
+test("research group unlock that fails partway leaves nothing behind: the whole group rolls back", async () => {
+  const calls = [];
+  const items = researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], ...EXPLORATION_PIECES.map((key) => [key, "NotPurchased"])]);
+  const db = researchGroupDb(calls, { items, failOnRecipe: EXPLORATION_PIECES[2].slice(4) });
+  await assert.rejects(() => unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP }), /The database refused/);
+  assert.deepEqual(db.state.items, items, "the research list is as it was");
+  assert.deepEqual(db.state.recipes, [], "the two recipes written before the failure are rolled back");
+  assert.equal(calls.some((call) => call.text === "rollback"), true);
+  assert.equal(calls.some((call) => call.text === "commit"), false);
+  assert.equal(techUpdates(calls).length, 0);
+});
+
+test("research group unlock with nothing to do writes nothing", async () => {
+  const calls = [];
+  const db = researchGroupDb(calls, {
+    items: researchStoredFixture([[EXPLORATION_GROUP, "Purchased"], ...EXPLORATION_PIECES.map((key) => [key, "Purchased"])]),
+    recipes: EXPLORATION_PIECES.map(recipeRow)
+  });
+  const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
+  assert.equal(result.changed, false);
+  assert.deepEqual(result.alreadyUnlocked, EXPLORATION_PIECES);
+  assert.equal(techUpdates(calls).length, 0);
+  assert.equal(calls.some((call) => call.text.includes("update dune.actors")), false);
+});
+
+test("research group unlock takes only the tab's group cards, and only for an offline character", async () => {
+  const calls = [];
+  const db = researchGroupDb(calls, { items: [] });
+  for (const groupKey of ["RCP_ExplorationSuit_Choam_06_Top_Recipe", "DA_GRP_CrudeStillsuit", "DA_GRP_Nope", "BLD_WaterTower_Patent", "", "__proto__"]) {
+    await assert.rejects(() => unlockResearchGroup(db, 123, { groupKey }), /not a group card of the Water Discipline tab|Research key is invalid/, groupKey);
+  }
+  assert.equal(calls.some((call) => call.text.includes("update dune.actors")), false);
+  const online = researchGroupDb([], { playerRows: [{ actor_id: 123, account_id: 44, controller_id: 55, online_status: "Online" }], items: [] });
+  await assert.rejects(() => unlockResearchGroup(online, 123, { groupKey: EXPLORATION_GROUP }), /require the player to be offline/);
+});
+
+test("the group endpoint is one route with its own confirmation phrase, permission and audit action", () => {
+  const source = readFileSync(new URL("../src/server.js", import.meta.url), "utf8");
+  const line = source.split("\n").find((entry) => entry.includes("research-items\\/unlock-group"));
+  assert.ok(line, "route present");
+  assert.match(line, /playerDbMutation\(req, res, path, "players\.research-items\.unlock-group", "UNLOCK RESEARCH GROUP", .*duneDb\.unlockResearchGroup\(db, playerId, body\)/);
+  // One request is one mutation-rate-limit action: the limiter runs once in directDbMutation, not per piece.
+  const mutation = source.slice(source.indexOf("async function directDbMutation("), source.indexOf("async function giveItemsRoute("));
+  assert.equal(mutation.split("applyMutationRateLimit(").length - 1, 1);
 });
 
 test("research listing exposes purchased entries whose build recipe needs repair", async () => {
@@ -8428,6 +8981,18 @@ test("journey listing supports current character_id schema", async () => {
   const result = await playerJourney(db, 123, { journey_node_tags: { "DA_Story.Root": ["Story.Tag"] } });
   assert.equal(result.rows.story[0].status, "Complete");
   assert.ok(calls.some((call) => call.text.includes('where "character_id" = $1') && call.values[0] === 5));
+});
+
+test("journey listing shows the 1.6.0 nodes from the shipped tag map with their tag counts", async () => {
+  const shipped = JSON.parse(readFileSync(new URL("../../../runtime/data/journey-tags.json", import.meta.url), "utf8"));
+  const calls = [];
+  const db = fakeMutationDb(calls);
+  const result = await playerJourney(db, 123, shipped);
+  const story = new Map(result.rows.story.map((row) => [row.id, row]));
+  const contract = new Map(result.rows.contract.map((row) => [row.id, row]));
+  assert.equal(story.get("DA_MQ_TheGreatConventionPt3")?.tags, 2);
+  assert.equal(story.get("DA_MQ_TheGreatConventionPt3.DangerousAllies.SpeakWithStabanTuek.TravelToBase")?.tags, 4);
+  assert.equal(contract.get("DA_LDR_Combat_ClearTheRun.Neutralize the first camp")?.tags, 1);
 });
 
 test("faction quest journey nodes stay under story instead of contracts", async () => {
@@ -8949,11 +9514,13 @@ function fakeMutationDb(calls, fixtures = {}) {
                 : fixtures.itemColumns || ["inventory_id", "template_id", "stack_size", "quality_level", "position_index", "stats", "volume_override"];
         return { rows: names.map((column_name) => ({ column_name })) };
       }
+
+      if (text.includes("known_research")) return { rows: (fixtures.researchKnownKeys || values[0] || []).map((key) => ({ item_key: key })) };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("all_research")) return { rows: fixtures.researchListRows || [] };
       if (text.includes("from dune.building_progression") && text.includes("learned_building_sets")) return { rows: fixtures.buildingProgressionRows || [] };
       if (text.includes("join dune.items") && text.includes("distinct i.template_id")) return { rows: fixtures.pendingBuildingUnlockRows || [] };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("select exists")) return { rows: [{ exists: Boolean(fixtures.researchExists) }] };
-      if (text.includes("TechKnowledgePlayerComponent") && text.includes("m_TechKnowledgeData") && text.includes("for update")) return { rows: fixtures.currentResearchItems === null ? [] : [{ items: fixtures.currentResearchItems || [] }] };
+      if (text.includes("TechKnowledgePlayerComponent") && text.includes("m_TechKnowledgeData") && (text.includes("for update") || text.includes("as items"))) return { rows: fixtures.currentResearchItems === null ? [] : [{ items: fixtures.currentResearchItems || [] }] };
       if (text.includes("TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData") && text.includes("update dune.actors")) return { rows: [{ ok: true }] };
       if (text.includes("CraftingRecipesLibraryActorComponent") && text.includes("player_recipes")) return { rows: fixtures.craftingListRows || [] };
       if (text.includes("CraftingRecipesLibraryActorComponent") && text.includes("select exists")) return { rows: [{ exists: Boolean(fixtures.recipeExists) }] };
