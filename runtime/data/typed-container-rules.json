@@ -1,0 +1,53 @@
+{
+  "description": "Which items the six type-restricted storage containers of game 1.6.0 accept. Ids and tag names only, derived from the game's DT_ItemTableContainerItems table (issue 1418); no game dump. A container accepts an item whose id is in ids, or whose id is a member of one of its tags. The Console ships no per-item tag data, so tagMembers is empty and every tag below is unresolved: a container that lists a tag cannot say an item outside ids is refused, so such an item is allowed (fail open). Add a tag to tagMembers only with its full item list; the tag then counts as resolved.",
+  "containers": {
+    "SchematicContainer_Placeable": {
+      "ids": [],
+      "tags": ["Items.Schematics"]
+    },
+    "OreContainer_Placeable": {
+      "ids": [
+        "Stone",
+        "Basalt",
+        "ErythriteCrystal",
+        "T6ResourceB",
+        "T6RefinedResourceB",
+        "Silicone",
+        "CobaltBar",
+        "AluminiumBar",
+        "CopperBar",
+        "IronBar",
+        "SteelBar",
+        "DuraluminumRod",
+        "T6RefinedResourceA",
+        "Deuterium",
+        "ChromiumIngot"
+      ],
+      "tags": []
+    },
+    "SandContainer_Placeable": {
+      "ids": ["SpiceSand", "SpiceResidue", "FlourSand", "MelangeSpice"],
+      "tags": []
+    },
+    "ComponentsContainer_Placeable": {
+      "ids": [],
+      "tags": ["Loot.Component", "Items.CraftedResources"]
+    },
+    "MedicalContainer_Placeable": {
+      "ids": [
+        "AntiRadiationPill",
+        "HeatConsumable",
+        "B1C4_ThermalNeutralizer",
+        "B1C4_Unique_Consumable",
+        "B1C4_Unique_Consumable_T2",
+        "Halloween_Consumable"
+      ],
+      "tags": ["Items.Consumables.Health"]
+    },
+    "AmmoContainer_Placeable": {
+      "ids": ["WeldingMaterial", "SurveyProbe_1"],
+      "tags": ["Items.Ammo"]
+    }
+  },
+  "tagMembers": {}
+}
