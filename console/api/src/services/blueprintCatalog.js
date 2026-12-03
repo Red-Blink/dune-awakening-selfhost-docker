@@ -1,4 +1,5 @@
 import { blueprintForGameDownload } from "./blueprintGameFormat.js";
+import { markPublicError } from "../errorDisclosure.js";
 
 const DEFAULT_CATALOG_URL = "https://blueprints.dunedocker.app/api/v1/blueprints";
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -10,7 +11,7 @@ const BLUEPRINT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0
 function catalogError(message, statusCode = 502) {
   const error = new Error(message);
   error.statusCode = statusCode;
-  return error;
+  return markPublicError(error);
 }
 
 function catalogBaseUrl(value = process.env.DUNE_BLUEPRINT_CATALOG_URL || DEFAULT_CATALOG_URL) {

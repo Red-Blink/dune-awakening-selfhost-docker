@@ -6,6 +6,7 @@ import { buildDuneArgs, runDune } from "../runner.js";
 import { parseMemoryStatusRows } from "../statusParsers.js";
 import { redact } from "../redact.js";
 import { writeDiagnostic } from "./diagnosticLog.js";
+import { markBackendError } from "../errorDisclosure.js";
 
 const MEMORY_BALANCER_INTERVAL_MS = 10000;
 const MEMORY_BALANCER_HIGH_WATERMARK = 90;
@@ -472,18 +473,18 @@ function runProcessText(config, command, args, timeoutMs = 10000) {
     let stderr = "";
     const timer = setTimeout(() => {
       child.kill("SIGTERM");
-      rejectText(new Error(`${command} timed out`));
+      rejectText(markBackendError(new Error(`${command} timed out`)));
     }, timeoutMs);
     child.stdout.on("data", (chunk) => { stdout += chunk.toString(); });
     child.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
     child.on("error", (error) => {
       clearTimeout(timer);
-      rejectText(error);
+      rejectText(markBackendError(error));
     });
     child.on("close", (code) => {
       clearTimeout(timer);
       if (code === 0) resolveText(stdout);
-      else rejectText(new Error(stderr || stdout || `${command} exited ${code}`));
+      else rejectText(markBackendError(new Error(stderr || stdout || `${command} exited ${code}`)));
     });
   });
 }
