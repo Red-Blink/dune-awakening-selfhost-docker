@@ -206,6 +206,33 @@ substring, because a substring match on `%ore%` false-positived on
 Fortress, House Representative and Trainer are top-level categories rather
 than sub-groups of `poi`, so each has its own legend row.
 
+#### What a point of interest yields (game update 1.6.0)
+
+The marker overlay (hover, or Enter on a marker) lists "Found here" for the
+kinds the game's own fullscreen map tooltips cover. `runtime/data/map-poi-yields.json`
+holds the extract: item ids and names only (every id is in the item catalog,
+checked by `console/api/test/poiYields.test.js`), a game tag per group, and
+which markers belong to which group. The API adds `yieldGroup` to a POI row
+and `poiYields` (the lists, with catalog names and a picture where the Console
+has one) to the markers response; `LiveMapPanel.tsx` shows them.
+
+- **By kind, every map except the Polar Sink:** `Cave`, `EcoLab`, `Shipwreck`
+  and `TradingPost` markers carry the game's default tag for their kind
+  (`Exploration.Cave`, `.Ecolab`, `.Shipwreck`, `.POI.TradePost`), so every
+  marker of the kind gets the same list.
+- **By exact place, Polar Sink:** one kind covers different places there, so
+  `polarSink` keys are `type|x,y` of a location in `polarSinkMarkers.js`
+  (ice quarries and the four factories on an ice-quarry actor, The Facility,
+  The Pit, Bewt Mansion, the four mansions, the wreck, ten scrap yards).
+- **Left out because the Console cannot tell them apart:** enemy base kinds on
+  Hagga Basin and the Deep Desert (they share one marker type), faction rules,
+  rules that need a loot-zone tag (Polar Sink caves and bases), Sheol wrecks'
+  extra Irradiated Slag, and the polar trade post. A tooltip is missing there,
+  never guessed.
+- The lists come from the 1.6.0 tooltip rule asset and its entry assets; the
+  game's rules add up where a place matches more than one, which is read from
+  the rule list and not yet confirmed in game.
+
 ## The Layers legend
 
 - **Terrain overlays sit above the marker legend**, in a group of their own:

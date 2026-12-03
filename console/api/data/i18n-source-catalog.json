@@ -1290,6 +1290,7 @@
     "Force spawn this stopped map",
     "Format JSON",
     "Found",
+    "Found here",
     "French",
     "Frequency",
     "Friendly name",
@@ -8782,7 +8783,7 @@
     "Auto-Refresh": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1075,
+        "line": 1077,
         "nearby": [
           "Live Map",
           "Live world markers, player teleport, partition filtering, zoom, pan, and coordinate selection.",
@@ -9042,7 +9043,7 @@
     "Awaiting Restart": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1107,
+        "line": 1109,
         "nearby": [
           "Coriolis Countdown",
           "Coriolis Seed",
@@ -10832,7 +10833,7 @@
     "Buggy": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1761,
+        "line": 1770,
         "nearby": [
           "Transport Ornithopter",
           "Sandbike",
@@ -11283,17 +11284,17 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1565,
+        "line": 1567,
         "nearby": [
           "Teleport destination player",
           "Confirm",
           "Close",
-          "Teleport is available only when an online player is already inside this running partition."
+          "Found here"
         ]
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1641,
+        "line": 1650,
         "nearby": [
           "Teleport destination player",
           "Confirm",
@@ -13150,7 +13151,7 @@
     "Choose which layers -- and sub-types -- are on when the map first loads.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1136,
+        "line": 1138,
         "nearby": [
           "Default layer settings",
           "Default layers",
@@ -13671,7 +13672,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1548,
+        "line": 1550,
         "nearby": [
           "Picked location",
           "Picked Location",
@@ -13681,12 +13682,12 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1624,
+        "line": 1627,
         "nearby": [
           "Confirm",
           "Cancel",
-          "Teleport is available only when an online player is already inside this running partition.",
-          "Teleport"
+          "Found here",
+          "Teleport is available only when an online player is already inside this running partition."
         ]
       },
       {
@@ -13929,7 +13930,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1389,
+        "line": 1391,
         "nearby": [
           "Expand Player",
           "Player",
@@ -13938,7 +13939,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1439,
+        "line": 1441,
         "nearby": [
           "Expand",
           "Zoom In"
@@ -14092,7 +14093,7 @@
     "Collapse Player": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1350,
+        "line": 1352,
         "nearby": [
           "Terrain",
           "Ice Shelf",
@@ -14722,7 +14723,7 @@
     "Confirm": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1564,
+        "line": 1566,
         "nearby": [
           "Teleport",
           "Teleport destination player",
@@ -14732,7 +14733,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1640,
+        "line": 1649,
         "nearby": [
           "Open in Vehicles",
           "Teleport destination player",
@@ -15755,7 +15756,7 @@
     "Coriolis Countdown": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1101,
+        "line": 1103,
         "nearby": [
           "Coriolis Seed",
           "Terrain",
@@ -15766,7 +15767,7 @@
     "Coriolis Seed": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1097,
+        "line": 1099,
         "nearby": [
           "Zoom",
           "Partition Status",
@@ -15776,7 +15777,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1107,
+        "line": 1109,
         "nearby": [
           "Terrain",
           "Coriolis Countdown",
@@ -17286,7 +17287,7 @@
     "Default layer settings": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1131,
+        "line": 1133,
         "nearby": [
           "Searches player names and marker names, plus base and vehicle owners.",
           "Layers",
@@ -17298,7 +17299,7 @@
     "Default layers": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1135,
+        "line": 1137,
         "nearby": [
           "Layers",
           "Default layer settings",
@@ -18388,7 +18389,7 @@
     "Destination": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1015,
+        "line": 1017,
         "nearby": [
           "Teleport",
           "Player",
@@ -19843,7 +19844,7 @@
     "Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1469,
+        "line": 1471,
         "nearby": [
           "Tilt",
           "Top-Down",
@@ -20526,7 +20527,7 @@
     "Elevation Lines": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1281,
+        "line": 1283,
         "nearby": [
           "Overlay",
           "Sector Grid",
@@ -20535,7 +20536,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1284,
+        "line": 1286,
         "nearby": [
           "Terrain",
           "Regions",
@@ -21202,14 +21203,14 @@
     "Error: No online players.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 992,
+        "line": 994,
         "nearby": [
           "Teleport Failed"
         ]
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1002,
+        "line": 1004,
         "nearby": [
           "Teleport Failed",
           "Teleport Player",
@@ -21660,7 +21661,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1389,
+        "line": 1391,
         "nearby": [
           "Player",
           "Collapse"
@@ -21668,7 +21669,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1439,
+        "line": 1441,
         "nearby": [
           "Collapse",
           "Zoom In",
@@ -21843,7 +21844,7 @@
     "Expand Player": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1350,
+        "line": 1352,
         "nearby": [
           "Ice Shelf",
           "Collapse Player",
@@ -23233,7 +23234,7 @@
     "Fit Map": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1465,
+        "line": 1467,
         "nearby": [
           "Zoom In",
           "Zoom Out",
@@ -23612,6 +23613,18 @@
           "Files Checklist",
           "Missing",
           "Runtime file checks have not loaded yet."
+        ]
+      }
+    ],
+    "Found here": [
+      {
+        "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
+        "line": 1631,
+        "nearby": [
+          "Cancel",
+          "Close",
+          "Teleport is available only when an online player is already inside this running partition.",
+          "Teleport"
         ]
       }
     ],
@@ -25921,7 +25934,7 @@
     "Ice Shelf": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1293,
+        "line": 1295,
         "nearby": [
           "Overlay",
           "Regions",
@@ -25930,7 +25943,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1296,
+        "line": 1298,
         "nearby": [
           "Terrain",
           "Collapse Player",
@@ -26431,7 +26444,7 @@
     "In Bounds": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1094,
+        "line": 1096,
         "nearby": [
           "Overview",
           "Visible",
@@ -28600,7 +28613,7 @@
     "Layers": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1130,
+        "line": 1132,
         "nearby": [
           "Clear",
           "Searches player names and marker names, plus base and vehicle owners.",
@@ -28765,7 +28778,7 @@
     "Light Ornithopter": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1757,
+        "line": 1766,
         "nearby": [
           "Marker technical details",
           "Loading map configuration...",
@@ -28965,7 +28978,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1074,
+        "line": 1076,
         "nearby": [
           "Teleport Sent",
           "Teleport Failed",
@@ -29036,7 +29049,7 @@
     "Live teleport is not supported by this database.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1029,
+        "line": 1031,
         "nearby": [
           "Teleport Sent",
           "Teleport Not Available",
@@ -29059,7 +29072,7 @@
     "Live world markers, player teleport, partition filtering, zoom, pan, and coordinate selection.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1074,
+        "line": 1076,
         "nearby": [
           "Teleport Failed",
           "Live Map",
@@ -29738,7 +29751,7 @@
     "Loading Map": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1510,
+        "line": 1512,
         "nearby": [
           "Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.",
           "Right-drag to tilt and rotate.",
@@ -29750,7 +29763,7 @@
     "Loading map configuration...": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1649,
+        "line": 1658,
         "nearby": [
           "Cancel",
           "Marker technical details",
@@ -30446,7 +30459,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 930,
+        "line": 932,
         "nearby": [
           "Player",
           "Status",
@@ -30840,7 +30853,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1082,
+        "line": 1084,
         "nearby": [
           "OFF",
           "Map View",
@@ -31094,7 +31107,7 @@
     "Map View": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1078,
+        "line": 1080,
         "nearby": [
           "ON",
           "OFF",
@@ -31224,7 +31237,7 @@
     "Marker technical details": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1644,
+        "line": 1653,
         "nearby": [
           "Confirm",
           "Cancel",
@@ -31480,7 +31493,7 @@
     "Medium Ornithopter": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1758,
+        "line": 1767,
         "nearby": [
           "Loading map configuration...",
           "Light Ornithopter",
@@ -33953,7 +33966,7 @@
     "No partitions available": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1087,
+        "line": 1089,
         "nearby": [
           "Map",
           "Partition",
@@ -34636,7 +34649,7 @@
     "none selected": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1554,
+        "line": 1556,
         "nearby": [
           "Close",
           "Partition",
@@ -35423,7 +35436,7 @@
     "offline": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1852,
+        "line": 1861,
         "nearby": [
           "Unknown",
           "online"
@@ -35464,7 +35477,7 @@
     "Offline teleport is not supported by this database.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 949,
+        "line": 951,
         "nearby": [
           "Teleport Sent",
           "Offline Teleport Not Available",
@@ -35476,7 +35489,7 @@
     "Offline Teleport Not Available": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 949,
+        "line": 951,
         "nearby": [
           "Teleporting Player",
           "Teleport Sent",
@@ -35705,7 +35718,7 @@
     "online": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1852,
+        "line": 1861,
         "nearby": [
           "Treadwheel",
           "Unknown",
@@ -35848,7 +35861,7 @@
     "Open in Bases": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1632,
+        "line": 1641,
         "nearby": [
           "Teleport is available only when an online player is already inside this running partition.",
           "Teleport",
@@ -35860,7 +35873,7 @@
     "Open in Vehicles": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1633,
+        "line": 1642,
         "nearby": [
           "Teleport",
           "Open in Bases",
@@ -36229,7 +36242,7 @@
     "Overlay": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1274,
+        "line": 1276,
         "nearby": [
           "Reset",
           "Sector Grid",
@@ -36238,7 +36251,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1288,
+        "line": 1290,
         "nearby": [
           "Elevation Lines",
           "Regions",
@@ -36324,7 +36337,7 @@
     "Overview": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1091,
+        "line": 1093,
         "nearby": [
           "No partitions available",
           "Partition",
@@ -36880,7 +36893,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1086,
+        "line": 1088,
         "nearby": [
           "Map View",
           "Map",
@@ -36889,7 +36902,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1087,
+        "line": 1089,
         "nearby": [
           "No partitions available",
           "Overview",
@@ -36898,7 +36911,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1554,
+        "line": 1556,
         "nearby": [
           "Picked Location",
           "Close",
@@ -36950,7 +36963,7 @@
     "Partition Status": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1096,
+        "line": 1098,
         "nearby": [
           "In Bounds",
           "Zoom",
@@ -37632,7 +37645,7 @@
     "Picked location": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1543,
+        "line": 1545,
         "nearby": [
           "Right-drag to tilt and rotate.",
           "Loading Map",
@@ -37644,7 +37657,7 @@
     "Picked Location": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1547,
+        "line": 1549,
         "nearby": [
           "Loading Map",
           "Picked location",
@@ -38210,7 +38223,7 @@
     "Player, owner, base, vehicle...": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1122,
+        "line": 1124,
         "nearby": [
           "This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.",
           "Search Map",
@@ -41600,7 +41613,7 @@
     "Regions": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1287,
+        "line": 1289,
         "nearby": [
           "Terrain",
           "Elevation Lines",
@@ -41609,7 +41622,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1290,
+        "line": 1292,
         "nearby": [
           "Overlay",
           "Ice Shelf",
@@ -42975,7 +42988,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1248,
+        "line": 1250,
         "nearby": [
           "Player",
           "Save as Default",
@@ -43157,7 +43170,7 @@
     "Respawn Location Saved": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 952,
+        "line": 954,
         "nearby": [
           "Offline Teleport Not Available",
           "Offline teleport is not supported by this database.",
@@ -44943,7 +44956,7 @@
     "Right-drag to tilt and rotate.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1469,
+        "line": 1471,
         "nearby": [
           "Top-Down",
           "Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.",
@@ -45619,7 +45632,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1760,
+        "line": 1769,
         "nearby": [
           "Medium Ornithopter",
           "Transport Ornithopter",
@@ -45641,7 +45654,7 @@
     "Sandcrawler": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1763,
+        "line": 1772,
         "nearby": [
           "Buggy",
           "Tank",
@@ -45874,7 +45887,7 @@
     "Save as Default": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1247,
+        "line": 1249,
         "nearby": [
           "Choose which layers -- and sub-types -- are on when the map first loads.",
           "Player",
@@ -46355,7 +46368,7 @@
     "Saved Map Data": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1110,
+        "line": 1112,
         "nearby": [
           "Coriolis Seed",
           "Awaiting Restart",
@@ -47579,7 +47592,7 @@
     "Search Map": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1120,
+        "line": 1122,
         "nearby": [
           "Saved Map Data",
           "This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.",
@@ -47687,7 +47700,7 @@
     "Searches player names and marker names, plus base and vehicle owners.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1126,
+        "line": 1128,
         "nearby": [
           "Player, owner, base, vehicle...",
           "Clear",
@@ -47723,7 +47736,7 @@
     "Sector Grid": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1273,
+        "line": 1275,
         "nearby": [
           "Save as Default",
           "Reset",
@@ -47732,7 +47745,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1276,
+        "line": 1278,
         "nearby": [
           "Overlay",
           "Elevation Lines",
@@ -51170,7 +51183,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 929,
+        "line": 931,
         "nearby": [
           "Teleport",
           "Player",
@@ -52184,7 +52197,7 @@
     "Tank": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1762,
+        "line": 1771,
         "nearby": [
           "Sandbike",
           "Buggy",
@@ -52386,7 +52399,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 926,
+        "line": 928,
         "nearby": [
           "Teleport Failed",
           "This player marker does not include a usable admin player ID.",
@@ -52396,7 +52409,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1012,
+        "line": 1014,
         "nearby": [
           "Error: No online players.",
           "Teleport Player",
@@ -52406,7 +52419,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1557,
+        "line": 1559,
         "nearby": [
           "none selected",
           "Teleport is available only when an online player is already inside this running partition.",
@@ -52416,9 +52429,9 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1631,
+        "line": 1640,
         "nearby": [
-          "Close",
+          "Found here",
           "Teleport is available only when an online player is already inside this running partition.",
           "Open in Bases",
           "Open in Vehicles"
@@ -52460,7 +52473,7 @@
     "Teleport destination player": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1560,
+        "line": 1562,
         "nearby": [
           "Teleport is available only when an online player is already inside this running partition.",
           "Teleport",
@@ -52470,7 +52483,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1636,
+        "line": 1645,
         "nearby": [
           "Open in Bases",
           "Open in Vehicles",
@@ -52494,7 +52507,7 @@
     "Teleport Failed": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 919,
+        "line": 921,
         "nearby": [
           "Ornithopter",
           "Technical details",
@@ -52504,7 +52517,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 963,
+        "line": 965,
         "nearby": [
           "Offline teleport is not supported by this database.",
           "Respawn Location Saved",
@@ -52513,7 +52526,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 992,
+        "line": 994,
         "nearby": [
           "Respawn Location Saved",
           "Error: No online players."
@@ -52521,7 +52534,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1002,
+        "line": 1004,
         "nearby": [
           "Error: No online players.",
           "Teleport Player"
@@ -52529,7 +52542,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1038,
+        "line": 1040,
         "nearby": [
           "Live teleport is not supported by this database.",
           "Teleport Sent",
@@ -52553,7 +52566,7 @@
     "Teleport is available only when an online player is already inside this running partition.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1557,
+        "line": 1559,
         "nearby": [
           "Partition",
           "none selected",
@@ -52563,10 +52576,10 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1631,
+        "line": 1640,
         "nearby": [
-          "Cancel",
           "Close",
+          "Found here",
           "Teleport",
           "Open in Bases"
         ]
@@ -52575,7 +52588,7 @@
     "Teleport Not Available": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1029,
+        "line": 1031,
         "nearby": [
           "Teleporting Player",
           "Teleport Sent",
@@ -52596,7 +52609,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1011,
+        "line": 1013,
         "nearby": [
           "Teleport Failed",
           "Error: No online players.",
@@ -52617,7 +52630,7 @@
     "Teleport Sent": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 945,
+        "line": 947,
         "nearby": [
           "Location",
           "Teleporting Player",
@@ -52627,7 +52640,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1027,
+        "line": 1029,
         "nearby": [
           "Destination",
           "Teleporting Player",
@@ -52637,7 +52650,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1032,
+        "line": 1034,
         "nearby": [
           "Teleport Not Available",
           "Live teleport is not supported by this database.",
@@ -52697,7 +52710,7 @@
     "Teleporting Player": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 938,
+        "line": 940,
         "nearby": [
           "Status",
           "Location",
@@ -52707,7 +52720,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1020,
+        "line": 1022,
         "nearby": [
           "Player",
           "Destination",
@@ -52787,7 +52800,7 @@
     "Terrain": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1098,
+        "line": 1100,
         "nearby": [
           "Partition Status",
           "Coriolis Seed",
@@ -52796,7 +52809,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1282,
+        "line": 1284,
         "nearby": [
           "Sector Grid",
           "Elevation Lines",
@@ -52805,7 +52818,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1294,
+        "line": 1296,
         "nearby": [
           "Regions",
           "Ice Shelf",
@@ -54410,7 +54423,7 @@
     "This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1111,
+        "line": 1113,
         "nearby": [
           "Awaiting Restart",
           "Saved Map Data",
@@ -54650,7 +54663,7 @@
     "This player marker does not include a usable admin player ID.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 919,
+        "line": 921,
         "nearby": [
           "Technical details",
           "Teleport Failed",
@@ -54823,7 +54836,7 @@
     "Tilt": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1467,
+        "line": 1469,
         "nearby": [
           "Fit Map",
           "Zoom",
@@ -55109,7 +55122,7 @@
     "Top-Down": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1468,
+        "line": 1470,
         "nearby": [
           "Zoom",
           "Tilt",
@@ -55402,7 +55415,7 @@
     "Transport Ornithopter": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1759,
+        "line": 1768,
         "nearby": [
           "Light Ornithopter",
           "Medium Ornithopter",
@@ -55436,7 +55449,7 @@
     "Treadwheel": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1764,
+        "line": 1773,
         "nearby": [
           "Tank",
           "Sandcrawler",
@@ -58021,7 +58034,7 @@
     "Visible": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1093,
+        "line": 1095,
         "nearby": [
           "Partition",
           "Overview",
@@ -59125,7 +59138,7 @@
     "Zoom": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1095,
+        "line": 1097,
         "nearby": [
           "Visible",
           "In Bounds",
@@ -59135,7 +59148,7 @@
       },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1466,
+        "line": 1468,
         "nearby": [
           "Zoom Out",
           "Fit Map",
@@ -59147,7 +59160,7 @@
     "Zoom In": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1463,
+        "line": 1465,
         "nearby": [
           "Collapse",
           "Expand",
@@ -59159,7 +59172,7 @@
     "Zoom Out": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
-        "line": 1464,
+        "line": 1466,
         "nearby": [
           "Expand",
           "Zoom In",

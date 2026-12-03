@@ -4054,6 +4054,11 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker-overlay-close { width: 22px; height: 22px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 0; background: #252017; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--muted-warm); font-size: 14px; line-height: 1; cursor: pointer; }
 .live-map-marker-overlay-close:hover { color: var(--title); border-color: #6a5842; }
 .live-map-marker-overlay-subtitle { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+.live-map-marker-overlay-yields { margin: 0 0 8px; font-size: 12px; }
+.live-map-marker-overlay-yields > span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+.live-map-marker-overlay-yields ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.live-map-marker-overlay-yields li { display: flex; align-items: center; gap: 6px; color: var(--text-strong); }
+.live-map-marker-overlay-yields img { flex: 0 0 auto; object-fit: contain; }
 .live-map-marker-overlay-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; font-size: 12px; margin-bottom: 8px; }
 .live-map-marker-overlay-facts span { color: var(--muted); }
 .live-map-marker-overlay-facts strong { color: var(--text-strong); text-align: right; overflow-wrap: anywhere; }
