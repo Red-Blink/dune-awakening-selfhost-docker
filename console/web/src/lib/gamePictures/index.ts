@@ -1,6 +1,7 @@
 import decrees from "./decrees.json";
 import houses from "./houses.json";
 import placeables from "./placeables.json";
+import specializations from "./specializations.json";
 import vehicles from "./vehicles.json";
 
 // Game textures shown next to rows in the Vehicles, Bases (inventory containers), Landsraad
@@ -33,6 +34,12 @@ export const decreePictureMap: GamePictureMap = decrees;
 // Keyed by the saved decree id (landsraad_decrees.decree_name, e.g. "ExperienceRateIncrease").
 export function decreePicture(decreeName: unknown): string | null {
   return pictureUrl(decreePictureMap, decreeName);
+}
+
+export const specializationPictureMap: GamePictureMap = specializations;
+// Keyed by the specialization track type (dune.specialization_tracks.track_type).
+export function specializationPicture(trackType: unknown): string | null {
+  return pictureUrl(specializationPictureMap, trackType);
 }
 
 export const placeablePictureMap: GamePictureMap = placeables;

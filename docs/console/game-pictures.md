@@ -48,6 +48,14 @@ Picture: the `Icon` column of the game table `DT_LandsraadDecrees` (15 rows, sca
 `SpecialVendorActive` id the editor adds has no row in the game table and no picture. A house
 or decree id the files do not know shows the placeholder; "None" shows no picture.
 
+## Specialization tracks (`specializations.json`, `images/specialization/`)
+
+Key: the track type (`dune.specializationtracktype`: Combat, Crafting, Exploration, Gathering,
+Sabotage). Picture: `m_Icon` of the track's `DA_<Track>TrackUIData` data asset
+(`T_UI_IconSpecialization_Path_<Track>_D`, 80 px white symbols on a dark chip), shown at 32 px
+beside the track name in the player Specialization tab, replacing the single trophy glyph all
+tracks shared. A track type the game files do not list keeps the trophy glyph.
+
 ## Regenerating
 
 The textures are exported from the game's own paks (any tool that writes the named

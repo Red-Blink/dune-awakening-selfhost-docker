@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import adminVehicles from "../../../../../runtime/data/admin-vehicles.json";
-import { decreePicture, decreePictureMap, housePicture, housePictureMap, placeablePicture, placeablePictureMap, vehiclePicture, vehiclePictureMap, type GamePictureMap } from "./index";
+import { decreePicture, decreePictureMap, housePicture, housePictureMap, placeablePicture, placeablePictureMap, specializationPicture, specializationPictureMap, vehiclePicture, vehiclePictureMap, type GamePictureMap } from "./index";
 
 // Keys only (the files themselves are never loaded): the path of every picture the Console ships
 // for these views, relative to this file, plus the two cargo-container item pictures that the
@@ -89,5 +89,20 @@ describe("Landsraad pictures", () => {
     // The generic vendor row has no game table row, hence no picture.
     expect(decreePicture("SpecialVendorActive")).toBeNull();
     expect(decreePicture(null)).toBeNull();
+  });
+});
+
+describe("specialization pictures", () => {
+  it("ships every mapped file", () => {
+    expectEveryFileExists(specializationPictureMap);
+  });
+
+  it("covers the five track types of the game's specialization enum", () => {
+    // dune.specializationtracktype; the same five the API falls back to (duneDb.js).
+    for (const track of ["Combat", "Crafting", "Exploration", "Gathering", "Sabotage"]) {
+      expect(specializationPicture(track), track).toBe(`/images/specialization/T_UI_IconSpecialization_Path_${track}_D.png`);
+    }
+    expect(specializationPicture("Trooper")).toBeNull();
+    expect(specializationPicture(undefined)).toBeNull();
   });
 });
