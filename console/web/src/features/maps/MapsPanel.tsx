@@ -1,5 +1,7 @@
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import { AlertTriangle, ChevronDown, ChevronUp, Download, Grid2X2, Info, List, Lock, MapPin, RotateCcw } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, ChevronUp, Download, Grid2X2, Info, List, Lock, Map as MapIcon, MapPin, MemoryStick, RotateCcw, Search, SlidersHorizontal, Users, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { mapsApi, type ChoamTransform, type ChoamCaptureBaseline, type ActiveSpicefieldRow, type ChoamCapturedPlacement, type ChoamTerminalOverview, type ChoamTradeCenter, type ChoamSietch, type LiveMapMemoryRow, type MapCombatStateResult, type MapRuntimeSettings, type MemoryBalancerState, type MemorySwapState, type PartitionCombatStateRow, type UserSettingField, type UserSettingsSchema } from "../../api/maps";
 import { CombatSettingsNotice } from "./CombatSettingsNotice";
 import { playersApi } from "../../api/players";
@@ -22,6 +24,7 @@ import {
   vehicleDeleteCountForPartition
 } from "../../lib/usePendingRefills";
 import { friendlyMapName, hasFriendlyMapName } from "./mapNames";
+import { DEFAULT_OPEN_MAP_GROUPS, MAP_GROUPS, MAP_MODE_OPTIONS, countMapModes, groupMapRows, isCoreMapId, liveMemoryTotals, mapMatchesModeFilter, mapMatchesQuery, mapModeEditable, mapModeLabel, mapModeOption, mapModeTone, mapModeValue, memoryTone, type MapGroupKey, type MapModeFilter, type MapModeTone, type MapModeValue } from "./mapOverview";
 import { invalidateInstanceNames } from "./instanceNames";
 // Re-exported so existing importers (and MapsPanel.sietchNames.test.ts) keep working.
 export { parseSietchRows, type SietchRow } from "./sietchRows";
@@ -53,7 +56,7 @@ function PendingRefillBadge({ counts }: { counts: QueueCounts }) {
 
 type MapStartupTarget = { map: string; partitionId?: string; worldIndex?: number; previousServerId?: string; previousAlive?: boolean; previousReady?: boolean };
 type HomeTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string; warnings?: string[]; startupTargets?: MapStartupTarget[]; fading?: boolean };
-type MapsResultScope = "maps" | "modifiers";
+type MapsResultScope = "maps" | "modifiers" | "modes";
 // Which button started the queued task. Save and Restart share one per-target
 // queue slot (both stay disabled while either runs, so two writes cannot
 // overlap on the same partition), so the label has to be scoped to the button
@@ -257,16 +260,6 @@ export function latestSuccessfulMapRestart(history: RestartHistoryResponse | nul
   )) || null;
 }
 
-function mapRestartReading(history: RestartHistoryResponse | null, map: string, partitionId = "", includeMapWide = false) {
-  if (!history) return "Loading...";
-  const row = latestSuccessfulMapRestart(history, map, partitionId, includeMapWide);
-  if (!row) return "Not Recorded Yet";
-  const date = new Date(row.finishedAt);
-  return Number.isFinite(date.getTime())
-    ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)
-    : "Unknown";
-}
-
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -291,45 +284,345 @@ function MapCommandSummary({ text }: { text: string }) {
   </section>;
 }
 
+// Core maps are not a mode anyone picks, so the guide adds them to the four
+// selectable modes; every label, summary and description lives in MAP_MODE_OPTIONS.
+const MAP_MODE_GUIDE = [
+  { key: "core", tone: "active" as MapModeTone, label: "Core Map", summary: "Required World Service", detail: "Survival_1 and Overmap stay online because login, travel, server browser state, and the main world route depend on them." },
+  ...MAP_MODE_OPTIONS.map((option) => ({ key: option.value as string, tone: option.tone, label: option.label, summary: option.summary, detail: option.detail }))
+];
+
+// The run-mode meanings stay on the page: the colours here are the same dots
+// shown before every map name, so the guide doubles as the legend.
 function MapModeGuide() {
-  const modes = [
-    {
-      key: "core",
-      name: "Core Map",
-      summary: "Required World Service",
-      detail: "Survival_1 and Overmap stay online because login, travel, server browser state, and the main world route depend on them."
-    },
-    {
-      key: "dynamic",
-      name: "Dynamic",
-      summary: "Starts On Demand",
-      detail: "The map starts when players travel to it, then shuts down after it becomes idle."
-    },
-    {
-      key: "always-on",
-      name: "Always On",
-      summary: "Kept Running",
-      detail: "The map remains online all the time, even when no players are currently using it."
-    },
-    {
-      key: "overmap-active",
-      name: "Overmap Active",
-      summary: "Follows Overmap Players",
-      detail: "The map starts while players are online in Overmap. When Overmap is empty, it waits 5 minutes before shutting down if no one is using it."
-    },
-    {
-      key: "disabled",
-      name: "Disabled",
-      summary: "Blocked From Deployment",
-      detail: "The map stays offline and will not auto-start, even if travel demand appears in-world."
-    }
-  ];
   return <div className="map-mode-guide" aria-label="Map mode guide">
-    {modes.map((mode) => <article className={`map-mode-guide-card mode-${mode.key}`} key={mode.key}>
-      <strong>{mode.name}</strong>
+    {MAP_MODE_GUIDE.map((mode) => <article className={`map-mode-guide-card mode-${mode.key}`} key={mode.key}>
+      <strong><span className={`map-mode-dot tone-${mode.tone}`} aria-hidden="true" />{mode.label}</strong>
       <span>{mode.summary}</span>
       <p>{mode.detail}</p>
     </article>)}
+  </div>;
+}
+
+// Whole phrases per mode, so the translation catalog covers each one.
+function followsModeLabel(mode: unknown) {
+  switch (mapModeValue(mode)) {
+    case "always-on": return "Follows Always On";
+    case "overmap-active": return "Follows Overmap Active";
+    case "disabled": return "Follows Disabled";
+    default: return "Follows Dynamic";
+  }
+}
+
+const MAPS_TABS: PageTab[] = [
+  { id: "overview", label: "Overview", icon: MapIcon, widgets: [] },
+  { id: "modifiers", label: "Modifiers", icon: SlidersHorizontal, widgets: [] }
+];
+
+const MODE_FILTERS: { value: MapModeFilter; label: string; tone: MapModeTone | "all" }[] = [
+  { value: "all", label: "All", tone: "all" },
+  ...MAP_MODE_OPTIONS.map((option) => ({ value: option.value, label: option.label, tone: option.tone }))
+];
+
+// Picking a mode only marks it as an unsaved change; the changes bar below
+// the table saves all of them together and shows the result there.
+export function MapModeMenu({ mapId = "", mapLabel, mode, draft, allowed, busy = false, onSelect }: {
+  mapId?: string;
+  mapLabel: string;
+  mode: unknown;
+  draft?: MapModeValue;
+  allowed?: MapModeValue[];
+  busy?: boolean;
+  onSelect: (mode: MapModeValue) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number; maxHeight: number } | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const saved = mapModeValue(mode);
+  const shown = draft || saved;
+  const pending = Boolean(draft && draft !== saved);
+  useEffect(() => {
+    if (!open) return undefined;
+    function close(event: MouseEvent) {
+      if (!wrapperRef.current?.contains(event.target as Node)) setOpen(false);
+    }
+    // The table cells clip overflow, so the menu is placed with fixed
+    // coordinates; scrolling the page or resizing would detach it, so it closes.
+    function dismiss(event: Event) {
+      if (event.type === "scroll" && popoverRef.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    }
+    document.addEventListener("mousedown", close);
+    window.addEventListener("scroll", dismiss, true);
+    window.addEventListener("resize", dismiss);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      window.removeEventListener("scroll", dismiss, true);
+      window.removeEventListener("resize", dismiss);
+    };
+  }, [open]);
+  // Keyboard: focus the chosen option on open, arrows/Home/End move between options.
+  useEffect(() => {
+    if (!open) return;
+    const items = menuItems();
+    (items.find((item) => item.getAttribute("aria-checked") === "true") || items[0])?.focus();
+  }, [open]);
+  useEffect(() => {
+    if (busy) setOpen(false);
+  }, [busy]);
+  function menuItems() {
+    return [...(popoverRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') || [])];
+  }
+  function moveFocus(key: string) {
+    const items = menuItems();
+    if (!items.length) return;
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    const next = key === "Home" ? 0 : key === "End" ? items.length - 1
+      : key === "ArrowDown" ? (index + 1) % items.length : (index - 1 + items.length) % items.length;
+    items[next].focus();
+  }
+  function toggle() {
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (rect) {
+      const width = Math.min(280, window.innerWidth - 24);
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12));
+      const spaceBelow = window.innerHeight - rect.bottom;
+      // Open upwards near the bottom of the window; scroll inside when short.
+      setPosition(spaceBelow < 240 && rect.top > spaceBelow
+        ? { bottom: window.innerHeight - rect.top + 6, left, maxHeight: Math.max(120, rect.top - 18) }
+        : { top: rect.bottom + 6, left, maxHeight: Math.max(120, spaceBelow - 18) });
+    }
+    setOpen(true);
+  }
+  if (!mapModeEditable(mode, mapId)) {
+    const fixedLabel = mapId && isCoreMapId(mapId) ? "Core Map" : String(mode || "Not Available");
+    return <span className="map-mode-fixed" title="This map always runs; its mode cannot be changed"><Lock size={13} aria-hidden="true" />{fixedLabel}</span>;
+  }
+  const options = MAP_MODE_OPTIONS.filter((option) => !allowed || allowed.includes(option.value) || option.value === saved);
+  const savedLabel = String(mode || mapModeLabel(saved));
+  return <div className={`map-mode-menu${pending ? " pending" : ""}`} ref={wrapperRef} onKeyDown={(event) => {
+    if (!open) return;
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      setOpen(false);
+      buttonRef.current?.focus();
+    } else if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      event.preventDefault();
+      moveFocus(event.key);
+    } else if (event.key === "Tab") {
+      setOpen(false);
+    }
+  }}>
+    <button ref={buttonRef} type="button" className="map-mode-button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+      aria-label={pending ? `Run mode for ${mapLabel}: ${mapModeLabel(saved)}, unsaved change to ${mapModeLabel(shown)}. Change mode` : `Run mode for ${mapLabel}: ${mapModeLabel(saved)}. Change mode`}
+      title={pending ? `${savedLabel} → ${mapModeLabel(shown)} (unsaved)` : savedLabel} disabled={busy} onClick={toggle}>
+      <span className={`map-mode-dot tone-${mapModeOption(shown).tone}`} aria-hidden="true" />
+      <span className="map-mode-button-label">{pending ? mapModeLabel(shown) : savedLabel}</span>
+      <ChevronDown size={14} aria-hidden="true" />
+    </button>
+    {pending ? <span className="map-mode-pending"><span className="map-mode-pending-tag">Unsaved</span><span>was {mapModeLabel(saved)}</span></span> : null}
+    {open && <div ref={popoverRef} className="map-mode-popover" role="menu" id={menuId} aria-label={`Run mode for ${mapLabel}`} style={position || undefined}>
+      {options.map((option) => {
+        const chosen = option.value === shown;
+        return <button type="button" role="menuitemradio" aria-checked={chosen} key={option.value} className={chosen ? "active" : ""} tabIndex={-1}
+          onClick={() => {
+            setOpen(false);
+            buttonRef.current?.focus();
+            if (!chosen) onSelect(option.value);
+          }}>
+          <span className={`map-mode-dot tone-${option.tone}`} aria-hidden="true" />
+          <span className="map-mode-option-copy"><strong>{option.label}</strong><span>{option.summary}</span></span>
+          {option.value === saved ? <span className="map-mode-option-saved">Saved</span> : null}
+          {chosen ? <Check size={16} aria-hidden="true" /> : null}
+        </button>;
+      })}
+      {allowed && allowed.length < MAP_MODE_OPTIONS.length ? <p className="map-mode-popover-note">Stays Dynamic or Disabled so each visit starts fresh.</p> : null}
+    </div>}
+  </div>;
+}
+
+// Memory & Startup settings open over the overview, next to its toolbar.
+function MapsSettingsDialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const titleId = useId();
+  const dialogRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    // Focus the dialog itself: focusing its first control would be an info
+    // button, and a focused info button opens its tooltip straight away.
+    dialogRef.current?.focus();
+    return () => { if (previous?.isConnected) previous.focus(); };
+  }, []);
+  return createPortal(<div className="modal-overlay maps-settings-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section ref={dialogRef} tabIndex={-1} className="maps-settings-dialog" role="dialog" aria-modal="true" aria-labelledby={titleId} onKeyDown={(event) => {
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        onClose();
+      } else if (event.key === "Tab") {
+        // Keep focus inside the dialog: wrap from the last control to the first and back.
+        const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [href], [tabindex]:not([tabindex='-1'])") || [])];
+        if (!focusable.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+        if (event.shiftKey && (active === first || active === dialogRef.current)) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    }}>
+      <header className="maps-settings-dialog-header">
+        <h3 id={titleId}>{title}</h3>
+        <button type="button" className="maps-settings-dialog-close" aria-label={`Close ${title}`} onClick={onClose}><X size={18} aria-hidden="true" /></button>
+      </header>
+      <div className="maps-settings-dialog-body">{children}</div>
+    </section>
+  </div>, document.body);
+}
+
+type MapModeChange = { map: string; label: string; from: MapModeValue; to: MapModeValue };
+
+// The page's save pattern for run modes: list the unsaved changes, Discard or
+// Save them together, and show the task result in the same place.
+function MapModeChangesBar({ changes, result, saving, blocked = false, onDiscard, onSave }: {
+  changes: MapModeChange[];
+  blocked?: boolean;
+  result: HomeTaskResult | null;
+  saving: boolean;
+  onDiscard: () => void;
+  onSave: () => void;
+}) {
+  if (!changes.length && !result) return null;
+  return <section className="maps-mode-changes" aria-label="Run mode changes">
+    {changes.length && !saving ? <div className="maps-mode-changes-row">
+      <div className="maps-mode-changes-copy">
+        <strong>{changes.length === 1 ? "1 unsaved mode change" : `${changes.length} unsaved mode changes`}</strong>
+        <ul>{changes.map((change) => <li key={change.map}>
+          <span className={`map-mode-dot tone-${mapModeOption(change.to).tone}`} aria-hidden="true" />
+          <span>{change.label}: {mapModeLabel(change.from)} → <strong>{mapModeLabel(change.to)}</strong></span>
+        </li>)}</ul>
+      </div>
+      <div className="maps-mode-changes-actions">
+        <button type="button" className="secondary" onClick={onDiscard}>Discard Changes</button>
+        <button type="button" disabled={blocked} title={blocked ? "Wait until the running save or restart of these maps has finished" : undefined} onClick={onSave}>Save Mode Changes</button>
+      </div>
+    </div> : null}
+    {result ? <div className="maps-result-slot"><HomeTaskResultCard result={result} /></div> : null}
+  </section>;
+}
+
+type MapGroupSummary = { tones: { tone: MapModeTone; count: number; label: string }[]; instances: number; usedBytes: number; limitBytes: number; players: number | null };
+
+// A group's summary sits in the table's own columns (Status: running count,
+// Mode: mode counts, Memory: group usage), so it lines up with the header
+// whether the group is open or collapsed.
+function MapGroupHeaderRow({ group, open, locked = false, summary, onToggle }: { group: { key: string; title: string; hint: string; rows: unknown[] }; open: boolean; locked?: boolean; summary: MapGroupSummary; onToggle: () => void }) {
+  const percent = summary.limitBytes > 0 ? Math.min(100, summary.usedBytes / summary.limitBytes * 100) : 0;
+  return <tr className={`maps-group-row${locked ? "" : " toggleable"}`} onClick={(event) => {
+    if (!locked && !(event.target as HTMLElement).closest("button")) onToggle();
+  }}>
+    <td>
+      <button type="button" className="maps-group-toggle" aria-expanded={open} disabled={locked} title={locked ? "Stays open while a filter, a search or an open editor shows its maps" : undefined} onClick={onToggle}>
+        <ChevronDown className="maps-group-chevron" size={16} aria-hidden="true" />
+        <span className="maps-group-heading">
+          <span className="maps-group-title">{group.title}<span className="maps-group-count">{group.rows.length}</span></span>
+          <span className="maps-group-hint">{group.hint}</span>
+        </span>
+      </button>
+    </td>
+    <td><span className="maps-group-status"><span className={`maps-group-instances ${summary.instances ? "running" : ""}`}>{summary.instances ? `${summary.instances} running` : "All sleeping"}</span>{summary.players !== null && summary.instances ? <MapPlayerCount count={summary.players} /> : null}</span></td>
+    <td>{open ? null : <span className="maps-group-tones">{summary.tones.map((item) => <span key={item.tone} aria-label={`${item.count} ${item.label}`} title={item.label}><span className={`map-mode-dot tone-${item.tone}`} aria-hidden="true" />{item.count}</span>)}</span>}</td>
+    <td>{open ? null : summary.instances ? <span className="maps-group-memory">
+      <span className={`maps-mini-bar tone-${memoryTone(percent)}`} aria-hidden="true"><span style={{ width: `${percent}%` }} /></span>
+      <span className="maps-group-memory-text"><strong>{percent.toFixed(1)}%</strong><span>{formatGiB(summary.usedBytes)} / {formatGiB(summary.limitBytes)}</span></span>
+    </span> : <span className="maps-group-memory-idle">Not allocated</span>}</td>
+    <td />
+  </tr>;
+}
+
+// Online players on a map or partition; nothing while counts are unknown.
+function MapPlayerCount({ count }: { count: number | null }) {
+  if (count === null) return null;
+  const label = count === 1 ? "1 player online" : `${count} players online`;
+  return <span className={`map-player-count${count ? "" : " empty"}`} title={label} aria-label={label}><Users size={13} aria-hidden="true" />{count}</span>;
+}
+
+type MapsSummary = { instances: number; runningMaps: number; usedBytes: number; limitBytes: number; hostBytes: number; sleeping: number; disabled: number; players: number | null };
+
+function MapsSummaryCards({ summary }: { summary: MapsSummary }) {
+  const usedPercent = summary.hostBytes > 0 ? Math.min(100, summary.usedBytes / summary.hostBytes * 100) : 0;
+  const overcommitBytes = summary.hostBytes > 0 ? summary.limitBytes - summary.hostBytes : 0;
+  return <section className="maps-summary-cards" aria-label="Maps summary">
+    <article className="maps-summary-card">
+      <span className="maps-summary-label">Server Instances Running</span>
+      <span className="maps-summary-value"><strong>{summary.instances}</strong><span>across {summary.runningMaps} {summary.runningMaps === 1 ? "map" : "maps"}</span></span>
+    </article>
+    <article className="maps-summary-card">
+      <span className="maps-summary-label">Players Online</span>
+      <span className="maps-summary-value"><strong>{summary.players ?? "—"}</strong><span>{summary.players === null ? "player list unavailable" : "across all maps"}</span></span>
+    </article>
+    <article className="maps-summary-card">
+      <span className="maps-summary-label">Memory In Use</span>
+      <span className="maps-summary-value"><strong>{formatGiB(summary.usedBytes)}</strong>{summary.hostBytes ? <span>of {formatGiB(summary.hostBytes)} host RAM</span> : null}</span>
+      {summary.hostBytes ? <span className={`maps-mini-bar tone-${memoryTone(usedPercent)}`} aria-hidden="true"><span style={{ width: `${usedPercent}%` }} /></span> : null}
+    </article>
+    <article className="maps-summary-card">
+      <span className="maps-summary-label">Memory Limits Set</span>
+      <span className="maps-summary-value"><strong>{formatGiB(summary.limitBytes)}</strong><span>for running servers</span></span>
+      {overcommitBytes > 0 ? <span className="maps-summary-note warning">Limits exceed host RAM by {formatGiB(overcommitBytes)}</span> : null}
+    </article>
+    <article className="maps-summary-card">
+      <span className="maps-summary-label">Sleeping Until Needed</span>
+      <span className="maps-summary-value"><strong>{summary.sleeping}</strong><span>dynamic {summary.sleeping === 1 ? "map" : "maps"}</span></span>
+      {summary.disabled ? <span className="maps-summary-note danger">{summary.disabled} disabled</span> : null}
+    </article>
+  </section>;
+}
+
+function MapsOverviewToolbar({ filter, counts, query, allOpen, filterActive = false, refreshing = false, runningOnly = false, runningCount = 0, onFilter, onQuery, onToggleAll, onRefresh, onRunningOnly, onOpenMemory }: {
+  filter: MapModeFilter;
+  onOpenMemory: () => void;
+  runningOnly?: boolean;
+  runningCount?: number;
+  onRunningOnly: (value: boolean) => void;
+  filterActive?: boolean;
+  refreshing?: boolean;
+  onRefresh: () => void;
+  counts: Record<MapModeFilter, number>;
+  query: string;
+  allOpen: boolean;
+  onFilter: (filter: MapModeFilter) => void;
+  onQuery: (query: string) => void;
+  onToggleAll: () => void;
+}) {
+  return <div className="maps-overview-toolbar">
+    <h4>Maps Overview</h4>
+    <div className="maps-mode-filters" role="group" aria-label="Filter maps by mode">
+      {MODE_FILTERS.map((item) => <button type="button" key={item.value} aria-pressed={filter === item.value} className={filter === item.value ? "active" : ""} onClick={() => onFilter(item.value)}>
+        {item.tone === "all" ? null : <span className={`map-mode-dot tone-${item.tone}`} aria-hidden="true" />}
+        <span>{item.label}</span><span className="maps-mode-filter-count">{counts[item.value]}</span>
+      </button>)}
+      <span className="maps-mode-filters-divider" aria-hidden="true" />
+      <button type="button" aria-pressed={runningOnly} className={`maps-running-filter${runningOnly ? " active" : ""}`} onClick={() => onRunningOnly(!runningOnly)}>
+        <span>Running Only</span><span className="maps-mode-filter-count">{runningCount}</span>
+      </button>
+    </div>
+    <div className="maps-overview-tools">
+      <label className="maps-search"><Search size={16} aria-hidden="true" /><span className="sr-only">Search maps</span><input type="search" value={query} placeholder="Search name or map ID" onChange={(event) => onQuery(event.target.value)} /></label>
+      <div className="maps-overview-actions">
+        <button type="button" className="maps-memory-button" onClick={onOpenMemory}><MemoryStick size={16} aria-hidden="true" /><span>Memory &amp; Startup</span></button>
+      <button type="button" className="maps-expand-all" disabled={filterActive} title={filterActive ? "All matching groups are shown while filtering" : undefined} onClick={onToggleAll}>{allOpen ? "Collapse All" : "Expand All"}</button>
+      <button type="button" className="maps-refresh-button" disabled={refreshing} onClick={onRefresh}>{refreshing ? "Refreshing..." : "Refresh Maps"}</button>
+      </div>
+    </div>
   </div>;
 }
 
@@ -511,7 +804,6 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [sietchPasswordTouched, setSietchPasswordTouched] = useState<Record<string, boolean>>({});
   const [selectedMapName, setSelectedMapName] = useState("");
   const [selectedPartitionId, setSelectedPartitionId] = useState("");
-  const [restartHistory, setRestartHistory] = useState<RestartHistoryResponse | null>(null);
   const [mapSort, setMapSort] = useState<MapSortState>({ column: null, direction: "asc" });
   const [engineMapName, setEngineMapName] = useState("__global__");
   const [enginePartitionId, setEnginePartitionId] = useState("");
@@ -538,7 +830,24 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [startupSettingsOpen, setStartupSettingsOpen] = useState(false);
   const [memory, setMemory] = useState("8");
-  const [modeDraft, setModeDraft] = useState("dynamic");
+  const mapsTabs = usePageTabs("arrakis.mapsTab", MAPS_TABS);
+  const showMapsTab = (id: string) => mapsTabs.layoutEditMode || mapsTabs.active === id;
+  const [mapModeFilter, setMapModeFilter] = useState<MapModeFilter>("all");
+  const [mapQuery, setMapQuery] = useState("");
+  const [runningOnly, setRunningOnly] = useState(false);
+  const [memoryDialogOpen, setMemoryDialogOpen] = useState(false);
+  const [onlinePlayers, setOnlinePlayers] = useState<{ map: string; partitionId: string }[] | null>(null);
+  const [openMapGroups, setOpenMapGroups] = useState<Set<MapGroupKey>>(readOpenMapGroups);
+  // Unsaved run-mode picks from the overview, saved together from the changes bar.
+  const [mapModeDrafts, setMapModeDrafts] = useState<Record<string, MapModeValue>>(readMapModeDrafts);
+  // Kept for this browser tab, so leaving the Maps page or reloading does not
+  // silently drop unsaved picks.
+  useEffect(() => {
+    try {
+      if (Object.keys(mapModeDrafts).length) window.sessionStorage.setItem(MAP_MODE_DRAFTS_KEY, JSON.stringify(mapModeDrafts));
+      else window.sessionStorage.removeItem(MAP_MODE_DRAFTS_KEY);
+    } catch { /* storage blocked: picks stay in memory only */ }
+  }, [mapModeDrafts]);
   const worldFieldId = useId();
   const [editedPolarWorldCounts, setPolarWorldDraft] = useState<{ alwaysOn: string; maximum: string } | null>(null);
   const [polarCombatDraft, setPolarCombatDraft] = useState<Record<number, "pve" | "pvp">>({});
@@ -735,8 +1044,18 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     await loadSietches({ writtenPartitionIds: succeeded ? options.writtenPartitionIds || [] : [] });
     await options.onSettled?.(succeeded);
   }
+  // Online players by map and partition, for the player counts in the table.
+  async function loadOnlinePlayers() {
+    const result = await playersApi.online();
+    setOnlinePlayers((result.rows || []).map((row) => ({
+      map: String(row.partitionMap || "").trim(),
+      partitionId: String(row.partition_id ?? "").trim()
+    })).filter((row) => row.map || row.partitionId));
+  }
   async function loadMaps() {
     if (mapsLoadRef.current) return mapsLoadRef.current;
+    // Behind the in-flight check, so overlapping loads fetch the player list once.
+    void loadOnlinePlayers().catch(() => setOnlinePlayers(null));
     setLoading(true);
     setLoadError("");
     mapsLoadRef.current = (async () => {
@@ -1213,13 +1532,6 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     void refreshDeferredRestartPending();
   }, []);
   useEffect(() => {
-    let active = true;
-    serverApi.restartHistory().then((result) => {
-      if (active) setRestartHistory(result);
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, [mapsResult?.status]);
-  useEffect(() => {
     const persisted = loadPersistedMapsTask();
     if (!persisted?.taskId || persisted.result?.status !== "running") return;
     let cancelled = false;
@@ -1418,6 +1730,117 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     maximum: String(polarWorldCounts?.maximum ?? 1)
   };
   const polarPartitionRows = serverPartitionRows.filter((row) => row.map === "PolarCap_1").sort((a, b) => Number(a.dimension ?? 0) - Number(b.dimension ?? 0) || Number(a.partitionId) - Number(b.partitionId));
+  // Names of a map's Sietches and partitions, so search finds them too.
+  function childSearchNames(map: string) {
+    if (map === "Survival_1") return survivalSietchRows.map((sietch) => `${sietch.displayName} ${sietch.partitionId}`);
+    if (map === "DeepDesert_1") return deepDesertPartitionRows.map((row) => `${deepDesertPartitionName(row)} ${String(row.partitionId || "")}`);
+    if (map === "PolarCap_1") return polarPartitionRows.map((row, index) => `Polar Sink World ${index + 1} ${String(row.partitionId || "")}`);
+    return [];
+  }
+  // Live memory samples grouped by the map they belong to, built once per
+  // render: samples of non-map services (gateway, director) match no row and
+  // are left out of every total.
+  // Each sample goes to the first map it matches, so totals count it once.
+  const samplesByMap = new globalThis.Map<string, LiveMapMemoryRow[]>();
+  for (const sample of liveMemory) {
+    const map = mapRows.map((row) => String(row.map || "")).find((name) => memoryRowBelongsToMap(sample, name));
+    if (map) samplesByMap.set(map, [...(samplesByMap.get(map) || []), sample]);
+  }
+  const memoryForMaps = (maps: string[]) => liveMemoryTotals(maps.flatMap((map) => samplesByMap.get(map) || []));
+  const mapModeCounts = countMapModes(mapRows);
+  // null while the player list is loading or unavailable: counts then stay hidden.
+  // A player row may carry only its partition; the partition list names the map.
+  const partitionMaps = new globalThis.Map(serverPartitionRows.map((row) => [String(row.partitionId || ""), String(row.map || "")] as [string, string]));
+  const playerCounts = onlinePlayers ? countPlayers(onlinePlayers, partitionMaps) : null;
+  const playersOnMap = (map: string) => playerCounts ? playerCounts.byMap.get(normalizeMapKey(map)) || 0 : null;
+  const playersOnPartition = (partitionId: string) => playerCounts && partitionId ? playerCounts.byPartition.get(partitionId) || 0 : null;
+  const mapIsRunning = (row: Record<string, unknown>) => samplesByMap.has(String(row.map || "")) || mapCanForceDespawn(row);
+  const runningMapCount = mapRows.filter(mapIsRunning).length;
+  const searching = Boolean(mapQuery.trim());
+  const mapFilterActive = mapModeFilter !== "all" || searching || runningOnly;
+  const mapGroups = groupMapRows(sortedMapRows.filter((row) => mapMatchesModeFilter(row.mode, mapModeFilter)
+    && (!runningOnly || mapIsRunning(row) || String(row.map || "") === selectedMapName)
+    && (!searching || mapMatchesQuery(String(row.map || ""), mapQuery, childSearchNames(String(row.map || "")))))).map((group) => {
+    const tones = new globalThis.Map<MapModeTone, number>();
+    for (const row of group.rows) {
+      const tone = mapModeTone(row.mode);
+      tones.set(tone, (tones.get(tone) || 0) + 1);
+    }
+    const memory = memoryForMaps(group.rows.map((row) => String(row.map || "")));
+    return {
+      ...group,
+      // A group stays open while one of its maps has its editor open, so the
+      // editor and its save result never disappear behind a collapsed header.
+      open: mapFilterActive || openMapGroups.has(group.key) || group.rows.some((row) => String(row.map || "") === selectedMapName),
+      locked: mapFilterActive || group.rows.some((row) => String(row.map || "") === selectedMapName),
+      summary: {
+        tones: MAP_TONES.filter((tone) => tones.get(tone)).map((tone) => ({ tone, count: tones.get(tone) || 0, label: MAP_TONE_LABELS[tone] })),
+        instances: memory.instances,
+        usedBytes: memory.usedBytes,
+        limitBytes: memory.limitBytes,
+        players: playerCounts ? group.rows.reduce((sum, row) => sum + (playersOnMap(String(row.map || "")) || 0), 0) : null
+      }
+    };
+  });
+  const allMapGroupsOpen = MAP_GROUPS.every((group) => openMapGroups.has(group.key));
+  function updateOpenMapGroups(next: Set<MapGroupKey>) {
+    setOpenMapGroups(next);
+    try { window.localStorage.setItem(OPEN_MAP_GROUPS_KEY, JSON.stringify([...next])); } catch { /* per-viewer convenience only */ }
+  }
+  function toggleMapGroup(key: MapGroupKey) {
+    const next = new Set(openMapGroups);
+    if (next.has(key)) next.delete(key);
+    else next.add(key);
+    updateOpenMapGroups(next);
+  }
+  function toggleAllMapGroups() {
+    updateOpenMapGroups(new Set(allMapGroupsOpen ? [] : MAP_GROUPS.map((group) => group.key)));
+  }
+  const mapsMemoryTotals = memoryForMaps([...samplesByMap.keys()]);
+  const hostMemoryGiB = runtimeSettings?.physicalMemoryGiB || memorySwap?.physicalMemoryGiB || 0;
+  const mapsSummary: MapsSummary = {
+    instances: mapsMemoryTotals.instances,
+    runningMaps: samplesByMap.size,
+    usedBytes: mapsMemoryTotals.usedBytes,
+    limitBytes: mapsMemoryTotals.limitBytes,
+    hostBytes: hostMemoryGiB * 1024 ** 3,
+    sleeping: mapRows.filter((row) => mapModeValue(row.mode) === "dynamic" && !samplesByMap.has(String(row.map || ""))).length,
+    disabled: mapModeCounts.disabled,
+    players: playerCounts ? [...playerCounts.byMap.values()].reduce((sum, count) => sum + count, 0) : null
+  };
+  // Picks that still differ from the saved mode; after a save and refresh the
+  // ones that applied drop out on their own.
+  const pendingModeChanges: MapModeChange[] = mapRows.flatMap((row) => {
+    const map = String(row.map || "");
+    const to = mapModeDrafts[map];
+    const from = mapModeValue(row.mode);
+    if (!to || to === from || !mapModeEditable(row.mode, map)) return [];
+    return [{ map, label: friendlyMapName(map), from, to }];
+  });
+  const pendingModeMaps = new Set(pendingModeChanges.map((change) => change.map));
+  const modeSaveRunning = mapsResultScope === "modes" && mapsResult?.status === "running";
+  // A save or restart already queued or running for a listed map (an editor's
+  // Save Map Settings included) blocks the bar, so a mode is never saved twice.
+  const modeSaveBlocked = pendingModeChanges.some((change) => Object.keys(mapsTaskQueueStates).some((target) => target === mapResultTarget(change.map) || target.startsWith(`${mapResultTarget(change.map)}:`)));
+  // An open map editor follows the mode picked in the table (pending or
+  // saved), so Save Map Settings and the changes bar save the same value and
+  // map-specific fields such as Polar Sink's Always On Worlds appear at once.
+  const editorMapRow = selectedMapName && (!/^(Survival_1|PolarCap_1|DeepDesert_)/i.test(selectedMapName) || !selectedPartitionId)
+    ? mapRows.find((row) => String(row.map || "") === selectedMapName) : undefined;
+  const modeDraft = editorMapRow ? mapModeDrafts[selectedMapName] || modeInputValue(String(editorMapRow.mode || "")) : "dynamic";
+  // Drop picks that the saved state has caught up with (after a save or a
+  // change made elsewhere), so an old pick never resurfaces as unsaved later.
+  const savedModesKey = mapRows.map((row) => `${String(row.map || "")}=${mapModeValue(row.mode)}`).join("|");
+  useEffect(() => {
+    const saved = new globalThis.Map(savedModesKey.split("|").map((entry) => entry.split("=") as [string, string]));
+    setMapModeDrafts((current) => {
+      const stale = Object.keys(current).filter((map) => saved.get(map) === current[map]);
+      if (!stale.length) return current;
+      const next = { ...current };
+      for (const map of stale) delete next[map];
+      return next;
+    });
+  }, [savedModesKey]);
   const polarCombatByPartition = new Map(combatStateByMap.PolarCap_1?.partitions.map((partition) => [partition.partitionId, partition]));
   const polarCombatChanges = Object.entries(polarCombatDraft)
     .map(([world, mode]) => ({ world: Number(world), mode }))
@@ -1611,7 +2034,6 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     setSelectedPartitionId(defaultPartition);
     setSelectedGameCategory("");
     setMemory(memoryInputValue(String(row.memory || "")));
-    setModeDraft(modeInputValue(String(row.mode || "")));
     if (name === "PolarCap_1") {
       setPolarWorldDraft(null);
       setPolarCombatDraft({});
@@ -1631,7 +2053,6 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     setSelectedPartitionId(partitionId);
     setSelectedGameCategory("");
     setMemory(memoryInputValue(partitionMemoryValue(memoryText, partitionId, String(parent?.memory || ""), map)));
-    setModeDraft(modeInputValue(String(parent?.mode || "")));
     void loadSelectedSettings(map, partitionId).catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
   function selectSietch(row: SietchRow) {
@@ -1646,7 +2067,6 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     setSelectedPartitionId(row.partitionId);
     setSelectedGameCategory("");
     setMemory(memoryInputValue(partitionMemoryValue(memoryText, row.partitionId, String(parent?.memory || ""))));
-    setModeDraft(modeInputValue(String(parent?.mode || "")));
     void loadSelectedSettings("Survival_1", row.partitionId).catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
   function selectPartition(next: string) {
@@ -1891,6 +2311,71 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         }
       );
     }
+  }
+  function setMapModeDraft(map: string, savedMode: unknown, next: MapModeValue) {
+    setMapModeDrafts((current) => {
+      const drafts = { ...current };
+      if (next === mapModeValue(savedMode)) delete drafts[map];
+      else drafts[map] = next;
+      return drafts;
+    });
+  }
+  // Saves every unsaved run-mode pick as one task sequence. Only the mode is
+  // written (memoryChanged: false); the result shows in the changes bar.
+  async function saveMapModeChanges() {
+    const changes = pendingModeChanges;
+    if (!changes.length || modeSaveBlocked) return;
+    const disabling = changes.filter((change) => change.to === "disabled");
+    const confirmed = await confirmAction(changes.length === 1 ? `Save the run mode change for ${changes[0].label}?` : `Save ${changes.length} run mode changes?`, {
+      title: "Save Mode Changes",
+      confirmLabel: "Save Mode Changes",
+      danger: disabling.length > 0,
+      warning: disabling.length ? "Disabled maps stay offline and do not start for travel demand. Players on a running map that is disabled are disconnected when it stops." : undefined,
+      details: changes.map((change) => ({ label: change.label, value: `${mapModeLabel(change.from)} → ${mapModeLabel(change.to)}`, tone: change.to === "disabled" ? "danger" : "accent" }))
+    });
+    if (!confirmed) return;
+    const startupTargets: MapStartupTarget[] = [];
+    const actions: MapsTaskAction[] = changes.map((change) => {
+      const row = mapRows.find((item) => String(item.map || "") === change.map) || {};
+      if (change.to === "always-on") {
+        if (change.map === "PolarCap_1") {
+          const alwaysOn = Math.max(1, Math.min(polarWorldCounts?.alwaysOn ?? 1, polarWorldCounts?.maximum ?? 1));
+          for (let worldIndex = 0; worldIndex < alwaysOn; worldIndex++) {
+            const world = polarPartitionRows[worldIndex];
+            if (!world || !mapCanForceDespawn(world)) startupTargets.push({ map: change.map, worldIndex });
+          }
+        } else if (!mapCanForceDespawn(row)) {
+          startupTargets.push({ map: change.map });
+        }
+      }
+      return {
+        label: `${change.label}: ${mapModeLabel(change.to)}`,
+        run: () => mapsApi.saveMapSettings({
+          map: change.map,
+          mode: change.to,
+          memory: memoryCliValue(memoryInputValue(String(row.memory || ""))),
+          modeChanged: true,
+          memoryChanged: false,
+          running: mapRuntimeNeedsLiveApply(row.status),
+          confirmation: "SAVE MAP SETTINGS"
+        })
+      };
+    });
+    await runTaskSequenceAndRefresh(
+      actions,
+      changes.length === 1 ? "Saving Mode Change" : `Saving ${changes.length} Mode Changes`,
+      changes.length === 1 ? "Mode Change Saved" : "Mode Changes Saved",
+      {
+        resultScope: "modes",
+        saveAcceptedMessage: changes.length === 1 ? `${changes[0].label} now runs as ${mapModeLabel(changes[0].to)}.` : `${changes.length} maps now use their new run modes.`,
+        startupTargets: startupTargets.map((target) => captureMapStartup(serverPartitionRows, target)),
+        taskKind: "save",
+        memoryUpdates: [],
+        // A failed step stops the sequence; picks that did not apply stay
+        // listed so they can be saved again.
+        onSettled: async (succeeded) => { if (succeeded) setMapModeDrafts({}); }
+      }
+    );
   }
   function survivalSietchActions({ includeActive, includePartitions, partitionId }: { includeActive: boolean; includePartitions: boolean; partitionId?: string }) {
     const actions: MapsTaskAction[] = [];
@@ -2377,6 +2862,14 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     setModifiersOpen(nextOpen);
     if (nextOpen) setAdvancedOpen(false);
   }
+  // The Modifiers tab is where the modifier editor lives, so opening the tab
+  // opens the editor once the settings have loaded.
+  useEffect(() => {
+    if (mapsTabs.active !== "modifiers" || mapsTabs.layoutEditMode || !modifierSettingsLoaded) return;
+    if (!modifiersOpen && !advancedOpen) setModifiersOpen(true);
+    // Only on entering the tab; a manual collapse afterwards stays collapsed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapsTabs.active, modifierSettingsLoaded]);
   const modifiersAvailable = modifierSettingsLoaded;
   const advancedAvailable = modifierSettingsLoaded;
   const runtimeParallelismValue = runtimeSettings?.alwaysOnStartupParallelism ?? 1;
@@ -2386,7 +2879,24 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     || (hostMemoryReserveMode === "custom") !== Boolean(runtimeSettings?.hostMemoryReserveConfigured)
     || hostMemoryReserveMode === "custom" && Number(hostMemoryReserve) !== runtimeSettings?.hostMemoryReserveGiB);
   return <section className="panel maps-panel">
-    <div className="panel-title maps-page-header"><h2>Maps & Sietches</h2><div className="maps-title-actions"><div className="memory-feature-toggle"><InfoTooltip id="memory-balancer-help" label="About Memory Balancer">Memory Balancer redistributes existing physical RAM limits between running map containers. It does not create additional memory.</InfoTooltip><button className={`switch-toggle maps-memory-balancer-toggle ${memoryBalancer?.enabled ? "enabled" : "disabled"}`} disabled={memoryBalancerSaving} onClick={() => run(toggleMemoryBalancer)}><span className="switch-label">Memory Balancer</span><strong className="switch-state">{memoryBalancer?.enabled ? "ON" : "OFF"}</strong></button></div><div className="memory-feature-toggle"><InfoTooltip id="memory-swap-help" label="About Memory Swap">Memory Swap adds controlled per-map emergency swap limits and can create a Console-managed host swap file. Turning it off removes those custom controls and restores Docker's normal swap behavior without changing existing host swap.</InfoTooltip><button className={`switch-toggle maps-memory-swap-toggle ${memorySwap?.enabled ? "enabled" : "disabled"}`} disabled={memorySwapSaving || !memorySwap} onClick={() => run(() => saveMemorySwap(!memorySwap?.enabled))}><span className="switch-label">Memory Swap</span><strong className="switch-state">{memorySwap?.enabled ? "ON" : "OFF"}</strong></button></div><button className="maps-refresh-button" disabled={loading} onClick={() => run(loadMaps)}>{loading ? "Refreshing..." : "Refresh Maps"}</button></div></div>
+    <div className="panel-title maps-page-header"><h2>Maps & Sietches</h2></div>
+    {!mapsTabs.layoutEditMode && <PageTabBar tabs={MAPS_TABS} active={mapsTabs.active} onSelect={mapsTabs.select} label="Maps sections" idPrefix="maps-tab" panelId="maps-tab-panel" />}
+    <div id="maps-tab-panel" role={mapsTabs.layoutEditMode ? undefined : "tabpanel"} aria-labelledby={mapsTabs.layoutEditMode ? undefined : `maps-tab-${mapsTabs.active}`} className="maps-tab-panel">
+    {showMapsTab("overview") && memoryBalancer?.enabled && memoryBalancer.lastError ? <div className="maps-overview-alert danger" role="alert">
+      <AlertTriangle size={16} aria-hidden="true" /><span>Memory Balancer error: {memoryBalancer.lastError}</span>
+      <button type="button" className="secondary" onClick={() => setMemoryDialogOpen(true)}>Open Memory & Startup</button>
+    </div> : null}
+    {showMapsTab("overview") && !showMapsTab("modifiers") && deferredRestartPending.pending ? <div className="maps-overview-alert warning" role="status">
+      <span className="badge badge-warn">Pending Restart</span><span>{deferredRestartPending.label || "Settings"} saved — apply at the next battlegroup restart.</span>
+      <button type="button" className="secondary" onClick={() => mapsTabs.select("modifiers")}>Open Modifiers</button>
+    </div> : null}
+    {!showMapsTab("overview") && pendingModeChanges.length ? <div className="maps-overview-alert warning" role="status">
+      <span className="badge badge-warn">Unsaved</span><span>{pendingModeChanges.length === 1 ? "1 run mode change is not saved yet." : `${pendingModeChanges.length} run mode changes are not saved yet.`}</span>
+      <button type="button" className="secondary" onClick={() => mapsTabs.select("overview")}>Review in Overview</button>
+    </div> : null}
+    {showMapsTab("overview") && <MapsSummaryCards summary={mapsSummary} />}
+    {memoryDialogOpen && <MapsSettingsDialog title="Memory & Startup" onClose={() => setMemoryDialogOpen(false)}><div className="maps-memory-tab">
+    <div className="maps-memory-toggles"><div className="memory-feature-toggle"><InfoTooltip id="memory-balancer-help" label="About Memory Balancer">Memory Balancer redistributes existing physical RAM limits between running map containers. It does not create additional memory.</InfoTooltip><button className={`switch-toggle maps-memory-balancer-toggle ${memoryBalancer?.enabled ? "enabled" : "disabled"}`} disabled={memoryBalancerSaving} onClick={() => run(toggleMemoryBalancer)}><span className="switch-label">Memory Balancer</span><strong className="switch-state">{memoryBalancer?.enabled ? "ON" : "OFF"}</strong></button></div><div className="memory-feature-toggle"><InfoTooltip id="memory-swap-help" label="About Memory Swap">Memory Swap adds controlled per-map emergency swap limits and can create a Console-managed host swap file. Turning it off removes those custom controls and restores Docker's normal swap behavior without changing existing host swap.</InfoTooltip><button className={`switch-toggle maps-memory-swap-toggle ${memorySwap?.enabled ? "enabled" : "disabled"}`} disabled={memorySwapSaving || !memorySwap} onClick={() => run(() => saveMemorySwap(!memorySwap?.enabled))}><span className="switch-label">Memory Swap</span><strong className="switch-state">{memorySwap?.enabled ? "ON" : "OFF"}</strong></button></div></div>
     {memoryBalancer?.enabled ? <div className={`maps-memory-balancer-status ${memoryBalancer.lastError ? "danger" : ""}`}>{memoryBalancer.lastError ? `Memory Balancer error: ${memoryBalancer.lastError}` : memoryBalancer.lastMessage || "Memory Balancer is monitoring running maps"}</div> : null}
     {memorySwap?.enabled ? <div className="memory-swap-panel">
       <div className="memory-swap-summary">
@@ -2409,39 +2919,41 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       </div>
     </div> : null}
     {memorySwapResult ? <div className="maps-result-slot"><HomeTaskResultCard result={memorySwapResult} /></div> : null}
+    <div className={`playerAdmin_toggle maps-startup-toggle ${startupSettingsOpen ? "open" : ""}`}>
+      <button className="playerAdmin_toggleHeader" aria-label={startupSettingsOpen ? "Collapse Always-On Startup" : "Expand Always-On Startup"} onClick={() => setStartupSettingsOpen(!startupSettingsOpen)}>{startupSettingsOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Always-On Startup</span></button>
+      {startupSettingsOpen && <div className="playerAdmin_toggleBody maps-startup-settings">
+      <div className="maps-startup-settings-copy">
+        <strong>Parallel Map Warmup</strong>
+        <p>Controls Always-On map warmup only. Dynamic maps requested by player travel are not blocked by this protection.</p>
+        <p>Automatic protection preserves 15% of physical RAM, with a 4 GB minimum. Swap remains emergency headroom rather than normal startup capacity.</p>
+        {runtimeSettings?.hostMemorySafetyLimited ? <p className="warning">This host is limited to {runtimeSettings.maxAlwaysOnStartupParallelism} parallel start{runtimeSettings.maxAlwaysOnStartupParallelism === 1 ? "" : "s"} to preserve {runtimeSettings.hostMemoryReserveGiB} GB of its {runtimeSettings.physicalMemoryGiB} GB RAM.</p> : null}
+      </div>
+      <div className="maps-startup-settings-line">
+        <label className="memory-number-field">Parallel Starts<input type="number" min="1" max={runtimeParallelismMax} step="1" value={startupParallelism} onChange={(event) => setStartupParallelism(event.target.value)} /></label>
+        <div className="memory-feature-toggle maps-host-memory-protection"><InfoTooltip id="always-on-memory-protection-help" label="About Always-On host memory protection">Prevents automatic Always-On map startup from consuming the physical RAM reserved for the host. Dynamic maps requested by player travel are not subject to this check.</InfoTooltip><button type="button" className={`switch-toggle ${hostMemoryProtection ? "enabled" : "disabled"}`} disabled={runtimeSettingsSaving} onClick={() => setHostMemoryProtection((enabled) => !enabled)}><span className="switch-label">Host Memory Protection</span><strong className="switch-state">{hostMemoryProtection ? "ON" : "OFF"}</strong></button></div>
+        {hostMemoryProtection ? <label className="compact-select">Physical RAM Reserve<select value={hostMemoryReserveMode} disabled={runtimeSettingsSaving} onChange={(event) => {
+          const mode = event.target.value as "automatic" | "custom";
+          setHostMemoryReserveMode(mode);
+          if (mode === "automatic") setHostMemoryReserve(String(runtimeSettings?.automaticHostMemoryReserveGiB || 4));
+        }}><option value="automatic">Automatic ({runtimeSettings?.automaticHostMemoryReserveGiB || 4} GB)</option><option value="custom">Custom</option></select></label> : null}
+        {hostMemoryProtection && hostMemoryReserveMode === "custom" ? <label className="maps-host-memory-reserve">Reserve<span className="maps-host-memory-reserve-input"><input type="number" min="1" max={Math.max(1, (runtimeSettings?.physicalMemoryGiB || 2) - 1)} step="1" value={hostMemoryReserve} onChange={(event) => setHostMemoryReserve(event.target.value)} /><span>GB</span></span></label> : null}
+        <button className="maps-startup-settings-save" disabled={!startupParallelismDirty || runtimeSettingsSaving} onClick={() => run(saveRuntimeSettings)}>{runtimeSettingsSaving ? "Saving..." : "Save Settings"}</button>
+        {runtimeSettingsResult ? <span className={`inline-task-result map-action-result maps-startup-result result-${inlineTaskResultClass(runtimeSettingsResult)}`}>
+          <strong>{runtimeSettingsResult.title}</strong>
+          {runtimeSettingsResult.message && <span className="inline-task-message">{runtimeSettingsResult.message}</span>}
+        </span> : null}
+      </div>
+      </div>}
+    </div>
+    </div></MapsSettingsDialog>}
+    {showMapsTab("overview") && <>
     {mapsResult && mapsResultScope === "maps" && (
       (!isDeepDesertLayoutResult(mapsResult) && !isForceDespawnResult(mapsResult) && !isForceSpawnResult(mapsResult) && !isMapSettingsResult(mapsResult) && !isSietchRestartResult(mapsResult)) ||
       (mapsResult.status === "running" && !mapsResultInEditor)
     ) ? <div className="maps-result-slot"><HomeTaskResultCard result={mapsResult} /></div> : null}
-    <section className="action-section">
-      <h4>Maps Overview</h4>
+    <section className="action-section maps-overview-section">
       <MapModeGuide />
-      <div className={`playerAdmin_toggle maps-startup-toggle ${startupSettingsOpen ? "open" : ""}`}>
-        <button className="playerAdmin_toggleHeader" aria-label={startupSettingsOpen ? "Collapse Always-On Startup" : "Expand Always-On Startup"} onClick={() => setStartupSettingsOpen(!startupSettingsOpen)}>{startupSettingsOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Always-On Startup</span></button>
-        {startupSettingsOpen && <div className="playerAdmin_toggleBody maps-startup-settings">
-        <div className="maps-startup-settings-copy">
-          <strong>Parallel Map Warmup</strong>
-          <p>Controls Always-On map warmup only. Dynamic maps requested by player travel are not blocked by this protection.</p>
-          <p>Automatic protection preserves 15% of physical RAM, with a 4 GB minimum. Swap remains emergency headroom rather than normal startup capacity.</p>
-          {runtimeSettings?.hostMemorySafetyLimited ? <p className="warning">This host is limited to {runtimeSettings.maxAlwaysOnStartupParallelism} parallel start{runtimeSettings.maxAlwaysOnStartupParallelism === 1 ? "" : "s"} to preserve {runtimeSettings.hostMemoryReserveGiB} GB of its {runtimeSettings.physicalMemoryGiB} GB RAM.</p> : null}
-        </div>
-        <div className="maps-startup-settings-line">
-          <label className="memory-number-field">Parallel Starts<input type="number" min="1" max={runtimeParallelismMax} step="1" value={startupParallelism} onChange={(event) => setStartupParallelism(event.target.value)} /></label>
-          <div className="memory-feature-toggle maps-host-memory-protection"><InfoTooltip id="always-on-memory-protection-help" label="About Always-On host memory protection">Prevents automatic Always-On map startup from consuming the physical RAM reserved for the host. Dynamic maps requested by player travel are not subject to this check.</InfoTooltip><button type="button" className={`switch-toggle ${hostMemoryProtection ? "enabled" : "disabled"}`} disabled={runtimeSettingsSaving} onClick={() => setHostMemoryProtection((enabled) => !enabled)}><span className="switch-label">Host Memory Protection</span><strong className="switch-state">{hostMemoryProtection ? "ON" : "OFF"}</strong></button></div>
-          {hostMemoryProtection ? <label className="compact-select">Physical RAM Reserve<select value={hostMemoryReserveMode} disabled={runtimeSettingsSaving} onChange={(event) => {
-            const mode = event.target.value as "automatic" | "custom";
-            setHostMemoryReserveMode(mode);
-            if (mode === "automatic") setHostMemoryReserve(String(runtimeSettings?.automaticHostMemoryReserveGiB || 4));
-          }}><option value="automatic">Automatic ({runtimeSettings?.automaticHostMemoryReserveGiB || 4} GB)</option><option value="custom">Custom</option></select></label> : null}
-          {hostMemoryProtection && hostMemoryReserveMode === "custom" ? <label className="maps-host-memory-reserve">Reserve<span className="maps-host-memory-reserve-input"><input type="number" min="1" max={Math.max(1, (runtimeSettings?.physicalMemoryGiB || 2) - 1)} step="1" value={hostMemoryReserve} onChange={(event) => setHostMemoryReserve(event.target.value)} /><span>GB</span></span></label> : null}
-          <button className="maps-startup-settings-save" disabled={!startupParallelismDirty || runtimeSettingsSaving} onClick={() => run(saveRuntimeSettings)}>{runtimeSettingsSaving ? "Saving..." : "Save Settings"}</button>
-          {runtimeSettingsResult ? <span className={`inline-task-result map-action-result maps-startup-result result-${inlineTaskResultClass(runtimeSettingsResult)}`}>
-            <strong>{runtimeSettingsResult.title}</strong>
-            {runtimeSettingsResult.message && <span className="inline-task-message">{runtimeSettingsResult.message}</span>}
-          </span> : null}
-        </div>
-        </div>}
-      </div>
+      <MapsOverviewToolbar filter={mapModeFilter} counts={mapModeCounts} query={mapQuery} allOpen={allMapGroupsOpen} filterActive={mapFilterActive} runningOnly={runningOnly} runningCount={runningMapCount} onRunningOnly={setRunningOnly} refreshing={loading} onRefresh={() => run(loadMaps)} onOpenMemory={() => setMemoryDialogOpen(true)} onFilter={setMapModeFilter} onQuery={setMapQuery} onToggleAll={toggleAllMapGroups} />
       {loading && !mapRows.length && <div className="empty"><span className="loading-dots">Loading Maps</span></div>}
       {!loading && loadError && !mapRows.length && <div className="result-panel"><strong>Map list could not be loaded.</strong><p>{loadError}</p><button onClick={() => run(loadMaps)}>Retry</button></div>}
       {mapRows.length ? <div className="table-wrap maps-overview-table-wrap"><table className="maps-overview-table"><thead><tr>{MAP_SORT_COLUMNS.map(([column, label]) => {
@@ -2451,7 +2963,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             <span>{label}</span><span className={`sort-indicator ${active ? "active" : ""}`} aria-hidden="true">{active ? (mapSort.direction === "asc" ? "↑" : "↓") : "↕"}</span>
           </button>
         </th>;
-      })}<th className="actions-column">Action</th></tr></thead><tbody>{sortedMapRows.map((row) => {
+      })}<th className="actions-column">Action</th></tr></thead><tbody>{mapGroups.map((group) => <Fragment key={group.key}>
+        <MapGroupHeaderRow group={group} open={group.open} locked={group.locked} summary={group.summary} onToggle={() => toggleMapGroup(group.key)} />
+        {group.open && group.rows.map((row) => {
         const rowName = String(row.map || "");
         const isSurvivalRow = rowName === "Survival_1";
         const isDeepDesertRow = /^DeepDesert_/i.test(rowName);
@@ -2511,18 +3025,17 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         const instanceName = primaryDeepDesertPartition
           ? deepDesertRowName(primaryDeepDesertName, primaryDeepDesertPartition)
           : isPolarRow && polarHasChildren ? "World 1" : undefined;
-        return <Fragment key={rowName}><tr><td><MapDisplayName mapId={rowName} hideMapId={isPolarRow} instanceName={instanceName} sietch={isSurvivalRow ? primarySurvivalSietch : null} draft={isSurvivalRow ? primaryDraft : undefined} combatState={primaryCombat?.configuredState || (isSurvivalRow || isDeepDesertRow || primaryPolarWorld ? "UNKNOWN" : undefined)} combatRestartRequired={Boolean(primaryCombat?.configurationDrift)} /></td><td><MapRuntimeStatus value={displayStatus} detail={row.statusDetail} /></td><td>{String(row.mode || "Not Available")}</td><td><MemoryUsageBar row={memoryRow} fallback={isPolarRow ? (canForceDespawn ? "Waiting for Sample" : "Unallocated") : liveMemoryFallback(row)} configuredLimit={isPolarRow ? undefined : row.memory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMap(row)}>{isSelected ? "Close" : "Edit"}</button></td></tr>
+        return <Fragment key={rowName}><tr className={isSelected ? "map-row-selected" : pendingModeMaps.has(rowName) ? "map-row-pending" : undefined}><td><div className="map-name-cell"><MapDisplayName mapId={rowName} hideMapId={isPolarRow} instanceName={instanceName} sietch={isSurvivalRow ? primarySurvivalSietch : null} draft={isSurvivalRow ? primaryDraft : undefined} combatState={primaryCombat?.configuredState || (isSurvivalRow || isDeepDesertRow || primaryPolarWorld ? "UNKNOWN" : undefined)} combatRestartRequired={Boolean(primaryCombat?.configurationDrift)} /></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={displayStatus} detail={row.statusDetail} />{canForceDespawn ? <MapPlayerCount count={(isSurvivalRow || isDeepDesertRow || (isPolarRow && polarHasChildren)) && primaryPartitionId ? playersOnPartition(primaryPartitionId) : playersOnMap(rowName)} /> : null}</div></td><td><MapModeMenu mapId={rowName} mapLabel={friendlyMapName(rowName)} mode={row.mode} draft={mapModeDrafts[rowName]} allowed={requiresFreshProcess ? ["dynamic", "disabled"] : undefined} busy={Boolean(rowTaskQueueState) || polarChildBusy || modeSaveRunning} onSelect={(next) => setMapModeDraft(rowName, row.mode, next)} /></td><td><MemoryUsageBar row={memoryRow} fallback={isPolarRow ? (canForceDespawn ? "Waiting for Sample" : "Unallocated") : liveMemoryFallback(row)} configuredLimit={isPolarRow ? undefined : row.memory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMap(row)}>{isSelected ? "Close" : "Edit"}</button></td></tr>
           {isSelected && <tr className="inline-edit-row" key={`${rowName}-edit`}><td colSpan={5}>
             <section className="inline-edit-panel">
-              <div className="panel-title"><h4>Edit {isPolarRow ? "Polar Sink" : isDeepDesertRow && primaryDeepDesertName ? primaryDeepDesertName : rowName}</h4></div>
-              <KeyValueGrid items={[["Status", displayStatus], ["Mode", row.mode], ["Memory", row.memory], ["Dimensions", row.dimensions], ["Last Restart", mapRestartReading(restartHistory, rowName, primaryPartitionId, true)], ...(isSurvivalRow && primarySurvivalSietch ? [["Password", primarySurvivalSietch.passwordSet ? "Set" : "Not Set"] as [string, unknown]] : [])]} />
               {requiresFreshProcess
                 ? <p className="muted">{rowName === "CB_Overland_S_06"
                   ? <>Smuggler&apos;s Run stays Dynamic so its instance is retired as soon as it becomes empty and the next visit starts with fresh vehicle permissions.</>
                   : <>This story map stays Dynamic so its completed instance is retired and the next visit starts in a fresh server process.</>}</p>
                 : isVehicleDeployMap(rowName) && <p className="muted">Vehicle-deploy Overland maps use Overmap Active instead of Always On by default to avoid vehicle ownership restore races during startup.</p>}
               <div className="action-line">
-                <label className="compact-select">Mode<select value={modeDraft} disabled={String(row.mode) === "Core Map"} onChange={(event) => setModeDraft(event.target.value)}><option value="dynamic">Dynamic</option>{!requiresFreshProcess && <option value="always-on">Always On</option>}{!requiresFreshProcess && <option value="overmap-active">Overmap Active</option>}<option value="disabled">Disabled</option></select></label>
+                {/* The run mode is chosen in the table's Mode column (one place for
+                    every map); this editor saves memory and map-specific settings. */}
                 <label className="memory-number-field">{isPolarRow ? "Memory per World" : "Memory"}<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
                 <span className="unit-label">GB</span>
                 {isSurvivalRow && <label className="memory-number-field">Active Sietches<input type="number" min="1" max="64" step="1" value={activeSietches} onChange={(event) => setActiveSietches(event.target.value)} /></label>}
@@ -2630,8 +3143,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             const lastResult = mapsResultTarget === target && mapsResultScope === "maps" ? mapsResult : null;
             const running = mapCanForceDespawn({ status });
             return <tr key={partitionId} className="sietch-child-row">
-                <td><span className="map-display-name-primary">{name}<CombatStatusBadge state={combat?.configuredState || "UNKNOWN"} restartRequired={combat?.configurationDrift} /></span><span className="sietch-child-meta">Partition {partitionId}</span></td>
-                <td><MapRuntimeStatus value={status} /></td>
+                <td><div className="map-name-cell"><div><span className="map-display-name-primary">{name}<CombatStatusBadge state={combat?.configuredState || "UNKNOWN"} restartRequired={combat?.configurationDrift} /></span><span className="sietch-child-meta">Partition {partitionId}</span></div></div></td>
+                <td><div className="map-status-cell"><MapRuntimeStatus value={status} />{running ? <MapPlayerCount count={playersOnPartition(partitionId)} /> : null}</div></td>
                 <td>{pinned ? "Always On" : row.mode === "Always On" ? "Dynamic" : String(row.mode || "Dynamic")}</td>
                 <td><MemoryUsageBar row={measuredMemory} fallback={running ? "Waiting for Sample" : "Unallocated"} swapEnabled={Boolean(memorySwap?.enabled)} /></td>
                 <td className="actions-column"><div className="action-line">
@@ -2661,10 +3174,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             const resolvedChildCombatRow = combatStateByMap["DeepDesert_1"]?.partitions.find((p) => p.partitionId === String(deepRow.partitionId || "")) || null;
             const childCombatRow = deepDesertLayoutCombatRow(deepRow, resolvedChildCombatRow, deepDesertLayoutConfiguring, deepDesertThirdRoleDraft);
             const childName = deepDesertPartitionName(deepRow, childCombatRow);
-            return <Fragment key={`deepdesert-${String(deepRow.partitionId || deepRow.dimension || "")}`}><tr className="sietch-child-row"><td><MapDisplayName mapId="DeepDesert_1" instanceName={deepDesertRowName(childName, deepRow)} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {String(deepRow.partitionId || "Unknown")} / Dimension {String(deepRow.dimension || "Unknown")}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></td><td><MapRuntimeStatus value={childStatus} /></td><td>{String(row.mode || "Dynamic")}</td><td><MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback({ ...row, status: childStatus })} configuredLimit={deepMemory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMapPartition("DeepDesert_1", deepRow)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
+            return <Fragment key={`deepdesert-${String(deepRow.partitionId || deepRow.dimension || "")}`}><tr className="sietch-child-row"><td><div className="map-name-cell"><div><MapDisplayName mapId="DeepDesert_1" instanceName={deepDesertRowName(childName, deepRow)} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {String(deepRow.partitionId || "Unknown")} / Dimension {String(deepRow.dimension || "Unknown")}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></div></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={childStatus} />{childCanForceDespawn ? <MapPlayerCount count={playersOnPartition(String(deepRow.partitionId || ""))} /> : null}</div></td><td><span className="map-mode-follows">{followsModeLabel(row.mode)}</span></td><td><MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback({ ...row, status: childStatus })} configuredLimit={deepMemory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMapPartition("DeepDesert_1", deepRow)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
               {childSelected && <tr className="inline-edit-row"><td colSpan={5}><section className="inline-edit-panel">
-                <div className="panel-title"><h4>Edit {childName}</h4></div>
-                <KeyValueGrid items={[["Name", childName], ["Role", childCombatRow?.configuredState === "PVP" ? "PvP" : childCombatRow?.configuredState === "PVE" ? "PvE" : "Not Available"], ["Partition", deepRow.partitionId], ["Dimension", deepRow.dimension], ["Status", childStatus], ["Memory", deepMemory], ["Last Restart", mapRestartReading(restartHistory, "DeepDesert_1", String(deepRow.partitionId || ""))]]} />
                 <div className="action-line">
                   <label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
                   <span className="unit-label">GB</span>
@@ -2702,10 +3213,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             const childMapSettingsResultActive = Boolean(childResultActive && mapsResult && mapsResultScope === "maps" && isMapSettingsResult(mapsResult));
             const childSietchRestartResultActive = Boolean(childResultActive && mapsResult && mapsResultScope === "maps" && isSietchRestartResult(mapsResult));
             const childCombatRow = combatStateByMap["Survival_1"]?.partitions.find((partition) => partition.partitionId === sietch.partitionId) || null;
-            return <Fragment key={`sietch-${sietch.partitionId}`}><tr className="sietch-child-row"><td><MapDisplayName mapId="Survival_1" sietch={sietch} draft={draft} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {sietch.partitionId} / Dimension {sietch.dimension}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></td><td><MapRuntimeStatus value={childStatus} /></td><td>Sietch</td><td>{sietch.active ? <MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback(row)} configuredLimit={sietchMemory} swapEnabled={Boolean(memorySwap?.enabled)} /> : <span className="muted">Unallocated</span>}</td><td className="actions-column"><button className="stable-action-button" onClick={() => selectSietch(sietch)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
+            return <Fragment key={`sietch-${sietch.partitionId}`}><tr className="sietch-child-row"><td><div className="map-name-cell"><div><MapDisplayName mapId="Survival_1" sietch={sietch} draft={draft} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {sietch.partitionId} / Dimension {sietch.dimension}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></div></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={childStatus} />{sietch.active ? <MapPlayerCount count={playersOnPartition(sietch.partitionId)} /> : null}</div></td><td><span className="map-mode-follows">Sietch</span></td><td>{sietch.active ? <MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback(row)} configuredLimit={sietchMemory} swapEnabled={Boolean(memorySwap?.enabled)} /> : <span className="muted">Unallocated</span>}</td><td className="actions-column"><button className="stable-action-button" onClick={() => selectSietch(sietch)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
               {childSelected && <tr className="inline-edit-row"><td colSpan={5}><section className="inline-edit-panel">
-                <div className="panel-title"><h4>Edit {sietch.displayName}</h4></div>
-                <KeyValueGrid items={[["Partition", sietch.partitionId], ["Dimension", sietch.dimension], ["Status", childStatus], ["Memory", sietchMemory], ["Last Restart", mapRestartReading(restartHistory, "Survival_1", sietch.partitionId)], ["Password", sietch.passwordSet ? "Set" : "Not Set"]]} />
                 <div className="action-line">
                   <label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
                   <span className="unit-label">GB</span>
@@ -2727,10 +3236,15 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             </Fragment>;
           })}
         </Fragment>;
-      })}</tbody></table></div> : null}
+      })}</Fragment>)}</tbody></table></div> : null}
+      {mapRows.length && !mapGroups.length ? <p className="empty maps-filter-empty">No maps match this filter.</p> : null}
+      <MapModeChangesBar changes={pendingModeChanges} result={mapsResultScope === "modes" ? mapsResult : null} saving={modeSaveRunning} blocked={modeSaveBlocked}
+        onDiscard={() => setMapModeDrafts({})} onSave={() => run(saveMapModeChanges)} />
       {loadError && mapRows.length ? <p className="danger-note">Some map data could not be refreshed: {loadError}</p> : null}
       {memoryError && <p className="danger-note">Live memory could not be read: {memoryError}</p>}
     </section>
+    </>}
+    {showMapsTab("modifiers") && <div className="maps-modifiers-tab">
     {(modifierDirtySummary || (mapsResult && mapsResultScope === "modifiers") || deferredRestartPending.pending) && <div className="maps-modifier-status-slot">
       {modifierDirtySummary && <p className="dirty-note">Unsaved changes: {modifierDirtySummary}</p>}
       {deferredRestartPending.pending && <div className="maps-deferred-restart-banner">
@@ -2853,6 +3367,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         <article className="raw-editor-card"><div className="panel-title"><h4>UserEngine.ini</h4><div className="action-row"><button onClick={() => downloadIni("engine")}>Download</button><label className="button-link">Import<input className="hidden-file-input" type="file" accept=".ini,text/plain" onChange={(event) => run(async () => { await importIni("engine", event.target.files?.[0] || null); })} /></label></div></div><textarea value={rawEngine} onChange={(event) => setRawEngine(event.target.value)} rows={14} /><div className="action-row"><button disabled={!rawEngineDirty} onClick={() => run(() => saveRaw("engine"))}>Save</button><button disabled={!rawEngineDirty} onClick={() => setRawEngine(rawEngineOriginal)}>Discard Changes</button><button className="danger" onClick={() => run(async () => { if (await confirmAction("Restore UserEngine gameplay defaults? Server name, password, Port, and IGWPort will be preserved.")) await runTaskAndRefresh(() => mapsApi.resetUserSettings({ scope: "engine", confirmation: "RESTORE MAP DEFAULTS" }), "Restoring UserEngine defaults", "UserEngine Defaults Restored", { resultScope: "modifiers", restartAcceptedMessage: "Defaults restored successfully. The maps are restarting and should be back up soon.", onRestartAccepted: () => setRawEngineOriginal(rawEngine) }); await loadUserEngine(); })}>Restore Defaults</button></div></article>
         <article className="raw-editor-card"><div className="panel-title"><h4>UserGame.ini</h4><div className="action-row"><button onClick={() => downloadIni("game")}>Download</button><label className="button-link">Import<input className="hidden-file-input" type="file" accept=".ini,text/plain" onChange={(event) => run(async () => { await importIni("game", event.target.files?.[0] || null); })} /></label></div></div><textarea value={rawGame} onChange={(event) => setRawGame(event.target.value)} rows={14} /><div className="action-row"><button disabled={!rawGameDirty} onClick={() => run(() => saveRaw("game"))}>Save</button><button disabled={!rawGameDirty} onClick={() => setRawGame(rawGameOriginal)}>Discard Changes</button><button className="danger" onClick={() => run(restoreRawGameDefaults)}>{userGameName ? "Restore Defaults" : "Restore All UserGame Defaults"}</button></div></article>
       </div></div>}
+    </div>
+    </div>}
     </div>
   </section>;
 }
@@ -3360,7 +3876,8 @@ function SettingControl({ field, value, onChange, matchRegion }: { field: UserSe
         {field.clientFile && <span className="badge badge-info" title={`Also requires updating the client's ${field.clientFile}.`}>Client &quot;{field.clientFile}&quot;</span>}
         {modified && <ModifiedBadge field={field} label={label} onReset={() => onChange(field.default ?? "")} />}
       </span>}
-      <label htmlFor={inputId}><strong>{label}</strong></label>
+      {/* A label click activates a switch; for True/False fields the name only names it. */}
+      <label htmlFor={inputId} onClick={booleanSettingValues(field) ? (event) => event.preventDefault() : undefined}><strong>{label}</strong></label>
       <small>{field.key || field.id}</small>
     </div>
     {field.description && <span className="settings-field-description"><Info size={14} aria-hidden="true" /><span className="settings-field-description-text">{field.description}</span></span>}
@@ -3369,11 +3886,32 @@ function SettingControl({ field, value, onChange, matchRegion }: { field: UserSe
   </div>;
 }
 
+// True/False modifiers as a switch. Option lists that only hold True/False
+// keep their own spelling of the two values.
+function booleanSettingValues(field: UserSettingField): [string, string] | null {
+  if (field.options?.length) {
+    const on = field.options.find((option) => /^true$/i.test(option));
+    const off = field.options.find((option) => /^false$/i.test(option));
+    return field.options.length === 2 && on && off ? [on, off] : null;
+  }
+  return field.type === "boolean" ? ["True", "False"] : null;
+}
+
+function SettingSwitch({ inputId, checked, onLabel, offLabel, disabled, onChange }: { inputId: string; checked: boolean; onLabel: string; offLabel: string; disabled?: boolean; onChange: (checked: boolean) => void }) {
+  return <button type="button" id={inputId} role="switch" aria-checked={checked} disabled={disabled}
+    className={`setting-switch ${checked ? "on" : "off"}`} onClick={() => onChange(!checked)}>
+    <span className="setting-switch-track" aria-hidden="true"><span className="setting-switch-thumb" /></span>
+    <span className="setting-switch-text">{checked ? onLabel : offLabel}</span>
+  </button>;
+}
+
 function SettingInput({ field, value, inputId, onChange, disabled }: { field: UserSettingField; value: string; inputId: string; onChange: (value: string) => void; disabled?: boolean }) {
-  const input = field.options?.length
+  const booleanValues = booleanSettingValues(field);
+  const input = booleanValues
+    ? <SettingSwitch inputId={inputId} checked={normalizeBooleanText(value) === "True"} onLabel={booleanValues[0]} offLabel={booleanValues[1]} disabled={disabled}
+      onChange={(checked) => onChange(checked ? booleanValues[0] : booleanValues[1])} />
+    : field.options?.length
     ? <select id={inputId} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select>
-    : field.type === "boolean"
-    ? <select id={inputId} value={normalizeBooleanText(value)} disabled={disabled} onChange={(event) => onChange(event.target.value)}><option value="True">True</option><option value="False">False</option></select>
     : field.type === "integer" || field.type === "number"
       ? <input id={inputId} type="number" step={field.type === "integer" ? "1" : "any"} min={field.minimum ?? undefined} max={field.maximum ?? undefined} placeholder={field.allowEmpty ? "Use inherited or game defaults" : undefined} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
       : String(value).length > 72 || value.includes("(")
@@ -3518,11 +4056,14 @@ export function CombatStatusBadge({ state, restartRequired = false }: { state: P
   return <span className={`combat-status-badge combat-status-${normalized.toLowerCase()}`}>{label}<InfoTooltip id={helpId} label={`About ${label} combat settings`} portal>{title}</InfoTooltip></span>;
 }
 
+// The status pill is the row's one status indicator. Anything but Ready gets
+// an info button whose overlay says what the state means and why.
 export function MapRuntimeStatus({ value, detail }: { value: unknown; detail?: unknown }) {
   const label = String(value || "Not Available");
   const explanation = String(detail || mapRuntimeStatusDetail(label));
-  return <span className="map-runtime-status" title={explanation}>
-    <StatusPill value={label} />
+  const tooltipId = useId();
+  return <span className="map-runtime-status">
+    <span className="map-runtime-status-line"><StatusPill value={label} />{/^Ready$/i.test(label) ? null : <InfoTooltip id={`map-status-${tooltipId}`} label={`About status ${label}`} portal>{detail ? `${mapRuntimeStatusDetail(label)} ${String(detail)}` : explanation}</InfoTooltip>}</span>
     {detail ? <small className="map-runtime-status-detail">{String(detail)}</small> : null}
   </span>;
 }
@@ -3699,23 +4240,64 @@ const SIETCH_PARTITION_IDS_UNREADABLE =
 function memoryForMap(rows: LiveMapMemoryRow[], map: string, row?: Record<string, unknown>) {
   const normalized = normalizeMapKey(map);
   const partitionId = String(row?.partitionId || row?.partition || "").trim();
-  const containerMap = normalizeContainerMapKey(map);
   const partitionMatch = partitionId ? rows.find((memoryRow) => {
     const container = memoryRow.container.toLowerCase();
     return container.endsWith(`-${partitionId.toLowerCase()}`);
   }) || null : null;
   if (partitionMatch) return partitionMatch;
   if (partitionId && (normalized === "survival_1" || normalized === "deepdesert_1" || normalized === "polarcap_1")) return null;
-  return rows.find((memoryRow) => {
-    const memoryMap = normalizeMapKey(memoryRow.map);
-    const memoryContainerMap = normalizeContainerMapKey(memoryRow.map);
-    const container = memoryRow.container.toLowerCase();
-    if (memoryMap === normalized) return true;
-    if (memoryContainerMap === containerMap) return true;
-    if (container === `dune-server-${containerMap}`) return true;
-    if (container.startsWith(`dune-server-${containerMap}-`)) return true;
-    return false;
-  }) || null;
+  return rows.find((memoryRow) => memoryRowBelongsToMap(memoryRow, map)) || null;
+}
+
+// Whether a live memory sample belongs to a map, partitions included
+// (dune-server-survival-1-31 belongs to Survival_1).
+function memoryRowBelongsToMap(sample: LiveMapMemoryRow, map: string) {
+  const normalized = normalizeMapKey(map);
+  const containerMap = normalizeContainerMapKey(map);
+  const container = String(sample.container || "").toLowerCase();
+  return normalizeMapKey(sample.map) === normalized
+    || normalizeContainerMapKey(sample.map) === containerMap
+    || container === `dune-server-${containerMap}`
+    || container.startsWith(`dune-server-${containerMap}-`);
+}
+
+const OPEN_MAP_GROUPS_KEY = "arrakis.mapsOpenGroups";
+const MAP_MODE_DRAFTS_KEY = "arrakis.mapsModeDrafts";
+
+function readMapModeDrafts(): Record<string, MapModeValue> {
+  try {
+    const stored = JSON.parse(window.sessionStorage.getItem(MAP_MODE_DRAFTS_KEY) || "null");
+    if (stored && typeof stored === "object") {
+      return Object.fromEntries(Object.entries(stored).filter((entry): entry is [string, MapModeValue] =>
+        MAP_MODE_OPTIONS.some((option) => option.value === entry[1])));
+    }
+  } catch {
+    // Storage blocked or unreadable: start without picks.
+  }
+  return {};
+}
+const MAP_TONES: MapModeTone[] = MAP_MODE_OPTIONS.map((option) => option.tone);
+const MAP_TONE_LABELS = Object.fromEntries(MAP_MODE_OPTIONS.map((option) => [option.tone, option.label])) as Record<MapModeTone, string>;
+
+function countPlayers(players: { map: string; partitionId: string }[], partitionMaps: globalThis.Map<string, string>) {
+  const byMap = new globalThis.Map<string, number>();
+  const byPartition = new globalThis.Map<string, number>();
+  for (const player of players) {
+    const map = player.map || partitionMaps.get(player.partitionId) || "";
+    if (map) byMap.set(normalizeMapKey(map), (byMap.get(normalizeMapKey(map)) || 0) + 1);
+    if (player.partitionId && player.partitionId !== "0") byPartition.set(player.partitionId, (byPartition.get(player.partitionId) || 0) + 1);
+  }
+  return { byMap, byPartition };
+}
+
+function readOpenMapGroups(): Set<MapGroupKey> {
+  try {
+    const stored = JSON.parse(window.localStorage.getItem(OPEN_MAP_GROUPS_KEY) || "null");
+    if (Array.isArray(stored)) return new Set(stored.filter((key): key is MapGroupKey => MAP_GROUPS.some((group) => group.key === key)));
+  } catch {
+    // Storage blocked or unreadable: fall back to the defaults.
+  }
+  return new Set(DEFAULT_OPEN_MAP_GROUPS);
 }
 
 function combinePolarWorldMemory(worlds: { measuredMemory: LiveMapMemoryRow | null; status: string }[]): LiveMapMemoryRow | null {
@@ -4224,12 +4806,7 @@ function isFreshProcessMap(value: string) {
 }
 
 function modeInputValue(value: string) {
-  const normalized = String(value || "").toLowerCase();
-  if (/core/.test(normalized)) return "always-on";
-  if (/always/.test(normalized)) return "always-on";
-  if (/overmap/.test(normalized)) return "overmap-active";
-  if (/disabled/.test(normalized)) return "disabled";
-  return "dynamic";
+  return mapModeValue(value);
 }
 
 function memoryInputValue(value: string) {
