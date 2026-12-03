@@ -57,6 +57,9 @@
     "ZH-HANT"
   ],
   "sourceStrings": [
+    "About Give Ice",
+    "Give Ice",
+    "Ice is not a wallet currency like Solari. In the game it is the Processed Ice item (stacks up to 5000), so this gives that item to the player's inventory, the same as choosing Processed Ice under Give Items.",
     "{count0} of {count1} purchased",
     "{count0} pieces were left out: the game keeps them locked, or they are not in the game data yet.",
     "1 piece was left out: the game keeps it locked, or it is not in the game data yet.",
