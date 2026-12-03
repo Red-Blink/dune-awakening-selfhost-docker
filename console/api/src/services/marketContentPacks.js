@@ -1,5 +1,4 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+export { supportsBloodAndIce as marketSupportsBloodAndIce } from "./installedGameBuild.js";
 
 // Optional content packs in the bundled seed plan. A row tagged
 // `content: "<id>"` belongs to a pack, and the whole template is left out of
@@ -10,16 +9,6 @@ export const MARKET_CONTENT_PACKS = Object.freeze([
 ]);
 
 const PACK_IDS = new Set(MARKET_CONTENT_PACKS.map((pack) => pack.id));
-
-export function marketSupportsBloodAndIce(repoRoot) {
-  try {
-    const tags = readFileSync(resolve(repoRoot, "runtime/generated/image-tags.env"), "utf8");
-    const match = tags.match(/^DUNE_WORLD_IMAGE_TAG=(\d+)-\d+-shipping[ \t]*$/m);
-    return Boolean(match && Number(match[1]) >= 2194562);
-  } catch {
-    return false;
-  }
-}
 
 export function marketCategoryMaskForBuild(templateId, kind, mask, supportsBloodAndIce) {
   if (supportsBloodAndIce || !/^T\d+_Augment_/i.test(templateId)) return mask;

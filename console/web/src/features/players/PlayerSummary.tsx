@@ -2,7 +2,7 @@ import { PermissionGate } from "../../lib/consoleAccess";
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ReactNode } from "react";
-import { MapPin, Shield, Coins, CircleDollarSign, Banknote, X } from "lucide-react";
+import { MapPin, Shield, Coins, CircleDollarSign, Banknote, Droplet, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { PlayerStatusCell } from "../../components/common/DisplayPrimitives";
 import { firstDefined } from "../../lib/display";
@@ -14,6 +14,7 @@ import { dungeonDisplayName, formatDungeonDuration } from "./dungeonNames";
 const currencyIcon = (label: string): LucideIcon => {
   if (label === "Solari Credit") return CircleDollarSign;
   if (label === "Scrip" || label === "House Credit") return Banknote;
+  if (label === "Processed Ice") return Droplet;
   return Coins;
 };
 
@@ -22,7 +23,7 @@ type FactionRow = { faction_id: number; faction_name?: string; reputation_amount
 type FactionRepairResult = { tone: "success" | "danger" | "neutral"; text: string; pending?: boolean };
 type Progression = { level?: number; xp?: number; totalSkillPoints?: number; unspentSkillPoints?: number };
 type DungeonRuns = { runs: DungeonRun[]; totalRuns: number; truncated: boolean };
-type Vitals = { currentHealth: number | null; maxHealth: number; maxHealthEstimated: boolean; hydration: number | null; maxHydration: number; spiceAddictionLevel: number | null; maxSpiceAddictionLevel: number };
+type Vitals = { currentHealth: number | null; maxHealth: number; maxHealthEstimated: boolean; hydration: number | null; maxHydration: number; spiceAddictionLevel: number | null; maxSpiceAddictionLevel: number; heatExhaustion: number | null; maxHeatExhaustion: number; sunstroke: boolean | null; coldLevel: number | null; maxColdLevel: number; maxColdLevelEstimated: boolean; frostbiteStage: number | null; frostbiteStageName: string | null };
 const PLAYER_STATS_REFRESH_MS = 30_000;
 const BEST_TIME_CHIP_LIMIT = 8;
 const DUNGEON_RUNS_PREVIEW_LIMIT = 5;
@@ -60,6 +61,7 @@ export function PlayerSummary({
   const [progression, setProgression] = useState<Progression | null>(null);
   const [intel, setIntel] = useState<number | null>(null);
   const [solarisCoinTotal, setSolarisCoinTotal] = useState<number | null>(null);
+  const [processedIceTotal, setProcessedIceTotal] = useState<number | null>(null);
   const [vitals, setVitals] = useState<Vitals | null>(null);
   const [dungeonRuns, setDungeonRuns] = useState<DungeonRuns | null>(null);
   const [showAllBestTimes, setShowAllBestTimes] = useState(false);
@@ -88,6 +90,7 @@ export function PlayerSummary({
       setProgression(null);
       setIntel(null);
       setSolarisCoinTotal(null);
+      setProcessedIceTotal(null);
       setVitals(null);
       setDungeonRuns(null);
       return;
@@ -99,12 +102,13 @@ export function PlayerSummary({
       loading = true;
       const request = ++loadRequest.current;
       try {
-        const [currency, factions, progressionResult, intelResult, solarisCoinResult, vitalsResult, dungeonsResult] = await Promise.allSettled([
+        const [currency, factions, progressionResult, intelResult, solarisCoinResult, processedIceResult, vitalsResult, dungeonsResult] = await Promise.allSettled([
           playersApi.currency(dbPlayerId),
           playersApi.factions(dbPlayerId),
           playersApi.progression(dbPlayerId),
           playersApi.intel(dbPlayerId),
           playersApi.solarisCoin(dbPlayerId),
+          playersApi.processedIce(dbPlayerId),
           playersApi.vitals(dbPlayerId),
           playersApi.dungeons(dbPlayerId)
         ]);
@@ -118,6 +122,7 @@ export function PlayerSummary({
         setProgression(progressionResult.status === "fulfilled" && progressionResult.value.capabilities?.progression ? progressionResult.value : null);
         setIntel(intelResult.status === "fulfilled" && intelResult.value.capabilities?.intel ? (intelResult.value.intel ?? null) : null);
         setSolarisCoinTotal(solarisCoinResult.status === "fulfilled" && solarisCoinResult.value.capabilities?.solarisCoin ? (solarisCoinResult.value.total ?? null) : null);
+        setProcessedIceTotal(processedIceResult.status === "fulfilled" && processedIceResult.value.capabilities?.processedIce ? (processedIceResult.value.total ?? null) : null);
         setVitals(vitalsResult.status === "fulfilled" && vitalsResult.value.capabilities?.vitals
           ? {
               currentHealth: vitalsResult.value.currentHealth ?? null,
@@ -126,7 +131,15 @@ export function PlayerSummary({
               hydration: vitalsResult.value.hydration ?? null,
               maxHydration: vitalsResult.value.maxHydration ?? 0,
               spiceAddictionLevel: vitalsResult.value.spiceAddictionLevel ?? null,
-              maxSpiceAddictionLevel: vitalsResult.value.maxSpiceAddictionLevel ?? 0
+              maxSpiceAddictionLevel: vitalsResult.value.maxSpiceAddictionLevel ?? 0,
+              heatExhaustion: vitalsResult.value.heatExhaustion ?? null,
+              maxHeatExhaustion: vitalsResult.value.maxHeatExhaustion ?? 100,
+              sunstroke: vitalsResult.value.sunstroke ?? null,
+              coldLevel: vitalsResult.value.coldLevel ?? null,
+              maxColdLevel: vitalsResult.value.maxColdLevel ?? 100,
+              maxColdLevelEstimated: vitalsResult.value.maxColdLevelEstimated ?? false,
+              frostbiteStage: vitalsResult.value.frostbiteStage ?? null,
+              frostbiteStageName: vitalsResult.value.frostbiteStageName ?? null
             }
           : null);
         setDungeonRuns(dungeonsResult.status === "fulfilled" && dungeonsResult.value.capabilities?.dungeons
@@ -183,6 +196,7 @@ export function PlayerSummary({
     .filter((row) => row.label === "Solari Credit")
     .forEach((row) => currencyItems.push({ label: "Solari Credit", value: Number(row.balance).toLocaleString() }));
   if (solarisCoinTotal !== null) currencyItems.push({ label: "Solari Coin", value: solarisCoinTotal.toLocaleString() });
+  if (processedIceTotal !== null) currencyItems.push({ label: "Processed Ice", value: processedIceTotal.toLocaleString() });
   currencyRows
     .filter((row) => row.label !== "Solari Credit")
     .forEach((row) => currencyItems.push({ label: row.label || `Currency ${row.currency_id}`, value: Number(row.balance).toLocaleString() }));
@@ -220,7 +234,7 @@ export function PlayerSummary({
   const hardest = bestDungeonTimes.reduce<DungeonRow | null>((top, row) => (!top || row.difficulty > top.difficulty || (row.difficulty === top.difficulty && row.duration < top.duration) ? row : top), null);
   const fastestClear = bestDungeonTimes.reduce<DungeonRow | null>((top, row) => (!top || row.duration < top.duration ? row : top), null);
   const showStats = Boolean(progression) || intel !== null || Boolean(dungeonRuns);
-  const showCurrency = currencyRows.length > 0 || solarisCoinTotal !== null;
+  const showCurrency = currencyRows.length > 0 || solarisCoinTotal !== null || processedIceTotal !== null;
   const hasDungeonCard = Boolean(dungeonRuns && dungeonRuns.totalRuns > 0);
 
   const vitalsCard = vitals && <div className="summary-block summary-card">
@@ -237,6 +251,14 @@ export function PlayerSummary({
       <div className="summary-vital-row"><span>Spice Addiction</span><strong>{vitals.spiceAddictionLevel !== null ? `${Math.round(vitals.spiceAddictionLevel).toLocaleString()} / ${vitals.maxSpiceAddictionLevel.toLocaleString()}` : "—"}</strong></div>
       <VitalMeter value={vitals.spiceAddictionLevel} max={vitals.maxSpiceAddictionLevel} tone="warn" />
     </div>
+    {(vitals.heatExhaustion !== null || vitals.sunstroke !== null) && <div className="summary-vital">
+      <div className="summary-vital-row"><span>Sunstroke</span><strong>{`${vitals.heatExhaustion !== null ? `${Math.round(vitals.heatExhaustion).toLocaleString()} / ${vitals.maxHeatExhaustion.toLocaleString()}` : "—"}${vitals.sunstroke ? " (Active)" : ""}`}</strong></div>
+      <VitalMeter value={vitals.heatExhaustion} max={vitals.maxHeatExhaustion} tone="warn" />
+    </div>}
+    {vitals.coldLevel !== null && <div className="summary-vital">
+      <div className="summary-vital-row"><span>Frostbite</span><strong>{`${Math.round(vitals.coldLevel).toLocaleString()} / ${vitals.maxColdLevel.toLocaleString()}${vitals.maxColdLevelEstimated ? " (Estimated Max)" : ""}${vitals.frostbiteStageName && vitals.frostbiteStage ? ` (${vitals.frostbiteStageName})` : ""}`}</strong></div>
+      <VitalMeter value={vitals.coldLevel} max={vitals.maxColdLevel} tone="warn" />
+    </div>}
   </div>;
 
   const currencyCard = showCurrency && <div className="summary-block summary-card">
