@@ -990,6 +990,16 @@ test("names whose owner changed with the renames, and the two names that now bel
   assert.deepEqual(idsNamed("Jail Building Kit").sort(), ["MTX_Jail_Building_Set_Patent", "MTX_Neut_JailSet_Patent"]);
 });
 
+test("the Insulated Carrier Ornithopter Mk6 hull is named Main Hull, as in game build 1.6.0.1", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const nameOf = (id) => items.find((item) => item.id === id)?.name;
+  assert.equal(nameOf("OrnithopterTransportHullFront_Insulated_6"), "Insulated Carrier Ornithopter Main Hull Mk6");
+  assert.equal(nameOf("OrnithopterTransportHullFront_Insulated_6_Schematic"), "Insulated Carrier Ornithopter Main Hull Mk6 Schematic");
+  for (const file of ["runtime/data/admin-items.json", "runtime/data/market-seed-plan.json"]) {
+    assert.equal(readFileSync(join(REAL_REPO_ROOT, file), "utf8").includes("Insulated Carrier Ornithopter Side Hull"), false, file);
+  }
+});
+
 test("retired items are not offered by search or name lookup, and no bundled data file lists them", () => {
   assert.deepEqual(listCatalogItems(REAL_REPO_ROOT, { q: "EventChoamCargo" }), []);
   assert.deepEqual(listCatalogItems(REAL_REPO_ROOT, { q: "Emote_SillySalute" }), []);
