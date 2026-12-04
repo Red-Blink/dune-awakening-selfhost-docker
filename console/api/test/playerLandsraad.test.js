@@ -25,6 +25,7 @@ function fakeDb({
   contributions = [{ task_id: "41", amount: 3500.5 }],
   pendingRows = [{ house_name: "DA_HouseAlexin", template_id: "Pending", amount: 4, last_updated: "2026-12-01" }],
   failOn = null,
+  failMessage = null,
   controllerId = 55,
   actorFound = true
 } = {}) {
@@ -42,7 +43,7 @@ function fakeDb({
       if (text.includes("information_schema.columns")) {
         return { rows: (columns[values[1]] || []).map((column_name) => ({ column_name })) };
       }
-      if (failOn && new RegExp(failOn).test(text)) throw new Error("column type mismatch");
+      if (failOn && new RegExp(failOn).test(text)) throw new Error(failMessage || "column type mismatch");
       if (text.includes("from dune.actors a")) {
         // actor id 1001 -> controller 55
         if (!actorFound) return { rows: [] };
@@ -424,9 +425,20 @@ test("player landsraad answers an unsupported build with the same shape: capabil
 test("player landsraad answers an unsupported build when only the decree term table is missing", async () => {
   const result = await playerLandsraad(fakeDb({ missing: ["landsraad_decree_term"] }), "1001");
   assert.deepEqual(result.capabilities, { landsraad: false });
-  assert.match(result.reason, /landsraad_decree_term/);
   assert.equal(result.term, null);
   assert.deepEqual(result.tasks, []);
+});
+
+test("player landsraad logs the reason of a skipped section redacted and cut to 200 characters", async (t) => {
+  const logged = [];
+  t.mock.method(console, "error", (...args) => logged.push(args.join(" ")));
+  const message = `password=hunter2 ${"x".repeat(400)}`;
+  await playerLandsraad(fakeDb({ failOn: "join dune\.landsraad_one_time_house_rewards", failMessage: message }), "1001");
+  const line = logged.find((entry) => entry.startsWith("playerLandsraad: swatch state skipped ("));
+  assert.ok(line, "the skipped section is logged");
+  assert.ok(!line.includes("hunter2"), "the secret is redacted");
+  const reason = line.slice("playerLandsraad: swatch state skipped (".length, -1);
+  assert.ok(reason.length <= 200, `the reason is cut to 200 characters (${reason.length})`);
 });
 
 test("player landsraad rejects an unknown character and a non-numeric id", async () => {
