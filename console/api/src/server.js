@@ -572,7 +572,7 @@ function scheduleBootAutoStart() {
 // 26983797. The two Steam apps have different build IDs for server image 2194562.
 async function unverifiedJourneyBuild() {
   const build = await readSteamBuildId({ repoRoot: config.repoRoot });
-  return build && build !== "27044536" ? build : null;
+  return build && build !== "27097813" ? build : null;
 }
 
 async function editPlayerJourney(playerId, body, edit) {
