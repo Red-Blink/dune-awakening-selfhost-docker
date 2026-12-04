@@ -504,3 +504,5 @@ A name in the drift list is **not automatically a bug.** It is one of:
 4. an actual latent bug.
 
 On the verified build the list is ten names, and none are case 4.
+
+Two more names are referenced by `GET /api/players/{playerId}/landsraad` and are not in the Landsraad row above: `landsraad_player_one_time_house_rewards` and `landsraad_one_time_house_rewards`. The route probes for them and reports `capabilities.oneTimeRewards: false` where they are absent. Their columns were taken from the game's single-player database, not observed on the verified build; re-run `runtime/scripts/schema-report.sh` against it to settle whether the count above changes.

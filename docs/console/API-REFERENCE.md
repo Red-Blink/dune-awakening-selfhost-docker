@@ -257,6 +257,7 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | GET | `/api/players/{playerId}/factions` | Get faction reputation | `playerId` |
 | GET | `/api/players/{playerId}/intel` | Get intel data | `playerId` |
 | GET | `/api/players/{playerId}/specs` | Get skill specializations. Each `skillModules` row carries the raw `skill_points_spent` (the game stores a cumulative point *cost*, not a rank) plus `max_level` from the catalog and the `level` resolved against that module's `pointLadder` in `runtime/data/admin-skill-modules.json` — read `level` for the rank | `playerId` |
+| GET | `/api/players/{playerId}/landsraad` | Read-only Landsraad standing of one character for the current term: per house task their contribution, which reward tiers it reached, house rewards still pending for them and whether the one-time house swatch is held. See [Player Landsraad standing](#player-landsraad-standing). Needs only `players:read` (not `landsraad:read`), so a read-only API key with `players:read` can call it, for any character | `playerId` |
 | GET | `/api/players/{playerId}/position` | Get player position on map | `playerId` |
 | GET | `/api/players/{playerId}/progression` | Get level and progression | `playerId` |
 | GET | `/api/players/{playerId}/vitals` | Get health, hydration, addiction, Sunstroke (`heatExhaustion` of `maxHeatExhaustion`, `sunstroke` flag) and Frostbite (`coldLevel` of `maxColdLevel`, `frostbiteStage` 0 to 3 with `frostbiteStageName`, `frostbiteThresholds` 0.33 and 0.7 of the bar). The cold values are `null` when the save holds none (it is not yet confirmed that the game saves the cold bar at all), and then the maximum is `null` too. With a value, `maxColdLevel` is 100 and `maxColdLevelEstimated` is true when the save has no maximum. `frostbiteStage` is derived from the current bar, not read from saved state. Stages 1 and 2 are the game's two debuff tiers; stage 3 (health loss) is taken to start at a full bar (inferred) | `playerId` |
@@ -270,6 +271,38 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | GET | `/api/players/{playerId}/teleport-destinations` | Safe teleport destinations for this player: other players and bases in the player's current partition | `playerId` |
 | GET | `/api/players/{playerId}/building-unlocks` | Building Sets catalog with the player's per-set status, plus `capabilities` | `playerId` |
 | GET | `/api/players/{playerId}/character-recovery` | Deleted-character recovery candidates for the account, and whether the player is online | `playerId` |
+
+#### Player Landsraad standing
+
+`GET /api/players/{playerId}/landsraad` never writes. `playerId` is the actor id, like the sibling routes; the console resolves it to the Player Controller id, which keys `dune.landsraad_task_player_contributions`, `dune.landsraad_house_rewards` and `dune.landsraad_player_one_time_house_rewards`. Only that character's rows are read and the answer carries no other player's id or amount. The optional tables, and the columns that differ between builds, are probed first; a build without one leaves the matching `capabilities` flag `false` instead of failing, and so does an optional reward table whose columns do not have the expected types (that section is skipped, the rest of the answer is still returned). The route needs only `players:read`, so a key with `players:read` and without `landsraad:read` can read every character's standing; a portal that shows a person only their own standing has to map identity itself. A character with no Player Controller row has no per-character data: `contribution` is `0` and the reward lists are empty, which is not the same as having contributed nothing. Without `dune.landsraad_decree_term` or `dune.landsraad_tasks` the answer is `{ "capabilities": { "landsraad": false }, "rows": [], "reason": "..." }`.
+
+```json
+{
+  "capabilities": { "landsraad": true, "playerContributions": true, "rewardTiers": true, "pendingRewards": true, "oneTimeRewards": true },
+  "player": { "actorId": 1001 },
+  "term": { "termId": "7", "startTime": "2026-12-01 ...", "endTime": "2026-12-08 ..." },
+  "tasks": [
+    {
+      "taskId": "41", "boardIndex": 0, "houseName": "DA_HouseAlexin", "displayName": "Alexin",
+      "goalAmount": 8000, "completed": true, "winningFaction": "Atreides",
+      "contribution": 3500.5,
+      "tiers": [ { "threshold": 1000, "templateId": "TierA", "amount": 1, "reached": true } ],
+      "pendingRewards": [ { "templateId": "Pending", "amount": 4, "lastUpdated": "2026-12-01 ..." } ],
+      "oneTimeSwatch": { "templateId": "Alexin_Placeables_Swatch", "threshold": 14000, "amount": 1 },
+      "oneTimeSwatchStatus": "pending", "oneTimeSwatchHeld": true, "oneTimeSwatchTermId": null
+    }
+  ]
+}
+```
+
+- `term` is the newest row of `dune.landsraad_decree_term` (`null` between terms, with `tasks: []`; the `capabilities` flags other than `landsraad` are all `false` then, because nothing else is read, so they are not meaningful while `term` is `null`); `termId` is a string; `startTime`/`endTime` are Postgres timestamp text or `null`.
+- `contribution` is a number, `0` when the character has no row for the task. `tiers` lists the task's reward tiers from `dune.landsraad_task_rewards` in ascending `threshold` order; `reached` is `contribution >= threshold`.
+- `pendingRewards` are the character's `dune.landsraad_house_rewards` rows for the task's house with `amount > 0` (the game sets 0 once collected), so it is `[]` when nothing waits. The house's one-time swatch row is left out of this list (it is reported by the `oneTimeSwatch*` fields), so the two never double-count. They are keyed by house, not by term, and the single-player game database defines `landsraad_tasks` as unique per `(term_id, house_name)`, so each task lists its own house's rows; a row left over from an earlier term for the same house is listed under the current term's task. Not read (`capabilities.pendingRewards: false`) when the table has no `player_id` column.
+- The one-time house swatch is read from two places, because installs differ: `dune.landsraad_player_one_time_house_rewards` (a row per character and house once awarded) and the character's `dune.landsraad_house_rewards` row whose template is the house's swatch template in `dune.landsraad_one_time_house_rewards`. On some installs the first table stays empty while the second shows the swatch, so the second is the more reliable one.
+  - `oneTimeSwatch` is the house's swatch definition `{ templateId: string, threshold: number, amount: number }` or `null`.
+  - `oneTimeSwatchStatus` is `"pending"` (a reward row with `amount > 0`: delivered, not yet collected), `"collected"` (a reward row with `amount` 0, or the one-time table records the house for the character and no reward row is waiting) or `"none"` (neither source has the house; also the answer for a house that has no swatch, which `oneTimeSwatch: null` tells apart); `null` when neither source exists on the build. A pending row wins over a collected one.
+  - `oneTimeSwatchHeld` is `true` when the swatch was awarded to the character (a one-time row exists, or the status is `pending` or `collected`). `null` when neither source exists.
+  - `oneTimeSwatchTermId` is the newest term id (string) from the one-time table, or `null` (always `null` where that table is empty).
 
 ### Player Mutations (Item/XP/Skills)
 
