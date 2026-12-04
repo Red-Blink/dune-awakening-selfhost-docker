@@ -163,6 +163,7 @@
     "Adopt Backup ID",
     "Advanced",
     "Advanced SQL Console",
+    "Advanced Settings",
     "Advanced history output",
     "Advanced manual override",
     "Advanced manual player ID override",
@@ -338,6 +339,7 @@
     "Backup name cannot start with ##.",
     "Backup type",
     "Backups",
+    "Backups and Updates",
     "Ban Player",
     "Banned",
     "Base",
@@ -378,6 +380,7 @@
     "Battlegroup is already running.",
     "Battlegroup restart queued — see the Restart Queue panel in Admin Tools.",
     "Battlegroup stop failed.",
+    "Before You Start",
     "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior.",
     "Bene Gesserit",
     "Bene Gesserit starter skills",
@@ -414,6 +417,7 @@
     "Blueprints.",
     "Body",
     "Body is required.",
+    "Bookmark it. From outside your network, open it through a VPN or SSH tunnel.",
     "Bot Items",
     "Bot Listings",
     "Bot User IDs",
@@ -555,6 +559,7 @@
     "Checking Public IP",
     "Checking Steam for the latest available server build.",
     "Checking Tank Compatibility",
+    "Checking This Host",
     "Checking available disk space before downloading files.",
     "Checking deleted character history...",
     "Checking diagnostics",
@@ -563,6 +568,7 @@
     "Checking the database connection...",
     "Checking the database listener...",
     "Checking...",
+    "Checks this host and walks you through every value.",
     "Chinese (Simplified)",
     "Chinese (Traditional)",
     "Choose",
@@ -664,6 +670,7 @@
     "Community Blueprints Could Not Be Loaded",
     "Community Blueprints are installed as Solido Replicator items. The player needs one free backpack slot, must relog after installation, and must have unlocked the included building pieces before placing the design.",
     "Community Contributors",
+    "Community Project · Led by RedBlink",
     "Community links",
     "Compare this fingerprint with the one shown by your tool before trusting the connection.",
     "Complete",
@@ -739,7 +746,9 @@
     "Copied",
     "Copy",
     "Copy API address",
+    "Copy Failed",
     "Copy key fingerprint",
+    "Copy the token and paste it here.",
     "Copy this key now. It will not be shown again.",
     "Core Map",
     "Coriolis Coordinator",
@@ -987,6 +996,7 @@
     "Distinct",
     "Do Not Publicly Expose",
     "Do not run it inside the Dune server’s SSH terminal. Replace",
+    "Docker",
     "Docker Containers",
     "Docker Setup",
     "Docker status is unavailable. Check that Docker is running and the web admin has access.",
@@ -1021,6 +1031,7 @@
     "Downloading updated game server files.",
     "Downloading...",
     "Downloading…",
+    "Downloads the Game Server Files",
     "Drag the dial or type a heading. Arrow keys nudge by 1 degree, shift-arrow by 15.",
     "Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.",
     "Dual",
@@ -1029,6 +1040,7 @@
     "Dune Docker Console",
     "Dune Docker Console listens on",
     "Dune Docker Console logo",
+    "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.",
     "Dune Ops Observability",
     "Dune Postgres",
     "Dune Server Control",
@@ -1107,6 +1119,7 @@
     "Encrypted API Status",
     "Encrypted DeepL API Key",
     "Encrypted DeepL API Key Vault",
+    "Encrypted system backups and one-click updates.",
     "Ends",
     "Enforcement",
     "Engine.ini",
@@ -1115,12 +1128,15 @@
     "Enter a plain-text translation of up to 1800 characters.",
     "Enter a port number between 1 and 65535.",
     "Enter a quantity between 1 and 1,000,000.",
+    "Enter a server title.",
     "Enter a supported value within the displayed range before saving.",
     "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.",
     "Enter a valid value for every changed setting before saving.",
     "Enter an amount between 1 and",
     "Enter console password",
     "Enter package name",
+    "Enter the Server IP, or auto to detect it.",
+    "Enter the Steam App ID.",
     "Enter the server’s SSH password when prompted. Password characters will not appear while typing. A blank terminal after login means the tunnel is active; close it with",
     "Enter unique times from largest to smallest, separated by commas. Example: 15, 10, 5, 1.",
     "Enter your current login password.",
@@ -1146,6 +1162,8 @@
     "Every piece on this base is listed below with its current access level. Pieces normally match this base's Sub-Fief (Associate) default. Pick a level for any piece, then save. A running map never picks up a permission change, so if this base's map is live the change is queued and written at its next restart; if the map is already down it is written immediately.",
     "Every setting is at its default value.",
     "Every value must be a number.",
+    "Everyone on the Internet",
+    "Everything Is Ready",
     "Exactly one Owner. Promoting a player demotes the current Owner to Co-Owner. Changes apply to the running map immediately. Transferring to the system custodian parks ownership on a reserved identity and keeps the roster intact.",
     "Exchange",
     "Exchange Filter Settings",
@@ -1155,6 +1173,7 @@
     "Existing",
     "Existing Host Swap",
     "Existing Swap",
+    "Existing Token Already Saved",
     "Expand",
     "Expand API Keys",
     "Expand Advanced SQL Console",
@@ -1263,12 +1282,14 @@
     "Finnish",
     "First",
     "First Backup Time",
+    "First Deployment Can Take a While",
     "First Online",
     "First Task Reveal Delay",
     "Fit Map",
     "Fix Binding",
     "Fix Failed",
     "Fix SteamCMD",
+    "Fix the Failed Checks Before Continuing",
     "Fix the failed checks before continuing.",
     "Fixing Binding",
     "Fixing SteamCMD",
@@ -1278,7 +1299,9 @@
     "FluffyFox Ascension",
     "Follows Overmap Players",
     "For Developers",
+    "For LAN parties and testing. No port forwarding needed.",
     "For a normal public server, forward these ports from your router/firewall to this Docker host:",
+    "For players to reach you, these three rules have to point at this Docker host.",
     "For public servers on dynamic IPs. When the public IP changes, the console updates SERVER_IP and restarts the console so the new address is advertised.",
     "Force Despawn",
     "Force Despawn All Worlds",
@@ -1289,6 +1312,7 @@
     "Force spawn this stopped Deep Desert instance",
     "Force spawn this stopped map",
     "Format JSON",
+    "Forward Here",
     "Found",
     "French",
     "Frequency",
@@ -1303,6 +1327,7 @@
     "Funcom Token Change Needs Review",
     "Funcom Token Changed Successfully",
     "Funcom chat does not support manual line breaks. Join and leave messages are saved and sent as a single line.",
+    "Funcom needs a key so your server shows up in the official server browser. When you continue, the console saves it securely on this server and keeps it out of logs.",
     "Funcom self-host token",
     "Funcom token",
     "Funcom token cannot be empty.",
@@ -1348,6 +1373,7 @@
     "German",
     "Get Help",
     "Getting Ready",
+    "GitHub",
     "Give",
     "Give / Fill / Delete Controls",
     "Give Faction Reputation",
@@ -1367,6 +1393,7 @@
     "Global",
     "Global Live Tools",
     "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.",
+    "Go to self-hosting and create a token.",
     "Grade",
     "Grade 0 items and Grade 0 physical schematics use the live grant path and require the player to be online. Item Grades 1-5, ranked schematics, standalone augments, and pre-augmented items use database grants; relog after granting to an online player.",
     "Grant",
@@ -1396,6 +1423,7 @@
     "Grid view",
     "Group Entry",
     "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries.",
+    "Guided Setup",
     "Guild",
     "Guilds",
     "Guilds In Highscore List",
@@ -1427,6 +1455,7 @@
     "Host Uptime",
     "Hours",
     "How long the banner stays on screen — applies to both message types.",
+    "How to Get One",
     "Hungarian",
     "Hydrate All",
     "Hydrated online players",
@@ -1492,6 +1521,8 @@
     "Install Community Blueprint",
     "Install Failed",
     "Install Game Files",
+    "Install Mode: Local",
+    "Install Mode: Public",
     "Install Terminals",
     "Install mode",
     "Install or remove this trade post's terminal in one partition",
@@ -1504,9 +1535,11 @@
     "Installing...",
     "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.",
     "Instances",
+    "Instructions for Your Setup",
     "Interactive Modifiers",
     "Interactive modifier editor",
     "Internal Map Traffic",
+    "Internet",
     "Interval (Minutes)",
     "Invalid JSON",
     "Invalid Price or Empty Stack",
@@ -1549,6 +1582,7 @@
     "Keep Both",
     "Keep Current History",
     "Keep Current ID",
+    "Keep Enough Free Disk Space",
     "Keep Newest",
     "Keep all placeholders exactly as shown in the original phrase.",
     "Keep current owner",
@@ -1611,6 +1645,7 @@
     "Leadership Board Demo",
     "Leave Message",
     "Leave empty for now.",
+    "Leave on",
     "Less",
     "Less than 1m",
     "Let external tools read the Console API over HTTPS using an API key. Your Console login stays at its current address.",
@@ -1618,6 +1653,7 @@
     "Light Ornithopter",
     "List",
     "List view",
+    "Listed publicly. You forward game ports on your router next.",
     "Listener Checks",
     "Listeners",
     "Listing",
@@ -1631,6 +1667,7 @@
     "Live Market Lowest",
     "Live Stream",
     "Live Tools",
+    "Live from the Dune Docker Community",
     "Live memory could not be read:",
     "Live settings are not confirmed. Save to apply the saved settings again.",
     "Live teleport is not supported by this database.",
@@ -1707,8 +1744,10 @@
     "Loading…",
     "Loadout",
     "Local",
+    "Local Network Only",
     "Local Port",
     "Local Time",
+    "Local network mode needs no port forwarding. Keep this list for when you go public.",
     "Local tracked changes were detected; the updater will back up the current console files first.",
     "Location",
     "Locked",
@@ -1762,6 +1801,7 @@
     "Maps & Progression",
     "Maps & Sietches",
     "Maps Overview",
+    "Maps and Players",
     "Marker technical details",
     "Market Board",
     "Market Bot",
@@ -1838,6 +1878,7 @@
     "Modifier view",
     "Modules",
     "More",
+    "More About Ports",
     "More than one player matches. Enter the full character name or actor ID.",
     "Most Downloaded",
     "Most Liked",
@@ -2066,8 +2107,12 @@
     "Once Per Day",
     "Once Per Login",
     "One item per line: item name or raw item ID, quantity. Extra legacy grade or augment columns are ignored for Care Packages.",
+    "One last look, then the deployment starts.",
     "Online",
     "Online Players",
+    "Online Right Now",
+    "Online, player and region numbers cover the first",
+    "Only My Network",
     "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.",
     "Only failed restarts",
     "Only this phrase, your correction, and the optional credit name will be sent to DuneDocker for review.",
@@ -2086,6 +2131,8 @@
     "Open the Console Now",
     "Open the relevant service logs for recent context.",
     "Open this section to load Landsraad data.",
+    "Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server.",
+    "Open your router's admin page, find port forwarding, and add one rule per line above that points at this Docker host's local IP address.",
     "Opening the finish step.",
     "Opening the full console in",
     "Operation Log",
@@ -2157,6 +2204,7 @@
     "Password set",
     "Passwords do not match",
     "Passwords do not match.",
+    "Paste a new one only if you want to replace it.",
     "Paste new token",
     "Paste token",
     "Paste your Funcom self-host token here. When you continue, the console saves it securely on this server and keeps it out of logs.",
@@ -2354,6 +2402,7 @@
     "Ready",
     "Ready to explore?",
     "Ready to save",
+    "Ready, with Warnings",
     "Realtime Data",
     "Realtime Data is enabled, but DUNE_REALTIME_AGENT_URL is not usable. Fix the address in the Console settings.",
     "Realtime Data is enabled, but the position agent is installed and not answering.",
@@ -2370,6 +2419,7 @@
     "Recipe Repaired",
     "Recipe unlocks require the player to be offline. The Grade shown is the recipe grade found in the game database.",
     "Recognized in Seed Plan",
+    "Recommended",
     "Recommended:",
     "Recorded",
     "Recorded Events",
@@ -2629,6 +2679,7 @@
     "Right-drag to tilt and rotate.",
     "Roasted brown with spice orange and cool turquoise.",
     "Romanian",
+    "Router / Firewall",
     "Routine",
     "Row Save Failed",
     "Row Saved Successfully",
@@ -2815,6 +2866,7 @@
     "Sector Grid",
     "Security",
     "SecurityZones.PvpResourceMultiplier",
+    "See All Servers",
     "Seed Interval Minutes",
     "Seed Plan",
     "Seed Plan Name",
@@ -2867,6 +2919,7 @@
     "Sending...",
     "Serbian",
     "Server",
+    "Server Browser Preview",
     "Server Configurations",
     "Server Control",
     "Server Control sections",
@@ -2895,6 +2948,8 @@
     "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
     "Server status unavailable",
     "Server title cannot be empty.",
+    "Servers Running Dune Docker",
+    "Servers running Dune Docker",
     "Service Configuration",
     "Service Restarted Successfully",
     "Service Status",
@@ -2918,6 +2973,7 @@
     "Set every setting on this tab back to its default value",
     "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.",
     "Set the position this trade post's terminals install at",
+    "Sets the address your server announces.",
     "Setting Category",
     "Setting Key",
     "Setting Up...",
@@ -2931,6 +2987,7 @@
     "Setting…",
     "Setup",
     "Setup completed successfully. The server has been redeployed and the full console is still available.",
+    "Setup steps",
     "Shared",
     "Shared With",
     "Shared with ·",
@@ -3029,6 +3086,7 @@
     "Start Restore",
     "Start command finished. Waiting for services to become ready.",
     "Start it from Home once the console is back.",
+    "Start maps, manage players and admin work in one place.",
     "Start typing to search…",
     "Starting",
     "Starting Dune services.",
@@ -3051,6 +3109,7 @@
     "Steam app ID",
     "Steam could not download the Dune server files from its selected content host. This is usually temporary; retry deployment later so Steam can select another host.",
     "Steam did not finish the game update check in time. Try again in a few minutes. No game files were changed.",
+    "Step",
     "Stock",
     "Stop",
     "Stop All",
@@ -3096,6 +3155,7 @@
     "Swap",
     "Swappiness",
     "Swedish",
+    "Switching later sends you back to this step.",
     "Swordmaster",
     "Swordmaster starter skills",
     "Sync All Languages",
@@ -3258,6 +3318,7 @@
     "These settings apply to whichever Target is selected in the UserGame or Custom Settings tab -- server-wide (Global) when nothing is selected, or scoped to that specific map/partition once one is. Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; these are the supported controls that remain.",
     "Third Deep Desert role",
     "Third Instance",
+    "This Host",
     "This addon is deprecated and may stop receiving updates.",
     "This addon is installed locally but is no longer listed in the community catalog.",
     "This addon is no longer supported by its maintainer.",
@@ -3284,6 +3345,7 @@
     "This installation does not include the encrypted API access. Update Dune Docker to get it.",
     "This is an administrative parking owner. Verify building access in-game after the transfer before using it broadly.",
     "This is an administrative parking owner. Verify the vehicle can still be entered and driven in-game after the transfer before using it broadly.",
+    "This is how players will see your server.",
     "This is the additional host swap file created and managed by the Console. Existing host swap is counted first, so this can be 0 GB when the host already has enough swap.",
     "This is the port guidance most users need.",
     "This item's stored maximum durability is invalid and cannot be edited safely.",
@@ -3300,6 +3362,7 @@
     "This server's build",
     "This server's database patches",
     "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. First-time deployment can take a while, so keep this page open while the progress updates.",
+    "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page.",
     "This story map stays Dynamic so its completed instance is retired and the next visit starts in a fresh server process.",
     "This summary excludes your unsaved edits below.",
     "This table has no rows to preview.",
@@ -3319,6 +3382,7 @@
     "Toggles sandstorm spawning. 1 = ON (default), 0 = OFF.",
     "Toggles sandstorm treasure spawning. 1 = ON (default), 0 = OFF.",
     "Toggles whether players take sun exposure/heat damage. True/1 = ON (default), False/0 = OFF.",
+    "Token",
     "Token Mismatch Detected",
     "Token Save Failed",
     "Token delivery verified. Persistent ownership still requires the player's account entitlement and cannot be verified by the Console.",
@@ -3405,6 +3469,7 @@
     "Unlocking...",
     "Unlocks",
     "Unlocks every piece of this entry that is not purchased yet",
+    "Unnamed Server",
     "Unofficial, build-specific patch. Disable before updating the game server. Disabling restores the original image. All Tanks in Hagga Basin will be deleted.",
     "Unowned",
     "Unplaced",
@@ -3555,6 +3620,7 @@
     "Water refill is unsupported on this database",
     "Water refill queued for this base",
     "Water refill queued — applies when this map next restarts or stops",
+    "We check whether this host is ready. The installer already set up Docker; this confirms it from inside the console.",
     "Weapon Specific Quick Melee Enabled",
     "Weapons",
     "Web Console Port",
@@ -3575,6 +3641,7 @@
     "Whether per-player loot is regenerated each time a player interacts with a loot container. Field-confirmed. Enabling this can make a single container farmable indefinitely.",
     "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
     "Whisper Message",
+    "Who Should Be Able to Join?",
     "Why Listings Were Not Bought",
     "WilliamDG",
     "Windtraps",
@@ -3602,6 +3669,7 @@
     "Your correction is waiting for review. Approved corrections will be included in a future project update.",
     "Your existing IP setting was not active before this update. Console access has been preserved until you confirm it.",
     "Your message here...",
+    "Your server can appear here too once it is deployed and listed on DuneDocker.app.",
     "Your unsaved Bot Item changes cannot be recovered.",
     "Zero-knowledge RAM-only language pack exchange between verified Dune-Docker installations is active.",
     "Zoom",
@@ -3620,6 +3688,7 @@
     "and increase as maps are started. Overmap commonly uses",
     "and preserves unmanaged file values.",
     "and running",
+    "and sign in.",
     "at most once per player every 24 hours",
     "at restart",
     "at the",
@@ -3680,6 +3749,7 @@
     "once per player login; map transitions remain part of the same session",
     "or its working directory.",
     "parallel start",
+    "passed ·",
     "picked up with the in-game base backup tool.",
     "positive",
     "price basis.",
@@ -3697,10 +3767,12 @@
     "saved — apply at the next battlegroup restart.",
     "seconds.",
     "selected",
+    "servers.",
     "shown",
     "slots",
     "stalled auto-refill",
     "stored, not applied",
+    "the Dune Docker Console (",
     "the affected game server",
     "the announced event end",
     "the entire database",
@@ -3713,6 +3785,7 @@
     "this base",
     "this player",
     "time unavailable",
+    "to detect it.",
     "to include the recipient's character name. Funcom chat does not support manual line breaks, so messages are saved and sent as a single line. Saving does not send it immediately to players who are already online.",
     "to preserve",
     "tops up one item toward capacity, including filling it in one click.",
@@ -3724,6 +3797,7 @@
     "var(--success)",
     "var(--warning)",
     "vehicles.",
+    "warnings ·",
     "when a player logs in and whenever they transfer to another map",
     "when finished.",
     "with its LAN IP, VPN address, hostname, or public SSH address.",
@@ -3753,6 +3827,7 @@
     "{playerName} has entered {mapName}, their trail fresh upon the sands.",
     "{playerName} has vanished from {mapName}, their tracks swallowed by the dunes.",
     "· Current",
+    "· Dune Docker ·",
     "· Offline",
     "· Partition",
     "· Ready",
@@ -4233,7 +4308,7 @@
     ". Nothing is applied until you confirm.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 518,
+        "line": 675,
         "nearby": [
           "Uploading...",
           "Stored as",
@@ -4293,7 +4368,7 @@
     ". The": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 607,
+        "line": 845,
         "nearby": [
           "and increase as maps are started. Overmap commonly uses",
           "and Survival_1 commonly uses",
@@ -4347,6 +4422,18 @@
           "· Partition",
           "· Ready",
           "· Offline"
+        ]
+      }
+    ],
+    "· Dune Docker ·": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 750,
+        "nearby": [
+          "Server Browser Preview",
+          "Unnamed Server",
+          "Public",
+          "Local Network Only"
         ]
       }
     ],
@@ -5225,7 +5312,7 @@
     "A Funcom database backup (.backup) is a different thing and cannot be restored here: it holds the game database only, with no configuration and no credentials. Import one from Backups after setup finishes.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 509,
+        "line": 666,
         "nearby": [
           "Backup Archive",
           "The encrypted archive this console produced on the old server, downloaded from its Backups page.",
@@ -5665,7 +5752,7 @@
     "Action completed after creating a database backup.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1457,
+        "line": 1451,
         "nearby": [
           "Unset",
           "Action completed.",
@@ -5676,7 +5763,7 @@
     "Action completed.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1449,
+        "line": 1443,
         "nearby": [
           "Loading Settings",
           "Unset",
@@ -5685,7 +5772,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1458,
+        "line": 1452,
         "nearby": [
           "Action completed after creating a database backup.",
           "Not Installed"
@@ -6709,18 +6796,6 @@
         ]
       }
     ],
-    "Admin Panel": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 602,
-        "nearby": [
-          "for the RabbitMQ Game HTTP Endpoint.",
-          "This is the port guidance most users need.",
-          "Dune Docker Console listens on",
-          "Game Map Ports"
-        ]
-      }
-    ],
     "Admin Password": [
       {
         "file": "console/web/src/App.tsx",
@@ -6859,15 +6934,27 @@
         ]
       }
     ],
-    "Advanced review data": [
+    "Advanced Review Data": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 666,
+        "line": 907,
         "nearby": [
-          "Server IP is set to auto. Confirm Home readiness after setup to verify advertised IP.",
-          "Deployment starts a fresh local world and keeps a backup of existing local setup files when they exist.",
+          "First Deployment Can Take a While",
+          "Keep Enough Free Disk Space",
           "Deploy Server",
           "Redeploy Server"
+        ]
+      }
+    ],
+    "Advanced Settings": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 774,
+        "nearby": [
+          "Only My Network",
+          "For LAN parties and testing. No port forwarding needed.",
+          "Server IP",
+          "Leave on"
         ]
       }
     ],
@@ -7432,9 +7519,9 @@
     "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 487,
+        "line": 639,
         "nearby": [
-          "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place.",
+          "Before You Start",
           "Best experience: run it directly on a Linux server.",
           "You will need your",
           "Funcom self-host token"
@@ -7521,18 +7608,6 @@
         ]
       }
     ],
-    "An existing token is already saved. Paste a new one only if you want to replace it.": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 584,
-        "nearby": [
-          "Paste your Funcom self-host token here. When you continue, the console saves it securely on this server and keeps it out of logs.",
-          "Create or copy one at",
-          "Paste token",
-          "Paste your Funcom self-host token to continue to deployment."
-        ]
-      }
-    ],
     "An export includes the base's pieces, placeables, land claim and everything stored in it. Importing creates a new backup for the receiving player, who redeploys it with the in-game base backup tool. The original backup is not changed.": [
       {
         "file": "console/web/src/features/bases/BaseBackupsView.tsx",
@@ -7570,12 +7645,12 @@
     "and a server with enough CPU, memory, disk, and open game ports.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 488,
+        "line": 640,
         "nearby": [
           "You will need your",
           "Funcom self-host token",
-          "What should this host do?",
-          "Deploy a New Server"
+          "What Should This Host Do?",
+          "Switching later sends you back to this step."
         ]
       }
     ],
@@ -7594,7 +7669,7 @@
     "and increase as maps are started. Overmap commonly uses": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 607,
+        "line": 845,
         "nearby": [
           "Game Map Ports",
           "Game UDP ports start at",
@@ -7627,10 +7702,22 @@
         ]
       }
     ],
+    "and sign in.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 794,
+        "nearby": [
+          "How to Get One",
+          "Open",
+          "Go to self-hosting and create a token.",
+          "Copy the token and paste it here."
+        ]
+      }
+    ],
     "and Survival_1 commonly uses": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 607,
+        "line": 845,
         "nearby": [
           "Game UDP ports start at",
           "and increase as maps are started. Overmap commonly uses",
@@ -8106,7 +8193,7 @@
     "Archive passphrase": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 524,
+        "line": 683,
         "nearby": [
           "Passphrase",
           "The passphrase set when this archive was created. There is no way to open it without that passphrase.",
@@ -8163,12 +8250,12 @@
     "assets": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 66,
+        "line": 65,
         "nearby": [
           "Starting the Battlegroup",
           "Restarting the console",
-          "Restore complete",
-          "Restore stopped"
+          "Restore Complete",
+          "Restore Stopped"
         ]
       }
     ],
@@ -8209,7 +8296,7 @@
     "At least 12 characters and 5 different characters.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 525,
+        "line": 684,
         "nearby": [
           "Archive passphrase",
           "Restore",
@@ -8520,12 +8607,11 @@
     "Auth / Token": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 649,
+        "line": 885,
         "nearby": [
-          "Server Identity",
           "Network / Ports",
-          "Warnings / Missing Values",
-          "Funcom Token was not entered in this wizard session. Existing token file may still be used if present."
+          "Edit",
+          "Warnings / Missing Values"
         ]
       }
     ],
@@ -9066,12 +9152,11 @@
     "Back": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 699,
+        "line": 946,
         "nearby": [
           "Start it from Home once the console is back.",
           "Game services can take several minutes to warm up, and the in-game browser can take a little longer to show the server.",
-          "Next",
-          "Not set"
+          "Next"
         ]
       }
     ],
@@ -9223,17 +9308,17 @@
     "Backup Archive": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 43,
+        "line": 42,
         "nearby": [
-          "Docker Setup",
-          "Runtime Location",
+          "Welcome",
+          "Host Check",
           "Passphrase",
           "Restore"
         ]
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 507,
+        "line": 663,
         "nearby": [
           "Restore a Dune Docker System Backup",
           "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.",
@@ -9487,6 +9572,18 @@
           "Backup List Unavailable",
           "Backup type",
           "Funcom Backups"
+        ]
+      }
+    ],
+    "Backups and Updates": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 633,
+        "nearby": [
+          "Maps and Players",
+          "Start maps, manage players and admin work in one place.",
+          "Encrypted system backups and one-click updates.",
+          "Before You Start"
         ]
       }
     ],
@@ -10303,6 +10400,18 @@
         ]
       }
     ],
+    "Before You Start": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 636,
+        "nearby": [
+          "Backups and Updates",
+          "Encrypted system backups and one-click updates.",
+          "Best experience: run it directly on a Linux server.",
+          "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine."
+        ]
+      }
+    ],
     "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -10342,10 +10451,10 @@
     "Best experience: run it directly on a Linux server.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 486,
+        "line": 638,
         "nearby": [
-          "Welcome to Dune Docker Console",
-          "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place.",
+          "Encrypted system backups and one-click updates.",
+          "Before You Start",
           "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.",
           "You will need your"
         ]
@@ -10718,6 +10827,18 @@
           "Title is required.",
           "Restart Broadcast Messages",
           "Close dialog"
+        ]
+      }
+    ],
+    "Bookmark it. From outside your network, open it through a VPN or SSH tunnel.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 936,
+        "nearby": [
+          "Setup completed successfully. The server has been redeployed and the full console is still available.",
+          "Dune Docker Console",
+          "Restarting the console in",
+          "Redirecting to the full console in"
         ]
       }
     ],
@@ -12754,7 +12875,7 @@
     "Checking the archive": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 55,
+        "line": 54,
         "nearby": [
           "Finish",
           "Installing game files",
@@ -12787,6 +12908,18 @@
         ]
       }
     ],
+    "Checking This Host": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 715,
+        "nearby": [
+          "Host Check",
+          "We check whether this host is ready. The installer already set up Docker; this confirms it from inside the console.",
+          "Fix the Failed Checks Before Continuing",
+          "Ready, with Warnings"
+        ]
+      }
+    ],
     "Checking...": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -12816,6 +12949,18 @@
           "The game update check could not be completed. Try again in a few minutes. No game files were changed.",
           "Updating...",
           "Unknown"
+        ]
+      }
+    ],
+    "Checks this host and walks you through every value.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 631,
+        "nearby": [
+          "Your server can appear here too once it is deployed and listed on DuneDocker.app.",
+          "Guided Setup",
+          "Maps and Players",
+          "Start maps, manage players and admin work in one place."
         ]
       }
     ],
@@ -13174,7 +13319,7 @@
     "Claimed Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1238,
+        "line": 1232,
         "nearby": [
           "Community links",
           "Open Public Server Listing",
@@ -13809,7 +13954,7 @@
     "Close navigation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1169,
+        "line": 1163,
         "nearby": [
           "Loading Updates",
           "Open Home",
@@ -14541,12 +14686,24 @@
     "Community links": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1231,
+        "line": 1225,
         "nearby": [
           "Report Issues",
           "Get Help",
           "Open Public Server Listing",
           "Claimed Listing"
+        ]
+      }
+    ],
+    "Community Project · Led by RedBlink": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 598,
+        "nearby": [
+          "of",
+          "Dune Docker Console logo",
+          "Welcome to Dune Docker Console",
+          "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place."
         ]
       }
     ],
@@ -14883,7 +15040,7 @@
     "Congratulations": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 686,
+        "line": 927,
         "nearby": [
           "Start Deployment",
           "Start Redeploy",
@@ -15018,7 +15175,7 @@
     "Console Language": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1242,
+        "line": 1236,
         "nearby": [
           "Claimed Listing",
           "Unclaimed Listing",
@@ -15027,7 +15184,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1243,
+        "line": 1237,
         "nearby": [
           "Unclaimed Listing",
           "Join Discord"
@@ -15604,6 +15761,16 @@
     ],
     "Copied": [
       {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 562,
+        "nearby": [
+          "That is a Funcom database backup, not a system backup. It restores game data onto a server that already exists, so it cannot set this host up. Look for dune-system-*.tar on the old server's Backups page, under System Backups (Encrypted).",
+          "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive.",
+          "Copy Failed",
+          "Copy"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 138,
         "nearby": [
@@ -15635,6 +15802,16 @@
       }
     ],
     "Copy": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 564,
+        "nearby": [
+          "Copied",
+          "Copy Failed",
+          "Setup steps",
+          "Step"
+        ]
+      },
       {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
         "line": 138,
@@ -15688,6 +15865,18 @@
         ]
       }
     ],
+    "Copy Failed": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 563,
+        "nearby": [
+          "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive.",
+          "Copied",
+          "Copy",
+          "Setup steps"
+        ]
+      }
+    ],
     "Copy key fingerprint": [
       {
         "file": "console/web/src/features/settings/EncryptedApiSection.tsx",
@@ -15697,6 +15886,18 @@
           "Key Fingerprint",
           "Copied",
           "Copy"
+        ]
+      }
+    ],
+    "Copy the token and paste it here.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 796,
+        "nearby": [
+          "and sign in.",
+          "Go to self-hosting and create a token.",
+          "Token",
+          "Paste token"
         ]
       }
     ],
@@ -16037,18 +16238,6 @@
         ]
       }
     ],
-    "Create or copy one at": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 583,
-        "nearby": [
-          "Funcom Token",
-          "Paste your Funcom self-host token here. When you continue, the console saves it securely on this server and keeps it out of logs.",
-          "An existing token is already saved. Paste a new one only if you want to replace it.",
-          "Paste token"
-        ]
-      }
-    ],
     "Create Rule": [
       {
         "file": "console/web/src/features/carePackage/CarePackagePanel.tsx",
@@ -16131,9 +16320,9 @@
     "Creates a fresh world and a new Battlegroup identity.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 496,
+        "line": 651,
         "nearby": [
-          "What should this host do?",
+          "Recommended",
           "Deploy a New Server",
           "Restore a Dune Docker System Backup",
           "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar."
@@ -18220,10 +18409,10 @@
     "Deploy a New Server": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 495,
+        "line": 650,
         "nearby": [
-          "and a server with enough CPU, memory, disk, and open game ports.",
-          "What should this host do?",
+          "Switching later sends you back to this step.",
+          "Recommended",
           "Creates a fresh world and a new Battlegroup identity.",
           "Restore a Dune Docker System Backup"
         ]
@@ -18232,12 +18421,12 @@
     "Deploy Server": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 671,
+        "line": 912,
         "nearby": [
-          "Deployment starts a fresh local world and keeps a backup of existing local setup files when they exist.",
-          "Advanced review data",
+          "Keep Enough Free Disk Space",
+          "Advanced Review Data",
           "Redeploy Server",
-          "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. First-time deployment can take a while, so keep this page open while the progress updates."
+          "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page."
         ]
       }
     ],
@@ -18256,7 +18445,7 @@
     "Deploying...": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 679,
+        "line": 920,
         "nearby": [
           "Deployment Complete",
           "Redeploy Complete",
@@ -18268,9 +18457,9 @@
     "Deployment Complete": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 677,
+        "line": 918,
         "nearby": [
-          "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. First-time deployment can take a while, so keep this page open while the progress updates.",
+          "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page.",
           "This reapplies your server identity and Funcom Token settings, then restarts the deployment flow so the console uses the updated values. Keep this page open while the progress updates.",
           "Redeploy Complete",
           "Deploying..."
@@ -18352,12 +18541,12 @@
     "Deployment starts a fresh local world and keeps a backup of existing local setup files when they exist.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 661,
+        "line": 897,
         "nearby": [
           "Funcom Token was not entered in this wizard session. Existing token file may still be used if present.",
           "Server IP is set to auto. Confirm Home readiness after setup to verify advertised IP.",
-          "Advanced review data",
-          "Deploy Server"
+          "Downloads the Game Server Files",
+          "First Deployment Can Take a While"
         ]
       }
     ],
@@ -19148,6 +19337,16 @@
     ],
     "Discord": [
       {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 603,
+        "nearby": [
+          "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place.",
+          "GitHub",
+          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.",
+          "Servers running Dune Docker"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
         "line": 254,
         "nearby": [
@@ -19330,12 +19529,12 @@
     "Do Not Publicly Expose": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 618,
+        "line": 838,
         "nearby": [
-          "IGW/S2S UDP ports start at",
-          "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup.",
-          "Keep the web admin, Postgres, Director, TextRouter, RabbitMQ Admin, the local RabbitMQ management mirror, and other internal service ports private.",
-          "Review"
+          "Open your router's admin page, find port forwarding, and add one rule per line above that points at this Docker host's local IP address.",
+          "Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server.",
+          "the Dune Docker Console (",
+          "More About Ports"
         ]
       }
     ],
@@ -19351,35 +19550,15 @@
         ]
       }
     ],
-    "Docker Setup": [
+    "Docker": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 19,
+        "line": 817,
         "nearby": [
-          "Welcome",
-          "Host Check",
-          "Runtime Location",
-          "Server Identity"
-        ]
-      },
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 41,
-        "nearby": [
-          "Welcome",
-          "Host Check",
-          "Runtime Location",
-          "Backup Archive"
-        ]
-      },
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 560,
-        "nearby": [
-          "Run Checks",
-          "Fix the failed checks before continuing.",
-          "The installer takes care of the Docker check before you get here. If anything was missing on a supported Linux server, it was installed and started for you so you can continue in the browser.",
-          "Runtime Location"
+          "Forward Here",
+          "This Host",
+          "Instructions for Your Setup",
+          "Open your router's admin page, find port forwarding, and add one rule per line above that points at this Docker host's local IP address."
         ]
       }
     ],
@@ -19828,6 +20007,18 @@
         ]
       }
     ],
+    "Downloads the Game Server Files": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 902,
+        "nearby": [
+          "Server IP is set to auto. Confirm Home readiness after setup to verify advertised IP.",
+          "Deployment starts a fresh local world and keeps a backup of existing local setup files when they exist.",
+          "First Deployment Can Take a While",
+          "Keep Enough Free Disk Space"
+        ]
+      }
+    ],
     "Drag the dial or type a heading. Arrow keys nudge by 1 degree, shift-arrow by 15.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -19926,17 +20117,27 @@
           "Your browser login session expired.",
           "Sign in again to continue.",
           "Loading Console",
-          "Setup"
+          "Redeploy"
         ]
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 892,
+        "line": 886,
         "nearby": [
           "Update setup values and redeploy your Dune server.",
           "Run and manage your self-hosted Dune server from the browser.",
           "Loading Settings",
           "Loading Admin Tools"
+        ]
+      },
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 932,
+        "nearby": [
+          "The server was installed successfully. The full console is ready to open.",
+          "Setup completed successfully. The server has been redeployed and the full console is still available.",
+          "Bookmark it. From outside your network, open it through a VPN or SSH tunnel.",
+          "Restarting the console in"
         ]
       },
       {
@@ -19950,18 +20151,6 @@
         ]
       }
     ],
-    "Dune Docker Console listens on": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 603,
-        "nearby": [
-          "This is the port guidance most users need.",
-          "Admin Panel",
-          "Game Map Ports",
-          "Game UDP ports start at"
-        ]
-      }
-    ],
     "Dune Docker Console logo": [
       {
         "file": "console/web/src/App.tsx",
@@ -19971,6 +20160,28 @@
           "Dune Docker Console",
           "Beyond the Dunes, Every Choice Shapes the Future",
           "Admin Password"
+        ]
+      },
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 596,
+        "nearby": [
+          "Step",
+          "of",
+          "Community Project · Led by RedBlink",
+          "Welcome to Dune Docker Console"
+        ]
+      }
+    ],
+    "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 607,
+        "nearby": [
+          "GitHub",
+          "Discord",
+          "Servers running Dune Docker",
+          "Live from the Dune Docker Community"
         ]
       }
     ],
@@ -20301,6 +20512,32 @@
         ]
       },
       {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 863,
+        "nearby": [
+          "One last look, then the deployment starts.",
+          "Server Identity",
+          "Network / Ports"
+        ]
+      },
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 874,
+        "nearby": [
+          "Network / Ports",
+          "Auth / Token"
+        ]
+      },
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 885,
+        "nearby": [
+          "Auth / Token",
+          "Warnings / Missing Values",
+          "Funcom Token was not entered in this wizard session. Existing token file may still be used if present."
+        ]
+      },
+      {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 2514,
         "nearby": [
@@ -20352,26 +20589,6 @@
           "Close",
           "Memory",
           "GB"
-        ]
-      },
-      {
-        "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
-        "line": 190,
-        "nearby": [
-          "Disabled",
-          "Last Result",
-          "Send Now",
-          "Disable"
-        ]
-      },
-      {
-        "file": "console/web/src/features/database/DatabasePanel.tsx",
-        "line": 567,
-        "nearby": [
-          "No matching columns found.",
-          "No columns found.",
-          "No matching rows found.",
-          "This table has no rows to preview."
         ]
       }
     ],
@@ -20993,6 +21210,18 @@
         ]
       }
     ],
+    "Encrypted system backups and one-click updates.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 633,
+        "nearby": [
+          "Start maps, manage players and admin work in one place.",
+          "Backups and Updates",
+          "Before You Start",
+          "Best experience: run it directly on a Linux server."
+        ]
+      }
+    ],
     "Ends": [
       {
         "file": "console/web/src/features/bases/BasesPanel.tsx",
@@ -21062,6 +21291,18 @@
         ]
       }
     ],
+    "Enter a server title.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 782,
+        "nearby": [
+          "Server Hostname (Datacenter ID)",
+          "Steam App ID",
+          "Enter the Server IP, or auto to detect it.",
+          "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens."
+        ]
+      }
+    ],
     "Enter a supported value within the displayed range before saving.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -21086,12 +21327,12 @@
     "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 578,
+        "line": 784,
         "nearby": [
-          "Server Hostname (Datacenter ID)",
-          "Steam app ID",
-          "Funcom Token",
-          "Paste your Funcom self-host token here. When you continue, the console saves it securely on this server and keeps it out of logs."
+          "Enter a server title.",
+          "Enter the Server IP, or auto to detect it.",
+          "Enter the Steam App ID.",
+          "Funcom Token"
         ]
       }
     ],
@@ -21141,6 +21382,18 @@
         ]
       }
     ],
+    "Enter the Server IP, or auto to detect it.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 783,
+        "nearby": [
+          "Steam App ID",
+          "Enter a server title.",
+          "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.",
+          "Enter the Steam App ID."
+        ]
+      }
+    ],
     "Enter the server’s SSH password when prompted. Password characters will not appear while typing. A blank terminal after login means the tunnel is active; close it with": [
       {
         "file": "console/web/src/features/database/DatabasePanel.tsx",
@@ -21150,6 +21403,18 @@
           "Authenticate and keep the terminal open",
           "when finished.",
           "Optional Windows check"
+        ]
+      }
+    ],
+    "Enter the Steam App ID.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 785,
+        "nearby": [
+          "Enter the Server IP, or auto to detect it.",
+          "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.",
+          "Funcom Token",
+          "Funcom needs a key so your server shows up in the official server browser. When you continue, the console saves it securely on this server and keeps it out of logs."
         ]
       }
     ],
@@ -21437,6 +21702,30 @@
         ]
       }
     ],
+    "Everyone on the Internet": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 762,
+        "nearby": [
+          "Sets the address your server announces.",
+          "Install Mode: Public",
+          "Listed publicly. You forward game ports on your router next.",
+          "Install Mode: Local"
+        ]
+      }
+    ],
+    "Everything Is Ready": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 719,
+        "nearby": [
+          "Fix the Failed Checks Before Continuing",
+          "Ready, with Warnings",
+          "passed ·",
+          "warnings ·"
+        ]
+      }
+    ],
     "Exactly one Owner. Promoting a player demotes the current Owner to Co-Owner. Changes apply to the running map immediately. Transferring to the system custodian parks ownership on a reserved identity and keeps the roster intact.": [
       {
         "file": "console/web/src/features/bases/BasePermissionsTab.tsx",
@@ -21634,6 +21923,18 @@
         "nearby": [
           "GB",
           "Safe Disk Available"
+        ]
+      }
+    ],
+    "Existing Token Already Saved": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 801,
+        "nearby": [
+          "Token",
+          "Paste token",
+          "Paste a new one only if you want to replace it.",
+          "Ready to Save"
         ]
       }
     ],
@@ -21939,12 +22240,12 @@
     "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 272,
+        "line": 307,
         "nearby": [
-          "Restore steps",
+          "Restore Steps",
           "That is a Funcom database backup, not a system backup. It restores game data onto a server that already exists, so it cannot set this host up. Look for dune-system-*.tar on the old server's Backups page, under System Backups (Encrypted).",
-          "Welcome to Dune Docker Console",
-          "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place."
+          "Copied",
+          "Copy Failed"
         ]
       }
     ],
@@ -22201,6 +22502,15 @@
       }
     ],
     "failed": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 720,
+        "nearby": [
+          "passed ·",
+          "warnings ·",
+          "Run Checks"
+        ]
+      },
       {
         "file": "console/web/src/components/RestoreChecklist.tsx",
         "line": 64,
@@ -22985,7 +23295,7 @@
     "Finish": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 26,
+        "line": 27,
         "nearby": [
           "Review",
           "Install",
@@ -22995,7 +23305,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 33,
+        "line": 34,
         "nearby": [
           "Review",
           "Install",
@@ -23005,24 +23315,12 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 46,
+        "line": 45,
         "nearby": [
           "Passphrase",
           "Restore",
           "Installing game files",
           "Checking the archive"
-        ]
-      }
-    ],
-    "Finish the first-time setup to unlock the console.": [
-      {
-        "file": "console/web/src/App.tsx",
-        "line": 863,
-        "nearby": [
-          "Loading Console",
-          "Setup",
-          "Redeploy",
-          "Update setup values and redeploy your Dune server."
         ]
       }
     ],
@@ -23184,6 +23482,18 @@
         ]
       }
     ],
+    "First Deployment Can Take a While": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 903,
+        "nearby": [
+          "Deployment starts a fresh local world and keeps a backup of existing local setup files when they exist.",
+          "Downloads the Game Server Files",
+          "Keep Enough Free Disk Space",
+          "Advanced Review Data"
+        ]
+      }
+    ],
     "First Online": [
       {
         "file": "console/web/src/features/carePackage/CarePackagePanel.tsx",
@@ -23296,15 +23606,15 @@
         ]
       }
     ],
-    "Fix the failed checks before continuing.": [
+    "Fix the Failed Checks Before Continuing": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 556,
+        "line": 719,
         "nearby": [
-          "Run a quick check before setup starts. Some items are expected to be created later by the wizard, so they will be shown as setup items instead of problems.",
-          "Run Checks",
-          "Docker Setup",
-          "The installer takes care of the Docker check before you get here. If anything was missing on a supported Linux server, it was installed and started for you so you can continue in the browser."
+          "We check whether this host is ready. The installer already set up Docker; this confirms it from inside the console.",
+          "Checking This Host",
+          "Ready, with Warnings",
+          "Everything Is Ready"
         ]
       }
     ],
@@ -23366,18 +23676,6 @@
         ]
       }
     ],
-    "For a normal public server, forward these ports from your router/firewall to this Docker host:": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 593,
-        "nearby": [
-          "Ports and Firewall",
-          "Public Router Forwarding",
-          "for Dune game server traffic.",
-          "for the RabbitMQ Game Messaging Endpoint."
-        ]
-      }
-    ],
     "For Developers": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
@@ -23390,27 +23688,39 @@
         ]
       }
     ],
-    "for Dune game server traffic.": [
+    "For LAN parties and testing. No port forwarding needed.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 595,
+        "line": 769,
         "nearby": [
-          "Public Router Forwarding",
-          "For a normal public server, forward these ports from your router/firewall to this Docker host:",
-          "for the RabbitMQ Game Messaging Endpoint.",
-          "for the RabbitMQ Game HTTP Endpoint."
+          "Install Mode: Local",
+          "Only My Network",
+          "Advanced Settings",
+          "Server IP"
         ]
       }
     ],
     "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 615,
+        "line": 853,
         "nearby": [
           "Internal Map Traffic",
           "IGW/S2S UDP ports start at",
-          "Do Not Publicly Expose",
-          "Keep the web admin, Postgres, Director, TextRouter, RabbitMQ Admin, the local RabbitMQ management mirror, and other internal service ports private."
+          "Review",
+          "One last look, then the deployment starts."
+        ]
+      }
+    ],
+    "For players to reach you, these three rules have to point at this Docker host.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 810,
+        "nearby": [
+          "Paste your Funcom self-host token to continue to deployment.",
+          "Ports and Firewall",
+          "Local network mode needs no port forwarding. Keep this list for when you go public.",
+          "Players"
         ]
       }
     ],
@@ -23423,30 +23733,6 @@
           "OFF",
           "Check Every (Min)",
           "In-Game Notice (Min)"
-        ]
-      }
-    ],
-    "for the RabbitMQ Game HTTP Endpoint.": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 597,
-        "nearby": [
-          "for Dune game server traffic.",
-          "for the RabbitMQ Game Messaging Endpoint.",
-          "This is the port guidance most users need.",
-          "Admin Panel"
-        ]
-      }
-    ],
-    "for the RabbitMQ Game Messaging Endpoint.": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 596,
-        "nearby": [
-          "For a normal public server, forward these ports from your router/firewall to this Docker host:",
-          "for Dune game server traffic.",
-          "for the RabbitMQ Game HTTP Endpoint.",
-          "This is the port guidance most users need."
         ]
       }
     ],
@@ -23603,6 +23889,18 @@
         ]
       }
     ],
+    "Forward Here": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 815,
+        "nearby": [
+          "Internet",
+          "Router / Firewall",
+          "This Host",
+          "Docker"
+        ]
+      }
+    ],
     "Found": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
@@ -23751,15 +24049,27 @@
         ]
       }
     ],
+    "Funcom needs a key so your server shows up in the official server browser. When you continue, the console saves it securely on this server and keeps it out of logs.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 789,
+        "nearby": [
+          "Enter the Steam App ID.",
+          "Funcom Token",
+          "How to Get One",
+          "Open"
+        ]
+      }
+    ],
     "Funcom self-host token": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 488,
+        "line": 640,
         "nearby": [
           "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.",
           "You will need your",
           "and a server with enough CPU, memory, disk, and open game ports.",
-          "What should this host do?"
+          "What Should This Host Do?"
         ]
       }
     ],
@@ -23778,9 +24088,9 @@
     "Funcom Token": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 22,
+        "line": 23,
         "nearby": [
-          "Runtime Location",
+          "Host Check",
           "Server Identity",
           "Ports",
           "Review"
@@ -23788,7 +24098,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 30,
+        "line": 31,
         "nearby": [
           "Finish",
           "Server Identity",
@@ -23798,12 +24108,12 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 581,
+        "line": 788,
         "nearby": [
-          "Steam app ID",
           "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.",
-          "Paste your Funcom self-host token here. When you continue, the console saves it securely on this server and keeps it out of logs.",
-          "Create or copy one at"
+          "Enter the Steam App ID.",
+          "Funcom needs a key so your server shows up in the official server browser. When you continue, the console saves it securely on this server and keeps it out of logs.",
+          "How to Get One"
         ]
       }
     ],
@@ -23887,9 +24197,9 @@
     "Funcom Token was not entered in this wizard session. Existing token file may still be used if present.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 659,
+        "line": 895,
         "nearby": [
-          "Auth / Token",
+          "Edit",
           "Warnings / Missing Values",
           "Server IP is set to auto. Confirm Home readiness after setup to verify advertised IP.",
           "Deployment starts a fresh local world and keeps a backup of existing local setup files when they exist."
@@ -24005,10 +24315,10 @@
     "Game Map Ports": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 606,
+        "line": 844,
         "nearby": [
-          "Admin Panel",
-          "Dune Docker Console listens on",
+          "the Dune Docker Console (",
+          "More About Ports",
           "Game UDP ports start at",
           "and increase as maps are started. Overmap commonly uses"
         ]
@@ -24051,7 +24361,7 @@
     "Game services can take several minutes to warm up, and the in-game browser can take a little longer to show the server.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 696,
+        "line": 943,
         "nearby": [
           "The Battlegroup did not start:",
           "Start it from Home once the console is back.",
@@ -24063,9 +24373,9 @@
     "Game UDP ports start at": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 607,
+        "line": 845,
         "nearby": [
-          "Dune Docker Console listens on",
+          "More About Ports",
           "Game Map Ports",
           "and increase as maps are started. Overmap commonly uses",
           "and Survival_1 commonly uses"
@@ -24410,7 +24720,7 @@
     "Get Help": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1212,
+        "line": 1206,
         "nearby": [
           "Requests",
           "Report Issues",
@@ -24428,6 +24738,18 @@
           "Needs Review",
           "Info",
           "Failed"
+        ]
+      }
+    ],
+    "GitHub": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 602,
+        "nearby": [
+          "Welcome to Dune Docker Console",
+          "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place.",
+          "Discord",
+          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom."
         ]
       }
     ],
@@ -24721,6 +25043,18 @@
         ]
       }
     ],
+    "Go to self-hosting and create a token.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 795,
+        "nearby": [
+          "Open",
+          "and sign in.",
+          "Copy the token and paste it here.",
+          "Token"
+        ]
+      }
+    ],
     "Grade": [
       {
         "file": "console/web/src/lib/display.ts",
@@ -24781,6 +25115,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
+        "line": 328,
+        "nearby": [
+          "Augments",
+          "Edit Inventory Item",
+          "Max Durability (Read-only)",
+          "N/A"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/ExchangeTable.tsx",
         "line": 10,
         "nearby": [
@@ -24797,16 +25141,6 @@
           "Qty",
           "Listing",
           "Loading listings…"
-        ]
-      },
-      {
-        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
-        "line": 328,
-        "nearby": [
-          "Augments",
-          "Edit Inventory Item",
-          "Max Durability (Read-only)",
-          "N/A"
         ]
       },
       {
@@ -25316,6 +25650,18 @@
         ]
       }
     ],
+    "Guided Setup": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 631,
+        "nearby": [
+          "servers.",
+          "Your server can appear here too once it is deployed and listed on DuneDocker.app.",
+          "Checks this host and walks you through every value.",
+          "Maps and Players"
+        ]
+      }
+    ],
     "Guild": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
@@ -25704,31 +26050,31 @@
     "Host Check": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 18,
+        "line": 21,
         "nearby": [
           "Welcome",
-          "Docker Setup",
-          "Runtime Location"
+          "Server Identity",
+          "Funcom Token"
         ]
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 40,
+        "line": 41,
         "nearby": [
           "Finish",
           "Welcome",
-          "Docker Setup",
-          "Runtime Location"
+          "Backup Archive",
+          "Passphrase"
         ]
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 553,
+        "line": 713,
         "nearby": [
           "Start Restore",
           "The archive's admin password replaces this one. You may need to sign in again.",
-          "Run a quick check before setup starts. Some items are expected to be created later by the wizard, so they will be shown as setup items instead of problems.",
-          "Run Checks"
+          "We check whether this host is ready. The installer already set up Docker; this confirms it from inside the console.",
+          "Checking This Host"
         ]
       }
     ],
@@ -25833,6 +26179,18 @@
           "Reset",
           "Title",
           "Body"
+        ]
+      }
+    ],
+    "How to Get One": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 792,
+        "nearby": [
+          "Funcom Token",
+          "Funcom needs a key so your server shows up in the official server browser. When you continue, the console saves it securely on this server and keeps it out of logs.",
+          "Open",
+          "and sign in."
         ]
       }
     ],
@@ -26057,12 +26415,12 @@
     "IGW/S2S UDP ports start at": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 615,
+        "line": 853,
         "nearby": [
           "Optional Direct Listing Ping",
           "Internal Map Traffic",
           "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup.",
-          "Do Not Publicly Expose"
+          "Review"
         ]
       }
     ],
@@ -26699,6 +27057,26 @@
         ]
       },
       {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 26,
+        "nearby": [
+          "Ports",
+          "Review",
+          "Finish",
+          "Server Identity"
+        ]
+      },
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 33,
+        "nearby": [
+          "Funcom Token",
+          "Review",
+          "Finish",
+          "Welcome"
+        ]
+      },
+      {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 2948,
         "nearby": [
@@ -26716,26 +27094,6 @@
           "Working...",
           "Direction the terminal faces, in degrees",
           "+X"
-        ]
-      },
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 25,
-        "nearby": [
-          "Ports",
-          "Review",
-          "Finish",
-          "Server Identity"
-        ]
-      },
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 32,
-        "nearby": [
-          "Funcom Token",
-          "Review",
-          "Finish",
-          "Welcome"
         ]
       }
     ],
@@ -26796,15 +27154,27 @@
         ]
       }
     ],
-    "Install Mode": [
+    "Install Mode: Local": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 572,
+        "line": 765,
         "nearby": [
-          "Server Title",
-          "Region",
-          "Public",
-          "Local"
+          "Everyone on the Internet",
+          "Listed publicly. You forward game ports on your router next.",
+          "Only My Network",
+          "For LAN parties and testing. No port forwarding needed."
+        ]
+      }
+    ],
+    "Install Mode: Public": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 759,
+        "nearby": [
+          "Who Should Be Able to Join?",
+          "Sets the address your server announces.",
+          "Everyone on the Internet",
+          "Listed publicly. You forward game ports on your router next."
         ]
       }
     ],
@@ -26879,7 +27249,7 @@
     "Installing game files": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 54,
+        "line": 53,
         "nearby": [
           "Restore",
           "Finish",
@@ -26959,7 +27329,7 @@
     "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 529,
+        "line": 689,
         "nearby": [
           "At least 12 characters and 5 different characters.",
           "Restore",
@@ -26977,6 +27347,18 @@
           "Apply Layout",
           "Third Instance",
           "Impact"
+        ]
+      }
+    ],
+    "Instructions for Your Setup": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 828,
+        "nearby": [
+          "This Host",
+          "Docker",
+          "Open your router's admin page, find port forwarding, and add one rule per line above that points at this Docker host's local IP address.",
+          "Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server."
         ]
       }
     ],
@@ -27007,12 +27389,24 @@
     "Internal Map Traffic": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 614,
+        "line": 852,
         "nearby": [
           "range covers normal map growth.",
           "Optional Direct Listing Ping",
           "IGW/S2S UDP ports start at",
           "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup."
+        ]
+      }
+    ],
+    "Internet": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 813,
+        "nearby": [
+          "Local network mode needs no port forwarding. Keep this list for when you go public.",
+          "Players",
+          "Router / Firewall",
+          "Forward Here"
         ]
       }
     ],
@@ -27425,16 +27819,6 @@
         ]
       },
       {
-        "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 90,
-        "nearby": [
-          "Preview",
-          "Item Name",
-          "Category",
-          "Source"
-        ]
-      },
-      {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
         "line": 89,
         "nearby": [
@@ -27472,6 +27856,16 @@
           "Apply",
           "Template",
           "Aug. Grade"
+        ]
+      },
+      {
+        "file": "console/web/src/components/common/ItemCatalog.tsx",
+        "line": 90,
+        "nearby": [
+          "Preview",
+          "Item Name",
+          "Category",
+          "Source"
         ]
       }
     ],
@@ -27747,7 +28141,7 @@
     "Join Discord": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1253,
+        "line": 1247,
         "nearby": [
           "Console Language",
           "Support Project"
@@ -27908,6 +28302,18 @@
         ]
       }
     ],
+    "Keep Enough Free Disk Space": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 904,
+        "nearby": [
+          "Downloads the Game Server Files",
+          "First Deployment Can Take a While",
+          "Advanced Review Data",
+          "Deploy Server"
+        ]
+      }
+    ],
     "Keep history for": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
@@ -27977,18 +28383,6 @@
           "Your Correction",
           "{count0}",
           "unchanged."
-        ]
-      }
-    ],
-    "Keep the web admin, Postgres, Director, TextRouter, RabbitMQ Admin, the local RabbitMQ management mirror, and other internal service ports private.": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 619,
-        "nearby": [
-          "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup.",
-          "Do Not Publicly Expose",
-          "Review",
-          "Server Identity"
         ]
       }
     ],
@@ -28696,6 +29090,18 @@
         ]
       }
     ],
+    "Leave on": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 776,
+        "nearby": [
+          "Advanced Settings",
+          "Server IP",
+          "to detect it.",
+          "Server Hostname (Datacenter ID)"
+        ]
+      }
+    ],
     "Less": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
@@ -28872,6 +29278,18 @@
         ]
       }
     ],
+    "Listed publicly. You forward game ports on your router next.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 763,
+        "nearby": [
+          "Install Mode: Public",
+          "Everyone on the Internet",
+          "Install Mode: Local",
+          "Only My Network"
+        ]
+      }
+    ],
     "Listener Checks": [
       {
         "file": "console/web/src/components/ReadinessTimeline.tsx",
@@ -28929,6 +29347,18 @@
           "Paused",
           "Refresh Logs",
           "Stop Stream"
+        ]
+      }
+    ],
+    "Live from the Dune Docker Community": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 611,
+        "nearby": [
+          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.",
+          "Servers running Dune Docker",
+          "See All Servers",
+          "Servers Running Dune Docker"
         ]
       }
     ],
@@ -29121,7 +29551,7 @@
     "Loading Addons": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1124,
+        "line": 1118,
         "nearby": [
           "Loading Maps",
           "Loading Care Package",
@@ -29131,7 +29561,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1293,
+        "line": 1287,
         "nearby": [
           "Loading Maps",
           "Loading Care Package",
@@ -29143,7 +29573,7 @@
     "Loading Admin Tools": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1006,
+        "line": 1000,
         "nearby": [
           "Dune Docker Console",
           "Loading Settings",
@@ -29153,7 +29583,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1289,
+        "line": 1283,
         "nearby": [
           "Loading Market Board",
           "Loading Landsraad",
@@ -29177,7 +29607,7 @@
     "Loading Backups": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1015,
+        "line": 1009,
         "nearby": [
           "Loading Settings",
           "Loading Admin Tools",
@@ -29187,7 +29617,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1297,
+        "line": 1291,
         "nearby": [
           "Loading Database",
           "Loading Storage",
@@ -29247,7 +29677,7 @@
     "Loading Bases": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1084,
+        "line": 1078,
         "nearby": [
           "Loading Player Details",
           "Loading Guilds",
@@ -29257,7 +29687,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1285,
+        "line": 1279,
         "nearby": [
           "Loading Player Details",
           "Loading Guilds",
@@ -29323,7 +29753,7 @@
     "Loading Care Package": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1121,
+        "line": 1115,
         "nearby": [
           "Loading Live Map",
           "Loading Maps",
@@ -29333,7 +29763,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1292,
+        "line": 1286,
         "nearby": [
           "Loading Live Map",
           "Loading Maps",
@@ -29345,7 +29775,7 @@
     "Loading Chat": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1130,
+        "line": 1124,
         "nearby": [
           "Loading Addons",
           "Loading Logs",
@@ -29355,7 +29785,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1317,
+        "line": 1311,
         "nearby": [
           "Loading Backups",
           "Loading Logs",
@@ -29429,8 +29859,8 @@
         "nearby": [
           "Sign in again to continue.",
           "Dune Docker Console",
-          "Setup",
-          "Finish the first-time setup to unlock the console."
+          "Redeploy",
+          "Update setup values and redeploy your Dune server."
         ]
       }
     ],
@@ -29461,7 +29891,7 @@
     "Loading Database": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1046,
+        "line": 1040,
         "nearby": [
           "Loading Admin Tools",
           "Loading Backups",
@@ -29471,7 +29901,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1295,
+        "line": 1289,
         "nearby": [
           "Loading Addons",
           "Loading Language",
@@ -29569,7 +29999,7 @@
     "Loading Guilds": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1081,
+        "line": 1075,
         "nearby": [
           "Loading Players",
           "Loading Player Details",
@@ -29579,7 +30009,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1284,
+        "line": 1278,
         "nearby": [
           "Loading Players",
           "Loading Player Details",
@@ -29626,7 +30056,7 @@
     "Loading Landsraad": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1093,
+        "line": 1087,
         "nearby": [
           "Loading Vehicles",
           "Loading Market Board",
@@ -29636,7 +30066,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1288,
+        "line": 1282,
         "nearby": [
           "Loading Vehicles",
           "Loading Market Board",
@@ -29660,7 +30090,7 @@
     "Loading Language": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1294,
+        "line": 1288,
         "nearby": [
           "Loading Care Package",
           "Loading Addons",
@@ -29694,7 +30124,7 @@
     "Loading Live Map": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1097,
+        "line": 1091,
         "nearby": [
           "Loading Market Board",
           "Loading Landsraad",
@@ -29704,7 +30134,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1290,
+        "line": 1284,
         "nearby": [
           "Loading Landsraad",
           "Loading Admin Tools",
@@ -29716,7 +30146,7 @@
     "Loading Logs": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1127,
+        "line": 1121,
         "nearby": [
           "Loading Care Package",
           "Loading Addons",
@@ -29726,7 +30156,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1316,
+        "line": 1310,
         "nearby": [
           "Loading Storage",
           "Loading Backups",
@@ -29762,7 +30192,7 @@
     "Loading Maps": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1118,
+        "line": 1112,
         "nearby": [
           "Loading Landsraad",
           "Loading Live Map",
@@ -29772,7 +30202,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1291,
+        "line": 1285,
         "nearby": [
           "Loading Admin Tools",
           "Loading Live Map",
@@ -29794,7 +30224,7 @@
     "Loading Market Board": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1090,
+        "line": 1084,
         "nearby": [
           "Loading Bases",
           "Loading Vehicles",
@@ -29804,7 +30234,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1287,
+        "line": 1281,
         "nearby": [
           "Loading Bases",
           "Loading Vehicles",
@@ -29871,7 +30301,7 @@
     "Loading Player Details": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1065,
+        "line": 1059,
         "nearby": [
           "Loading Database",
           "Loading Players",
@@ -29881,7 +30311,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1283,
+        "line": 1277,
         "nearby": [
           "Loading Services",
           "Loading Players",
@@ -29893,7 +30323,7 @@
     "Loading Players": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1054,
+        "line": 1048,
         "nearby": [
           "Loading Backups",
           "Loading Database",
@@ -29903,7 +30333,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1283,
+        "line": 1277,
         "nearby": [
           "Support Project",
           "Loading Services",
@@ -29951,7 +30381,7 @@
     "Loading Services": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1282,
+        "line": 1276,
         "nearby": [
           "Support Project",
           "Loading Players",
@@ -29974,7 +30404,7 @@
     "Loading Settings": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 993,
+        "line": 987,
         "nearby": [
           "Run and manage your self-hosted Dune server from the browser.",
           "Dune Docker Console",
@@ -29984,7 +30414,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1332,
+        "line": 1326,
         "nearby": [
           "Loading Chat",
           "Loading Updates",
@@ -30031,7 +30461,7 @@
     "Loading Storage": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1296,
+        "line": 1290,
         "nearby": [
           "Loading Language",
           "Loading Database",
@@ -30088,7 +30518,7 @@
     "Loading Updates": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1134,
+        "line": 1128,
         "nearby": [
           "Loading Logs",
           "Loading Chat",
@@ -30098,7 +30528,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1318,
+        "line": 1312,
         "nearby": [
           "Loading Logs",
           "Loading Chat",
@@ -30110,7 +30540,7 @@
     "Loading Vehicles": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1087,
+        "line": 1081,
         "nearby": [
           "Loading Guilds",
           "Loading Bases",
@@ -30120,7 +30550,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1286,
+        "line": 1280,
         "nearby": [
           "Loading Guilds",
           "Loading Bases",
@@ -30262,16 +30692,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 320,
-        "nearby": [
-          "Specialization Tracks",
-          "Reload specializations",
-          "Reload",
-          "Grant All Keystones"
-        ]
-      },
-      {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
         "line": 160,
         "nearby": [
@@ -30289,6 +30709,16 @@
           "All Sets",
           "Reload",
           "Loading customizations..."
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/SpecializationTab.tsx",
+        "line": 320,
+        "nearby": [
+          "Specialization Tracks",
+          "Reload specializations",
+          "Reload",
+          "Grant All Keystones"
         ]
       }
     ],
@@ -30378,16 +30808,6 @@
         ]
       },
       {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 572,
-        "nearby": [
-          "Install Mode",
-          "Public",
-          "Server IP",
-          "Server Hostname (Datacenter ID)"
-        ]
-      },
-      {
         "file": "console/web/src/lib/logTime.ts",
         "line": 6,
         "nearby": []
@@ -30396,6 +30816,30 @@
         "file": "console/web/src/lib/logTime.ts",
         "line": 8,
         "nearby": []
+      }
+    ],
+    "Local network mode needs no port forwarding. Keep this list for when you go public.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 810,
+        "nearby": [
+          "Ports and Firewall",
+          "For players to reach you, these three rules have to point at this Docker host.",
+          "Players",
+          "Internet"
+        ]
+      }
+    ],
+    "Local Network Only": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 750,
+        "nearby": [
+          "· Dune Docker ·",
+          "Public",
+          "Who Should Be Able to Join?",
+          "Sets the address your server announces."
+        ]
       }
     ],
     "Local Port": [
@@ -31206,6 +31650,18 @@
           "Nothing is written yet. Press Save to apply, or Discard Changes to undo.",
           "About Memory Balancer",
           "Memory Balancer redistributes existing physical RAM limits between running map containers. It does not create additional memory."
+        ]
+      }
+    ],
+    "Maps and Players": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 632,
+        "nearby": [
+          "Guided Setup",
+          "Checks this host and walks you through every value.",
+          "Start maps, manage players and admin work in one place.",
+          "Backups and Updates"
         ]
       }
     ],
@@ -32166,6 +32622,18 @@
         ]
       }
     ],
+    "More About Ports": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 841,
+        "nearby": [
+          "Do Not Publicly Expose",
+          "the Dune Docker Console (",
+          "Game Map Ports",
+          "Game UDP ports start at"
+        ]
+      }
+    ],
     "More than one player matches. Enter the full character name or actor ID.": [
       {
         "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
@@ -32229,7 +32697,7 @@
     "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 501,
+        "line": 657,
         "nearby": [
           "Creates a fresh world and a new Battlegroup identity.",
           "Restore a Dune Docker System Backup",
@@ -32623,12 +33091,11 @@
     "Network / Ports": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 638,
+        "line": 874,
         "nearby": [
-          "Review",
           "Server Identity",
-          "Auth / Token",
-          "Warnings / Missing Values"
+          "Edit",
+          "Auth / Token"
         ]
       }
     ],
@@ -32925,6 +33392,14 @@
         ]
       },
       {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 947,
+        "nearby": [
+          "Game services can take several minutes to warm up, and the in-game browser can take a little longer to show the server.",
+          "Back"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
         "line": 318,
         "nearby": [
@@ -32979,15 +33454,6 @@
           "of",
           "Last",
           "Columns"
-        ]
-      },
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 700,
-        "nearby": [
-          "Game services can take several minutes to warm up, and the in-game browser can take a little longer to show the server.",
-          "Back",
-          "Not set"
         ]
       },
       {
@@ -34766,7 +35232,7 @@
     "Not Installed": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1464,
+        "line": 1458,
         "nearby": [
           "Action completed after creating a database backup.",
           "Action completed."
@@ -34965,16 +35431,6 @@
           "Not scheduled",
           "No players online",
           "Missed while offline"
-        ]
-      }
-    ],
-    "Not set": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 727,
-        "nearby": [
-          "Back",
-          "Next"
         ]
       }
     ],
@@ -35214,6 +35670,16 @@
         ]
       },
       {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 593,
+        "nearby": [
+          "Setup steps",
+          "Step",
+          "Dune Docker Console logo",
+          "Community Project · Led by RedBlink"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/ExchangePanel.tsx",
         "line": 317,
         "nearby": [
@@ -35241,16 +35707,6 @@
           "Page",
           "Next",
           "Last"
-        ]
-      },
-      {
-        "file": "console/web/src/features/guilds/GuildsPanel.tsx",
-        "line": 376,
-        "nearby": [
-          "Disband guild",
-          "Showing",
-          "rows.",
-          "Rows"
         ]
       }
     ],
@@ -35702,6 +36158,18 @@
         ]
       }
     ],
+    "One last look, then the deployment starts.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 860,
+        "nearby": [
+          "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup.",
+          "Review",
+          "Server Identity",
+          "Edit"
+        ]
+      }
+    ],
     "online": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
@@ -35734,6 +36202,30 @@
         ]
       }
     ],
+    "Online Right Now": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 616,
+        "nearby": [
+          "See All Servers",
+          "Servers Running Dune Docker",
+          "Players Online",
+          "Regions"
+        ]
+      }
+    ],
+    "Online, player and region numbers cover the first": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 627,
+        "nearby": [
+          "Players Online",
+          "Regions",
+          "servers.",
+          "Your server can appear here too once it is deployed and listed on DuneDocker.app."
+        ]
+      }
+    ],
     "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
@@ -35758,6 +36250,18 @@
         ]
       }
     ],
+    "Only My Network": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 768,
+        "nearby": [
+          "Listed publicly. You forward game ports on your router next.",
+          "Install Mode: Local",
+          "For LAN parties and testing. No port forwarding needed.",
+          "Advanced Settings"
+        ]
+      }
+    ],
     "Only this phrase, your correction, and the optional credit name will be sent to DuneDocker for review.": [
       {
         "file": "console/web/src/features/language/LanguagePanel.tsx",
@@ -35778,6 +36282,16 @@
           "Update",
           "Close",
           "Uninstall"
+        ]
+      },
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 794,
+        "nearby": [
+          "Funcom needs a key so your server shows up in the official server browser. When you continue, the console saves it securely on this server and keeps it out of logs.",
+          "How to Get One",
+          "and sign in.",
+          "Go to self-hosting and create a token."
         ]
       },
       {
@@ -35836,7 +36350,7 @@
     "Open Home": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1160,
+        "line": 1154,
         "nearby": [
           "Loading Chat",
           "Loading Updates",
@@ -35884,7 +36398,7 @@
     "Open navigation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1169,
+        "line": 1163,
         "nearby": [
           "Open Home",
           "Close navigation",
@@ -35896,7 +36410,7 @@
     "Open Public Server Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1237,
+        "line": 1231,
         "nearby": [
           "Get Help",
           "Community links",
@@ -35908,7 +36422,7 @@
     "Open the Console Now": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 692,
+        "line": 939,
         "nearby": [
           "seconds.",
           "Ready to Explore?",
@@ -35951,6 +36465,30 @@
         ]
       }
     ],
+    "Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 834,
+        "nearby": [
+          "Instructions for Your Setup",
+          "Open your router's admin page, find port forwarding, and add one rule per line above that points at this Docker host's local IP address.",
+          "Do Not Publicly Expose",
+          "the Dune Docker Console ("
+        ]
+      }
+    ],
+    "Open your router's admin page, find port forwarding, and add one rule per line above that points at this Docker host's local IP address.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 832,
+        "nearby": [
+          "Docker",
+          "Instructions for Your Setup",
+          "Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server.",
+          "Do Not Publicly Expose"
+        ]
+      }
+    ],
     "Operation Log": [
       {
         "file": "console/web/src/features/settings/ExperimentalFeatures.tsx",
@@ -35988,7 +36526,7 @@
     "Optional Direct Listing Ping": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 610,
+        "line": 848,
         "nearby": [
           ". The",
           "range covers normal map growth.",
@@ -36030,18 +36568,6 @@
           "Expires",
           "Requests per Minute",
           "The maximum request rate for this key."
-        ]
-      }
-    ],
-    "or its working directory.": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 565,
-        "nearby": [
-          "Runtime Location",
-          "The backend is using the repository path configured by",
-          "Server Identity",
-          "Server Title"
         ]
       }
     ],
@@ -36982,6 +37508,18 @@
         ]
       }
     ],
+    "passed ·": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 720,
+        "nearby": [
+          "Ready, with Warnings",
+          "Everything Is Ready",
+          "warnings ·",
+          "failed"
+        ]
+      }
+    ],
     "Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -37005,9 +37543,9 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 44,
+        "line": 43,
         "nearby": [
-          "Runtime Location",
+          "Host Check",
           "Backup Archive",
           "Restore",
           "Finish"
@@ -37015,7 +37553,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 522,
+        "line": 680,
         "nearby": [
           "Stored as",
           ". Nothing is applied until you confirm.",
@@ -37253,6 +37791,18 @@
         ]
       }
     ],
+    "Paste a new one only if you want to replace it.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 802,
+        "nearby": [
+          "Paste token",
+          "Existing Token Already Saved",
+          "Ready to Save",
+          "Paste your Funcom self-host token to continue to deployment."
+        ]
+      }
+    ],
     "Paste new token": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -37268,36 +37818,24 @@
     "Paste token": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 585,
+        "line": 800,
         "nearby": [
-          "Create or copy one at",
-          "An existing token is already saved. Paste a new one only if you want to replace it.",
-          "Paste your Funcom self-host token to continue to deployment.",
-          "Ports and Firewall"
-        ]
-      }
-    ],
-    "Paste your Funcom self-host token here. When you continue, the console saves it securely on this server and keeps it out of logs.": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 582,
-        "nearby": [
-          "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.",
-          "Funcom Token",
-          "Create or copy one at",
-          "An existing token is already saved. Paste a new one only if you want to replace it."
+          "Copy the token and paste it here.",
+          "Token",
+          "Existing Token Already Saved",
+          "Paste a new one only if you want to replace it."
         ]
       }
     ],
     "Paste your Funcom self-host token to continue to deployment.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 586,
+        "line": 804,
         "nearby": [
-          "An existing token is already saved. Paste a new one only if you want to replace it.",
-          "Paste token",
+          "Paste a new one only if you want to replace it.",
+          "Ready to Save",
           "Ports and Firewall",
-          "Public Router Forwarding"
+          "For players to reach you, these three rules have to point at this Docker host."
         ]
       }
     ],
@@ -38261,6 +38799,16 @@
         ]
       },
       {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 813,
+        "nearby": [
+          "For players to reach you, these three rules have to point at this Docker host.",
+          "Local network mode needs no port forwarding. Keep this list for when you go public.",
+          "Internet",
+          "Router / Firewall"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/ExchangeTransactionsTab.tsx",
         "line": 15,
         "nearby": [
@@ -38331,6 +38879,18 @@
           "Restart Immediately",
           "UserEngine settings",
           "Custom settings"
+        ]
+      }
+    ],
+    "Players Online": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 617,
+        "nearby": [
+          "Servers Running Dune Docker",
+          "Online Right Now",
+          "Regions",
+          "Online, player and region numbers cover the first"
         ]
       }
     ],
@@ -38494,7 +39054,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 23,
+        "line": 24,
         "nearby": [
           "Server Identity",
           "Funcom Token",
@@ -38516,12 +39076,12 @@
     "Ports and Firewall": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 589,
+        "line": 809,
         "nearby": [
-          "Paste token",
+          "Ready to Save",
           "Paste your Funcom self-host token to continue to deployment.",
-          "Public Router Forwarding",
-          "For a normal public server, forward these ports from your router/firewall to this Docker host:"
+          "For players to reach you, these three rules have to point at this Docker host.",
+          "Local network mode needs no port forwarding. Keep this list for when you go public."
         ]
       }
     ],
@@ -39341,6 +39901,16 @@
         ]
       },
       {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 750,
+        "nearby": [
+          "Unnamed Server",
+          "· Dune Docker ·",
+          "Local Network Only",
+          "Who Should Be Able to Join?"
+        ]
+      },
+      {
         "file": "console/web/src/features/bases/BaseChildPermissionsTab.tsx",
         "line": 34,
         "nearby": [
@@ -39348,16 +39918,6 @@
           "Guild",
           "Sub-Fief",
           "Storage"
-        ]
-      },
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 572,
-        "nearby": [
-          "Region",
-          "Install Mode",
-          "Local",
-          "Server IP"
         ]
       }
     ],
@@ -39448,18 +40008,6 @@
           "Inactive",
           "Auto Updates Save Failed",
           "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes."
-        ]
-      }
-    ],
-    "Public Router Forwarding": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 592,
-        "nearby": [
-          "Paste your Funcom self-host token to continue to deployment.",
-          "Ports and Firewall",
-          "For a normal public server, forward these ports from your router/firewall to this Docker host:",
-          "for Dune game server traffic."
         ]
       }
     ],
@@ -40135,7 +40683,7 @@
     "range covers normal map growth.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 607,
+        "line": 845,
         "nearby": [
           "and Survival_1 commonly uses",
           ". The",
@@ -40389,12 +40937,36 @@
     "Ready to Explore?": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 692,
+        "line": 939,
         "nearby": [
           "Redirecting to the full console in",
           "seconds.",
           "Open the Console Now",
           "The archive's admin password is now this host's, so you may be asked to sign in again."
+        ]
+      }
+    ],
+    "Ready to Save": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 803,
+        "nearby": [
+          "Existing Token Already Saved",
+          "Paste a new one only if you want to replace it.",
+          "Paste your Funcom self-host token to continue to deployment.",
+          "Ports and Firewall"
+        ]
+      }
+    ],
+    "Ready, with Warnings": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 719,
+        "nearby": [
+          "Checking This Host",
+          "Fix the Failed Checks Before Continuing",
+          "Everything Is Ready",
+          "passed ·"
         ]
       }
     ],
@@ -40590,6 +41162,18 @@
           "Player Listings Checked",
           "Eligible to Buy",
           "Waiting Beyond Sweep Limit"
+        ]
+      }
+    ],
+    "Recommended": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 648,
+        "nearby": [
+          "What Should This Host Do?",
+          "Switching later sends you back to this step.",
+          "Deploy a New Server",
+          "Creates a fresh world and a new Battlegroup identity."
         ]
       }
     ],
@@ -40812,10 +41396,10 @@
     "Redeploy": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 886,
+        "line": 880,
         "nearby": [
-          "Setup",
-          "Finish the first-time setup to unlock the console.",
+          "Dune Docker Console",
+          "Loading Console",
           "Update setup values and redeploy your Dune server.",
           "Run and manage your self-hosted Dune server from the browser."
         ]
@@ -40833,7 +41417,7 @@
     "Redeploy Complete": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 677,
+        "line": 918,
         "nearby": [
           "This reapplies your server identity and Funcom Token settings, then restarts the deployment flow so the console uses the updated values. Keep this page open while the progress updates.",
           "Deployment Complete",
@@ -40845,11 +41429,11 @@
     "Redeploy Server": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 671,
+        "line": 912,
         "nearby": [
-          "Advanced review data",
+          "Advanced Review Data",
           "Deploy Server",
-          "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. First-time deployment can take a while, so keep this page open while the progress updates.",
+          "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page.",
           "This reapplies your server identity and Funcom Token settings, then restarts the deployment flow so the console uses the updated values. Keep this page open while the progress updates."
         ]
       }
@@ -40857,7 +41441,7 @@
     "Redeploying...": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 679,
+        "line": 920,
         "nearby": [
           "Redeploy Complete",
           "Deploying...",
@@ -40869,9 +41453,9 @@
     "Redirecting to the full console in": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 691,
+        "line": 938,
         "nearby": [
-          "Setup completed successfully. The server has been redeployed and the full console is still available.",
+          "Bookmark it. From outside your network, open it through a VPN or SSH tunnel.",
           "Restarting the console in",
           "seconds.",
           "Ready to Explore?"
@@ -41588,16 +42172,26 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 571,
+        "line": 739,
         "nearby": [
-          "Server Identity",
+          "This is how players will see your server.",
           "Server Title",
-          "Install Mode",
-          "Public"
+          "Server Browser Preview",
+          "Unnamed Server"
         ]
       }
     ],
     "Regions": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 618,
+        "nearby": [
+          "Online Right Now",
+          "Players Online",
+          "Online, player and region numbers cover the first",
+          "servers."
+        ]
+      },
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
         "line": 1287,
@@ -41804,15 +42398,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 320,
-        "nearby": [
-          "Reload specializations",
-          "Loading...",
-          "Grant All Keystones"
-        ]
-      },
-      {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
         "line": 160,
         "nearby": [
@@ -41830,6 +42415,15 @@
           "Loading...",
           "Loading customizations...",
           "No customizations match this filter."
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/SpecializationTab.tsx",
+        "line": 320,
+        "nearby": [
+          "Reload specializations",
+          "Loading...",
+          "Grant All Keystones"
         ]
       },
       {
@@ -42635,7 +43229,7 @@
     "Report Issues": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1211,
+        "line": 1205,
         "nearby": [
           "Open navigation",
           "Requests",
@@ -42665,7 +43259,7 @@
     "Requests": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1210,
+        "line": 1204,
         "nearby": [
           "Close navigation",
           "Open navigation",
@@ -42700,16 +43294,6 @@
     ],
     "Requires": [
       {
-        "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 111,
-        "nearby": [
-          "Category",
-          "Source",
-          "No items match your filters.",
-          "The game has not given this item a final name. It is listed after the named items and can still be selected."
-        ]
-      },
-      {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
         "line": 90,
         "nearby": [
@@ -42735,6 +43319,16 @@
           "Direct Unlocks",
           "Event cosmetics were unlocked for the character. They will be available at the next login.",
           "Dune accepted the delivery request, but persistent ownership cannot be verified. The player may need to relog."
+        ]
+      },
+      {
+        "file": "console/web/src/components/common/ItemCatalog.tsx",
+        "line": 111,
+        "nearby": [
+          "Category",
+          "Source",
+          "No items match your filters.",
+          "The game has not given this item a final name. It is listed after the named items and can still be selected."
         ]
       }
     ],
@@ -43830,12 +44424,12 @@
     "Restarting the console": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 58,
+        "line": 57,
         "nearby": [
           "Restoring",
           "Starting the Battlegroup",
           "assets",
-          "Restore complete"
+          "Restore Complete"
         ]
       }
     ],
@@ -43854,10 +44448,10 @@
     "Restarting the console in": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 691,
+        "line": 938,
         "nearby": [
-          "The server was installed successfully. The full console is ready to open.",
-          "Setup completed successfully. The server has been redeployed and the full console is still available.",
+          "Dune Docker Console",
+          "Bookmark it. From outside your network, open it through a VPN or SSH tunnel.",
           "Redirecting to the full console in",
           "seconds."
         ]
@@ -43940,7 +44534,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 45,
+        "line": 44,
         "nearby": [
           "Backup Archive",
           "Passphrase",
@@ -43950,7 +44544,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 528,
+        "line": 688,
         "nearby": [
           "Archive passphrase",
           "At least 12 characters and 5 different characters.",
@@ -43972,7 +44566,7 @@
     "Restore a Dune Docker System Backup": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 500,
+        "line": 656,
         "nearby": [
           "Deploy a New Server",
           "Creates a fresh world and a new Battlegroup identity.",
@@ -44027,14 +44621,14 @@
         ]
       }
     ],
-    "Restore complete": [
+    "Restore Complete": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 74,
+        "line": 73,
         "nearby": [
           "Restarting the console",
           "assets",
-          "Restore stopped",
+          "Restore Stopped",
           "Restoring"
         ]
       }
@@ -44273,27 +44867,27 @@
         ]
       }
     ],
-    "Restore steps": [
+    "Restore Steps": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 76,
+        "line": 75,
         "nearby": [
-          "Restore stopped",
+          "Restore Stopped",
           "Restoring",
           "That is a Funcom database backup, not a system backup. It restores game data onto a server that already exists, so it cannot set this host up. Look for dune-system-*.tar on the old server's Backups page, under System Backups (Encrypted).",
           "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive."
         ]
       }
     ],
-    "Restore stopped": [
+    "Restore Stopped": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 75,
+        "line": 74,
         "nearby": [
           "assets",
-          "Restore complete",
+          "Restore Complete",
           "Restoring",
-          "Restore steps"
+          "Restore Steps"
         ]
       }
     ],
@@ -44367,7 +44961,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 56,
+        "line": 55,
         "nearby": [
           "Installing game files",
           "Checking the archive",
@@ -44377,11 +44971,11 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 76,
+        "line": 75,
         "nearby": [
-          "Restore complete",
-          "Restore stopped",
-          "Restore steps",
+          "Restore Complete",
+          "Restore Stopped",
+          "Restore Steps",
           "That is a Funcom database backup, not a system backup. It restores game data onto a server that already exists, so it cannot set this host up. Look for dune-system-*.tar on the old server's Backups page, under System Backups (Encrypted)."
         ]
       }
@@ -44705,7 +45299,7 @@
     "Retry Restore": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 535,
+        "line": 695,
         "nearby": [
           "Restore",
           "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.",
@@ -44795,7 +45389,7 @@
     "Review": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 24,
+        "line": 25,
         "nearby": [
           "Funcom Token",
           "Ports",
@@ -44805,7 +45399,7 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 31,
+        "line": 32,
         "nearby": [
           "Server Identity",
           "Funcom Token",
@@ -44815,12 +45409,12 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 624,
+        "line": 859,
         "nearby": [
-          "Do Not Publicly Expose",
-          "Keep the web admin, Postgres, Director, TextRouter, RabbitMQ Admin, the local RabbitMQ management mirror, and other internal service ports private.",
-          "Server Identity",
-          "Network / Ports"
+          "IGW/S2S UDP ports start at",
+          "for map-to-map traffic inside the console. Do not forward these publicly for a normal single-host Docker setup.",
+          "One last look, then the deployment starts.",
+          "Server Identity"
         ]
       }
     ],
@@ -44960,6 +45554,18 @@
           "Imperial plum with pale orchid and antique gold.",
           "Graphite blue with steel silver and sea green.",
           "Neutral charcoal with pale blue and warm ivory."
+        ]
+      }
+    ],
+    "Router / Firewall": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 815,
+        "nearby": [
+          "Players",
+          "Internet",
+          "Forward Here",
+          "This Host"
         ]
       }
     ],
@@ -45185,34 +45791,22 @@
         ]
       }
     ],
-    "Run a quick check before setup starts. Some items are expected to be created later by the wizard, so they will be shown as setup items instead of problems.": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 554,
-        "nearby": [
-          "The archive's admin password replaces this one. You may need to sign in again.",
-          "Host Check",
-          "Run Checks",
-          "Fix the failed checks before continuing."
-        ]
-      }
-    ],
     "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 484,
+        "line": 600,
         "nearby": [
-          "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive.",
+          "Community Project · Led by RedBlink",
           "Welcome to Dune Docker Console",
-          "Best experience: run it directly on a Linux server.",
-          "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine."
+          "GitHub",
+          "Discord"
         ]
       }
     ],
     "Run and manage your self-hosted Dune server from the browser.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 891,
+        "line": 885,
         "nearby": [
           "Redeploy",
           "Update setup values and redeploy your Dune server.",
@@ -45270,12 +45864,20 @@
     "Run Checks": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 555,
+        "line": 722,
         "nearby": [
-          "Host Check",
-          "Run a quick check before setup starts. Some items are expected to be created later by the wizard, so they will be shown as setup items instead of problems.",
-          "Fix the failed checks before continuing.",
-          "Docker Setup"
+          "warnings ·",
+          "failed",
+          "Server Identity"
+        ]
+      },
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 724,
+        "nearby": [
+          "failed",
+          "Server Identity",
+          "This is how players will see your server."
         ]
       }
     ],
@@ -45476,38 +46078,6 @@
           "Missing",
           "Enabled",
           "Disabled"
-        ]
-      }
-    ],
-    "Runtime Location": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 20,
-        "nearby": [
-          "Host Check",
-          "Docker Setup",
-          "Server Identity",
-          "Funcom Token"
-        ]
-      },
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 42,
-        "nearby": [
-          "Host Check",
-          "Docker Setup",
-          "Backup Archive",
-          "Passphrase"
-        ]
-      },
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 564,
-        "nearby": [
-          "Docker Setup",
-          "The installer takes care of the Docker check before you get here. If anything was missing on a supported Linux server, it was installed and started for you so you can continue in the browser.",
-          "The backend is using the repository path configured by",
-          "or its working directory."
         ]
       }
     ],
@@ -46831,15 +47401,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/adminTools/RestartMessagesModal.tsx",
-        "line": 146,
-        "nearby": [
-          "Reset to Default",
-          "Cancel",
-          "Save Messages"
-        ]
-      },
-      {
         "file": "console/web/src/features/players/PlayerDetailTab.tsx",
         "line": 341,
         "nearby": [
@@ -46847,6 +47408,15 @@
           "Maximum durability is set by the game when the item is created. Current durability can be repaired up to that stored maximum.",
           "Save Item",
           "Cancel"
+        ]
+      },
+      {
+        "file": "console/web/src/features/adminTools/RestartMessagesModal.tsx",
+        "line": 146,
+        "nearby": [
+          "Reset to Default",
+          "Cancel",
+          "Save Messages"
         ]
       }
     ],
@@ -47711,7 +48281,7 @@
     "seconds.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 691,
+        "line": 938,
         "nearby": [
           "Restarting the console in",
           "Redirecting to the full console in",
@@ -47748,6 +48318,18 @@
           "General",
           "API & Integrations",
           "Notifications"
+        ]
+      }
+    ],
+    "See All Servers": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 612,
+        "nearby": [
+          "Servers running Dune Docker",
+          "Live from the Dune Docker Community",
+          "Servers Running Dune Docker",
+          "Online Right Now"
         ]
       }
     ],
@@ -48496,6 +49078,18 @@
         ]
       }
     ],
+    "Server Browser Preview": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 745,
+        "nearby": [
+          "Server Title",
+          "Region",
+          "Unnamed Server",
+          "· Dune Docker ·"
+        ]
+      }
+    ],
     "Server Configurations": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -48611,29 +49205,29 @@
     "Server Hostname (Datacenter ID)": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 574,
+        "line": 777,
         "nearby": [
-          "Local",
-          "Server IP",
-          "Steam app ID",
-          "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens."
+          "Leave on",
+          "to detect it.",
+          "Steam App ID",
+          "Enter a server title."
         ]
       }
     ],
     "Server Identity": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 21,
+        "line": 22,
         "nearby": [
-          "Docker Setup",
-          "Runtime Location",
+          "Welcome",
+          "Host Check",
           "Funcom Token",
           "Ports"
         ]
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 29,
+        "line": 30,
         "nearby": [
           "Install",
           "Finish",
@@ -48643,22 +49237,21 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 568,
+        "line": 734,
         "nearby": [
-          "The backend is using the repository path configured by",
-          "or its working directory.",
-          "Server Title",
-          "Region"
+          "Run Checks",
+          "This is how players will see your server.",
+          "Server Title"
         ]
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 627,
+        "line": 863,
         "nearby": [
-          "Keep the web admin, Postgres, Director, TextRouter, RabbitMQ Admin, the local RabbitMQ management mirror, and other internal service ports private.",
           "Review",
-          "Network / Ports",
-          "Auth / Token"
+          "One last look, then the deployment starts.",
+          "Edit",
+          "Network / Ports"
         ]
       }
     ],
@@ -48685,24 +49278,24 @@
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 573,
+        "line": 776,
         "nearby": [
-          "Public",
-          "Local",
-          "Server Hostname (Datacenter ID)",
-          "Steam app ID"
+          "For LAN parties and testing. No port forwarding needed.",
+          "Advanced Settings",
+          "Leave on",
+          "to detect it."
         ]
       }
     ],
     "Server IP is set to auto. Confirm Home readiness after setup to verify advertised IP.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 660,
+        "line": 896,
         "nearby": [
           "Warnings / Missing Values",
           "Funcom Token was not entered in this wizard session. Existing token file may still be used if present.",
           "Deployment starts a fresh local world and keeps a backup of existing local setup files when they exist.",
-          "Advanced review data"
+          "Downloads the Game Server Files"
         ]
       }
     ],
@@ -48851,12 +49444,12 @@
     "Server Title": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 570,
+        "line": 737,
         "nearby": [
-          "or its working directory.",
           "Server Identity",
+          "This is how players will see your server.",
           "Region",
-          "Install Mode"
+          "Server Browser Preview"
         ]
       }
     ],
@@ -48869,6 +49462,42 @@
           "Settings Save Failed",
           "No Changes to Save",
           "Saving Settings"
+        ]
+      }
+    ],
+    "Servers running Dune Docker": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 608,
+        "nearby": [
+          "Discord",
+          "Dune Docker is a free, open-source community project led by RedBlink and built together with contributors from the community. It is unofficial and not affiliated with, endorsed by, or supported by Funcom.",
+          "Live from the Dune Docker Community",
+          "See All Servers"
+        ]
+      }
+    ],
+    "Servers Running Dune Docker": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 615,
+        "nearby": [
+          "Live from the Dune Docker Community",
+          "See All Servers",
+          "Online Right Now",
+          "Players Online"
+        ]
+      }
+    ],
+    "servers.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 627,
+        "nearby": [
+          "Regions",
+          "Online, player and region numbers cover the first",
+          "Your server can appear here too once it is deployed and listed on DuneDocker.app.",
+          "Guided Setup"
         ]
       }
     ],
@@ -49197,6 +49826,18 @@
         ]
       }
     ],
+    "Sets the address your server announces.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 757,
+        "nearby": [
+          "Local Network Only",
+          "Who Should Be Able to Join?",
+          "Install Mode: Public",
+          "Everyone on the Internet"
+        ]
+      }
+    ],
     "Setting Category": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -49413,27 +50054,27 @@
         ]
       }
     ],
-    "Setup": [
-      {
-        "file": "console/web/src/App.tsx",
-        "line": 862,
-        "nearby": [
-          "Dune Docker Console",
-          "Loading Console",
-          "Finish the first-time setup to unlock the console.",
-          "Redeploy"
-        ]
-      }
-    ],
     "Setup completed successfully. The server has been redeployed and the full console is still available.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 689,
+        "line": 930,
         "nearby": [
           "The system backup was restored. This host now carries the archive's configuration, credentials and database.",
           "The server was installed successfully. The full console is ready to open.",
-          "Restarting the console in",
-          "Redirecting to the full console in"
+          "Dune Docker Console",
+          "Bookmark it. From outside your network, open it through a VPN or SSH tunnel."
+        ]
+      }
+    ],
+    "Setup steps": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 576,
+        "nearby": [
+          "Copy Failed",
+          "Copy",
+          "Step",
+          "of"
         ]
       }
     ],
@@ -50876,7 +51517,7 @@
     "Start Deployment": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 680,
+        "line": 921,
         "nearby": [
           "Deploying...",
           "Redeploying...",
@@ -50888,7 +51529,7 @@
     "Start it from Home once the console is back.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 695,
+        "line": 942,
         "nearby": [
           "The archive's admin password is now this host's, so you may be asked to sign in again.",
           "The Battlegroup did not start:",
@@ -50897,10 +51538,22 @@
         ]
       }
     ],
+    "Start maps, manage players and admin work in one place.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 632,
+        "nearby": [
+          "Checks this host and walks you through every value.",
+          "Maps and Players",
+          "Backups and Updates",
+          "Encrypted system backups and one-click updates."
+        ]
+      }
+    ],
     "Start Redeploy": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 680,
+        "line": 921,
         "nearby": [
           "Redeploying...",
           "Start Deployment",
@@ -50912,7 +51565,7 @@
     "Start Restore": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 535,
+        "line": 695,
         "nearby": [
           "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.",
           "Retry Restore",
@@ -51050,7 +51703,7 @@
     "Starting the Battlegroup": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 57,
+        "line": 56,
         "nearby": [
           "Checking the archive",
           "Restoring",
@@ -51233,15 +51886,15 @@
         ]
       }
     ],
-    "Steam app ID": [
+    "Steam App ID": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 575,
+        "line": 778,
         "nearby": [
-          "Server IP",
+          "to detect it.",
           "Server Hostname (Datacenter ID)",
-          "Enter a valid hostname or short ID using only letters, numbers, dots, and hyphens.",
-          "Funcom Token"
+          "Enter a server title.",
+          "Enter the Server IP, or auto to detect it."
         ]
       }
     ],
@@ -51276,6 +51929,18 @@
           "Not Enough Disk Space",
           "Deployment Failed",
           "Deploying Dune Server"
+        ]
+      }
+    ],
+    "Step": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 593,
+        "nearby": [
+          "Copy",
+          "Setup steps",
+          "of",
+          "Dune Docker Console logo"
         ]
       }
     ],
@@ -51523,7 +52188,7 @@
     "Stored as": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 518,
+        "line": 675,
         "nearby": [
           "System backup archive",
           "Uploading...",
@@ -51783,7 +52448,7 @@
     "Support Project": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1254,
+        "line": 1248,
         "nearby": [
           "Join Discord",
           "Loading Services"
@@ -51916,6 +52581,18 @@
         ]
       }
     ],
+    "Switching later sends you back to this step.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 645,
+        "nearby": [
+          "and a server with enough CPU, memory, disk, and open game ports.",
+          "What Should This Host Do?",
+          "Recommended",
+          "Deploy a New Server"
+        ]
+      }
+    ],
     "Swordmaster": [
       {
         "file": "console/web/src/features/players/PlayerCategoryIconRail.tsx",
@@ -51955,7 +52632,7 @@
     "System backup archive": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 510,
+        "line": 667,
         "nearby": [
           "The encrypted archive this console produced on the old server, downloaded from its Backups page.",
           "A Funcom database backup (.backup) is a different thing and cannot be restored here: it holds the game database only, with no configuration and no credentials. Import one from Backups after setup finishes.",
@@ -52894,12 +53571,12 @@
     "That is a Funcom database backup, not a system backup. It restores game data onto a server that already exists, so it cannot set this host up. Look for dune-system-*.tar on the old server's Backups page, under System Backups (Encrypted).": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 269,
+        "line": 304,
         "nearby": [
           "Restoring",
-          "Restore steps",
+          "Restore Steps",
           "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive.",
-          "Welcome to Dune Docker Console"
+          "Copied"
         ]
       }
     ],
@@ -52978,7 +53655,7 @@
     "The archive's admin password is now this host's, so you may be asked to sign in again.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 694,
+        "line": 941,
         "nearby": [
           "Ready to Explore?",
           "Open the Console Now",
@@ -52990,24 +53667,12 @@
     "The archive's admin password replaces this one. You may need to sign in again.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 547,
+        "line": 707,
         "nearby": [
           "Retry Restore",
           "Start Restore",
           "Host Check",
-          "Run a quick check before setup starts. Some items are expected to be created later by the wizard, so they will be shown as setup items instead of problems."
-        ]
-      }
-    ],
-    "The backend is using the repository path configured by": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 565,
-        "nearby": [
-          "The installer takes care of the Docker check before you get here. If anything was missing on a supported Linux server, it was installed and started for you so you can continue in the browser.",
-          "Runtime Location",
-          "or its working directory.",
-          "Server Identity"
+          "We check whether this host is ready. The installer already set up Docker; this confirms it from inside the console."
         ]
       }
     ],
@@ -53025,7 +53690,7 @@
     "The Battlegroup did not start:": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 695,
+        "line": 942,
         "nearby": [
           "Open the Console Now",
           "The archive's admin password is now this host's, so you may be asked to sign in again.",
@@ -53243,10 +53908,22 @@
         ]
       }
     ],
+    "the Dune Docker Console (": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 838,
+        "nearby": [
+          "Open your provider's firewall (Hetzner, OVH, AWS and similar) and add inbound rules for the three lines above, targeting this server.",
+          "Do Not Publicly Expose",
+          "More About Ports",
+          "Game Map Ports"
+        ]
+      }
+    ],
     "The encrypted archive this console produced on the old server, downloaded from its Backups page.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 508,
+        "line": 664,
         "nearby": [
           "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.",
           "Backup Archive",
@@ -53505,18 +54182,6 @@
         ]
       }
     ],
-    "The installer takes care of the Docker check before you get here. If anything was missing on a supported Linux server, it was installed and started for you so you can continue in the browser.": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 561,
-        "nearby": [
-          "Fix the failed checks before continuing.",
-          "Docker Setup",
-          "Runtime Location",
-          "The backend is using the repository path configured by"
-        ]
-      }
-    ],
     "The live admin command failed. Make sure the selected player is online and try again.": [
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
@@ -53715,7 +54380,7 @@
     "The passphrase set when this archive was created. There is no way to open it without that passphrase.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 523,
+        "line": 681,
         "nearby": [
           ". Nothing is applied until you confirm.",
           "Passphrase",
@@ -53919,12 +54584,12 @@
     "The server was installed successfully. The full console is ready to open.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 689,
+        "line": 930,
         "nearby": [
           "Congratulations",
           "The system backup was restored. This host now carries the archive's configuration, credentials and database.",
           "Setup completed successfully. The server has been redeployed and the full console is still available.",
-          "Restarting the console in"
+          "Dune Docker Console"
         ]
       }
     ],
@@ -53946,7 +54611,7 @@
     "The system backup was restored. This host now carries the archive's configuration, credentials and database.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 688,
+        "line": 929,
         "nearby": [
           "Start Redeploy",
           "Congratulations",
@@ -54478,6 +55143,18 @@
         ]
       }
     ],
+    "This Host": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 817,
+        "nearby": [
+          "Router / Firewall",
+          "Forward Here",
+          "Docker",
+          "Instructions for Your Setup"
+        ]
+      }
+    ],
     "This host is limited to": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -54525,6 +55202,18 @@
         ]
       }
     ],
+    "This is how players will see your server.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 735,
+        "nearby": [
+          "Run Checks",
+          "Server Identity",
+          "Server Title",
+          "Region"
+        ]
+      }
+    ],
     "This is the additional host swap file created and managed by the Console. Existing host swap is counted first, so this can be 0 GB when the host already has enough swap.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -54534,18 +55223,6 @@
           "About managed swap",
           "GB",
           "Swappiness"
-        ]
-      }
-    ],
-    "This is the port guidance most users need.": [
-      {
-        "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 599,
-        "nearby": [
-          "for the RabbitMQ Game Messaging Endpoint.",
-          "for the RabbitMQ Game HTTP Endpoint.",
-          "Admin Panel",
-          "Dune Docker Console listens on"
         ]
       }
     ],
@@ -54674,10 +55351,10 @@
     "This reapplies your server identity and Funcom Token settings, then restarts the deployment flow so the console uses the updated values. Keep this page open while the progress updates.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 674,
+        "line": 915,
         "nearby": [
           "Redeploy Server",
-          "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. First-time deployment can take a while, so keep this page open while the progress updates.",
+          "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page.",
           "Deployment Complete",
           "Redeploy Complete"
         ]
@@ -54719,10 +55396,10 @@
         ]
       }
     ],
-    "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. First-time deployment can take a while, so keep this page open while the progress updates.": [
+    "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. The deployment keeps running on the server if you close this page.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 673,
+        "line": 914,
         "nearby": [
           "Deploy Server",
           "Redeploy Server",
@@ -54963,6 +55640,18 @@
         ]
       }
     ],
+    "to detect it.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 776,
+        "nearby": [
+          "Server IP",
+          "Leave on",
+          "Server Hostname (Datacenter ID)",
+          "Steam App ID"
+        ]
+      }
+    ],
     "to include the recipient's character name. Funcom chat does not support manual line breaks, so messages are saved and sent as a single line. Saving does not send it immediately to players who are already online.": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -54984,6 +55673,18 @@
           "parallel start",
           "GB of its",
           "GB RAM."
+        ]
+      }
+    ],
+    "Token": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 800,
+        "nearby": [
+          "Go to self-hosting and create a token.",
+          "Copy the token and paste it here.",
+          "Paste token",
+          "Existing Token Already Saved"
         ]
       }
     ],
@@ -55934,7 +56635,7 @@
     "Unclaimed Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1238,
+        "line": 1232,
         "nearby": [
           "Open Public Server Listing",
           "Claimed Listing",
@@ -56376,6 +57077,18 @@
         ]
       }
     ],
+    "Unnamed Server": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 749,
+        "nearby": [
+          "Region",
+          "Server Browser Preview",
+          "· Dune Docker ·",
+          "Public"
+        ]
+      }
+    ],
     "Unowned": [
       {
         "file": "console/web/src/features/vehicles/VehiclesPanel.tsx",
@@ -56537,7 +57250,7 @@
     "Unset": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1413,
+        "line": 1407,
         "nearby": [
           "Loading Updates",
           "Loading Settings",
@@ -56849,9 +57562,9 @@
     "Update setup values and redeploy your Dune server.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 888,
+        "line": 882,
         "nearby": [
-          "Finish the first-time setup to unlock the console.",
+          "Loading Console",
           "Redeploy",
           "Run and manage your self-hosted Dune server from the browser.",
           "Dune Docker Console"
@@ -57146,7 +57859,7 @@
     "Uploading...": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 517,
+        "line": 674,
         "nearby": [
           "A Funcom database backup (.backup) is a different thing and cannot be restored here: it holds the game database only, with no configuration and no credentials. Import one from Backups after setup finishes.",
           "System backup archive",
@@ -58342,13 +59055,25 @@
         ]
       }
     ],
+    "warnings ·": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 720,
+        "nearby": [
+          "Everything Is Ready",
+          "passed ·",
+          "failed",
+          "Run Checks"
+        ]
+      }
+    ],
     "Warnings / Missing Values": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 657,
+        "line": 893,
         "nearby": [
-          "Network / Ports",
           "Auth / Token",
+          "Edit",
           "Funcom Token was not entered in this wizard session. Existing token file may still be used if present.",
           "Server IP is set to auto. Confirm Home readiness after setup to verify advertised IP."
         ]
@@ -58506,6 +59231,18 @@
         ]
       }
     ],
+    "We check whether this host is ready. The installer already set up Docker; this confirms it from inside the console.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 714,
+        "nearby": [
+          "The archive's admin password replaces this one. You may need to sign in again.",
+          "Host Check",
+          "Checking This Host",
+          "Fix the Failed Checks Before Continuing"
+        ]
+      }
+    ],
     "Weapons": [
       {
         "file": "console/web/src/features/exchange/display.ts",
@@ -58603,32 +59340,32 @@
     "Welcome": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 17,
+        "line": 20,
         "nearby": [
           "Host Check",
-          "Docker Setup"
+          "Server Identity"
         ]
       },
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 39,
+        "line": 40,
         "nearby": [
           "Install",
           "Finish",
           "Host Check",
-          "Docker Setup"
+          "Backup Archive"
         ]
       }
     ],
     "Welcome to Dune Docker Console": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 483,
+        "line": 599,
         "nearby": [
-          "That is a Funcom database backup, not a system backup. It restores game data onto a server that already exists, so it cannot set this host up. Look for dune-system-*.tar on the old server's Backups page, under System Backups (Encrypted).",
-          "Expected the .tar downloaded from the old server's System Backups, or its .tar.gz.enc archive.",
+          "Dune Docker Console logo",
+          "Community Project · Led by RedBlink",
           "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place.",
-          "Best experience: run it directly on a Linux server."
+          "GitHub"
         ]
       }
     ],
@@ -58644,15 +59381,15 @@
         ]
       }
     ],
-    "What should this host do?": [
+    "What Should This Host Do?": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 491,
+        "line": 644,
         "nearby": [
           "Funcom self-host token",
           "and a server with enough CPU, memory, disk, and open game ports.",
-          "Deploy a New Server",
-          "Creates a fresh world and a new Battlegroup identity."
+          "Switching later sends you back to this step.",
+          "Recommended"
         ]
       }
     ],
@@ -58747,6 +59484,18 @@
         "nearby": [
           "First Online",
           "Care Package Result"
+        ]
+      }
+    ],
+    "Who Should Be Able to Join?": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 756,
+        "nearby": [
+          "Public",
+          "Local Network Only",
+          "Sets the address your server announces.",
+          "Install Mode: Public"
         ]
       }
     ],
@@ -59033,7 +59782,7 @@
     "You will need your": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
-        "line": 488,
+        "line": 640,
         "nearby": [
           "Best experience: run it directly on a Linux server.",
           "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.",
@@ -59107,6 +59856,18 @@
         "nearby": [
           "Combat Summary",
           "Leaderboard"
+        ]
+      }
+    ],
+    "Your server can appear here too once it is deployed and listed on DuneDocker.app.": [
+      {
+        "file": "console/web/src/components/SetupWizard.tsx",
+        "line": 628,
+        "nearby": [
+          "Online, player and region numbers cover the first",
+          "servers.",
+          "Guided Setup",
+          "Checks this host and walks you through every value."
         ]
       }
     ],
