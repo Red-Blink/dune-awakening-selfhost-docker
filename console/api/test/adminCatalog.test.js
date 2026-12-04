@@ -1226,6 +1226,41 @@ test("a read error on the mapping file is not cached under an unchanged file, a 
   }
 });
 
+test("a read error is logged once per error code, and again after a good read, a missing file or a different code", () => {
+  const root = planRoot({ Good_Item: ["Good_Id"] });
+  const file = join(root, "runtime/data/customization-unlocks.json");
+  const logged = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => logged.push(args.join(" "));
+  const failing = (code) => () => { throw Object.assign(new Error("x"), { code }); };
+  const reads = (code) => loadCustomizationUnlocks(root, { readFile: failing(code) });
+  try {
+    reads("EBUSY"); reads("EBUSY");
+    assert.equal(logged.length, 1, "the same code on the same file is logged once");
+    reads("EMFILE");
+    assert.equal(logged.length, 2, "a different code is logged");
+    reads("EMFILE");
+    assert.equal(logged.length, 2);
+    // a good read after a failure, then a failure on a changed file: reported again
+    assert.equal(loadCustomizationUnlocks(root).size, 1);
+    writeFileSync(file, JSON.stringify({ Other_Item: ["Other_Id"], Third_Item: ["Third_Id"] }));
+    reads("EMFILE");
+    assert.equal(logged.length, 3, "a failure after a recovery is logged again");
+    assert.match(logged[2], /read error \(EMFILE\)/);
+    // the file disappears (reported once as missing) and comes back unreadable: reported again
+    rmSync(file);
+    assert.equal(loadCustomizationUnlocks(root).size, 0);
+    assert.equal(logged.length, 4, "a missing file is reported");
+    assert.match(logged[3], /missing or cannot be read/);
+    writeFileSync(file, JSON.stringify({ Fourth_Item: ["Fourth_Id"] }));
+    reads("EMFILE");
+    assert.equal(logged.length, 5, "the same code after a missing spell is logged again");
+  } finally {
+    console.warn = originalWarn;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("the customizations answer says whether the character has a library, how many ids it holds, and which rows are Unlocked", () => {
   const real = listCustomizationGrantItems(REAL_REPO_ROOT).filter((item) => !item.directUnlock);
   const target = real[0];

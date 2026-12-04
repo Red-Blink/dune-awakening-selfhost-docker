@@ -262,6 +262,7 @@ export function loadCustomizationUnlocks(repoRoot, { readFile = readFileSync } =
   } catch (error) {
     // A missing file is cached as its own state, so it is reported once and not on every request; it is read again when it appears.
     stamp = `missing:${error?.code || "unknown"}`;
+    customizationUnlocksReadErrors.delete(file);  // a later read error is a new event and is logged again
     const cachedMissing = customizationUnlocksCache.get(file);
     if (cachedMissing && cachedMissing.stamp === stamp) return cachedMissing.unlocks;
     const unlocks = new Map();
