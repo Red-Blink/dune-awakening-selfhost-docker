@@ -41,45 +41,55 @@ test("the prod-shaped fixture is about the size of the real discarded snapshot a
   assert.ok(result.bytes > LIMIT - 4096, "only as much as needed is shed");
 });
 
-test("shedding follows the fixed order: missing lists, then storage, then completed journeys", () => {
+test("shedding follows the fixed order: storage first, then the missing lists, then completed journeys", () => {
   const snapshot = makeProdShapedSnapshot();
   const steps = fitPlayerPortalSnapshot(snapshot, 450_000).shed.map((step) => step.step);
   assert.deepEqual(steps, [
+    "storage.items",
     "unlocks.missingResearch",
     "unlocks.missingSchematics",
-    "storage.items",
     "journeys.completed"
   ]);
 });
 
-test("when the missing lists are enough nothing else is touched, and they keep a floor of rows", () => {
+test("when storage alone is enough nothing else is touched", () => {
   const snapshot = makeProdShapedSnapshot();
   const target = sizeOf(snapshot) - 20_000;
   const result = fitPlayerPortalSnapshot(snapshot, target);
   assert.equal(result.fits, true);
-  assert.deepEqual(result.shed.map((step) => step.step), ["unlocks.missingResearch"]);
-  assert.ok(result.snapshot.data.unlocks.missingResearch.length >= 25);
-  assert.deepEqual(result.snapshot.data.unlocks.missingSchematics, snapshot.data.unlocks.missingSchematics);
-  assert.deepEqual(result.snapshot.data.storage, snapshot.data.storage);
+  assert.deepEqual(result.shed.map((step) => step.step), ["storage.items"]);
+  assert.deepEqual(result.snapshot.data.unlocks, snapshot.data.unlocks, "the unflagged lists stay whole while storage can give");
   assert.deepEqual(result.snapshot.data.journeys, snapshot.data.journeys);
 });
 
-test("rows are cut from the end and the largest count that fits is kept", () => {
+test("rows are cut from the end and the largest count that fits is kept, checked against a linear scan", () => {
   const snapshot = makeProdShapedSnapshot();
-  const target = sizeOf(snapshot) - 20_000;
-  const result = fitPlayerPortalSnapshot(snapshot, target);
-  const kept = result.snapshot.data.unlocks.missingResearch;
-  assert.deepEqual(kept, snapshot.data.unlocks.missingResearch.slice(0, kept.length), "prefix of the original rows");
-  // One more row would not fit.
-  const oneMore = structuredClone(result.snapshot);
-  oneMore.data.unlocks.missingResearch = snapshot.data.unlocks.missingResearch.slice(0, kept.length + 1);
-  assert.ok(sizeOf(oneMore) > target, "keeping one more row would exceed the limit");
-  assert.ok(result.bytes <= target);
+  const rowsOf = (copy) => copy.data.storage.items;
+  const withKept = (n) => {
+    const copy = structuredClone(snapshot);
+    copy.data.storage.items = snapshot.data.storage.items.slice(0, n);
+    copy.data.storage.truncated = true;
+    copy.data.storage.omittedItemRows = snapshot.data.storage.totalItemRows - n;
+    return copy;
+  };
+  for (const cut of [5_000, 20_000, 120_000, 200_000]) {
+    const target = sizeOf(snapshot) - cut;
+    let expected = 0;
+    for (let n = snapshot.data.storage.items.length - 1; n >= 50; n -= 1) {
+      if (sizeOf(withKept(n)) <= target) { expected = n; break; }
+    }
+    const result = fitPlayerPortalSnapshot(snapshot, target);
+    const kept = rowsOf(result.snapshot);
+    assert.equal(kept.length, expected, `cut ${cut}`);
+    assert.deepEqual(kept, snapshot.data.storage.items.slice(0, kept.length), "prefix of the original rows");
+    assert.equal(result.bytes, sizeOf(withKept(kept.length)), "byte count matches an independent serialization");
+    assert.ok(sizeOf(withKept(kept.length + 1)) > target, "one more row would exceed the limit");
+  }
 });
 
 test("the shed record states exactly what was kept and dropped", () => {
   const snapshot = makeProdShapedSnapshot();
-  const result = fitPlayerPortalSnapshot(snapshot, 600_000);
+  const result = fitPlayerPortalSnapshot(snapshot, 450_000);
   const lengths = {
     "unlocks.missingResearch": result.snapshot.data.unlocks.missingResearch.length,
     "unlocks.missingSchematics": result.snapshot.data.unlocks.missingSchematics.length,
@@ -134,17 +144,17 @@ test("without a total the omitted count is the previous count plus the dropped r
   assert.equal(storage.truncated, true);
 });
 
-test("completed journeys are cut only after the missing lists and storage are at their floors; remaining is never cut", () => {
+test("completed journeys are cut only after storage and the missing lists are at their floors; remaining is never cut", () => {
   const snapshot = makeSnapshot({ journeysCompleted: 3000, storageRows: 200, missingResearch: 200, missingSchematics: 200 });
   const result = fitPlayerPortalSnapshot(snapshot, 250_000);
   assert.equal(result.fits, true);
   const steps = result.shed.map((step) => step.step);
-  assert.deepEqual(steps, ["unlocks.missingResearch", "unlocks.missingSchematics", "storage.items", "journeys.completed"]);
+  assert.deepEqual(steps, ["storage.items", "unlocks.missingResearch", "unlocks.missingSchematics", "journeys.completed"]);
+  assert.equal(result.snapshot.data.storage.items.length, 50);
   assert.equal(result.snapshot.data.unlocks.missingResearch.length, 25);
   assert.equal(result.snapshot.data.unlocks.missingSchematics.length, 25);
-  assert.equal(result.snapshot.data.storage.items.length, 50);
   assert.ok(result.snapshot.data.journeys.completed.length >= 100);
-  assert.deepEqual(result.snapshot.data.journeys.remaining, snapshot.data.journeys.remaining);
+  assert.equal(result.snapshot.data.journeys.remaining, snapshot.data.journeys.remaining);
   assert.deepEqual(result.snapshot.data.journeys.current, snapshot.data.journeys.current);
 });
 
@@ -226,15 +236,81 @@ test("the result is deterministic", () => {
   assert.deepEqual(first, second);
 });
 
-test("the number of size measurements stays small for a large snapshot", () => {
+test("the work done to fit stays proportional to the snapshot size", () => {
   const snapshot = makeProdShapedSnapshot();
   const original = JSON.stringify;
-  let calls = 0;
-  JSON.stringify = (...args) => { calls += 1; return original(...args); };
+  let serialized = 0;
+  JSON.stringify = (...args) => { const out = original(...args); serialized += out ? out.length : 0; return out; };
   try {
-    fitPlayerPortalSnapshot(snapshot);
+    fitPlayerPortalSnapshot(snapshot, 450_000);
   } finally {
     JSON.stringify = original;
   }
-  assert.ok(calls <= 60, `${calls} serializations`);
+  assert.ok(serialized <= 12 * sizeOf(snapshot), `serialized ${serialized} characters`);
+});
+
+test("without a usable total the omitted count is the earlier count plus the dropped rows", () => {
+  for (const total of [null, "", undefined, "5000", Number.NaN]) {
+    const snapshot = makeSnapshot({ storageRows: 800, journeysCompleted: 0, missingResearch: 0, missingSchematics: 0 });
+    snapshot.data.storage.totalItemRows = total;
+    snapshot.data.storage.omittedItemRows = 7;
+    const result = fitPlayerPortalSnapshot(snapshot, sizeOf(snapshot) - 30_000);
+    const storage = result.snapshot.data.storage;
+    assert.equal(storage.omittedItemRows, 7 + (800 - storage.items.length), String(total));
+    assert.equal(storage.truncated, true);
+  }
+});
+
+test("a row that serializes to nothing does not break the size arithmetic", () => {
+  const snapshot = makeSnapshot({ storageRows: 400, journeysCompleted: 0, missingResearch: 0, missingSchematics: 0 });
+  snapshot.data.storage.items[3] = undefined;
+  snapshot.data.storage.items[9] = () => 1;
+  const result = fitPlayerPortalSnapshot(snapshot, sizeOf(snapshot) - 20_000);
+  assert.equal(result.fits, true);
+  assert.equal(result.bytes, sizeOf(result.snapshot));
+});
+
+test("the final stage empties storage first, then the unflagged lists, journeys last", () => {
+  const snapshot = makeSnapshot({ journeysCompleted: 300, journeysCurrent: 200, storageRows: 200, missingResearch: 200, missingSchematics: 200, vehicles: 20, vehicleBytes: 500 });
+  const withoutLists = structuredClone(snapshot);
+  withoutLists.data.unlocks.missingResearch = [];
+  withoutLists.data.unlocks.missingSchematics = [];
+  withoutLists.data.storage.items = [];
+  withoutLists.data.journeys.completed = [];
+  withoutLists.data.journeys.current = [];
+  const result = fitPlayerPortalSnapshot(snapshot, sizeOf(withoutLists) + 4000);
+  assert.equal(result.fits, true);
+  const steps = result.shed.map((step) => step.step);
+  assert.deepEqual(steps.slice(0, 4), ["storage.items", "unlocks.missingResearch", "unlocks.missingSchematics", "journeys.completed"]);
+  assert.ok(steps.length > 4, "the final stage ran");
+  const floorsBroken = steps.slice(4);
+  assert.equal(floorsBroken[0], "storage.items");
+});
+
+test("the first pass keeps exactly the floor of 100 completed journeys when even that does not fit", () => {
+  const snapshot = makeSnapshot({ journeysCompleted: 3000, storageRows: 200, missingResearch: 200, missingSchematics: 200 });
+  const atFloors = structuredClone(snapshot);
+  atFloors.data.storage.items = snapshot.data.storage.items.slice(0, 50);
+  atFloors.data.storage.truncated = true;
+  atFloors.data.storage.omittedItemRows = snapshot.data.storage.totalItemRows - 50;
+  atFloors.data.unlocks.missingResearch = snapshot.data.unlocks.missingResearch.slice(0, 25);
+  atFloors.data.unlocks.missingSchematics = snapshot.data.unlocks.missingSchematics.slice(0, 25);
+  atFloors.data.journeys.completed = snapshot.data.journeys.completed.slice(0, 100);
+  const exactly = fitPlayerPortalSnapshot(snapshot, sizeOf(atFloors));
+  const completed = exactly.shed.find((step) => step.step === "journeys.completed");
+  assert.equal(completed.kept, 100, "everything at its floor fits exactly");
+  assert.equal(exactly.shed.length, 4);
+  const oneByteShort = fitPlayerPortalSnapshot(snapshot, sizeOf(atFloors) - 1);
+  const first = oneByteShort.shed.filter((step) => step.step === "journeys.completed")[0];
+  assert.equal(first.kept, 100, "the first pass stops at the floor, it does not go below it");
+  assert.ok(oneByteShort.shed.length > 4, "and the final stage then takes over");
+});
+
+test("the missing-list floors are exactly 25 and the storage floor exactly 50 when they do not fit", () => {
+  const snapshot = makeSnapshot({ journeysCompleted: 2000, storageRows: 200, missingResearch: 200, missingSchematics: 200 });
+  const result = fitPlayerPortalSnapshot(snapshot, 120_000);
+  const firstPass = (step) => result.shed.filter((entry) => entry.step === step)[0];
+  assert.equal(firstPass("storage.items").kept, 50);
+  assert.equal(firstPass("unlocks.missingResearch").kept, 25);
+  assert.equal(firstPass("unlocks.missingSchematics").kept, 25);
 });

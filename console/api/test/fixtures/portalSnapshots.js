@@ -54,7 +54,7 @@ export function makeSnapshot({
       journeys: {
         completed: rows(journeysCompleted, (index) => ({ tag: `Journey.Done.${index}`, name: `Journey ${index}`, state: "completed", detail: pad(220, `d${index}`) })),
         current: rows(journeysCurrent, (index) => ({ tag: `Journey.Now.${index}`, name: `Active ${index}`, state: "active", detail: pad(220, `c${index}`) })),
-        remaining: rows(journeysRemaining, (index) => ({ tag: `Journey.Todo.${index}`, name: `Todo ${index}` }))
+        remaining: journeysRemaining
       },
       vehicles: rows(vehicles, (index) => ({ id: `veh-${index}`, name: `Vehicle ${index}`, detail: pad(vehicleBytes, `v${index}`) })),
       bases: [{ id: "base-1", name: "Base One" }],
@@ -65,7 +65,7 @@ export function makeSnapshot({
         totalQuantity: storageTotal * 3,
         omittedItemRows: 0,
         omittedContainers: 0,
-        containers: rows(12, (index) => ({ id: `box-${index}`, name: `Box ${index}`, itemTypes: ["Item.0", "Item.1"] })),
+        containers: rows(12, (index) => ({ id: `box-${index}`, name: `Box ${index}`, itemTypes: 2 })),
         items: rows(storageRows, (index) => ({ itemType: `Item.${index}`, name: `Item ${index}`, quantity: index + 1, containerId: index % 12, note: pad(60, `s${index}`) }))
       },
       guild: null,

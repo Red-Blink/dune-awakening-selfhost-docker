@@ -69,6 +69,7 @@ function hostedThreshold(thresholdBytes, stored) {
   return async (body) => {
     let count = 0;
     for (const snapshot of body.snapshots) {
+      if (snapshot.found === false) continue; // nothing to keep, and not counted
       if (Buffer.byteLength(JSON.stringify(snapshot)) <= thresholdBytes) {
         stored.set(snapshot.accountHash, snapshot);
         count += 1;
@@ -121,7 +122,7 @@ function harness(overrides = {}) {
     collectPlayerPortalSnapshots: async (...args) => (state.collect ? state.collect(...args) : state.snapshots),
     fetchImpl,
     setTimeoutFn: () => ({ unref() {} }),
-    writeDiagnostic: (record) => logs.push(record),
+    writeDiagnostic: (record) => (overrides.writeDiagnostic ? overrides.writeDiagnostic(record, logs) : logs.push(record)),
     now: () => clock.t
   });
   const snapshotPosts = () => requests.filter((request) => request.url.endsWith("/player-portal/snapshot"));
@@ -299,6 +300,7 @@ test("a snapshot that cannot be made to fit is withheld, logged, and does not ho
       event: "player_portal.snapshot.too_large",
       accounts: 2,
       withheld: 1,
+      unmeasurable: 0,
       largestBytes: sizeOf(hopeless),
       maxBytes: MAX_BYTES
     });
@@ -309,7 +311,7 @@ test("a snapshot that cannot be made to fit is withheld, logged, and does not ho
   }
 });
 
-test("one failed batch does not stop the batches after it", async () => {
+test("a failure of one request (HTTP 413) does not stop the batches after it", async () => {
   const first = makeSnapshot({ hash: hashFor("a"), journeysCompleted: 1500 });
   const second = makeSnapshot({ hash: hashFor("b"), journeysCompleted: 1500 });
   assert.ok(sizeOf({ observedAt: iso(), snapshots: [first, second] }) > 900 * 1024, "the fixture needs two batches");
@@ -317,7 +319,7 @@ test("one failed batch does not stop the batches after it", async () => {
   const h = harness({ snapshots: [first, second] });
   h.state.portal = async (body) => {
     call += 1;
-    if (call === 1) return response({ error: "boom" }, 500);
+    if (call === 1) return response({ error: "too large" }, 413);
     for (const snapshot of body.snapshots) h.stored.set(snapshot.accountHash, snapshot);
     return response({ ok: true, stored: body.snapshots.length });
   };
@@ -330,7 +332,7 @@ test("one failed batch does not stop the batches after it", async () => {
     assert.equal(h.logs[0].event, "player_portal.upload.failed");
     assert.equal(h.logs[0].phase, "snapshot");
     assert.equal(h.logs[0].kind, "http");
-    assert.equal(h.logs[0].httpStatus, 500);
+    assert.equal(h.logs[0].httpStatus, 413);
     assert.equal(h.reporter.publicState().state === "error", false, "the heartbeat is unaffected");
   } finally {
     h.files.cleanup();
@@ -504,6 +506,302 @@ test("no log line or status file contains a hash, a name, a bearer secret or err
     for (const needle of [hash, secret, "SENTINEL_CHARACTER", "SENTINEL_ERROR", "SENTINEL_BODY", "SENTINEL_DB", "boom"]) {
       assert.equal(text.includes(needle), false, `leaked ${needle.slice(0, 12)}`);
     }
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+// ---- upload loop: failures that repeat stop the upload, a time budget, per-batch retry ----
+
+function threeBatches() {
+  const snapshots = ["a", "b", "c"].map((letter) => makeSnapshot({ hash: hashFor(letter), journeysCompleted: 1500 }));
+  assert.ok(sizeOf({ observedAt: iso(), snapshots: [snapshots[0], snapshots[1]] }) > 900 * 1024, "two do not share a batch");
+  return snapshots;
+}
+
+for (const [label, failure, stops] of [
+  ["a timeout", () => { throw Object.assign(new Error("aborted"), { name: "AbortError" }); }, true],
+  ["a network error", () => { throw new TypeError("fetch failed"); }, true],
+  ["HTTP 500", () => response({}, 500), true],
+  ["HTTP 429", () => response({}, 429), true],
+  ["HTTP 401", () => response({}, 401), true],
+  ["HTTP 403", () => response({}, 403), true],
+  ["HTTP 413", () => response({}, 413), false],
+  ["HTTP 400", () => response({}, 400), false],
+  ["HTTP 404", () => response({}, 404), false]
+]) {
+  test(`${label} on the first of three batches ${stops ? "ends the upload" : "does not end the upload"}`, async () => {
+    const h = harness({ snapshots: threeBatches() });
+    let call = 0;
+    h.state.portal = async (body) => {
+      call += 1;
+      if (call === 1) return failure();
+      for (const snapshot of body.snapshots) h.stored.set(snapshot.accountHash, snapshot);
+      return response({ ok: true, stored: body.snapshots.length });
+    };
+    try {
+      await h.tickAt(0);
+      assert.equal(h.snapshotPosts().length, stops ? 1 : 3);
+      assert.equal(h.stored.size, stops ? 0 : 2);
+      assert.equal(h.logs.length, 1, "one failed record");
+    } finally {
+      h.files.cleanup();
+    }
+  });
+}
+
+test("the upload stops once its time budget is spent and says so", async () => {
+  const h = harness({ snapshots: threeBatches() });
+  h.state.portal = async (body) => {
+    h.clock.t += 61_000;
+    for (const snapshot of body.snapshots) h.stored.set(snapshot.accountHash, snapshot);
+    return response({ ok: true, stored: body.snapshots.length });
+  };
+  try {
+    await h.tickAt(0);
+    assert.equal(h.snapshotPosts().length, 1);
+    assert.equal(h.logs.length, 1);
+    assert.equal(h.logs[0].kind, "budget");
+    assert.equal(h.logs[0].phase, "snapshot");
+    assert.equal(h.logs[0].ms, 61_000);
+    assert.equal(h.logs[0].consecutiveFailures, 1);
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+test("after a partial failure only the accounts that were not stored are sent again, then everyone on the next normal upload", async () => {
+  const h = harness({ snapshots: threeBatches() });
+  let failB = true;
+  h.state.portal = async (body) => {
+    if (failB && body.snapshots.some((snapshot) => snapshot.accountHash === hashFor("b"))) return response({}, 413);
+    for (const snapshot of body.snapshots) h.stored.set(snapshot.accountHash, snapshot);
+    return response({ ok: true, stored: body.snapshots.length });
+  };
+  try {
+    await h.tickAt(0);
+    assert.deepEqual([...h.stored.keys()].sort(), [hashFor("a"), hashFor("c")]);
+    assert.equal(h.snapshotPosts().length, 3);
+    failB = false;
+    await h.tickAt(30_000);
+    const retry = h.snapshotPosts().slice(3);
+    assert.equal(retry.length, 1, "one request for the one account that failed");
+    assert.deepEqual(retry[0].body.snapshots.map((snapshot) => snapshot.accountHash), [hashFor("b")]);
+    assert.equal(h.stored.has(hashFor("b")), true);
+    await h.tickAt(90_000);
+    assert.equal(h.snapshotPosts().slice(4).flatMap((post) => post.body.snapshots).length, 3, "the next normal upload sends everyone");
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+test("a timeout is detected through the request's abort signal and the timeout option never reaches fetch", async () => {
+  const original = globalThis.setTimeout;
+  const timers = [];
+  const timer = mock.method(globalThis, "setTimeout", (fn, ms, ...rest) => {
+    if (ms === 10000 || ms === 30000) { timers.push({ fn, ms }); return { unref() {} }; }
+    return original(fn, ms, ...rest);
+  });
+  const h = harness();
+  let seenInit = null;
+  h.state.portal = (_body, init) => {
+    seenInit = init;
+    return new Promise((_resolve, reject) => {
+      init.signal.addEventListener("abort", () => reject(Object.assign(new Error("This operation was aborted"), { name: "AbortError" })));
+      timers.findLast((entry) => entry.ms === 30000).fn();
+    });
+  };
+  try {
+    await h.tickAt(0);
+    assert.ok(seenInit.signal instanceof AbortSignal);
+    assert.equal(seenInit.signal.aborted, true);
+    assert.equal(Object.hasOwn(seenInit, "timeoutMs"), false);
+    assert.equal(h.logs.length, 1);
+    assert.equal(h.logs[0].kind, "timeout");
+    assert.equal(h.logs[0].timedOut, true);
+  } finally {
+    timer.mock.restore();
+    h.files.cleanup();
+  }
+});
+
+test("durations in the log are measured from the request that took them", async () => {
+  const slowFail = harness({ portal: null });
+  slowFail.state.portal = async () => { slowFail.clock.t += 1234; return response({}, 500); };
+  try {
+    await slowFail.tickAt(0);
+    assert.equal(slowFail.logs[0].ms, 1234);
+  } finally {
+    slowFail.files.cleanup();
+  }
+  const slowDiscard = harness();
+  slowDiscard.state.portal = async () => { slowDiscard.clock.t += 777; return response({ ok: true, stored: 0 }); };
+  try {
+    await slowDiscard.tickAt(0);
+    assert.equal(slowDiscard.logs[0].ms, 777);
+  } finally {
+    slowDiscard.files.cleanup();
+  }
+});
+
+test("the rows reported as shed are exactly the rows missing from what was sent", async () => {
+  const big = makeProdShapedSnapshot(hashFor("b"));
+  const h = harness({ snapshots: [big] });
+  try {
+    await h.tickAt(0);
+    const sent = h.snapshotPosts()[0].body.snapshots[0];
+    const record = h.logs[0];
+    assert.deepEqual(record.shedRows, {
+      storageItems: big.data.storage.items.length - sent.data.storage.items.length
+    });
+    assert.deepEqual(sent.data.unlocks, big.data.unlocks, "storage alone was enough, so the unlock lists are whole");
+    assert.equal(sent.data.storage.omittedItemRows, big.data.storage.totalItemRows - sent.data.storage.items.length);
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+test("a log writer that throws, or drops the line, never breaks the sync and a dropped line does not use up the interval", async () => {
+  const throwing = harness({ portal: async () => response({}, 500), writeDiagnostic: () => { throw new Error("log sink is down"); } });
+  try {
+    await throwing.tickAt(0);
+    assert.equal(throwing.reporter.publicState().state === "error", false);
+    assert.ok(throwing.requests.some((request) => request.url.endsWith("/heartbeat")));
+  } finally {
+    throwing.files.cleanup();
+  }
+  let calls = 0;
+  const dropping = harness({
+    portal: async () => response({}, 500),
+    writeDiagnostic: (record, logs) => { calls += 1; if (calls === 1) return false; logs.push(record); return true; }
+  });
+  try {
+    await dropping.tickAt(0);
+    assert.deepEqual(dropping.logs, []);
+    await dropping.tickAt(30_000);
+    assert.equal(dropping.logs.length, 1, "the next failure is logged because the first line never made it out");
+    assert.equal(dropping.logs[0].suppressed, undefined);
+  } finally {
+    dropping.files.cleanup();
+  }
+});
+
+test("a different kind of failure is logged even inside the interval of an earlier one", async () => {
+  let call = 0;
+  const h = harness({ portal: async () => { call += 1; return call === 1 ? (() => { throw Object.assign(new Error("x"), { name: "AbortError" }); })() : response({}, 401); } });
+  try {
+    await h.tickAt(0);
+    await h.tickAt(301_000);
+    assert.deepEqual(h.logs.map((record) => [record.kind, record.httpStatus]), [["timeout", undefined], ["http", 401]]);
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+test("error names are allow-listed and a hostile error object cannot break classification", async () => {
+  const hostile = harness({ portal: async () => { const error = new Error("x"); Object.defineProperty(error, "name", { get() { throw new Error("no name for you"); } }); throw error; } });
+  try {
+    await hostile.tickAt(0);
+    assert.equal(hostile.logs.length, 1);
+    assert.equal(hostile.logs[0].errorClass, "Error");
+    assert.equal(hostile.reporter.publicState().state === "error", false);
+  } finally {
+    hostile.files.cleanup();
+  }
+  const named = harness({ portal: async () => { throw Object.assign(new Error("x"), { name: "SENTINEL_CLASS_NAME" }); } });
+  try {
+    await named.tickAt(0);
+    assert.equal(named.logs[0].errorClass, "Error");
+    assert.equal(JSON.stringify(named.logs).includes("SENTINEL"), false);
+  } finally {
+    named.files.cleanup();
+  }
+  const timeoutError = harness({ portal: async () => { throw Object.assign(new Error("x"), { name: "TimeoutError" }); } });
+  try {
+    await timeoutError.tickAt(0);
+    assert.equal(timeoutError.logs[0].kind, "timeout");
+  } finally {
+    timeoutError.files.cleanup();
+  }
+});
+
+test("a TypeError while building snapshots is not reported as a network failure", async () => {
+  const h = harness();
+  h.state.collect = async () => { throw new TypeError("cannot read properties of undefined"); };
+  try {
+    await h.tickAt(0);
+    assert.equal(h.logs[0].phase, "collect");
+    assert.equal(h.logs[0].kind, "other");
+    assert.equal(h.logs[0].errorClass, "TypeError");
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+test("a mixed batch where the hosted portal skips the account that was not found logs nothing", async () => {
+  const h = harness({ snapshots: [makeSnapshot({ hash: hashFor("a") }), { accountHash: hashFor("d"), found: false }] });
+  try {
+    await h.tickAt(0);
+    assert.deepEqual(h.logs, []);
+    assert.equal(h.stored.size, 1);
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+test("when every snapshot has to be withheld nothing is uploaded, the cause is logged, and it is not retried every tick", async () => {
+  const h = harness({ snapshots: [makeSnapshot({ hash: hashFor("a"), vehicles: 900 }), makeSnapshot({ hash: hashFor("b"), vehicles: 900 })] });
+  try {
+    await h.tickAt(0);
+    assert.equal(h.snapshotPosts().length, 0);
+    assert.equal(h.logs.length, 1);
+    assert.equal(h.logs[0].event, "player_portal.snapshot.too_large");
+    assert.equal(h.logs[0].withheld, 2);
+    await h.tickAt(30_000);
+    assert.equal(h.snapshotPosts().length, 0);
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+test("an unmeasurable snapshot is withheld and counted separately from one that is merely too large", async () => {
+  const circular = { accountHash: hashFor("a"), found: true, data: {} };
+  circular.data.self = circular;
+  const h = harness({ snapshots: [circular] });
+  h.state.collect = async () => [circular, makeSnapshot({ hash: hashFor("b") })];
+  try {
+    await h.tickAt(0);
+    assert.equal(h.stored.has(hashFor("b")), true);
+    assert.equal(h.logs[0].unmeasurable, 1);
+    assert.equal(h.logs[0].withheld, 1);
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+test("an empty or non-JSON answer from the hosted portal is not a failure", async () => {
+  for (const text of ["", "not json", "null"]) {
+    const h = harness({ portal: async () => ({ ok: true, status: 200, text: async () => text }) });
+    try {
+      await h.tickAt(0);
+      assert.deepEqual(h.logs, [], JSON.stringify(text));
+      await h.tickAt(30_000);
+      assert.equal(h.snapshotPosts().length, 1, "normal cadence");
+    } finally {
+      h.files.cleanup();
+    }
+  }
+});
+
+test("25 accounts requested at once are uploaded in one request", async () => {
+  const letters = "abcdef0123456789";
+  const snapshots = Array.from({ length: 25 }, (_, index) => makeSnapshot({ hash: `${letters[index % 16]}${letters[Math.floor(index / 16)]}`.repeat(32), journeysCompleted: 5, storageRows: 5, skills: 5, research: 5, schematics: 5, missingResearch: 5, missingSchematics: 5, blueprints: 2, vehicles: 1 }));
+  const h = harness({ snapshots });
+  try {
+    await h.tickAt(0);
+    assert.equal(h.snapshotPosts().length, 1);
+    assert.equal(h.stored.size, 25);
+    assert.deepEqual(h.logs, []);
   } finally {
     h.files.cleanup();
   }

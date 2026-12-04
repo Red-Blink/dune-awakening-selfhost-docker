@@ -29,6 +29,9 @@ const REQUEST_TIMEOUT_MS = 10000;
 // A near-limit snapshot body needs about 72 KB/s to finish inside the default
 // 10 s window, so the player snapshot upload gets a longer one.
 const PLAYER_PORTAL_SNAPSHOT_TIMEOUT_MS = 30000;
+// Time the player snapshot upload may spend in total, so a hung portal cannot
+// hold the heartbeat for (batches x timeout).
+const PLAYER_PORTAL_UPLOAD_BUDGET_MS = 60_000;
 const PLAYER_PORTAL_RETRY_BASE_MS = 30_000;
 const PLAYER_PORTAL_RETRY_MAX_MS = 5 * 60_000;
 const PLAYER_PORTAL_LOG_INTERVAL_MS = 10 * 60_000;
@@ -487,25 +490,50 @@ export function createPublicDirectoryReporter(config, options = {}) {
   let playerPortalFailures = 0;
   let playerPortalRetryNotBefore = 0;
   let playerPortalFailedSignature = "";
+  let playerPortalPending = null;
   const writePortalDiagnostic = options.writeDiagnostic || writeDiagnostic;
   const portalLogState = new Map();
 
-  // One line per event name per interval, with a count of the lines held back.
-  // Records are built from fixed fields only: sizes, counts, status and timings.
+  // One line per event (and failure kind) per interval, with a count of the lines
+  // held back. A line the writer drops does not use up the interval. Records are
+  // built from fixed fields only: sizes, counts, status and timings.
   function portalLog(event, fields) {
-    const at = now();
-    const entry = portalLogState.get(event) || { last: -Infinity, suppressed: 0 };
-    portalLogState.set(event, entry);
-    if (at - entry.last < PLAYER_PORTAL_LOG_INTERVAL_MS) {
-      entry.suppressed += 1;
+    try {
+      const at = now();
+      const key = fields.kind ? `${event}:${fields.kind}:${fields.httpStatus ?? ""}` : event;
+      const entry = portalLogState.get(key) || { last: -Infinity, suppressed: 0 };
+      portalLogState.set(key, entry);
+      if (at - entry.last < PLAYER_PORTAL_LOG_INTERVAL_MS) {
+        entry.suppressed += 1;
+        return false;
+      }
+      const record = { at: new Date(at).toISOString(), event, ...fields };
+      if (entry.suppressed) record.suppressed = entry.suppressed;
+      if (writePortalDiagnostic(record) === false) return false;
+      entry.last = at;
+      entry.suppressed = 0;
+      return true;
+    } catch {
       return false;
     }
-    const record = { at: new Date(at).toISOString(), event, ...fields };
-    if (entry.suppressed) record.suppressed = entry.suppressed;
-    entry.last = at;
-    entry.suppressed = 0;
-    try { writePortalDiagnostic(record); } catch {}
-    return true;
+  }
+
+  // Failure bookkeeping for the player snapshot block: a growing wait before the
+  // next attempt (30 s, 60 s, 2 min, 4 min, then 5 min), the accounts that still
+  // need uploading, and one log record.
+  function recordPlayerPortalFailure(signature, pendingHashes, phase, classified, ms) {
+    playerPortalFailures += 1;
+    const retryMs = Math.min(PLAYER_PORTAL_RETRY_MAX_MS, PLAYER_PORTAL_RETRY_BASE_MS * (2 ** Math.min(playerPortalFailures - 1, 4)));
+    playerPortalFailedSignature = signature;
+    playerPortalPending = pendingHashes && pendingHashes.size ? pendingHashes : null;
+    playerPortalRetryNotBefore = now() + retryMs;
+    portalLog("player_portal.upload.failed", {
+      phase,
+      ...classified,
+      ms,
+      consecutiveFailures: playerPortalFailures,
+      retryInSeconds: Math.round(retryMs / 1000)
+    });
   }
   let lastPlayerPortalMapUploadAt = 0;
   let lastMembershipUploadAt = 0;
@@ -667,16 +695,17 @@ export function createPublicDirectoryReporter(config, options = {}) {
             // measures the objects that are actually sent (market overview already
             // removed above). A snapshot that cannot be made to fit is withheld so
             // it cannot take a whole batch down with it.
-            portalPhase = "upload";
+            portalPhase = "fit";
             const outgoing = [];
             const snapshotBytes = new Map();
-            const fitStats = { accounts: 0, shedAccounts: 0, withheld: 0, largestOriginalBytes: 0, largestWithheldBytes: 0, shedRows: {} };
+            const fitStats = { accounts: 0, shedAccounts: 0, withheld: 0, unmeasurable: 0, largestOriginalBytes: 0, largestWithheldBytes: 0, shedRows: {} };
             for (const candidate of Array.isArray(privateSnapshots) ? privateSnapshots : []) {
               const fit = fitPlayerPortalSnapshot(candidate);
               fitStats.accounts += 1;
               fitStats.largestOriginalBytes = Math.max(fitStats.largestOriginalBytes, fit.originalBytes);
               if (!fit.fits) {
                 fitStats.withheld += 1;
+                if (fit.error) fitStats.unmeasurable += 1;
                 fitStats.largestWithheldBytes = Math.max(fitStats.largestWithheldBytes, fit.originalBytes);
                 continue;
               }
@@ -694,6 +723,7 @@ export function createPublicDirectoryReporter(config, options = {}) {
               portalLog("player_portal.snapshot.too_large", {
                 accounts: fitStats.accounts,
                 withheld: fitStats.withheld,
+                unmeasurable: fitStats.unmeasurable,
                 largestBytes: fitStats.largestWithheldBytes,
                 maxBytes: PLAYER_PORTAL_SNAPSHOT_MAX_BYTES
               });
@@ -707,8 +737,26 @@ export function createPublicDirectoryReporter(config, options = {}) {
                 shedRows: fitStats.shedRows
               });
             }
-            let batchFailure = null;
-            for (const batch of playerPortalSnapshotBatches(outgoing, observedAt)) {
+
+            // After a partial failure only the accounts that were not stored are
+            // sent again. The upload as a whole has a time budget so a hung portal
+            // cannot hold the heartbeat for batches x timeout.
+            portalPhase = "snapshot";
+            const retryOnly = signature === playerPortalFailedSignature && playerPortalPending ? playerPortalPending : null;
+            const toSend = retryOnly ? outgoing.filter((item) => retryOnly.has(item?.accountHash)) : outgoing;
+            const uploadStartedAt = now();
+            const failedHashes = new Set();
+            let firstFailure = null;
+            let stopUploading = false;
+            for (const batch of playerPortalSnapshotBatches(toSend, observedAt)) {
+              if (!stopUploading && now() - uploadStartedAt >= PLAYER_PORTAL_UPLOAD_BUDGET_MS) {
+                stopUploading = true;
+                firstFailure = firstFailure || { budget: true, ms: Math.max(0, now() - uploadStartedAt) };
+              }
+              if (stopUploading) {
+                for (const item of batch) failedHashes.add(item?.accountHash);
+                continue;
+              }
               const requestBody = JSON.stringify({ observedAt, snapshots: batch });
               const requestStartedAt = now();
               try {
@@ -737,26 +785,21 @@ export function createPublicDirectoryReporter(config, options = {}) {
                   });
                 }
               } catch (error) {
-                // One failed batch must not stop the batches after it.
-                batchFailure = batchFailure || { error, ms: Math.max(0, now() - requestStartedAt) };
+                firstFailure = firstFailure || { error, ms: Math.max(0, now() - requestStartedAt) };
+                for (const item of batch) failedHashes.add(item?.accountHash);
+                // A failure that will repeat for every batch (timeout, network,
+                // rate limit, authorization, server error) ends this upload; a
+                // failure of one request (for example HTTP 413) does not.
+                if (playerPortalFailureStopsUpload(error)) stopUploading = true;
               }
             }
-            if (batchFailure) {
-              playerPortalFailures += 1;
-              const retryMs = Math.min(PLAYER_PORTAL_RETRY_MAX_MS, PLAYER_PORTAL_RETRY_BASE_MS * (2 ** Math.min(playerPortalFailures - 1, 4)));
-              playerPortalFailedSignature = signature;
-              playerPortalRetryNotBefore = now() + retryMs;
-              portalLog("player_portal.upload.failed", {
-                phase: "snapshot",
-                ...classifyPortalError(batchFailure.error),
-                ms: batchFailure.ms,
-                consecutiveFailures: playerPortalFailures,
-                retryInSeconds: Math.round(retryMs / 1000)
-              });
+            if (firstFailure) {
+              recordPlayerPortalFailure(signature, failedHashes, "snapshot", firstFailure.budget ? { kind: "budget", timedOut: false } : classifyPortalError(firstFailure.error, "snapshot"), firstFailure.ms);
             } else {
               playerPortalFailures = 0;
               playerPortalRetryNotBefore = 0;
               playerPortalFailedSignature = "";
+              playerPortalPending = null;
               lastPlayerPortalUploadAt = now();
               lastPlayerPortalRequestSignature = signature;
             }
@@ -764,17 +807,7 @@ export function createPublicDirectoryReporter(config, options = {}) {
             // Private portal sync must never interrupt the public heartbeat. The
             // log carries the failure kind and class only, never message text,
             // which can echo database values or identifiers.
-            playerPortalFailures += 1;
-            const retryMs = Math.min(PLAYER_PORTAL_RETRY_MAX_MS, PLAYER_PORTAL_RETRY_BASE_MS * (2 ** Math.min(playerPortalFailures - 1, 4)));
-            playerPortalFailedSignature = signature;
-            playerPortalRetryNotBefore = now() + retryMs;
-            portalLog("player_portal.upload.failed", {
-              phase: portalPhase,
-              ...classifyPortalError(error),
-              ms: Math.max(0, now() - portalStartedAt),
-              consecutiveFailures: playerPortalFailures,
-              retryInSeconds: Math.round(retryMs / 1000)
-            });
+            recordPlayerPortalFailure(signature, null, portalPhase, classifyPortalError(error, portalPhase), Math.max(0, now() - portalStartedAt));
           }
         }
       } else {
@@ -1781,12 +1814,39 @@ function writeProbeEnv(repoRoot, probe) {
 
 // Turns a failure into fields that are safe to log: a kind, an HTTP status and
 // an error class name. Never the message, which can echo values or identifiers.
-function classifyPortalError(error) {
-  const name = String(error?.name || "");
+const PORTAL_ERROR_CLASSES = new Set(["Error", "TypeError", "RangeError", "SyntaxError", "ReferenceError", "EvalError", "URIError", "AggregateError"]);
+
+function portalErrorName(error) {
+  try { return String(error?.name || ""); } catch { return ""; }
+}
+
+function portalHttpStatus(error) {
+  try {
+    const status = error?.httpStatus;
+    return Number.isInteger(status) && status >= 100 && status <= 599 ? status : null;
+  } catch {
+    return null;
+  }
+}
+
+// Only a failure that will repeat for every remaining batch ends the upload.
+function playerPortalFailureStopsUpload(error) {
+  const name = portalErrorName(error);
+  if (name === "AbortError" || name === "TimeoutError") return true;
+  const status = portalHttpStatus(error);
+  if (status === null) return true;
+  return status === 401 || status === 403 || status === 429 || status >= 500;
+}
+
+// `phase` is where the failure happened. Network is only claimed for the upload
+// itself: a TypeError while building snapshots is a programming or data error.
+function classifyPortalError(error, phase = "snapshot") {
+  const name = portalErrorName(error);
   if (name === "AbortError" || name === "TimeoutError") return { kind: "timeout", timedOut: true };
-  if (Number.isInteger(error?.httpStatus)) return { kind: "http", httpStatus: error.httpStatus, timedOut: false };
-  const errorClass = /^[A-Za-z0-9_]{1,40}$/.test(name) ? name : "Error";
-  return { kind: error?.cause || errorClass === "TypeError" ? "network" : "other", errorClass, timedOut: false };
+  const status = portalHttpStatus(error);
+  if (status !== null) return { kind: "http", httpStatus: status, timedOut: false };
+  const errorClass = PORTAL_ERROR_CLASSES.has(name) ? name : "Error";
+  return { kind: phase === "snapshot" && errorClass === "TypeError" ? "network" : "other", errorClass, timedOut: false };
 }
 
 async function requestJson(fetchImpl, url, options) {
