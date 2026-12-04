@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createPublicDirectoryReporter } from "../src/services/publicDirectory.js";
-import { hashFor, makeProdShapedSnapshot, makeSnapshot, sizeOf } from "./fixtures/portalSnapshots.js";
+import { hashFor, makeProdShapedSnapshot, makeSnapshot, sizeOf } from "../test-support/portalSnapshots.js";
 
 const T0 = Date.parse("2026-12-04T12:00:00Z");
 const MAX_BYTES = 700 * 1024;
@@ -802,6 +802,42 @@ test("25 accounts requested at once are uploaded in one request", async () => {
     assert.equal(h.snapshotPosts().length, 1);
     assert.equal(h.stored.size, 25);
     assert.deepEqual(h.logs, []);
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+test("an account whose request keeps failing for good does not keep the others from being refreshed", async () => {
+  const h = harness({ snapshots: threeBatches() });
+  h.state.portal = async (body) => {
+    if (body.snapshots.some((snapshot) => snapshot.accountHash === hashFor("b"))) return response({}, 400);
+    for (const snapshot of body.snapshots) h.stored.set(snapshot.accountHash, snapshot);
+    return response({ ok: true, stored: body.snapshots.length });
+  };
+  const sentTo = (offset) => h.snapshotPosts().slice(offset).flatMap((post) => post.body.snapshots.map((snapshot) => snapshot.accountHash)).sort();
+  try {
+    await h.tickAt(0);
+    assert.equal(h.snapshotPosts().length, 3);
+    await h.tickAt(30_000);
+    assert.deepEqual(sentTo(3), [hashFor("b")], "first retry: only the account that failed");
+    await h.tickAt(30_000 + 60_000);
+    assert.deepEqual(sentTo(4), [hashFor("a"), hashFor("b"), hashFor("c")], "next attempt: everyone again");
+  } finally {
+    h.files.cleanup();
+  }
+});
+
+test("failure state is cleared when the hosted service stops requesting accounts or switches the portal off", async () => {
+  const h = harness({ portal: async () => response({}, 500) });
+  try {
+    await h.tickAt(0);
+    assert.equal(h.snapshotPosts().length, 1);
+    const wanted = h.state.snapshots;
+    h.state.snapshots = [];
+    await h.tickAt(1000);
+    h.state.snapshots = wanted;
+    await h.tickAt(2000);
+    assert.equal(h.snapshotPosts().length, 2, "no leftover backoff once the request list went empty");
   } finally {
     h.files.cleanup();
   }

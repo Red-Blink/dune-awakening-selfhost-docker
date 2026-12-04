@@ -518,6 +518,13 @@ export function createPublicDirectoryReporter(config, options = {}) {
     }
   }
 
+  function resetPlayerPortalFailureState() {
+    playerPortalFailures = 0;
+    playerPortalRetryNotBefore = 0;
+    playerPortalFailedSignature = "";
+    playerPortalPending = null;
+  }
+
   // Failure bookkeeping for the player snapshot block: a growing wait before the
   // next attempt (30 s, 60 s, 2 min, 4 min, then 5 min), the accounts that still
   // need uploading, and one log record.
@@ -624,6 +631,7 @@ export function createPublicDirectoryReporter(config, options = {}) {
           .slice(0, 25)
           .sort();
         const signature = requested.join(",");
+        if (!requested.length) resetPlayerPortalFailureState();
         const portalBackingOff = signature === playerPortalFailedSignature && now() < playerPortalRetryNotBefore;
         if (requested.length && !portalBackingOff && (signature !== lastPlayerPortalRequestSignature || now() - lastPlayerPortalUploadAt >= 60_000)) {
           let portalPhase = "collect";
@@ -794,12 +802,9 @@ export function createPublicDirectoryReporter(config, options = {}) {
               }
             }
             if (firstFailure) {
-              recordPlayerPortalFailure(signature, failedHashes, "snapshot", firstFailure.budget ? { kind: "budget", timedOut: false } : classifyPortalError(firstFailure.error, "snapshot"), firstFailure.ms);
+              recordPlayerPortalFailure(signature, retryOnly ? null : failedHashes, "snapshot", firstFailure.budget ? { kind: "budget", timedOut: false } : classifyPortalError(firstFailure.error, "snapshot"), firstFailure.ms);
             } else {
-              playerPortalFailures = 0;
-              playerPortalRetryNotBefore = 0;
-              playerPortalFailedSignature = "";
-              playerPortalPending = null;
+              resetPlayerPortalFailureState();
               lastPlayerPortalUploadAt = now();
               lastPlayerPortalRequestSignature = signature;
             }
@@ -812,6 +817,7 @@ export function createPublicDirectoryReporter(config, options = {}) {
         }
       } else {
         lastPlayerPortalRequestSignature = "";
+        resetPlayerPortalFailureState();
       }
       if (playerPortalStatus?.playerPortalEnabled === true
         && Array.isArray(playerPortalStatus.requestedMembershipHashes)) {

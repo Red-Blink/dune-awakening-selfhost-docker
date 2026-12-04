@@ -41,7 +41,8 @@ not published and may change.
 
 The Console therefore keeps every snapshot at or under **700 KiB (716,800 bytes)**,
 a conservative ceiling rather than the hosted limit. Snapshots at or under the
-ceiling (most players) are uploaded exactly as before.
+ceiling (most players) are uploaded unchanged. The ceiling applies to every directory service the
+Console reports to, including private ones, and has no setting.
 
 ## What is shortened, and in which order
 
@@ -88,15 +89,19 @@ account hashes, names, platform ids, credentials or error text.
 ## Retries and the heartbeat
 
 A failed upload is retried with a growing wait: 30 s, 60 s, 2 min, 4 min, then
-every 5 min, and resets after a successful upload. After a partial failure only
-the accounts that were not stored are sent again. A change in which accounts the
+every 5 min, and resets after a successful upload. After a partial failure the
+accounts that were not stored are sent again first, and everyone is sent on the
+attempt after that, so a request that keeps failing for one account cannot keep
+the others from being refreshed. A change in which accounts the
 hosted service asks for is retried after at most one heartbeat interval.
 
 The player snapshot upload runs in the same pass as the public heartbeat, so it
 has limits: each request times out after 30 s, the whole upload stops after 60 s,
 and a failure that would repeat for every request (timeout, network error,
 HTTP 401, 403, 429 or 5xx) ends it at once. During a hosted outage the next
-heartbeat can therefore be late by up to about 90 s; it is not blocked longer. A
+heartbeat can therefore be late by up to about 2 minutes (the 60 s budget, one
+last 30 s request, and the optional market and map requests); it is not blocked
+longer. A
 discarded or withheld snapshot is not a failure and is not retried faster than the
 normal 60 s upload.
 

@@ -87,7 +87,7 @@ function estimator(snapshot, bytes, stage, rows) {
     const next = storageFlags(parent, rows.length, n);
     let delta = 0;
     for (const key of ["truncated", "omittedItemRows"]) {
-      delta += segmentBytes(key, next[key]) - (Object.hasOwn(parent, key) ? segmentBytes(key, parent[key]) : -1);
+      delta += segmentBytes(key, next[key]) - (Object.hasOwn(parent, key) && parent[key] !== undefined ? segmentBytes(key, parent[key]) : -1);
     }
     return delta;
   };

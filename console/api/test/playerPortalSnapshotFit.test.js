@@ -4,7 +4,7 @@ import {
   fitPlayerPortalSnapshot,
   PLAYER_PORTAL_SNAPSHOT_MAX_BYTES
 } from "../src/services/playerPortalSnapshotFit.js";
-import { deepFreeze, makeProdShapedSnapshot, makeSnapshot, sizeOf } from "./fixtures/portalSnapshots.js";
+import { deepFreeze, makeProdShapedSnapshot, makeSnapshot, sizeOf } from "../test-support/portalSnapshots.js";
 
 const LIMIT = PLAYER_PORTAL_SNAPSHOT_MAX_BYTES;
 
@@ -313,4 +313,22 @@ test("the missing-list floors are exactly 25 and the storage floor exactly 50 wh
   assert.equal(firstPass("storage.items").kept, 50);
   assert.equal(firstPass("unlocks.missingResearch").kept, 25);
   assert.equal(firstPass("unlocks.missingSchematics").kept, 25);
+});
+
+test("storage without truncation fields, or with undefined ones, is sized exactly", () => {
+  for (const shape of ["absent", "undefined"]) {
+    const snapshot = makeSnapshot({ storageRows: 600, journeysCompleted: 0, missingResearch: 0, missingSchematics: 0 });
+    for (const key of ["truncated", "omittedItemRows"]) {
+      if (shape === "absent") delete snapshot.data.storage[key]; else snapshot.data.storage[key] = undefined;
+    }
+    const target = sizeOf(snapshot) - 25_000;
+    const result = fitPlayerPortalSnapshot(snapshot, target);
+    assert.equal(result.fits, true, shape);
+    assert.equal(result.bytes, sizeOf(result.snapshot), shape);
+    const kept = result.snapshot.data.storage.items.length;
+    const oneMore = structuredClone(result.snapshot);
+    oneMore.data.storage.items = snapshot.data.storage.items.slice(0, kept + 1);
+    oneMore.data.storage.omittedItemRows = snapshot.data.storage.totalItemRows - kept - 1;
+    assert.ok(sizeOf(oneMore) > target, `${shape}: one more row would not fit`);
+  }
 });
