@@ -393,9 +393,11 @@ Local and LAN-only servers are never listed. By default, installations
 contribute only an anonymous server count (never server names, addresses,
 players, or settings) to the directory even if you don't claim a listing;
 this anonymous count can also be disabled separately in Settings. There is
-no dedicated deep-dive document for this feature beyond the root
+no dedicated deep-dive document for the listing itself beyond the root
 [`README.md`](../README.md)'s "Public Server Directory" section and this
-summary — treat those two as the complete current documentation for it.
+summary. The Player Portal upload that the directory service can request,
+including its size ceiling and log lines, is described in
+[`docs/console/player-portal.md`](console/player-portal.md).
 
 ---
 
