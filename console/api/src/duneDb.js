@@ -3691,6 +3691,8 @@ const LIVE_MAP_CONFIGS = {
     maxY: 367792,
     flipY: false,
     regions: HAGGA_BASIN_REGIONS,
+    // The picture reaches past the game's frame; teleports stop at the frame.
+    teleportBounds: { minX: -457200, maxX: 355600, minY: -457200, maxY: 355600 },
     defaultPartitionId: 1
   },
   DeepDesert: {
@@ -3753,6 +3755,19 @@ export function liveMapConfigPayload(selected = "") {
 // listed a partition once something existed inside it, so a brand-new
 // instance was invisible in the Partition dropdown (confirmed live: a
 // second Hagga Basin partition with 0 actors never appeared at all).
+/**
+ * Why a Live Map teleport to (x, y) on this actor map is refused, or null. The
+ * limit is the map's `teleportBounds`, else its rect; an unknown map is not limited.
+ */
+export function liveMapTeleportBoundsError(actorMap, x, y) {
+  const map = Object.values(LIVE_MAP_CONFIGS).find((config) => config.actorMap === actorMap || config.key === actorMap);
+  if (!map) return null;
+  const bounds = map.teleportBounds || map;
+  return x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY
+    ? null
+    : `That location is outside ${map.label}'s map.`;
+}
+
 export async function liveMapPartitions(db) {
   if (!(await tableExists(db, "world_partition"))) {
     if (!(await tableExists(db, "actors"))) return { rows: [] };
@@ -4124,6 +4139,7 @@ export async function teleportPlayer(db, id, body = {}, { allowOfflineCoordinate
     z: destination.z,
     yaw: Number.isFinite(destination.yaw) ? destination.yaw : 0,
     partitionId: source.partitionId,
+    map: source.map,
     message: `${source.characterName} will be teleported near ${destination.label}.`
   };
 }

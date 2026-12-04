@@ -56,6 +56,13 @@ export function liveMapPixelsToWorld(px: number, py: number, config: LiveMapConf
   };
 }
 
+/** Whether a world point may be picked or dragged to: the map's `teleportBounds`, else its rect. The API checks the same. */
+export function liveMapTeleportAllowed(world: { x: number; y: number } | null, config: LiveMapConfig) {
+  if (!world) return false;
+  const bounds = config.teleportBounds || config;
+  return world.x >= bounds.minX && world.x <= bounds.maxX && world.y >= bounds.minY && world.y <= bounds.maxY;
+}
+
 export function liveMapMinimumZoom(config: LiveMapConfig | null | undefined, frame: HTMLElement | null) {
   if (!config || !frame) return 0.16;
   // Math.min, not Math.max -- this needs to be a "contain" fit (the whole

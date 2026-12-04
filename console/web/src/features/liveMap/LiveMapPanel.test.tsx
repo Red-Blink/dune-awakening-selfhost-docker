@@ -217,6 +217,42 @@ it("opens an overlay on the picked point, with its coordinates and a teleport ac
   expect(container.querySelector(".live-map-target")).toBeNull();
 });
 
+it("picks nothing past the map's teleport bounds", async () => {
+  // World units equal map pixels here; teleports stop at the left half.
+  const bounded = { ...map, width: 4096, height: 4096, minX: 0, maxX: 4096, minY: 0, maxY: 4096, teleportBounds: { minX: 0, maxX: 2048, minY: 0, maxY: 2048 } };
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    rows: [{ id: 1, type: "base", name: "Desert Home", base_type: "Sub-Fief", owner_name: "A", map: "HaggaBasin", partition_id: 1, x: 100, y: 100, z: 0 }],
+    overlays: {}, capabilities: { bases: true }, map: bounded, maps: { HaggaBasin: bounded }, defaultMap: "HaggaBasin",
+    partitions: [{ map: "HaggaBasin", partition_id: 1, name: "One", marker_count: 1 }]
+  } as never);
+  const { container } = renderPanel();
+  await screen.findByRole("button", { name: "Base: Desert Home" });
+  const frame = container.querySelector(".live-map-frame")!;
+  // Far past the bounds at any zoom the panel allows.
+  fireEvent.doubleClick(frame, { clientX: 100000, clientY: 100000 });
+  expect(screen.queryByRole("dialog", { name: "Picked location" })).toBeNull();
+  fireEvent.doubleClick(frame, { clientX: 1, clientY: 1 });
+  expect(screen.getByRole("dialog", { name: "Picked location" })).toBeInTheDocument();
+});
+
+it("snaps a player dragged past the teleport bounds back, without asking to teleport", async () => {
+  const bounded = { ...map, width: 4096, height: 4096, minX: 0, maxX: 4096, minY: 0, maxY: 4096, teleportBounds: { minX: 0, maxX: 2048, minY: 0, maxY: 2048 } };
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    rows: [{ id: 500, action_player_id: "FLS500", type: "player", name: "Liet", online_status: "online", map: "HaggaBasin", partition_id: 1, x: 10, y: 10 }],
+    overlays: {}, capabilities: { players: true }, map: bounded, maps: { HaggaBasin: bounded }, defaultMap: "HaggaBasin",
+    partitions: [{ map: "HaggaBasin", partition_id: 1, name: "One", marker_count: 1 }]
+  } as never);
+  const confirmAction = vi.fn().mockResolvedValue(false);
+  render(<LiveMapPanel onError={vi.fn()} confirmAction={confirmAction} waitForTask={vi.fn()} taskTechnicalDetails={vi.fn().mockReturnValue("")} onOpenBase={vi.fn()} onOpenVehicle={vi.fn()} />);
+  const liet = await screen.findByRole("button", { name: "Player: Liet" });
+  fireEvent.mouseDown(liet, { button: 0, clientX: 5, clientY: 5 });
+  fireEvent.mouseUp(window, { clientX: 100000, clientY: 100000 });
+  expect(confirmAction).not.toHaveBeenCalled();
+  fireEvent.mouseDown(liet, { button: 0, clientX: 5, clientY: 5 });
+  fireEvent.mouseUp(window, { clientX: 60, clientY: 60 });
+  await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+});
+
 it("shows a base owner and opens that exact base from the marker drawer", async () => {
   const onOpenBase = vi.fn();
   render(<LiveMapPanel

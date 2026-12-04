@@ -12,6 +12,7 @@ import {
   liveMapCamera,
   liveMapMinimumZoom,
   liveMapPixelsToWorld,
+  liveMapTeleportAllowed,
   liveMapMaximumZoom,
   panScrollDelta,
   sliderToZoom,
@@ -828,16 +829,17 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   function handleMapDoubleClick(event: React.MouseEvent<HTMLDivElement>) {
     if (!activeMap || !canvasRef.current) return;
     if ((event.target as HTMLElement).closest(".live-map-marker, .live-map-target")) return;
+    // Nothing past the teleport bounds can be picked: Hagga's picture reaches past the game's frame.
     if (view3d) {
       const picked = worldUnderPointer(event);
-      if (picked) { setTarget({ x: picked.x, y: picked.y }); setTargetHeight(picked.z); }
+      if (picked && liveMapTeleportAllowed(picked, activeMap)) { setTarget({ x: picked.x, y: picked.y }); setTargetHeight(picked.z); }
       return;
     }
     const rect = canvasRef.current.getBoundingClientRect();
     const px = (event.clientX - rect.left) / zoom;
     const py = (event.clientY - rect.top) / zoom;
     const world = liveMapPixelsToWorld(px, py, activeMap);
-    if (!world) return;
+    if (!world || !liveMapTeleportAllowed(world, activeMap)) return;
     setTargetHeight(undefined);
     setTarget(world);
   }
@@ -1062,6 +1064,8 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
       const distance = Math.hypot(event.clientX - current.startX, event.clientY - current.startY);
       const point = liveMapPointerPoint(event) || current.point;
       if (distance < 6) return;
+      // Dropped past the teleport bounds: the marker goes back where it was.
+      if (!activeMap || !liveMapTeleportAllowed(liveMapPixelsToWorld(point.px, point.py, activeMap), activeMap)) return;
       liveMapDraggingPlayerRef.current = true;
       setPlayerTeleportPreview({ marker: current.marker, point });
       void confirmPlayerDragTeleport(current.marker, point);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LiveMapConfig } from "../../api/liveMap";
-import { clampLiveMapZoom, liveMapCamera, liveMapMaximumZoom, liveMapMinimumZoom, liveMapPixelsToWorld, MAX_LIVE_MAP_ZOOM, panScrollDelta, sliderToZoom, terrainViewport, visibleWorldRect, worldToLiveMapPoint, zoomCentreFor, zoomToSlider } from "./liveMapGeometry";
+import { clampLiveMapZoom, liveMapCamera, liveMapMaximumZoom, liveMapMinimumZoom, liveMapPixelsToWorld, liveMapTeleportAllowed, MAX_LIVE_MAP_ZOOM, panScrollDelta, sliderToZoom, terrainViewport, visibleWorldRect, worldToLiveMapPoint, zoomCentreFor, zoomToSlider } from "./liveMapGeometry";
 import { eyeDistance, projectToScreen, screenToWorldAtZ } from "./terrain/terrainCamera";
 
 // LIVE_MAP_CONFIGS.DeepDesert, verbatim from console/api/src/duneDb.js.
@@ -102,6 +102,20 @@ describe("zoom helpers", () => {
     expect(clampLiveMapZoom(99, 0.1)).toBe(MAX_LIVE_MAP_ZOOM);
     expect(clampLiveMapZoom(0.001, 0.1)).toBe(0.1);
     expect(clampLiveMapZoom(Number.NaN, 0.1)).toBe(0.1);
+  });
+
+  it("allows teleports inside the map's teleport bounds, else inside its rect", () => {
+    const rect = { minX: -469392, maxX: 367792, minY: -469392, maxY: 367792 };
+    const hagga = { ...rect, teleportBounds: { minX: -457200, maxX: 355600, minY: -457200, maxY: 355600 } } as LiveMapConfig;
+    expect(liveMapTeleportAllowed({ x: 0, y: 0 }, hagga)).toBe(true);
+    expect(liveMapTeleportAllowed({ x: -457200, y: 355600 }, hagga)).toBe(true);
+    // In the picture's margin, past the game's frame.
+    expect(liveMapTeleportAllowed({ x: -460000, y: 0 }, hagga)).toBe(false);
+    expect(liveMapTeleportAllowed({ x: 0, y: 360000 }, hagga)).toBe(false);
+    expect(liveMapTeleportAllowed(null, hagga)).toBe(false);
+    const plain = { ...rect } as LiveMapConfig;
+    expect(liveMapTeleportAllowed({ x: -460000, y: 0 }, plain)).toBe(true);
+    expect(liveMapTeleportAllowed({ x: -470000, y: 0 }, plain)).toBe(false);
   });
 
   it("stops Hagga Basin sooner than the map drawn from geometry", () => {

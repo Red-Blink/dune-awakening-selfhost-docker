@@ -396,6 +396,8 @@ Hagga Basin is one 8448 x 8448 picture, shipped at two levels of detail:
   that runs past the frame's edge is not cut off. Picture and rect belong
   together: changing one alone moves every marker and every picked teleport
   location.
+- **Teleports stop at the game's frame** (`teleportBounds`), not at the
+  picture's edge. See [Player teleport](#player-teleport).
 - **The Player Portal snapshot keeps the previous Hagga Basin image path and
   rect** (`PLAYER_PORTAL_HAGGA_MAP` in `publicDirectory.js`), because the portal
   site is not in this repo and may draw its own copy of that picture. The region
@@ -770,6 +772,14 @@ With the Deep Desert tilted, both gestures take their point from the terrain
 under the cursor rather than from the flat map, and nothing past the map's edge
 can be picked. What is sent is unchanged. See
 [Tilt and rotation](#tilt-and-rotation).
+
+**Nothing past a map's teleport bounds can be picked or dragged to.** They are
+the map config's `teleportBounds`, else its rect. Hagga Basin's picture reaches
+12,192 uu past the game's frame, and its bounds are the frame itself: a
+double-click in that margin picks nothing, and a player dropped there goes back
+where it was. `POST /api/map/teleport-player` refuses a position outside the
+bounds of the destination's map with a 400, so a request that skips the panel
+is refused too.
 
 ## Related
 

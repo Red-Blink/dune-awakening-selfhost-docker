@@ -312,10 +312,11 @@ const PLAYER_PORTAL_HAGGA_MAP = Object.freeze({
   maxY: 353821.95
 });
 
-// The old picture has its region lines painted in, so the outlines are left out too.
+// The old picture has its region lines painted in, so the outlines are left out too,
+// and so is the Console's own teleport limit.
 function playerPortalMaps(maps = {}) {
   if (!maps.HaggaBasin) return maps;
-  const { regions, ...hagga } = maps.HaggaBasin;
+  const { regions, teleportBounds, ...hagga } = maps.HaggaBasin;
   return { ...maps, HaggaBasin: { ...hagga, ...PLAYER_PORTAL_HAGGA_MAP } };
 }
 
