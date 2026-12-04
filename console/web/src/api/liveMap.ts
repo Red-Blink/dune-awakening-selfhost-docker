@@ -40,6 +40,8 @@ export type LiveMapConfig = {
   iceShelfImage?: string;
   /** Named regions the legend can outline. */
   regions?: LiveMapRegion[];
+  /** Where a teleport may land, when narrower than the picture's rect. */
+  teleportBounds?: { minX: number; maxX: number; minY: number; maxY: number };
   width: number;
   height: number;
   minX: number;
