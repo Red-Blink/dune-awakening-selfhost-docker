@@ -3180,7 +3180,8 @@ export async function playerVitals(db, id) {
              (gas_attributes->'DuneHydrationAttributeSet'->'HeatExhaustion'->>'CurrentValue')::numeric as heat_exhaustion,
              ${hasProperties ? "(properties->'BP_DunePlayerCharacter_C'->>'m_bHeatstroke')" : "null::text"} as sunstroke,
              (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelCurrent'->>'CurrentValue')::numeric as cold_level,
-             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelMax'->>'CurrentValue')::numeric as cold_level_max
+             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelMax'->>'CurrentValue')::numeric as cold_level_max,
+             ${hasProperties ? "(properties->'ColdnessLevelActorComponent'->>'m_PersistedFrostbiteStackCount')" : "null::text"} as frostbite_stacks
       from dune.actors
       where id = $1`, [player.actorId]),
     hasSpecTracks
@@ -3219,6 +3220,9 @@ export async function playerVitals(db, id) {
     coldLevel,
     maxColdLevel,
     maxColdLevelEstimated: coldLevel === null ? null : storedColdMax === null || storedColdMax <= 0,
+    // The game's persisted Frostbite stack count (ColdnessLevelActorComponent.m_PersistedFrostbiteStackCount),
+    // read as text and converted so another shape cannot fail the query. Null when the save has none.
+    frostbiteStacks: toNum(gas?.frostbite_stacks),
     frostbiteStage: stage,
     frostbiteStageName: stage === null ? null : FROSTBITE_STAGE_NAMES[stage],
     frostbiteThresholds: FROSTBITE_THRESHOLDS

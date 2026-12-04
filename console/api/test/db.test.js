@@ -1596,6 +1596,7 @@ function heatColdDb(gasRow) {
         assert.match(text, /'BP_DunePlayerCharacter_C'->>'m_bHeatstroke'/);
         assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelCurrent'/);
         assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelMax'/);
+        assert.match(text, /'ColdnessLevelActorComponent'->>'m_PersistedFrostbiteStackCount'/);
         return { rows: [gasRow] };
       }
       return { rows: [] };
@@ -1614,6 +1615,14 @@ test("player vitals reports Sunstroke and Frostbite from the saved attributes", 
   assert.equal(result.frostbiteStage, 2);
   assert.equal(result.frostbiteStageName, "Deep Cold");
   assert.deepEqual(result.frostbiteThresholds, [0.33, 0.7]);
+  assert.equal(result.frostbiteStacks, null);
+});
+
+test("player vitals reports the persisted Frostbite stack count as a number or null", async () => {
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "3" }), "91")).frostbiteStacks, 3);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: 0 }), "91")).frostbiteStacks, 0);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: null }), "91")).frostbiteStacks, null);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "None" }), "91")).frostbiteStacks, null);
 });
 
 test("player vitals keeps the cold fields null when the save holds none, and flags an assumed maximum", async () => {
