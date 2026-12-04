@@ -282,7 +282,7 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | POST | `/api/players/{playerId}/set-skill-points` | Set skill points | `points` (integer 0-100000; player must be online, else 409) |
 | POST | `/api/players/{playerId}/set-skill-module` | Set skill module | `module` (string, 1-120 characters), `level` (integer 0-100); player must be online, else 409 |
 | POST | `/api/players/{playerId}/refill-water` | Refill hydration | `amount?` (integer 1-1000000000, default 1000000) |
-| GET | `/api/players/{playerId}/customizations` | Cosmetic catalog and current status | `playerId` |
+| GET | `/api/players/{playerId}/customizations` | Cosmetic catalog and current status. A row is `Unlocked` when the character's customization library holds every id the cosmetic unlocks (unlocked in this character, not an account entitlement); the answer also carries `libraryAvailable` and `libraryCount`, and `capabilities.customizationOwnership` is false when the character has no library | `playerId` |
 | POST | `/api/players/{playerId}/customizations/grant` | Grant a cosmetic or set | `itemId` or `groupId` (`all` grants every group), `confirmation: "GRANT CUSTOMIZATIONS"` |
 
 Name lookup (`itemName`, here and in the other give-item routes and in

@@ -32,7 +32,7 @@ import { duneDbDomains } from "./duneDb/domains.js";
 import { API_ROUTE_DOMAINS, createExactRouteIndex } from "./http/routeTable.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
 import { redact } from "./redact.js";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, streamRequestToFile } from "./httpSafety.js";
@@ -6436,12 +6436,16 @@ async function customizationGrantsRoute(res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
   try {
     const state = await duneDb.playerCustomizationGrantState(db, playerId);
+    const library = state.library ? new Set(state.library.map((id) => id.toLowerCase())) : null;
+    const unlocks = loadCustomizationUnlocks(config.repoRoot);
     return json(res, 200, {
       capabilities: state.capabilities,
+      libraryAvailable: library !== null,
+      libraryCount: library ? library.size : 0,
       groups: customizationGrantGroups(config.repoRoot),
       rows: listCustomizationGrantItems(config.repoRoot).map((item) => ({
         ...item,
-        status: customizationGrantStatus(item.itemId, state)
+        status: customizationGrantStatus(item.itemId, { ...state, library, unlocks })
       }))
     });
   } catch (error) {

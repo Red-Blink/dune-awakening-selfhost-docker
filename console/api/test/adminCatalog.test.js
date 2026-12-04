@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -59,6 +59,31 @@ test("customization grants use the four curated sets and report pending tokens",
   ]);
   assert.equal(customizationGrantStatus("B1C3_Atre_Maula_Pistol", { pending: ["B1C3_Atre_Maula_Pistol"] }), "Pending");
   assert.equal(customizationGrantStatus("B1C3_Atre_Maula_Pistol", { pending: [] }), "Available");
+});
+
+test("a cosmetic is Unlocked only when the library holds every id it unlocks, and an unknown item never is", () => {
+  const unlocks = new Map([["a_set_variant", ["a_helmet", "a_top"]], ["empty_item", []]]);
+  const status = (itemId, ids, extra = {}) => customizationGrantStatus(itemId, { library: ids ? new Set(ids) : null, unlocks, ...extra });
+  assert.equal(status("A_Set_Variant", ["a_helmet", "a_top", "other"]), "Unlocked");
+  assert.equal(status("A_Set_Variant", ["a_helmet"]), "Available");  // one of two ids is not enough
+  assert.equal(status("A_Set_Variant", [], { pending: ["A_Set_Variant"] }), "Pending");
+  assert.equal(status("A_Set_Variant", null), "Available");  // no library: cannot tell, never Unlocked
+  assert.equal(status("Unknown_Item", ["a_helmet", "a_top"]), "Available");
+  assert.equal(status("Empty_Item", ["a_helmet"]), "Available");  // an item that unlocks nothing is not Unlocked by an unrelated library
+  assert.equal(customizationGrantStatus("A_Set_Variant", { pending: [] }), "Available");  // callers that pass no library are unchanged
+});
+
+test("the shipped mapping file holds ids only and lists every listed cosmetic set it can", () => {
+  const unlocks = loadCustomizationUnlocks(REAL_REPO_ROOT);
+  assert.ok(unlocks.size > 400);
+  for (const [item, ids] of unlocks) {
+    assert.match(item, /^[a-z0-9_.-]{1,200}$/);
+    assert.ok(ids.length > 0 && ids.every((id) => /^[a-z0-9_. -]{1,200}$/.test(id)), item);  // one real id has a space (Watershippers Global)
+  }
+  assert.equal(loadCustomizationUnlocks(resolve(REAL_REPO_ROOT, "no-such-folder")).size, 0);  // a missing file means nothing is shown as unlocked
+  const listed = listCustomizationGrantItems(REAL_REPO_ROOT).filter((item) => !item.directUnlock);
+  const known = listed.filter((item) => unlocks.has(item.itemId.toLowerCase()));
+  assert.ok(known.length >= listed.length * 0.9, `${known.length} of ${listed.length} listed cosmetics are in the mapping`);
 });
 
 test("Halloween cosmetics are direct unlocks and never appear as inventory templates", () => {

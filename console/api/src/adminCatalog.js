@@ -245,8 +245,44 @@ export function customizationGrantGroups(repoRoot) {
   }));
 }
 
-export function customizationGrantStatus(itemId, { pending = [], owned = [] } = {}) {
+// runtime/data/customization-unlocks.json maps each cosmetic item (a token that unlocks cosmetics) to the customization ids it unlocks,
+// from the game's own item table (see docs/console/customization-unlocks.md). A character's unlocked ids are in its
+// CustomizationLibraryActorComponent. The file holds ids only; a missing or unreadable file means no item can be shown as unlocked.
+const customizationUnlocksCache = new Map();
+
+export function loadCustomizationUnlocks(repoRoot) {
+  const file = resolve(repoRoot, "runtime/data/customization-unlocks.json");
+  let stamp;
+  try {
+    const stat = statSync(file, { bigint: true });
+    stamp = `${stat.ino}:${stat.mtimeNs}:${stat.size}`;
+  } catch {
+    return new Map();
+  }
+  const cached = customizationUnlocksCache.get(file);
+  if (cached && cached.stamp === stamp) return cached.unlocks;
+  const unlocks = new Map();
+  try {
+    const parsed = JSON.parse(readFileSync(file, "utf8"));
+    for (const [itemId, ids] of Object.entries(parsed || {})) {
+      if (Array.isArray(ids)) unlocks.set(itemId.toLowerCase(), ids.map((id) => String(id).toLowerCase()).filter(Boolean));
+    }
+  } catch {
+    return new Map();
+  }
+  customizationUnlocksCache.set(file, { stamp, unlocks });
+  return unlocks;
+}
+
+// "Unlocked" when the character's customization library holds every customization id the item unlocks (the item need not be in an
+// inventory). That is "unlocked in this character", not an account entitlement. An item the table does not know is never shown as
+// unlocked. library: the character's unlocked customization ids, or null when it has no library; unlocks: loadCustomizationUnlocks().
+export function customizationGrantStatus(itemId, { pending = [], owned = [], library = null, unlocks = null } = {}) {
   if (isDirectCustomizationUnlock({ itemId }) && owned.includes(itemId)) return "Unlocked";
+  if (library && unlocks) {
+    const ids = unlocks.get(String(itemId || "").toLowerCase());
+    if (ids && ids.length && ids.every((id) => library.has(id))) return "Unlocked";
+  }
   const pendingIds = new Set((pending || []).map((value) => String(value).toLowerCase()));
   return pendingIds.has(String(itemId || "").toLowerCase()) ? "Pending" : "Available";
 }

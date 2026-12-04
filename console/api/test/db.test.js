@@ -8754,6 +8754,22 @@ test("customization grant state reports pending tokens without pretending consum
   assert.equal(calls.some((call) => /^\s*(update|insert|delete)\b/i.test(call.text)), false);
 });
 
+test("customization grant state lists the unlocked ids of the character library and says when there is none", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { customizationLibrary: [{ m_CustomizationId: "Trainer_Mentat_Helmet_MeshVariant" }, { m_CustomizationId: "Halloween2026_Radsuit_Variant" }, "Plain_String_Id", {}] });
+  const result = await playerCustomizationGrantState(db, 123);
+  assert.equal(result.capabilities.customizationOwnership, true);
+  assert.deepEqual(result.library, ["Trainer_Mentat_Helmet_MeshVariant", "Halloween2026_Radsuit_Variant", "Plain_String_Id"]);
+  assert.deepEqual(result.owned, ["Halloween2026_Radsuit_Variant"]);
+  assert.equal(calls.some((call) => /^\s*(update|insert|delete)/i.test(call.text)), false);
+  const none = await playerCustomizationGrantState(fakeMutationDb([], {}), 123);
+  assert.equal(none.capabilities.customizationOwnership, false);
+  assert.equal(none.library, null);
+  const empty = await playerCustomizationGrantState(fakeMutationDb([], { customizationLibrary: [] }), 123);
+  assert.equal(empty.capabilities.customizationOwnership, true);
+  assert.deepEqual(empty.library, []);
+});
+
 test("research unlock updates TechKnowledge and materializes verified recipe", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
@@ -9494,6 +9510,7 @@ function fakeMutationDb(calls, fixtures = {}) {
       if (text.includes("known_research")) return { rows: (fixtures.researchKnownKeys || values[0] || []).map((key) => ({ item_key: key })) };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("all_research")) return { rows: fixtures.researchListRows || [] };
       if (text.includes("from dune.building_progression") && text.includes("learned_building_sets")) return { rows: fixtures.buildingProgressionRows || [] };
+      if (text.includes("CustomizationLibraryActorComponent") && text.includes("as customizations") && !text.includes("for update")) return { rows: fixtures.customizationLibrary ? [{ customizations: fixtures.customizationLibrary }] : [] };
       if (text.includes("join dune.items") && text.includes("distinct i.template_id")) return { rows: fixtures.pendingBuildingUnlockRows || [] };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("select exists")) return { rows: [{ exists: Boolean(fixtures.researchExists) }] };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("m_TechKnowledgeData") && (text.includes("for update") || text.includes("as items"))) return { rows: fixtures.currentResearchItems === null ? [] : [{ items: fixtures.currentResearchItems || [] }] };
