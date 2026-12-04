@@ -10,6 +10,8 @@ import { _resetPlayerTargetCacheForTests, playerLandsraad } from "../src/duneDb.
 const COLUMNS = {
   landsraad_decree_term: ["term_id", "start_time", "end_time"],
   landsraad_tasks: ["id", "term_id", "board_index", "house_name", "goal_amount", "completed", "winning_faction_id"],
+  landsraad_task_player_contributions: ["player_id", "faction_id", "task_id", "amount"],
+  landsraad_task_rewards: ["task_id", "threshold", "template_id", "amount"],
   landsraad_house_rewards: ["player_id", "house_name", "template_id", "amount", "last_updated"],
   landsraad_player_one_time_house_rewards: ["player_id", "house_name", "template_id", "term_id"],
   landsraad_one_time_house_rewards: ["house_name", "threshold", "template_id", "amount"]
@@ -19,10 +21,12 @@ function fakeDb({
   missing = [],
   columns = COLUMNS,
   oneTimeRows = [{ house_name: "DA_HouseAlexin", term_id: "6" }],
-  swatchStates = [{ house_name: "DA_HouseAlexin", amount: 1 }],
+  swatchStates = [{ house_name: "DA_HouseAlexin", template_id: "Alexin_Placeables_Swatch", amount: 1 }],
   contributions = [{ task_id: "41", amount: 3500.5 }],
   pendingRows = [{ house_name: "DA_HouseAlexin", template_id: "Pending", amount: 4, last_updated: "2026-12-01" }],
-  failOn = null
+  failOn = null,
+  controllerId = 55,
+  actorFound = true
 } = {}) {
   const calls = [];
   // The route resolves the player through the short-lived read cache; start each fake database from an empty one.
@@ -41,7 +45,8 @@ function fakeDb({
       if (failOn && new RegExp(failOn).test(text)) throw new Error("column type mismatch");
       if (text.includes("from dune.actors a")) {
         // actor id 1001 -> controller 55
-        return { rows: [{ actor_id: values[0], account_id: 9, controller_id: 55, player_state_id: 77, online_status: "Offline" }] };
+        if (!actorFound) return { rows: [] };
+        return { rows: [{ actor_id: values[0], account_id: 9, controller_id: controllerId, player_state_id: 77, online_status: "Offline" }] };
       }
       if (text.includes("from dune.landsraad_decree_term")) return { rows: [{ term_id: "7", start_time: "s", end_time: "e" }] };
       if (text.includes("from dune.landsraad_tasks t")) {
@@ -84,7 +89,14 @@ test("player landsraad reports contribution, reached tiers, pending rewards and 
 
   const [alexin, vernius] = result.tasks;
   assert.equal(alexin.taskId, "41");
+  assert.equal(alexin.boardIndex, 0);
+  assert.equal(alexin.houseName, "DA_HouseAlexin");
   assert.equal(alexin.displayName, "Alexin");
+  assert.equal(alexin.goalAmount, 8000);
+  assert.equal(alexin.completed, true);
+  assert.equal(alexin.winningFaction, "Atreides");
+  assert.equal(result.term.startTime, "s");
+  assert.equal(result.term.endTime, "e");
   assert.equal(alexin.contribution, 3500.5);
   assert.deepEqual(alexin.tiers.map((tier) => [tier.threshold, tier.reached]), [[1000, true], [3000, true], [6000, false]]);
   assert.deepEqual(alexin.pendingRewards, [{ templateId: "Pending", amount: 4, lastUpdated: "2026-12-01" }]);
@@ -101,6 +113,9 @@ test("player landsraad reports contribution, reached tiers, pending rewards and 
   assert.equal(vernius.oneTimeSwatchTermId, null);
   assert.equal(vernius.oneTimeSwatch, null);
   assert.equal(vernius.oneTimeSwatchStatus, "none");
+  assert.equal(vernius.boardIndex, 1);
+  assert.equal(vernius.completed, false);
+  assert.equal(vernius.winningFaction, "");
 });
 
 test("player landsraad reads the swatch from the house reward rows when the one-time table is empty (as on some installs)", async () => {
@@ -121,7 +136,7 @@ test("player landsraad queries are read-only, parameterised and keyed by the con
   const db = fakeDb();
   const result = await playerLandsraad(db, "1001");
   const sql = db.calls.map((call) => call.text);
-  assert.ok(sql.every((text) => !/\b(insert|update|delete|alter|drop|truncate|create)\b/i.test(text.replace(/dune\.landsraad_[a-z_]*updated/gi, ""))), "no write statement");
+  assert.ok(sql.every((text) => !/\b(insert|update|delete|alter|drop|truncate|create)\b/i.test(text)), "no write statement");
   const playerQueries = db.calls.filter((call) => /player_id = \$1/.test(call.text));
   assert.equal(playerQueries.length, 4);
   for (const call of playerQueries) assert.equal(call.values[0], 55, "controller id, not actor id");
@@ -162,6 +177,7 @@ test("player landsraad is empty, not an error, between terms and for a character
   const result = await playerLandsraad(noTerm, "1001");
   assert.equal(result.term, null);
   assert.deepEqual(result.tasks, []);
+  assert.deepEqual(result.capabilities, { landsraad: true, playerContributions: false, rewardTiers: false, pendingRewards: false, oneTimeRewards: false });
 
   const noController = fakeDb();
   const base = noController.query;
@@ -171,6 +187,8 @@ test("player landsraad is empty, not an error, between terms and for a character
   const none = await playerLandsraad(noController, "1001");
   assert.equal(none.tasks[0].contribution, 0);
   assert.ok(!noController.calls.some((call) => /player_id = \$1/.test(call.text)), "no per-player query without a controller id");
+  assert.equal(none.capabilities.playerContributions, false);
+  assert.equal(none.capabilities.pendingRewards, false);
 });
 
 test("the landsraad route is a read: players:read, reachable by a read-only key", () => {
@@ -260,6 +278,10 @@ test("player landsraad degrades one section, not the whole answer, when a reward
   const oneTime = await playerLandsraad(fakeDb({ failOn: "from dune\\.landsraad_player_one_time_house_rewards" }), "1001");
   assert.equal(oneTime.tasks[0].oneTimeSwatchTermId, null);
   assert.equal(oneTime.tasks[0].contribution, 3500.5);
+  // The reward-row source still works, so the swatch is still known for the house that has it; the other house cannot be told.
+  assert.equal(oneTime.capabilities.oneTimeRewards, true);
+  assert.equal(oneTime.tasks[0].oneTimeSwatchStatus, "pending");
+  assert.equal(oneTime.tasks[1].oneTimeSwatchStatus, null);
   const state = await playerLandsraad(fakeDb({ failOn: "join dune\\.landsraad_one_time_house_rewards" }), "1001");
   assert.equal(state.tasks[0].oneTimeSwatchStatus, "collected");
   assert.equal(state.tasks[0].tiers.length, 3);
@@ -275,4 +297,121 @@ test("player landsraad does not join factions on a build without that table", as
   const db = fakeDb({ missing: ["factions"] });
   const result = await playerLandsraad(db, "1001");
   assert.ok(!db.calls.some((call) => call.text.includes("dune.factions")), "no factions join");
+});
+
+test("player landsraad sums contributions per task in SQL, from a double-precision cast of the column", async () => {
+  const db = fakeDb();
+  await playerLandsraad(db, "1001");
+  const call = db.calls.find((entry) => entry.text.includes("from dune.landsraad_task_player_contributions"));
+  assert.match(call.text, /sum\(pc\.amount::float8\)/);
+  assert.match(call.text, /group by pc\.task_id/);
+  assert.ok(!/::real|::numeric/.test(call.text), "no single-precision or numeric rounding step");
+});
+
+test("player landsraad falls back to constants when the task table lacks board, house and winner columns", async () => {
+  const db = fakeDb({ columns: { ...COLUMNS, landsraad_tasks: ["id", "term_id"] } });
+  const result = await playerLandsraad(db, "1001");
+  const call = db.calls.find((entry) => entry.text.includes("from dune.landsraad_tasks t"));
+  assert.match(call.text, /0 as board_index/);
+  assert.match(call.text, /'' as house_name/);
+  assert.match(call.text, /0 as goal_amount/);
+  assert.match(call.text, /false as completed/);
+  assert.match(call.text, /order by t\.id, t\.id/);
+  assert.ok(!call.text.includes("dune.factions"), "no factions join without winning_faction_id");
+  assert.equal(result.tasks.length, 2);
+});
+
+test("player landsraad joins factions for the winning faction when the column and table exist", async () => {
+  const db = fakeDb();
+  await playerLandsraad(db, "1001");
+  const call = db.calls.find((entry) => entry.text.includes("from dune.landsraad_tasks t"));
+  assert.match(call.text, /left join dune\.factions wf on wf\.id = t\.winning_faction_id/);
+  assert.match(call.text, /coalesce\(wf\.name, ''\)/);
+});
+
+test("player landsraad guards the contribution and tier reads like the other optional sections", async (t) => {
+  const logged = [];
+  t.mock.method(console, "error", (...args) => logged.push(args.join(" ")));
+  const noColumns = await playerLandsraad(fakeDb({ columns: { ...COLUMNS, landsraad_task_player_contributions: ["task_id"], landsraad_task_rewards: ["task_id"] } }), "1001");
+  assert.equal(noColumns.capabilities.playerContributions, false);
+  assert.equal(noColumns.capabilities.rewardTiers, false);
+  assert.equal(noColumns.tasks[0].contribution, 0);
+  assert.deepEqual(noColumns.tasks[0].tiers, []);
+  assert.equal(noColumns.tasks.length, 2);
+
+  const failing = await playerLandsraad(fakeDb({ failOn: "from dune\\.landsraad_task_player_contributions|from dune\\.landsraad_task_rewards" }), "1001");
+  assert.equal(failing.capabilities.playerContributions, false);
+  assert.equal(failing.capabilities.rewardTiers, false);
+  assert.equal(failing.tasks.length, 2);
+  assert.equal(failing.capabilities.pendingRewards, true);
+  assert.ok(logged.some((line) => /playerLandsraad: contributions skipped/.test(line)));
+  assert.ok(logged.some((line) => /playerLandsraad: reward tiers skipped/.test(line)));
+});
+
+test("player landsraad does not leak the swatch row into pendingRewards when the swatch definition cannot be read", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const swatchRow = { house_name: "DA_HouseAlexin", template_id: "Alexin_Placeables_Swatch", amount: 1, last_updated: "x" };
+  // The definition and the state read both fail: the swatch template is unknown, so pending rewards are not read at all.
+  const both = await playerLandsraad(fakeDb({ failOn: "landsraad_one_time_house_rewards", pendingRows: [swatchRow] }), "1001");
+  assert.equal(both.capabilities.pendingRewards, false);
+  assert.deepEqual(both.tasks[0].pendingRewards, []);
+  assert.equal(both.tasks[0].oneTimeSwatch, null);
+  assert.equal(both.tasks[0].oneTimeSwatchStatus, "collected");
+  // A house with no record cannot be told from a held swatch: unknown, not "none".
+  assert.equal(both.tasks[1].oneTimeSwatchStatus, null);
+  assert.equal(both.tasks[1].oneTimeSwatchHeld, null);
+
+  // The definition table lacks threshold and amount: the join still finds the swatch template.
+  const noColumns = await playerLandsraad(fakeDb({ columns: { ...COLUMNS, landsraad_one_time_house_rewards: ["house_name", "template_id"] }, pendingRows: [swatchRow, { ...swatchRow, template_id: "Pending", amount: 4 }] }), "1001");
+  assert.deepEqual(noColumns.tasks[0].pendingRewards.map((reward) => reward.templateId), ["Pending"]);
+  assert.equal(noColumns.tasks[0].oneTimeSwatch, null);
+  assert.equal(noColumns.tasks[0].oneTimeSwatchStatus, "pending");
+  assert.equal(noColumns.tasks[1].oneTimeSwatchStatus, null);
+});
+
+test("player landsraad answers from the one-time table alone on a build without the swatch definition table", async () => {
+  const result = await playerLandsraad(fakeDb({ missing: ["landsraad_one_time_house_rewards"] }), "1001");
+  assert.equal(result.capabilities.oneTimeRewards, true);
+  assert.equal(result.tasks[0].oneTimeSwatch, null);
+  assert.equal(result.tasks[0].oneTimeSwatchStatus, "collected");
+  assert.equal(result.tasks[0].oneTimeSwatchHeld, true);
+  assert.equal(result.tasks[1].oneTimeSwatchStatus, "none");
+  assert.equal(result.tasks[1].oneTimeSwatchHeld, false);
+});
+
+test("player landsraad reports the swatch as unknown, not none, when a source that exists cannot be read", async (t) => {
+  t.mock.method(console, "error", () => {});
+  const noPlayerColumn = await playerLandsraad(fakeDb({ columns: { ...COLUMNS, landsraad_house_rewards: ["house_name", "template_id", "amount"] } }), "1001");
+  assert.equal(noPlayerColumn.tasks[1].oneTimeSwatchStatus, null);
+  assert.equal(noPlayerColumn.tasks[1].oneTimeSwatchHeld, null);
+  // Same for a one-time table that fails while the reward-row source is fine and empty.
+  const tableFails = await playerLandsraad(fakeDb({ failOn: "from dune\\.landsraad_player_one_time_house_rewards", swatchStates: [] }), "1001");
+  assert.equal(tableFails.tasks[0].oneTimeSwatchStatus, null);
+  assert.equal(tableFails.tasks[1].oneTimeSwatchStatus, null);
+});
+
+test("player landsraad: a character with no controller id reads as unknown, not as having contributed nothing", async () => {
+  const db = fakeDb({ controllerId: 0 });
+  const result = await playerLandsraad(db, "1001");
+  assert.deepEqual(result.capabilities, { landsraad: true, playerContributions: false, rewardTiers: true, pendingRewards: false, oneTimeRewards: false });
+  assert.equal(result.tasks[0].contribution, 0);
+  assert.equal(result.tasks[0].oneTimeSwatchStatus, null);
+  assert.equal(result.tasks[0].oneTimeSwatchHeld, null);
+  assert.deepEqual(result.tasks[0].pendingRewards, []);
+  assert.ok(!db.calls.some((call) => /player_id = \$1/.test(call.text)), "no per-player query without a controller id");
+});
+
+test("player landsraad answers an unsupported build with the same shape: capabilities, rows, reason, term and tasks", async () => {
+  const result = await playerLandsraad(fakeDb({ missing: ["landsraad_tasks"] }), "1001");
+  assert.deepEqual(result.capabilities, { landsraad: false });
+  assert.deepEqual(result.rows, []);
+  assert.match(result.reason, /landsraad_tasks/);
+  assert.equal(result.term, null);
+  assert.deepEqual(result.tasks, []);
+  assert.deepEqual(result.tasks.map((task) => task.taskId), []);
+});
+
+test("player landsraad rejects an unknown character and a non-numeric id", async () => {
+  await assert.rejects(playerLandsraad(fakeDb({ actorFound: false }), "999"), (error) => error.statusCode === 404 && /Player not found/.test(error.message));
+  await assert.rejects(playerLandsraad(fakeDb(), "abc"), /Invalid player id/);
 });
