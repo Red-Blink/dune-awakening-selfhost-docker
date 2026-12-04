@@ -92,6 +92,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
 
   async function grant(selection: { itemId?: string; groupId?: string; label: string; count: number }) {
     const selectedRows = rows.filter((row) => selection.itemId ? row.itemId === selection.itemId : selection.groupId === "all" || row.groupId === selection.groupId);
+    if (selectedRows.length === 0) return;  // nothing is loaded (a failed load), so the confirmation would not describe what the server grants
     const pending = selectedRows.filter((row) => row.status === "Pending").length;
     const owned = selectedRows.filter((row) => row.status === "Unlocked").length;
     const direct = selectedRows.filter((row) => row.directUnlock && row.status !== "Unlocked").length;
@@ -105,7 +106,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
         : "";
     const summary = [
       `${deliverable} token${deliverable === 1 ? "" : "s"} will be delivered.`,
-      direct ? `${direct} event cosmetics will be unlocked directly. The player must be fully offline.` : "",
+      direct ? `${direct} event cosmetic${direct === 1 ? "" : "s"} will be unlocked directly. The player must be fully offline.` : "",
       pending ? `${pending} already pending ${pending === 1 ? "token will" : "tokens will"} be skipped.` : "",
       owned ? `${owned} already unlocked will be skipped.` : "",
       dlcWarning.trim()
@@ -186,12 +187,13 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
           <h4>Customizations</h4>
           <p>Grant complete cosmetic sets or choose individual variants and swatches.</p>
         </div>
-        <button disabled={!dbPlayerId || loading || Boolean(busyKey)} onClick={() => void grant({ groupId: "all", label: "all customization sets", count: rows.length })}>Grant All Sets</button>
+        <button disabled={!dbPlayerId || loading || Boolean(busyKey) || rows.length === 0} onClick={() => void grant({ groupId: "all", label: "all customization sets", count: rows.length })}>Grant All Sets</button>
       </div>
       <p className="playerAdmin_note">
         <span>Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements.</span>{" "}
         <span>Available: no token is pending and the character's customization library does not hold every unlock the cosmetic gives.</span>{" "}
-        <span>Pending: a token is already waiting for the character's next login, so it is not delivered again.</span>{" "}
+        <span>Pending: a token is already waiting for the character's next login (shown as Pending Login), so it is not delivered again.</span>{" "}
+        <span>Delivered: a token was sent to a character who is online; the game is still processing it.</span>{" "}
         <span>Unlocked: this character's library already holds it; that does not show that the account owns the DLC or entitlement.</span>
         {libraryAvailable === false && <>{" "}<span>This character has no customization library on record, so no cosmetic can be shown as Unlocked here.</span></>}
         {libraryAvailable && <>{" "}{libraryCount === 1

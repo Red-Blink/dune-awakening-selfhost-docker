@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildCustomizationsAnswer, buildingUnlockStatus, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, grantSkipOptions, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildCustomizationsAnswer, buildingUnlockStatus, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, customizationsListAnswer, grantSkipOptions, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -1137,10 +1137,93 @@ test("the grant route treats a request that names an itemId as a single grant", 
   assert.deepEqual(grantSkipOptions({ groupId: "all" }), { single: false });
   assert.deepEqual(grantSkipOptions({}), { single: false });
   assert.deepEqual(grantSkipOptions(undefined), { single: false });
-  const source = readFileSync(fileURLToPath(new URL("../src/server.js", import.meta.url)), "utf8");
-  const route = source.slice(source.indexOf("async function customizationGrantRoute"), source.indexOf("async function grantPlayerItem"));
-  assert.ok(route.includes("customizationGrantSkipStatus(item.itemId, state, grantSkipOptions(body))"));
-  assert.ok(route.indexOf("customizationGrantSkipStatus(") < route.indexOf("grantPlayerItem(playerId"), "the skip comes before the grant");
+});
+
+// The grant route runs planCustomizationGrant before it delivers anything and does what each step says, so these tests are the
+// route's grant wiring: which items are skipped, unlocked directly or delivered, with the state the route builds from the database.
+function planRoot(map) {
+  const root = mkdtempSync(join(tmpdir(), "plan-"));
+  mkdirSync(join(root, "runtime/data"), { recursive: true });
+  writeFileSync(join(root, "runtime/data/customization-unlocks.json"), JSON.stringify(map));
+  return root;
+}
+
+test("the grant plan skips a waiting token in a group and a single grant, and Unlocked only in a group grant", () => {
+  const root = planRoot({ A_Set_Variant: ["A_Helmet", "A_Top"], B_Set_Variant: ["B_Helmet"], C_Set_Variant: ["C_Helmet"] });
+  try {
+    const grantState = { capabilities: { customizationPending: true }, pending: ["b_set_variant", "C_Set_Variant"], library: ["a_helmet", "A_TOP", "C_Helmet"] };
+    const pick = (itemId) => ({ itemId, name: `Name ${itemId}`, groupId: "g" });
+    const selected = ["A_Set_Variant", "B_Set_Variant", "C_Set_Variant", "D_Unknown"].map(pick);
+    const actionsOf = (plan) => plan.steps.map((step) => `${step.item.itemId}:${step.action}${step.result ? `:${step.result.status}` : ""}`);
+
+    const group = planCustomizationGrant(selected, grantState, { groupId: "all" }, root);
+    assert.deepEqual(actionsOf(group), ["A_Set_Variant:skip:Unlocked", "B_Set_Variant:skip:Pending", "C_Set_Variant:skip:Pending", "D_Unknown:deliver"]);  // library and unlocks are in the state: C is Unlocked and Pending, the waiting token wins
+    assert.deepEqual(group.steps[0].result, { itemId: "A_Set_Variant", name: "Name A_Set_Variant", groupId: "g", ok: true, status: "Unlocked", skipped: true });
+    assert.deepEqual(group.steps[1].result, { itemId: "B_Set_Variant", name: "Name B_Set_Variant", groupId: "g", ok: true, status: "Pending", skipped: true });
+    assert.equal(group.state.library instanceof Set, true);
+    assert.equal(group.state.unlocks instanceof Map, true);
+    assert.equal(customizationGrantStatus("A_Set_Variant", group.state), "Unlocked");  // the state handed back is the one the route reports a failed unlock against
+
+    const single = planCustomizationGrant(selected.slice(0, 1), grantState, { itemId: "A_Set_Variant" }, root);
+    assert.deepEqual(actionsOf(single), ["A_Set_Variant:deliver"]);  // a single grant still delivers an Unlocked item
+    const singlePending = planCustomizationGrant(selected.slice(1, 2), grantState, { itemId: "B_Set_Variant" }, root);
+    assert.deepEqual(actionsOf(singlePending), ["B_Set_Variant:skip:Pending"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the grant plan unlocks event cosmetics directly and uses an empty state when the target has no actor", () => {
+  const root = planRoot({ A_Set_Variant: ["A_Helmet"] });
+  try {
+    const event = listCustomizationGrantItems(REAL_REPO_ROOT).find((item) => item.directUnlock);
+    assert.ok(event, "the catalog lists an event cosmetic");
+    const token = { itemId: "A_Set_Variant", name: "A", groupId: "g" };
+    const noActor = planCustomizationGrant([event, token], null, { groupId: "all" }, root);
+    assert.deepEqual(noActor.steps.map((step) => step.action), ["unlock", "deliver"]);  // no pending, no library: nothing is skipped
+    assert.deepEqual(noActor.state.pending, []);
+    assert.equal(noActor.state.library, null);
+    assert.equal(noActor.state.capabilities.customizationPending, false);
+    const withLibrary = planCustomizationGrant([event, token], { pending: [], library: ["A_Helmet"] }, { groupId: "all" }, root);
+    assert.deepEqual(withLibrary.steps.map((step) => step.action), ["unlock", "skip"]);  // an event cosmetic is never skipped by the token rules
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the list answer is built from the character state the route reads", async () => {
+  const target = listCustomizationGrantItems(REAL_REPO_ROOT).find((item) => !item.directUnlock);
+  const ids = loadCustomizationUnlocks(REAL_REPO_ROOT).get(target.itemId.toLowerCase());
+  const capabilities = { customizationOwnership: false, customizationPending: true };
+  let reads = 0;
+  const answer = await customizationsListAnswer(async () => { reads += 1; return { capabilities, pending: [], library: ids }; }, REAL_REPO_ROOT);
+  assert.equal(reads, 1);
+  assert.equal(answer.libraryAvailable, true);
+  assert.equal(answer.libraryCount, new Set(ids).size);
+  assert.deepEqual(answer.capabilities, capabilities);
+  assert.equal(answer.rows.find((row) => row.itemId === target.itemId).status, "Unlocked");
+  await assert.rejects(customizationsListAnswer(async () => { throw new Error("no database"); }, REAL_REPO_ROOT), /no database/);  // the route turns this into its 400
+});
+
+test("a read error on the mapping file is not cached under an unchanged file, a malformed file is", () => {
+  const root = planRoot({ Good_Item: ["Good_Id"] });
+  const logged = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => logged.push(args.join(" "));
+  const failing = (code) => () => { throw Object.assign(new Error("secret file text /private/path"), { code }); };
+  try {
+    assert.equal(loadCustomizationUnlocks(root, { readFile: failing("EBUSY") }).size, 0);
+    assert.equal(loadCustomizationUnlocks(root, { readFile: failing("EBUSY") }).size, 0);
+    assert.equal(logged.length, 1, "the same read error is reported once");
+    assert.match(logged[0], /read error \(EBUSY\)/);
+    assert.doesNotMatch(logged[0], /secret|private/, "only the error code is logged");
+    assert.deepEqual([...loadCustomizationUnlocks(root).keys()], ["good_item"]);  // same file, same stamp: read again, not served from the cache
+    assert.equal(loadCustomizationUnlocks(root, { readFile: failing("EMFILE") }).size, 1);  // a good read is cached: a later failure is not even attempted
+    assert.equal(logged.length, 1);
+  } finally {
+    console.warn = originalWarn;
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("the customizations answer says whether the character has a library, how many ids it holds, and which rows are Unlocked", () => {

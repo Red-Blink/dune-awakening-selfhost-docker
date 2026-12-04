@@ -32,7 +32,7 @@ import { duneDbDomains } from "./duneDb/domains.js";
 import { API_ROUTE_DOMAINS, createExactRouteIndex } from "./http/routeTable.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
 import { redact } from "./redact.js";
-import { buildCustomizationsAnswer, buildingUnlockStatus, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, grantSkipOptions, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, streamRequestToFile } from "./httpSafety.js";
@@ -6435,8 +6435,7 @@ async function buildingUnlockGrantRoute(req, res, path) {
 async function customizationGrantsRoute(res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
   try {
-    const state = await duneDb.playerCustomizationGrantState(db, playerId);
-    return json(res, 200, buildCustomizationsAnswer(state, config.repoRoot));
+    return json(res, 200, await customizationsListAnswer(() => duneDb.playerCustomizationGrantState(db, playerId), config.repoRoot));
   } catch (error) {
     return json(res, 400, { error: redact(error?.message || "Unexpected error.") });
   }
@@ -6468,14 +6467,12 @@ async function customizationGrantRoute(req, res, path) {
     if (selected.length === 0) throw new Error("The selected customization group is empty.");
 
     const target = await resolvePlayerGrantTarget(playerId);
-    const grantState = target.actorId
-      ? await duneDb.playerCustomizationGrantState(db, target.actorId)
-      : { capabilities: { customizationPending: false }, pending: [] };
-    // A group grant does not queue another token for an item whose ids the character's library already holds ("Unlocked").
-    const state = { ...grantState, library: customizationLibrarySet(grantState.library), unlocks: loadCustomizationUnlocks(config.repoRoot) };
+    const grantState = target.actorId ? await duneDb.playerCustomizationGrantState(db, target.actorId) : null;
+    // planCustomizationGrant decides, per item, whether to unlock it directly, skip it (a waiting token, or Unlocked in a group grant) or deliver a token.
+    const { state, steps } = planCustomizationGrant(selected, grantState, body, config.repoRoot);
     const results = [];
-    for (const item of selected) {
-      if (isDirectCustomizationUnlock(item)) {
+    for (const { item, action, result: skippedResult } of steps) {
+      if (action === "unlock") {
         try {
           const result = await duneDb.unlockPlayerCustomization(db, target.actorId, { itemId: item.itemId });
           results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId,
@@ -6487,9 +6484,8 @@ async function customizationGrantRoute(req, res, path) {
         }
         continue;
       }
-      const currentStatus = customizationGrantSkipStatus(item.itemId, state, grantSkipOptions(body));
-      if (currentStatus) {
-        results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: true, status: currentStatus, skipped: true });
+      if (action === "skip") {
+        results.push(skippedResult);
         continue;
       }
       try {

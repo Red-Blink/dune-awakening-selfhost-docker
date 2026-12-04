@@ -40,7 +40,7 @@ it("unlocks Halloween cosmetics directly with an offline confirmation and owners
   const confirmAction = vi.fn().mockResolvedValue(true);
   render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={confirmAction} />);
   fireEvent.click(await screen.findByRole("button", { name: "Grant" }));
-  await waitFor(() => expect(confirmAction).toHaveBeenCalledWith(expect.stringMatching(/1 event cosmetics.*fully offline/is), expect.anything()));
+  await waitFor(() => expect(confirmAction).toHaveBeenCalledWith(expect.stringMatching(/1 event cosmetic will be unlocked directly.*fully offline/is), expect.anything()));
   expect(await screen.findByText(/1 unlocked/)).toBeVisible();
   expect(screen.getByRole("button", { name: "Unlocked" })).toBeDisabled();
 });
@@ -133,6 +133,25 @@ describe("CustomizationsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
     await waitFor(() => expect(screen.queryByText(/unlocked customization ids/)).not.toBeInTheDocument());
     expect(screen.queryByText(/no customization library on record/)).not.toBeInTheDocument();
+  });
+  it("explains the Pending Login and Delivered badges in the note", async () => {
+    render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={vi.fn()} />);
+    expect(await screen.findByText(/Pending: a token is already waiting.*\(shown as Pending Login\)/)).toBeVisible();
+    expect(screen.getByText(/Delivered: a token was sent to a character who is online/)).toBeVisible();
+  });
+  it("does not offer Grant All Sets after a failed load, and offers it again once rows load", async () => {
+    vi.mocked(playersApi.customizations).mockRejectedValueOnce(new Error("The console could not read the character."));
+    const confirmAction = vi.fn().mockResolvedValue(true);
+    render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={confirmAction} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Reload" })).toBeEnabled());
+    const all = screen.getByRole("button", { name: "Grant All Sets" });
+    expect(all).toBeDisabled();
+    fireEvent.click(all);
+    expect(confirmAction).not.toHaveBeenCalled();
+    expect(playersApi.grantCustomizations).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await screen.findByText("Atreides Pistol");
+    expect(screen.getByRole("button", { name: "Grant All Sets" })).toBeEnabled();
   });
   it("words the confirmation without a doubled space when only an unlocked cosmetic is skipped", async () => {
     vi.mocked(playersApi.customizations).mockResolvedValue({

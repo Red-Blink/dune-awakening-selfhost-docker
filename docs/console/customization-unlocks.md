@@ -11,13 +11,13 @@ every customization id the cosmetic unlocks. The library is the JSON list
 
 It means **unlocked in this character's library**. It is not an account entitlement: a cosmetic that a save or an admin grant put in the
 library shows as `Unlocked` whether or not the account owns the DLC. A character without the library component is answered with
-`libraryAvailable: false`, and no row is `Unlocked` (a reader must not read that as "none unlocked"). `capabilities.customizationOwnership` is unchanged: it stays `false`, because the console does not check entitlement.
+`libraryAvailable: false`, and no row is `Unlocked` (a reader must not read that as "none unlocked"). So is a character whose library list has entries but none with a readable `m_CustomizationId` (a save format this code does not know): that is "cannot tell", not an empty library. An empty list is `libraryAvailable: true` with `libraryCount: 0`. `capabilities.customizationOwnership` is unchanged: it stays `false`, because the console does not check entitlement.
 `libraryCount` is the number of distinct customization ids in the library, compared in lower case.
 A cosmetic the mapping below does not list is never shown as `Unlocked`, so an out-of-date mapping errs towards `Available`.
 A library that holds only some of the ids an item unlocks (a partial set) is `Available`, not `Unlocked`. Not checked: whether any item's id list is made only of ids every new character already holds (such an item would read `Unlocked` for everyone); the shipped test only proves that none reads `Unlocked` for an empty library.
 
-Live observation: on four development characters, 12 Smuggler cosmetics read `Unlocked` for most of them. They are in the library from
-character creation or from an account-level grant, so `Unlocked` does not mean "acquired separately".
+Live observation: on four development characters, 12 Smuggler cosmetics read `Unlocked` for most of them. They are probably in the library from
+character creation or from an account-level grant (the cause was not checked), so `Unlocked` does not mean "acquired separately".
 
 ## Grants and the skip rules
 
@@ -34,7 +34,7 @@ character creation or from an account-level grant, so `Unlocked` does not mean "
 `{ "<cosmetic item id>": ["<customization id>", ...] }`: 422 items, 694 entries, 684 distinct customization ids, game version 1.6.0.0.
 It holds Funcom's identifiers only (item ids and customization ids, as the game spells them): no names, text, images or code.
 Item ids and customization ids are matched without regard to case. A missing file, a malformed file or a file that is not an object is
-logged once as a warning (the kind of error only, never a piece of the file) and means nothing is shown as `Unlocked`; an entry that is not a list is ignored, and one bad entry does not discard the rest. The file is re-read when it changes.
+logged once as a warning (the kind of error only, never a piece of the file) and means nothing is shown as `Unlocked`; an entry that is not a list is ignored, and one bad entry does not discard the rest. The file is re-read when it changes. A malformed file is remembered until it changes; a read that fails for a moment (for example a busy or locked file) is not remembered, so the next request reads the file again.
 
 Provenance:
 

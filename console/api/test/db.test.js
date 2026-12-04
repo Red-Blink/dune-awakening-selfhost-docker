@@ -8768,6 +8768,9 @@ test("customization grant state lists the unlocked ids of the character library 
   const empty = await playerCustomizationGrantState(fakeMutationDb([], { customizationLibrary: [] }), 123);
   assert.equal(empty.capabilities.customizationOwnership, false);
   assert.deepEqual(empty.library, []);
+  const unreadable = await playerCustomizationGrantState(fakeMutationDb([], { customizationLibrary: ["Plain_String_Id", {}, null, { m_CustomizationId: "" }] }), 123);
+  assert.equal(unreadable.library, null);  // entries but none readable: cannot tell, not "none unlocked"
+  assert.deepEqual(unreadable.owned, []);
 });
 
 test("research unlock updates TechKnowledge and materializes verified recipe", async () => {

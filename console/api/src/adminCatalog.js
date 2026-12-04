@@ -249,8 +249,11 @@ export function customizationGrantGroups(repoRoot) {
 // from the game's own item table (see docs/console/customization-unlocks.md). A character's unlocked ids are in its
 // CustomizationLibraryActorComponent. The file holds ids only; a missing or unreadable file means no item can be shown as unlocked.
 const customizationUnlocksCache = new Map();
+// The last read error reported per file, so a read that keeps failing is logged once, not on every request.
+const customizationUnlocksReadErrors = new Map();
 
-export function loadCustomizationUnlocks(repoRoot) {
+// readFile is only replaced by tests.
+export function loadCustomizationUnlocks(repoRoot, { readFile = readFileSync } = {}) {
   const file = resolve(repoRoot, "runtime/data/customization-unlocks.json");
   let stamp;
   try {
@@ -270,8 +273,22 @@ export function loadCustomizationUnlocks(repoRoot) {
   if (cached && cached.stamp === stamp) return cached.unlocks;
   const unlocks = new Map();
   let failure = "";
+  let text;
   try {
-    const parsed = JSON.parse(readFileSync(file, "utf8"));
+    text = readFile(file, "utf8");
+  } catch (error) {
+    // A read can fail for a moment (EBUSY, EMFILE, EACCES) while the file is fine, so this is not cached: the next request reads again.
+    // It is logged once per kind of error, and only the error code is logged.
+    const code = String(error?.code || error?.name || "unknown");
+    if (customizationUnlocksReadErrors.get(file) !== code) {
+      customizationUnlocksReadErrors.set(file, code);
+      console.warn(`customization-unlocks.json is unreadable (read error (${code})); no cosmetic will be shown as Unlocked until it can be read.`);
+    }
+    return unlocks;
+  }
+  customizationUnlocksReadErrors.delete(file);
+  try {
+    const parsed = JSON.parse(text);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
       failure = "expected an object of item ids";
     } else {
@@ -283,9 +300,10 @@ export function loadCustomizationUnlocks(repoRoot) {
     }
   } catch (error) {
     // Only the kind of error is logged, never a piece of the file.
-    failure = error instanceof SyntaxError ? "not valid JSON" : `read error (${error?.code || error?.name || "unknown"})`;
+    failure = error instanceof SyntaxError ? "not valid JSON" : `unexpected error (${error?.name || "unknown"})`;
   }
-  // Say so once per file version, and keep serving "nothing is shown as unlocked" until the file is fixed.
+  // A bad file (not JSON, wrong shape) is cached under its stamp: say so once per file version, and keep serving
+  // "nothing is shown as unlocked" until the file is fixed.
   if (failure) console.warn(`customization-unlocks.json is unreadable (${failure}); no cosmetic will be shown as Unlocked.`);
   customizationUnlocksCache.set(file, { stamp, unlocks });
   return unlocks;
@@ -344,6 +362,32 @@ export function buildCustomizationsAnswer(state, repoRoot) {
       status: customizationGrantStatus(item.itemId, { ...state, library, unlocks })
     }))
   };
+}
+
+// The answer of GET /api/players/{playerId}/customizations: readState() reads playerCustomizationGrantState() for the player.
+export async function customizationsListAnswer(readState, repoRoot) {
+  return buildCustomizationsAnswer(await readState(), repoRoot);
+}
+
+// What POST /api/players/{playerId}/customizations/grant does with each selected item, decided before anything is delivered.
+// grantState is playerCustomizationGrantState() for the target character, or null when the target has no actor (then no token is
+// pending and no library is known). body is the request body: a request that names an itemId is a single grant.
+// Returns { state, steps }, one step per item, in order:
+//   { item, action: "unlock" }               an event cosmetic, unlocked directly in the database
+//   { item, action: "skip", result }         a waiting token (Pending) or, in a group grant, an Unlocked item; result is the skipped row
+//   { item, action: "deliver" }              a token to deliver
+export function planCustomizationGrant(selected, grantState, body, repoRoot) {
+  const base = grantState || { capabilities: { customizationPending: false }, pending: [] };
+  // A group grant does not queue another token for an item whose ids the character's library already holds ("Unlocked").
+  const state = { ...base, library: customizationLibrarySet(base.library), unlocks: loadCustomizationUnlocks(repoRoot) };
+  const options = grantSkipOptions(body);
+  const steps = selected.map((item) => {
+    if (isDirectCustomizationUnlock(item)) return { item, action: "unlock" };
+    const status = customizationGrantSkipStatus(item.itemId, state, options);
+    if (!status) return { item, action: "deliver" };
+    return { item, action: "skip", result: { itemId: item.itemId, name: item.name, groupId: item.groupId, ok: true, status, skipped: true } };
+  });
+  return { state, steps };
 }
 
 export function buildingUnlockStatus(itemId, { owned = [], pending = [], supported = true } = {}) {
