@@ -51,6 +51,39 @@ describe("CustomizationsTab", () => {
     expect((await screen.findAllByText("Available"))[0]).toHaveClass("ok");
     expect(screen.getByText("Pending Login")).toHaveClass("warn");
   });
+  it("shows the Unlocked state, the library count and keeps an Unlocked row Unlocked after a grant", async () => {
+    vi.mocked(playersApi.customizations).mockResolvedValue({
+      groups: [{ id: "atreides", name: "Atreides", count: 2 }],
+      rows: [
+        { itemId: "B1C3_Atre_Maula_Pistol", name: "Atreides Pistol", groupId: "atreides", group: "Atreides", status: "Unlocked" },
+        { itemId: "B1C3_Atre_Sword", name: "Atreides Sword", groupId: "atreides", group: "Atreides", status: "Available" }
+      ],
+      capabilities: { customizationOwnership: false, customizationPending: true },
+      libraryAvailable: true,
+      libraryCount: 5
+    });
+    vi.mocked(playersApi.grantCustomizations).mockResolvedValue({
+      ok: true, delivered: 1, granted: 1, requested: 0, skipped: 1, failed: 0,
+      results: [
+        { itemId: "B1C3_Atre_Maula_Pistol", status: "Unlocked", ok: true, skipped: true },
+        { itemId: "B1C3_Atre_Sword", status: "Pending", ok: true }
+      ]
+    });
+    const confirmAction = vi.fn().mockResolvedValue(true);
+    render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={confirmAction} />);
+    expect(await screen.findByText(/holds 5 unlocked customization ids/)).toBeVisible();
+    expect(screen.getByText(/1 Unlocked/)).toBeVisible();
+    expect(screen.getAllByText("Unlocked")[0]).toHaveClass("ok");
+    fireEvent.click(screen.getByRole("button", { name: "Grant Set" }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledWith(expect.stringMatching(/1 already unlocked will be skipped/), expect.anything()));
+    expect(await screen.findByText(/1 delivered/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Unlocked" })).toBeDisabled();
+  });
+  it("says so when the character has no customization library, instead of reading as nothing unlocked", async () => {
+    vi.mocked(playersApi.customizations).mockResolvedValue({ groups, rows, capabilities: { customizationOwnership: false, customizationPending: true }, libraryAvailable: false, libraryCount: 0 });
+    render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={vi.fn()} />);
+    expect(await screen.findByText(/no customization library on record/)).toBeVisible();
+  });
   it("keeps the complete customization ID available when the column truncates it", async () => {
     render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={vi.fn()} />);
     const itemId=rows[0].itemId;

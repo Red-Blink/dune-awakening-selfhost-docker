@@ -32,7 +32,7 @@ import { duneDbDomains } from "./duneDb/domains.js";
 import { API_ROUTE_DOMAINS, createExactRouteIndex } from "./http/routeTable.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
 import { redact } from "./redact.js";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { buildingUnlockStatus, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, streamRequestToFile } from "./httpSafety.js";
@@ -6436,12 +6436,16 @@ async function customizationGrantsRoute(res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
   try {
     const state = await duneDb.playerCustomizationGrantState(db, playerId);
+    const library = customizationLibrarySet(state.library);
+    const unlocks = loadCustomizationUnlocks(config.repoRoot);
     return json(res, 200, {
       capabilities: state.capabilities,
+      libraryAvailable: library !== null,
+      libraryCount: library ? library.size : 0,
       groups: customizationGrantGroups(config.repoRoot),
       rows: listCustomizationGrantItems(config.repoRoot).map((item) => ({
         ...item,
-        status: customizationGrantStatus(item.itemId, state)
+        status: customizationGrantStatus(item.itemId, { ...state, library, unlocks })
       }))
     });
   } catch (error) {
@@ -6475,9 +6479,11 @@ async function customizationGrantRoute(req, res, path) {
     if (selected.length === 0) throw new Error("The selected customization group is empty.");
 
     const target = await resolvePlayerGrantTarget(playerId);
-    const state = target.actorId
+    const grantState = target.actorId
       ? await duneDb.playerCustomizationGrantState(db, target.actorId)
       : { capabilities: { customizationPending: false }, pending: [] };
+    // A group grant does not queue another token for an item whose ids the character's library already holds ("Unlocked").
+    const state = { ...grantState, library: customizationLibrarySet(grantState.library), unlocks: loadCustomizationUnlocks(config.repoRoot) };
     const results = [];
     for (const item of selected) {
       if (isDirectCustomizationUnlock(item)) {
@@ -6492,8 +6498,9 @@ async function customizationGrantRoute(req, res, path) {
         }
         continue;
       }
-      if (customizationGrantStatus(item.itemId, state) === "Pending") {
-        results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: true, status: "Pending", skipped: true });
+      const currentStatus = customizationGrantSkipStatus(item.itemId, state, { single: Boolean(body.itemId) });
+      if (currentStatus) {
+        results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: true, status: currentStatus, skipped: true });
         continue;
       }
       try {

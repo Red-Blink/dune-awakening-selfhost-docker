@@ -1402,6 +1402,7 @@
     "HTTPS API Address",
     "HTTPS Access",
     "Hagga will restart after the countdown. See Restart Queue in Admin Tools.",
+    "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending and the character's customization library does not hold every unlock the cosmetic gives. Unlocked means this character's library already holds it; it does not show that the account owns the DLC or entitlement.",
     "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending.",
     "Halloween Event",
     "Health",
@@ -3272,6 +3273,7 @@
     "This base is not shared with anyone else.",
     "This can take a while on a fresh server. Elapsed time:",
     "This cargo hold is empty.",
+    "This character has no customization library on record, so no cosmetic can be shown as Unlocked here.",
     "This claim contains",
     "This database schema does not support CHOAM terminal placement.",
     "This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.",
@@ -7084,12 +7086,12 @@
     "all customization sets": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 166,
+        "line": 172,
         "nearby": [
           "Customizations",
           "Grant complete cosmetic sets or choose individual variants and swatches.",
           "Grant All Sets",
-          "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending."
+          "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending and the character's customization library does not hold every unlock the cosmetic gives. Unlocked means this character's library already holds it; it does not show that the account owns the DLC or entitlement."
         ]
       }
     ],
@@ -7278,7 +7280,7 @@
     "All selected cosmetics are already pending or unlocked. No duplicates were added.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 137,
+        "line": 143,
         "nearby": [
           "Token delivery was verified, but persistent ownership requires the player's account entitlement and cannot be verified by the Console.",
           "Token delivery was verified. Dune will process it for the character.",
@@ -7300,7 +7302,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 192,
+        "line": 199,
         "nearby": [
           "Cosmetics",
           "Customization Set",
@@ -15788,17 +15790,17 @@
     "Cosmetics": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 178,
+        "line": 185,
         "nearby": [
-          "Grant All Sets",
-          "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending.",
+          "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending and the character's customization library does not hold every unlock the cosmetic gives. Unlocked means this character's library already holds it; it does not show that the account owns the DLC or entitlement.",
+          "This character has no customization library on record, so no cosmetic can be shown as Unlocked here.",
           "Granting...",
           "Grant Set"
         ]
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 188,
+        "line": 195,
         "nearby": [
           "Clear",
           "of",
@@ -16541,7 +16543,7 @@
     "Customization": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 96,
+        "line": 102,
         "nearby": [
           "Grant",
           "Player",
@@ -16553,7 +16555,7 @@
     "Customization Set": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 191,
+        "line": 198,
         "nearby": [
           "of",
           "Cosmetics",
@@ -16585,7 +16587,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 163,
+        "line": 169,
         "nearby": [
           "Token delivery was verified. Dune will process it for the character.",
           "All selected cosmetics are already pending or unlocked. No duplicates were added.",
@@ -18120,7 +18122,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 212,
+        "line": 219,
         "nearby": [
           "No customizations match this filter.",
           "Pending Login",
@@ -18130,7 +18132,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 217,
+        "line": 224,
         "nearby": [
           "Pending",
           "Unlocked"
@@ -18622,7 +18624,7 @@
     "Direct Unlocks": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 98,
+        "line": 104,
         "nearby": [
           "Set",
           "Tokens",
@@ -19867,7 +19869,7 @@
     "Dune accepted the delivery request, but persistent ownership cannot be verified. The player may need to relog.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 132,
+        "line": 138,
         "nearby": [
           "Requires",
           "Event cosmetics were unlocked for the character. They will be available at the next login.",
@@ -21313,7 +21315,7 @@
     "Event cosmetics were unlocked for the character. They will be available at the next login.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 130,
+        "line": 136,
         "nearby": [
           "Requires",
           "Dune accepted the delivery request, but persistent ownership cannot be verified. The player may need to relog.",
@@ -22613,7 +22615,7 @@
     "Filter by name, item ID, set, or status": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 186,
+        "line": 193,
         "nearby": [
           "Granting...",
           "Grant Set",
@@ -22709,7 +22711,7 @@
     "Filter Customizations": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 186,
+        "line": 193,
         "nearby": [
           "Grant Set",
           "Filter by name, item ID, set, or status",
@@ -24893,7 +24895,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 93,
+        "line": 99,
         "nearby": [
           "Grant Customization",
           "Grant Customization Set",
@@ -24903,7 +24905,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 217,
+        "line": 224,
         "nearby": [
           "Delivered",
           "Granting...",
@@ -24956,12 +24958,12 @@
     "Grant All Sets": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 166,
+        "line": 172,
         "nearby": [
           "Grant complete cosmetic sets or choose individual variants and swatches.",
           "all customization sets",
-          "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending.",
-          "Cosmetics"
+          "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending and the character's customization library does not hold every unlock the cosmetic gives. Unlocked means this character's library already holds it; it does not show that the account owns the DLC or entitlement.",
+          "This character has no customization library on record, so no cosmetic can be shown as Unlocked here."
         ]
       }
     ],
@@ -24991,7 +24993,7 @@
     "Grant complete cosmetic sets or choose individual variants and swatches.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 164,
+        "line": 170,
         "nearby": [
           "All selected cosmetics are already pending or unlocked. No duplicates were added.",
           "Customizations",
@@ -25003,7 +25005,7 @@
     "Grant Customization": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 92,
+        "line": 98,
         "nearby": [
           "Grant Customization Set",
           "Grant"
@@ -25013,7 +25015,7 @@
     "Grant Customization Set": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 92,
+        "line": 98,
         "nearby": [
           "Grant Customization",
           "Grant",
@@ -25123,7 +25125,7 @@
     "Grant Set": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 180,
+        "line": 187,
         "nearby": [
           "Cosmetics",
           "Granting...",
@@ -25180,9 +25182,9 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 180,
+        "line": 187,
         "nearby": [
-          "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending.",
+          "This character has no customization library on record, so no cosmetic can be shown as Unlocked here.",
           "Cosmetics",
           "Grant Set",
           "Filter by name, item ID, set, or status"
@@ -25190,7 +25192,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 217,
+        "line": 224,
         "nearby": [
           "Pending Login",
           "Delivered",
@@ -25434,15 +25436,15 @@
         ]
       }
     ],
-    "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending.": [
+    "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending and the character's customization library does not hold every unlock the cosmetic gives. Unlocked means this character's library already holds it; it does not show that the account owns the DLC or entitlement.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 168,
+        "line": 174,
         "nearby": [
           "all customization sets",
           "Grant All Sets",
-          "Cosmetics",
-          "Granting..."
+          "This character has no customization library on record, so no cosmetic can be shown as Unlocked here.",
+          "Cosmetics"
         ]
       }
     ],
@@ -29449,7 +29451,7 @@
     "Loading customizations...": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 203,
+        "line": 210,
         "nearby": [
           "Loading...",
           "Reload",
@@ -30283,7 +30285,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 195,
+        "line": 202,
         "nearby": [
           "Customization Set",
           "All Sets",
@@ -33453,7 +33455,7 @@
     "No customizations match this filter.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 203,
+        "line": 210,
         "nearby": [
           "Reload",
           "Loading customizations...",
@@ -37371,7 +37373,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 217,
+        "line": 224,
         "nearby": [
           "Granting...",
           "Grant",
@@ -37405,7 +37407,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 212,
+        "line": 219,
         "nearby": [
           "Loading customizations...",
           "No customizations match this filter.",
@@ -41824,7 +41826,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 195,
+        "line": 202,
         "nearby": [
           "All Sets",
           "Loading...",
@@ -42721,7 +42723,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 100,
+        "line": 106,
         "nearby": [
           "Tokens",
           "Direct Unlocks",
@@ -42730,7 +42732,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 102,
+        "line": 108,
         "nearby": [
           "Direct Unlocks",
           "Event cosmetics were unlocked for the character. They will be available at the next login.",
@@ -48999,7 +49001,7 @@
     "Set": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 96,
+        "line": 102,
         "nearby": [
           "Player",
           "Customization",
@@ -54383,6 +54385,18 @@
         ]
       }
     ],
+    "This character has no customization library on record, so no cosmetic can be shown as Unlocked here.": [
+      {
+        "file": "console/web/src/features/players/CustomizationsTab.tsx",
+        "line": 174,
+        "nearby": [
+          "Grant All Sets",
+          "Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending and the character's customization library does not hold every unlock the cosmetic gives. Unlocked means this character's library already holds it; it does not show that the account owns the DLC or entitlement.",
+          "Cosmetics",
+          "Granting..."
+        ]
+      }
+    ],
     "This claim contains": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
@@ -55014,7 +55028,7 @@
     "Token delivery was verified, but persistent ownership requires the player's account entitlement and cannot be verified by the Console.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 135,
+        "line": 141,
         "nearby": [
           "Event cosmetics were unlocked for the character. They will be available at the next login.",
           "Dune accepted the delivery request, but persistent ownership cannot be verified. The player may need to relog.",
@@ -55026,7 +55040,7 @@
     "Token delivery was verified. Dune will process it for the character.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 136,
+        "line": 142,
         "nearby": [
           "Dune accepted the delivery request, but persistent ownership cannot be verified. The player may need to relog.",
           "Token delivery was verified, but persistent ownership requires the player's account entitlement and cannot be verified by the Console.",
@@ -55061,7 +55075,7 @@
     "Tokens": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 97,
+        "line": 103,
         "nearby": [
           "Customization",
           "Set",
@@ -56332,7 +56346,7 @@
       },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
-        "line": 217,
+        "line": 224,
         "nearby": [
           "Grant",
           "Pending",

@@ -41,11 +41,15 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
   const [busyKey, setBusyKey] = useState("");
   const [error, setError] = useState("");
   const [result, setResult] = useState<InlineActionResultState | null>(null);
+  // null until the answer says; false means the character has no customization library, so nothing can be shown as Unlocked
+  const [libraryAvailable, setLibraryAvailable] = useState<boolean | null>(null);
+  const [libraryCount, setLibraryCount] = useState(0);
 
   async function load() {
     if (!dbPlayerId) {
       setRows([]);
       setGroups([]);
+      setLibraryAvailable(null);
       return;
     }
     setLoading(true);
@@ -53,6 +57,8 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
     try {
       const response = await playersApi.customizations(dbPlayerId);
       setGroups(response.groups || []);
+      setLibraryAvailable(typeof response.libraryAvailable === "boolean" ? response.libraryAvailable : null);
+      setLibraryCount(Number(response.libraryCount) || 0);
       setRows((response.rows || []).map((row) => ({
         itemId: String(row.itemId || row.id || ""),
         name: String(row.name || row.itemId || row.id || "Customization"),
@@ -114,7 +120,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
         confirmation: "GRANT CUSTOMIZATIONS"
       });
       const statuses = new Map((response.results || []).map((entry) => [String(entry.itemId || ""), String(entry.status || "Available") as CustomizationRow["status"]]));
-      setRows((current) => current.map((row) => statuses.has(row.itemId) ? { ...row, status: statuses.get(row.itemId)! } : row));
+      setRows((current) => current.map((row) => statuses.has(row.itemId) && row.status !== "Unlocked" ? { ...row, status: statuses.get(row.itemId)! } : row));
       const delivered = response.delivered ?? response.granted;
       const parts: string[] = [];
       if (delivered) parts.push(`${delivered} delivered`);
@@ -165,17 +171,18 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
         </div>
         <button disabled={!dbPlayerId || loading || Boolean(busyKey)} onClick={() => void grant({ groupId: "all", label: "all customization sets", count: rows.length })}>Grant All Sets</button>
       </div>
-      <p className="playerAdmin_note">Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending.</p>
+      <p className="playerAdmin_note">Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending and the character's customization library does not hold every unlock the cosmetic gives. Unlocked means this character's library already holds it; it does not show that the account owns the DLC or entitlement.{libraryAvailable === false ? " This character has no customization library on record, so no cosmetic can be shown as Unlocked here." : libraryAvailable ? ` The character's library holds ${libraryCount} unlocked customization ${libraryCount === 1 ? "id" : "ids"}.` : ""}</p>
       <div className="playerAdmin_customizationCards">
         {groups.map((group) => {
           const groupRows = rows.filter((row) => row.groupId === group.id);
           const pending = groupRows.filter((row) => row.status === "Pending").length;
+          const unlocked = groupRows.filter((row) => row.status === "Unlocked").length;
           const requiredDlcs = [...new Set(groupRows.map((row) => row.requiredDlc).filter(Boolean))];
           const requirement = requiredDlcs.length ? `Requires ${requiredDlcs.join(", ")}` : groupRows.some((row) => row.entitlementControlled) ? "Entitlement Controlled" : "";
           return <article className={`playerAdmin_customizationCard${selectedGroup === group.id ? " active" : ""}`} key={group.id}>
             <button className="playerAdmin_customizationCardSelect" type="button" onClick={() => setSelectedGroup((current) => current === group.id ? "" : group.id)}>
               <strong>{group.name}</strong>
-              <span>{group.count} Cosmetics{requirement ? ` · ${requirement}` : ""}{pending ? ` · ${pending} Pending` : ""}</span>
+              <span>{group.count} Cosmetics{requirement ? ` · ${requirement}` : ""}{pending ? ` · ${pending} Pending` : ""}{unlocked ? ` · ${unlocked} Unlocked` : ""}</span>
             </button>
             <button disabled={!dbPlayerId || Boolean(busyKey) || groupRows.length === 0} onClick={() => void grant({ groupId: group.id, label: group.name, count: groupRows.length })}>{busyKey === `group:${group.id}` ? "Granting..." : "Grant Set"}</button>
           </article>;
@@ -209,7 +216,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
         rowKey={(item) => String(item.itemId)}
         renderCell={(item, column) => column === "image"
           ? <CatalogItemThumb item={{ id: String(item.itemId), name: String(item.name), image: String(item.image || "") }} small />
-          : column === "itemId" ? <code title={String(item.itemId)}>{String(item.itemId)}</code> : column === "status" ? <span className={`badge ${item.status === "Available" ? "ok" : "warn"}`}>{item.status === "Pending" ? "Pending Login" : item.status === "Processing" ? "Delivered" : String(item.status)}</span> : String(item[column] || "")}
+          : column === "itemId" ? <code title={String(item.itemId)}>{String(item.itemId)}</code> : column === "status" ? <span className={`badge ${item.status === "Available" || item.status === "Unlocked" ? "ok" : "warn"}`}>{item.status === "Pending" ? "Pending Login" : item.status === "Processing" ? "Delivered" : String(item.status)}</span> : String(item[column] || "")}
         actionClassName="playerAdmin_schematicActionCell"
         action={(item) => {
           const row = item as unknown as CustomizationRow;
