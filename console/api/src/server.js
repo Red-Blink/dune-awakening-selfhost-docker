@@ -32,7 +32,7 @@ import { duneDbDomains } from "./duneDb/domains.js";
 import { API_ROUTE_DOMAINS, createExactRouteIndex } from "./http/routeTable.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
 import { redact } from "./redact.js";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { buildCustomizationsAnswer, buildingUnlockStatus, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, grantSkipOptions, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, streamRequestToFile } from "./httpSafety.js";
@@ -6436,18 +6436,7 @@ async function customizationGrantsRoute(res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
   try {
     const state = await duneDb.playerCustomizationGrantState(db, playerId);
-    const library = customizationLibrarySet(state.library);
-    const unlocks = loadCustomizationUnlocks(config.repoRoot);
-    return json(res, 200, {
-      capabilities: state.capabilities,
-      libraryAvailable: library !== null,
-      libraryCount: library ? library.size : 0,
-      groups: customizationGrantGroups(config.repoRoot),
-      rows: listCustomizationGrantItems(config.repoRoot).map((item) => ({
-        ...item,
-        status: customizationGrantStatus(item.itemId, { ...state, library, unlocks })
-      }))
-    });
+    return json(res, 200, buildCustomizationsAnswer(state, config.repoRoot));
   } catch (error) {
     return json(res, 400, { error: redact(error?.message || "Unexpected error.") });
   }
@@ -6498,7 +6487,7 @@ async function customizationGrantRoute(req, res, path) {
         }
         continue;
       }
-      const currentStatus = customizationGrantSkipStatus(item.itemId, state, { single: Boolean(body.itemId) });
+      const currentStatus = customizationGrantSkipStatus(item.itemId, state, grantSkipOptions(body));
       if (currentStatus) {
         results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: true, status: currentStatus, skipped: true });
         continue;

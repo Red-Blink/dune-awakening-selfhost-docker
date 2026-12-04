@@ -8158,7 +8158,7 @@ export async function playerCustomizationGrantState(db, id) {
   const customizations = ownership.rows[0]?.customizations;
   // null when the character has no library at all, so a reader can tell "none unlocked" from "cannot tell"
   const library = Array.isArray(customizations)
-    ? customizations.map((entry) => String(typeof entry === "string" ? entry : entry?.m_CustomizationId || "")).filter(Boolean) : null;
+    ? customizations.map((entry) => entry?.m_CustomizationId).filter((id) => typeof id === "string" && id !== "") : null;
   const owned = library ? library.filter((itemId) => isDirectCustomizationUnlock({ itemId })) : [];
   return {
     capabilities: { customizationOwnership: false, customizationPending: pendingSupported },

@@ -256,24 +256,37 @@ export function loadCustomizationUnlocks(repoRoot) {
   try {
     const stat = statSync(file, { bigint: true });
     stamp = `${stat.ino}:${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}`;
-  } catch {
-    return new Map();
+  } catch (error) {
+    // A missing file is cached as its own state, so it is reported once and not on every request; it is read again when it appears.
+    stamp = `missing:${error?.code || "unknown"}`;
+    const cachedMissing = customizationUnlocksCache.get(file);
+    if (cachedMissing && cachedMissing.stamp === stamp) return cachedMissing.unlocks;
+    const unlocks = new Map();
+    console.warn(`customization-unlocks.json is missing or cannot be read (${error?.code || "unknown error"}); no cosmetic will be shown as Unlocked.`);
+    customizationUnlocksCache.set(file, { stamp, unlocks });
+    return unlocks;
   }
   const cached = customizationUnlocksCache.get(file);
   if (cached && cached.stamp === stamp) return cached.unlocks;
   const unlocks = new Map();
+  let failure = "";
   try {
     const parsed = JSON.parse(readFileSync(file, "utf8"));
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("expected an object of item ids");
-    for (const [itemId, ids] of Object.entries(parsed)) {
-      if (!Array.isArray(ids)) continue;  // one bad entry must not empty the whole mapping
-      const clean = ids.map((id) => String(id ?? "").trim().toLowerCase()).filter(Boolean);
-      if (clean.length) unlocks.set(itemId.toLowerCase(), clean);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      failure = "expected an object of item ids";
+    } else {
+      for (const [itemId, ids] of Object.entries(parsed)) {
+        if (!Array.isArray(ids)) continue;  // one bad entry must not empty the whole mapping
+        const clean = ids.map((id) => String(id ?? "").trim().toLowerCase()).filter(Boolean);
+        if (clean.length) unlocks.set(itemId.toLowerCase(), clean);
+      }
     }
   } catch (error) {
-    // Say so once per file version, and keep serving "nothing is shown as unlocked" until the file is fixed.
-    console.error(`customization-unlocks.json is unreadable (${error?.message || "unknown error"}); no cosmetic will be shown as Unlocked.`);
+    // Only the kind of error is logged, never a piece of the file.
+    failure = error instanceof SyntaxError ? "not valid JSON" : `read error (${error?.code || error?.name || "unknown"})`;
   }
+  // Say so once per file version, and keep serving "nothing is shown as unlocked" until the file is fixed.
+  if (failure) console.warn(`customization-unlocks.json is unreadable (${failure}); no cosmetic will be shown as Unlocked.`);
   customizationUnlocksCache.set(file, { stamp, unlocks });
   return unlocks;
 }
@@ -287,23 +300,50 @@ export function customizationLibrarySet(library) {
 // "Unlocked" when the character's customization library holds every customization id the item unlocks (the item need not be in an
 // inventory). That is "unlocked in this character", not an account entitlement. An item the table does not know is never shown as
 // unlocked. library: the character's unlocked customization ids, or null when it has no library; unlocks: loadCustomizationUnlocks().
+// For display Unlocked beats Pending; customizationGrantSkipStatus does not use that order, so a waiting token is never queued twice.
 export function customizationGrantStatus(itemId, { pending = [], owned = [], library = null, unlocks = null } = {}) {
   if (isDirectCustomizationUnlock({ itemId }) && owned.includes(itemId)) return "Unlocked";
   if (library instanceof Set && unlocks instanceof Map) {
     const ids = unlocks.get(String(itemId || "").toLowerCase());
     if (ids && ids.length && ids.every((id) => library.has(id))) return "Unlocked";
   }
-  const pendingIds = new Set((pending || []).map((value) => String(value).toLowerCase()));
-  return pendingIds.has(String(itemId || "").toLowerCase()) ? "Pending" : "Available";
+  return customizationTokenPending(itemId, pending) ? "Pending" : "Available";
 }
 
-// The status a grant should skip an item with, or null when it should be delivered. A cosmetic that is Pending (a token already
-// waits) or Unlocked (the character's library holds every id) is skipped in a group grant. A grant of one named item delivers an
-// Unlocked one anyway, because the library can hold an id the account has no entitlement for; a Pending one is always skipped.
+function customizationTokenPending(itemId, pending) {
+  const key = String(itemId || "").toLowerCase();
+  return (pending || []).some((value) => String(value).toLowerCase() === key);
+}
+
+// The status a grant should skip an item with, or null when it should be delivered. A cosmetic with a token already waiting
+// (Pending) is always skipped, group or single, even when its ids are also in the library, so a duplicate token is never queued.
+// An Unlocked one (the library holds every id) is skipped in a group grant only: a grant of one named item delivers it anyway,
+// because the library can hold an id the account has no entitlement for.
 export function customizationGrantSkipStatus(itemId, state, { single = false } = {}) {
-  const status = customizationGrantStatus(itemId, state);
-  if (status === "Pending") return status;
-  return status === "Unlocked" && !single ? status : null;
+  if (customizationTokenPending(itemId, state?.pending)) return "Pending";
+  return !single && customizationGrantStatus(itemId, state) === "Unlocked" ? "Unlocked" : null;
+}
+
+// The options the grant route passes to customizationGrantSkipStatus: a request that names one item by itemId is a single grant.
+export function grantSkipOptions(body) {
+  return { single: Boolean(body?.itemId) };
+}
+
+// The answer of GET /api/players/{playerId}/customizations. state is playerCustomizationGrantState(); library is null when the
+// character has no customization library (libraryAvailable false), and libraryCount counts distinct lower-cased ids.
+export function buildCustomizationsAnswer(state, repoRoot) {
+  const library = customizationLibrarySet(state?.library);
+  const unlocks = loadCustomizationUnlocks(repoRoot);
+  return {
+    capabilities: state?.capabilities,
+    libraryAvailable: library !== null,
+    libraryCount: library ? library.size : 0,
+    groups: customizationGrantGroups(repoRoot),
+    rows: listCustomizationGrantItems(repoRoot).map((item) => ({
+      ...item,
+      status: customizationGrantStatus(item.itemId, { ...state, library, unlocks })
+    }))
+  };
 }
 
 export function buildingUnlockStatus(itemId, { owned = [], pending = [], supported = true } = {}) {

@@ -8756,10 +8756,10 @@ test("customization grant state reports pending tokens without pretending consum
 
 test("customization grant state lists the unlocked ids of the character library and says when there is none", async () => {
   const calls = [];
-  const db = fakeMutationDb(calls, { customizationLibrary: [{ m_CustomizationId: "Trainer_Mentat_Helmet_MeshVariant" }, { m_CustomizationId: "Halloween2026_Radsuit_Variant" }, "Plain_String_Id", {}] });
+  const db = fakeMutationDb(calls, { customizationLibrary: [{ m_CustomizationId: "Trainer_Mentat_Helmet_MeshVariant" }, { m_CustomizationId: "Halloween2026_Radsuit_Variant" }, "Plain_String_Id", { m_CustomizationId: { nested: true } }, { m_CustomizationId: "" }, null, {}] });
   const result = await playerCustomizationGrantState(db, 123);
   assert.equal(result.capabilities.customizationOwnership, false);  // still not an entitlement check
-  assert.deepEqual(result.library, ["Trainer_Mentat_Helmet_MeshVariant", "Halloween2026_Radsuit_Variant", "Plain_String_Id"]);
+  assert.deepEqual(result.library, ["Trainer_Mentat_Helmet_MeshVariant", "Halloween2026_Radsuit_Variant"]);  // a bare string, an object value, an empty id and a null are ignored, as the write path does
   assert.deepEqual(result.owned, ["Halloween2026_Radsuit_Variant"]);
   assert.equal(calls.some((call) => /^\s*(update|insert|delete)/i.test(call.text)), false);
   const none = await playerCustomizationGrantState(fakeMutationDb([], {}), 123);

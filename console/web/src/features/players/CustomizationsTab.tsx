@@ -44,12 +44,20 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
   // null until the answer says; false means the character has no customization library, so nothing can be shown as Unlocked
   const [libraryAvailable, setLibraryAvailable] = useState<boolean | null>(null);
   const [libraryCount, setLibraryCount] = useState(0);
+  // true after a grant changed something: the rows were updated in place, the library count is still the one from the last load
+  const [libraryStale, setLibraryStale] = useState(false);
+
+  function resetLibrary() {
+    setLibraryAvailable(null);
+    setLibraryCount(0);
+    setLibraryStale(false);
+  }
 
   async function load() {
+    resetLibrary();  // a previous character's library note must not show beside a loading table or an error
     if (!dbPlayerId) {
       setRows([]);
       setGroups([]);
-      setLibraryAvailable(null);
       return;
     }
     setLoading(true);
@@ -73,6 +81,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
     } catch (loadError) {
       setRows([]);
       setGroups([]);
+      resetLibrary();
       setError(friendlyInlineError(loadError));
     } finally {
       setLoading(false);
@@ -94,7 +103,14 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
       : entitlementControlled
         ? " These cosmetics are entitlement-controlled. Delivering their tokens does not grant or verify the required account entitlement."
         : "";
-    if (!(await confirmAction(`Grant ${selection.label} to ${playerName}?\n\n${deliverable} token${deliverable === 1 ? "" : "s"} will be delivered. ${direct ? `${direct} event cosmetics will be unlocked directly. The player must be fully offline. ` : ""}${pending ? `${pending} already pending ${pending === 1 ? "token will" : "tokens will"} be skipped.` : ""}${owned ? ` ${owned} already unlocked will be skipped.` : ""}${dlcWarning}`, {
+    const summary = [
+      `${deliverable} token${deliverable === 1 ? "" : "s"} will be delivered.`,
+      direct ? `${direct} event cosmetics will be unlocked directly. The player must be fully offline.` : "",
+      pending ? `${pending} already pending ${pending === 1 ? "token will" : "tokens will"} be skipped.` : "",
+      owned ? `${owned} already unlocked will be skipped.` : "",
+      dlcWarning.trim()
+    ].filter(Boolean).join(" ");
+    if (!(await confirmAction(`Grant ${selection.label} to ${playerName}?\n\n${summary}`, {
       title: selection.itemId ? "Grant Customization" : "Grant Customization Set",
       confirmLabel: "Grant",
       details: [
@@ -122,6 +138,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
       const statuses = new Map((response.results || []).map((entry) => [String(entry.itemId || ""), String(entry.status || "Available") as CustomizationRow["status"]]));
       setRows((current) => current.map((row) => statuses.has(row.itemId) && row.status !== "Unlocked" ? { ...row, status: statuses.get(row.itemId)! } : row));
       const delivered = response.delivered ?? response.granted;
+      if (delivered || response.unlocked || response.requested) setLibraryStale(true);
       const parts: string[] = [];
       if (delivered) parts.push(`${delivered} delivered`);
       if (response.unlocked) parts.push(`${response.unlocked} unlocked`);
@@ -171,7 +188,17 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
         </div>
         <button disabled={!dbPlayerId || loading || Boolean(busyKey)} onClick={() => void grant({ groupId: "all", label: "all customization sets", count: rows.length })}>Grant All Sets</button>
       </div>
-      <p className="playerAdmin_note">Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements. Available means no matching token is currently pending and the character's customization library does not hold every unlock the cosmetic gives. Unlocked means this character's library already holds it; it does not show that the account owns the DLC or entitlement.{libraryAvailable === false ? " This character has no customization library on record, so no cosmetic can be shown as Unlocked here." : libraryAvailable ? ` The character's library holds ${libraryCount} unlocked customization ${libraryCount === 1 ? "id" : "ids"}.` : ""}</p>
+      <p className="playerAdmin_note">
+        <span>Halloween 2026 cosmetics unlock directly while the player is offline. Other cosmetics use tokens; token delivery does not grant or verify DLC or account entitlements.</span>{" "}
+        <span>Available: no token is pending and the character's customization library does not hold every unlock the cosmetic gives.</span>{" "}
+        <span>Pending: a token is already waiting for the character's next login, so it is not delivered again.</span>{" "}
+        <span>Unlocked: this character's library already holds it; that does not show that the account owns the DLC or entitlement.</span>
+        {libraryAvailable === false && <>{" "}<span>This character has no customization library on record, so no cosmetic can be shown as Unlocked here.</span></>}
+        {libraryAvailable && <>{" "}{libraryCount === 1
+          ? <span>The character's library holds 1 unlocked customization id.</span>
+          : <span>{`The character's library holds ${libraryCount} unlocked customization ids.`}</span>}</>}
+        {libraryAvailable && libraryStale && <>{" "}<span>This count is from the last load; use Reload to refresh it.</span></>}
+      </p>
       <div className="playerAdmin_customizationCards">
         {groups.map((group) => {
           const groupRows = rows.filter((row) => row.groupId === group.id);
@@ -216,7 +243,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
         rowKey={(item) => String(item.itemId)}
         renderCell={(item, column) => column === "image"
           ? <CatalogItemThumb item={{ id: String(item.itemId), name: String(item.name), image: String(item.image || "") }} small />
-          : column === "itemId" ? <code title={String(item.itemId)}>{String(item.itemId)}</code> : column === "status" ? <span className={`badge ${item.status === "Available" || item.status === "Unlocked" ? "ok" : "warn"}`}>{item.status === "Pending" ? "Pending Login" : item.status === "Processing" ? "Delivered" : String(item.status)}</span> : String(item[column] || "")}
+          : column === "itemId" ? <code title={String(item.itemId)}>{String(item.itemId)}</code> : column === "status" ? <span className={item.status === "Unlocked" ? "badge" : `badge ${item.status === "Available" ? "ok" : "warn"}`}>{item.status === "Pending" ? "Pending Login" : item.status === "Processing" ? "Delivered" : String(item.status)}</span> : String(item[column] || "")}
         actionClassName="playerAdmin_schematicActionCell"
         action={(item) => {
           const row = item as unknown as CustomizationRow;

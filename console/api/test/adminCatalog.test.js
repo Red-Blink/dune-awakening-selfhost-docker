@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildCustomizationsAnswer, buildingUnlockStatus, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, grantSkipOptions, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -80,7 +80,13 @@ test("the shipped mapping file holds ids only and lists every listed cosmetic se
     assert.match(item, /^[a-z0-9_.-]{1,200}$/);
     assert.ok(ids.length > 0 && ids.every((id) => /^[a-z0-9_. -]{1,200}$/.test(id)), item);  // one real id has a space (Watershippers Global)
   }
-  assert.equal(loadCustomizationUnlocks(resolve(REAL_REPO_ROOT, "no-such-folder")).size, 0);  // a missing file means nothing is shown as unlocked
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(loadCustomizationUnlocks(resolve(REAL_REPO_ROOT, "no-such-folder")).size, 0);  // a missing file means nothing is shown as unlocked
+  } finally {
+    console.warn = originalWarn;
+  }
   const listed = listCustomizationGrantItems(REAL_REPO_ROOT).filter((item) => !item.directUnlock);
   const known = listed.filter((item) => unlocks.has(item.itemId.toLowerCase()));
   assert.equal(known.length, listed.length, `${known.length} of ${listed.length} listed cosmetics are in the mapping`);
@@ -103,16 +109,20 @@ test("the mapping loader survives a missing, malformed or odd file and picks up 
   const root = mkdtempSync(join(tmpdir(), "unlocks-"));
   const file = join(root, "runtime/data/customization-unlocks.json");
   const logged = [];
-  const originalError = console.error;
-  console.error = (...args) => logged.push(args.join(" "));
+  const originalWarn = console.warn;
+  console.warn = (...args) => logged.push(args.join(" "));
   try {
     mkdirSync(join(root, "runtime/data"), { recursive: true });
     assert.equal(loadCustomizationUnlocks(root).size, 0);  // missing
+    assert.equal(loadCustomizationUnlocks(root).size, 0);
+    assert.equal(logged.length, 1, "a missing file is reported once, not on every request");
+    assert.match(logged[0], /customization-unlocks\.json is missing or cannot be read \(ENOENT\)/);
     writeFileSync(file, "{ not json");
     assert.equal(loadCustomizationUnlocks(root).size, 0);
     assert.equal(loadCustomizationUnlocks(root).size, 0);
-    assert.equal(logged.length, 1, "a bad file is reported once, not on every request");
-    assert.match(logged[0], /customization-unlocks\.json is unreadable/);
+    assert.equal(logged.length, 2, "a bad file is reported once, not on every request");
+    assert.match(logged[1], /customization-unlocks\.json is unreadable \(not valid JSON\)/);
+    assert.doesNotMatch(logged[1], /not json/, "no piece of the file is logged");
     writeFileSync(file, JSON.stringify(["a", "b"]));
     assert.equal(loadCustomizationUnlocks(root).size, 0);  // not an object
     writeFileSync(file, JSON.stringify({ Good_Item: ["Id_One", " ", "", null, "ID_Two"], Bad_Item: "oops", Empty_Item: [], Other: { x: 1 } }));
@@ -121,7 +131,7 @@ test("the mapping loader survives a missing, malformed or odd file and picks up 
     writeFileSync(file, JSON.stringify({ Fresh_Item: ["Fresh_Id"] }));  // a rewrite of the same size or newer is read again
     assert.deepEqual([...loadCustomizationUnlocks(root).keys()], ["fresh_item"]);
   } finally {
-    console.error = originalError;
+    console.warn = originalWarn;
     rmSync(root, { recursive: true, force: true });
   }
 });
@@ -1101,12 +1111,67 @@ test("a group grant skips a pending or Unlocked cosmetic, a single grant still d
   const unlocks = new Map([["a_set_variant", ["a_helmet", "a_top"]], ["b_set_variant", ["b_helmet"]]]);
   const state = { pending: ["B_Set_Variant"], library: customizationLibrarySet(["A_HELMET", "a_Top"]), unlocks };  // mixed case, as the database holds it
   assert.equal(customizationGrantSkipStatus("A_Set_Variant", state), "Unlocked");
-  assert.equal(customizationGrantSkipStatus("A_Set_Variant", state, { single: true }), null);  // delivered when named on its own
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", state, { single: true }), null);  // unlocked only: delivered when named on its own
   assert.equal(customizationGrantSkipStatus("B_Set_Variant", state), "Pending");
   assert.equal(customizationGrantSkipStatus("B_Set_Variant", state, { single: true }), "Pending");
   assert.equal(customizationGrantSkipStatus("C_Unknown", state), null);
   assert.equal(customizationGrantSkipStatus("A_Set_Variant", { ...state, library: null }), null);  // no library: cannot tell, deliver
   assert.equal(customizationGrantSkipStatus("A_Set_Variant", { pending: [], library: customizationLibrarySet(["a_helmet"]), unlocks }), null);  // partial set
+});
+
+test("a cosmetic with a pending token is always skipped, even when every id is already in the library", () => {
+  const unlocks = new Map([["a_set_variant", ["a_helmet", "a_top"]]]);
+  const both = { pending: ["a_set_variant"], library: customizationLibrarySet(["a_helmet", "a_top"]), unlocks };
+  assert.equal(customizationGrantStatus("A_Set_Variant", both), "Unlocked");  // the display keeps Unlocked ahead of Pending
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", both, { single: true }), "Pending");  // but no second token is queued
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", both), "Pending");
+  const unlockedOnly = { ...both, pending: [] };
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", unlockedOnly, { single: true }), null);
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", unlockedOnly), "Unlocked");
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", {}), null);  // a state with nothing in it never throws
+});
+
+test("the grant route treats a request that names an itemId as a single grant", () => {
+  assert.deepEqual(grantSkipOptions({ itemId: "A_Set_Variant", confirmation: "GRANT CUSTOMIZATIONS" }), { single: true });
+  assert.deepEqual(grantSkipOptions({ groupId: "atreides" }), { single: false });
+  assert.deepEqual(grantSkipOptions({ groupId: "all" }), { single: false });
+  assert.deepEqual(grantSkipOptions({}), { single: false });
+  assert.deepEqual(grantSkipOptions(undefined), { single: false });
+  const source = readFileSync(fileURLToPath(new URL("../src/server.js", import.meta.url)), "utf8");
+  const route = source.slice(source.indexOf("async function customizationGrantRoute"), source.indexOf("async function grantPlayerItem"));
+  assert.ok(route.includes("customizationGrantSkipStatus(item.itemId, state, grantSkipOptions(body))"));
+  assert.ok(route.indexOf("customizationGrantSkipStatus(") < route.indexOf("grantPlayerItem(playerId"), "the skip comes before the grant");
+});
+
+test("the customizations answer says whether the character has a library, how many ids it holds, and which rows are Unlocked", () => {
+  const real = listCustomizationGrantItems(REAL_REPO_ROOT).filter((item) => !item.directUnlock);
+  const target = real[0];
+  const ids = loadCustomizationUnlocks(REAL_REPO_ROOT).get(target.itemId.toLowerCase());
+  const capabilities = { customizationOwnership: false, customizationPending: true };
+  const statusOf = (answer, itemId) => answer.rows.find((row) => row.itemId === itemId).status;
+
+  const none = buildCustomizationsAnswer({ capabilities, pending: [], library: null }, REAL_REPO_ROOT);
+  assert.equal(none.libraryAvailable, false);
+  assert.equal(none.libraryCount, 0);
+  assert.equal(none.rows.some((row) => row.status === "Unlocked"), false);
+
+  const empty = buildCustomizationsAnswer({ capabilities, pending: [], library: [] }, REAL_REPO_ROOT);
+  assert.equal(empty.libraryAvailable, true);
+  assert.equal(empty.libraryCount, 0);
+  assert.equal(empty.rows.some((row) => row.status === "Unlocked"), false);
+
+  const full = buildCustomizationsAnswer({ capabilities, pending: [], library: [...ids, ids[0].toUpperCase(), ""] }, REAL_REPO_ROOT);
+  assert.equal(full.libraryAvailable, true);
+  assert.equal(full.libraryCount, new Set(ids).size);  // distinct, lower-cased
+  assert.equal(statusOf(full, target.itemId), "Unlocked");
+  assert.deepEqual(full.capabilities, capabilities);
+  assert.equal(full.groups.length, customizationGrantGroups(REAL_REPO_ROOT).length);
+  assert.equal(full.rows.length, listCustomizationGrantItems(REAL_REPO_ROOT).length);
+
+  const pendingToo = buildCustomizationsAnswer({ capabilities, pending: [target.itemId], library: ids }, REAL_REPO_ROOT);
+  assert.equal(statusOf(pendingToo, target.itemId), "Unlocked");
+  const pendingOnly = buildCustomizationsAnswer({ capabilities, pending: [target.itemId], library: [] }, REAL_REPO_ROOT);
+  assert.equal(statusOf(pendingOnly, target.itemId), "Pending");
 });
 
 test("no shipped cosmetic reads Unlocked for a character whose library is empty", () => {
@@ -1115,11 +1180,4 @@ test("no shipped cosmetic reads Unlocked for a character whose library is empty"
   for (const item of listCustomizationGrantItems(REAL_REPO_ROOT).filter((entry) => !entry.directUnlock)) {
     assert.notEqual(customizationGrantStatus(item.itemId, { library: empty, unlocks }), "Unlocked", item.itemId);
   }
-});
-
-test("the grant route decides the skip with the shared helper before it delivers anything", () => {
-  const source = readFileSync(fileURLToPath(new URL("../src/server.js", import.meta.url)), "utf8");
-  const route = source.slice(source.indexOf("async function customizationGrantRoute"), source.indexOf("async function grantPlayerItem"));
-  assert.match(route, /customizationGrantSkipStatus\(item\.itemId, state, \{ single: Boolean\(body\.itemId\) \}\)/);
-  assert.ok(route.indexOf("customizationGrantSkipStatus(") < route.indexOf("grantPlayerItem(playerId"), "the skip comes before the grant");
 });
