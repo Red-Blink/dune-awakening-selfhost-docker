@@ -899,6 +899,73 @@ function useTwoHeights() {
   });
 }
 
+it("draws Hagga Basin's detail tiles only once its base image is magnified, and never on the Deep Desert", async () => {
+  const hagga = { ...map, image: "/images/maps/hagga-basin.webp", width: 4096, height: 4096, minX: -469392, maxX: 367792, minY: -469392, maxY: 367792 };
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    rows: [{ id: 1, type: "base", name: "Desert Home", base_type: "Sub-Fief", owner_name: "A", map: "HaggaBasin", partition_id: 1, x: 0, y: 0, z: 0 }],
+    overlays: {}, capabilities: { bases: true }, map: hagga, maps: { HaggaBasin: hagga }, defaultMap: "HaggaBasin",
+    partitions: [{ map: "HaggaBasin", partition_id: 1, name: "One", marker_count: 1 }]
+  } as never);
+  const first = renderPanel();
+  await screen.findByRole("button", { name: "Base: Desert Home" });
+  sizeFrame(first.container);
+  const canvasWidth = (container: HTMLElement) => (container.querySelector(".live-map-canvas") as HTMLElement).style.width;
+  // The fit runs a frame after the map loads; at it, the base image is all there is.
+  await waitFor(() => expect(canvasWidth(first.container)).toBe("600px"));
+  expect(first.container.querySelector("img.live-map-image")).not.toBeNull();
+  expect(first.container.querySelectorAll("img.live-map-tile")).toHaveLength(0);
+  fireEvent.change(screen.getByRole("slider", { name: "Zoom" }), { target: { value: "100" } });
+  await waitFor(() => expect(first.container.querySelectorAll("img.live-map-tile").length).toBeGreaterThan(0));
+  expect(first.container.querySelector("img.live-map-image")).not.toBeNull();
+  // Screen readers hear the zoom, not the slider's position.
+  expect(screen.getByRole("slider", { name: "Zoom" }).getAttribute("aria-valuetext")).toBe("600%");
+  // The limit is Hagga's own: 4096 px at 6x, not 8x.
+  expect(canvasWidth(first.container)).toBe("24576px");
+  first.unmount();
+
+  useDeepDesert({ coriolisLayout: null });
+  const second = renderPanel();
+  await screen.findByRole("button", { name: "Base: Sietch Tabr" });
+  sizeFrame(second.container);
+  await waitFor(() => expect(canvasWidth(second.container)).toBe("600px"));
+  fireEvent.change(screen.getByRole("slider", { name: "Zoom" }), { target: { value: "100" } });
+  await waitFor(() => expect(canvasWidth(second.container)).toBe("32768px"));
+  expect(second.container.querySelectorAll("img.live-map-tile")).toHaveLength(0);
+});
+
+it("draws Hagga Basin's hazards as areas in place of their markers, with the Hazard Zones layer", async () => {
+  const hagga = { ...map, image: "/images/maps/hagga-basin.webp", width: 4096, height: 4096, minX: -469392, maxX: 367792, minY: -469392, maxY: 367792 };
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    rows: [
+      { id: 1, type: "base", name: "Desert Home", base_type: "Sub-Fief", owner_name: "A", map: "HaggaBasin", partition_id: 1, x: 0, y: 0, z: 0 },
+      { id: 2, type: "hazard", name: "Hazard_Drumsand", subtype: "Hazard_Drumsand", map: "HaggaBasin", x: 154732, y: 14877, z: 0 }
+    ],
+    overlays: {}, capabilities: { bases: true, hazard: true }, map: hagga, maps: { HaggaBasin: hagga }, defaultMap: "HaggaBasin",
+    knownSubtypes: { hazard: ["Hazard_Drumsand", "Hazard_Quicksand", "Hazard_Radiation"] },
+    partitions: [{ map: "HaggaBasin", partition_id: 1, name: "One", marker_count: 1 }]
+  } as never);
+  const { container } = renderPanel();
+  await screen.findByRole("button", { name: "Base: Desert Home" });
+  // Off by default, like the markers were.
+  expect(container.querySelector("svg.live-map-hazards")).toBeNull();
+  const hazardRow = [...container.querySelectorAll(".live-map-layer")].find((row) => row.textContent?.startsWith("Hazard Zones"))!;
+  fireEvent.click(hazardRow.querySelector("input[type=checkbox]")!);
+  await waitFor(() => expect(container.querySelector("svg.live-map-hazards")).not.toBeNull());
+  expect(container.querySelector(".live-map-hazards .hazard-drumsand")).not.toBeNull();
+  expect(screen.queryByRole("button", { name: /^Hazard Zones?:/ })).toBeNull();
+  // The legend counts and draws the areas, not the one marker.
+  expect(hazardRow.querySelector(".muted")!.textContent).toBe("150");
+  fireEvent.click(hazardRow.querySelector("button.live-map-layer-expand")!);
+  const subRow = (name: RegExp) => [...container.querySelectorAll(".live-map-layer-sub")].find((row) => name.test(row.textContent || ""))!;
+  expect([/Drumsand/, /Quicksand/, /Radiation/].map((name) => [subRow(name).querySelector(".muted")!.textContent, subRow(name).querySelector(".live-map-legend-dot")!.className.match(/hazard-area-\w+/)?.[0]]))
+    .toEqual([["34", "hazard-area-drumsand"], ["113", "hazard-area-quicksand"], ["3", "hazard-area-radiation"]]);
+  // A sub-type switches its own kind off.
+  const drumRow = subRow(/Drumsand/);
+  fireEvent.click(drumRow.querySelector("input[type=checkbox]")!);
+  await waitFor(() => expect(container.querySelector(".live-map-hazards .hazard-drumsand")).toBeNull());
+  expect(container.querySelector(".live-map-hazards .hazard-quicksand")).not.toBeNull();
+});
+
 it("offers tilt only while the rendered terrain is drawing", async () => {
   // Hagga Basin: a flat image, which cannot tilt.
   const hagga = renderPanel();

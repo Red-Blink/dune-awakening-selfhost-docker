@@ -12,12 +12,14 @@ import {
   liveMapCamera,
   liveMapMinimumZoom,
   liveMapPixelsToWorld,
-  MAX_LIVE_MAP_ZOOM,
+  liveMapMaximumZoom,
   panScrollDelta,
+  sliderToZoom,
   terrainViewport,
   visibleWorldRect,
   worldToLiveMapPoint,
   zoomCentreFor,
+  zoomToSlider,
   type LiveMapPoint
 } from "./liveMapGeometry";
 import { MAX_TILT, projectToScreen, screenToWorldAtZ, type TerrainCamera } from "./terrain/terrainCamera";
@@ -25,6 +27,10 @@ import type { TerrainApi } from "./terrain/DeepDesertTerrain";
 import { regionShapesFor } from "./liveMapRegions";
 import { labelAnchorInView, projectSectorLabels, sectorForWorldPoint, sectorGridFor } from "./liveMapSectorGrid";
 import { LiveMapCompass } from "./LiveMapCompass";
+import { LiveMapTiles } from "./LiveMapTiles";
+import { LiveMapHazards } from "./LiveMapHazards";
+import { HAZARD_KINDS, HAZARD_SUBTYPE, hasLiveMapHazards, hazardAreaCounts, hazardSwatchKind } from "./liveMapHazardSet";
+import { hasLiveMapTiles } from "./liveMapTileSet";
 
 // On-screen size of a sector label, in CSS pixels. The SVG is drawn in map-pixel
 // space and scaled by zoom, so the font size is divided back out to keep it
@@ -517,7 +523,12 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   const layerVisible = topLevelVisible.filter((marker) => !marker.subtype || subtypeFilters[String(marker.type)]?.[marker.subtype] !== false);
   const visible = layerVisible.filter((marker) => liveMapMarkerMatchesSearch(marker, markerSearch));
   const searching = markerSearch.trim() !== "";
-  const plotted = visible.filter((marker) => Number.isFinite(Number(marker.x)) && Number.isFinite(Number(marker.y)));
+  // Where the map draws hazards as areas, their point markers would only clutter them.
+  const hazardAreas = hasLiveMapHazards(activeMap?.key);
+  const hazardAreaCount = useMemo(() => hazardAreaCounts(activeMap?.key), [activeMap?.key]);
+  const plotted = visible.filter((marker) => Number.isFinite(Number(marker.x)) && Number.isFinite(Number(marker.y)) && !(hazardAreas && marker.type === "hazard"));
+  // Off with the layer, and with the server's hazard capability, whose absence hides the layer's toggle.
+  const hazardKinds = useMemo(() => new Set(filters.hazard === false || capabilities.hazard === false ? [] : HAZARD_KINDS.filter((kind) => subtypeFilters.hazard?.[HAZARD_SUBTYPE[kind]] !== false)), [filters.hazard, capabilities.hazard, subtypeFilters.hazard]);
   const displayRows = visible.filter((marker) => TABLE_MARKER_TYPES.has(String(marker.type))).map((marker) => ({ ...marker, display_name: friendlyMarkerName(marker), raw_name: marker.name || marker.id }));
   const markerCounts = countMarkers(visible);
   const subtypeCounts = countBySubtype(topLevelVisible);
@@ -538,7 +549,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   const inBounds = activeMap ? plotted.map((marker) => ({ marker, point: worldToLiveMapPoint(marker, activeMap) })).filter((item) => item.point?.inBounds) as { marker: LiveMapMarker; point: LiveMapPoint }[] : [];
   const targetPoint = target && activeMap ? worldToLiveMapPoint({ x: target.x, y: target.y }, activeMap) : null;
   const minimumZoom = liveMapMinimumZoom(activeMap, frameRef.current);
-  const zoomMinPercent = Math.round(minimumZoom * 100);
+  const maximumZoom = liveMapMaximumZoom(activeMap?.key);
   // The rendered terrain is an upgrade over the flat image, never a replacement:
   // anything missing here just means the image is used, with no error state.
   //
@@ -729,9 +740,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
     ? projectSectorLabels(view3d.camera, SECTOR_LABEL_PX * 1.6, SECTOR_LABEL_PX * SECTOR_LABEL_PX * 4)
     : null;
 
-  const zoomMaxPercent = Math.round(MAX_LIVE_MAP_ZOOM * 100);
-  const zoomValuePercent = Math.round(zoom * 100);
-  const zoomProgressPercent = Math.max(0, Math.min(100, ((zoomValuePercent - zoomMinPercent) / Math.max(1, zoomMaxPercent - zoomMinPercent)) * 100));
+  const zoomProgressPercent = zoomToSlider(zoom, minimumZoom, maximumZoom);
   const zoomDisplayPercent = Math.round(zoomProgressPercent);
   function chooseMap(nextKey: string) {
     const nextMap = maps[nextKey];
@@ -836,7 +845,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
     const frame = frameRef.current;
     const canvas = canvasRef.current;
     const oldZoom = zoom;
-    const next = clampLiveMapZoom(nextZoom, liveMapMinimumZoom(activeMap, frame));
+    const next = clampLiveMapZoom(nextZoom, liveMapMinimumZoom(activeMap, frame), liveMapMaximumZoom(activeMap?.key));
     if (!frame) {
       setZoom(next);
       return;
@@ -1090,7 +1099,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
         <div className="live-map-view-summary">
           <span className="live-map-view-label">Overview</span>
           <div className="key-value-grid live-map-stats">
-            <div className="key-value-item"><span>Visible</span><strong>{visible.length}</strong></div>
+            <div className="key-value-item"><span>Visible</span><strong>{visible.length - (hazardAreas ? markerCounts.hazard || 0 : 0)}</strong></div>
             <div className="key-value-item"><span>In Bounds</span><strong>{inBounds.length}</strong></div>
             <div className="key-value-item"><span>Zoom</span><strong>{zoomDisplayPercent}%</strong></div>
             {activePartition && <div className="key-value-item"><span>Partition Status</span><strong>{partitionRuntimeStatus}</strong></div>}
@@ -1388,7 +1397,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
               <label className="checkbox-row live-map-layer">
                 <button type="button" className="live-map-layer-expand" aria-label={expanded ? "Collapse" : "Expand"} onClick={() => setExpandedGroups((prev) => ({ ...prev, [key]: !prev[key] }))}>{expanded ? <Minus size={12} aria-hidden="true" /> : <Plus size={12} aria-hidden="true" />}</button>
                 <span className="live-map-layer-label">{friendlyMarkerType(key)}</span>
-                <span className="muted">{markerCounts[key] || 0}</span>
+                <span className="muted">{key === "hazard" && hazardAreas ? Object.values(hazardAreaCount).reduce((sum, n) => sum + n, 0) : markerCounts[key] || 0}</span>
                 <span className="live-map-legend-dot-spacer" aria-hidden="true" />
                 <IndeterminateCheckbox checked={allChecked} indeterminate={!allChecked && !noneChecked} onChange={toggleParent} />
               </label>
@@ -1398,8 +1407,8 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                   const displayLabel = subtypeLabels[key]?.[subtype] || label;
                   return <label key={subtype} className="checkbox-row live-map-layer live-map-layer-sub">
                     <span className="live-map-layer-label">{spaceWords(displayLabel)}</span>
-                    <span className="muted">{subtypeCounts[key]?.[subtype] || 0}</span>
-                    <span className={`live-map-legend-dot marker-${key} subtype-${subtype.toLowerCase()}`} />
+                    <span className="muted">{key === "hazard" && hazardAreas ? hazardAreaCount[subtype] || 0 : subtypeCounts[key]?.[subtype] || 0}</span>
+                    <span className={`live-map-legend-dot marker-${key} subtype-${subtype.toLowerCase()}${key === "hazard" && hazardAreas && hazardSwatchKind(subtype) ? ` hazard-area hazard-area-${hazardSwatchKind(subtype)}` : ""}`} />
                     <input type="checkbox" checked={checked} onChange={() => {
                       const nextSubtypeState = { ...subtypeFilters[key], [subtype]: !checked };
                       setSubtypeFilters({ ...subtypeFilters, [key]: nextSubtypeState });
@@ -1463,7 +1472,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
           <button onClick={() => setZoomAround(zoom * 1.18)}>Zoom In</button>
           <button onClick={() => setZoomAround(zoom * 0.84)}>Zoom Out</button>
           <button onClick={fitLiveMapView}>Fit Map</button>
-          <label>Zoom<input className="live-map-zoom-range" type="range" min={zoomMinPercent} max={zoomMaxPercent} value={zoomValuePercent} style={{ "--zoom-progress": `${zoomProgressPercent}%` } as React.CSSProperties} onChange={(event) => setZoomAround(Number(event.target.value) / 100)} /></label>
+          <label>Zoom<input className="live-map-zoom-range" type="range" min={0} max={100} step={0.25} value={zoomProgressPercent} aria-valuetext={`${Math.round(zoom * 100)}%`} style={{ "--zoom-progress": `${zoomProgressPercent}%` } as React.CSSProperties} onChange={(event) => setZoomAround(sliderToZoom(Number(event.target.value), minimumZoom, maximumZoom))} /></label>
           {can3D && <label>Tilt<input className="live-map-zoom-range live-map-tilt-range" type="range" min={0} max={Math.round((MAX_TILT * 180) / Math.PI)} step={1} value={Math.round((tilt * 180) / Math.PI)} style={{ "--zoom-progress": `${(tilt / MAX_TILT) * 100}%` } as React.CSSProperties} onChange={(event) => setTilt((Number(event.target.value) * Math.PI) / 180)} /></label>}
           {can3D && <button onClick={() => { setTilt(0); setYaw(0); }} disabled={!is3D}>Top-Down</button>}
           <span className="muted">Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.{can3D ? " Right-drag to tilt and rotate." : ""}</span>
@@ -1517,6 +1526,8 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                   </Suspense>
                 </>
               : activeMap.image ? <img className="live-map-image" src={activeMap.image} alt={activeMap.label} draggable={false} /> : <div className="live-map-placeholder">{activeMap.label}</div>}
+            {hasLiveMapTiles(activeMap.key) && <LiveMapTiles key={activeMap.key} mapKey={activeMap.key} mapWidth={Math.floor(activeMap.width * zoom)} mapHeight={Math.floor(activeMap.height * zoom)} frameRef={frameRef} />}
+            {hazardAreas && !is3D && <LiveMapHazards config={activeMap} zoom={zoom} kinds={hazardKinds} />}
             {showIceShelf && activeMap.iceShelfImage && <img className="live-map-image live-map-ice-shelf" src={activeMap.iceShelfImage} alt="" draggable={false} />}
             {showRegions && regionShapes.length > 0 && !is3D && <svg className="live-map-regions" viewBox={`0 0 ${activeMap.width} ${activeMap.height}`} width={Math.floor(activeMap.width * zoom)} height={Math.floor(activeMap.height * zoom)} aria-hidden="true">
               {regionShapes.map((region) => <g key={region.name}>
