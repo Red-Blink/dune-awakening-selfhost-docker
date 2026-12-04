@@ -8659,7 +8659,7 @@ export async function portalLandsraad(db, playerControllerId) {
 // A guarded section that fails is left out and reported through its capability; the reason goes to the API's error output so a
 // database that is failing can be told from a build that lacks the table.
 function skippedSection(section, error) {
-  console.error(`playerLandsraad: ${section} skipped (${error?.message || "unknown error"})`);
+  console.error(`playerLandsraad: ${section} skipped (${redact(error?.message || "unknown error").slice(0, 200)})`);
 }
 
 // One character's Landsraad standing for the current term (read-only).

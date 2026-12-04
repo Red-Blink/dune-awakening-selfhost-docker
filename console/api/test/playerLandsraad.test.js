@@ -285,6 +285,10 @@ test("player landsraad degrades one section, not the whole answer, when a reward
   const state = await playerLandsraad(fakeDb({ failOn: "join dune\\.landsraad_one_time_house_rewards" }), "1001");
   assert.equal(state.tasks[0].oneTimeSwatchStatus, "collected");
   assert.equal(state.tasks[0].tiers.length, 3);
+  // The definition and the one-time table are readable but the swatch-state read failed: the house with no record cannot be called "none".
+  assert.equal(state.capabilities.oneTimeRewards, true);
+  assert.equal(state.tasks[1].oneTimeSwatchStatus, null);
+  assert.equal(state.tasks[1].oneTimeSwatchHeld, null);
   // A failed swatch-state read keeps the swatch definition, so the swatch row is still not listed as a pending reward.
   const swatchRow = { house_name: "DA_HouseAlexin", template_id: "Alexin_Placeables_Swatch", amount: 1, last_updated: "x" };
   const kept = await playerLandsraad(fakeDb({ failOn: "join dune\.landsraad_one_time_house_rewards", pendingRows: [swatchRow] }), "1001");
@@ -297,6 +301,10 @@ test("player landsraad does not join factions on a build without that table", as
   const db = fakeDb({ missing: ["factions"] });
   const result = await playerLandsraad(db, "1001");
   assert.ok(!db.calls.some((call) => call.text.includes("dune.factions")), "no factions join");
+  const call = db.calls.find((entry) => entry.text.includes("from dune.landsraad_tasks t"));
+  assert.match(call.text, /'' as winning_faction/);
+  assert.ok(!/wf\./.test(call.text), "no reference to the factions alias");
+  assert.equal(result.tasks.length, 2);
 });
 
 test("player landsraad sums contributions per task in SQL, from a double-precision cast of the column", async () => {
@@ -318,6 +326,8 @@ test("player landsraad falls back to constants when the task table lacks board, 
   assert.match(call.text, /false as completed/);
   assert.match(call.text, /order by t\.id, t\.id/);
   assert.ok(!call.text.includes("dune.factions"), "no factions join without winning_faction_id");
+  assert.match(call.text, /'' as winning_faction/);
+  assert.ok(!/wf\./.test(call.text), "no reference to the factions alias");
   assert.equal(result.tasks.length, 2);
 });
 
@@ -409,6 +419,14 @@ test("player landsraad answers an unsupported build with the same shape: capabil
   assert.equal(result.term, null);
   assert.deepEqual(result.tasks, []);
   assert.deepEqual(result.tasks.map((task) => task.taskId), []);
+});
+
+test("player landsraad answers an unsupported build when only the decree term table is missing", async () => {
+  const result = await playerLandsraad(fakeDb({ missing: ["landsraad_decree_term"] }), "1001");
+  assert.deepEqual(result.capabilities, { landsraad: false });
+  assert.match(result.reason, /landsraad_decree_term/);
+  assert.equal(result.term, null);
+  assert.deepEqual(result.tasks, []);
 });
 
 test("player landsraad rejects an unknown character and a non-numeric id", async () => {
