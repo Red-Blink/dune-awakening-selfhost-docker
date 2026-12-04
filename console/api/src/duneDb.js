@@ -3159,6 +3159,14 @@ export async function playerIntel(db, id) {
   };
 }
 
+// A saved stack count is a plain decimal whole number of at least 0 (up to nine digits). A blank string, a negative or
+// fractional number, a hex, binary or exponent form, or any non-numeric value is "unknown" (null), not a count.
+function frostbiteStackCount(value) {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  return /^\d{1,9}$/.test(text) ? Number(text) : null;
+}
+
 export async function playerVitals(db, id) {
   if (!(await supportsPlayerVitals(db))) {
     return unsupported("vitals", ["dune.actors (gas_attributes column)", "dune.player_state", "dune.actor_fgl_entities", "dune.fgl_entities"]);
@@ -3180,7 +3188,8 @@ export async function playerVitals(db, id) {
              (gas_attributes->'DuneHydrationAttributeSet'->'HeatExhaustion'->>'CurrentValue')::numeric as heat_exhaustion,
              ${hasProperties ? "(properties->'BP_DunePlayerCharacter_C'->>'m_bHeatstroke')" : "null::text"} as sunstroke,
              (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelCurrent'->>'CurrentValue')::numeric as cold_level,
-             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelMax'->>'CurrentValue')::numeric as cold_level_max
+             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelMax'->>'CurrentValue')::numeric as cold_level_max,
+             ${hasProperties ? "(properties->'ColdnessLevelActorComponent'->>'m_PersistedFrostbiteStackCount')" : "null::text"} as frostbite_stacks
       from dune.actors
       where id = $1`, [player.actorId]),
     hasSpecTracks
@@ -3219,6 +3228,9 @@ export async function playerVitals(db, id) {
     coldLevel,
     maxColdLevel,
     maxColdLevelEstimated: coldLevel === null ? null : storedColdMax === null || storedColdMax <= 0,
+    // The game's persisted Frostbite stack count (ColdnessLevelActorComponent.m_PersistedFrostbiteStackCount),
+    // read as text and converted so another shape cannot fail the query. Null when the save has none.
+    frostbiteStacks: frostbiteStackCount(gas?.frostbite_stacks),
     frostbiteStage: stage,
     frostbiteStageName: stage === null ? null : FROSTBITE_STAGE_NAMES[stage],
     frostbiteThresholds: FROSTBITE_THRESHOLDS
