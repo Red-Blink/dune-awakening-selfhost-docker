@@ -486,6 +486,10 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   // a response is only ever applied if no newer request has been issued since.
   const spiceFieldRequestSeqRef = useRef(0);
   const modifierTargetSeqRef = useRef(0);
+  // Bumped by Discard Changes. A save that sees it change while it runs
+  // reloads plainly: the operator dropped every edit, including ones made
+  // during the save, so none of them may come back with the reload.
+  const modifierDiscardSeqRef = useRef(0);
   // The latest render's modifier target and unsaved-edit state. A maps task
   // can run for minutes, so the refresh at its end reads this ref instead of
   // the values captured when the task was queued.
@@ -828,10 +832,10 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const next = await mapsApi.userSettingsSchema();
     setSchema(next);
   }
-  function applyUserEngineValues(stdout: string) {
+  function applyUserEngineValues(stdout: string, draftAtSave?: Record<string, string>) {
     const parsed = parseUserSettingsMap(stdout || "");
     setEngineValues(parsed);
-    setEngineDraft(parsed);
+    setEngineDraft((current) => keepEditsMadeDuringSave(parsed, current, draftAtSave));
   }
   async function loadUserEngineValues() {
     const values = await mapsApi.userEngine();
@@ -873,11 +877,12 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   // isCurrent: false once another "Applies To" target has been picked since
   // this request started, so a late response cannot overwrite the newer
   // target's values.
-  async function loadSelectedEngineSettings(mapName: string, partitionId?: string, isCurrent: () => boolean = () => true) {
+  // draftAtSave: given by a save's reload, so edits made while it ran survive.
+  async function loadSelectedEngineSettings(mapName: string, partitionId?: string, isCurrent: () => boolean = () => true, draftAtSave?: Record<string, string>) {
     if (mapName === "__global__") {
       const [values, raw] = await Promise.all([mapsApi.userEngine(), mapsApi.rawUserSettings("engine")]);
       if (!isCurrent()) return;
-      applyUserEngineValues(values.stdout || "");
+      applyUserEngineValues(values.stdout || "", draftAtSave);
       setEngineValuesTargetKey(settingsTargetKey("__global__", ""));
       setRawEngine(raw.content || "");
       setRawEngineOriginal(raw.content || "");
@@ -888,15 +893,15 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     if (!isCurrent()) return;
     const parsed = parseUserSettingsMap(values.stdout || "");
     setEngineValues(parsed);
-    setEngineDraft(parsed);
+    setEngineDraft((current) => keepEditsMadeDuringSave(parsed, current, draftAtSave));
     setEngineValuesTargetKey(settingsTargetKey(mapName, partitionId || ""));
   }
-  async function loadSelectedSettings(mapName: string, partitionId?: string, isCurrent: () => boolean = () => true) {
+  async function loadSelectedSettings(mapName: string, partitionId?: string, isCurrent: () => boolean = () => true, draftAtSave?: Record<string, string>) {
     const [values, raw] = await Promise.all([mapsApi.userGame(mapName, partitionId), mapsApi.rawUserSettings("game", mapName, partitionId)]);
     if (!isCurrent()) return;
     const parsed = parseUserSettingsMap(values.stdout || "");
     setGameValues(parsed);
-    setGameDraft(parsed);
+    setGameDraft((current) => keepEditsMadeDuringSave(parsed, current, draftAtSave));
     // userGameName/effectiveUserGamePartitionId flip synchronously on target
     // selection, one render before this resolves -- this key lets derived
     // state tell "gameValues is still the previous (or empty) target's" apart
@@ -907,20 +912,20 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     setRawGame(raw.content || "");
     setRawGameOriginal(raw.content || "");
   }
-  async function loadSelectedServerCustomSettings(mapName: string, partitionId?: string, isCurrent: () => boolean = () => true) {
+  async function loadSelectedServerCustomSettings(mapName: string, partitionId?: string, isCurrent: () => boolean = () => true, draftAtSave?: Record<string, string>) {
     const scope = mapName === "__global__" ? "serverCustomGlobal" : partitionId ? "serverCustomPartition" : "serverCustomMap";
     const values = await mapsApi.userSettingsValues(scope, mapName === "__global__" ? "Survival_1" : mapName, partitionId);
     if (!isCurrent()) return;
     const parsed = parseUserSettingsMap(values.stdout || "");
     setServerCustomValues(parsed);
-    setServerCustomDraft(parsed);
+    setServerCustomDraft((current) => keepEditsMadeDuringSave(parsed, current, draftAtSave));
     setServerCustomValuesTargetKey(settingsTargetKey(mapName, mapName === "__global__" ? "" : partitionId || ""));
   }
   // Spice Field settings are UserGame.ini fields (MAP_FIELDS, category "Spice
   // Fields"), shown under "Resources, Spice & Loot" in the Modifiers editor.
   // They follow the shared "Applies To" target (see selectModifierTarget):
   // Global, or that target's own map/partition scope once one is picked.
-  async function loadSpiceFieldSettings(mapName?: string, partitionId?: string) {
+  async function loadSpiceFieldSettings(mapName?: string, partitionId?: string, draftAtSave?: Record<string, string>) {
     const target = mapName || "__global__";
     const seq = ++spiceFieldRequestSeqRef.current;
     const values = await mapsApi.userGame(target, target === "__global__" ? undefined : partitionId);
@@ -930,7 +935,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     if (seq !== spiceFieldRequestSeqRef.current) return;
     const parsed = parseUserSettingsMap(values.stdout || "");
     setSpiceFieldValues(parsed);
-    setSpiceFieldDraft(parsed);
+    setSpiceFieldDraft((current) => keepEditsMadeDuringSave(parsed, current, draftAtSave));
     // Same staleness guard as loadSelectedSettings' gameValuesTargetKey: an
     // in-flight fetch for a target the operator has since navigated away from
     // must not be trusted just because it happened to resolve. Comparing this
@@ -1641,12 +1646,16 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     && (modifierQuickFilter !== "changed" || modifierChanged(field))
     && (modifierQuickFilter !== "client" || Boolean(field.clientFile)));
   const visibleModifierGroups = groupFieldsByTopic(visibleModifierEntries);
+  // Custom Settings are spread over several topics; their file note shows once,
+  // on the first visible group that holds one.
+  const customSettingsNoteTopic = visibleModifierGroups.find((group) => group.entries.some((entry) => entry.source === "serverCustom"))?.topic;
   const dirtyModifierSources = modifierSources.filter((source) => source.dirty.length > 0);
   const modifierDirtyCount = dirtyModifierSources.reduce((total, source) => total + source.dirty.length, 0);
   function changeModifier(fieldId: string, value: string) {
     modifierSourceById.get(fieldId)?.setDraft((current) => ({ ...current, [fieldId]: value }));
   }
   function discardModifierDrafts() {
+    modifierDiscardSeqRef.current += 1;
     setEngineDraft(engineValues);
     setGameDraft(gameValues);
     setServerCustomDraft(serverCustomValues);
@@ -1817,6 +1826,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     // The reload after the save is for this target only: one picked while the
     // save runs has loaded its own values already.
     const targetSeq = modifierTargetSeqRef.current;
+    const discardSeq = modifierDiscardSeqRef.current;
+    const editsSince = (draft: Record<string, string>) => discardSeq === modifierDiscardSeqRef.current ? draft : undefined;
     const isCurrent = () => targetSeq === modifierTargetSeqRef.current;
     const choice = await confirmSettingsRestart("UserEngine", settingsRestartTarget(scope, engineMapName, enginePartitionId));
     if (choice === "cancel") return;
@@ -1833,7 +1844,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "UserEngine Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope) : undefined, restartAcceptedMessage: "Changes saved successfully. The maps are restarting and should be back up soon." }
     );
-    if (isCurrent()) await loadSelectedEngineSettings(engineMapName, enginePartitionId || undefined, isCurrent);
+    if (isCurrent()) await loadSelectedEngineSettings(engineMapName, enginePartitionId || undefined, isCurrent, editsSince(engineDraft));
     await refreshDeferredRestartPending();
   }
   async function saveSelectedMapSettings(row: Record<string, unknown>) {
@@ -2255,6 +2266,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const map = isUserGameGlobal ? "Survival_1" : userGameName;
     const partitionId = isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined;
     const targetSeq = modifierTargetSeqRef.current;
+    const discardSeq = modifierDiscardSeqRef.current;
+    const editsSince = (draft: Record<string, string>) => discardSeq === modifierDiscardSeqRef.current ? draft : undefined;
     const isCurrent = () => targetSeq === modifierTargetSeqRef.current;
     const choice = await confirmSettingsRestart("UserGame", settingsRestartTarget(scope, map, partitionId));
     if (choice === "cancel") return;
@@ -2264,7 +2277,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "UserGame Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope, map, partitionId) : undefined, restartAcceptedMessage: "Changes saved successfully. The maps are restarting and should be back up soon." }
     );
-    if (isCurrent()) await loadSelectedSettings(userGameName, partitionId, isCurrent);
+    if (isCurrent()) await loadSelectedSettings(userGameName, partitionId, isCurrent, editsSince(gameDraft));
     await refreshDeferredRestartPending();
   }
   async function saveServerCustom() {
@@ -2273,6 +2286,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const map = isUserGameGlobal ? "Survival_1" : userGameName;
     const partitionId = isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined;
     const targetSeq = modifierTargetSeqRef.current;
+    const discardSeq = modifierDiscardSeqRef.current;
+    const editsSince = (draft: Record<string, string>) => discardSeq === modifierDiscardSeqRef.current ? draft : undefined;
     const isCurrent = () => targetSeq === modifierTargetSeqRef.current;
     const choice = await confirmSettingsRestart("ServerSettings", settingsRestartTarget(scope, map, partitionId));
     if (choice === "cancel") return;
@@ -2282,7 +2297,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "Custom Settings Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope, map, partitionId) : undefined, restartAcceptedMessage: "Changes saved successfully. The affected maps are restarting and should be back up soon." }
     );
-    if (isCurrent()) await loadSelectedServerCustomSettings(userGameName, partitionId, isCurrent);
+    if (isCurrent()) await loadSelectedServerCustomSettings(userGameName, partitionId, isCurrent, editsSince(serverCustomDraft));
     await refreshDeferredRestartPending();
   }
   async function saveSpiceFields() {
@@ -2296,6 +2311,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const map = spiceIsGlobal ? "Survival_1" : userGameName;
     const partitionId = spiceIsGlobal ? undefined : effectiveUserGamePartitionId || undefined;
     const targetSeq = modifierTargetSeqRef.current;
+    const discardSeq = modifierDiscardSeqRef.current;
+    const editsSince = (draft: Record<string, string>) => discardSeq === modifierDiscardSeqRef.current ? draft : undefined;
     const choice = await confirmSettingsRestart("UserGame", settingsRestartTarget(scope, map, partitionId));
     if (choice === "cancel") return;
     await runTaskAndRefresh(
@@ -2306,7 +2323,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     );
     // A target picked meanwhile has started its own Spice Field load, which
     // also drops any request issued before it.
-    if (targetSeq === modifierTargetSeqRef.current) await loadSpiceFieldSettings(spiceIsGlobal ? undefined : userGameName, partitionId);
+    if (targetSeq === modifierTargetSeqRef.current) await loadSpiceFieldSettings(spiceIsGlobal ? undefined : userGameName, partitionId, editsSince(spiceFieldDraft));
     await refreshDeferredRestartPending();
   }
   async function saveRaw(kind: "engine" | "game") {
@@ -2881,7 +2898,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                   <span className="muted">{group.entries.length} setting{group.entries.length === 1 ? "" : "s"}</span>
                   <span className="modifier-topic-sources" title="Files these settings are saved to">{[...new Set(group.entries.map((entry) => modifierSourceById.get(entry.field.id)?.file))].join(" · ")}</span>
                 </header>
-                {group.entries.some((entry) => entry.source === "serverCustom") && <p className="muted modifier-note"><Info size={14} aria-hidden="true" /> Custom Settings are official Patch 1.5 settings stored in <code>Saved/Config/LinuxServer/ServerCustomSettings.ini</code>. Dune Docker keeps <code>DifficultyLevel=Custom</code> and preserves unmanaged file values.</p>}
+                {group.topic === customSettingsNoteTopic && <p className="muted modifier-note"><Info size={14} aria-hidden="true" /> Custom Settings are official Patch 1.5 settings stored in <code>Saved/Config/LinuxServer/ServerCustomSettings.ini</code>. Dune Docker keeps <code>DifficultyLevel=Custom</code> and preserves unmanaged file values.</p>}
                 {group.entries.some((entry) => entry.source === "spice") && <p className="muted modifier-note"><Info size={14} aria-hidden="true" /> Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; the Spice Field settings here are the supported controls that remain.</p>}
                 {group.topic === "combat" && group.entries.some(({ field }) => COMBAT_SETTING_IDS.includes(field.id)) && <CombatSettingsNotice row={selectedCombatSettings} hasUnsavedChanges={gameDirty.length > 0 || serverCustomDirty.length > 0} />}
                 <SettingsCardGrid fields={group.entries.map((entry) => entry.field)} values={modifierValues} onChange={changeModifier} viewMode={modifierViewMode} matchRegionControls={[
@@ -3774,6 +3791,15 @@ export function modifiedSettingsFields(fields: UserSettingField[], saved: Record
     const draftValue = draft[field.id] ?? field.default ?? "";
     return isModifiedFromDefault(field, savedValue) || isModifiedFromDefault(field, draftValue);
   });
+}
+
+// The values a reload after a save brings, with every edit made while the save
+// ran kept: a field whose draft no longer matches what was being saved was
+// changed meanwhile, and the reload must not throw that change away.
+export function keepEditsMadeDuringSave(loaded: Record<string, string>, current: Record<string, string>, draftAtSave?: Record<string, string>) {
+  if (!draftAtSave) return loaded;
+  const editedMeanwhile = Object.entries(current).filter(([fieldId, value]) => value !== (draftAtSave[fieldId] ?? ""));
+  return editedMeanwhile.length ? { ...loaded, ...Object.fromEntries(editedMeanwhile) } : loaded;
 }
 
 export function changedKeys(original: Record<string, string>, draft: Record<string, string>, fields: UserSettingField[]) {

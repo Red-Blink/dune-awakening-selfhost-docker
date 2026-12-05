@@ -294,7 +294,8 @@ describe("MapsPanel modifier availability", () => {
     expect(api.userSettingsValues).toHaveBeenCalledWith("serverCustomPartition", "Overmap", "2");
     // Each topic names the file its settings are written to.
     expect(screen.getAllByText("ServerCustomSettings.ini").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("DifficultyLevel=Custom").length).toBeGreaterThan(0);
+    // Custom Settings span several topics here; their file note shows once.
+    expect(screen.getAllByText("DifficultyLevel=Custom")).toHaveLength(1);
 
     const pvpMode = screen.getByDisplayValue("Limited");
     expect(pvpMode.tagName).toBe("SELECT");
@@ -596,6 +597,91 @@ describe("MapsPanel modifier availability", () => {
     expect(screen.getByLabelText("Hunt Speed")).toHaveValue(8);
     fireEvent.change(screen.getByLabelText("Hunt Speed"), { target: { value: "9" } });
     expect(screen.getByRole("button", { name: "Save UserGame" })).toBeEnabled();
+  });
+
+  it("keeps an edit to the same file made while that file is being saved", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
+    const huntSpeed = { scope: "game", id: "sandworm_hunt_speed", section: "/Script/DuneSandbox.SandwormSettings", key: "m_HuntSpeed", label: "Hunt Speed", default: "1.0", type: "number", clientFile: "", category: "", description: "" };
+    const wormCount = { ...huntSpeed, id: "sandworm_max_count", key: "m_MaxWorms", label: "Max Worms", default: "4" };
+    api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], game: [huntSpeed, wormCount], partition: [huntSpeed, wormCount], serverCustom: [] });
+    api.userGame.mockResolvedValue({ stdout: "sandworm_hunt_speed\t1.0\nsandworm_max_count\t4\n" });
+    api.userSettingsValues.mockResolvedValue({ stdout: "" });
+    api.saveUserSettings.mockResolvedValue({ task: { id: "save-1", status: "running" } });
+    let finishTask: () => void = () => {};
+    const waitForTask = vi.fn().mockImplementation(() => new Promise((resolve) => { finishTask = () => resolve({ id: "save-1", status: "succeeded" }); }));
+
+    renderMapsPanel(undefined, waitForTask);
+    await openModifiersTab();
+    fireEvent.change(await screen.findByLabelText("Hunt Speed"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalled());
+    await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(expect.objectContaining({ values: { sandworm_hunt_speed: "3" } })));
+
+    // The server now holds the saved value; an edit to another UserGame field
+    // made while the save ran is not part of it and must survive the reload.
+    api.userGame.mockResolvedValue({ stdout: "sandworm_hunt_speed\t3\nsandworm_max_count\t4\n" });
+    fireEvent.change(screen.getByLabelText("Max Worms"), { target: { value: "7" } });
+    finishTask();
+    await waitFor(() => expect(screen.getByLabelText("Hunt Speed")).toHaveValue(3));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByLabelText("Max Worms")).toHaveValue(7);
+    expect(screen.getByRole("region", { name: "Unsaved modifier changes" })).toHaveTextContent("UserGame (1)");
+  });
+
+  it("keeps edits made during UserEngine and Custom Settings saves, and drops them after Discard Changes", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
+    const fuel = { scope: "engine", id: "fuel_burning_multiplier", section: "ConsoleVariables", key: "dw.FuelBurningMultiplier", label: "Fuel Burning Multiplier", default: "1.0", type: "number", clientFile: "", category: "Multipliers", description: "" };
+    const mining = { ...fuel, id: "mining_output_multiplier", key: "Dune.GlobalMiningOutputMultiplier", label: "Mining Output Multiplier" };
+    const xp = { scope: "serverCustom", id: "global_xp_multiplier", section: "/Script/DuneSandbox.UserServerCustomSettings", key: "GlobalXpMultiplier", label: "Global XP Multiplier", default: "1.000000", type: "number", minimum: 0, maximum: 10, clientFile: "", category: "Progression", description: "" };
+    const combatXp = { ...xp, id: "combat_xp", key: "CombatXp", label: "Combat XP" };
+    api.userSettingsSchema.mockResolvedValue({ engine: [fuel, mining], mapEngine: [fuel, mining], partitionEngine: [fuel, mining], game: [], partition: [], serverCustom: [xp, combatXp] });
+    api.userEngine.mockResolvedValue({ stdout: "fuel_burning_multiplier\t1.0\nmining_output_multiplier\t1.0\n" });
+    api.userGame.mockResolvedValue({ stdout: "" });
+    api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t1.000000\ncombat_xp\t1.000000\n" });
+    api.saveUserSettings.mockResolvedValue({ task: { id: "save", status: "running" } });
+    let finishTask: () => void = () => {};
+    const waitForTask = vi.fn().mockImplementation(() => new Promise((resolve) => { finishTask = () => resolve({ id: "save", status: "succeeded" }); }));
+
+    renderMapsPanel(undefined, waitForTask);
+    await openModifiersTab();
+    await waitFor(() => expect(screen.getByLabelText("Global XP Multiplier")).toHaveValue(1));
+
+    // UserEngine: Mining edited while Fuel is saved survives.
+    fireEvent.change(screen.getByLabelText("Fuel Burning Multiplier"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save UserEngine" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(1));
+    api.userEngine.mockResolvedValue({ stdout: "fuel_burning_multiplier\t2\nmining_output_multiplier\t1.0\n" });
+    fireEvent.change(screen.getByLabelText("Mining Output Multiplier"), { target: { value: "5" } });
+    finishTask();
+    await waitFor(() => expect(screen.getByRole("region", { name: "Unsaved modifier changes" })).toHaveTextContent("UserEngine (1)"));
+    expect(screen.getByLabelText("Fuel Burning Multiplier")).toHaveValue(2);
+    expect(screen.getByLabelText("Mining Output Multiplier")).toHaveValue(5);
+    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+
+    // Custom Settings: Combat XP edited while Global XP is saved survives.
+    fireEvent.change(screen.getByLabelText("Global XP Multiplier"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(2));
+    api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t3.000000\ncombat_xp\t1.000000\n" });
+    fireEvent.change(screen.getByLabelText("Combat XP"), { target: { value: "6" } });
+    finishTask();
+    await waitFor(() => expect(screen.getByLabelText("Global XP Multiplier")).toHaveValue(3));
+    await waitFor(() => expect(screen.getByLabelText("Combat XP")).toHaveValue(6));
+    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+
+    // Discard Changes during a save drops every edit: once the save ends the
+    // saved value shows and nothing is left unsaved.
+    fireEvent.change(screen.getByLabelText("Combat XP"), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(3));
+    api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t3.000000\ncombat_xp\t4.000000\n" });
+    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+    finishTask();
+    await waitFor(() => expect(screen.getByLabelText("Combat XP")).toHaveValue(4));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole("region", { name: "Unsaved modifier changes" })).not.toBeInTheDocument();
   });
 
   it("pairs every number field with a slider and leaves True/False as a switch", async () => {
