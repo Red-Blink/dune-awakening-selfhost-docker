@@ -260,6 +260,16 @@ export function latestSuccessfulMapRestart(history: RestartHistoryResponse | nul
   )) || null;
 }
 
+function mapRestartReading(history: RestartHistoryResponse | null, map: string, partitionId = "", includeMapWide = false) {
+  if (!history) return "Loading...";
+  const row = latestSuccessfulMapRestart(history, map, partitionId, includeMapWide);
+  if (!row) return "Not Recorded Yet";
+  const date = new Date(row.finishedAt);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)
+    : "Unknown";
+}
+
 function escapeRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -837,6 +847,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [runningOnly, setRunningOnly] = useState(false);
   const [memoryDialogOpen, setMemoryDialogOpen] = useState(false);
   const [onlinePlayers, setOnlinePlayers] = useState<{ map: string; partitionId: string }[] | null>(null);
+  const [restartHistory, setRestartHistory] = useState<RestartHistoryResponse | null>(null);
   const [openMapGroups, setOpenMapGroups] = useState<Set<MapGroupKey>>(readOpenMapGroups);
   // Unsaved run-mode picks from the overview, saved together from the changes bar.
   const [mapModeDrafts, setMapModeDrafts] = useState<Record<string, MapModeValue>>(readMapModeDrafts);
@@ -1531,6 +1542,14 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     void loadCombatState("PolarCap_1");
     void refreshDeferredRestartPending();
   }, []);
+  // Last Restart in the map editors; reloaded when a map task changes state.
+  useEffect(() => {
+    let active = true;
+    serverApi.restartHistory().then((result) => {
+      if (active) setRestartHistory(result);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [mapsResult?.status]);
   useEffect(() => {
     const persisted = loadPersistedMapsTask();
     if (!persisted?.taskId || persisted.result?.status !== "running") return;
@@ -1648,6 +1667,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const id = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       void refreshMapRuntime().catch(() => {});
+      void loadOnlinePlayers().catch(() => {});
       void loadSietches({ preserveDrafts: true }).catch(() => {});
       void loadCombatState("DeepDesert_1").catch(() => {});
       void loadCombatState("Survival_1").catch(() => {});
@@ -1659,6 +1679,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const refreshVisibleMaps = () => {
       if (document.visibilityState !== "visible") return;
       void refreshMapRuntime().catch(() => {});
+      void loadOnlinePlayers().catch(() => {});
       void loadLiveMemory().catch(() => {});
       void loadSietches({ preserveDrafts: true }).catch(() => {});
       void loadCombatState("DeepDesert_1").catch(() => {});
@@ -3028,6 +3049,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         return <Fragment key={rowName}><tr className={isSelected ? "map-row-selected" : pendingModeMaps.has(rowName) ? "map-row-pending" : undefined}><td><div className="map-name-cell"><MapDisplayName mapId={rowName} hideMapId={isPolarRow} instanceName={instanceName} sietch={isSurvivalRow ? primarySurvivalSietch : null} draft={isSurvivalRow ? primaryDraft : undefined} combatState={primaryCombat?.configuredState || (isSurvivalRow || isDeepDesertRow || primaryPolarWorld ? "UNKNOWN" : undefined)} combatRestartRequired={Boolean(primaryCombat?.configurationDrift)} /></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={displayStatus} detail={row.statusDetail} />{canForceDespawn ? <MapPlayerCount count={(isSurvivalRow || isDeepDesertRow || (isPolarRow && polarHasChildren)) && primaryPartitionId ? playersOnPartition(primaryPartitionId) : playersOnMap(rowName)} /> : null}</div></td><td><MapModeMenu mapId={rowName} mapLabel={friendlyMapName(rowName)} mode={row.mode} draft={mapModeDrafts[rowName]} allowed={requiresFreshProcess ? ["dynamic", "disabled"] : undefined} busy={Boolean(rowTaskQueueState) || polarChildBusy || modeSaveRunning} onSelect={(next) => setMapModeDraft(rowName, row.mode, next)} /></td><td><MemoryUsageBar row={memoryRow} fallback={isPolarRow ? (canForceDespawn ? "Waiting for Sample" : "Unallocated") : liveMemoryFallback(row)} configuredLimit={isPolarRow ? undefined : row.memory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMap(row)}>{isSelected ? "Close" : "Edit"}</button></td></tr>
           {isSelected && <tr className="inline-edit-row" key={`${rowName}-edit`}><td colSpan={5}>
             <section className="inline-edit-panel">
+              <KeyValueGrid items={[["Last Restart", mapRestartReading(restartHistory, rowName, primaryPartitionId, true)], ...(isSurvivalRow && primarySurvivalSietch ? [["Password", primarySurvivalSietch.passwordSet ? "Set" : "Not Set"] as [string, unknown]] : [])]} />
               {requiresFreshProcess
                 ? <p className="muted">{rowName === "CB_Overland_S_06"
                   ? <>Smuggler&apos;s Run stays Dynamic so its instance is retired as soon as it becomes empty and the next visit starts with fresh vehicle permissions.</>
@@ -3176,6 +3198,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             const childName = deepDesertPartitionName(deepRow, childCombatRow);
             return <Fragment key={`deepdesert-${String(deepRow.partitionId || deepRow.dimension || "")}`}><tr className="sietch-child-row"><td><div className="map-name-cell"><div><MapDisplayName mapId="DeepDesert_1" instanceName={deepDesertRowName(childName, deepRow)} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {String(deepRow.partitionId || "Unknown")} / Dimension {String(deepRow.dimension || "Unknown")}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></div></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={childStatus} />{childCanForceDespawn ? <MapPlayerCount count={playersOnPartition(String(deepRow.partitionId || ""))} /> : null}</div></td><td><span className="map-mode-follows">{followsModeLabel(row.mode)}</span></td><td><MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback({ ...row, status: childStatus })} configuredLimit={deepMemory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMapPartition("DeepDesert_1", deepRow)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
               {childSelected && <tr className="inline-edit-row"><td colSpan={5}><section className="inline-edit-panel">
+                <KeyValueGrid items={[["Last Restart", mapRestartReading(restartHistory, "DeepDesert_1", String(deepRow.partitionId || ""))]]} />
                 <div className="action-line">
                   <label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
                   <span className="unit-label">GB</span>
@@ -3215,6 +3238,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             const childCombatRow = combatStateByMap["Survival_1"]?.partitions.find((partition) => partition.partitionId === sietch.partitionId) || null;
             return <Fragment key={`sietch-${sietch.partitionId}`}><tr className="sietch-child-row"><td><div className="map-name-cell"><div><MapDisplayName mapId="Survival_1" sietch={sietch} draft={draft} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {sietch.partitionId} / Dimension {sietch.dimension}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></div></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={childStatus} />{sietch.active ? <MapPlayerCount count={playersOnPartition(sietch.partitionId)} /> : null}</div></td><td><span className="map-mode-follows">Sietch</span></td><td>{sietch.active ? <MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback(row)} configuredLimit={sietchMemory} swapEnabled={Boolean(memorySwap?.enabled)} /> : <span className="muted">Unallocated</span>}</td><td className="actions-column"><button className="stable-action-button" onClick={() => selectSietch(sietch)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
               {childSelected && <tr className="inline-edit-row"><td colSpan={5}><section className="inline-edit-panel">
+                <KeyValueGrid items={[["Last Restart", mapRestartReading(restartHistory, "Survival_1", sietch.partitionId)], ["Password", sietch.passwordSet ? "Set" : "Not Set"]]} />
                 <div className="action-line">
                   <label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
                   <span className="unit-label">GB</span>

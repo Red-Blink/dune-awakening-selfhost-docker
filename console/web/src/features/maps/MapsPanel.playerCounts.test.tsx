@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mapsApi } from "../../api/maps";
+import { playersApi } from "../../api/players";
 import { MapsPanel } from "./MapsPanel";
 
 // Online player counts per map and per Sietch partition (feedback: show
@@ -108,6 +109,35 @@ it("shows online players per map, per Sietch and in total", async () => {
   expect(within(arrakeen).getByLabelText("1 player online")).toBeVisible();
   const harko = screen.getByText("Harko Village").closest("tr") as HTMLElement;
   await waitFor(() => expect(within(harko).getByLabelText("0 players online")).toBeVisible());
+});
+
+it("refreshes the player counts with the map status when the window regains focus", async () => {
+  localStorage.removeItem("arrakis.mapsTab");
+  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["hubs"]));
+  const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+  const online = playersApi.online as unknown as ReturnType<typeof vi.fn>;
+  online.mockResolvedValue({ rows: [{ partitionMap: "SH_Arrakeen", partition_id: 40 }] });
+  api.memory.mockResolvedValue({ stdout: "" });
+  api.liveMemory.mockResolvedValue({ rows: [] });
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "SH_Arrakeen", status: "Ready", mode: "Always On", memory: "5 GB", partitionId: "40" }] }) },
+    services: { stdout: "40 | SH_Arrakeen | 0 | Arrakeen | arrakeen | 7783 | 7893 | t | t" },
+    readiness: { stdout: "" }
+  });
+  api.sietchDimensions.mockImplementation((_map?: string, ids?: boolean) => Promise.resolve({ stdout: ids ? "1\n" : TABLE, exitCode: 0 }));
+  render(<MapsPanel onError={vi.fn()} confirmAction={vi.fn().mockResolvedValue(true)} confirmSettingsRestart={vi.fn().mockResolvedValue("immediate")}
+    waitForTaskWithUpdates={vi.fn()} taskTechnicalDetails={vi.fn().mockReturnValue("")} restartGate={vi.fn().mockResolvedValue("immediate")} />);
+  const arrakeen = (await screen.findByText("Arrakeen")).closest("tr") as HTMLElement;
+  await waitFor(() => expect(within(arrakeen).getByLabelText("1 player online")).toBeVisible());
+  // Two more players join; the focus refresh (like the 15 s runtime poll)
+  // reloads the player list along with the map status.
+  online.mockResolvedValue({ rows: [
+    { partitionMap: "SH_Arrakeen", partition_id: 40 },
+    { partitionMap: "SH_Arrakeen", partition_id: 40 },
+    { partitionMap: "SH_Arrakeen", partition_id: 40 }
+  ] });
+  fireEvent(window, new Event("focus"));
+  await waitFor(() => expect(within(arrakeen).getByLabelText("3 players online")).toBeVisible());
 });
 
 it("totals live memory per map, once per sample, without the gateway", async () => {
