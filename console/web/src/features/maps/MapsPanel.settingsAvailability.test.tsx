@@ -629,7 +629,7 @@ describe("MapsPanel modifier availability", () => {
     expect(screen.getByRole("region", { name: "Unsaved modifier changes" })).toHaveTextContent("UserGame (1)");
   });
 
-  it("keeps edits made during UserEngine and Custom Settings saves, and drops them after Discard Changes", async () => {
+  it("keeps edits made during UserEngine and Custom Settings saves, and locks Save and Discard while a save runs", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
     api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
     const fuel = { scope: "engine", id: "fuel_burning_multiplier", section: "ConsoleVariables", key: "dw.FuelBurningMultiplier", label: "Fuel Burning Multiplier", default: "1.0", type: "number", clientFile: "", category: "Multipliers", description: "" };
@@ -671,17 +671,25 @@ describe("MapsPanel modifier availability", () => {
     await waitFor(() => expect(screen.getByLabelText("Combat XP")).toHaveValue(6));
     fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
 
-    // Discard Changes during a save drops every edit: once the save ends the
-    // saved value shows and nothing is left unsaved.
+    // While a save runs, its Save button and Discard Changes are locked, so a
+    // second click neither saves the same diff again nor discards mid-save.
     fireEvent.change(screen.getByLabelText("Combat XP"), { target: { value: "4" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    const saveCustom = screen.getByRole("button", { name: "Save Custom Settings" });
+    fireEvent.click(saveCustom);
+    fireEvent.click(saveCustom);
     await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(3));
+    const savesBefore = api.saveUserSettings.mock.calls.length;
+    expect(screen.getByRole("button", { name: "Save Custom Settings" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Discard Changes" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    expect(api.saveUserSettings.mock.calls.length).toBe(savesBefore);
     api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t3.000000\ncombat_xp\t4.000000\n" });
-    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
     finishTask();
     await waitFor(() => expect(screen.getByLabelText("Combat XP")).toHaveValue(4));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(screen.queryByRole("region", { name: "Unsaved modifier changes" })).not.toBeInTheDocument();
+    // One save for the double click.
+    expect(api.saveUserSettings.mock.calls.filter(([body]) => (body as { values?: Record<string, string> }).values?.combat_xp === "4")).toHaveLength(1);
   });
 
   it("pairs every number field with a slider and leaves True/False as a switch", async () => {

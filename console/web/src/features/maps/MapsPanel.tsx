@@ -490,6 +490,11 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   // reloads plainly: the operator dropped every edit, including ones made
   // during the save, so none of them may come back with the reload.
   const modifierDiscardSeqRef = useRef(0);
+  // Files whose save (task and reload) is running. Their Save button and
+  // Discard Changes stay disabled meanwhile; the ref also stops a second click
+  // that lands before the disabled state has rendered.
+  const [savingModifierSources, setSavingModifierSources] = useState<string[]>([]);
+  const savingModifierSourcesRef = useRef(new Set<string>());
   // The latest render's modifier target and unsaved-edit state. A maps task
   // can run for minutes, so the refresh at its end reads this ref instead of
   // the values captured when the task was queued.
@@ -1653,6 +1658,17 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const modifierDirtyCount = dirtyModifierSources.reduce((total, source) => total + source.dirty.length, 0);
   function changeModifier(fieldId: string, value: string) {
     modifierSourceById.get(fieldId)?.setDraft((current) => ({ ...current, [fieldId]: value }));
+  }
+  async function saveModifierSource(source: string, save: () => Promise<void>) {
+    if (savingModifierSourcesRef.current.has(source)) return;
+    savingModifierSourcesRef.current.add(source);
+    setSavingModifierSources([...savingModifierSourcesRef.current]);
+    try {
+      await save();
+    } finally {
+      savingModifierSourcesRef.current.delete(source);
+      setSavingModifierSources([...savingModifierSourcesRef.current]);
+    }
   }
   function discardModifierDrafts() {
     modifierDiscardSeqRef.current += 1;
@@ -2910,11 +2926,11 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
               <p><strong>{modifierDirtyCount} unsaved change{modifierDirtyCount === 1 ? "" : "s"}</strong> <span className="muted">for {modifierTargetLabel}: {dirtyModifierSources.map((source) => `${source.label} (${source.dirty.length})`).join(", ")}</span></p>
               {dirtyModifierSources.some((source) => source.invalid.length > 0) && <p className="error">Enter a supported value within the displayed range before saving.</p>}
               <div className="action-row">
-                {engineDirty.length > 0 && <button disabled={!engineValuesReady} onClick={() => run(saveEngine)}>Save UserEngine</button>}
-                {gameDirty.length > 0 && <button disabled={invalidGameDirty.length > 0 || !gameValuesReady} onClick={() => run(saveGame)}>Save UserGame</button>}
-                {serverCustomDirty.length > 0 && <button disabled={invalidServerCustomDirty.length > 0 || !serverCustomValuesReady} onClick={() => run(saveServerCustom)}>Save Custom Settings</button>}
-                {spiceFieldsDirty.length > 0 && <button disabled={isUserGameOvermap || invalidSpiceFieldsDirty.length > 0 || !spiceFieldValuesReady} onClick={() => run(saveSpiceFields)}>Save Spice Fields</button>}
-                <button className="secondary" onClick={discardModifierDrafts}>Discard Changes</button>
+                {engineDirty.length > 0 && <button disabled={!engineValuesReady || savingModifierSources.includes("engine")} onClick={() => run(() => saveModifierSource("engine", saveEngine))}>Save UserEngine</button>}
+                {gameDirty.length > 0 && <button disabled={invalidGameDirty.length > 0 || !gameValuesReady || savingModifierSources.includes("game")} onClick={() => run(() => saveModifierSource("game", saveGame))}>Save UserGame</button>}
+                {serverCustomDirty.length > 0 && <button disabled={invalidServerCustomDirty.length > 0 || !serverCustomValuesReady || savingModifierSources.includes("serverCustom")} onClick={() => run(() => saveModifierSource("serverCustom", saveServerCustom))}>Save Custom Settings</button>}
+                {spiceFieldsDirty.length > 0 && <button disabled={isUserGameOvermap || invalidSpiceFieldsDirty.length > 0 || !spiceFieldValuesReady || savingModifierSources.includes("spice")} onClick={() => run(() => saveModifierSource("spice", saveSpiceFields))}>Save Spice Fields</button>}
+                <button className="secondary" disabled={savingModifierSources.length > 0} title={savingModifierSources.length > 0 ? "Available once the running save has finished." : undefined} onClick={discardModifierDrafts}>Discard Changes</button>
               </div>
             </div>}
             <div className="modifier-defaults-row">
