@@ -486,6 +486,10 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   // a response is only ever applied if no newer request has been issued since.
   const spiceFieldRequestSeqRef = useRef(0);
   const modifierTargetSeqRef = useRef(0);
+  // The latest render's modifier target and unsaved-edit state. A maps task
+  // can run for minutes, so the refresh at its end reads this ref instead of
+  // the values captured when the task was queued.
+  const modifierReloadStateRef = useRef<{ engineDirty: boolean; gameDirty: boolean; engineMap: string; enginePartitionId?: string; gameMap: string; gamePartitionId?: string }>({ engineDirty: false, gameDirty: false, engineMap: "", gameMap: "" });
   // The topic list sticks just below the sticky "Applies To" bar, whose height
   // changes with the width (label and select wrap), so it is measured.
   const modifierScopeObserverRef = useRef<ResizeObserver | null>(null);
@@ -641,6 +645,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const resultScope = options.resultScope || "maps";
     const resultTarget = options.resultTarget || "";
     const context = { runningTitle, successTitle, resultScope, resultTarget, startupTargets: options.startupTargets };
+    // Taken before the task runs: a target picked while it runs has loaded
+    // its own values already, and the refresh below must not replace them.
+    const modifierSeqAtStart = modifierTargetSeqRef.current;
     const started: HomeTaskResult = { status: "running", title: runningTitle };
     setMapsResultScope(resultScope);
     setMapsResultTarget(resultTarget);
@@ -696,13 +703,17 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     persistMapsTask(result.startupTargets?.length ? { ...context, result } : null);
     await loadMaps();
     if (next.status === "succeeded") applyOptimisticMemoryUpdates(options.memoryUpdates);
-    // Refresh the modifier values a task may have changed, for the current
-    // target and only for sources without unsaved edits: the save functions
-    // reload their own source, and other drafts must survive.
-    const seq = modifierTargetSeqRef.current;
-    const isCurrent = () => seq === modifierTargetSeqRef.current;
-    if (!engineDirty.length) await loadSelectedEngineSettings(engineMapName, isEngineGlobal ? undefined : enginePartitionId || undefined, isCurrent);
-    if (!gameDirty.length) await loadSelectedSettings(userGameName, isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined, isCurrent);
+    // Refresh the modifier values a task may have changed, for the target
+    // the task ran under and only for sources without unsaved edits: the save
+    // functions reload their own source, and other drafts must survive. Both
+    // are read from the latest render (modifierReloadStateRef), not from the
+    // render that queued the task, and edits made while the refresh is in
+    // flight still win over its response.
+    const isCurrent = () => modifierSeqAtStart === modifierTargetSeqRef.current;
+    if (!isCurrent()) return;
+    const latest = modifierReloadStateRef.current;
+    if (!latest.engineDirty) await loadSelectedEngineSettings(latest.engineMap, latest.enginePartitionId, () => isCurrent() && !modifierReloadStateRef.current.engineDirty);
+    if (!latest.gameDirty && latest.gameMap) await loadSelectedSettings(latest.gameMap, latest.gamePartitionId, () => isCurrent() && !modifierReloadStateRef.current.gameDirty);
   }
   async function runTaskSequenceAndRefresh(actions: MapsTaskAction[], runningTitle = "Applying Map Changes", successTitle = "Map Changes Applied", options: MapsTaskSequenceOptions = {}) {
     if (!actions.length) return;
@@ -1581,6 +1592,14 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const engineDirty = changedKeys(engineValues, engineDraft, engineFields);
   const engineValuesReady = engineValuesTargetKey === engineTargetKey;
   const gameDirty = changedKeys(gameValues, gameDraft, userGameFields);
+  modifierReloadStateRef.current = {
+    engineDirty: engineDirty.length > 0,
+    gameDirty: gameDirty.length > 0,
+    engineMap: engineMapName,
+    enginePartitionId: isEngineGlobal ? undefined : enginePartitionId || undefined,
+    gameMap: userGameName,
+    gamePartitionId: isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined
+  };
   const invalidGameDirty = gameDirty.filter((fieldId) => {
     const field = userGameFields.find((candidate) => candidate.id === fieldId);
     return Boolean(field && !settingValueIsValid(field, gameDraft[fieldId] ?? field.default ?? ""));
@@ -1795,6 +1814,10 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const isGlobal = engineMapName === "__global__";
     const scope = isGlobal ? "engine" : enginePartitionId ? "partitionEngine" : "mapEngine";
     if (!engineValuesReady) return;
+    // The reload after the save is for this target only: one picked while the
+    // save runs has loaded its own values already.
+    const targetSeq = modifierTargetSeqRef.current;
+    const isCurrent = () => targetSeq === modifierTargetSeqRef.current;
     const choice = await confirmSettingsRestart("UserEngine", settingsRestartTarget(scope, engineMapName, enginePartitionId));
     if (choice === "cancel") return;
     await runTaskAndRefresh(
@@ -1810,7 +1833,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "UserEngine Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope) : undefined, restartAcceptedMessage: "Changes saved successfully. The maps are restarting and should be back up soon." }
     );
-    await loadSelectedEngineSettings(engineMapName, enginePartitionId || undefined);
+    if (isCurrent()) await loadSelectedEngineSettings(engineMapName, enginePartitionId || undefined, isCurrent);
     await refreshDeferredRestartPending();
   }
   async function saveSelectedMapSettings(row: Record<string, unknown>) {
@@ -2231,6 +2254,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const scope = isUserGameGlobal ? "global" : effectiveUserGamePartitionId ? "partition" : "map";
     const map = isUserGameGlobal ? "Survival_1" : userGameName;
     const partitionId = isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined;
+    const targetSeq = modifierTargetSeqRef.current;
+    const isCurrent = () => targetSeq === modifierTargetSeqRef.current;
     const choice = await confirmSettingsRestart("UserGame", settingsRestartTarget(scope, map, partitionId));
     if (choice === "cancel") return;
     await runTaskAndRefresh(
@@ -2239,7 +2264,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "UserGame Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope, map, partitionId) : undefined, restartAcceptedMessage: "Changes saved successfully. The maps are restarting and should be back up soon." }
     );
-    await loadSelectedSettings(userGameName, partitionId);
+    if (isCurrent()) await loadSelectedSettings(userGameName, partitionId, isCurrent);
     await refreshDeferredRestartPending();
   }
   async function saveServerCustom() {
@@ -2247,6 +2272,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const scope = isUserGameGlobal ? "serverCustomGlobal" : effectiveUserGamePartitionId ? "serverCustomPartition" : "serverCustomMap";
     const map = isUserGameGlobal ? "Survival_1" : userGameName;
     const partitionId = isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined;
+    const targetSeq = modifierTargetSeqRef.current;
+    const isCurrent = () => targetSeq === modifierTargetSeqRef.current;
     const choice = await confirmSettingsRestart("ServerSettings", settingsRestartTarget(scope, map, partitionId));
     if (choice === "cancel") return;
     await runTaskAndRefresh(
@@ -2255,7 +2282,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "Custom Settings Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope, map, partitionId) : undefined, restartAcceptedMessage: "Changes saved successfully. The affected maps are restarting and should be back up soon." }
     );
-    await loadSelectedServerCustomSettings(userGameName, partitionId);
+    if (isCurrent()) await loadSelectedServerCustomSettings(userGameName, partitionId, isCurrent);
     await refreshDeferredRestartPending();
   }
   async function saveSpiceFields() {
@@ -2268,6 +2295,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const scope = spiceIsGlobal ? "global" : effectiveUserGamePartitionId ? "partition" : "map";
     const map = spiceIsGlobal ? "Survival_1" : userGameName;
     const partitionId = spiceIsGlobal ? undefined : effectiveUserGamePartitionId || undefined;
+    const targetSeq = modifierTargetSeqRef.current;
     const choice = await confirmSettingsRestart("UserGame", settingsRestartTarget(scope, map, partitionId));
     if (choice === "cancel") return;
     await runTaskAndRefresh(
@@ -2276,7 +2304,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "Spice Fields Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope, map, partitionId) : undefined, restartAcceptedMessage: "Changes saved successfully. The maps are restarting and should be back up soon." }
     );
-    await loadSpiceFieldSettings(spiceIsGlobal ? undefined : userGameName, partitionId);
+    // A target picked meanwhile has started its own Spice Field load, which
+    // also drops any request issued before it.
+    if (targetSeq === modifierTargetSeqRef.current) await loadSpiceFieldSettings(spiceIsGlobal ? undefined : userGameName, partitionId);
     await refreshDeferredRestartPending();
   }
   async function saveRaw(kind: "engine" | "game") {
@@ -2851,6 +2881,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                   <span className="muted">{group.entries.length} setting{group.entries.length === 1 ? "" : "s"}</span>
                   <span className="modifier-topic-sources" title="Files these settings are saved to">{[...new Set(group.entries.map((entry) => modifierSourceById.get(entry.field.id)?.file))].join(" · ")}</span>
                 </header>
+                {group.entries.some((entry) => entry.source === "serverCustom") && <p className="muted modifier-note"><Info size={14} aria-hidden="true" /> Custom Settings are official Patch 1.5 settings stored in <code>Saved/Config/LinuxServer/ServerCustomSettings.ini</code>. Dune Docker keeps <code>DifficultyLevel=Custom</code> and preserves unmanaged file values.</p>}
+                {group.entries.some((entry) => entry.source === "spice") && <p className="muted modifier-note"><Info size={14} aria-hidden="true" /> Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; the Spice Field settings here are the supported controls that remain.</p>}
                 {group.topic === "combat" && group.entries.some(({ field }) => COMBAT_SETTING_IDS.includes(field.id)) && <CombatSettingsNotice row={selectedCombatSettings} hasUnsavedChanges={gameDirty.length > 0 || serverCustomDirty.length > 0} />}
                 <SettingsCardGrid fields={group.entries.map((entry) => entry.field)} values={modifierValues} onChange={changeModifier} viewMode={modifierViewMode} matchRegionControls={[
                   { fieldId: CORIOLIS_CYCLE_START_HOUR_FIELD_ID, enabled: coriolisHour.matchesRegion, available: coriolisHourMatchRegionAvailable, regionLabel: serverRegion, regionValueLabel: coriolisHourRegionValueLabel(coriolisHour.regionValue), onToggle: coriolisHour.setManualOverride },
@@ -3462,7 +3494,7 @@ function SettingInput({ field, value, inputId, onChange, disabled }: { field: Us
     ? <select id={inputId} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select>
     : field.type === "integer" || field.type === "number"
       ? <div className="setting-number-control">
-        {sliderRange && <input type="range" className={`setting-slider${sliderUnset ? " unset" : ""}`} aria-label={`${friendlySettingLabel(field.id, field.key || field.id, field.label)} slider`} aria-valuetext={sliderUnset ? "Not set" : duration ? `${value} seconds, ${duration}` : undefined} style={{ "--slider-progress": sliderUnset ? 0 : sliderFraction(sliderRange, value) } as CSSProperties} min={sliderRange.origin} max={sliderRange.max} step={sliderRange.step} value={sliderPosition(sliderRange, value)} disabled={disabled} onChange={(event) => onChange(sliderValueText(sliderRange, Number(event.target.value)))} />}
+        {sliderRange && <input type="range" className={`setting-slider${sliderUnset ? " unset" : ""}`} aria-label={`${friendlySettingLabel(field.id, field.key || field.id, field.label)} slider`} aria-valuetext={sliderUnset ? "Not set" : duration ? `${value} seconds, ${duration}` : undefined} style={{ "--slider-progress": sliderUnset ? 0 : sliderFraction(sliderRange, value) } as CSSProperties} min={sliderRange.origin} max={sliderRange.end} step={sliderRange.step} value={sliderPosition(sliderRange, value)} disabled={disabled} onChange={(event) => onChange(sliderValueText(sliderRange, Number(event.target.value)))} />}
         <input id={inputId} type="number" title={sliderRange && sliderRange.source !== "allowed" ? "The slider covers common values. You can type a value beyond it." : undefined} step={field.type === "integer" ? "1" : "any"} min={field.minimum ?? undefined} max={field.maximum ?? undefined} placeholder={field.allowEmpty ? "Use inherited or game defaults" : undefined} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
         {duration && <output className="setting-duration" htmlFor={inputId}>= {duration}</output>}
       </div>

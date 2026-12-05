@@ -11,10 +11,11 @@ import type { UserSettingField } from "../../api/maps";
 // Only "allowed" limits what can be saved; the number field next to the slider
 // still takes any value the schema accepts.
 export type SettingSliderRangeSource = "allowed" | "documented" | "recommended" | "window" | "typical";
-// origin: where the slider's steps start. It sits on a multiple of the step,
-// so a 1-9999 range steps 0, 50, 100 ... rather than 1, 51, 101; positions
-// below min are pulled back up to it.
-export type SettingSliderRange = { min: number; max: number; step: number; origin: number; source: SettingSliderRangeSource };
+// origin and end: where the slider's track starts and stops. Both sit on a
+// multiple of the step, so a 1-9999 range steps 0, 50, 100 ... 10000 rather
+// than 1, 51, 101; positions outside min-max are pulled back to them, so the
+// first and last positions store min and max.
+export type SettingSliderRange = { min: number; max: number; step: number; origin: number; end: number; source: SettingSliderRangeSource };
 
 // Ranges for settings without schema limits, by field id. Shares and chances
 // are 0-1, times of day 0-24, rotation 0-360 degrees; the rest are the ranges
@@ -86,7 +87,9 @@ export function settingSliderRange(field: UserSettingField, value: string): Sett
   const build = (min: number, max: number, source: SettingSliderRangeSource): SettingSliderRange | null => {
     if (!(max > min)) return null;
     const step = sliderStep(min, max, integer);
-    return { min, max, step, origin: Math.floor(min / step) * step, source };
+    const origin = Math.floor(min / step) * step;
+    const end = Number((origin + Math.ceil((max - origin) / step - 1e-9) * step).toPrecision(12));
+    return { min, max, step, origin, end, source };
   };
   // A range that is only advice grows to include the current value, so the
   // handle never sits at an end that is not the value. The schema's own
@@ -124,12 +127,13 @@ export function sliderPosition(range: SettingSliderRange, value: string) {
 // A slider position as the value to store, without float noise (0.30000000000000004).
 export function sliderValueText(range: SettingSliderRange, position: number) {
   const decimals = Math.max(0, -Math.floor(Math.log10(range.step) + 1e-9));
-  return String(Number(Math.max(range.min, position).toFixed(Math.min(decimals, 6))));
+  return String(Number(Math.min(range.max, Math.max(range.min, position)).toFixed(Math.min(decimals, 6))));
 }
 
 // How far along the track the handle sits, 0-1, measured from where the track
-// starts (origin) so the drawn fill ends exactly under the handle.
+// starts (origin) to where it stops (end), so the drawn fill ends exactly
+// under the handle.
 export function sliderFraction(range: SettingSliderRange, value: string) {
-  const span = range.max - range.origin;
+  const span = range.end - range.origin;
   return span > 0 ? (sliderPosition(range, value) - range.origin) / span : 0;
 }

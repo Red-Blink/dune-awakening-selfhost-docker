@@ -60,6 +60,17 @@ describe("setting slider ranges", () => {
     expect(sliderValueText(range, 25)).toBe("25");
   });
 
+  it("ends the track on a step past the maximum, so the last position stores the maximum", () => {
+    const range = settingSliderRange(field({ type: "integer", minimum: 1, maximum: 9999 }), "100")!;
+    expect(range).toMatchObject({ min: 1, max: 9999, step: 50, origin: 0, end: 10000 });
+    expect(sliderValueText(range, range.end)).toBe("9999");
+    expect(sliderValueText(range, 9950)).toBe("9950");
+    expect(sliderFraction(range, "9999")).toBeLessThanOrEqual(1);
+    // A maximum already on a step keeps the track ending there.
+    expect(settingSliderRange(field({ minimum: 0, maximum: 10 }), "1")?.end).toBe(10);
+    expect(settingSliderRange(field({ type: "integer", minimum: 1, maximum: 1000 }), "10")?.end).toBe(1000);
+  });
+
   it("shows a calendar year on a narrow window inside its 1-9999 allowed range", () => {
     expect(settingSliderRange(field({ id: "coriolis_cycle_start_year", type: "integer", minimum: 1, maximum: 9999, default: "2024" }), "2026")).toMatchObject({ min: 2020, max: 2040, step: 1, source: "window" });
     expect(settingSliderRange(field({ id: "coriolis_cycle_start_year", type: "integer", minimum: 1, maximum: 9999, default: "2024" }), "2100")?.max).toBe(5000);

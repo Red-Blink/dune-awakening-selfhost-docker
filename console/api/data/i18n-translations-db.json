@@ -3867,7 +3867,9 @@
     "Vehicles & Travel",
     ". Saving is available once they have loaded.",
     "Loading modifier values for",
-    "The slider covers common values. You can type a value beyond it."
+    "The slider covers common values. You can type a value beyond it.",
+    "Custom Settings are official Patch 1.5 settings stored in",
+    "Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; the Spice Field settings here are the supported controls that remain."
   ],
   "translations": {
     "FR": {

@@ -294,6 +294,7 @@ describe("MapsPanel modifier availability", () => {
     expect(api.userSettingsValues).toHaveBeenCalledWith("serverCustomPartition", "Overmap", "2");
     // Each topic names the file its settings are written to.
     expect(screen.getAllByText("ServerCustomSettings.ini").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("DifficultyLevel=Custom").length).toBeGreaterThan(0);
 
     const pvpMode = screen.getByDisplayValue("Limited");
     expect(pvpMode.tagName).toBe("SELECT");
@@ -396,6 +397,7 @@ describe("MapsPanel modifier availability", () => {
 
     const resources = (await screen.findByRole("heading", { name: "Resources, Spice & Loot" })).closest("section")!;
     expect(await within(resources).findByDisplayValue("9.000000")).toBeVisible();
+    expect(within(resources).getByText(/Patch 1\.5 removed the old per-map and per-size active-field caps/)).toBeVisible();
     await waitFor(() => expect(api.userGame).toHaveBeenCalledWith("__global__", undefined));
 
     fireEvent.change(screen.getByDisplayValue("9.000000"), { target: { value: "" } });
@@ -551,6 +553,49 @@ describe("MapsPanel modifier availability", () => {
     fireEvent.change(screen.getByLabelText("Fuel Burning Multiplier"), { target: { value: "4" } });
     expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeDisabled();
     api.userSettingsValues.mockResolvedValue({ stdout: "" });
+  });
+
+  it("keeps edits made while a maps task runs, and stays usable when the target changes meanwhile", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true" }, readiness: { stdout: "" } });
+    const engineField = { scope: "engine", id: "fuel_burning_multiplier", section: "ConsoleVariables", key: "dw.FuelBurningMultiplier", label: "Fuel Burning Multiplier", default: "1.0", type: "number", clientFile: "", category: "Multipliers", description: "" };
+    const gameField = { scope: "game", id: "sandworm_hunt_speed", section: "/Script/DuneSandbox.SandwormSettings", key: "m_HuntSpeed", label: "Hunt Speed", default: "1.0", type: "number", clientFile: "", category: "", description: "" };
+    api.userSettingsSchema.mockResolvedValue({ engine: [engineField], mapEngine: [engineField], partitionEngine: [engineField], game: [gameField], partition: [gameField], serverCustom: [] });
+    api.userEngine.mockResolvedValue({ stdout: "fuel_burning_multiplier\t1.0\n" });
+    api.userGame.mockImplementation((map: string) => Promise.resolve({ stdout: map === "__global__" ? "sandworm_hunt_speed\t1.0\n" : "sandworm_hunt_speed\t8.0\n" }));
+    api.userSettingsValues.mockResolvedValue({ stdout: "" });
+    api.saveUserSettings.mockResolvedValue({ task: { id: "save-1", status: "running" } });
+    let finishTask: () => void = () => {};
+    const waitForTask = vi.fn().mockImplementation(() => new Promise((resolve) => { finishTask = () => resolve({ id: "save-1", status: "succeeded" }); }));
+
+    renderMapsPanel(undefined, waitForTask);
+    await openModifiersTab();
+    fireEvent.change(await screen.findByLabelText("Hunt Speed"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalled());
+
+    // An edit to another file while the save runs survives the refresh at its end.
+    fireEvent.change(screen.getByLabelText("Fuel Burning Multiplier"), { target: { value: "2.5" } });
+    finishTask();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save UserGame" })).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Fuel Burning Multiplier")).toHaveValue(2.5);
+    expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+
+    // Another target picked while a save runs keeps its own values, and Save
+    // is not held back once the task ends.
+    fireEvent.change(screen.getByLabelText("Hunt Speed"), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(2));
+    fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::8" } });
+    expect(await screen.findByDisplayValue("8.0")).toBeVisible();
+    await waitFor(() => expect(screen.queryByText(/Loading modifier values for/)).not.toBeInTheDocument());
+    finishTask();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => expect(screen.queryByText(/Loading modifier values for/)).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Hunt Speed")).toHaveValue(8);
+    fireEvent.change(screen.getByLabelText("Hunt Speed"), { target: { value: "9" } });
+    expect(screen.getByRole("button", { name: "Save UserGame" })).toBeEnabled();
   });
 
   it("pairs every number field with a slider and leaves True/False as a switch", async () => {
