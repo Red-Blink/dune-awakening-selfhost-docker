@@ -9099,6 +9099,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
   // on recovered_vehicles / backup_vehicles (character_id -> player_state.id).
   // Probed by column so an older schema omits the fallback.
   const storedOwnerSql = [];
+  const storedOwnerTables = [];
   let storedDetailSql = "null::timestamptz as stored_at, null::text as stored_reason";
   if ((await columnsFor(db, "player_state")).has("id")) {
     for (const table of ["recovered_vehicles", "backup_vehicles"]) {
@@ -9109,6 +9110,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           (select sv.reason::text from dune.recovered_vehicles sv where sv.vehicle_id=vc.id limit 1) as stored_reason`;
       }
       if (!columns.has("vehicle_id") || !columns.has("character_id")) continue;
+      storedOwnerTables.push(table);
       storedOwnerSql.push(`,
             (select ps.character_name
                from dune.${table} sv
@@ -9142,13 +9144,26 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           from dune.permission_actor_rank par
           where par.permission_actor_id=vc.id and par.player_id=$${controllerParam}
         ) viewer on true`;
+    // A vehicle in Vehicle Backup or Stored for Recovery has its roster cleared by the
+    // game; its owner lives only in recovered_vehicles / backup_vehicles (character_id ->
+    // player_state.id), and actors.owner_account_id can be null too. Without this match
+    // the player's own stored vehicles never reach the player-scoped list.
+    let storedMatch = "";
+    if (player.playerStateId > 0 && storedOwnerTables.length) {
+      values.push(player.playerStateId);
+      const stateParam = values.length;
+      storedMatch = storedOwnerTables
+        .map((table) => `exists (select 1 from dune.${table} sv where sv.vehicle_id=vc.id and sv.character_id=$${stateParam})`)
+        .join(" or ");
+    }
+    const storedOr = storedMatch ? ` or ${storedMatch}` : "";
     filters.push(access === "owner"
-      ? `(vc.owner_account_id=$${accountParam} or viewer.rank=1)`
+      ? `(vc.owner_account_id=$${accountParam} or viewer.rank=1${storedOr})`
       : access === "coowner"
         ? `(vc.owner_account_id is distinct from $${accountParam} and viewer.rank=2)`
-        : `(vc.owner_account_id=$${accountParam} or viewer.rank is not null)`);
+        : `(vc.owner_account_id=$${accountParam} or viewer.rank is not null${storedOr})`);
     relationshipSql = `case
-            when vc.owner_account_id=$${accountParam} or viewer.rank=1 then 'Owner'
+            when vc.owner_account_id=$${accountParam} or viewer.rank=1${storedOr} then 'Owner'
             when viewer.rank=2 then 'Co-Owner'
             when viewer.rank=3 then 'Associate'
             when viewer.rank is not null then 'Rank ' || viewer.rank::text
