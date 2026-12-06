@@ -9527,3 +9527,49 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   .logs-service-list button { width: auto; }
   .logs-service-list button.active { box-shadow: inset 0 -2px 0 var(--accent); }
 }
+
+/* Server Transfer Import (Backups → Server Transfer Import) */
+.server-transfer-source { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 10px 0; }
+.server-transfer-source label, .server-transfer-inline { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted, inherit); }
+.server-transfer-inline { max-width: 420px; margin: 8px 0; }
+.server-transfer-card { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin: 10px 0; background: var(--panel-soft, transparent); }
+.server-transfer-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.server-transfer-card-head code { margin-left: 6px; opacity: .8; }
+.server-transfer-question { border: 1px solid var(--warning); border-radius: 8px; padding: 8px 12px; margin: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+.server-transfer-question legend { padding: 0 6px; font-weight: 600; }
+.server-transfer-options { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.server-transfer-options label { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.server-transfer-items { max-height: 260px; }
+.server-transfer-items th:first-child, .server-transfer-items td:first-child { width: 36px; }
+.server-transfer-report { margin: 8px 0 0 18px; display: flex; flex-direction: column; gap: 4px; }
+.server-transfer-guide summary { cursor: pointer; padding: 4px 0; }
+.server-transfer-guide h5 { margin: 14px 0 6px; color: var(--accent); }
+.server-transfer-guide ul { margin: 0 0 0 18px; display: flex; flex-direction: column; gap: 4px; }
+.server-transfer-guide code { word-break: break-all; }
+.server-transfer input[type="checkbox"], .server-transfer input[type="radio"] { width: 16px; height: 16px; flex: 0 0 auto; margin: 0; padding: 0; accent-color: var(--accent-strong); }
+.server-transfer-question label, .server-transfer-card-head label { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.server-transfer-key { display: flex; flex-direction: column; gap: 4px; font-size: 13px; margin: 6px 0 10px; }
+.server-transfer-key textarea { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; min-height: 96px; resize: vertical; }
+.server-transfer-databases { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.server-transfer-db { display: grid; grid-template-columns: minmax(200px, 260px) auto 1fr; gap: 6px 12px; align-items: center; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.server-transfer-db.is-down { border-color: var(--danger); }
+.server-transfer-db-detail { grid-column: 1 / -1; font-size: 12px; opacity: .8; word-break: break-word; }
+@media (max-width: 720px) { .server-transfer-db { grid-template-columns: 1fr; } }
+.server-transfer-block { margin: 6px 0 16px; }
+.server-transfer-block-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 6px; }
+.server-transfer-block-head h5 { margin: 0; font-size: 14px; }
+.server-transfer-block-head h5 .muted { font-weight: 400; margin-left: 8px; font-size: 12px; }
+.server-transfer-toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.server-transfer-toolbar input[type="search"] { width: 240px; min-height: 34px; padding: 6px 10px; }
+.server-transfer-toolbar button { min-height: 34px; padding: 6px 12px; }
+.server-transfer-toggle { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.server-transfer-hint { font-size: 12px; margin: 0 0 6px; }
+.server-transfer-table { max-height: min(56vh, 520px); margin: 0; }
+.server-transfer-table th, .server-transfer-table td { padding: 6px 10px; font-size: 13px; vertical-align: middle; }
+.server-transfer-table th { position: sticky; top: 0; z-index: 1; background: var(--panel, #15171a); text-align: left; }
+.server-transfer-table .col-check { width: 34px; }
+.server-transfer-table select { height: 32px; min-height: 32px; padding: 4px 28px 4px 8px; font-size: 12px; width: auto; min-width: 150px; }
+.server-transfer-table tr.is-skipped td { opacity: .5; }
+.server-transfer-note-row td { padding-top: 0; font-size: 12px; color: var(--warning); border-top: 0; }
+.server-transfer .badge { font-size: 11px; padding: 2px 8px; }
+@media (max-width: 720px) { .server-transfer-toolbar input[type="search"] { width: 100%; } }

@@ -354,6 +354,9 @@ export const DEFAULT_POLICIES = {
         // Choosing the key for every future scheduled archive is the same
         // custody decision as the three above, even though it is never read back.
         "backups:set-system-passphrase",
+        // Connects to a database host of the caller's choosing and rewrites
+        // characters and bases: owner custody, like the system archive above.
+        "backups:import-transfer",
       ]}
     ]
   },

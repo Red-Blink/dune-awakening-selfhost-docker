@@ -110,7 +110,7 @@ namespace" rule, so Create stays disabled until something is selected.
 | `landsraad` | `landsraad:read` | `write` |
 | `server` | `server:read` | `console-reload`, `network-fix`, `restart`, `restart-service`, `start`, `stop`, `storage-cleanup`, `write-config` |
 | `logs` | `logs:read` | *nothing — no write action exists* |
-| `backups` | `backups:read` | `create`, `create-system`, `delete`, `delete-system`, `import`, `restore`, `write-config` — **not** `download-system`, `import-system`, `restore-system` or `set-system-passphrase`, which no level grants (see below) |
+| `backups` | `backups:read` | `create`, `create-system`, `delete`, `delete-system`, `import`, `restore`, `write-config` — **not** `download-system`, `import-system`, `import-transfer`, `restore-system` or `set-system-passphrase`, which no level grants (see below) |
 | `updates` | `updates:check`, `updates:read` | *nothing — write actions are denied to keys* |
 | `carepackage` | `carepackage:read` | `clear-history`, `grant`, `scan`, `write-config` |
 | `addons` | `addons:read` | *nothing — write actions are denied to keys* |
@@ -145,7 +145,7 @@ runs a grant cycle. The verb-shaped name is not the test; what the route does is
 ### Actions no level ever grants
 
 `backups:download-system`, `backups:import-system`, `backups:restore-system`,
-`backups:set-system-passphrase`, `bases:import-backup`, `bases:edit-backup`, `bases:export-backup`, `bases:delete-backup` and `vehicles:stored-delete` are reachable **only** by naming them in a
+`backups:set-system-passphrase`, `backups:import-transfer`, `bases:import-backup`, `bases:edit-backup`, `bases:export-backup`, `bases:delete-backup` and `vehicles:stored-delete` are reachable **only** by naming them in a
 key's explicit action list. A key stored as `{"backups": "write"}`, `{"bases": "write"}` or `{"vehicles": "write"}` does not get them.
 
 Levels otherwise auto-cover actions added later, so a key keeps working as routes are
@@ -201,6 +201,11 @@ database backups:
   created on another host. Separate from `backups:import`, which takes a database dump:
   this one accepts `.env`, every secret and the Funcom token, staged for a later restore
   to apply. Anyone holding it can put credentials of their choosing on the host.
+- **`backups:import-transfer`** — `POST /api/backups/transfer/analyze` and
+  `POST /api/backups/transfer/apply` (Server Transfer Import). Connects to a database host,
+  port and user chosen in the request (typically a CubeCoders AMP instance) and writes
+  characters, inventory, progression and bases into this server. Owner only; the apply
+  route defaults to a dry run and takes a database safety backup before a real import.
 
 - **`backups:delete-system`** — `DELETE /api/backups/system/{name}` and the bulk
   delete routes. Separate from `backups:delete` on purpose: a system archive is the

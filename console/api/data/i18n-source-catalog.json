@@ -5,17 +5,33 @@
     "'s backpack as Solido Replicator items. The player must relog to see them in-game, and must unlock every building piece and placeable included in a blueprint before it can be placed.",
     "(Default)",
     "(change Target in the UserGame or Custom Settings tab)",
+    "(level XP",
+    "(online — must log out before the import)",
     "(online)",
     "(refreshing...)",
     "(whole numbers)",
+    ") and changes when AMP restarts the instance.",
     "). It will retry automatically.",
     "). Saving here overrides it.",
+    "). Update both to the same game build before importing.",
     "+A",
     "+X",
     "+Y",
+    ", AMP instance",
+    ", and keep the defaults.",
     ", and this is the only copy of what is inside it.",
+    ", building sets added",
+    ", database",
+    ", database port",
     ", failed",
+    ", skills and XP replaced",
+    ", specializations replaced",
     ", then paste it below.",
+    ", this server",
+    ", user",
+    ", without a password. The defaults below already match it. The port is stored in the AMP instance at",
+    ", without a password. The port is stored in the AMP instance at",
+    ", {count0} skipped",
     ". A file on disk does not confirm what a running map has loaded.",
     ". Dune Docker keeps",
     ". It is",
@@ -26,6 +42,8 @@
     ". Repair the duplicate rows before editing.",
     ". Store the passphrase somewhere durable and separate from the archive.",
     ". The",
+    ". The height is kept.",
+    ". The source character is not created again; choose below what is given to the existing character.",
     ". Update the environment value to change it.",
     ". Use",
     ". What is replaced is copied to",
@@ -34,20 +52,27 @@
     "1 Week",
     "1 piece was left out: the game keeps it locked, or it is not in the game data yet.",
     "1 warning",
+    "1. Prepare",
     "100% DB",
     "16.00 GB (Default)",
     "2 Months",
     "2 Weeks",
+    "2. Connect to the AMP database",
     "3 Weeks",
+    "3. Analyze and decide",
     "3.00 GB (Default)",
+    "4. Dry run, import, finish",
     "94% DB",
     "95% DB",
     "99% DB",
+    ": will be moved",
     "; stopping leaves",
+    "; the base can only be imported as a base backup.",
     "; the saved value is",
     "A First Online rule already exists.",
     "A Funcom database backup (.backup) is a different thing and cannot be restored here: it holds the game database only, with no configuration and no credentials. Import one from Backups after setup finishes.",
     "A base backup reflects the base as of the map server's last save. The base itself is not changed.",
+    "A database safety backup was created before the import.",
     "A database snapshot, not a live view. Adding an item via \"Add Item to Container\" requires the owning map to be safely stopped first; Give, Fill, and deletion do not, but none of these changes are reflected in-game until the Survival server restarts.",
     "A database snapshot, not a live view. Deleting does not require the map to be stopped, but the change is not reflected in-game until the affected map server restarts.",
     "A full database backup is created before every save.",
@@ -59,6 +84,7 @@
     "A full database backup is taken automatically. If the vehicle's map is running, deletion is queued until that map safely restarts or stops.",
     "A group marker with no pieces in the listing",
     "A lightweight hardware and system monitoring.....",
+    "A player with the same FLS ID already exists on this server:",
     "A relog is required to see the change.",
     "A server is assigned, but it has not reported alive yet.",
     "A server-owned seasonal reward track for Dune.....",
@@ -67,6 +93,13 @@
     "A system backup bundles the database together with",
     "A system backup with that name is already stored on this host. Keep both by storing the upload under a new name, or replace the stored one.",
     "ABCD-EF12-3456",
+    "AMP Instance",
+    "AMP database (source)",
+    "AMP on another host:",
+    "AMP on another server:",
+    "AMP on the same host (recommended):",
+    "AMP server IP or hostname",
+    "AMP's Dune database listens on",
     "API & Integrations",
     "API Keys",
     "About Always On Worlds",
@@ -203,7 +236,9 @@
     "All selected cosmetics are already pending or unlocked. No duplicates were added.",
     "Allowed:",
     "Already Unlocked",
+    "Already exists",
     "Already on this base",
+    "Already on this server",
     "Already owned. No duplicate token was granted.",
     "Already pending in the player's inventory. No duplicate token was granted.",
     "Already shared with this vehicle",
@@ -218,8 +253,10 @@
     "Always On Worlds",
     "Always On Worlds stay running. Extra worlds start on demand and stop when idle.",
     "Always-On Startup",
+    "Amount",
     "An existing token is already saved. Paste a new one only if you want to replace it.",
     "An export includes the base's pieces, placeables, land claim and everything stored in it. Importing creates a new backup for the receiving player, who redeploys it with the in-game base backup tool. The original backup is not changed.",
+    "Analyze Source Server",
     "Anonymous Count:",
     "Another Player",
     "Any map or guild",
@@ -256,9 +293,12 @@
     "Armenian",
     "Armor",
     "Arrakis Management",
+    "As base backup",
     "Ask / Unit",
+    "Ask the affected players to log out on both servers.",
     "Asset",
     "Assets",
+    "Assign to the existing character",
     "Associate",
     "At Least 13 Characters",
     "At least 12 characters and 5 different characters.",
@@ -357,12 +397,17 @@
     "Base Builder",
     "Base Game",
     "Base Permissions",
+    "Base backup (owner places it in-game)",
     "Base backup file",
     "Base details",
     "Base inventory is unsupported by the detected schema.",
     "Base permission auditing is unavailable for this database.",
     "Bases",
+    "Bases imported without an owner belong to the reserved Server identity. Assign them on the Bases page (Permissions or Base Backups).",
+    "Bases on source",
+    "Bases that overlap a base on this server are flagged. The import moves them to the nearest free position; the height is kept.",
     "Bases view",
+    "Bases with overlap",
     "BattlEye Anti-Cheat",
     "BattlEye.Enabled",
     "Battlegroup",
@@ -417,6 +462,7 @@
     "Bot Items",
     "Bot Listings",
     "Bot User IDs",
+    "Both servers run the same game database patch level (",
     "Broadcast Body",
     "Broadcast Checkpoints (Min)",
     "Broadcast Message",
@@ -601,6 +647,7 @@
     "Clear",
     "Clear All",
     "Clear History",
+    "Clear Items",
     "Clear Log",
     "Clear Search",
     "Clear Selection",
@@ -692,6 +739,7 @@
     "Connect DBeaver to PostgreSQL",
     "Connected",
     "Connected Players",
+    "Connected over SSH to",
     "Connecting",
     "Connecting To Steam",
     "Connection",
@@ -771,6 +819,7 @@
     "Create a key to connect an external tool.",
     "Create one to send recurring map announcements automatically.",
     "Create or copy one at",
+    "Create the character on this server",
     "Create the system backup",
     "Created",
     "Created when HTTPS API access is first enabled.",
@@ -830,9 +879,11 @@
     "Database Browser",
     "Database Identity",
     "Database Objects",
+    "Database Port",
     "Database Read & Write",
     "Database Status",
     "Database Sync Failed",
+    "Database User",
     "Database edits may require relog or map/server restart.",
     "Database object type",
     "Database objects",
@@ -930,6 +981,8 @@
     "Deployment stopped.",
     "Deployment was successful.",
     "Description",
+    "Deselect all visible bases",
+    "Deselect all visible players",
     "Desert slate with spice blue and woven sand.",
     "Destination",
     "Destination base",
@@ -1023,12 +1076,16 @@
     "Downloading…",
     "Drag the dial or type a heading. Arrow keys nudge by 1 degree, shift-arrow by 15.",
     "Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.",
+    "Dry Run",
+    "Dry Run Result",
+    "Dry run finished. Nothing was saved.",
     "Dual",
     "Dune Chat Monitor",
     "Dune Director",
     "Dune Docker Console",
     "Dune Docker Console listens on",
     "Dune Docker Console logo",
+    "Dune Docker database (target)",
     "Dune Ops Observability",
     "Dune Postgres",
     "Dune Server Control",
@@ -1084,6 +1141,7 @@
     "Empty",
     "Empty Server Policy",
     "Empty for none",
+    "Empty for trust authentication",
     "Enable",
     "Enable All Items on This Page",
     "Enable Encrypted API Access",
@@ -1279,6 +1337,7 @@
     "Follows Overmap Players",
     "For Developers",
     "For a normal public server, forward these ports from your router/firewall to this Docker host:",
+    "For an existing player, choose which items, skills, specializations and building sets are given to the existing character, and whether their bases are assigned to that character or imported without an owner.",
     "For public servers on dynamic IPs. When the public IP changes, the console updates SERVER_IP and restarts the console so the new address is advertised.",
     "Force Despawn",
     "Force Despawn All Worlds",
@@ -1290,6 +1349,7 @@
     "Force spawn this stopped map",
     "Format JSON",
     "Found",
+    "Free",
     "French",
     "Frequency",
     "Friendly name",
@@ -1360,6 +1420,7 @@
     "Give Water",
     "Give external tools their own API keys, with only the permissions they need. You can disable or revoke a key at any time.",
     "Give or Fill",
+    "Give selected data to the existing character",
     "Give, Fill, and bulk delete are available only for Storage containers.",
     "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.",
     "Gives double loot when the encounter difficulty is above 0. Field-confirmed with dungeon loot.",
@@ -1426,6 +1487,7 @@
     "Host Swappiness",
     "Host Uptime",
     "Hours",
+    "How it works",
     "How long the banner stays on screen — applies to both message types.",
     "Hungarian",
     "Hydrate All",
@@ -1460,6 +1522,8 @@
     "Import Base Backup",
     "Import Failed",
     "Import Funcom External Backup",
+    "Import Now",
+    "Import Result",
     "Import System Backup",
     "Import Timed Out",
     "Import system backup",
@@ -1469,11 +1533,13 @@
     "Imported blueprints are added to",
     "Importing Backup",
     "Importing Blueprints",
+    "Importing into this server",
     "Importing to",
     "Importing...",
     "In Bounds",
     "In Transit",
     "In progress",
+    "In the world",
     "In-Game Broker (Revy)",
     "In-Game Notice (Min)",
     "In-Game Notice Before (Min)",
@@ -1504,6 +1570,7 @@
     "Installing...",
     "Installs the game files this host is missing, checks the passphrase, then replaces this host's configuration, credentials and database with the archive's.",
     "Instances",
+    "Intel — replaces the current values)",
     "Interactive Modifiers",
     "Interactive modifier editor",
     "Internal Map Traffic",
@@ -1521,6 +1588,7 @@
     "It cannot be unlocked here until the game writes it.",
     "It cannot be unlocked here.",
     "It has no pieces to unlock here.",
+    "It will be placed at the nearest free position",
     "Italian",
     "Item",
     "Item ID",
@@ -1573,6 +1641,7 @@
     "Korean",
     "Land Claim Editor",
     "Land Claim Editor is unavailable.",
+    "Land claim radius",
     "Landsraad",
     "Landsraad Modifiers",
     "Landsraad Reward Multiplier Faction Xp",
@@ -1609,6 +1678,7 @@
     "Leaderboard",
     "Leaderboard Rows",
     "Leadership Board Demo",
+    "Learned building sets",
     "Leave Message",
     "Leave empty for now.",
     "Less",
@@ -1841,6 +1911,7 @@
     "More than one player matches. Enter the full character name or actor ID.",
     "Most Downloaded",
     "Most Liked",
+    "Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import.",
     "Movement / Vehicles",
     "Moves an existing server here with its configuration, secrets and database. Encrypted archive named dune-system-*.tar.",
     "Multiplier applied to Faction XP rewarded from Landsraad missions.",
@@ -1887,7 +1958,9 @@
     "New password",
     "New password and confirmation do not match.",
     "New password must meet all password requirements.",
+    "New player",
     "New player faction",
+    "New players",
     "Newest",
     "Next",
     "Next Delivery",
@@ -1927,6 +2000,7 @@
     "No arguments",
     "No banned players were found.",
     "No base backups found. A base appears here after a player picks it up with the in-game base backup tool.",
+    "No base matches the filter.",
     "No bases have been found yet.",
     "No bases.",
     "No blueprints found. Import a blueprint above.",
@@ -1955,6 +2029,8 @@
     "No description was provided.",
     "No dungeon runs recorded.",
     "No eligible players were found for this rule.",
+    "No free position was found nearby; import it as a base backup and let the owner place it in-game.",
+    "No free spot",
     "No generators have queued fuel",
     "No generators or windtraps at this base",
     "No generators or windtraps built at this base.",
@@ -1965,6 +2041,7 @@
     "No items match this filter.",
     "No items match your filters.",
     "No items were granted.",
+    "No map partition for",
     "No market listings match this filter.",
     "No matching augments for this item type.",
     "No matching columns found.",
@@ -1980,10 +2057,14 @@
     "No offline players were found.",
     "No other palettes match.",
     "No output.",
+    "No owner",
+    "No owner on the source server, so the game cannot export it.",
+    "No owner yet (assign manually)",
     "No partitions available",
     "No permissions match your search.",
     "No piece of this card was changed.",
     "No player matches that name.",
+    "No player matches the search.",
     "No player sell listings on this exchange.",
     "No players are currently online.",
     "No players are online",
@@ -2015,6 +2096,7 @@
     "No tutorial entries were found.",
     "No unattributed bases.",
     "No unattributed vehicles.",
+    "No usable AMP Dune instance was found on the SSH host.",
     "No vehicles have been found yet.",
     "No vehicles match this filter.",
     "No vehicles.",
@@ -2035,8 +2117,11 @@
     "Not Running",
     "Not Saved",
     "Not entered in this session",
+    "Not every database is available. See the status of both databases below.",
     "Not in the game data yet",
     "Not purchased",
+    "Not reachable.",
+    "Not running. Start Dune Docker under Server Control: the import writes into this database.",
     "Not scheduled",
     "Not sent yet",
     "Not set",
@@ -2044,6 +2129,7 @@
     "Nothing eligible; no backup was taken.",
     "Nothing is written yet. Press Save to apply, or Discard Changes to undo.",
     "Nothing to unlock: every piece that can be unlocked here is done already.",
+    "Nothing was saved. This is what the import would do.",
     "Notification time must be between 1 and 1440 minutes.",
     "Notifications",
     "Null",
@@ -2060,18 +2146,24 @@
     "Offline",
     "Offline Teleport Not Available",
     "Offline coordinate teleport can move the player between Hagga Basin and Deep Desert partitions. The saved location is applied on their next login.",
+    "Offline copy:",
     "Offline teleport is not supported by this database.",
     "On",
+    "On another server (SSH tunnel)",
     "On failures",
+    "On this server (direct connection)",
     "Once Per Day",
     "Once Per Login",
     "One item per line: item name or raw item ID, quantity. Extra legacy grade or augment columns are ignored for Care Packages.",
     "Online",
     "Online Players",
+    "Online on source",
     "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.",
     "Only failed restarts",
+    "Only if there are several",
     "Only this phrase, your correction, and the optional credit name will be sent to DuneDocker for review.",
     "Only weapons and clothing can be augmented.",
+    "Only with notes",
     "Open",
     "Open Base",
     "Open Base Builder",
@@ -2097,11 +2189,13 @@
     "Optional Windows check",
     "Optional private whisper after this package is granted",
     "Optional. Leave blank for no expiry.",
+    "Optional: create a backup in AMP (Backups → Take Backup) as an extra safety net.",
     "Orchestrator",
     "Order",
     "Ore",
     "Original Plan Prices",
     "Original Yaw",
+    "Original position",
     "Ornithopter",
     "Other",
     "Other Deaths",
@@ -2110,7 +2204,9 @@
     "Overall Goal",
     "Overland",
     "Overland (Default, 0 Online)",
+    "Overlap",
     "Overlapping Selections",
+    "Overlaps",
     "Overlay",
     "Overmap",
     "Overmap Active",
@@ -2122,6 +2218,9 @@
     "Owned",
     "Owner",
     "Owner Is Online",
+    "Owner here",
+    "Owner's character",
+    "Owner's character on this server",
     "Owner:",
     "PT-BR",
     "PVE",
@@ -2194,7 +2293,9 @@
     "Pieces left out",
     "Pieces to write",
     "Pieces ·",
+    "Place in the world",
     "Placeables",
+    "Placement",
     "Plan Name",
     "Planetologist",
     "Planetologist starter skills",
@@ -2229,8 +2330,10 @@
     "Players Message & Read",
     "Players Read",
     "Players Shown",
+    "Players are matched by FLS ID. A player that already exists here is marked, and the source character is not created a second time.",
     "Players are online",
     "Players in this Sietch will be disconnected. Other Sietches will remain running.",
+    "Players on source",
     "Players online",
     "Players view",
     "Players → Player → Admin → Spawn Vehicle. Choose Regis Tank and a preset. The player must be online in Hagga.",
@@ -2278,6 +2381,7 @@
     "Price Multiplier",
     "Pricing",
     "Pricing and Limits",
+    "Private key",
     "Probe Eligibility",
     "Probing…",
     "Procedures",
@@ -2338,6 +2442,7 @@
     "Ranked by kills",
     "Raw Care Package JSON",
     "Raw Name",
+    "Reachable",
     "Read",
     "Read+Write",
     "Read-only",
@@ -2350,6 +2455,7 @@
     "Readiness and health",
     "Readiness has not been checked yet.",
     "Readiness is unavailable right now. The server may be starting, stopping, or stopped.",
+    "Reading both server databases",
     "Reading setup details.",
     "Ready",
     "Ready to explore?",
@@ -2557,6 +2663,7 @@
     "Restart queued. These changes apply when the countdown completes — manage it under Admin Tools → Restart Queue.",
     "Restart the battlegroup so game sockets bind to the local IP.",
     "Restart the map after installing, moving or removing terminals for the changes to appear in-game.",
+    "Restart the map server (for example Survival) so it spawns bases placed in the world.",
     "Restart this map by despawning and respawning its partition",
     "Restart this map from the Maps tab",
     "Restart time must be a valid 24-hour time, for example 05:00 or 23:30.",
@@ -2638,11 +2745,13 @@
     "Run Buyback Sweep",
     "Run Buyback on a Schedule",
     "Run Checks",
+    "Run Import",
     "Run Market Reseed",
     "Run Query",
     "Run Reseed",
     "Run Reseed Now",
     "Run Reseed on a Schedule",
+    "Run Server Transfer Import?",
     "Run Sweep",
     "Run Sweep Now",
     "Run a buyback sweep or Refresh log (dry-run) to classify player sell listings.",
@@ -2653,6 +2762,8 @@
     "Run the command on the computer running DBeaver",
     "Run the command shown in Doctor manually, then restart the battlegroup.",
     "Running",
+    "Running a dry run (nothing is saved)",
+    "Running and reachable",
     "Running database migrations for the updated build.",
     "Running, newly started, and rebalanced game servers now preserve the configured emergency swap allowance.",
     "Running…",
@@ -2664,8 +2775,14 @@
     "Russian",
     "SQL Console",
     "SQL Safety Backup",
+    "SSH Host",
+    "SSH Password",
+    "SSH Port",
+    "SSH Private Key",
     "SSH Recovery",
     "SSH Tunnel Access",
+    "SSH User",
+    "SSH login",
     "SSH tunnel command",
     "Safe Disk Available",
     "Safety",
@@ -2792,6 +2909,9 @@
     "Search Tables and Columns",
     "Search Transactions",
     "Search a player to add",
+    "Search base or owner",
+    "Search base, owner or map",
+    "Search bases",
     "Search by current translation or English phrase",
     "Search character name",
     "Search chat",
@@ -2802,7 +2922,9 @@
     "Search guild name",
     "Search language by name or code",
     "Search language by name or code...",
+    "Search name or FLS ID",
     "Search name, type, owner, or map",
+    "Search new players",
     "Search permissions",
     "Search permissions...",
     "Search published in-game messages. Captured messages may be filtered before players receive them.",
@@ -2824,9 +2946,11 @@
     "Seeded NPC Price",
     "Select",
     "Select All",
+    "Select All Items",
     "Select Items",
     "Select JSON files",
     "Select Map Or Partition",
+    "Select None",
     "Select Package",
     "Select PostgreSQL and use these values. Leave DBeaver’s built-in SSH tab disabled because the separate terminal already provides the tunnel.",
     "Select Skill School",
@@ -2836,6 +2960,8 @@
     "Select a row to inspect its fitted components.",
     "Select all backups",
     "Select all system backups",
+    "Select all visible bases",
+    "Select all visible players",
     "Select an online character",
     "Select blueprint",
     "Select faction",
@@ -2852,6 +2978,7 @@
     "Select to unlock the pieces left",
     "Selected Item",
     "Selected player has no Admin action ID, so CLI-backed grants are disabled.",
+    "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.",
     "Self-Deaths",
     "Self-Host Management Console",
     "Seller",
@@ -2887,6 +3014,9 @@
     "Server Startup Saved",
     "Server Status",
     "Server Title",
+    "Server Transfer Import",
+    "Server Transfer System",
+    "Server Transfer System — Guide",
     "Server details are still loading.",
     "Server listing issue:",
     "Server restart",
@@ -2895,6 +3025,7 @@
     "Server status is unavailable. Refresh again or check Services and Logs if it persists.",
     "Server status unavailable",
     "Server title cannot be empty.",
+    "Server transfer import finished.",
     "Service Configuration",
     "Service Restarted Successfully",
     "Service Status",
@@ -2981,6 +3112,9 @@
     "Skill Point Controls",
     "Skill Points",
     "Skills",
+    "Skills, XP and Intel",
+    "Skip this player",
+    "Skipped",
     "Slot",
     "Slots Used",
     "Slots used",
@@ -3002,6 +3136,7 @@
     "Some modifiers must match on the server and each player's client. Save changes first, then close Dune: Awakening and back up the existing files. Merge the generated Game.ini and Engine.ini sections into their matching files under Saved/Config/Windows. Only non-default settings known to require client configuration are included.",
     "Sort By",
     "Source",
+    "Source Host",
     "Source Phrases",
     "Spanish",
     "Spawn",
@@ -3011,6 +3146,7 @@
     "Specialization",
     "Specialization Tracks",
     "Specialization XP",
+    "Specializations",
     "Spice Addiction",
     "Spice Field Settings view",
     "Spice Fields",
@@ -3025,8 +3161,10 @@
     "Start All",
     "Start Battlegroup Automatically",
     "Start Deployment",
+    "Start Dry Run",
     "Start Redeploy",
     "Start Restore",
+    "Start a dry run first: it executes everything and then rolls it back.",
     "Start command finished. Waiting for services to become ready.",
     "Start it from Home once the console is back.",
     "Start typing to search…",
@@ -3165,11 +3303,14 @@
     "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
     "The Console update was cancelled. Review the update log before retrying.",
     "The Console will start after the Linux host boots, but the Battlegroup will remain stopped until you start it.",
+    "The CubeCoders AMP Dune: Awakening template runs Funcom's own server stack inside the AMP instance, including its own PostgreSQL game database. Both servers use the same database layout, so this console reads the AMP database directly and copies players and bases with the game's own transfer functions. The AMP database is never changed.",
     "The Custom PvP Mode written to disk is",
     "The Emperor's elite: imperial purple and gold on command black.",
     "The Funcom token was changed successfully and the server is up and running.",
     "The Market Board is unsupported by the detected database schema.",
     "The Market Bot is unsupported by the detected database schema.",
+    "The SSH connection to the AMP server failed.",
+    "The SSH connection works, but the AMP database does not answer. Check that the AMP instance is running, or enter its database port by hand.",
     "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)",
     "The Water Discipline tab of the game's Research screen: its entries in sections, one card each",
     "The active seed plan could not be read. Choose another plan or upload a CSV.",
@@ -3184,6 +3325,8 @@
     "The console found invalid saved data for this page. Refresh the page and try again.",
     "The console is using a non-loopback database connection, so tunnel instructions are unavailable. No public binding will be created automatically.",
     "The console may have been updated since this page was loaded. Refresh to load the current version.",
+    "The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The password or private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically.",
+    "The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically.",
     "The console received invalid data for this page. Refresh the page and try again.",
     "The container/server is up, but travel should wait until farm readiness is true.",
     "The countdown remaining, e.g. “15 minutes” or “1 minute”.",
@@ -3221,6 +3364,8 @@
     "The maximum request rate for this key.",
     "The metadata file must end with .yaml or .yml.",
     "The newest page refreshes every five seconds. Whispers are never collected. Faction and party are not supported yet.",
+    "The owner is not on this server. Create the owner's character too, or import the base without an owner.",
+    "The owner is not on this server: select the owner's character too, or choose no owner.",
     "The passphrase must be at least 12 characters.",
     "The passphrase must use at least 5 different characters.",
     "The passphrase opened the archive. Review what it would replace below, then apply.",
@@ -3235,12 +3380,18 @@
     "The player must be online to change skills or restore starter skills.",
     "The player must be online to teleport to another player or base.",
     "The player will see it on next login.",
+    "The real import creates a database safety backup first and runs in one transaction.",
     "The reseed schedule is enabled: the next scheduled run will repopulate this market. Disable the schedule to keep it unseeded.",
     "The review service returned an invalid receipt.",
     "The row was not updated. Refresh the table and try again.",
     "The saved UserGame combat selection could not be determined.",
     "The saved position could not be loaded.",
+    "The selected players and bases are written into this server's game database. A database safety backup is created first.",
     "The server was installed successfully. The full console is ready to open.",
+    "The servers run different game database patch levels (source",
+    "The source database cannot be reached. AMP's database only listens on 127.0.0.1 of the AMP host: enter 127.0.0.1 as Source Host (not the public IP) and the DUNE_PG_PORT value from duneawakening/server/state/ports.env as Port. The port changes when AMP restarts the instance.",
+    "The source server has no active characters.",
+    "The source server has no placed bases.",
     "The standard console look.",
     "The system backup was restored. This host now carries the archive's configuration, credentials and database.",
     "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
@@ -3269,7 +3420,9 @@
     "This backup belongs to a different Battlegroup. Adopt the backup identity when moving the same server to new hardware. Keep the current identity only when intentionally importing data into this different server.",
     "This base has no Owner. Set one before saving.",
     "This base has no doors or devices with their own access level.",
+    "This base has no owner on the source server, so the game cannot export it. Claim it on the source server first.",
     "This base is not shared with anyone else.",
+    "This base overlaps",
     "This can take a while on a fresh server. Elapsed time:",
     "This cargo hold is empty.",
     "This claim contains",
@@ -3291,14 +3444,18 @@
     "This map is configured Always On and is waiting for the autoscaler to start it.",
     "This may take a few seconds while Docker and Dune complete their health checks.",
     "This pinned addon is not installed, enabled, or fully loaded yet.",
+    "This player does not exist on this server yet. The whole character (inventory, progression, vehicles and picked-up bases) is created with the game's own character transfer.",
     "This player has more bases than can be listed here; some bases may be missing.",
     "This player has more vehicles than can be listed here; some vehicles may be missing.",
     "This player marker does not include a usable admin player ID.",
+    "This player owns",
     "This position is outside the allowed range for this trade post.",
     "This reapplies your server identity and Funcom token settings, then restarts the deployment flow so the console uses the updated values. Keep this page open while the progress updates.",
     "This section encountered an unexpected error. Refresh and try again.",
+    "This server has no map partition for",
     "This server's build",
     "This server's database patches",
+    "This server's own game database is not running, so there is nothing to import into. Start the server under Server Control, then analyze again.",
     "This starts the Dune Docker deployment. The console will prepare local settings, download required server assets, update the database, and start the game services. First-time deployment can take a while, so keep this page open while the progress updates.",
     "This story map stays Dynamic so its completed instance is retired and the next visit starts in a fresh server process.",
     "This summary excludes your unsaved edits below.",
@@ -3347,8 +3504,10 @@
     "Transaction recording is unsupported by the detected database schema.",
     "Transactions",
     "Transfer Interrupted",
+    "Transfer Overview",
     "Transfer Ownership",
     "Transfer to Custodian",
+    "Transfer without an owner and assign them manually later",
     "Translate the entire Dune Docker Console into any national language using DeepL.",
     "Translate the entire Dune Docker Console into any national language using DeepL. New UI text is automatically detected, translated via DeepL, and cached in the local translation database to save API traffic.",
     "Translating...",
@@ -3436,6 +3595,7 @@
     "Update Landsraad Goals",
     "Update Log",
     "Update Timed Out",
+    "Update both servers to the same game build. The analysis compares the database patch level and blocks the import when it differs.",
     "Update check interval (minutes)",
     "Update setup values and redeploy your Dune server.",
     "Update the Console after a game update",
@@ -3572,10 +3732,12 @@
     "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.",
     "When enabled and players are online, restart requests hold in a countdown queue with in-game warnings before the server cycles. Restarts requested while no players are online run immediately.",
     "When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept.",
+    "Where does the AMP server run?",
     "Whether per-player loot is regenerated each time a player interacts with a loot container. Field-confirmed. Enabling this can make a single container farmable indefinitely.",
     "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
     "Whisper Message",
     "Why Listings Were Not Bought",
+    "Will be created",
     "WilliamDG",
     "Windtraps",
     "Windtraps: queue a refill below",
@@ -3618,17 +3780,21 @@
     "and a server with enough CPU, memory, disk, and open game ports.",
     "and every file in",
     "and increase as maps are started. Overmap commonly uses",
+    "and no free spot was found nearby: import it as a base backup.",
     "and preserves unmanaged file values.",
     "and running",
     "at most once per player every 24 hours",
     "at restart",
     "at the",
     "atobo",
+    "base(s) on the source server. Who should own them here?",
     "based on",
     "change is",
     "changes are",
+    "character created",
     "character holds",
     "characters hold",
+    "choose \"On another server (SSH tunnel)\" and enter the SSH host, user and private key of the AMP server. The console opens the tunnel itself for each analysis and import, and reads the current database port from the AMP instance. AMP's database stays closed to the outside.",
     "component",
     "deleted",
     "dev-prophet-code",
@@ -3643,6 +3809,7 @@
     "event",
     "events",
     "events.",
+    "extract an AMP backup archive, start the folder",
     "fail",
     "failed to connect to the docker API at unix:///Users/stefanschaefer/.docker/run/docker.sock; check if the path is correct and if the daemon is running: dial unix /Users/stefanschaefer/.docker/run/docker.sock: connect: no such file or directory",
     "first.",
@@ -3654,21 +3821,29 @@
     "fuel or water",
     "has",
     "held",
+    "here: only as a base backup.",
     "ies",
+    "imported as base backup",
     "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
     "it",
     "item has",
+    "item(s) transferred",
     "items have",
+    "items selected",
     "items.",
     "its map has",
     "just now",
     "keystones",
+    "keystones — replaces the current values)",
     "killed",
     "limit",
     "listed for the current filter.",
+    "m from the original. The height is kept, so check the base in-game.",
     "m from the trade post",
+    "m to",
     "min",
     "negative",
+    "no owner yet",
     "no place in the grid — a duplicate or out-of-range slot number.",
     "nobody can ever decrypt",
     "none selected",
@@ -3678,9 +3853,13 @@
     "of {count0}",
     "on your router.",
     "once per player login; map transitions remain part of the same session",
+    "open an SSH tunnel on this host, for example",
     "or its working directory.",
+    "owned by the player",
     "parallel start",
+    "patches).",
     "picked up with the in-game base backup tool.",
+    "placed in the world at",
     "positive",
     "price basis.",
     "queued across all maps. Restarting the battlegroup applies",
@@ -3697,7 +3876,10 @@
     "saved — apply at the next battlegroup restart.",
     "seconds.",
     "selected",
+    "sets — added to the current ones)",
     "shown",
+    "skill points,",
+    "skills,",
     "slots",
     "stalled auto-refill",
     "stored, not applied",
@@ -3716,6 +3898,7 @@
     "to include the recipient's character name. Funcom chat does not support manual line breaks, so messages are saved and sent as a single line. Saving does not send it immediately to players who are already online.",
     "to preserve",
     "tops up one item toward capacity, including filling it in one click.",
+    "tracks,",
     "unchanged.",
     "unless another application on your computer already uses it. This does not change the server’s database port.",
     "use a VPN address or an SSH-reachable public hostname. Never forward or expose PostgreSQL port",
@@ -3728,6 +3911,7 @@
     "when finished.",
     "with its LAN IP, VPN address, hostname, or public SSH address.",
     "with no queued fuel",
+    "with the same igw-postgres image on a free port, and enter that port here.",
     "with the server’s SSH username and",
     "{count0}",
     "{count0} distinct",
@@ -4093,7 +4277,7 @@
     "— restore it afterwards, with its passphrase.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 834,
+        "line": 841,
         "nearby": [
           ". It is",
           "stored, not applied",
@@ -4117,7 +4301,7 @@
     "— the Funcom token, admin console password, RMQ credentials, sietch join password and IAM policies. It is encrypted with the passphrase you set here, and": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 748,
+        "line": 755,
         "nearby": [
           "A system backup bundles the database together with",
           "and every file in",
@@ -4126,15 +4310,75 @@
         ]
       }
     ],
+    ", {count0} skipped": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 488,
+        "nearby": [
+          "character created",
+          "item(s) transferred",
+          ", skills and XP replaced",
+          ", specializations replaced"
+        ]
+      }
+    ],
+    ", AMP instance": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 192,
+        "nearby": [
+          "Analyze Source Server",
+          "Connected over SSH to",
+          ", database port",
+          "Players"
+        ]
+      }
+    ],
     ", and this is the only copy of what is inside it.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 774,
+        "line": 781,
         "nearby": [
           "Set a passphrase for the new archive. It is entered twice because a typo produces an archive",
           "nobody can ever decrypt",
           "Passphrase",
           "Confirm Passphrase"
+        ]
+      }
+    ],
+    ", building sets added": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 491,
+        "nearby": [
+          ", skills and XP replaced",
+          ", specializations replaced",
+          "placed in the world at",
+          "imported as base backup"
+        ]
+      }
+    ],
+    ", database": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 21,
+        "nearby": [
+          "AMP's Dune database listens on",
+          ", user",
+          ", without a password. The port is stored in the AMP instance at",
+          ") and changes when AMP restarts the instance."
+        ]
+      }
+    ],
+    ", database port": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 192,
+        "nearby": [
+          "Connected over SSH to",
+          ", AMP instance",
+          "Players",
+          "The source server has no active characters."
         ]
       }
     ],
@@ -4150,6 +4394,30 @@
         ]
       }
     ],
+    ", skills and XP replaced": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 489,
+        "nearby": [
+          "item(s) transferred",
+          ", {count0} skipped",
+          ", specializations replaced",
+          ", building sets added"
+        ]
+      }
+    ],
+    ", specializations replaced": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 490,
+        "nearby": [
+          ", {count0} skipped",
+          ", skills and XP replaced",
+          ", building sets added",
+          "placed in the world at"
+        ]
+      }
+    ],
     ", then paste it below.": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
@@ -4158,6 +4426,42 @@
           "[Your Server Page]",
           "Generated Claim Code",
           "ABCD-EF12-3456"
+        ]
+      }
+    ],
+    ", this server": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 267,
+        "nearby": [
+          "patches).",
+          "The servers run different game database patch levels (source",
+          "). Update both to the same game build before importing.",
+          "Action"
+        ]
+      }
+    ],
+    ", user": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 21,
+        "nearby": [
+          "AMP on the same host (recommended):",
+          "AMP's Dune database listens on",
+          ", database",
+          ", without a password. The port is stored in the AMP instance at"
+        ]
+      }
+    ],
+    ", without a password. The port is stored in the AMP instance at": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 21,
+        "nearby": [
+          ", user",
+          ", database",
+          ") and changes when AMP restarts the instance.",
+          "AMP on another server:"
         ]
       }
     ],
@@ -4180,6 +4484,18 @@
           "The Custom PvP Mode written to disk is",
           ". A file on disk does not confirm what a running map has loaded.",
           "This summary excludes your unsaved edits below."
+        ]
+      }
+    ],
+    ": will be moved": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 443,
+        "nearby": [
+          "Placement",
+          "Overlaps",
+          "m to",
+          ". The height is kept."
         ]
       }
     ],
@@ -4209,7 +4525,7 @@
     ". It is": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 834,
+        "line": 841,
         "nearby": [
           "Upload the",
           "a download produced, or a bare",
@@ -4281,7 +4597,7 @@
     ". Store the passphrase somewhere durable and separate from the archive.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 748,
+        "line": 755,
         "nearby": [
           "— the Funcom token, admin console password, RMQ credentials, sietch join password and IAM policies. It is encrypted with the passphrase you set here, and",
           "there is no way to recover it without that passphrase",
@@ -4299,6 +4615,30 @@
           "and Survival_1 commonly uses",
           "range covers normal map growth.",
           "Optional Direct Listing Ping"
+        ]
+      }
+    ],
+    ". The height is kept.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 443,
+        "nearby": [
+          ": will be moved",
+          "m to",
+          "Overlaps",
+          "and no free spot was found nearby: import it as a base backup."
+        ]
+      }
+    ],
+    ". The source character is not created again; choose below what is given to the existing character.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 312,
+        "nearby": [
+          "A player with the same FLS ID already exists on this server:",
+          "(online — must log out before the import)",
+          "This player owns",
+          "base(s) on the source server. Who should own them here?"
         ]
       }
     ],
@@ -4329,7 +4669,7 @@
     ". What is replaced is copied to": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 787,
+        "line": 794,
         "nearby": [
           "and",
           "the entire database",
@@ -4446,6 +4786,30 @@
         ]
       }
     ],
+    "(level XP": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 323,
+        "nearby": [
+          "Transfer Overview",
+          "Skills, XP and Intel",
+          "skill points,",
+          "skills,"
+        ]
+      }
+    ],
+    "(online — must log out before the import)": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 312,
+        "nearby": [
+          "Skip this player",
+          "A player with the same FLS ID already exists on this server:",
+          ". The source character is not created again; choose below what is given to the existing character.",
+          "This player owns"
+        ]
+      }
+    ],
     "(online)": [
       {
         "file": "console/web/src/features/bases/BaseBackupsView.tsx",
@@ -4504,6 +4868,18 @@
         ]
       }
     ],
+    ") and changes when AMP restarts the instance.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 21,
+        "nearby": [
+          ", database",
+          ", without a password. The port is stored in the AMP instance at",
+          "AMP on another server:",
+          "choose \"On another server (SSH tunnel)\" and enter the SSH host, user and private key of the AMP server. The console opens the tunnel itself for each analysis and import, and reads the current database port from the AMP instance. AMP's database stays closed to the outside."
+        ]
+      }
+    ],
     "). It will retry automatically.": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -4525,6 +4901,18 @@
           "Set by",
           "Auto-refill settings",
           "Close"
+        ]
+      }
+    ],
+    "). Update both to the same game build before importing.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 267,
+        "nearby": [
+          "The servers run different game database patch levels (source",
+          ", this server",
+          "Action",
+          "Give selected data to the existing character"
         ]
       }
     ],
@@ -5004,6 +5392,18 @@
         ]
       }
     ],
+    "1. Prepare": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 12,
+        "nearby": [
+          "How it works",
+          "The CubeCoders AMP Dune: Awakening template runs Funcom's own server stack inside the AMP instance, including its own PostgreSQL game database. Both servers use the same database layout, so this console reads the AMP database directly and copies players and bases with the game's own transfer functions. The AMP database is never changed.",
+          "Update both servers to the same game build. The analysis compares the database patch level and blocks the import when it differs.",
+          "Ask the affected players to log out on both servers."
+        ]
+      }
+    ],
     "16.00 GB (Default)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -5039,6 +5439,18 @@
         ]
       }
     ],
+    "2. Connect to the AMP database": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 19,
+        "nearby": [
+          "Ask the affected players to log out on both servers.",
+          "Optional: create a backup in AMP (Backups → Take Backup) as an extra safety net.",
+          "AMP on the same host (recommended):",
+          "AMP's Dune database listens on"
+        ]
+      }
+    ],
     "3 Weeks": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
@@ -5048,6 +5460,18 @@
           "2 Weeks",
           "1 Month",
           "2 Months"
+        ]
+      }
+    ],
+    "3. Analyze and decide": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 26,
+        "nearby": [
+          "extract an AMP backup archive, start the folder",
+          "with the same igw-postgres image on a free port, and enter that port here.",
+          "Players are matched by FLS ID. A player that already exists here is marked, and the source character is not created a second time.",
+          "For an existing player, choose which items, skills, specializations and building sets are given to the existing character, and whether their bases are assigned to that character or imported without an owner."
         ]
       }
     ],
@@ -5071,6 +5495,18 @@
         ]
       }
     ],
+    "4. Dry run, import, finish": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 33,
+        "nearby": [
+          "For an existing player, choose which items, skills, specializations and building sets are given to the existing character, and whether their bases are assigned to that character or imported without an owner.",
+          "Bases that overlap a base on this server are flagged. The import moves them to the nearest free position; the height is kept.",
+          "Start a dry run first: it executes everything and then rolls it back.",
+          "The real import creates a database safety backup first and runs in one transaction."
+        ]
+      }
+    ],
     "A base backup reflects the base as of the map server's last save. The base itself is not changed.": [
       {
         "file": "console/web/src/features/bases/DownloadBaseDialog.tsx",
@@ -5079,6 +5515,18 @@
           "Downloading...",
           "Download Base Backup",
           "Cancel"
+        ]
+      }
+    ],
+    "A database safety backup was created before the import.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 481,
+        "nearby": [
+          "Import Result",
+          "Nothing was saved. This is what the import would do.",
+          "character created",
+          "item(s) transferred"
         ]
       }
     ],
@@ -5108,7 +5556,7 @@
     "a download produced, or a bare": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 834,
+        "line": 841,
         "nearby": [
           "Import System Backup",
           "Upload the",
@@ -5244,6 +5692,18 @@
         ]
       }
     ],
+    "A player with the same FLS ID already exists on this server:": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 312,
+        "nearby": [
+          "Give selected data to the existing character",
+          "Skip this player",
+          "(online — must log out before the import)",
+          ". The source character is not created again; choose below what is given to the existing character."
+        ]
+      }
+    ],
     "A relog is required to see the change.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -5283,7 +5743,7 @@
     "A snapshot of the game database only — characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 663,
+        "line": 670,
         "nearby": [
           "Backup type",
           "Funcom Backups",
@@ -5295,7 +5755,7 @@
     "A system backup bundles the database together with": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 748,
+        "line": 755,
         "nearby": [
           "Save Settings",
           "System Backups (Encrypted)",
@@ -5633,6 +6093,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 304,
+        "nearby": [
+          ", this server",
+          "). Update both to the same game build before importing.",
+          "Give selected data to the existing character",
+          "Skip this player"
+        ]
+      },
+      {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
         "line": 1230,
         "nearby": [
@@ -5867,9 +6337,9 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 139,
+        "line": 146,
         "nearby": [
-          "System Backups",
+          "Server Transfer Import",
           "Unavailable",
           "Deactivating",
           "Active"
@@ -5933,7 +6403,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 140,
+        "line": 147,
         "nearby": [
           "Activating",
           "Deactivating",
@@ -6047,7 +6517,7 @@
     "Adapting imported backup to this Docker battlegroup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 946,
+        "line": 957,
         "nearby": [
           "Relinking restored characters to current Docker player identities.",
           "Changing Docker to use the backup battlegroup ID.",
@@ -6898,7 +7368,7 @@
     "After": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 392,
+        "line": 399,
         "nearby": [
           "Backup",
           "Replaces",
@@ -6963,6 +7433,26 @@
           "Specialization XP",
           "Hydrated online players",
           "Kick command"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 376,
+        "nearby": [
+          "Search new players",
+          "Select all visible players",
+          "Deselect all visible players",
+          "None"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 430,
+        "nearby": [
+          "Only with notes",
+          "Select all visible bases",
+          "Deselect all visible bases",
+          "None"
         ]
       },
       {
@@ -7521,6 +8011,78 @@
         ]
       }
     ],
+    "Amount": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 336,
+        "nearby": [
+          "of",
+          "items selected",
+          "Quality",
+          "New players"
+        ]
+      }
+    ],
+    "AMP Instance": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 160,
+        "nearby": [
+          "SSH Port",
+          "SSH User",
+          "Only if there are several",
+          "SSH login"
+        ]
+      }
+    ],
+    "AMP on another server:": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 22,
+        "nearby": [
+          ", without a password. The port is stored in the AMP instance at",
+          ") and changes when AMP restarts the instance.",
+          "choose \"On another server (SSH tunnel)\" and enter the SSH host, user and private key of the AMP server. The console opens the tunnel itself for each analysis and import, and reads the current database port from the AMP instance. AMP's database stays closed to the outside.",
+          "Offline copy:"
+        ]
+      }
+    ],
+    "AMP on the same host (recommended):": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 21,
+        "nearby": [
+          "Optional: create a backup in AMP (Backups → Take Backup) as an extra safety net.",
+          "2. Connect to the AMP database",
+          "AMP's Dune database listens on",
+          ", user"
+        ]
+      }
+    ],
+    "AMP server IP or hostname": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 157,
+        "nearby": [
+          "The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The password or private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically.",
+          "SSH Host",
+          "SSH Port",
+          "SSH User"
+        ]
+      }
+    ],
+    "AMP's Dune database listens on": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 21,
+        "nearby": [
+          "2. Connect to the AMP database",
+          "AMP on the same host (recommended):",
+          ", user",
+          ", database"
+        ]
+      }
+    ],
     "An existing token is already saved. Paste a new one only if you want to replace it.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -7545,10 +8107,22 @@
         ]
       }
     ],
+    "Analyze Source Server": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 186,
+        "nearby": [
+          "Password",
+          "Empty for trust authentication",
+          "Connected over SSH to",
+          ", AMP instance"
+        ]
+      }
+    ],
     "and": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 787,
+        "line": 794,
         "nearby": [
           "Restoring",
           "replaces this server's",
@@ -7582,7 +8156,7 @@
     "and every file in": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 748,
+        "line": 755,
         "nearby": [
           "System Backups (Encrypted)",
           "A system backup bundles the database together with",
@@ -7600,6 +8174,18 @@
           "Game UDP ports start at",
           "and Survival_1 commonly uses",
           ". The"
+        ]
+      }
+    ],
+    "and no free spot was found nearby: import it as a base backup.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 444,
+        "nearby": [
+          ". The height is kept.",
+          "Overlaps",
+          "No map partition for",
+          "here: only as a base backup."
         ]
       }
     ],
@@ -7956,7 +8542,7 @@
     "Apply Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 795,
+        "line": 802,
         "nearby": [
           "Cancel",
           "Preview Restore",
@@ -8136,6 +8722,18 @@
         ]
       }
     ],
+    "As base backup": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 463,
+        "nearby": [
+          "No owner yet",
+          "In the world",
+          "No base matches the filter.",
+          "Dry Run Result"
+        ]
+      }
+    ],
     "Ask / Unit": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
@@ -8145,6 +8743,18 @@
           "Grade",
           "Stack",
           "Cap"
+        ]
+      }
+    ],
+    "Ask the affected players to log out on both servers.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 15,
+        "nearby": [
+          "1. Prepare",
+          "Update both servers to the same game build. The analysis compares the database patch level and blocks the import when it differs.",
+          "Optional: create a backup in AMP (Backups → Take Backup) as an extra safety net.",
+          "2. Connect to the AMP database"
         ]
       }
     ],
@@ -8181,6 +8791,18 @@
           "Asset",
           "Claimed once but held by no living character, with no respawn record tying them to a specific deleted one. A character who never set a respawn point at a base or vehicle leaves it here rather than under their name.",
           "Bases"
+        ]
+      }
+    ],
+    "Assign to the existing character": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 316,
+        "nearby": [
+          "This player owns",
+          "base(s) on the source server. Who should own them here?",
+          "Transfer without an owner and assign them manually later",
+          "Transfer Overview"
         ]
       }
     ],
@@ -8322,7 +8944,7 @@
     "Attention Required": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 903,
+        "line": 914,
         "nearby": [
           "What went wrong",
           "Technical details",
@@ -8793,6 +9415,16 @@
     ],
     "Automatic": [
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 179,
+        "nearby": [
+          "Source Host",
+          "Database Port",
+          "Port",
+          "Database"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
         "line": 22,
         "nearby": [
@@ -8842,7 +9474,7 @@
     "Automatic Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1024,
+        "line": 1035,
         "nearby": [
           "Unknown",
           "Market Bot Backup",
@@ -8866,7 +9498,7 @@
     "Automatic Backup Settings Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 495,
+        "line": 502,
         "nearby": [
           "Saving Automatic Backup Settings...",
           "Creating Backup...",
@@ -8875,7 +9507,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 500,
+        "line": 507,
         "nearby": [
           "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.",
           "Backup interval must be a whole number from 1 to 168 hours.",
@@ -8886,7 +9518,7 @@
     "Automatic Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 721,
+        "line": 728,
         "nearby": [
           "Metadata File (.yaml)",
           "Import",
@@ -9189,7 +9821,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 390,
+        "line": 397,
         "nearby": [
           "Restore System Backup",
           "Restore",
@@ -9199,7 +9831,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 690,
+        "line": 697,
         "nearby": [
           "Restore Backup",
           "Restore",
@@ -9245,7 +9877,7 @@
     "Backup File (.backup)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 708,
+        "line": 715,
         "nearby": [
           "No database backups have been created yet.",
           "Import Funcom External Backup",
@@ -9269,7 +9901,7 @@
     "Backup Imported Successfully": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 537,
+        "line": 544,
         "nearby": [
           "The metadata file must end with .yaml or .yml.",
           "Importing Backup",
@@ -9281,7 +9913,7 @@
     "Backup interval must be a whole number from 1 to 168 hours.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 500,
+        "line": 507,
         "nearby": [
           "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.",
           "Automatic Backup Settings Failed",
@@ -9293,7 +9925,7 @@
     "Backup List Unavailable": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 555,
+        "line": 562,
         "nearby": [
           "Backup Imported Successfully",
           "Import Failed",
@@ -9395,7 +10027,7 @@
     "Backup Restore Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 913,
+        "line": 924,
         "nearby": [
           "Restore Completed",
           "Database restore finished and the Dune console restart completed.",
@@ -9417,7 +10049,7 @@
     "Backup type": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 655,
+        "line": 662,
         "nearby": [
           "Backup List Unavailable",
           "Backups",
@@ -9481,7 +10113,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 653,
+        "line": 660,
         "nearby": [
           "Import Failed",
           "Backup List Unavailable",
@@ -9562,6 +10194,16 @@
       }
     ],
     "Base": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 436,
+        "nearby": [
+          "Deselect all visible bases",
+          "None",
+          "Owner",
+          "Map"
+        ]
+      },
       {
         "file": "console/web/src/features/bases/BasesPanel.tsx",
         "line": 1753,
@@ -9888,6 +10530,18 @@
         ]
       }
     ],
+    "base(s) on the source server. Who should own them here?": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 315,
+        "nearby": [
+          ". The source character is not created again; choose below what is given to the existing character.",
+          "This player owns",
+          "Assign to the existing character",
+          "Transfer without an owner and assign them manually later"
+        ]
+      }
+    ],
     "based on": [
       {
         "file": "console/web/src/features/carePackage/CarePackagePanel.tsx",
@@ -9963,6 +10617,36 @@
         ]
       },
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 102,
+        "nearby": [
+          "Import Now",
+          "Players",
+          "Source",
+          "Server Transfer Import"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 383,
+        "nearby": [
+          "Character",
+          "FLS ID",
+          "Status",
+          "Will be created"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 426,
+        "nearby": [
+          "Skipped",
+          "No player matches the search.",
+          "of",
+          "selected"
+        ]
+      },
+      {
         "file": "console/web/src/features/bases/BaseBackupsView.tsx",
         "line": 465,
         "nearby": [
@@ -10008,25 +10692,27 @@
           "Vehicles",
           "Admin"
         ]
-      },
+      }
+    ],
+    "Bases imported without an owner belong to the reserved Server identity. Assign them on the Bases page (Permissions or Base Backups).": [
       {
-        "file": "console/web/src/features/players/DeletedCharacterAssets.tsx",
-        "line": 349,
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 38,
         "nearby": [
-          "Character State",
-          "Last Seen",
-          "No bases.",
-          "Vehicles"
+          "The real import creates a database safety backup first and runs in one transaction.",
+          "Restart the map server (for example Survival) so it spawns bases placed in the world."
         ]
-      },
+      }
+    ],
+    "Bases that overlap a base on this server are flagged. The import moves them to the nearest free position; the height is kept.": [
       {
-        "file": "console/web/src/features/players/DeletedCharacterAssets.tsx",
-        "line": 390,
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 30,
         "nearby": [
-          "Assets",
-          "Claimed once but held by no living character, with no respawn record tying them to a specific deleted one. A character who never set a respawn point at a base or vehicle leaves it here rather than under their name.",
-          "No unattributed bases.",
-          "Vehicles"
+          "Players are matched by FLS ID. A player that already exists here is marked, and the source character is not created a second time.",
+          "For an existing player, choose which items, skills, specializations and building sets are given to the existing character, and whether their bases are assigned to that character or imported without an owner.",
+          "4. Dry run, import, finish",
+          "Start a dry run first: it executes everything and then rolls it back."
         ]
       }
     ],
@@ -10114,7 +10800,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 691,
+        "line": 698,
         "nearby": [
           "Restore",
           "Backup",
@@ -10757,6 +11443,18 @@
         ]
       }
     ],
+    "Both servers run the same game database patch level (": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 265,
+        "nearby": [
+          "The SSH connection works, but the AMP database does not answer. Check that the AMP instance is running, or enter its database port by hand.",
+          "Not reachable.",
+          "patches).",
+          "The servers run different game database patch levels (source"
+        ]
+      }
+    ],
     "Broadcast Body": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -10892,6 +11590,18 @@
           "Image Cleanup Failed",
           "Review the task details before trying again.",
           "Battlegroup Start Failed"
+        ]
+      }
+    ],
+    "Building pieces": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 436,
+        "nearby": [
+          "Owner",
+          "Map",
+          "Status",
+          "Owner here"
         ]
       }
     ],
@@ -11203,7 +11913,7 @@
     "Cancel": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 780,
+        "line": 787,
         "nearby": [
           "Passphrase",
           "Confirm Passphrase",
@@ -11213,7 +11923,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 793,
+        "line": 800,
         "nearby": [
           "Passphrase",
           "Restore passphrase",
@@ -11223,7 +11933,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 807,
+        "line": 814,
         "nearby": [
           "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
           "Cancel the console restart",
@@ -11501,7 +12211,7 @@
     "Cancel the console restart": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 807,
+        "line": 814,
         "nearby": [
           "Restarting The Console",
           "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
@@ -12065,7 +12775,7 @@
     "Changing Docker to use the backup battlegroup ID.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 945,
+        "line": 956,
         "nearby": [
           "Database restore completed successfully. Restarting Dune services.",
           "Relinking restored characters to current Docker player identities.",
@@ -12156,6 +12866,16 @@
     ],
     "Character": [
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 383,
+        "nearby": [
+          "None",
+          "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.",
+          "FLS ID",
+          "Bases"
+        ]
+      },
+      {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
         "line": 100,
         "nearby": [
@@ -12181,6 +12901,18 @@
           "Edit the position directly, or stand where the terminal should go facing the way it should face and capture it from a character.",
           "Select an online character",
           "Use Character Position"
+        ]
+      }
+    ],
+    "character created": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 487,
+        "nearby": [
+          "Nothing was saved. This is what the import would do.",
+          "A database safety backup was created before the import.",
+          "item(s) transferred",
+          ", {count0} skipped"
         ]
       }
     ],
@@ -12987,6 +13719,18 @@
         ]
       }
     ],
+    "choose \"On another server (SSH tunnel)\" and enter the SSH host, user and private key of the AMP server. The console opens the tunnel itself for each analysis and import, and reads the current database port from the AMP instance. AMP's database stays closed to the outside.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 22,
+        "nearby": [
+          ") and changes when AMP restarts the instance.",
+          "AMP on another server:",
+          "Offline copy:",
+          "extract an AMP backup archive, start the folder"
+        ]
+      }
+    ],
     "Choose a Language": [
       {
         "file": "console/web/src/features/language/LanguagePanel.tsx",
@@ -13514,6 +14258,18 @@
           "Save Collection Settings",
           "Delete all stored chat history? This cannot be undone.",
           "Delete All History"
+        ]
+      }
+    ],
+    "Clear Items": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 329,
+        "nearby": [
+          "sets — added to the current ones)",
+          "Select All Items",
+          "of",
+          "items selected"
         ]
       }
     ],
@@ -14687,7 +15443,7 @@
     "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 419,
+        "line": 426,
         "nearby": [
           "After",
           "System Backup Restored",
@@ -14801,7 +15557,7 @@
     "Confirm Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 777,
+        "line": 784,
         "nearby": [
           ", and this is the only copy of what is inside it.",
           "Passphrase",
@@ -14913,6 +15669,18 @@
           "Optional Windows check",
           "Select PostgreSQL and use these values. Leave DBeaver’s built-in SSH tab disabled because the separate terminal already provides the tunnel.",
           "External access:"
+        ]
+      }
+    ],
+    "Connected over SSH to": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 192,
+        "nearby": [
+          "Empty for trust authentication",
+          "Analyze Source Server",
+          ", AMP instance",
+          ", database port"
         ]
       }
     ],
@@ -15936,7 +16704,7 @@
     "Create": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 788,
         "nearby": [
           "Cancel",
           "Create the system backup",
@@ -15994,7 +16762,7 @@
     "Create Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 664,
+        "line": 671,
         "nearby": [
           "A snapshot of the game database only — characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.",
           "Refresh Backups",
@@ -16064,7 +16832,7 @@
     "Create System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 753,
+        "line": 760,
         "nearby": [
           ". Store the passphrase somewhere durable and separate from the archive.",
           "Refresh Backups",
@@ -16074,7 +16842,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 765,
+        "line": 772,
         "nearby": [
           "Delete All",
           "Delete All Backups",
@@ -16086,7 +16854,7 @@
     "Create the system backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 788,
         "nearby": [
           "Confirm Passphrase",
           "Cancel",
@@ -16143,7 +16911,7 @@
     "Creating a pre-restore safety backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 950,
+        "line": 961,
         "nearby": [
           "Recreating the Dune database before import.",
           "Stopping Dune services before the database restore.",
@@ -16165,7 +16933,7 @@
     "Creating Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 458,
+        "line": 465,
         "nearby": [
           "Deleting Backup...",
           "Saving Automatic Backup Settings...",
@@ -16188,7 +16956,7 @@
     "Creating System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 183,
+        "line": 190,
         "nearby": [
           "Active",
           "Inactive",
@@ -16197,7 +16965,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 214,
+        "line": 221,
         "nearby": [
           "System Backup Failed",
           "The two passphrases do not match.",
@@ -16620,7 +17388,7 @@
     "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 495,
+        "line": 502,
         "nearby": [
           "Creating Backup...",
           "Automatic Backup Settings Failed",
@@ -16788,6 +17556,16 @@
           "Backups",
           "Updates"
         ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 181,
+        "nearby": [
+          "Automatic",
+          "Port",
+          "Database User",
+          "Password"
+        ]
       }
     ],
     "Database Browser": [
@@ -16868,10 +17646,22 @@
         ]
       }
     ],
+    "Database Port": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 179,
+        "nearby": [
+          "SSH Private Key",
+          "Source Host",
+          "Automatic",
+          "Port"
+        ]
+      }
+    ],
     "Database restore completed successfully. Dune services are restarting.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 924,
+        "line": 935,
         "nearby": [
           "Backup Restore Failed",
           "Restore Successful",
@@ -16881,7 +17671,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 942,
+        "line": 953,
         "nearby": [
           "Restarting Dune Services",
           "Restoring Backup...",
@@ -16903,7 +17693,7 @@
     "Database restore completed successfully. Restarting Dune services.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 943,
+        "line": 954,
         "nearby": [
           "Restoring Backup...",
           "Database restore completed successfully. Dune services are restarting.",
@@ -16937,7 +17727,7 @@
     "Database restore finished and the Dune console restart completed.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 910,
+        "line": 921,
         "nearby": [
           "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.",
           "Restore Completed",
@@ -16980,6 +17770,18 @@
         ]
       }
     ],
+    "Database User": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 182,
+        "nearby": [
+          "Port",
+          "Database",
+          "Password",
+          "Empty for trust authentication"
+        ]
+      }
+    ],
     "days": [
       {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
@@ -16995,7 +17797,7 @@
     "Days": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 735,
+        "line": 742,
         "nearby": [
           "Hours",
           "Keep",
@@ -17070,7 +17872,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 139,
+        "line": 146,
         "nearby": [
           "Unavailable",
           "Activating",
@@ -17344,7 +18146,7 @@
     "Delete": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 697,
+        "line": 704,
         "nearby": [
           "Download",
           "Download backup",
@@ -17354,7 +18156,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 756,
+        "line": 763,
         "nearby": [
           "Create System Backup",
           "Delete System Backups",
@@ -17364,7 +18166,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 823,
+        "line": 830,
         "nearby": [
           "Restore",
           "Download archive and metadata (.tar)",
@@ -17373,7 +18175,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 825,
+        "line": 832,
         "nearby": [
           "Delete System Backup",
           "Import System Backup",
@@ -17463,7 +18265,7 @@
     "Delete All": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 760,
+        "line": 767,
         "nearby": [
           "Delete Selected (",
           "Delete All System Backups",
@@ -17512,7 +18314,7 @@
     "Delete All Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 672,
+        "line": 679,
         "nearby": [
           "Create Backup",
           "Delete Selected (",
@@ -17521,7 +18323,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 762,
+        "line": 769,
         "nearby": [
           "Delete All System Backups",
           "Delete All",
@@ -17578,7 +18380,7 @@
     "Delete All System Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 760,
+        "line": 767,
         "nearby": [
           "Delete",
           "Delete Selected (",
@@ -17602,7 +18404,7 @@
     "Delete backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 697,
+        "line": 704,
         "nearby": [
           "Download backup",
           "Delete",
@@ -17795,7 +18597,7 @@
     "Delete Selected (": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 669,
+        "line": 676,
         "nearby": [
           "Refresh Backups",
           "Create Backup",
@@ -17805,7 +18607,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 758,
+        "line": 765,
         "nearby": [
           "Delete System Backups",
           "Delete",
@@ -17905,7 +18707,7 @@
     "Delete System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 825,
+        "line": 832,
         "nearby": [
           "Download archive and metadata (.tar)",
           "Delete",
@@ -17916,7 +18718,7 @@
     "Delete System Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 756,
+        "line": 763,
         "nearby": [
           "Refresh Backups",
           "Create System Backup",
@@ -18060,7 +18862,7 @@
     "Deleting Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 458,
+        "line": 465,
         "nearby": [
           "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.",
           "Restoring Backup...",
@@ -18370,6 +19172,30 @@
           "Deployment complete.",
           "Starting game services.",
           "Refreshing generated map catalogs."
+        ]
+      }
+    ],
+    "Deselect all visible bases": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 431,
+        "nearby": [
+          "Select all visible bases",
+          "All",
+          "None",
+          "Base"
+        ]
+      }
+    ],
+    "Deselect all visible players": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 377,
+        "nearby": [
+          "Select all visible players",
+          "All",
+          "None",
+          "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out."
         ]
       }
     ],
@@ -19492,7 +20318,7 @@
     "Download": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 696,
+        "line": 703,
         "nearby": [
           "Backup",
           "Battlegroup",
@@ -19534,7 +20360,7 @@
     "Download archive and metadata (.tar)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 822,
+        "line": 829,
         "nearby": [
           "Select",
           "Restore",
@@ -19546,7 +20372,7 @@
     "Download backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 696,
+        "line": 703,
         "nearby": [
           "Battlegroup",
           "Download",
@@ -19849,6 +20675,18 @@
           "Top-Down",
           "Right-drag to tilt and rotate.",
           "Loading Map"
+        ]
+      }
+    ],
+    "Dry Run Result": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 479,
+        "nearby": [
+          "As base backup",
+          "No base matches the filter.",
+          "Import Result",
+          "Nothing was saved. This is what the import would do."
         ]
       }
     ],
@@ -20622,6 +21460,18 @@
           "Runtime state from map registration and readiness checks.",
           "Settings schema is loading.",
           "No modifiers available for this target."
+        ]
+      }
+    ],
+    "Empty for trust authentication": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 183,
+        "nearby": [
+          "Database User",
+          "Password",
+          "Analyze Source Server",
+          "Connected over SSH to"
         ]
       }
     ],
@@ -22118,6 +22968,18 @@
         ]
       }
     ],
+    "extract an AMP backup archive, start the folder": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 23,
+        "nearby": [
+          "choose \"On another server (SSH tunnel)\" and enter the SSH host, user and private key of the AMP server. The console opens the tunnel itself for each analysis and import, and reads the current database port from the AMP instance. AMP's database stays closed to the outside.",
+          "Offline copy:",
+          "with the same igw-postgres image on a free port, and enter that port here.",
+          "3. Analyze and decide"
+        ]
+      }
+    ],
     "Facing": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -23165,7 +24027,7 @@
     "First Backup Time": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 733,
+        "line": 740,
         "nearby": [
           "ON",
           "OFF",
@@ -23221,7 +24083,7 @@
     "first.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 787,
+        "line": 794,
         "nearby": [
           "the entire database",
           ". What is replaced is copied to",
@@ -23356,6 +24218,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 383,
+        "nearby": [
+          "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.",
+          "Character",
+          "Bases",
+          "Status"
+        ]
+      },
+      {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
         "line": 184,
         "nearby": [
@@ -23375,6 +24247,18 @@
           "Public Router Forwarding",
           "for Dune game server traffic.",
           "for the RabbitMQ Game Messaging Endpoint."
+        ]
+      }
+    ],
+    "For an existing player, choose which items, skills, specializations and building sets are given to the existing character, and whether their bases are assigned to that character or imported without an owner.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 29,
+        "nearby": [
+          "3. Analyze and decide",
+          "Players are matched by FLS ID. A player that already exists here is marked, and the source character is not created a second time.",
+          "Bases that overlap a base on this server are flagged. The import moves them to the nearest free position; the height is kept.",
+          "4. Dry run, import, finish"
         ]
       }
     ],
@@ -23711,15 +24595,15 @@
     "Funcom Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 49,
+        "line": 52,
         "nearby": [
           "System Backups",
-          "Unavailable"
+          "Server Transfer Import"
         ]
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 662,
+        "line": 669,
         "nearby": [
           "Backups",
           "Backup type",
@@ -23875,7 +24759,7 @@
     "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 904,
+        "line": 915,
         "nearby": [
           "Technical details",
           "Attention Required",
@@ -24607,6 +25491,18 @@
           "Aug. Grade",
           "Give Item",
           "Add Item"
+        ]
+      }
+    ],
+    "Give selected data to the existing character": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 306,
+        "nearby": [
+          "). Update both to the same game build before importing.",
+          "Action",
+          "Skip this player",
+          "A player with the same FLS ID already exists on this server:"
         ]
       }
     ],
@@ -25546,6 +26442,18 @@
         ]
       }
     ],
+    "here: only as a base backup.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 447,
+        "nearby": [
+          "and no free spot was found nearby: import it as a base backup.",
+          "No map partition for",
+          "Owner's character",
+          "No owner yet"
+        ]
+      }
+    ],
     "Hidden from the market on every view.": [
       {
         "file": "console/web/src/features/exchange/ExchangeConfigOverlay.tsx",
@@ -25805,7 +26713,7 @@
     "Hours": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 734,
+        "line": 741,
         "nearby": [
           "First Backup Time",
           "Repeat Every",
@@ -25821,6 +26729,17 @@
           "Repeat Every",
           "Keep Newest",
           "Keep one fewer"
+        ]
+      }
+    ],
+    "How it works": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 9,
+        "nearby": [
+          "Server Transfer System — Guide",
+          "The CubeCoders AMP Dune: Awakening template runs Funcom's own server stack inside the AMP instance, including its own PostgreSQL game database. Both servers use the same database layout, so this console reads the AMP database directly and copies players and bases with the game's own transfer functions. The AMP database is never changed.",
+          "1. Prepare"
         ]
       }
     ],
@@ -26132,7 +27051,7 @@
     "Import": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 711,
+        "line": 718,
         "nearby": [
           "Backup File (.backup)",
           "Metadata File (.yaml)",
@@ -26141,7 +27060,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 838,
+        "line": 845,
         "nearby": [
           "System Backup File (.tar or .tar.gz.enc)",
           "Import system backup",
@@ -26227,7 +27146,7 @@
     "Import Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 288,
+        "line": 295,
         "nearby": [
           "System Backup Failed",
           "Uploading System Backup",
@@ -26236,7 +27155,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 304,
+        "line": 311,
         "nearby": [
           "System Backup Imported",
           "Install Game Files",
@@ -26245,7 +27164,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 513,
+        "line": 520,
         "nearby": [
           "Automatic Backup Settings Failed",
           "Backup interval must be a whole number from 1 to 168 hours.",
@@ -26254,7 +27173,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 517,
+        "line": 524,
         "nearby": [
           "Select a .backup file.",
           "Select the matching .backup.yaml file."
@@ -26262,7 +27181,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 521,
+        "line": 528,
         "nearby": [
           "Select the matching .backup.yaml file.",
           "The backup file must end with .backup."
@@ -26270,7 +27189,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 525,
+        "line": 532,
         "nearby": [
           "The backup file must end with .backup.",
           "The metadata file must end with .yaml or .yml.",
@@ -26279,7 +27198,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 543,
+        "line": 550,
         "nearby": [
           "Importing Backup",
           "Backup Imported Successfully",
@@ -26291,7 +27210,7 @@
     "Import Funcom External Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 706,
+        "line": 713,
         "nearby": [
           "Loading Backups...",
           "No database backups have been created yet.",
@@ -26300,10 +27219,34 @@
         ]
       }
     ],
+    "Import Now": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 98,
+        "nearby": [
+          "Not every database is available. See the status of both databases below.",
+          "Run Server Transfer Import?",
+          "Players",
+          "Bases"
+        ]
+      }
+    ],
+    "Import Result": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 479,
+        "nearby": [
+          "No base matches the filter.",
+          "Dry Run Result",
+          "Nothing was saved. This is what the import would do.",
+          "A database safety backup was created before the import."
+        ]
+      }
+    ],
     "Import system backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 838,
+        "line": 845,
         "nearby": [
           "— restore it afterwards, with its passphrase.",
           "System Backup File (.tar or .tar.gz.enc)",
@@ -26315,7 +27258,7 @@
     "Import System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 833,
+        "line": 840,
         "nearby": [
           "Delete System Backup",
           "Delete",
@@ -26347,10 +27290,22 @@
         ]
       }
     ],
+    "imported as base backup": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 496,
+        "nearby": [
+          ", building sets added",
+          "placed in the world at",
+          "owned by the player",
+          "no owner yet"
+        ]
+      }
+    ],
     "Imported Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1029,
+        "line": 1040,
         "nearby": [
           "Pre-update Backup",
           "SQL Safety Backup",
@@ -26374,7 +27329,7 @@
     "Importing Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 529,
+        "line": 536,
         "nearby": [
           "Import Failed",
           "The metadata file must end with .yaml or .yml.",
@@ -26448,6 +27403,18 @@
           "Done",
           "Failed",
           "Waiting"
+        ]
+      }
+    ],
+    "In the world": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 462,
+        "nearby": [
+          "Owner's character",
+          "No owner yet",
+          "As base backup",
+          "No base matches the filter."
         ]
       }
     ],
@@ -26544,7 +27511,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 140,
+        "line": 147,
         "nearby": [
           "Deactivating",
           "Active",
@@ -26777,7 +27744,7 @@
     "Install Game Files": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 344,
+        "line": 351,
         "nearby": [
           "System Backup Imported",
           "Import Failed",
@@ -26977,6 +27944,18 @@
           "Apply Layout",
           "Third Instance",
           "Impact"
+        ]
+      }
+    ],
+    "Intel — replaces the current values)": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 323,
+        "nearby": [
+          "skill points,",
+          "skills,",
+          "Specializations",
+          "tracks,"
         ]
       }
     ],
@@ -27570,6 +28549,18 @@
         ]
       }
     ],
+    "item(s) transferred": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 488,
+        "nearby": [
+          "A database safety backup was created before the import.",
+          "character created",
+          ", {count0} skipped",
+          ", skills and XP replaced"
+        ]
+      }
+    ],
     "Items": [
       {
         "file": "console/web/src/features/vehicles/VehicleStorageOverlay.tsx",
@@ -27720,6 +28711,18 @@
         ]
       }
     ],
+    "items selected": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 330,
+        "nearby": [
+          "Clear Items",
+          "of",
+          "Amount",
+          "Quality"
+        ]
+      }
+    ],
     "its map has": [
       {
         "file": "console/web/src/features/bases/BasesPanel.tsx",
@@ -27841,7 +28844,7 @@
     "Keep": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 735,
+        "line": 742,
         "nearby": [
           "Repeat Every",
           "Hours",
@@ -28034,6 +29037,18 @@
           "keystone",
           "Granted",
           "Grant Max Specialization"
+        ]
+      }
+    ],
+    "keystones — replaces the current values)": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 324,
+        "nearby": [
+          "Specializations",
+          "tracks,",
+          "Learned building sets",
+          "sets — added to the current ones)"
         ]
       }
     ],
@@ -28672,6 +29687,18 @@
         ]
       }
     ],
+    "Learned building sets": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 325,
+        "nearby": [
+          "tracks,",
+          "keystones — replaces the current values)",
+          "sets — added to the current ones)",
+          "Select All Items"
+        ]
+      }
+    ],
     "Leave empty for now.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -29199,7 +30226,7 @@
     "Loading Backups...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 701,
+        "line": 708,
         "nearby": [
           "Delete",
           "Delete backup",
@@ -30699,6 +31726,17 @@
         ]
       }
     ],
+    "m to": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 443,
+        "nearby": [
+          "Overlaps",
+          ": will be moved",
+          ". The height is kept."
+        ]
+      }
+    ],
     "Managed Swap": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -30726,7 +31764,7 @@
     "Manual Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1030,
+        "line": 1041,
         "nearby": [
           "SQL Safety Backup",
           "Imported Backup",
@@ -30800,6 +31838,16 @@
       }
     ],
     "Map": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 436,
+        "nearby": [
+          "Base",
+          "Owner",
+          "Building pieces",
+          "Status"
+        ]
+      },
       {
         "file": "console/web/src/features/bases/BaseBackupsView.tsx",
         "line": 394,
@@ -31259,7 +32307,7 @@
     "Market Bot Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1023,
+        "line": 1034,
         "nearby": [
           "Unknown",
           "Automatic Backup",
@@ -31919,7 +32967,7 @@
     "Metadata File (.yaml)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 709,
+        "line": 716,
         "nearby": [
           "Import Funcom External Backup",
           "Backup File (.backup)",
@@ -32211,6 +33259,18 @@
           "Message of the Day",
           "ON",
           "OFF"
+        ]
+      }
+    ],
+    "Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 146,
+        "nearby": [
+          "Source",
+          "Server Transfer Import",
+          "Where does the AMP server run?",
+          "On this server (direct connection)"
         ]
       }
     ],
@@ -32870,6 +33930,18 @@
         ]
       }
     ],
+    "New players": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 373,
+        "nearby": [
+          "Amount",
+          "Quality",
+          "of",
+          "selected"
+        ]
+      }
+    ],
     "New Schedule": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
@@ -33165,6 +34237,18 @@
           "Loading base backups...",
           "Edit owner or name",
           "Export base backup"
+        ]
+      }
+    ],
+    "No base matches the filter.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 471,
+        "nearby": [
+          "In the world",
+          "As base backup",
+          "Dry Run Result",
+          "Import Result"
         ]
       }
     ],
@@ -33465,7 +34549,7 @@
     "No database backups have been created yet.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 701,
+        "line": 708,
         "nearby": [
           "Delete backup",
           "Loading Backups...",
@@ -33669,6 +34753,18 @@
           "None",
           "Landsraad Modifiers",
           "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state."
+        ]
+      }
+    ],
+    "No map partition for": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 447,
+        "nearby": [
+          "Overlaps",
+          "and no free spot was found nearby: import it as a base backup.",
+          "here: only as a base backup.",
+          "Owner's character"
         ]
       }
     ],
@@ -33950,6 +35046,28 @@
         ]
       }
     ],
+    "no owner yet": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 496,
+        "nearby": [
+          "imported as base backup",
+          "owned by the player"
+        ]
+      }
+    ],
+    "No owner yet": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 459,
+        "nearby": [
+          "here: only as a base backup.",
+          "Owner's character",
+          "In the world",
+          "As base backup"
+        ]
+      }
+    ],
     "No partitions available": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
@@ -34026,6 +35144,18 @@
           "All Runs",
           "More than one player matches. Enter the full character name or actor ID.",
           "Unknown Character"
+        ]
+      }
+    ],
+    "No player matches the search.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 397,
+        "nearby": [
+          "Will be created",
+          "Skipped",
+          "Bases",
+          "of"
         ]
       }
     ],
@@ -34439,7 +35569,7 @@
     "No system backups have been created yet.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 811,
+        "line": 818,
         "nearby": [
           "Cancel the console restart",
           "Cancel",
@@ -34478,6 +35608,18 @@
         "nearby": [
           "No unattributed bases.",
           "Vehicles"
+        ]
+      }
+    ],
+    "No usable AMP Dune instance was found on the SSH host.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 237,
+        "nearby": [
+          "Reachable",
+          "The SSH connection to the AMP server failed.",
+          "The SSH connection works, but the AMP database does not answer. Check that the AMP instance is running, or enter its database port by hand.",
+          "Not reachable."
         ]
       }
     ],
@@ -34544,7 +35686,7 @@
     "nobody can ever decrypt": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 774,
+        "line": 781,
         "nearby": [
           "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.",
           "Set a passphrase for the new archive. It is entered twice because a typo produces an archive",
@@ -34584,6 +35726,26 @@
           "Open addon source on GitHub",
           "Unknown",
           "Details"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 377,
+        "nearby": [
+          "All",
+          "Deselect all visible players",
+          "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.",
+          "Character"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 431,
+        "nearby": [
+          "All",
+          "Deselect all visible bases",
+          "Base",
+          "Owner"
         ]
       },
       {
@@ -34741,6 +35903,16 @@
         ]
       }
     ],
+    "Not every database is available. See the status of both databases below.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 28,
+        "nearby": [
+          "Run Server Transfer Import?",
+          "Import Now"
+        ]
+      }
+    ],
     "Not in the game data yet": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
@@ -34893,6 +36065,18 @@
         ]
       }
     ],
+    "Not reachable.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 243,
+        "nearby": [
+          "No usable AMP Dune instance was found on the SSH host.",
+          "The SSH connection works, but the AMP database does not answer. Check that the AMP instance is running, or enter its database port by hand.",
+          "Both servers run the same game database patch level (",
+          "patches)."
+        ]
+      }
+    ],
     "Not Recorded Yet": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -34923,6 +36107,18 @@
           "Loading",
           "Dynamic",
           "Always On"
+        ]
+      }
+    ],
+    "Not running. Start Dune Docker under Server Control: the import writes into this database.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 231,
+        "nearby": [
+          "Run Import",
+          "Running and reachable",
+          "Reachable",
+          "The SSH connection to the AMP server failed."
         ]
       }
     ],
@@ -34993,7 +36189,7 @@
     "Nothing changes until you apply.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 787,
+        "line": 794,
         "nearby": [
           ". What is replaced is copied to",
           "first.",
@@ -35035,6 +36231,18 @@
           "The group entry is marked purchased.",
           "The player will see it on next login.",
           "No piece of this card was changed."
+        ]
+      }
+    ],
+    "Nothing was saved. This is what the import would do.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 480,
+        "nearby": [
+          "Dry Run Result",
+          "Import Result",
+          "A database safety backup was created before the import.",
+          "character created"
         ]
       }
     ],
@@ -35134,6 +36342,36 @@
     ],
     "of": [
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 330,
+        "nearby": [
+          "Select All Items",
+          "Clear Items",
+          "items selected",
+          "Amount"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 373,
+        "nearby": [
+          "Quality",
+          "New players",
+          "selected",
+          "Search name or FLS ID"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 426,
+        "nearby": [
+          "No player matches the search.",
+          "Bases",
+          "selected",
+          "Search base or owner"
+        ]
+      },
+      {
         "file": "console/web/src/features/bases/BasesPanel.tsx",
         "line": 1841,
         "nearby": [
@@ -35222,36 +36460,6 @@
           "Next",
           "Last"
         ]
-      },
-      {
-        "file": "console/web/src/features/exchange/ExchangeTransactionsTab.tsx",
-        "line": 178,
-        "nearby": [
-          "Exchange",
-          "Showing",
-          "events.",
-          "Rows"
-        ]
-      },
-      {
-        "file": "console/web/src/features/exchange/ExchangeTransactionsTab.tsx",
-        "line": 187,
-        "nearby": [
-          "Previous",
-          "Page",
-          "Next",
-          "Last"
-        ]
-      },
-      {
-        "file": "console/web/src/features/guilds/GuildsPanel.tsx",
-        "line": 376,
-        "nearby": [
-          "Disband guild",
-          "Showing",
-          "rows.",
-          "Rows"
-        ]
       }
     ],
     "of {count0}": [
@@ -35329,7 +36537,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 721,
+        "line": 728,
         "nearby": [
           "Automatic Backups",
           "ON",
@@ -35461,6 +36669,18 @@
         ]
       }
     ],
+    "Offline copy:": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 23,
+        "nearby": [
+          "AMP on another server:",
+          "choose \"On another server (SSH tunnel)\" and enter the SSH host, user and private key of the AMP server. The console opens the tunnel itself for each analysis and import, and reads the current database port from the AMP instance. AMP's database stays closed to the outside.",
+          "extract an AMP backup archive, start the folder",
+          "with the same igw-postgres image on a free port, and enter that port here."
+        ]
+      }
+    ],
     "Offline teleport is not supported by this database.": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
@@ -35572,7 +36792,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 721,
+        "line": 728,
         "nearby": [
           "Automatic Backups",
           "OFF",
@@ -35630,6 +36850,18 @@
         ]
       }
     ],
+    "On another server (SSH tunnel)": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 151,
+        "nearby": [
+          "Where does the AMP server run?",
+          "On this server (direct connection)",
+          "The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The password or private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically.",
+          "SSH Host"
+        ]
+      }
+    ],
     "On failures": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
@@ -35639,6 +36871,18 @@
           "Never",
           "Always",
           "Landsraad"
+        ]
+      }
+    ],
+    "On this server (direct connection)": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 150,
+        "nearby": [
+          "Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import.",
+          "Where does the AMP server run?",
+          "On another server (SSH tunnel)",
+          "The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The password or private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically."
         ]
       }
     ],
@@ -35758,6 +37002,18 @@
         ]
       }
     ],
+    "Only if there are several": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 160,
+        "nearby": [
+          "SSH User",
+          "AMP Instance",
+          "SSH login",
+          "Password"
+        ]
+      }
+    ],
     "Only this phrase, your correction, and the optional credit name will be sent to DuneDocker for review.": [
       {
         "file": "console/web/src/features/language/LanguagePanel.tsx",
@@ -35767,6 +37023,18 @@
           "Name for Credits (Optional)",
           "Submitting…",
           "Submit Correction"
+        ]
+      }
+    ],
+    "Only with notes": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 429,
+        "nearby": [
+          "Search base or owner",
+          "Search bases",
+          "Select all visible bases",
+          "All"
         ]
       }
     ],
@@ -36021,6 +37289,18 @@
         ]
       }
     ],
+    "Optional: create a backup in AMP (Backups → Take Backup) as an extra safety net.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 16,
+        "nearby": [
+          "Update both servers to the same game build. The analysis compares the database patch level and blocks the import when it differs.",
+          "Ask the affected players to log out on both servers.",
+          "2. Connect to the AMP database",
+          "AMP on the same host (recommended):"
+        ]
+      }
+    ],
     "Optional. Leave blank for no expiry.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
@@ -36226,6 +37506,28 @@
         ]
       }
     ],
+    "Overlaps": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 443,
+        "nearby": [
+          "Owner here",
+          "Placement",
+          ": will be moved",
+          "m to"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 444,
+        "nearby": [
+          "m to",
+          ". The height is kept.",
+          "and no free spot was found nearby: import it as a base backup.",
+          "No map partition for"
+        ]
+      }
+    ],
     "Overlay": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
@@ -36407,7 +37709,28 @@
         ]
       }
     ],
+    "owned by the player": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 496,
+        "nearby": [
+          "placed in the world at",
+          "imported as base backup",
+          "no owner yet"
+        ]
+      }
+    ],
     "Owner": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 436,
+        "nearby": [
+          "None",
+          "Base",
+          "Map",
+          "Building pieces"
+        ]
+      },
       {
         "file": "console/web/src/features/vehicles/VehiclesPanel.tsx",
         "line": 272,
@@ -36483,6 +37806,18 @@
         ]
       }
     ],
+    "Owner here": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 436,
+        "nearby": [
+          "Building pieces",
+          "Status",
+          "Placement",
+          "Overlaps"
+        ]
+      }
+    ],
     "Owner Is Online": [
       {
         "file": "console/web/src/features/bases/BaseBackupsView.tsx",
@@ -36522,6 +37857,18 @@
           "No arguments",
           "Language:",
           "Loading definition..."
+        ]
+      }
+    ],
+    "Owner's character": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 458,
+        "nearby": [
+          "No map partition for",
+          "here: only as a base backup.",
+          "No owner yet",
+          "In the world"
         ]
       }
     ],
@@ -36985,7 +38332,7 @@
     "Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 776,
+        "line": 783,
         "nearby": [
           "nobody can ever decrypt",
           ", and this is the only copy of what is inside it.",
@@ -36995,7 +38342,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 791,
+        "line": 798,
         "nearby": [
           "This archive was encrypted with the saved scheduled-backup passphrase.",
           "Saved",
@@ -37080,6 +38427,26 @@
       }
     ],
     "Password": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 164,
+        "nearby": [
+          "Only if there are several",
+          "SSH login",
+          "Private key",
+          "SSH Password"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 183,
+        "nearby": [
+          "Database",
+          "Database User",
+          "Empty for trust authentication",
+          "Analyze Source Server"
+        ]
+      },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 2543,
@@ -37298,6 +38665,18 @@
           "Paste token",
           "Ports and Firewall",
           "Public Router Forwarding"
+        ]
+      }
+    ],
+    "patches).": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 265,
+        "nearby": [
+          "Not reachable.",
+          "Both servers run the same game database patch level (",
+          "The servers run different game database patch levels (source",
+          ", this server"
         ]
       }
     ],
@@ -37774,6 +39153,30 @@
           "Building Pieces",
           "Total Bases:",
           "· Total Building Pieces:"
+        ]
+      }
+    ],
+    "placed in the world at": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 496,
+        "nearby": [
+          ", specializations replaced",
+          ", building sets added",
+          "imported as base backup",
+          "owned by the player"
+        ]
+      }
+    ],
+    "Placement": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 436,
+        "nearby": [
+          "Status",
+          "Owner here",
+          "Overlaps",
+          ": will be moved"
         ]
       }
     ],
@@ -38261,6 +39664,26 @@
         ]
       },
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 101,
+        "nearby": [
+          "Run Server Transfer Import?",
+          "Import Now",
+          "Bases",
+          "Source"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 202,
+        "nearby": [
+          ", AMP instance",
+          ", database port",
+          "The source server has no active characters.",
+          "The source server has no placed bases."
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/ExchangeTransactionsTab.tsx",
         "line": 15,
         "nearby": [
@@ -38295,6 +39718,18 @@
         "nearby": [
           "Settings → Experimental Features → Regis Tanks. Enable and wait for Hagga to finish restarting.",
           "Spawn Your Tank"
+        ]
+      }
+    ],
+    "Players are matched by FLS ID. A player that already exists here is marked, and the source character is not created a second time.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 28,
+        "nearby": [
+          "with the same igw-postgres image on a free port, and enter that port here.",
+          "3. Analyze and decide",
+          "For an existing player, choose which items, skills, specializations and building sets are given to the existing character, and whether their bases are assigned to that character or imported without an owner.",
+          "Bases that overlap a base on this server are flagged. The import moves them to the nearest free position; the height is kept."
         ]
       }
     ],
@@ -38448,6 +39883,16 @@
       }
     ],
     "Port": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 180,
+        "nearby": [
+          "Database Port",
+          "Automatic",
+          "Database",
+          "Database User"
+        ]
+      },
       {
         "file": "console/web/src/components/PortChecklist.tsx",
         "line": 15,
@@ -38649,7 +40094,7 @@
     "Pre-update Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1027,
+        "line": 1038,
         "nearby": [
           "Restore Safety Backup",
           "Vehicle Delete Safety Backup",
@@ -38696,7 +40141,7 @@
     "Preparing database restore.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 951,
+        "line": 962,
         "nearby": [
           "Stopping Dune services before the database restore.",
           "Creating a pre-restore safety backup.",
@@ -38931,7 +40376,7 @@
     "Preview Only - Nothing Changed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 366,
+        "line": 373,
         "nearby": [
           "Import Failed",
           "Install Game Files",
@@ -38943,7 +40388,7 @@
     "Preview Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 794,
+        "line": 801,
         "nearby": [
           "Restore passphrase",
           "Cancel",
@@ -39152,6 +40597,18 @@
           "Run Automatically",
           "Price Multiplier",
           "Buyback Price Multiplier"
+        ]
+      }
+    ],
+    "Private key": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 165,
+        "nearby": [
+          "SSH login",
+          "Password",
+          "SSH Password",
+          "SSH Private Key"
         ]
       }
     ],
@@ -39691,6 +41148,16 @@
     ],
     "Quality": [
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 336,
+        "nearby": [
+          "items selected",
+          "Amount",
+          "New players",
+          "of"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/BotItemsTab.tsx",
         "line": 420,
         "nearby": [
@@ -40212,6 +41679,18 @@
           "Category",
           "Type",
           "Backup Name"
+        ]
+      }
+    ],
+    "Reachable": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 235,
+        "nearby": [
+          "Running and reachable",
+          "Not running. Start Dune Docker under Server Control: the import writes into this database.",
+          "The SSH connection to the AMP server failed.",
+          "No usable AMP Dune instance was found on the SSH host."
         ]
       }
     ],
@@ -40778,7 +42257,7 @@
     "Recreating the Dune database before import.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 948,
+        "line": 959,
         "nearby": [
           "Adapting imported backup to this Docker battlegroup.",
           "Restoring database contents from the selected backup.",
@@ -41299,7 +42778,7 @@
     "Refresh Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 664,
+        "line": 671,
         "nearby": [
           "Funcom Backups",
           "A snapshot of the game database only — characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.",
@@ -41309,7 +42788,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 752,
+        "line": 759,
         "nearby": [
           "there is no way to recover it without that passphrase",
           ". Store the passphrase somewhere durable and separate from the archive.",
@@ -41743,7 +43222,7 @@
     "Relinking restored characters to current Docker player identities.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 944,
+        "line": 955,
         "nearby": [
           "Database restore completed successfully. Dune services are restarting.",
           "Database restore completed successfully. Restarting Dune services.",
@@ -42553,7 +44032,7 @@
     "Repeat Every": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 734,
+        "line": 741,
         "nearby": [
           "OFF",
           "First Backup Time",
@@ -42587,7 +44066,7 @@
     "Replaces": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 391,
+        "line": 398,
         "nearby": [
           "Restore",
           "Backup",
@@ -42611,7 +44090,7 @@
     "replaces this server's": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 787,
+        "line": 794,
         "nearby": [
           "Restore System Backup",
           "Restoring",
@@ -43661,6 +45140,17 @@
         ]
       }
     ],
+    "Restart the map server (for example Survival) so it spawns bases placed in the world.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 37,
+        "nearby": [
+          "Start a dry run first: it executes everything and then rolls it back.",
+          "The real import creates a database safety backup first and runs in one transaction.",
+          "Bases imported without an owner belong to the reserved Server identity. Assign them on the Bases page (Permissions or Base Backups)."
+        ]
+      }
+    ],
     "Restart this map by despawning and respawning its partition": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -43751,7 +45241,7 @@
     "Restarting Dune Services": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 936,
+        "line": 947,
         "nearby": [
           "Restore Successful",
           "Database restore completed successfully. Dune services are restarting.",
@@ -43842,7 +45332,7 @@
     "Restarting The Console": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 801,
+        "line": 808,
         "nearby": [
           "Preview Restore",
           "Apply Restore",
@@ -43890,7 +45380,7 @@
     "Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 387,
+        "line": 394,
         "nearby": [
           "The passphrase opened the archive. Review what it would replace below, then apply.",
           "Restore System Backup",
@@ -43900,7 +45390,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 677,
+        "line": 684,
         "nearby": [
           "Select All",
           "Select",
@@ -43910,7 +45400,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 687,
+        "line": 694,
         "nearby": [
           "Restore backup",
           "Restore Backup",
@@ -43920,7 +45410,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 821,
+        "line": 828,
         "nearby": [
           "Select All",
           "Select",
@@ -43996,7 +45486,7 @@
     "Restore backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 677,
+        "line": 684,
         "nearby": [
           "Select",
           "Restore",
@@ -44007,7 +45497,7 @@
     "Restore Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 686,
+        "line": 693,
         "nearby": [
           "Restore",
           "Restore backup",
@@ -44042,7 +45532,7 @@
     "Restore Completed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 910,
+        "line": 921,
         "nearby": [
           "Attention Required",
           "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.",
@@ -44219,7 +45709,7 @@
     "Restore passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 791,
+        "line": 798,
         "nearby": [
           "Saved",
           "Passphrase",
@@ -44242,7 +45732,7 @@
     "Restore Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1025,
+        "line": 1036,
         "nearby": [
           "Market Bot Backup",
           "Automatic Backup",
@@ -44300,7 +45790,7 @@
     "Restore Successful": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 923,
+        "line": 934,
         "nearby": [
           "Database restore finished and the Dune console restart completed.",
           "Backup Restore Failed",
@@ -44312,7 +45802,7 @@
     "Restore System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 386,
+        "line": 393,
         "nearby": [
           "Preview Only - Nothing Changed",
           "The passphrase opened the archive. Review what it would replace below, then apply.",
@@ -44322,7 +45812,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 785,
+        "line": 792,
         "nearby": [
           "Create the system backup",
           "Create",
@@ -44357,7 +45847,7 @@
     "Restoring": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 787,
+        "line": 794,
         "nearby": [
           "Create",
           "Restore System Backup",
@@ -44401,7 +45891,7 @@
     "Restoring Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 458,
+        "line": 465,
         "nearby": [
           "System Backup Restored",
           "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.",
@@ -44411,7 +45901,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 937,
+        "line": 948,
         "nearby": [
           "Database restore completed successfully. Dune services are restarting.",
           "Restarting Dune Services",
@@ -44434,7 +45924,7 @@
     "Restoring database contents from the selected backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 947,
+        "line": 958,
         "nearby": [
           "Changing Docker to use the backup battlegroup ID.",
           "Adapting imported backup to this Docker battlegroup.",
@@ -45279,6 +46769,18 @@
         ]
       }
     ],
+    "Run Import": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 220,
+        "nearby": [
+          "The source server has no placed bases.",
+          "Start Dry Run",
+          "Running and reachable",
+          "Not running. Start Dune Docker under Server Control: the import writes into this database."
+        ]
+      }
+    ],
     "Run Market Reseed": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
@@ -45350,6 +46852,17 @@
         ]
       }
     ],
+    "Run Server Transfer Import?": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 97,
+        "nearby": [
+          "Not every database is available. See the status of both databases below.",
+          "Import Now",
+          "Players"
+        ]
+      }
+    ],
     "Run Sweep": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
@@ -45406,6 +46919,18 @@
           "Unhealthy",
           "Could not load API status:",
           "Retrying automatically."
+        ]
+      }
+    ],
+    "Running and reachable": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 230,
+        "nearby": [
+          "Start Dry Run",
+          "Run Import",
+          "Not running. Start Dune Docker under Server Control: the import writes into this database.",
+          "Reachable"
         ]
       }
     ],
@@ -46235,7 +47760,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 736,
+        "line": 743,
         "nearby": [
           "Keep",
           "Days",
@@ -46313,7 +47838,7 @@
     "Saved": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 790,
+        "line": 797,
         "nearby": [
           "Nothing changes until you apply.",
           "This archive was encrypted with the saved scheduled-backup passphrase.",
@@ -46488,7 +48013,7 @@
     "Saving Automatic Backup Settings...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 458,
+        "line": 465,
         "nearby": [
           "Restoring Backup...",
           "Deleting Backup...",
@@ -47380,6 +48905,30 @@
         ]
       }
     ],
+    "Search base or owner": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 428,
+        "nearby": [
+          "of",
+          "selected",
+          "Search bases",
+          "Only with notes"
+        ]
+      }
+    ],
+    "Search bases": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 428,
+        "nearby": [
+          "selected",
+          "Search base or owner",
+          "Only with notes",
+          "Select all visible bases"
+        ]
+      }
+    ],
     "Search Bot Items": [
       {
         "file": "console/web/src/features/exchange/BotItemsTab.tsx",
@@ -47588,6 +49137,18 @@
         ]
       }
     ],
+    "Search name or FLS ID": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 375,
+        "nearby": [
+          "of",
+          "selected",
+          "Search new players",
+          "Select all visible players"
+        ]
+      }
+    ],
     "Search name, type, owner, or map": [
       {
         "file": "console/web/src/features/vehicles/VehiclesPanel.tsx",
@@ -47597,6 +49158,18 @@
           "Vehicles are unsupported by the detected database schema.",
           "Search",
           "Clear"
+        ]
+      }
+    ],
+    "Search new players": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 375,
+        "nearby": [
+          "selected",
+          "Search name or FLS ID",
+          "Select all visible players",
+          "All"
         ]
       }
     ],
@@ -47843,7 +49416,7 @@
     "Select": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 675,
+        "line": 682,
         "nearby": [
           "Select all backups",
           "Select All",
@@ -47853,7 +49426,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 819,
+        "line": 826,
         "nearby": [
           "Select all system backups",
           "Select All",
@@ -47885,7 +49458,7 @@
     "Select a .backup file.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 513,
+        "line": 520,
         "nearby": [
           "Backup interval must be a whole number from 1 to 168 hours.",
           "Import Failed",
@@ -47942,7 +49515,7 @@
     "Select All": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 673,
+        "line": 680,
         "nearby": [
           "Select all backups",
           "Select",
@@ -47951,7 +49524,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 818,
+        "line": 825,
         "nearby": [
           "Select all system backups",
           "Select",
@@ -47972,7 +49545,7 @@
     "Select all backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 673,
+        "line": 680,
         "nearby": [
           "Delete Selected (",
           "Delete All Backups",
@@ -47980,14 +49553,50 @@
         ]
       }
     ],
+    "Select All Items": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 328,
+        "nearby": [
+          "Learned building sets",
+          "sets — added to the current ones)",
+          "Clear Items",
+          "of"
+        ]
+      }
+    ],
     "Select all system backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 818,
+        "line": 825,
         "nearby": [
           "Cancel",
           "No system backups have been created yet.",
           "Select All"
+        ]
+      }
+    ],
+    "Select all visible bases": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 430,
+        "nearby": [
+          "Search bases",
+          "Only with notes",
+          "All",
+          "Deselect all visible bases"
+        ]
+      }
+    ],
+    "Select all visible players": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 376,
+        "nearby": [
+          "Search name or FLS ID",
+          "Search new players",
+          "All",
+          "Deselect all visible players"
         ]
       }
     ],
@@ -48147,7 +49756,7 @@
     "Select the matching .backup.yaml file.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 517,
+        "line": 524,
         "nearby": [
           "Select a .backup file.",
           "Import Failed",
@@ -48249,6 +49858,26 @@
     ],
     "selected": [
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 373,
+        "nearby": [
+          "New players",
+          "of",
+          "Search name or FLS ID",
+          "Search new players"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 426,
+        "nearby": [
+          "Bases",
+          "of",
+          "Search base or owner",
+          "Search bases"
+        ]
+      },
+      {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
         "line": 370,
         "nearby": [
@@ -48309,6 +49938,18 @@
           "Grant Package",
           "Advanced manual player ID override",
           "Admin action ID"
+        ]
+      }
+    ],
+    "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 380,
+        "nearby": [
+          "Deselect all visible players",
+          "None",
+          "Character",
+          "FLS ID"
         ]
       }
     ],
@@ -48872,6 +50513,38 @@
         ]
       }
     ],
+    "Server Transfer Import": [
+      {
+        "file": "console/web/src/features/backups/BackupsPanel.tsx",
+        "line": 54,
+        "nearby": [
+          "Funcom Backups",
+          "System Backups",
+          "Unavailable",
+          "Activating"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 145,
+        "nearby": [
+          "Bases",
+          "Source",
+          "Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import.",
+          "Where does the AMP server run?"
+        ]
+      }
+    ],
+    "Server Transfer System — Guide": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 7,
+        "nearby": [
+          "How it works",
+          "The CubeCoders AMP Dune: Awakening template runs Funcom's own server stack inside the AMP instance, including its own PostgreSQL game database. Both servers use the same database layout, so this console reads the AMP database directly and copies players and bases with the game's own transfer functions. The AMP database is never changed."
+        ]
+      }
+    ],
     "Service Configuration": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -49011,7 +50684,7 @@
     "Set a passphrase for the new archive. It is entered twice because a typo produces an archive": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 774,
+        "line": 781,
         "nearby": [
           "Use Saved Passphrase",
           "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.",
@@ -49194,6 +50867,18 @@
         "nearby": [
           "Build and Start",
           "Remove Realtime Data Agent"
+        ]
+      }
+    ],
+    "sets — added to the current ones)": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 325,
+        "nearby": [
+          "keystones — replaces the current values)",
+          "Learned building sets",
+          "Select All Items",
+          "Clear Items"
         ]
       }
     ],
@@ -50226,6 +51911,18 @@
         ]
       }
     ],
+    "skill points,": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 323,
+        "nearby": [
+          "Skills, XP and Intel",
+          "(level XP",
+          "skills,",
+          "Intel — replaces the current values)"
+        ]
+      }
+    ],
     "Skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -50235,6 +51932,54 @@
           "Customizations",
           "Specialization",
           "Journey"
+        ]
+      }
+    ],
+    "skills,": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 323,
+        "nearby": [
+          "(level XP",
+          "skill points,",
+          "Intel — replaces the current values)",
+          "Specializations"
+        ]
+      }
+    ],
+    "Skills, XP and Intel": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 323,
+        "nearby": [
+          "Transfer without an owner and assign them manually later",
+          "Transfer Overview",
+          "(level XP",
+          "skill points,"
+        ]
+      }
+    ],
+    "Skip this player": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 307,
+        "nearby": [
+          "Action",
+          "Give selected data to the existing character",
+          "A player with the same FLS ID already exists on this server:",
+          "(online — must log out before the import)"
+        ]
+      }
+    ],
+    "Skipped": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 392,
+        "nearby": [
+          "Status",
+          "Will be created",
+          "No player matches the search.",
+          "Bases"
         ]
       }
     ],
@@ -50545,6 +52290,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 103,
+        "nearby": [
+          "Players",
+          "Bases",
+          "Server Transfer Import",
+          "Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import."
+        ]
+      },
+      {
         "file": "console/web/src/features/carePackage/CarePackageGrantHistory.tsx",
         "line": 82,
         "nearby": [
@@ -50562,6 +52317,18 @@
           "Category",
           "Requires",
           "No items match your filters."
+        ]
+      }
+    ],
+    "Source Host": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 177,
+        "nearby": [
+          "SSH Password",
+          "SSH Private Key",
+          "Database Port",
+          "Automatic"
         ]
       }
     ],
@@ -50657,6 +52424,18 @@
         ]
       }
     ],
+    "Specializations": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 324,
+        "nearby": [
+          "skills,",
+          "Intel — replaces the current values)",
+          "tracks,",
+          "keystones — replaces the current values)"
+        ]
+      }
+    ],
     "Spice Addiction": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
@@ -50731,12 +52510,72 @@
     "SQL Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1028,
+        "line": 1039,
         "nearby": [
           "Vehicle Delete Safety Backup",
           "Pre-update Backup",
           "Imported Backup",
           "Manual Backup"
+        ]
+      }
+    ],
+    "SSH Host": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 157,
+        "nearby": [
+          "On another server (SSH tunnel)",
+          "The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The password or private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically.",
+          "AMP server IP or hostname",
+          "SSH Port"
+        ]
+      }
+    ],
+    "SSH login": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 163,
+        "nearby": [
+          "AMP Instance",
+          "Only if there are several",
+          "Password",
+          "Private key"
+        ]
+      }
+    ],
+    "SSH Password": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 169,
+        "nearby": [
+          "Password",
+          "Private key",
+          "SSH Private Key",
+          "Source Host"
+        ]
+      }
+    ],
+    "SSH Port": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 158,
+        "nearby": [
+          "SSH Host",
+          "AMP server IP or hostname",
+          "SSH User",
+          "AMP Instance"
+        ]
+      }
+    ],
+    "SSH Private Key": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 171,
+        "nearby": [
+          "Private key",
+          "SSH Password",
+          "Source Host",
+          "Database Port"
         ]
       }
     ],
@@ -50781,6 +52620,18 @@
           "with its LAN IP, VPN address, hostname, or public SSH address.",
           "Copy",
           "Authenticate and keep the terminal open"
+        ]
+      }
+    ],
+    "SSH User": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 159,
+        "nearby": [
+          "AMP server IP or hostname",
+          "SSH Port",
+          "AMP Instance",
+          "Only if there are several"
         ]
       }
     ],
@@ -50849,6 +52700,18 @@
         ]
       }
     ],
+    "Start a dry run first: it executes everything and then rolls it back.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 35,
+        "nearby": [
+          "Bases that overlap a base on this server are flagged. The import moves them to the nearest free position; the height is kept.",
+          "4. Dry run, import, finish",
+          "The real import creates a database safety backup first and runs in one transaction.",
+          "Restart the map server (for example Survival) so it spawns bases placed in the world."
+        ]
+      }
+    ],
     "Start Battlegroup Automatically": [
       {
         "file": "console/web/src/features/settings/SettingsPanel.tsx",
@@ -50882,6 +52745,18 @@
           "Redeploying...",
           "Start Redeploy",
           "Congratulations"
+        ]
+      }
+    ],
+    "Start Dry Run": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 219,
+        "nearby": [
+          "The source server has no active characters.",
+          "The source server has no placed bases.",
+          "Run Import",
+          "Running and reachable"
         ]
       }
     ],
@@ -51159,6 +53034,26 @@
         ]
       },
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 383,
+        "nearby": [
+          "FLS ID",
+          "Bases",
+          "Will be created",
+          "Skipped"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 436,
+        "nearby": [
+          "Map",
+          "Building pieces",
+          "Owner here",
+          "Placement"
+        ]
+      },
+      {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
         "line": 1204,
         "nearby": [
@@ -51424,7 +53319,7 @@
     "Stopping Dune services before the database restore.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 949,
+        "line": 960,
         "nearby": [
           "Restoring database contents from the selected backup.",
           "Recreating the Dune database before import.",
@@ -51580,7 +53475,7 @@
     "stored, not applied": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 834,
+        "line": 841,
         "nearby": [
           "a download produced, or a bare",
           ". It is",
@@ -51967,7 +53862,7 @@
     "System Backup Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 192,
+        "line": 199,
         "nearby": [
           "Inactive",
           "Creating System Backup",
@@ -51976,7 +53871,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 201,
+        "line": 208,
         "nearby": [
           "Creating System Backup",
           "The passphrase must be at least 12 characters."
@@ -51984,7 +53879,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 206,
+        "line": 213,
         "nearby": [
           "The passphrase must be at least 12 characters.",
           "The passphrase must use at least 5 different characters."
@@ -51992,7 +53887,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 210,
+        "line": 217,
         "nearby": [
           "The passphrase must use at least 5 different characters.",
           "The two passphrases do not match.",
@@ -52001,7 +53896,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 225,
+        "line": 232,
         "nearby": [
           "The two passphrases do not match.",
           "Creating System Backup",
@@ -52013,7 +53908,7 @@
     "System Backup File (.tar or .tar.gz.enc)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 836,
+        "line": 843,
         "nearby": [
           "stored, not applied",
           "— restore it afterwards, with its passphrase.",
@@ -52025,7 +53920,7 @@
     "System Backup Imported": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 299,
+        "line": 306,
         "nearby": [
           "Uploading System Backup",
           "Import Failed",
@@ -52048,7 +53943,7 @@
     "System Backup Restored": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 415,
+        "line": 422,
         "nearby": [
           "Replaces",
           "After",
@@ -52070,18 +53965,18 @@
     "System Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 50,
+        "line": 53,
         "nearby": [
           "Funcom Backups",
-          "Unavailable",
-          "Activating"
+          "Server Transfer Import",
+          "Unavailable"
         ]
       }
     ],
     "System Backups (Encrypted)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 747,
+        "line": 754,
         "nearby": [
           "Days",
           "Save Settings",
@@ -52335,7 +54230,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 890,
+        "line": 901,
         "nearby": [
           "Import",
           "What went wrong",
@@ -52966,7 +54861,7 @@
     "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 771,
+        "line": 778,
         "nearby": [
           "Create System Backup",
           "Use Saved Passphrase",
@@ -53014,7 +54909,7 @@
     "The backup file must end with .backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 521,
+        "line": 528,
         "nearby": [
           "Select the matching .backup.yaml file.",
           "Import Failed",
@@ -53108,7 +55003,7 @@
     "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 803,
+        "line": 810,
         "nearby": [
           "Apply Restore",
           "Restarting The Console",
@@ -53137,6 +55032,18 @@
           "Could not load this section.",
           "This section encountered an unexpected error. Refresh and try again.",
           "Refresh Now"
+        ]
+      }
+    ],
+    "The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The password or private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 155,
+        "nearby": [
+          "On this server (direct connection)",
+          "On another server (SSH tunnel)",
+          "SSH Host",
+          "AMP server IP or hostname"
         ]
       }
     ],
@@ -53208,6 +55115,18 @@
         ]
       }
     ],
+    "The CubeCoders AMP Dune: Awakening template runs Funcom's own server stack inside the AMP instance, including its own PostgreSQL game database. Both servers use the same database layout, so this console reads the AMP database directly and copies players and bases with the game's own transfer functions. The AMP database is never changed.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 10,
+        "nearby": [
+          "Server Transfer System — Guide",
+          "How it works",
+          "1. Prepare",
+          "Update both servers to the same game build. The analysis compares the database patch level and blocks the import when it differs."
+        ]
+      }
+    ],
     "The current owner must be offline to change a backup. The game only lets a backup be redeployed on the map it was saved on, so moving it to another map changes where it can be placed.": [
       {
         "file": "console/web/src/features/bases/BaseBackupsView.tsx",
@@ -53258,7 +55177,7 @@
     "the entire database": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 787,
+        "line": 794,
         "nearby": [
           "replaces this server's",
           "and",
@@ -53660,7 +55579,7 @@
     "The metadata file must end with .yaml or .yml.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 525,
+        "line": 532,
         "nearby": [
           "The backup file must end with .backup.",
           "Import Failed",
@@ -53682,7 +55601,7 @@
     "The passphrase must be at least 12 characters.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 201,
+        "line": 208,
         "nearby": [
           "System Backup Failed",
           "The passphrase must use at least 5 different characters."
@@ -53692,7 +55611,7 @@
     "The passphrase must use at least 5 different characters.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 206,
+        "line": 213,
         "nearby": [
           "The passphrase must be at least 12 characters.",
           "System Backup Failed",
@@ -53703,7 +55622,7 @@
     "The passphrase opened the archive. Review what it would replace below, then apply.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 367,
+        "line": 374,
         "nearby": [
           "Install Game Files",
           "Preview Only - Nothing Changed",
@@ -53861,6 +55780,18 @@
         ]
       }
     ],
+    "The real import creates a database safety backup first and runs in one transaction.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 36,
+        "nearby": [
+          "4. Dry run, import, finish",
+          "Start a dry run first: it executes everything and then rolls it back.",
+          "Restart the map server (for example Survival) so it spawns bases placed in the world.",
+          "Bases imported without an owner belong to the reserved Server identity. Assign them on the Bases page (Permissions or Base Backups)."
+        ]
+      }
+    ],
     "The reseed schedule is enabled: the next scheduled run will repopulate this market. Disable the schedule to keep it unseeded.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
@@ -53925,6 +55856,66 @@
           "The system backup was restored. This host now carries the archive's configuration, credentials and database.",
           "Setup completed successfully. The server has been redeployed and the full console is still available.",
           "Restarting the console in"
+        ]
+      }
+    ],
+    "The servers run different game database patch levels (source": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 267,
+        "nearby": [
+          "Both servers run the same game database patch level (",
+          "patches).",
+          ", this server",
+          "). Update both to the same game build before importing."
+        ]
+      }
+    ],
+    "The source server has no active characters.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 203,
+        "nearby": [
+          ", database port",
+          "Players",
+          "The source server has no placed bases.",
+          "Start Dry Run"
+        ]
+      }
+    ],
+    "The source server has no placed bases.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 214,
+        "nearby": [
+          "Players",
+          "The source server has no active characters.",
+          "Start Dry Run",
+          "Run Import"
+        ]
+      }
+    ],
+    "The SSH connection to the AMP server failed.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 236,
+        "nearby": [
+          "Not running. Start Dune Docker under Server Control: the import writes into this database.",
+          "Reachable",
+          "No usable AMP Dune instance was found on the SSH host.",
+          "The SSH connection works, but the AMP database does not answer. Check that the AMP instance is running, or enter its database port by hand."
+        ]
+      }
+    ],
+    "The SSH connection works, but the AMP database does not answer. Check that the AMP instance is running, or enter its database port by hand.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 240,
+        "nearby": [
+          "The SSH connection to the AMP server failed.",
+          "No usable AMP Dune instance was found on the SSH host.",
+          "Not reachable.",
+          "Both servers run the same game database patch level ("
         ]
       }
     ],
@@ -54003,7 +55994,7 @@
     "The two passphrases do not match.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 210,
+        "line": 217,
         "nearby": [
           "The passphrase must use at least 5 different characters.",
           "System Backup Failed",
@@ -54119,7 +56110,7 @@
     "there is no way to recover it without that passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 748,
+        "line": 755,
         "nearby": [
           "and every file in",
           "— the Funcom token, admin console password, RMQ credentials, sietch join password and IAM policies. It is encrypted with the passphrase you set here, and",
@@ -54293,7 +56284,7 @@
     "This archive was encrypted with the saved scheduled-backup passphrase.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 789,
+        "line": 796,
         "nearby": [
           "first.",
           "Nothing changes until you apply.",
@@ -54656,6 +56647,18 @@
           "Teleport Failed",
           "Teleport",
           "Player"
+        ]
+      }
+    ],
+    "This player owns": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 315,
+        "nearby": [
+          "(online — must log out before the import)",
+          ". The source character is not created again; choose below what is given to the existing character.",
+          "base(s) on the source server. Who should own them here?",
+          "Assign to the existing character"
         ]
       }
     ],
@@ -55275,6 +57278,18 @@
         ]
       }
     ],
+    "tracks,": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 324,
+        "nearby": [
+          "Intel — replaces the current values)",
+          "Specializations",
+          "keystones — replaces the current values)",
+          "Learned building sets"
+        ]
+      }
+    ],
     "Trade Post": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -55370,6 +57385,18 @@
         ]
       }
     ],
+    "Transfer Overview": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 321,
+        "nearby": [
+          "Assign to the existing character",
+          "Transfer without an owner and assign them manually later",
+          "Skills, XP and Intel",
+          "(level XP"
+        ]
+      }
+    ],
     "Transfer Ownership": [
       {
         "file": "console/web/src/features/bases/BasePermissionsTab.tsx",
@@ -55396,6 +57423,18 @@
         "nearby": [
           "No Owner set",
           "Save or revert roster changes first"
+        ]
+      }
+    ],
+    "Transfer without an owner and assign them manually later": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 317,
+        "nearby": [
+          "base(s) on the source server. Who should own them here?",
+          "Assign to the existing character",
+          "Transfer Overview",
+          "Skills, XP and Intel"
         ]
       }
     ],
@@ -55833,10 +57872,10 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 137,
+        "line": 144,
         "nearby": [
-          "Funcom Backups",
           "System Backups",
+          "Server Transfer Import",
           "Activating",
           "Deactivating"
         ]
@@ -56744,6 +58783,18 @@
         ]
       }
     ],
+    "Update both servers to the same game build. The analysis compares the database patch level and blocks the import when it differs.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 14,
+        "nearby": [
+          "The CubeCoders AMP Dune: Awakening template runs Funcom's own server stack inside the AMP instance, including its own PostgreSQL game database. Both servers use the same database layout, so this console reads the AMP database directly and copies players and bases with the game's own transfer functions. The AMP database is never changed.",
+          "1. Prepare",
+          "Ask the affected players to log out on both servers.",
+          "Optional: create a backup in AMP (Backups → Take Backup) as an extra safety net."
+        ]
+      }
+    ],
     "Update Cancelled": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -57122,7 +59173,7 @@
     "Upload the": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 834,
+        "line": 841,
         "nearby": [
           "Delete",
           "Import System Backup",
@@ -57134,7 +59185,7 @@
     "Uploading System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 272,
+        "line": 279,
         "nearby": [
           "Creating System Backup",
           "System Backup Failed",
@@ -57298,7 +59349,7 @@
     "Use Saved Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 768,
+        "line": 775,
         "nearby": [
           "Delete All Backups",
           "Create System Backup",
@@ -57591,7 +59642,7 @@
     "Vehicle Delete Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1026,
+        "line": 1037,
         "nearby": [
           "Automatic Backup",
           "Restore Safety Backup",
@@ -58659,7 +60710,7 @@
     "What went wrong": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 890,
+        "line": 901,
         "nearby": [
           "Import system backup",
           "Import",
@@ -58728,6 +60779,18 @@
         ]
       }
     ],
+    "Where does the AMP server run?": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 149,
+        "nearby": [
+          "Server Transfer Import",
+          "Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import.",
+          "On this server (direct connection)",
+          "On another server (SSH tunnel)"
+        ]
+      }
+    ],
     "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.": [
       {
         "file": "console/web/src/App.tsx",
@@ -58759,6 +60822,18 @@
           "Buyback Diagnostics",
           "Read-only probe for exchange",
           "at the"
+        ]
+      }
+    ],
+    "Will be created": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 392,
+        "nearby": [
+          "Bases",
+          "Status",
+          "Skipped",
+          "No player matches the search."
         ]
       }
     ],
@@ -58828,6 +60903,18 @@
           "No generators have queued fuel",
           "Lowest Queued Reserve",
           "Refill Generators"
+        ]
+      }
+    ],
+    "with the same igw-postgres image on a free port, and enter that port here.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferGuide.tsx",
+        "line": 23,
+        "nearby": [
+          "Offline copy:",
+          "extract an AMP backup archive, start the folder",
+          "3. Analyze and decide",
+          "Players are matched by FLS ID. A player that already exists here is marked, and the source character is not created a second time."
         ]
       }
     ],

@@ -125,6 +125,12 @@ export const ROUTE_ACTIONS = {
   // one takes .env, every secret and the Funcom token, to be applied by a later
   // restore. An operator should be able to grant one without the other.
   "POST /api/backups/system/import":           "backups:import-system",
+  // Server Transfer Import reads another server's database (host, port and
+  // credentials chosen in the request) and writes characters and bases here.
+  // Owner-only (denied to admin in policy.js), never covered by a key level.
+  "GET /api/backups/transfer/defaults":        "backups:read",
+  "POST /api/backups/transfer/analyze":        "backups:import-transfer",
+  "POST /api/backups/transfer/apply":          "backups:import-transfer",
   "GET /api/backups/system":                   "backups:read",
   // Runs pg_dump and writes an encrypted archive holding .env and every file in
   // runtime/secrets. Write-shaped, so a key scoped `backups: read` cannot reach it.
