@@ -1237,6 +1237,8 @@ async function handleApi(req, res) {
   if (path === "/api/admin/player-announcements") return playerAnnouncementsRoute(req, res);
   if (path === "/api/admin/map-chat-schedules") return scheduledMapMessagesRoute(req, res);
   if (path === "/api/admin/landsraad") return landsraadRoute(req, res, "overview");
+  if (path === "/api/admin/landsraad/terms") return landsraadRoute(req, res, "terms", url);
+  if (path === "/api/admin/landsraad/decrees") return landsraadRoute(req, res, "decrees");
   if (path === "/api/admin/landsraad/task-goal") return landsraadRoute(req, res, "task-goal");
   if (path === "/api/admin/landsraad/term-task-goals") return landsraadRoute(req, res, "term-task-goals");
   if (path === "/api/admin/landsraad/milestone-preset") return landsraadRoute(req, res, "milestone-preset");
@@ -3842,8 +3844,10 @@ async function playerAnnouncementsRoute(req, res) {
   }
 }
 
-async function landsraadRoute(req, res, action) {
+async function landsraadRoute(req, res, action, url = null) {
   if (req.method === "GET" && action === "overview") return dbJson(res, () => duneDb.landsraadOverview(db));
+  if (req.method === "GET" && action === "terms") return dbJson(res, () => duneDb.landsraadTerms(db, { limit: url?.searchParams.get("limit") || undefined }));
+  if (req.method === "GET" && action === "decrees") return dbJson(res, () => duneDb.landsraadDecrees(db));
   if (req.method === "GET" && action === "milestone-preset") return json(res, 200, { preset: readLandsraadMilestonePreset(config) });
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
   const body = await readJson(req);
