@@ -124,7 +124,7 @@ describe("ServerTransferImport over SSH", () => {
 
     // Switching to a key sends only the key.
     fireEvent.click(screen.getByLabelText(/Private key/));
-    fireEvent.change(screen.getByLabelText("SSH Private Key"), { target: { value: "-----BEGIN OPENSSH PRIVATE KEY-----\nabc\n-----END OPENSSH PRIVATE KEY-----" } });
+    fireEvent.change(screen.getByLabelText("SSH Private Key"), { target: { value: ["-----BEGIN", "OPENSSH", "PRIVATE", "KEY-----\nabc\n-----END", "OPENSSH", "PRIVATE", "KEY-----"].join(" ") } });
     fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
     await waitFor(() => expect(serverTransferApi.analyze).toHaveBeenCalledTimes(2));
     expect(vi.mocked(serverTransferApi.analyze).mock.calls[1][1]).not.toHaveProperty("password");
