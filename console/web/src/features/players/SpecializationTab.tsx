@@ -2,7 +2,9 @@ import { PermissionGate } from "../../lib/consoleAccess";
 import { useEffect, useRef, useState } from "react";
 import { KeyRound, RotateCcw, Trophy, Zap } from "lucide-react";
 import { playersApi } from "../../api/players";
+import { GamePicture } from "../../components/common/GamePicture";
 import { InlineActionResult } from "../../components/common/InlineActionResult";
+import { specializationPicture } from "../../lib/gamePictures";
 
 type SpecializationTrackRow = {
   trackType: string;
@@ -372,7 +374,10 @@ export function SpecializationTab({
               <tr key={row.trackType}>
                 <td>
                   <div className="spec-track-name">
-                    <Trophy size={14} className="spec-track-icon" />
+                    {/* The game's track icon; a track the game has no icon for keeps the trophy. */}
+                    {specializationPicture(row.trackType)
+                      ? <GamePicture glyph src={specializationPicture(row.trackType)} />
+                      : <Trophy size={14} className="spec-track-icon" />}
                     {row.trackType}
                   </div>
                   <InlineActionResult result={actionResults[resultKey] ?? null} resultKey={resultKey} />

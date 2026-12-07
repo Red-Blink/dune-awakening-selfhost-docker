@@ -283,6 +283,10 @@ export function createAuth(config) {
     if (!raw) return null;
     const [id, sig] = raw.split(".");
     if (!id || !sig || !constantTimeStringEqual(sign(id), sig)) return null;
+    return peekSessionById(id);
+  }
+
+  function peekSessionById(id) {
     const session = sessions.get(id);
     return session && session.expiresAt >= now() && !pastAbsoluteExpiry(session) ? session : null;
   }
@@ -394,7 +398,7 @@ export function createAuth(config) {
     return session;
   }
 
-  return { makeSession, readSession, readSessionById, revokeSession, peekSession, listSessions, setSessionTier, invalidateDiscordSessions, passwordMatches, requireAuth, invalidateSession, invalidatePasswordSessions, invalidateResetupSessions, readQaGrant, writeQaGrant };
+  return { makeSession, readSession, peekSessionById, readSessionById, revokeSession, peekSession, listSessions, setSessionTier, invalidateDiscordSessions, passwordMatches, requireAuth, invalidateSession, invalidatePasswordSessions, invalidateResetupSessions, readQaGrant, writeQaGrant };
 }
 
 export function setSessionCookie(res, session, config = {}, { maxAgeSeconds = 43200 } = {}) {

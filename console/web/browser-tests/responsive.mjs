@@ -277,7 +277,7 @@ try {
   await page.evaluate(()=>sessionStorage.setItem('dune-console:active-tab','Maps'));
   await page.reload();
   await page.getByRole('button',{name:'Expand Interactive Modifiers',exact:true}).click();
-  for(const [name,selector]of [['Spice Fields','.spicefields-table'],['CHOAM Terminals','.choam-terminals-table']]){
+  for(const [name,selector]of [['Active Spice Fields','.spicefields-table'],['CHOAM Terminals','.choam-terminals-table']]){
     await page.getByRole('tab',{name,exact:true}).click();
     const table=page.locator(selector);
     await table.locator('tbody tr').first().waitFor();
@@ -302,9 +302,9 @@ try {
   for(const [width,height]of sizes){
     await page.setViewportSize({width,height});
     if(width<=900){
-      const stepper=page.locator('.stepper');
-      assert.equal(await stepper.evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),width<=560?2:3,'setup steps use available screen width');
-      assert.ok((await stepper.boundingBox()).height<=350,'step list leaves room for the active form');
+      const stepper=page.locator('.setup-stepper');
+      assert.equal(await stepper.locator('.setup-step').count(),await stepper.locator('.setup-step-dot').count(),'every setup step keeps its dot');
+      assert.ok((await stepper.boundingBox()).height<=120,'step bar leaves room for the active form');
       const actions=await page.locator('.wizard-controls button').evaluateAll(es=>es.map(e=>e.getBoundingClientRect().y));
       assert.ok(Math.max(...actions)-Math.min(...actions)<1,'Back and Next share a row');
     }

@@ -188,3 +188,27 @@ if FAKE_IMAGE_LIST_FAIL=1 runtime/scripts/storage.sh diagnostics >/dev/null 2>&1
   echo "Diagnostics reported clean storage without an image inventory." >&2; exit 1
 fi
 echo "storage cleanup reporting tests passed"
+
+(
+  exec 8>runtime/generated/battlegroup-lifecycle.lock
+  flock -n 8
+  status=0
+  runtime/scripts/storage.sh cleanup-automatic >/dev/null 2>&1 || status=$?
+  [ "$status" -eq 75 ]
+)
+(
+  exec 8>runtime/generated/self-update.lock
+  flock -n 8
+  status=0
+  runtime/scripts/storage.sh cleanup-automatic >/dev/null 2>&1 || status=$?
+  [ "$status" -eq 75 ]
+)
+: >"$FAKE_DOCKER_LOG"
+report="$(runtime/scripts/storage.sh cleanup-automatic)"
+grep -qx 'image rm unrelated.example/app:old' "$FAKE_DOCKER_LOG"
+grep -qx 'builder prune --force --all' "$FAKE_DOCKER_LOG"
+grep -q '^STORAGE_RESULT OK   Reclaimable Docker build cache: 0B' <<<"$report"
+if grep -Eq 'image rm.*(current-world|current-tanks|used-old|required-orchestrator|required-console)|image prune|image rm.*--force' "$FAKE_DOCKER_LOG"; then
+  echo "Automatic cleanup removed a protected image." >&2; exit 1
+fi
+echo "automatic storage cleanup tests passed"

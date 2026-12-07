@@ -577,6 +577,9 @@ const CROWN_JEWEL_DENY_ACTIONS = [
   // Choosing the key for every future scheduled archive is the same
   // custody decision as the three above, even though it is never read back.
   "backups:set-system-passphrase",
+  // Connects to a database host of the caller's choosing and rewrites
+  // characters and bases: owner custody, like the system archive above.
+  "backups:import-transfer",
   "database:export",                                // full DB dump = whole-database exfiltration
   "admin:transfer-settings:write",                  // character/server-transfer policy (identity + economy)
   "updates:apply", "updates:fix", "updates:repair", // deploying / altering the running code
@@ -718,6 +721,7 @@ export const DEFAULT_POLICIES = {
         "backups:create", "backups:create-system", "backups:delete-system", "backups:read",
         "setup:read",
         "addons:read",
+        "addons:testing",  // Addon Testing is limited to owner and admin browser sessions (canTestAddons in server.js)
         "realtime:read",   // upstream v1.4.51 grants admin the realtime feed; read is its only action
       ]},
       { Effect: "Deny", Action: CROWN_JEWEL_DENY_ACTIONS }

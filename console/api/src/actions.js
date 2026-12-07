@@ -82,6 +82,7 @@ export const ROUTE_ACTIONS = {
   "POST /api/setup/save-token":                "server:write-credentials",
   "POST /api/setup/init":                      "setup:write",
   "GET /api/public-directory/status":          "setup:read",
+  "GET /api/setup/community-stats":            "setup:read",
 
   // --- Server ---
   "GET /api/server/status":                    "server:read",
@@ -91,6 +92,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/server/ports":                     "server:read",
   "GET /api/server/services":                  "server:read",
   "GET /api/server/doctor":                    "server:read",
+  "GET /api/server/storage/cleanup-schedule":  "server:read",
   "GET /api/server/funcom-token/check":        "server:read",
   "GET /api/server/restart-schedule":          "server:read",
   "GET /api/server/ip-change-restart":         "server:read",
@@ -105,6 +107,7 @@ export const ROUTE_ACTIONS = {
   "POST /api/server/network-bind/fix":         "server:network-fix",
   "POST /api/server/storage/cleanup-images":   "server:storage-cleanup",
   "POST /api/server/storage/cleanup-build-cache":"server:storage-cleanup",
+  "POST /api/server/storage/cleanup-schedule": "server:storage-cleanup",
   "POST /api/server/funcom-token":             "server:write-credentials",
   "POST /api/server/title":                    "server:write-config",
   "POST /api/server/config":                   "server:write-config",
@@ -131,6 +134,12 @@ export const ROUTE_ACTIONS = {
   // one takes .env, every secret and the Funcom token, to be applied by a later
   // restore. An operator should be able to grant one without the other.
   "POST /api/backups/system/import":           "backups:import-system",
+  // Server Transfer Import reads another server's database (host, port and
+  // credentials chosen in the request) and writes characters and bases here.
+  // Owner-only (denied to admin in policy.js), never covered by a key level.
+  "GET /api/backups/transfer/defaults":        "backups:read",
+  "POST /api/backups/transfer/analyze":        "backups:import-transfer",
+  "POST /api/backups/transfer/apply":          "backups:import-transfer",
   "GET /api/backups/system":                   "backups:read",
   // Runs pg_dump and writes an encrypted archive holding .env and every file in
   // runtime/secrets. Write-shaped, so a key scoped `backups: read` cannot reach it.
@@ -441,6 +450,8 @@ export const ROUTE_ACTIONS = {
 
   // --- Landsraad ---
   "GET /api/admin/landsraad":                  "landsraad:read",
+  "GET /api/admin/landsraad/terms":            "landsraad:read",
+  "GET /api/admin/landsraad/decrees":          "landsraad:read",
   "POST /api/admin/landsraad":                 "landsraad:write",
   "POST /api/admin/landsraad/task-goal":       "landsraad:write",
   "POST /api/admin/landsraad/term-task-goals": "landsraad:write",
@@ -454,6 +465,13 @@ export const ROUTE_ACTIONS = {
   "GET /api/addons/installed":                 "addons:read",
   "POST /api/addons/community/install":        "addons:install",
   "POST /api/addons/community/update":         "addons:update",
+  "GET /api/addons/testing":                   "addons:testing",
+  "POST /api/addons/testing":                  "addons:testing",
+  "POST /api/addons/testing/build":            "addons:testing",
+  "DELETE /api/addons/testing/build":          "addons:testing",
+  "POST /api/addons/testing/approve":          "addons:testing",
+  "POST /api/addons/testing/rollback":         "addons:testing",
+  "POST /api/addons/testing/preview":          "addons:testing",
 
   // --- Care Package ---
   "GET /api/care-package/capabilities":        "carepackage:read",
@@ -943,6 +961,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // API keys cannot reach any of these regardless: `addons` is in
   // KEY_WRITE_DENIED_NAMESPACES, and the bridge additionally refuses key
   // principals outright.
+  { method: "POST",   pattern: /^\/api\/addons\/testing\/[a-f0-9-]{36}\/bridge$/, action: "addons:testing" },
   { method: "DELETE", pattern: /^\/api\/addons\/installed\/[^/]+$/, action: "addons:remove" },
   { method: "POST",   pattern: /^\/api\/addons\/installed\/[^/]+\/bridge$/, action: "addons:bridge" },
   { method: "POST",   pattern: /^\/api\/addons\/installed\/[^/]+\/enable$/, action: "addons:toggle" },

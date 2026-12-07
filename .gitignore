@@ -22,8 +22,8 @@ work/
 *.log
 *.tmp
 .DS_Store
-console/api/node_modules/
-console/web/node_modules/
+console/api/node_modules
+console/web/node_modules
 console/web/dist/
 # A stray top-level node_modules/ (e.g. from running a test command at the
 # repo root instead of console/api or console/web) is not covered by the two

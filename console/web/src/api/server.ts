@@ -145,6 +145,15 @@ function freshQuery(fresh?: boolean) {
   return fresh ? "?fresh=1" : "";
 }
 
+export type DockerCleanupSchedule = {
+  enabled: boolean;
+  running: boolean;
+  canConfigure: boolean;
+  nextRunAt: string | null;
+  lastRunAt: string | null;
+  lastStatus: "succeeded" | "failed" | null;
+};
+
 export const serverApi = {
   // `fresh` bypasses the API's status cache. Required whenever the answer
   // drives the restart lifecycle: a cached pre-restart snapshot would let
@@ -163,6 +172,11 @@ export const serverApi = {
   reloadConsole: () => post<{ task: Task }>("/api/console/reload"),
   cleanupDockerImages: () => post<{ task: Task }>("/api/server/storage/cleanup-images", { confirmation: "CLEAN UNUSED DOCKER IMAGES" }),
   cleanupDockerBuildCache: () => post<{ task: Task }>("/api/server/storage/cleanup-build-cache", { confirmation: "CLEAN DOCKER BUILD CACHE" }),
+  dockerCleanupSchedule: () => api<DockerCleanupSchedule>("/api/server/storage/cleanup-schedule"),
+  saveDockerCleanupSchedule: (enabled: boolean) => post<DockerCleanupSchedule>("/api/server/storage/cleanup-schedule", {
+    enabled,
+    ...(enabled ? { confirmation: "ENABLE AUTOMATIC DOCKER CLEANUP" } : {})
+  }),
   start: () => post<{ task: Task }>("/api/server/start"),
   stop: () => post<{ task: Task }>("/api/server/stop"),
   restart: (opts?: { immediate?: boolean }) => post<RestartDispatchResponse>(`/api/server/restart${immediateQuery(opts?.immediate)}`),

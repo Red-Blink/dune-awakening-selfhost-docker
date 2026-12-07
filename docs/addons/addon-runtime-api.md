@@ -16,7 +16,9 @@ const result = await window.DuneAddon.request("players.summary.list");
 
 | Permission | Capability |
 | --- | --- |
-| `players:read` | Player summaries, identities, and supported progression data |
+| `players:read` | Player summaries, identities, and supported progression data (`players.summary.list`, `players.identity.list`, `players.progression.get`, `leadership.players.list`; also needed for player objects in `realtime.objects`) |
+| `ops:read` | Read-only operations data: `ops.health.summary`, `ops.health.summary.v2`, `ops.health.players`, `ops.health.farms`, `ops.health.containers`, `ops.activity.summary`, `ops.resources.summary`, `ops.combat.deaths`, `ops.economy.summary` |
+| `server:status` | Host hardware snapshot (`server.hardware.status`); see [Hardware Status](hardware-status.md) |
 | `files:addon-data` | Private persistent JSON storage scoped to the addon ID |
 | `rewards:grant` | Item, game XP, Intel, currency, and Building Sets rewards |
 | `players:message` | Queue a private in-game message for one player |
@@ -31,7 +33,7 @@ Requires `realtime:read` (manifest: `"permissions": { "realtime": ["read"] }`). 
 MapViewer3D position agent must run on the host; see
 [Realtime Data](../console/realtime.md). Both actions are read-only snapshots; the
 bridge has no streaming channel, so poll at a modest rate (the bridge allows 60
-calls per minute per addon).
+calls per minute per addon and client IP, and 300 per minute across all addons).
 
 ### `realtime.health`
 
@@ -187,6 +189,21 @@ submitted a reward or message, the core owns its queue and continues processing
 it after the iframe closes or the Console restarts. Eligibility scans and
 season-rule evaluation remain the addon's responsibility; third-party
 JavaScript is not executed as an unrestricted server process.
+
+## Testing a local build
+
+Console administrators can open **Addons → Enable Addon Testing** to upload a ZIP
+with `addon.json` at the root. Review the package's preview permissions, then
+select **Approve & Open Preview**. The preview uses the Console's real typed
+read actions and private test storage. SQL, rewards, player messages, and
+scheduled jobs are unavailable from a test build. Use only packages you trust.
+
+**Replace Build** accepts another ZIP with the same version number. The Console
+keeps one current build and one previous build. **Restore Previous Build** also
+restores that build's test storage. **Remove Test Builds** deletes both test
+copies and their data. The Community Addons catalog and installed addons are
+independent of this panel. **Preview Diagnostics** shows recent frontend errors
+and rejected bridge calls from the open test build.
 
 ## Addon Removal
 

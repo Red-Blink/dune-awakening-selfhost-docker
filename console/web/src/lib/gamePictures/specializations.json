@@ -1,0 +1,27 @@
+{
+  "Combat": {
+    "texture": "T_UI_IconSpecialization_Path_Combat_D",
+    "file": "specialization/T_UI_IconSpecialization_Path_Combat_D.png",
+    "source": "DA_CombatTrackUIData"
+  },
+  "Crafting": {
+    "texture": "T_UI_IconSpecialization_Path_Crafting_D",
+    "file": "specialization/T_UI_IconSpecialization_Path_Crafting_D.png",
+    "source": "DA_CraftingTrackUIData"
+  },
+  "Exploration": {
+    "texture": "T_UI_IconSpecialization_Path_Exploration_D",
+    "file": "specialization/T_UI_IconSpecialization_Path_Exploration_D.png",
+    "source": "DA_ExplorationTrackUIData"
+  },
+  "Gathering": {
+    "texture": "T_UI_IconSpecialization_Path_Gathering_D",
+    "file": "specialization/T_UI_IconSpecialization_Path_Gathering_D.png",
+    "source": "DA_GatheringTrackUIData"
+  },
+  "Sabotage": {
+    "texture": "T_UI_IconSpecialization_Path_Sabotage_D",
+    "file": "specialization/T_UI_IconSpecialization_Path_Sabotage_D.png",
+    "source": "DA_SabotageTrackUIData"
+  }
+}

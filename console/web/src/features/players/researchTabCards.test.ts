@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildResearchCards, groupConfirmMessage, groupResultLines, researchCardSections, isResearchTabValue, researchTabValue, type ResearchCardRow, type ResearchTabEntry } from "./researchTabCards";
+import { buildResearchCards, groupConfirmMessage, groupLockedNamesLine, groupResultLines, researchCardSections, isResearchTabValue, researchTabValue, type ResearchCardRow, type ResearchTabEntry } from "./researchTabCards";
 
 // The tab as the listing describes it: its name and its sections in the game's order.
 const TAB = { name: "Water Discipline", sections: ["Water Discipline", "Combat", "Construction", "Exploration", "Vehicles"] };
@@ -146,13 +146,16 @@ describe("research tab cards", () => {
     expect(groupResultLines({ changed: true, unlocked: ["A"], repaired: [], skippedLocked: [], skippedMissing: [], groupMarked: true })).toEqual([
       "Researched 1 piece.", "The group entry is marked purchased.", "The player will see it on next login."
     ]);
-    expect(groupResultLines({ changed: true, unlocked: ["A", "B", "C"], repaired: ["D"], skippedLocked: ["E"], skippedMissing: ["F"] })).toEqual([
-      "Researched 3 pieces.", "Repaired 1 piece.", "2 pieces were left out: the game keeps them locked, or they are not in the game data yet.", "The player will see it on next login."
+    expect(groupResultLines({ changed: true, unlocked: ["A", "B", "C"], repaired: ["D"], skippedLocked: [{ key: "E", name: "Boots" }], skippedMissing: ["F"] })).toEqual([
+      "Researched 3 pieces.", "Repaired 1 piece.", "2 pieces were left out: the game keeps them locked, or they are not in the game data yet.", "Locked by the game: Boots.", "The player will see it on next login."
     ]);
-    expect(groupResultLines({ changed: true, repaired: ["A", "B"], skippedLocked: ["C"] })).toEqual([
-      "Repaired 2 pieces.", "1 piece was left out: the game keeps it locked, or it is not in the game data yet.", "The player will see it on next login."
+    expect(groupResultLines({ changed: true, repaired: ["A", "B"], skippedLocked: [{ key: "C" }] })).toEqual([
+      "Repaired 2 pieces.", "1 piece was left out: the game keeps it locked, or it is not in the game data yet.", "Locked by the game: C.", "The player will see it on next login."
     ]);
     expect(groupResultLines({ changed: false, alreadyUnlocked: ["A"] })).toEqual(["Nothing to unlock: every piece that can be unlocked here is done already."]);
+    const many = ["A", "B", "C", "D", "E", "F", "G"].map((key) => ({ key, name: `Piece ${key}` }));
+    expect(groupLockedNamesLine(many)).toBe("Locked by the game: Piece A, Piece B, Piece C, Piece D, Piece E, and 2 more.");
+    expect(groupLockedNamesLine([])).toBe("");
     expect(groupConfirmMessage(4)).toBe("Research 4 pieces of this card for the character? The character must be offline. This writes to the character's save. Either every piece is written or none is.");
   });
 });

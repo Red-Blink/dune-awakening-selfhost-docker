@@ -353,6 +353,14 @@ test("archive self-update replaces project files and preserves local state", asy
   writeFileSync(join(installDir, ".env"), "SERVER_TITLE=Preserved Server\nADMIN_BIND_PORT=9090\n");
   mkdirSync(join(installDir, "runtime", "generated"), { recursive: true });
   mkdirSync(join(installDir, "runtime", "secrets"), { recursive: true });
+  const passphraseDir = join(installDir, "runtime/system-backup");
+  const passphraseFile = join(passphraseDir, "passphrase");
+  const passphraseMeta = join(passphraseDir, "passphrase.json");
+  const passphrase = "fixture passphrase for system backups";
+  const passphraseMetadata = '{"savedAt":"2026-11-09T10:00:00.000Z"}\n';
+  mkdirSync(passphraseDir, { mode: 0o700 });
+  writeFileSync(passphraseFile, passphrase, { mode: 0o600 });
+  writeFileSync(passphraseMeta, passphraseMetadata, { mode: 0o600 });
   writeFileSync(join(installDir, "runtime", "generated", "map-runtime-modes.json"), "{\"DeepDesert_1\":\"always-on\"}\n");
   writeFileSync(join(installDir, "runtime", "generated", "landsraad-milestones.json"), "{\"enabled\":true,\"goalAmount\":70000,\"thresholds\":[700,3500]}\n");
   writeFileSync(join(installDir, "runtime", "generated", "director-deepdesert-dual.ini"), "[DeepDesert_1]\nNumExtraServers=1\nMinServers=0\n");
@@ -460,8 +468,21 @@ exit 0
     assert.equal(readFileSync(join(installDir, "runtime", "secrets", "funcom-token.txt"), "utf8"), "test-token\n");
     assert.equal(readFileSync(join(installDir, "runtime", "secrets", "public-directory.json"), "utf8"), "{\"serverId\":\"11111111-1111-4111-8111-111111111111\",\"secret\":\"abcdefghijklmnopqrstuvwxyz123456\"}\n");
     assert.equal(readFileSync(join(installDir, "runtime", "addons", "installed", "example", "state.txt"), "utf8"), "preserved addon\n");
-    assert(existsSync(join(installDir, "runtime", "backups", "self-update")));
-    assert(readdirSync(join(installDir, "runtime", "backups", "self-update")).length > 0);
+    assert.equal(readFileSync(passphraseFile, "utf8"), passphrase);
+    assert.equal(readFileSync(passphraseMeta, "utf8"), passphraseMetadata);
+    assert.equal(statSync(passphraseDir).mode & 0o777, 0o700);
+    assert.equal(statSync(passphraseFile).mode & 0o777, 0o600);
+    assert.equal(statSync(passphraseMeta).mode & 0o777, 0o600);
+    const backupRoot = join(installDir, "runtime/backups/self-update");
+    const updateBackups = readdirSync(backupRoot);
+    assert.ok(updateBackups.length > 0);
+    for (const backup of updateBackups) {
+      for (const file of ["project-files.tgz", "local-state.tgz"]) {
+        const listing = spawnSync("tar", ["-tzf", join(backupRoot, backup, file)], { encoding: "utf8" });
+        assert.equal(listing.status, 0, listing.stderr);
+        assert.doesNotMatch(listing.stdout, /(?:^|\/)runtime\/system-backup(?:\/|$)/m);
+      }
+    }
     assert.ok(result.stdout.includes(`Installed stack version: ${version}`));
     const updateStatus = readFileSync(join(installDir, "runtime", "generated", "self-update-status", "123e4567-e89b-42d3-a456-426614174000.env"), "utf8");
     assert.match(updateStatus, /^state=succeeded$/m);

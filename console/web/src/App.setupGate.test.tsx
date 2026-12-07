@@ -49,7 +49,7 @@ describe("App first-run setup gate respects the session's permissions", () => {
     stubSession(["server:read", "players:read"], 403);
     render(<App />);
     await waitFor(() => expect(document.getElementById("console-navigation")).toBeInTheDocument());
-    expect(screen.queryByText(/Finish the first-time setup to unlock the console/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Welcome to Dune Docker Console/)).not.toBeInTheDocument();
     const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
     expect(calls.some((p) => p.includes("/api/setup/state"))).toBe(false); // never even asked
   });
@@ -59,7 +59,7 @@ describe("App first-run setup gate respects the session's permissions", () => {
     render(<App />);
     await screen.findByRole("button", { name: "Try Again" });
     expect(document.getElementById("console-navigation")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Finish the first-time setup to unlock the console/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Welcome to Dune Docker Console/)).not.toBeInTheDocument();
     const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
     expect(calls.some((p) => p.includes("/api/setup/state"))).toBe(false); // never even asked
   });
@@ -67,7 +67,7 @@ describe("App first-run setup gate respects the session's permissions", () => {
   it("still shows the first-run wizard to a session that holds setup:read on an unprovisioned install", async () => {
     stubSession(["setup:read", "setup:write", "server:read"], 200);
     render(<App />);
-    await screen.findByText(/Finish the first-time setup to unlock the console/);
+    await screen.findByText(/Welcome to Dune Docker Console/);
     expect(document.getElementById("console-navigation")).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import fcntl
 import json
 import math
 import os
@@ -9,6 +10,7 @@ import sys
 import tempfile
 from base64 import b64decode
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from functools import wraps
 from pathlib import Path
 
 
@@ -18,6 +20,23 @@ PROFILE_PATH = Path(os.environ.get("DUNE_GAMEPLAY_PROFILE", str(ROOT / "runtime"
 SIETCH_CONFIG_PATH = Path(os.environ.get("DUNE_SIETCH_CONFIG", str(ROOT / "runtime" / "generated" / "sietch-config.json")))
 LANDSRAAD_RESTART_MARKER_PATH = Path(os.environ.get("DUNE_LANDSRAAD_RESTART_MARKER", str(ROOT / "runtime" / "generated" / "landsraad-restart-required")))
 PRIVATE_SETTINGS_MODE = 0o600
+
+
+def lock_gameplay_profile(operation):
+    @wraps(operation)
+    def locked(*args, **kwargs):
+        # Lock a separate inode because writing the profile replaces the file.
+        lock_path = PROFILE_PATH.with_suffix(PROFILE_PATH.suffix + ".lock")
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, PRIVATE_SETTINGS_MODE)
+        try:
+            apply_host_ownership(lock_path)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            return operation(*args, **kwargs)
+        finally:
+            os.close(fd)
+
+    return locked
 
 
 def configured_host_owner() -> tuple[int, int] | None:
@@ -475,6 +494,7 @@ ENGINE_FIELD_CATEGORIES = {
 # Free-text field descriptions shown in the console UI. Only populated for
 # fields as they're documented; metadata() falls back to "" for the rest.
 FIELD_DESCRIPTIONS = {
+    "instanced_map_return_grace_period_seconds": "Seconds the game holds a player's place in an instanced map (such as a dungeon) after they leave it, so they can return. Funcom added this setting in game build 1.6.0.1 with a stock value of 1800 (30 minutes). The game's stock config also lists a separate 2400-second value for The Facility, which this setting does not change. Earlier builds do not read it. Apply globally and restart the Battlegroup.",
     "partition_pvp_enabled": "Adds this selected partition to UserGame's PvP list. This selects a whole server instance, not the northern Deep Desert zones. Do not also select the same partition in the PvE list. Zone boundaries are separate from this selector; Custom Settings also has PVPMode.",
     "partition_pve_enabled": "Adds this selected partition to UserGame's PvE list. This is not the southern safe-zone switch. Selecting both lists produces a Console configuration warning; it does not confirm how the game resolves the overlap.",
     "legacy_pvp_enabled": "Legacy UserGame game-mode flag (bPvPEnabled). The Console uses this only as a fallback when partition selectors are absent. It does not establish whether PvP is active in game or override Custom Settings by itself.",
@@ -518,7 +538,7 @@ FIELD_DESCRIPTIONS = {
     "building_blueprint_max_extensions": "Maximum number of times a blueprinted building can be extended.",
     "base_backup_max_extensions": "Maximum number of times a Base Backup can be extended.",
     "building_restriction_limits_enabled": "Enforces building restriction limits (e.g. disallowing construction inside dungeons/restricted areas).",
-    "cold_buildup_rate": "Controls how quickly players get cold. Set to 0 to disable cold buildup.",
+    "cold_buildup_rate": "Controls how quickly players get cold (the game calls it Cold Buildup Speed). Set to 0 to disable cold buildup: the cold bar never fills, so none of the frostbite stages (suspensor drain, slower power packs, damage over time) and no fatal overflow can start.",
     "override_fiefdom_map_limits": "Replace the game's per-map Sub-fief limits with the configured Sub-fief Limit.",
     "fiefdom_limit": "Maximum Sub-fiefs a player may own. In Blood and Ice, enable Override Per-Map Sub-fief Limits to apply this value.",
     "building_piece_limit_multiplier": "Scales building-piece limits, including lights. Values above Funcom's recommended range are supported, but may increase server and client load.",
@@ -543,6 +563,7 @@ FIELD_DESCRIPTIONS = {
 }
 
 FIELD_LABELS = {
+    "instanced_map_return_grace_period_seconds": "Instanced Map Return Grace Period (Seconds)",
     "cold_buildup_rate": "Cold Buildup Rate",
     "override_fiefdom_map_limits": "Override Per-Map Sub-fief Limits",
     "staking_unit_extension_default_times": "Horizontal Staking Unit Cooldown (Seconds)",
@@ -711,6 +732,7 @@ MAP_FIELDS = {
     "inventory_weight_multiplier": ("/Script/DuneSandbox.DuneGameMode", "m_InventoryWeightMultiplier", "1.0"),
     "player_starting_water": ("/Script/DuneSandbox.DuneGameMode", "m_PlayerStartingWater", "100.0"),
     "default_reconnect_grace_period_seconds": ("/Script/DuneSandbox.DuneGameMode", "m_DefaultReconnectGracePeriodSeconds", "300"),
+    "instanced_map_return_grace_period_seconds": ("/Script/DuneSandbox.PlayerOnlineStateSettings", "m_InstancedMapReturnGracePeriodSeconds", "1800"),
     "cycle_duration_in_days": ("/Script/DuneSandbox.DuneGameMode", "m_CycleDurationInDays", "7"),
     "db_wipe_enabled": ("/Script/DuneSandbox.DuneGameMode", "m_bIsDbWipeEnabled", "True"),
     "max_guild_members_allowed": ("/Script/DuneSandbox.DuneGameMode", "m_MaxGuildMembersAllowed", "32"),
@@ -943,6 +965,7 @@ CORIOLIS_REGION_MIGRATION_FIELDS = (
 )
 
 
+@lock_gameplay_profile
 def migrate_coriolis_region_fields(region: str) -> str:
     """One-time, idempotent global-scope migration: for each of
     coriolis_cycle_start_hour/_day, if this deployment's region has a known
@@ -2581,6 +2604,7 @@ def metadata() -> int:
     return 0
 
 
+@lock_gameplay_profile
 def set_field(scope: str, name: str | None, field_id: str, value: str) -> int:
     config = load_config()
     profile = read_profile()
@@ -2603,6 +2627,7 @@ def set_field(scope: str, name: str | None, field_id: str, value: str) -> int:
     return 0
 
 
+@lock_gameplay_profile
 def unset_map_field(name: str, field_id: str) -> int:
     if field_id not in MAP_FIELDS:
         raise SystemExit(f"Unknown map field: {field_id}")
@@ -2617,6 +2642,7 @@ def unset_map_field(name: str, field_id: str) -> int:
     return 0
 
 
+@lock_gameplay_profile
 def set_dual_deepdesert_matchmaker(enabled: bool) -> int:
     """Manage only the two exact Unreal array entries owned by Dual Deep Desert.
 
@@ -2659,6 +2685,7 @@ def set_dual_deepdesert_matchmaker(enabled: bool) -> int:
     return 0
 
 
+@lock_gameplay_profile
 def set_partition_field(map_name: str, partition_id: str, field_id: str, value: str) -> int:
     if field_id not in PARTITION_FIELDS:
         raise SystemExit(f"Unknown partition field: {field_id}")
@@ -2668,6 +2695,7 @@ def set_partition_field(map_name: str, partition_id: str, field_id: str, value: 
     return 0
 
 
+@lock_gameplay_profile
 def set_partition_engine_field(map_name: str, partition_id: str, field_id: str, value: str) -> int:
     if field_id not in PARTITION_ENGINE_FIELDS:
         raise SystemExit(f"Unknown partition engine field: {field_id}")
@@ -2677,6 +2705,7 @@ def set_partition_engine_field(map_name: str, partition_id: str, field_id: str, 
     return 0
 
 
+@lock_gameplay_profile
 def reset_all() -> int:
     if CONFIG_PATH.exists():
         CONFIG_PATH.unlink()
@@ -2685,6 +2714,7 @@ def reset_all() -> int:
     return 0
 
 
+@lock_gameplay_profile
 def reset_engine_gameplay() -> int:
     profile = read_profile()
     for key, spec in ENGINE_FIELDS.items():
@@ -2696,6 +2726,7 @@ def reset_engine_gameplay() -> int:
     return 0
 
 
+@lock_gameplay_profile
 def reset_scoped_engine(map_name: str, partition_id: str | None = None) -> int:
     profile = read_profile()
     target_map = canonical_map(map_name)
@@ -2709,6 +2740,7 @@ def reset_scoped_engine(map_name: str, partition_id: str | None = None) -> int:
     return 0
 
 
+@lock_gameplay_profile
 def reset_game(map_name: str, partition_id: str | None = None) -> int:
     profile = read_profile()
     target_map = canonical_map(map_name)
@@ -2727,6 +2759,7 @@ def reset_game(map_name: str, partition_id: str | None = None) -> int:
     return 0
 
 
+@lock_gameplay_profile
 def reset_global_game() -> int:
     profile = read_profile()
     profile["sections"] = [
@@ -3188,6 +3221,7 @@ def decode_payload(encoded: str) -> dict:
     return payload
 
 
+@lock_gameplay_profile
 def bulk_save(scope: str, map_name: str, partition_id: str, encoded_values: str) -> int:
     values = decode_payload(encoded_values)
     target_map = canonical_map(map_name or "Survival_1")
@@ -3244,6 +3278,7 @@ def raw_write_encoded(kind: str, encoded_content: str, map_name: str | None = No
     return write_raw(kind, content, map_name, partition_id)
 
 
+@lock_gameplay_profile
 def profile_write_encoded(encoded_content: str) -> int:
     try:
         content = b64decode(encoded_content.encode("ascii")).decode("utf-8")
@@ -3552,6 +3587,7 @@ def _advanced_editor_legacy_field_warnings(sections: list[dict]) -> list[str]:
     return warnings
 
 
+@lock_gameplay_profile
 def profile_game_write_encoded(encoded_content: str) -> int:
     try:
         content = b64decode(encoded_content.encode("ascii")).decode("utf-8")
@@ -3603,6 +3639,7 @@ def _validate_engine_section(scope: str, section: str, existing_sections_by_scop
     raise SystemExit(f'UserEngine.ini cannot contain a "{section}" section.')
 
 
+@lock_gameplay_profile
 def profile_engine_write_encoded(encoded_content: str) -> int:
     try:
         content = b64decode(encoded_content.encode("ascii")).decode("utf-8")
@@ -4020,6 +4057,7 @@ Dune.GlobalVehicleMiningOutputMultiplier=10
     return 0
 
 
+@lock_gameplay_profile
 def materialize_current_runtime_files() -> int:
     profile = read_profile()
     game_root = Path(os.environ.get("DUNE_USERSETTINGS_GAME_ROOT", str(ROOT / "runtime" / "game")))
@@ -4093,6 +4131,7 @@ def materialize_current_runtime_files() -> int:
     return 0
 
 
+@lock_gameplay_profile
 def materialize(map_name: str, saved_dir: str, partition_id: str | None = None) -> int:
     profile = read_profile()
     target_map = canonical_map(map_name)
@@ -4471,6 +4510,7 @@ def set_polar_combat_modes(profile: dict, modes: list[tuple[str, str]]) -> None:
         set_profile_field(profile, "partition", map_name, partition, "server_pve", "True" if mode == "pve" else "False")
 
 
+@lock_gameplay_profile
 def set_polar_combat_modes_command(args: list[str]) -> int:
     if not args or any(not re.fullmatch(r"[1-9]\d{0,8}:(?:pve|pvp)", arg) for arg in args):
         raise SystemExit("Invalid Polar Sink partition combat modes.")

@@ -57,12 +57,30 @@ vi.mock("../../lib/usePendingRefills", () => ({
   childAccessPieceCountForPartition: () => 0
 }));
 
-function renderMapsPanel() {
+// The Maps page remembers its tab and open groups per viewer; every test
+// starts on the Overview tab with all map groups open.
+function resetMapsPageStorage() {
+  localStorage.removeItem("arrakis.mapsTab");
+  sessionStorage.removeItem("arrakis.mapsModeDrafts");
+  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core", "worlds", "hubs", "dungeons", "story", "dlc", "ecolab", "overland", "events"]));
+}
+
+async function openModifiersTab() {
+  fireEvent.click(await screen.findByRole("tab", { name: "Modifiers" }));
+  await screen.findByLabelText("Applies To");
+}
+
+function appliesTo() {
+  return screen.getByLabelText("Applies To");
+}
+
+function renderMapsPanel(confirmAction = vi.fn().mockResolvedValue(true), waitForTaskWithUpdates = vi.fn()) {
+  resetMapsPageStorage();
   render(<MapsPanel
     onError={vi.fn()}
-    confirmAction={vi.fn().mockResolvedValue(true)}
+    confirmAction={confirmAction}
     confirmSettingsRestart={vi.fn().mockResolvedValue("manual")}
-    waitForTaskWithUpdates={vi.fn()}
+    waitForTaskWithUpdates={waitForTaskWithUpdates}
     taskTechnicalDetails={vi.fn().mockReturnValue("")}
     restartGate={vi.fn().mockResolvedValue("immediate")}
   />);
@@ -70,7 +88,41 @@ function renderMapsPanel() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // One test leaves raw ini reads pending forever; UserGame values load
+  // together with the raw file, so later tests need it answering again.
+  (mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>).rawUserSettings.mockResolvedValue({ content: "" });
 });
+
+const SPICE_PRIME_FIELD = {
+  scope: "game", id: "spice_prime_rate_seconds", section: "/Script/DuneSandbox.SpiceHarvestingSystem",
+  key: "m_PrimeRateInSeconds", default: "30.000000", type: "number", clientFile: "", category: "Spice Fields",
+  description: "Seconds a spice field spends priming before becoming harvestable."
+};
+const SPICE_TICK_FIELD = {
+  scope: "game", id: "spice_manager_tick_rate_seconds", section: "/Script/DuneSandbox.SpiceHarvestingSystem",
+  key: "m_ManagerTickRateInSeconds", default: "5.000000", type: "number", clientFile: "", category: "Spice Fields",
+  description: "How often (seconds) the spice manager re-evaluates spawn/despawn state."
+};
+const TWO_DEEP_DESERT_PARTITIONS = "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true\n9 | DeepDesert_1 | 1 | | server1 | 33002 | 33102 | true | true";
+
+// Every userGame request for a target stays pending until the test resolves
+// it. A target is asked twice (UserGame values and Spice Field settings), so
+// each key keeps a list.
+function deferUserGame(api: Record<string, ReturnType<typeof vi.fn>>) {
+  const pending = new Map<string, ((value: { stdout: string }) => void)[]>();
+  api.userGame.mockImplementation((map: string, partitionId?: string) => {
+    const key = `${map}::${partitionId || ""}`;
+    return new Promise((resolve) => { pending.set(key, [...(pending.get(key) || []), resolve]); });
+  });
+  return {
+    has: (key: string) => (pending.get(key)?.length || 0) > 0,
+    resolve: (key: string, stdout: string) => {
+      const resolvers = pending.get(key) || [];
+      pending.delete(key);
+      for (const resolve of resolvers) resolve({ stdout });
+    }
+  };
+}
 
 describe("MapsPanel modifier availability", () => {
   it("exposes both staking cooldowns and allows clearing a saved duration", async () => {
@@ -83,11 +135,10 @@ describe("MapsPanel modifier availability", () => {
     api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], game: fields, partition: fields, serverCustom: [] });
     api.userGame.mockResolvedValue({ stdout: "staking_unit_extension_default_times\t1.000000\nstaking_unit_vertical_extension_default_times\t1.000000\n" });
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
-    fireEvent.click(screen.getByRole("tab", { name: "UserGame" }));
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "__global__::" } });
+    await openModifiersTab();
+    // Global is the starting target; no Target pick is needed.
+    expect(appliesTo()).toHaveValue("__global__::");
+    expect(screen.getByRole("heading", { name: "Building, Bases & Taxes" })).toBeVisible();
     const horizontal = await screen.findByLabelText("Horizontal Staking Unit Cooldown (Seconds)");
     await waitFor(() => expect(horizontal).toHaveValue(1));
     expect(screen.getByLabelText("Vertical Staking Unit Cooldown (Seconds)")).toHaveValue(1);
@@ -95,14 +146,18 @@ describe("MapsPanel modifier availability", () => {
     expect(horizontal).toHaveAttribute("max", "604800");
     fireEvent.change(horizontal, { target: { value: "0" } });
     expect(screen.getByText(/supported value within the displayed range/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: /^Save$/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Save UserGame" })).toBeDisabled();
     fireEvent.change(horizontal, { target: { value: "" } });
     expect(screen.queryByText(/supported value within the displayed range/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /^Save$/ })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save UserGame" })).toBeEnabled();
     expect(horizontal).toHaveAttribute("placeholder", "Use inherited or game defaults");
+    // Empty means inherited: the slider has no handle and says so.
+    const slider = screen.getByRole("slider", { name: "Horizontal Staking Unit Cooldown (Seconds) slider" });
+    expect(slider).toHaveClass("unset");
+    expect(slider).toHaveAttribute("aria-valuetext", "Not set");
   });
 
-  it("shows the selected partition's saved UserGame and Custom modes on both tabs without changing them", async () => {
+  it("shows the selected partition's saved UserGame and Custom modes together without changing them", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
     const previousCombat = api.combatState.getMockImplementation();
     api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true" }, readiness: { stdout: "" } });
@@ -113,21 +168,19 @@ describe("MapsPanel modifier availability", () => {
     api.userSettingsValues.mockResolvedValue({ stdout: "pvp_mode\tNoPVP\n" });
     try {
       renderMapsPanel();
-      const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-      await waitFor(() => expect(modifiers).toBeEnabled());
-      fireEvent.click(modifiers);
-      fireEvent.click(screen.getByRole("tab", { name: "UserGame" }));
-      fireEvent.change(screen.getByLabelText("Target"), { target: { value: "DeepDesert_1::8" } });
-      let summary = await screen.findByRole("complementary", { name: "Combat Configuration" });
+      await openModifiersTab();
+      fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::8" } });
+      const summary = await screen.findByRole("complementary", { name: "Combat Configuration" });
       expect(await within(summary).findByText("NoPVP")).toBeVisible();
       expect(within(summary).getByText("PvP")).toBeVisible();
-      fireEvent.change(await screen.findByLabelText("Partition PvP Selection"), { target: { value: "False" } });
+      // The UserGame selector and the Custom Settings mode sit in one list.
+      expect(screen.getByLabelText("PvP Mode")).toHaveValue("NoPVP");
+      const pvpSwitch = await screen.findByRole("switch", { name: "Partition PvP Selection" });
+      expect(pvpSwitch).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(pvpSwitch);
+      expect(pvpSwitch).toHaveAttribute("aria-checked", "false");
       expect(await within(summary).findByText(/excludes your unsaved edits/)).toBeVisible();
       expect(within(summary).getByText("PvP")).toBeVisible();
-      fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
-      summary = await screen.findByRole("complementary", { name: "Combat Configuration" });
-      expect(within(summary).getByText("PvP")).toBeVisible();
-      expect(within(summary).getByText("NoPVP")).toBeVisible();
       expect(api.saveUserSettings).not.toHaveBeenCalled();
     } finally {
       if (previousCombat) api.combatState.mockImplementation(previousCombat);
@@ -147,9 +200,9 @@ describe("MapsPanel modifier availability", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
 
     expect(screen.getByText(/completed instance is retired/i)).toBeVisible();
-    expect(screen.getByLabelText("Mode")).toHaveValue("dynamic");
-    expect(screen.queryByRole("option", { name: "Always On" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Overmap Active" })).not.toBeInTheDocument();
+    // The mode is chosen in the table; this map only offers Dynamic and Disabled.
+    fireEvent.click(screen.getByRole("button", { name: /Run mode for Sardaukar Orbital Monitor: Dynamic/ }));
+    expect(within(screen.getByRole("menu")).getAllByRole("menuitemradio").map((item) => item.querySelector("strong")?.textContent)).toEqual(["Dynamic", "Disabled"]);
   });
 
   it("force despawns the whole map instead of only its first partition", async () => {
@@ -194,18 +247,54 @@ describe("MapsPanel modifier availability", () => {
     renderMapsPanel();
 
     expect(await screen.findByText("Loading Maps")).toBeInTheDocument();
-    const modifiers = screen.getByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    expect(api.rawUserSettings).not.toHaveBeenCalled();
+    expect(api.rawUserSettings).not.toHaveBeenCalledWith("engine");
 
-    fireEvent.click(modifiers);
+    await openModifiersTab();
 
-    expect(screen.getByRole("tab", { name: "UserEngine" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Resources, Spice & Loot" })).toBeVisible();
     expect(screen.getByDisplayValue("2.0")).toBeVisible();
     expect(api.status).toHaveBeenCalledTimes(1);
   });
 
-  it("edits native ServerCustomSettings values in the dedicated Custom Settings tab", async () => {
+  it("shows Sub-fief Limit only while Override Per-Map Sub-fief Limits is on, and still saves it", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({
+      maps: { stdout: JSON.stringify({ maps: [{ map: "Overmap", status: "Ready", mode: "Core Map", partitionId: "2" }] }) },
+      services: { stdout: "" },
+      readiness: { stdout: "" }
+    });
+    const base = { scope: "serverCustom", section: "/Script/DuneSandbox.UserServerCustomSettings", clientFile: "", category: "Building", description: "" };
+    api.userSettingsSchema.mockResolvedValue({
+      engine: [], mapEngine: [], partitionEngine: [], game: [], partition: [],
+      serverCustom: [
+        { ...base, id: "override_fiefdom_map_limits", key: "bOverrideFiefdomMapLimits", label: "Override Per-Map Sub-fief Limits", default: "False", type: "boolean" },
+        { ...base, id: "fiefdom_limit", key: "FiefdomLimit", label: "Sub-fief Limit", default: "3", type: "number", minimum: 1 }
+      ]
+    });
+    api.userSettingsValues.mockResolvedValue({ stdout: "override_fiefdom_map_limits\tFalse\nfiefdom_limit\t3\n" });
+
+    renderMapsPanel();
+    await openModifiersTab();
+
+    const override = await screen.findByLabelText("Override Per-Map Sub-fief Limits");
+    expect(override).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByLabelText("Sub-fief Limit")).not.toBeInTheDocument();
+
+    fireEvent.click(override);
+    const limit = await screen.findByLabelText("Sub-fief Limit");
+    fireEvent.change(limit, { target: { value: "7" } });
+    fireEvent.click(override);
+    expect(screen.queryByLabelText("Sub-fief Limit")).not.toBeInTheDocument();
+    fireEvent.click(override);
+    expect(await screen.findByLabelText("Sub-fief Limit")).toHaveValue(7);
+    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(expect.objectContaining({
+      values: { override_fiefdom_map_limits: "True", fiefdom_limit: "7" }
+    })));
+
+  });
+
+  it("edits native ServerCustomSettings values for the selected target", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
     api.status.mockResolvedValue({
       maps: { stdout: JSON.stringify({ maps: [{ map: "Overmap", status: "Ready", mode: "Core Map", partitionId: "2" }] }) },
@@ -231,18 +320,19 @@ describe("MapsPanel modifier availability", () => {
         description: "Cooldown in hours before the Base Reconstruction Tool can pack the same base again."
       }]
     });
+    api.userGame.mockResolvedValue({ stdout: "" });
     api.userSettingsValues.mockResolvedValue({ stdout: "pvp_mode\tLimited\ngathering_amount\t2.000000\nbuilding_piece_limit_multiplier\t1.000000\nbase_backup_tool_time_restriction\t16.000000\n" });
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
-    fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "Overmap::2" } });
+    await openModifiersTab();
+    fireEvent.change(appliesTo(), { target: { value: "Overmap::2" } });
 
     expect(await screen.findByDisplayValue("2.000000")).toBeVisible();
     expect(api.userSettingsValues).toHaveBeenCalledWith("serverCustomPartition", "Overmap", "2");
-    expect(screen.getByText("ServerCustomSettings.ini", { exact: false })).toBeVisible();
+    // Each topic names the file its settings are written to.
+    expect(screen.getAllByText("ServerCustomSettings.ini").length).toBeGreaterThan(0);
+    // Custom Settings span several topics here; their file note shows once.
+    expect(screen.getAllByText("DifficultyLevel=Custom")).toHaveLength(1);
 
     const pvpMode = screen.getByDisplayValue("Limited");
     expect(pvpMode.tagName).toBe("SELECT");
@@ -274,27 +364,64 @@ describe("MapsPanel modifier availability", () => {
     expect(backupCooldown).not.toHaveAttribute("max");
   });
 
-  it("shows global settings below the Spice Fields table and saves them at Global scope", async () => {
+  it("finds a modifier from any file with one search, and narrows by topic and filter", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
+    api.userSettingsSchema.mockResolvedValue({
+      engine: [{ scope: "engine", id: "sandworm_enabled", section: "ConsoleVariables", key: "sandworm.dune.Enabled", label: "Sandworms Enabled", default: "True", type: "boolean", clientFile: "", category: "Sandworm", description: "" }],
+      mapEngine: [], partitionEngine: [], partition: [],
+      game: [{ scope: "game", id: "sandworm_hunt_speed", section: "/Script/DuneSandbox.SandwormSettings", key: "m_HuntSpeed", label: "Hunt Speed", default: "1.0", type: "number", clientFile: "Game.ini", category: "", description: "How fast a sandworm closes in." }],
+      serverCustom: [{ scope: "serverCustom", id: "global_xp_multiplier", section: "/Script/DuneSandbox.UserServerCustomSettings", key: "GlobalXpMultiplier", label: "Global XP Multiplier", default: "1.000000", type: "number", clientFile: "", category: "Progression", description: "" }]
+    });
+    api.userEngine.mockResolvedValue({ stdout: "sandworm_enabled\tTrue\n" });
+    api.userGame.mockResolvedValue({ stdout: "sandworm_hunt_speed\t1.0\n" });
+    api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t3.000000\n" });
+
+    renderMapsPanel();
+    await openModifiersTab();
+    await screen.findByDisplayValue("3.000000");
+
+    // UserEngine and UserGame settings land in the same topic.
+    const worms = screen.getByRole("heading", { name: "Sandworms" }).closest("section")!;
+    expect(within(worms).getByText("Sandworms Enabled")).toBeVisible();
+    expect(within(worms).getByText("Hunt Speed")).toBeVisible();
+    expect(within(worms).getByText("UserEngine.ini · UserGame.ini")).toBeVisible();
+
+    // Search matches the description too, across files.
+    fireEvent.change(screen.getByLabelText("Search Modifiers"), { target: { value: "closes in" } });
+    expect(screen.getByText("Hunt Speed")).toBeVisible();
+    expect(screen.queryByText("Sandworms Enabled")).not.toBeInTheDocument();
+    expect(screen.queryByText("Global XP Multiplier")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Search Modifiers"), { target: { value: "" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Changed From Default" }));
+    expect(screen.getByText("Global XP Multiplier")).toBeVisible();
+    expect(screen.queryByText("Hunt Speed")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Needs Client Config" }));
+    expect(screen.getByText("Hunt Speed")).toBeVisible();
+    expect(screen.queryByText("Global XP Multiplier")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+
+    const topics = screen.getByRole("navigation", { name: "Modifier topics" });
+    fireEvent.click(within(topics).getByRole("button", { name: /Progression, Landsraad & Social/ }));
+    expect(screen.getByText("Global XP Multiplier")).toBeVisible();
+    expect(screen.queryByText("Hunt Speed")).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Search Modifiers"), { target: { value: "no such modifier" } });
+    expect(screen.getByText("No modifiers match your search.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Show All Modifiers" }));
+    expect(screen.getByText("Hunt Speed")).toBeVisible();
+    expect(screen.getByText("Global XP Multiplier")).toBeVisible();
+  });
+
+  it("shows Spice Field settings under Resources and saves them at Global scope", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
     api.status.mockResolvedValue({
       maps: { stdout: JSON.stringify({ maps: [{ map: "Overmap", status: "Ready", mode: "Core Map", partitionId: "2" }] }) },
       services: { stdout: "" },
       readiness: { stdout: "" }
     });
-    api.userSettingsSchema.mockResolvedValue({
-      engine: [], mapEngine: [], partitionEngine: [], partition: [],
-      game: [{
-        scope: "game", id: "spice_manager_tick_rate_seconds", section: "/Script/DuneSandbox.SpiceHarvestingSystem",
-        key: "m_ManagerTickRateInSeconds", default: "5.000000", type: "number", clientFile: "", category: "Spice Fields",
-        description: "How often (seconds) the spice manager re-evaluates spawn/despawn state."
-      }],
-      serverCustom: []
-    });
-    // Two distinct mapsApi.userGame() calls happen: the always-on global Spice
-    // Fields load (map="__global__", no explicit Target selection needed) and,
-    // separately, the per-target "UserGame" tab's own load once a Target is
-    // picked. Assert on the call args rather than a single blanket mock so a
-    // regression that stops the global load firing independently is caught.
+    api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], partition: [], game: [SPICE_TICK_FIELD], serverCustom: [] });
     api.userGame.mockImplementation((map: string) =>
       Promise.resolve(map === "__global__" ? { stdout: "spice_manager_tick_rate_seconds\t9.000000\n" } : { stdout: "" })
     );
@@ -304,465 +431,437 @@ describe("MapsPanel modifier availability", () => {
     });
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
-    fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
+    await openModifiersTab();
 
-    // It no longer appears in Custom Settings, where global controls looked
-    // like they belonged to the selected map or partition.
-    expect(screen.queryByDisplayValue("9.000000")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-
-    // No Target is needed: this editor is global and follows the live table.
-    expect(await screen.findByDisplayValue("9.000000")).toBeVisible();
-    const table = document.querySelector(".spicefields-table");
-    const settingsHeading = screen.getByRole("heading", { name: "Settings" });
-    expect(table).not.toBeNull();
-    expect(table!.compareDocumentPosition(settingsHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const resources = (await screen.findByRole("heading", { name: "Resources, Spice & Loot" })).closest("section")!;
+    expect(await within(resources).findByDisplayValue("9.000000")).toBeVisible();
+    expect(within(resources).getByText(/Patch 1\.5 removed the old per-map and per-size active-field caps/)).toBeVisible();
     await waitFor(() => expect(api.userGame).toHaveBeenCalledWith("__global__", undefined));
 
-    expect(screen.getByRole("button", { name: "Restore Defaults" })).toBeEnabled();
-    expect(screen.getByLabelText("Filter Spice Field Settings")).toBeEnabled();
-
     fireEvent.change(screen.getByDisplayValue("9.000000"), { target: { value: "" } });
-    expect(screen.getByText(/valid value for every changed setting/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByText(/supported value within the displayed range/i)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Save Spice Fields" })).toBeDisabled();
 
     fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "3.000000" } });
-    expect(screen.queryByText(/valid value for every changed setting/i)).not.toBeInTheDocument();
-
-    // Return to the last-loaded value before exercising Discard independently.
-    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
-    fireEvent.change(screen.getByDisplayValue("9.000000"), { target: { value: "3.000000" } });
+    expect(screen.queryByText(/supported value within the displayed range/i)).not.toBeInTheDocument();
 
     // Discard reverts to the last-loaded value, not the field's schema default.
     fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
     expect(await screen.findByDisplayValue("9.000000")).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Unsaved modifier changes" })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByDisplayValue("9.000000"), { target: { value: "3.000000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
+    fireEvent.click(screen.getByRole("button", { name: "Save Spice Fields" }));
     await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(
       expect.objectContaining({ scope: "global", map: "Survival_1", values: { spice_manager_tick_rate_seconds: "3.000000" } })
     ));
+
+    // The live table keeps its own tab and points back to the settings.
+    fireEvent.click(screen.getByRole("tab", { name: "Active Spice Fields" }));
+    await waitFor(() => expect(document.querySelector(".spicefields-table")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Open Resources, Spice & Loot" }));
+    expect(screen.getByRole("heading", { name: "Resources, Spice & Loot" })).toBeVisible();
   });
 
   // Mirrors the live confirmation from issue #996's Test 2 (a Deep Desert
-  // partition-scoped spice override surviving a Coriolis re-roll) -- this is
-  // the frontend half of the same capability, not just the backend write
-  // path (already known-generic before this test existed).
-  it("scopes Spice Fields to the selected Deep Desert partition once a Target is chosen, instead of always writing Global", async () => {
+  // partition-scoped spice override surviving a Coriolis re-roll).
+  it("scopes Spice Fields to the selected Deep Desert partition instead of always writing Global", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
-    api.status.mockResolvedValue({
-      maps: { stdout: "" },
-      services: { stdout: "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true" },
-      readiness: { stdout: "" }
-    });
-    // Spice Fields is defined in both `game` and `partition` (real
-    // usersettings.py's PARTITION_FIELDS spreads MAP_FIELDS, so the two
-    // schema arrays carry the same Spice Fields specs) -- spiceFieldSettings
-    // reads whichever one matches the currently-selected scope, mirroring
-    // userGameFields' own game/partition switch.
-    const spiceField = {
-      scope: "game", id: "spice_prime_rate_seconds", section: "/Script/DuneSandbox.SpiceHarvestingSystem",
-      key: "m_PrimeRateInSeconds", default: "30.000000", type: "number", clientFile: "", category: "Spice Fields",
-      description: "Seconds a spice field spends priming before becoming harvestable."
-    };
-    api.userSettingsSchema.mockResolvedValue({
-      engine: [], mapEngine: [], partitionEngine: [], partition: [spiceField],
-      game: [spiceField],
-      serverCustom: []
-    });
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true" }, readiness: { stdout: "" } });
+    // Spice Fields is defined in both `game` and `partition` (usersettings.py's
+    // PARTITION_FIELDS spreads MAP_FIELDS).
+    api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], partition: [SPICE_PRIME_FIELD], game: [SPICE_PRIME_FIELD], serverCustom: [] });
     api.userGame.mockImplementation((map: string, partitionId?: string) =>
-      Promise.resolve(
-        map === "DeepDesert_1" && partitionId === "8"
-          ? { stdout: "spice_prime_rate_seconds\t111.000000\n" }
-          : { stdout: "spice_prime_rate_seconds\t30.000000\n" }
-      )
+      Promise.resolve(map === "DeepDesert_1" && partitionId === "8" ? { stdout: "spice_prime_rate_seconds\t111.000000\n" } : { stdout: "spice_prime_rate_seconds\t30.000000\n" })
     );
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
-
-    // The Target selector lives in the Custom Settings tab; the settings
-    // grid it drives now lives in the Spice Fields tab (moved there by
-    // upstream's own "Improve mobile bases and Spice Field settings" --
-    // both tabs share the same userGameName/effectiveUserGamePartitionId
-    // state, so a Target picked in one is reflected in the other.
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-
-    // Before selecting a Target, the section shows Global's value.
+    await openModifiersTab();
     expect(await screen.findByDisplayValue("30.000000")).toBeVisible();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "DeepDesert_1::8" } });
-
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-
-    // After selecting the partition, it reloads to that partition's own value.
+    fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::8" } });
     expect(await screen.findByDisplayValue("111.000000")).toBeVisible();
     await waitFor(() => expect(api.userGame).toHaveBeenCalledWith("DeepDesert_1", "8"));
 
     fireEvent.change(screen.getByDisplayValue("111.000000"), { target: { value: "222.000000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-
+    fireEvent.click(screen.getByRole("button", { name: "Save Spice Fields" }));
     await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(
       expect.objectContaining({ scope: "partition", map: "DeepDesert_1", partitionId: "8", values: { spice_prime_rate_seconds: "222.000000" } })
     ));
   });
 
-  // Regression test for a real Layer 3 audit finding (2026-09-24): the Target
-  // selector lives on a different tab than the Spice Fields settings it
-  // scopes, so switching it while an operator has an unsaved Spice Fields
-  // draft used to silently overwrite that draft -- discarding their edits
-  // with zero visibility, since they weren't even looking at that tab.
-  it("does not clobber an unsaved Spice Fields draft when the Target is changed from another tab, and re-syncs only once Discard Changes is clicked", async () => {
+  // Edits belong to the target they were made for. Switching target with
+  // unsaved edits asks first; keeping them keeps the target too, so a Save can
+  // never write them to the newly picked one.
+  it("asks before switching target with unsaved edits, and only switches once they are discarded", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
-    api.status.mockResolvedValue({
-      maps: { stdout: "" },
-      services: { stdout: "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true" },
-      readiness: { stdout: "" }
-    });
-    const spiceField = {
-      scope: "game", id: "spice_prime_rate_seconds", section: "/Script/DuneSandbox.SpiceHarvestingSystem",
-      key: "m_PrimeRateInSeconds", default: "30.000000", type: "number", clientFile: "", category: "Spice Fields",
-      description: "Seconds a spice field spends priming before becoming harvestable."
-    };
-    api.userSettingsSchema.mockResolvedValue({
-      engine: [], mapEngine: [], partitionEngine: [], partition: [spiceField],
-      game: [spiceField],
-      serverCustom: []
-    });
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true" }, readiness: { stdout: "" } });
+    api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], partition: [SPICE_PRIME_FIELD], game: [SPICE_PRIME_FIELD], serverCustom: [] });
     api.userGame.mockImplementation((map: string, partitionId?: string) =>
-      Promise.resolve(
-        map === "DeepDesert_1" && partitionId === "8"
-          ? { stdout: "spice_prime_rate_seconds\t111.000000\n" }
-          : { stdout: "spice_prime_rate_seconds\t30.000000\n" }
-      )
+      Promise.resolve(map === "DeepDesert_1" && partitionId === "8" ? { stdout: "spice_prime_rate_seconds\t111.000000\n" } : { stdout: "spice_prime_rate_seconds\t30.000000\n" })
     );
+    const confirmAction = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
 
-    renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    renderMapsPanel(confirmAction);
+    await openModifiersTab();
+    fireEvent.change(await screen.findByDisplayValue("30.000000"), { target: { value: "999.000000" } });
+    const callsBeforeSwitch = api.userGame.mock.calls.length;
 
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-    expect(await screen.findByDisplayValue("30.000000")).toBeVisible();
-
-    // Unsaved edit on the Spice Fields tab, made before touching the Target.
-    fireEvent.change(screen.getByDisplayValue("30.000000"), { target: { value: "999.000000" } });
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
-
-    const callsBeforeTargetChange = api.userGame.mock.calls.length;
-
-    // Target changed from the *other* tab -- the operator never returns to
-    // Spice Fields to see this happen.
-    fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "DeepDesert_1::8" } });
-
-    // No new fetch fired for Spice Fields -- the reload was skipped because a
-    // dirty draft existed, not silently issued and then discarded.
-    expect(api.userGame.mock.calls.length).toBe(callsBeforeTargetChange);
-
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-
-    // The unsaved edit survived the cross-tab Target change.
+    // Keep Editing: target, draft and requests stay as they were.
+    fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::8" } });
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    expect(confirmAction.mock.calls[0][0]).toMatch(/1 unsaved modifier change for Global will be discarded/);
+    expect(appliesTo()).toHaveValue("__global__::");
     expect(screen.getByDisplayValue("999.000000")).toBeVisible();
-    // But Save is disabled -- current target is DeepDesert_1/8, this draft is
-    // still Global's, and saving now would write it to the wrong scope.
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    expect(screen.getByText(/target changed on another tab/i)).toBeVisible();
+    expect(api.userGame.mock.calls.length).toBe(callsBeforeSwitch);
 
-    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
-
-    // Discard Changes closes the loop: it both drops the stale draft and
-    // fetches the Target the operator actually has selected now.
-    await waitFor(() => expect(api.userGame).toHaveBeenCalledWith("DeepDesert_1", "8"));
+    // Discard And Switch: the new target's values replace the draft.
+    fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::8" } });
     expect(await screen.findByDisplayValue("111.000000")).toBeVisible();
-    expect(screen.queryByText(/target changed on another tab/i)).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(appliesTo()).toHaveValue("DeepDesert_1::8");
+    expect(screen.queryByDisplayValue("999.000000")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Unsaved modifier changes" })).not.toBeInTheDocument();
+    expect(api.saveUserSettings).not.toHaveBeenCalled();
   });
 
-  // Regression test for a /code-review high finding (2026-09-24): rapidly
-  // switching Target A -> B -> C with no unsaved edit in between never trips
-  // the dirty-guard, so if the fetch for B resolves *after* the fetch for C
-  // (a genuine out-of-order network response), B's stale values could
-  // silently overwrite C's already-applied, correct ones.
-  it("does not let an out-of-order Spice Fields response overwrite a newer target's already-applied values", async () => {
+  // Regression test for a /code-review high finding (2026-09-24), now covering
+  // every source: switching A -> B -> C quickly, a late response for B must
+  // not overwrite C's values.
+  it("does not let an out-of-order response overwrite a newer target's already-applied values", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
-    api.status.mockResolvedValue({
-      maps: { stdout: "" },
-      // Two DeepDesert partitions so the Target selector has two real,
-      // distinct, non-Global options to switch between without ever
-      // revisiting the same key.
-      services: { stdout: "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true\n9 | DeepDesert_1 | 1 | | server1 | 33002 | 33102 | true | true" },
-      readiness: { stdout: "" }
-    });
-    const spiceField = {
-      scope: "game", id: "spice_prime_rate_seconds", section: "/Script/DuneSandbox.SpiceHarvestingSystem",
-      key: "m_PrimeRateInSeconds", default: "30.000000", type: "number", clientFile: "", category: "Spice Fields",
-      description: "Seconds a spice field spends priming before becoming harvestable."
-    };
-    api.userSettingsSchema.mockResolvedValue({
-      engine: [], mapEngine: [], partitionEngine: [], partition: [spiceField],
-      game: [spiceField],
-      serverCustom: []
-    });
-
-    // Deferred promises per target, resolved manually by the test in a
-    // deliberately out-of-order sequence.
-    const pending = new Map<string, { resolve: (value: { stdout: string }) => void }>();
-    api.userGame.mockImplementation((map: string, partitionId?: string) => {
-      const key = `${map}::${partitionId || ""}`;
-      return new Promise((resolve) => { pending.set(key, { resolve }); });
-    });
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: TWO_DEEP_DESERT_PARTITIONS }, readiness: { stdout: "" } });
+    const huntSpeed = { scope: "game", id: "sandworm_hunt_speed", section: "/Script/DuneSandbox.SandwormSettings", key: "m_HuntSpeed", label: "Hunt Speed", default: "1.0", type: "number", clientFile: "", category: "", description: "" };
+    api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], partition: [SPICE_PRIME_FIELD, huntSpeed], game: [SPICE_PRIME_FIELD, huntSpeed], serverCustom: [] });
+    const userGame = deferUserGame(api);
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    // Resolve the initial mount-time Global fetch so the app settles before
-    // the test's own two target switches begin -- must happen before
-    // waiting for the toggle to become enabled, since that itself depends on
-    // this same fetch resolving.
-    await waitFor(() => expect(pending.has("__global__::")).toBe(true));
-    pending.get("__global__::")!.resolve({ stdout: "spice_prime_rate_seconds\t30.000000\n" });
-    pending.delete("__global__::");
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
-
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
+    await waitFor(() => expect(userGame.has("__global__::")).toBe(true));
+    userGame.resolve("__global__::", "spice_prime_rate_seconds\t30.000000\nsandworm_hunt_speed\t1.0\n");
+    await openModifiersTab();
     expect(await screen.findByDisplayValue("30.000000")).toBeVisible();
 
-    fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
-    // A -> B: select partition 8. Its fetch is issued but deliberately left
-    // unresolved.
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "DeepDesert_1::8" } });
-    await waitFor(() => expect(pending.has("DeepDesert_1::8")).toBe(true));
+    fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::8" } });
+    await waitFor(() => expect(userGame.has("DeepDesert_1::8")).toBe(true));
+    fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::9" } });
+    await waitFor(() => expect(userGame.has("DeepDesert_1::9")).toBe(true));
 
-    // B -> C: select partition 9 *before* B's fetch has resolved -- no dirty
-    // draft exists at any point, so nothing here is gated by the dirty-check.
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "DeepDesert_1::9" } });
-    await waitFor(() => expect(pending.has("DeepDesert_1::9")).toBe(true));
-
-    // Resolve in the *wrong* order: C (the current, correct target) first,
-    // then the now-stale B request second.
-    pending.get("DeepDesert_1::9")!.resolve({ stdout: "spice_prime_rate_seconds\t909.000000\n" });
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
+    // Resolve in the wrong order: the current target first, the stale one last.
+    userGame.resolve("DeepDesert_1::9", "spice_prime_rate_seconds\t909.000000\nsandworm_hunt_speed\t9.0\n");
     expect(await screen.findByDisplayValue("909.000000")).toBeVisible();
-
-    pending.get("DeepDesert_1::8")!.resolve({ stdout: "spice_prime_rate_seconds\t808.000000\n" });
-
-    // B's late, stale response must be dropped -- C's value stays displayed,
-    // not silently overwritten by data that was fetched for a target the
-    // operator has since navigated away from.
+    expect(await screen.findByDisplayValue("9.0")).toBeVisible();
+    userGame.resolve("DeepDesert_1::8", "spice_prime_rate_seconds\t808.000000\nsandworm_hunt_speed\t8.0\n");
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(screen.getByDisplayValue("909.000000")).toBeVisible();
+    expect(screen.getByDisplayValue("9.0")).toBeVisible();
     expect(screen.queryByDisplayValue("808.000000")).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue("8.0")).not.toBeInTheDocument();
 
-    // And it's genuinely ready, not just displaying the right number by
-    // coincidence while still flagged stale: an edit now enables Save.
+    // And it is genuinely ready, not just showing the right number: Save works.
     fireEvent.change(screen.getByDisplayValue("909.000000"), { target: { value: "950.000000" } });
-    expect(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Save Spice Fields" })).toBeEnabled();
   });
 
-  it("does not let an in-flight previous-target response overwrite an unsaved draft after the next Target change blocks reloading", async () => {
+  it("keeps an unsaved UserEngine edit when UserGame is saved, and holds Save until a new target has loaded", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
-    api.status.mockResolvedValue({
-      maps: { stdout: "" },
-      services: { stdout: "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true\n9 | DeepDesert_1 | 1 | | server1 | 33002 | 33102 | true | true" },
-      readiness: { stdout: "" }
-    });
-    const spiceField = {
-      scope: "game", id: "spice_prime_rate_seconds", section: "/Script/DuneSandbox.SpiceHarvestingSystem",
-      key: "m_PrimeRateInSeconds", default: "30.000000", type: "number", clientFile: "", category: "Spice Fields",
-      description: "Seconds a spice field spends priming before becoming harvestable."
-    };
-    api.userSettingsSchema.mockResolvedValue({
-      engine: [], mapEngine: [], partitionEngine: [], partition: [spiceField],
-      game: [spiceField],
-      serverCustom: []
-    });
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true" }, readiness: { stdout: "" } });
+    const engineField = { scope: "engine", id: "fuel_burning_multiplier", section: "ConsoleVariables", key: "dw.FuelBurningMultiplier", label: "Fuel Burning Multiplier", default: "1.0", type: "number", clientFile: "", category: "Multipliers", description: "" };
+    const gameField = { scope: "game", id: "sandworm_hunt_speed", section: "/Script/DuneSandbox.SandwormSettings", key: "m_HuntSpeed", label: "Hunt Speed", default: "1.0", type: "number", clientFile: "", category: "", description: "" };
+    api.userSettingsSchema.mockResolvedValue({ engine: [engineField], mapEngine: [engineField], partitionEngine: [engineField], game: [gameField], partition: [gameField], serverCustom: [] });
+    api.userEngine.mockResolvedValue({ stdout: "fuel_burning_multiplier\t1.0\n" });
+    api.userGame.mockResolvedValue({ stdout: "sandworm_hunt_speed\t1.0\n" });
+    api.saveUserSettings.mockResolvedValue({ task: { id: "save-1", status: "succeeded" } });
 
-    const pending = new Map<string, { resolve: (value: { stdout: string }) => void }>();
-    api.userGame.mockImplementation((map: string, partitionId?: string) => {
-      const key = `${map}::${partitionId || ""}`;
-      return new Promise((resolve) => { pending.set(key, { resolve }); });
-    });
+    renderMapsPanel(undefined, vi.fn().mockResolvedValue({ id: "save-1", status: "succeeded" }));
+    await openModifiersTab();
+    fireEvent.change(await screen.findByLabelText("Fuel Burning Multiplier"), { target: { value: "2.5" } });
+    fireEvent.change(screen.getByLabelText("Hunt Speed"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(expect.objectContaining({ scope: "global", values: { sandworm_hunt_speed: "3" } })));
+    // The task refresh reloads UserGame but leaves the dirty UserEngine draft.
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save UserGame" })).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Fuel Burning Multiplier")).toHaveValue(2.5);
+    expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeEnabled();
 
-    renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(pending.has("__global__::")).toBe(true));
-    pending.get("__global__::")!.resolve({ stdout: "spice_prime_rate_seconds\t30.000000\n" });
-    pending.delete("__global__::");
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
-
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-    expect(await screen.findByDisplayValue("30.000000")).toBeVisible();
-
-    fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "DeepDesert_1::8" } });
-    await waitFor(() => expect(pending.has("DeepDesert_1::8")).toBe(true));
-
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-    fireEvent.change(screen.getByDisplayValue("30.000000"), { target: { value: "999.000000" } });
-
-    fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "DeepDesert_1::9" } });
-    expect(pending.has("DeepDesert_1::9")).toBe(false);
-
-    pending.get("DeepDesert_1::8")!.resolve({ stdout: "spice_prime_rate_seconds\t808.000000\n" });
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-    expect(screen.getByDisplayValue("999.000000")).toBeVisible();
-    expect(screen.queryByDisplayValue("808.000000")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    expect(screen.getByText(/target changed on another tab/i)).toBeVisible();
+    // A target whose values never arrive: the discarded edit is gone and
+    // nothing can be saved to the new target until its values load.
+    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+    api.userSettingsValues.mockImplementation(() => new Promise(() => {}));
+    fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::8" } });
+    expect(await screen.findByText(/Loading modifier values for/)).toBeVisible();
+    fireEvent.change(screen.getByLabelText("Fuel Burning Multiplier"), { target: { value: "4" } });
+    expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeDisabled();
+    api.userSettingsValues.mockResolvedValue({ stdout: "" });
   });
 
-  it("shows a distinct explanatory notice instead of the Spice Fields grid when Overmap is selected, and disables its action row", async () => {
+  it("keeps edits made while a maps task runs, and stays usable when the target changes meanwhile", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
-    api.status.mockResolvedValue({
-      maps: { stdout: JSON.stringify({ maps: [{ map: "Overmap", status: "Ready", mode: "Core Map", partitionId: "2" }] }) },
-      services: { stdout: "" },
-      readiness: { stdout: "" }
-    });
-    api.userSettingsSchema.mockResolvedValue({
-      engine: [], mapEngine: [], partitionEngine: [], partition: [],
-      game: [{
-        scope: "game", id: "spice_manager_tick_rate_seconds", section: "/Script/DuneSandbox.SpiceHarvestingSystem",
-        key: "m_ManagerTickRateInSeconds", default: "5.000000", type: "number", clientFile: "", category: "Spice Fields",
-        description: "How often (seconds) the spice manager re-evaluates spawn/despawn state."
-      }],
-      serverCustom: []
-    });
-    api.userGame.mockImplementation((map: string) =>
-      Promise.resolve(map === "__global__" ? { stdout: "spice_manager_tick_rate_seconds\t5.000000\n" } : { stdout: "" })
-    );
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "8 | DeepDesert_1 | 0 | | server1 | 33001 | 33101 | true | true" }, readiness: { stdout: "" } });
+    const engineField = { scope: "engine", id: "fuel_burning_multiplier", section: "ConsoleVariables", key: "dw.FuelBurningMultiplier", label: "Fuel Burning Multiplier", default: "1.0", type: "number", clientFile: "", category: "Multipliers", description: "" };
+    const gameField = { scope: "game", id: "sandworm_hunt_speed", section: "/Script/DuneSandbox.SandwormSettings", key: "m_HuntSpeed", label: "Hunt Speed", default: "1.0", type: "number", clientFile: "", category: "", description: "" };
+    api.userSettingsSchema.mockResolvedValue({ engine: [engineField], mapEngine: [engineField], partitionEngine: [engineField], game: [gameField], partition: [gameField], serverCustom: [] });
+    api.userEngine.mockResolvedValue({ stdout: "fuel_burning_multiplier\t1.0\n" });
+    api.userGame.mockImplementation((map: string) => Promise.resolve({ stdout: map === "__global__" ? "sandworm_hunt_speed\t1.0\n" : "sandworm_hunt_speed\t8.0\n" }));
+    api.userSettingsValues.mockResolvedValue({ stdout: "" });
+    api.saveUserSettings.mockResolvedValue({ task: { id: "save-1", status: "running" } });
+    let finishTask: () => void = () => {};
+    const waitForTask = vi.fn().mockImplementation(() => new Promise((resolve) => { finishTask = () => resolve({ id: "save-1", status: "succeeded" }); }));
 
-    renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-    expect(await screen.findByDisplayValue("5.000000")).toBeVisible();
+    renderMapsPanel(undefined, waitForTask);
+    await openModifiersTab();
+    fireEvent.change(await screen.findByLabelText("Hunt Speed"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalled());
 
-    fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "Overmap::2" } });
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-
-    expect(await screen.findByText(/doesn.t host spice fields/i)).toBeVisible();
-    expect(screen.queryByDisplayValue("5.000000")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    // An edit to another file while the save runs survives the refresh at its end.
+    fireEvent.change(screen.getByLabelText("Fuel Burning Multiplier"), { target: { value: "2.5" } });
+    expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Discard Changes" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Restore Defaults" })).toBeDisabled();
-  });
-
-  // Regression test for a /code-review high finding (2026-09-24): Discard
-  // Changes used to be disabled whenever Overmap was the selected Target,
-  // even when the dirty draft on screen actually belonged to a *different*,
-  // previously-selected Target -- trapping the operator with no way to clear
-  // it short of navigating to some other non-Overmap target first.
-  it("still allows Discard Changes when Overmap is selected but the dirty draft is a stale leftover from a different Target", async () => {
-    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
-    api.status.mockResolvedValue({
-      maps: { stdout: JSON.stringify({ maps: [{ map: "Overmap", status: "Ready", mode: "Core Map", partitionId: "2" }] }) },
-      services: { stdout: "" },
-      readiness: { stdout: "" }
-    });
-    api.userSettingsSchema.mockResolvedValue({
-      engine: [], mapEngine: [], partitionEngine: [], partition: [],
-      game: [{
-        scope: "game", id: "spice_manager_tick_rate_seconds", section: "/Script/DuneSandbox.SpiceHarvestingSystem",
-        key: "m_ManagerTickRateInSeconds", default: "5.000000", type: "number", clientFile: "", category: "Spice Fields",
-        description: "How often (seconds) the spice manager re-evaluates spawn/despawn state."
-      }],
-      serverCustom: []
-    });
-    api.userGame.mockImplementation((map: string) =>
-      Promise.resolve(map === "__global__" ? { stdout: "spice_manager_tick_rate_seconds\t5.000000\n" } : { stdout: "" })
-    );
-
-    renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-    expect(await screen.findByDisplayValue("5.000000")).toBeVisible();
-
-    // Unsaved edit while still on Global.
-    fireEvent.change(screen.getByDisplayValue("5.000000"), { target: { value: "9.000000" } });
-    expect(screen.getByRole("button", { name: "Discard Changes" })).toBeEnabled();
-
-    // Switch straight to Overmap without saving or discarding first.
-    fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "Overmap::2" } });
-    fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
-
-    expect(await screen.findByText(/doesn.t host spice fields/i)).toBeVisible();
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Restore Defaults" })).toBeDisabled();
-    // The one button that must NOT be stuck disabled -- this is the escape hatch.
-    expect(screen.getByRole("button", { name: "Discard Changes" })).toBeEnabled();
-
+    finishTask();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Save UserGame" })).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Fuel Burning Multiplier")).toHaveValue(2.5);
+    expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
 
-    // Clicking it clears the stale draft and doesn't throw/crash navigating
-    // into Overmap's own (empty) settings; the row settles back to disabled.
-    await waitFor(() => expect(screen.getByRole("button", { name: "Discard Changes" })).toBeDisabled());
+    // Another target picked while a save runs keeps its own values, and Save
+    // is not held back once the task ends.
+    fireEvent.change(screen.getByLabelText("Hunt Speed"), { target: { value: "4" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(2));
+    fireEvent.change(appliesTo(), { target: { value: "DeepDesert_1::8" } });
+    expect(await screen.findByDisplayValue("8.0")).toBeVisible();
+    await waitFor(() => expect(screen.queryByText(/Loading modifier values for/)).not.toBeInTheDocument());
+    finishTask();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => expect(screen.queryByText(/Loading modifier values for/)).not.toBeInTheDocument());
+    expect(screen.getByLabelText("Hunt Speed")).toHaveValue(8);
+    fireEvent.change(screen.getByLabelText("Hunt Speed"), { target: { value: "9" } });
+    expect(screen.getByRole("button", { name: "Save UserGame" })).toBeEnabled();
   });
 
-  it("excludes Spice Fields from the plain UserGame tab's field list, so there is exactly one editable surface per field", async () => {
+  it("keeps an edit to the same file made while that file is being saved", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
+    const huntSpeed = { scope: "game", id: "sandworm_hunt_speed", section: "/Script/DuneSandbox.SandwormSettings", key: "m_HuntSpeed", label: "Hunt Speed", default: "1.0", type: "number", clientFile: "", category: "", description: "" };
+    const wormCount = { ...huntSpeed, id: "sandworm_max_count", key: "m_MaxWorms", label: "Max Worms", default: "4" };
+    api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], game: [huntSpeed, wormCount], partition: [huntSpeed, wormCount], serverCustom: [] });
+    api.userGame.mockResolvedValue({ stdout: "sandworm_hunt_speed\t1.0\nsandworm_max_count\t4\n" });
+    api.userSettingsValues.mockResolvedValue({ stdout: "" });
+    api.saveUserSettings.mockResolvedValue({ task: { id: "save-1", status: "running" } });
+    let finishTask: () => void = () => {};
+    const waitForTask = vi.fn().mockImplementation(() => new Promise((resolve) => { finishTask = () => resolve({ id: "save-1", status: "succeeded" }); }));
+
+    renderMapsPanel(undefined, waitForTask);
+    await openModifiersTab();
+    fireEvent.change(await screen.findByLabelText("Hunt Speed"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save UserGame" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalled());
+    await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(expect.objectContaining({ values: { sandworm_hunt_speed: "3" } })));
+
+    // The server now holds the saved value; an edit to another UserGame field
+    // made while the save ran is not part of it and must survive the reload.
+    api.userGame.mockResolvedValue({ stdout: "sandworm_hunt_speed\t3\nsandworm_max_count\t4\n" });
+    fireEvent.change(screen.getByLabelText("Max Worms"), { target: { value: "7" } });
+    finishTask();
+    await waitFor(() => expect(screen.getByLabelText("Hunt Speed")).toHaveValue(3));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.getByLabelText("Max Worms")).toHaveValue(7);
+    expect(screen.getByRole("region", { name: "Unsaved modifier changes" })).toHaveTextContent("UserGame (1)");
+  });
+
+  it("keeps edits made during UserEngine and Custom Settings saves, and locks Save and Discard while a save runs", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
+    const fuel = { scope: "engine", id: "fuel_burning_multiplier", section: "ConsoleVariables", key: "dw.FuelBurningMultiplier", label: "Fuel Burning Multiplier", default: "1.0", type: "number", clientFile: "", category: "Multipliers", description: "" };
+    const mining = { ...fuel, id: "mining_output_multiplier", key: "Dune.GlobalMiningOutputMultiplier", label: "Mining Output Multiplier" };
+    const xp = { scope: "serverCustom", id: "global_xp_multiplier", section: "/Script/DuneSandbox.UserServerCustomSettings", key: "GlobalXpMultiplier", label: "Global XP Multiplier", default: "1.000000", type: "number", minimum: 0, maximum: 10, clientFile: "", category: "Progression", description: "" };
+    const combatXp = { ...xp, id: "combat_xp", key: "CombatXp", label: "Combat XP" };
+    api.userSettingsSchema.mockResolvedValue({ engine: [fuel, mining], mapEngine: [fuel, mining], partitionEngine: [fuel, mining], game: [], partition: [], serverCustom: [xp, combatXp] });
+    api.userEngine.mockResolvedValue({ stdout: "fuel_burning_multiplier\t1.0\nmining_output_multiplier\t1.0\n" });
+    api.userGame.mockResolvedValue({ stdout: "" });
+    api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t1.000000\ncombat_xp\t1.000000\n" });
+    api.saveUserSettings.mockResolvedValue({ task: { id: "save", status: "running" } });
+    let finishTask: () => void = () => {};
+    const waitForTask = vi.fn().mockImplementation(() => new Promise((resolve) => { finishTask = () => resolve({ id: "save", status: "succeeded" }); }));
+
+    renderMapsPanel(undefined, waitForTask);
+    await openModifiersTab();
+    await waitFor(() => expect(screen.getByLabelText("Global XP Multiplier")).toHaveValue(1));
+
+    // UserEngine: Mining edited while Fuel is saved survives.
+    fireEvent.change(screen.getByLabelText("Fuel Burning Multiplier"), { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save UserEngine" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(1));
+    api.userEngine.mockResolvedValue({ stdout: "fuel_burning_multiplier\t2\nmining_output_multiplier\t1.0\n" });
+    fireEvent.change(screen.getByLabelText("Mining Output Multiplier"), { target: { value: "5" } });
+    finishTask();
+    await waitFor(() => expect(screen.getByRole("region", { name: "Unsaved modifier changes" })).toHaveTextContent("UserEngine (1)"));
+    expect(screen.getByLabelText("Fuel Burning Multiplier")).toHaveValue(2);
+    expect(screen.getByLabelText("Mining Output Multiplier")).toHaveValue(5);
+    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+
+    // Custom Settings: Combat XP edited while Global XP is saved survives.
+    fireEvent.change(screen.getByLabelText("Global XP Multiplier"), { target: { value: "3" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(2));
+    api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t3.000000\ncombat_xp\t1.000000\n" });
+    fireEvent.change(screen.getByLabelText("Combat XP"), { target: { value: "6" } });
+    finishTask();
+    await waitFor(() => expect(screen.getByLabelText("Global XP Multiplier")).toHaveValue(3));
+    await waitFor(() => expect(screen.getByLabelText("Combat XP")).toHaveValue(6));
+    fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+
+    // While a save runs, its Save button and Discard Changes are locked, so a
+    // second click neither saves the same diff again nor discards mid-save.
+    fireEvent.change(screen.getByLabelText("Combat XP"), { target: { value: "4" } });
+    const saveCustom = screen.getByRole("button", { name: "Save Custom Settings" });
+    fireEvent.click(saveCustom);
+    fireEvent.click(saveCustom);
+    await waitFor(() => expect(waitForTask).toHaveBeenCalledTimes(3));
+    const savesBefore = api.saveUserSettings.mock.calls.length;
+    expect(screen.getByRole("button", { name: "Save Custom Settings" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Discard Changes" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    expect(api.saveUserSettings.mock.calls.length).toBe(savesBefore);
+    api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t3.000000\ncombat_xp\t4.000000\n" });
+    finishTask();
+    await waitFor(() => expect(screen.getByLabelText("Combat XP")).toHaveValue(4));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByRole("region", { name: "Unsaved modifier changes" })).not.toBeInTheDocument();
+    // One save for the double click.
+    expect(api.saveUserSettings.mock.calls.filter(([body]) => (body as { values?: Record<string, string> }).values?.combat_xp === "4")).toHaveLength(1);
+  });
+
+  it("pairs every number field with a slider and leaves True/False as a switch", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
+    api.userSettingsSchema.mockResolvedValue({
+      engine: [{ scope: "engine", id: "sandworm_enabled", section: "ConsoleVariables", key: "sandworm.dune.Enabled", label: "Sandworms Enabled", default: "True", type: "boolean", clientFile: "", category: "Sandworm", description: "" }],
+      mapEngine: [], partitionEngine: [], partition: [],
+      game: [{ scope: "game", id: "drop_amount_on_defeat", section: "/Script/DuneSandbox.DuneGameMode", key: "m_DropAmountOnDefeat", label: "Drop Amount On Defeat", default: "0.4", type: "number", clientFile: "", category: "", description: "" }],
+      serverCustom: [{ scope: "serverCustom", id: "global_xp_multiplier", section: "/Script/DuneSandbox.UserServerCustomSettings", key: "GlobalXpMultiplier", label: "Global XP Multiplier", default: "1.000000", type: "number", minimum: 0, maximum: 10, clientFile: "", category: "Progression", description: "" }]
+    });
+    api.userEngine.mockResolvedValue({ stdout: "sandworm_enabled\tTrue\n" });
+    api.userGame.mockResolvedValue({ stdout: "drop_amount_on_defeat\t0.4\n" });
+    api.userSettingsValues.mockResolvedValue({ stdout: "global_xp_multiplier\t3.000000\n" });
+
+    renderMapsPanel();
+    await openModifiersTab();
+    const xp = await screen.findByLabelText("Global XP Multiplier");
+    await waitFor(() => expect(xp).toHaveValue(3));
+    const xpSlider = screen.getByRole("slider", { name: "Global XP Multiplier slider" });
+    expect(xpSlider).toHaveAttribute("min", "0");
+    expect(xpSlider).toHaveAttribute("max", "10");
+    expect(xpSlider).toHaveValue("3");
+
+    // Moving the slider fills the number field, typing moves the slider.
+    fireEvent.change(xpSlider, { target: { value: "6.5" } });
+    expect(xp).toHaveValue(6.5);
+    expect(screen.getByRole("button", { name: "Save Custom Settings" })).toBeEnabled();
+    fireEvent.change(xp, { target: { value: "2" } });
+    expect(xpSlider).toHaveValue("2");
+
+    // Without schema limits the slider uses the setting's documented range,
+    // with no extra text under it; its fill follows the value.
+    const drop = screen.getByRole("slider", { name: "Drop Amount On Defeat slider" });
+    expect(drop).toHaveAttribute("max", "1");
+    expect(drop.style.getPropertyValue("--slider-progress")).toBe("0.4");
+    expect(screen.queryByText(/Slider:|documented limit|documented range/)).not.toBeInTheDocument();
+    expect(xpSlider.style.getPropertyValue("--slider-progress")).toBe("0.2");
+
+    expect(screen.getByRole("switch", { name: "Sandworms Enabled" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.queryByRole("slider", { name: "Sandworms Enabled slider" })).not.toBeInTheDocument();
+  });
+
+  it("spells out seconds as days, hours and minutes while sliding or typing", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
+    const exit = { scope: "engine", id: "sandworm_invulnerability_on_exit", section: "ConsoleVariables", key: "Vehicle.SandwormInvulnerabilitySecondsOnExit", label: "Sandworm Invulnerability on Exit", default: "900.0", type: "number", clientFile: "", category: "Sandworm", description: "Seconds of invulnerability granted to a vehicle after a player exits it near a sandworm." };
+    const threat = { scope: "game", id: "walking_threat_per_sec", section: "/Script/DuneSandbox.SandwormSettings", key: "WalkingThreatPerSec", label: "Walking Threat Per Sec", default: "100.0", type: "number", clientFile: "", category: "", description: "" };
+    api.userSettingsSchema.mockResolvedValue({ engine: [exit], mapEngine: [exit], partitionEngine: [exit], game: [threat], partition: [threat], serverCustom: [] });
+    api.userEngine.mockResolvedValue({ stdout: "sandworm_invulnerability_on_exit\t900.000000\n" });
+    api.userGame.mockResolvedValue({ stdout: "walking_threat_per_sec\t100.0\n" });
+
+    renderMapsPanel();
+    await openModifiersTab();
+    const exitField = await screen.findByLabelText("Sandworm Invulnerability on Exit");
+    await waitFor(() => expect(exitField).toHaveValue(900));
+    expect(screen.getByText("= 15 min")).toBeVisible();
+
+    const exitSlider = screen.getByRole("slider", { name: "Sandworm Invulnerability on Exit slider" });
+    fireEvent.change(exitSlider, { target: { value: "5400" } });
+    expect(screen.getByText("= 1 h 30 min")).toBeVisible();
+    // Screen readers hear the duration too.
+    expect(exitSlider).toHaveAttribute("aria-valuetext", "5400 seconds, 1 h 30 min");
+    // The slider's end is not a limit; the field says so on hover.
+    expect(exitField).toHaveAttribute("title", "The slider covers common values. You can type a value beyond it.");
+    fireEvent.change(exitField, { target: { value: "90061" } });
+    expect(screen.getByText("= 1 d 1 h 1 min 1 s")).toBeVisible();
+    // The stored value stays exactly what was typed.
+    expect(exitField).toHaveValue(90061);
+
+    // A rate per second is not a duration.
+    expect(screen.getByLabelText("Walking Threat Per Sec")).toHaveValue(100);
+    expect(document.querySelectorAll(".setting-duration")).toHaveLength(1);
+  });
+
+  it("keeps the topic list below the sticky Applies To bar, whatever its height", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
+    api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], partition: [], game: [], serverCustom: [] });
+    const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetHeight");
+    Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, get() { return (this as HTMLElement).classList.contains("modifier-scope-bar") ? 139 : 0; } });
+    try {
+      renderMapsPanel();
+      await openModifiersTab();
+      const editor = document.querySelector<HTMLElement>(".modifier-editor")!;
+      expect(editor.querySelector(".modifier-scope-bar")).not.toBeNull();
+      expect(editor.style.getPropertyValue("--modifier-scope-height")).toBe("139px");
+    } finally {
+      if (offsetHeight) Object.defineProperty(HTMLElement.prototype, "offsetHeight", offsetHeight);
+    }
+  });
+
+  it("leaves Spice Field settings out for Overmap and says why", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
     api.status.mockResolvedValue({
       maps: { stdout: JSON.stringify({ maps: [{ map: "Overmap", status: "Ready", mode: "Core Map", partitionId: "2" }] }) },
       services: { stdout: "" },
       readiness: { stdout: "" }
     });
+    api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], partition: [], game: [SPICE_TICK_FIELD], serverCustom: [] });
+    api.userGame.mockImplementation((map: string) =>
+      Promise.resolve(map === "__global__" ? { stdout: "spice_manager_tick_rate_seconds\t5.000000\n" } : { stdout: "" })
+    );
+
+    renderMapsPanel();
+    await openModifiersTab();
+    expect(await screen.findByDisplayValue("5.000000")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Spice Fields" })).toBeEnabled();
+
+    fireEvent.change(appliesTo(), { target: { value: "Overmap::2" } });
+    expect(await screen.findByText(/doesn.t host spice fields/i)).toBeVisible();
+    expect(screen.queryByDisplayValue("5.000000")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Spice Fields" })).toBeDisabled();
+  });
+
+  it("shows each Spice Field setting exactly once, so there is one editable surface per field", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({ maps: { stdout: "" }, services: { stdout: "" }, readiness: { stdout: "" } });
     api.userSettingsSchema.mockResolvedValue({
       engine: [], mapEngine: [], partitionEngine: [], partition: [],
       game: [
-        {
-          scope: "game", id: "spice_manager_tick_rate_seconds", section: "/Script/DuneSandbox.SpiceHarvestingSystem",
-          key: "m_ManagerTickRateInSeconds", default: "5.000000", type: "number", clientFile: "", category: "Spice Fields",
-          description: ""
-        },
-        {
-          scope: "game", id: "gathering_amount", section: "/Script/DuneSandbox.GuildSettings",
-          key: "GatheringAmount", default: "1.000000", type: "number", clientFile: "", category: "Multipliers",
-          description: ""
-        }
+        { ...SPICE_TICK_FIELD, description: "" },
+        { scope: "game", id: "gathering_amount", section: "/Script/DuneSandbox.GuildSettings", key: "GatheringAmount", default: "1.000000", type: "number", clientFile: "", category: "Multipliers", description: "" }
       ],
       serverCustom: []
     });
-    api.userGame.mockResolvedValue({ stdout: "" });
+    api.userGame.mockResolvedValue({ stdout: "spice_manager_tick_rate_seconds\t5.000000\ngathering_amount\t1.000000\n" });
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
-    fireEvent.click(screen.getByRole("tab", { name: "UserGame" }));
-    // Global, not a specific map/partition: userGameFields reads schema.game
-    // only at Global scope -- a partition target would read schema.partition
-    // instead (a separate schema key), which isn't what this diff touches.
-    fireEvent.change(screen.getByLabelText("Target"), { target: { value: "__global__::" } });
-
-    // The unrelated field is present, proving the target/tab actually loaded
-    // -- if this were also missing, the exclusion test below would be
-    // meaningless (both could be absent for an unrelated reason).
-    const categorySelect = await screen.findByLabelText("Modifier Category");
-    await waitFor(() => expect(categorySelect).toBeEnabled());
-    const categoryOptions = within(categorySelect).getAllByRole("option");
-    expect(categoryOptions.some((option) => option.textContent === "Multipliers (1)")).toBe(true);
-
-    // The Spice Fields category itself must not appear in the UserGame tab's
-    // category selector at all -- this is the exact scenario the Architect
-    // hat flagged: without this exclusion, editing the same field here and
-    // in the dedicated Spice Fields tab's own settings section would use two independent,
-    // never-cross-invalidated draft states.
-    expect(categoryOptions.some((option) => /Spice Fields/.test(option.textContent || ""))).toBe(false);
+    await openModifiersTab();
+    expect(await screen.findByLabelText("Gathering Amount")).toBeVisible();
+    // Spice Fields come from the Spice Field settings source only; the plain
+    // UserGame list leaves them out, so the two drafts can never disagree.
+    expect(screen.getAllByLabelText("Spice Manager Tick Rate Seconds")).toHaveLength(1);
   });
 });

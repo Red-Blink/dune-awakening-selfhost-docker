@@ -40,12 +40,14 @@ import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity,
 import { createHandoff } from "./integrations/discord/handoff.js";
 import { roleTiersConfigured, roleTierConflicts, describeRoleTierConflicts, parseRoleIdList } from "./integrations/discord/roleTiers.js";
 import { redact } from "./redact.js";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantGroups, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
-import { readJsonBody, readMultipartForm, streamRequestToFile } from "./httpSafety.js";
+import { readJsonBody, readMultipartForm, readRawBody, streamRequestToFile } from "./httpSafety.js";
 import { buildMapStatusResponse, buildMapsListResponse, buildServerStatusResponse, parseBackupAutoStatus, parseBackupListRows, parseSystemBackupAutoStatus } from "./statusParsers.js";
 import { assertInstalledAddonPermission, fetchCommunityAddons, installCommunityAddon, installedAddonContentPath, listInstalledAddons, removeInstalledAddon, setInstalledAddonEnabled, syncInstalledAddonLifecycle, updateCommunityAddon } from "./addons.js";
+import { ADDON_TEST_PREVIEW_PATH, createAddonTesting, TEST_ADDON_ACTIONS } from "./services/addonTesting.js";
+import { serveAddonTestContent } from "./http/addonTestContent.js";
 import { createHardwareStatusProvider, performanceSnapshot as collectPerformanceSnapshot } from "./services/performance.js";
 import { serveStatic, contentTypeForPath } from "./http/staticFiles.js";
 import { discoverServices } from "./services/serviceDiscovery.js";
@@ -73,6 +75,8 @@ import { createCombatAvailability } from "./services/combatAvailability.js";
 import { updateEnvFileValue as updateEnvValue, updateEnvFileValues as updateEnvValues } from "./services/envFile.js";
 import { funcomAuthMismatchDetected, matchingFuncomAuthLines, saveFuncomTokenValue as writeFuncomToken, validDockerSince } from "./services/funcomAuth.js";
 import { readCharacterTransferSettingsStatus, saveAndApplyCharacterTransferSettings } from "./services/characterTransferSettings.js";
+import { analyzeServerTransfer, applyServerTransfer, databasesUnavailable, normalizePlan, normalizeSourceSettings, openSourceDb, probeSource as probeTransferSource, probeTarget as probeTransferTarget, sourceDefaults as transferSourceDefaults } from "./serverTransfer.js";
+import { normalizeSshSettings, openSourceTunnel } from "./sourceTunnel.js";
 import { handleDiscordAdapterRoute, isDiscordAdapterRoute, readDiscordBotApiToken } from "./integrations/discord/routes.js";
 import { fetchOwnedDiscordGuilds, createPendingRegistrationStore, hostedBotOAuthStateCookie, clearHostedBotOAuthStateCookie, hostedBotRegistrationHandleCookie, clearHostedBotRegistrationHandleCookie, hostedBotOAuthReturnPage, HOSTED_BOT_OAUTH_RETURN_SCRIPT } from "./integrations/discord/hostedBotOAuth.js";
 import { buildAutoInviteAuthorizeUrl, createAutoInvitePendingStateStore, autoInviteStateCookie, clearAutoInviteStateCookie, autoInviteCompletePage, AUTO_INVITE_COMPLETE_SCRIPT, autoInviteConfirmationIdCookie, clearAutoInviteConfirmationIdCookie } from "./integrations/discord/autoInvite.js";
@@ -103,6 +107,7 @@ import { applySavedLandsraadMilestonePreset, createLandsraadMilestoneReconciler,
 import { exportBlueprint, importBlueprint, listBlueprints, deleteBlueprint } from "./blueprints.js";
 import { BaseBackupError, baseBackupHttpError, checkBaseBackupDeletable, deleteBaseBackup, exportBaseBackup, exportLiveBase, importBaseBackup, listBaseBackups, updateBaseBackup } from "./baseBackups.js";
 import { loadJourneyTagsData } from "./services/journeyTags.js";
+import { journeyCatalogUnverifiedBuild } from "./duneDb/journeyProgress.js";
 import { readSteamBuildId } from "./services/steamBuild.js";
 import { getCommunityBlueprint, getCommunityBlueprintPreview, listCommunityBlueprints } from "./services/blueprintCatalog.js";
 import { createZipArchive } from "./services/zipArchive.js";
@@ -111,6 +116,7 @@ import { grantAddonItem } from "./addonItemGrants.js";
 import { deleteAddonData, listAddonData, readAddonData, writeAddonData } from "./addonDataStore.js";
 import { createAddonDeliveryService, deferAddonDelivery } from "./addonDeliveries.js";
 import { EDA_EXCHANGE_BOT_ADDON_ID, ADDON_SCHEDULER_PERMISSION, createAddonJobScheduler, probeBuybackEligibility, refreshBuybackLog, readBuybackLog, clearBuybackLog, readBuybackSchedule, saveBuybackSchedule, readSeedSchedule, saveSeedSchedule } from "./addonJobs.js";
+import { createCommunityStats } from "./services/communityStats.js";
 import { createPublicDirectoryReporter, normalizeDiscordInvite, readDirectorySettings, readGameBuild } from "./services/publicDirectory.js";
 import { choamTerminalOverview, installChoamTerminals, removeChoamTerminals, setChoamTerminalPosition, clearChoamTerminalPosition, derivePlacementFromPlayer, evaluateCaptureFreshness } from "./services/choamTerminals.js";
 import { exchangeStats, listExchangeItems, listExchangeListings, readExchangeConfig, saveExchangeConfig } from "./services/exchange.js";
@@ -136,6 +142,7 @@ import { retireLegacyEdaExchangeBot } from "./services/marketBotRetirement.js";
 import { readSelfUpdateStatus } from "./services/selfUpdateStatus.js";
 import { createWebhookNotifier } from "./services/webhookNotifier.js";
 import { createScheduledMapMessageScheduler } from "./services/scheduledMapMessages.js";
+import { createDockerCleanupSchedule } from "./services/dockerCleanupSchedule.js";
 import { createQaUpdates } from "./services/qaUpdates.js";
 import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig.js";
 import { readRestartHistory } from "./services/restartHistory.js";
@@ -599,6 +606,15 @@ const tasks = new TaskManager(config, {
   }
 });
 
+const dockerCleanupSchedule = createDockerCleanupSchedule(config, {
+  busy: () => tasks.list().some(({ type, status }) =>
+    ["storage", "updates", "setup"].includes(type) && ["queued", "running"].includes(status)),
+  cleanup: () => runDune(config, buildDuneArgs("storageCleanupAutomatic"), {
+    allowedExitCodes: [0, 75], timeoutMs: Math.max(config.commandTimeoutMs, 30 * 60 * 1000)
+  }).catch((error) => ({ code: Number.isInteger(error.code) ? error.code : null })),
+  onResult: (result) => audit(config, null, "server.storage.automatic-cleanup", result)
+});
+
 // Restarts are followed in the restart journal; update checks share the
 // Updates page's caches (see TaskManager.readGameUpdateCheck).
 const webhookNotifier = createWebhookNotifier({
@@ -610,6 +626,7 @@ const webhookNotifier = createWebhookNotifier({
 });
 installAuditShutdownHooks();
 let db = createDb(config);
+const addonTesting = createAddonTesting(config, { mayPreview: (sessionId) => canTestAddons(auth.peekSessionById(sessionId)) });
 const addonDeliveryService = createAddonDeliveryService(config, {
   canRun: (addonId, permission) => {
     try {
@@ -622,6 +639,7 @@ const addonDeliveryService = createAddonDeliveryService(config, {
   deliver: (payload, context) => deliverAddonPayload(payload, context)
 });
 const publicDirectory = createPublicDirectoryReporter(config, { getDb: () => db });
+const communityStats = createCommunityStats();
 let carePackageAutoRunning = false;
 let carePackageAutoLastRun = 0;
 let carePackageAutoNextAllowedRun = 0;
@@ -715,6 +733,12 @@ const server = createServer(async (req, res) => {
     }
   }
   try {
+    if (req.url?.startsWith(ADDON_TEST_PREVIEW_PATH)) {
+      const path = new URL(req.url, "http://localhost").pathname.slice(ADDON_TEST_PREVIEW_PATH.length);
+      const [ticket, ...asset] = path.split("/");
+      if (req.method !== "GET" || !/^[a-f0-9]{48}$/.test(ticket) || !asset.length) return json(res, 404, { error: "Not found" });
+      return await serveAddonTestContent(req, res, ticket, addonTesting.content(ticket, decodeURIComponent(asset.join("/"))));
+    }
     if (req.url?.startsWith("/api/")) {
       await handleApi(req, res);
       return;
@@ -787,6 +811,7 @@ setInterval(() => {
   runBackgroundTick("Bases auto-refill", () => autoRefillScheduler.tick());
   runBackgroundTick("Bases water auto-refill", () => autoRefillWaterScheduler.tick());
   runBackgroundTick("Restart queue", restartQueueAutoTick);
+  if (!config.mockMode) runBackgroundTick("Automatic Docker cleanup", () => dockerCleanupSchedule.tick());
 }, 10000).unref?.();
 
 setInterval(() => {
@@ -921,11 +946,8 @@ function scheduleBootAutoStart() {
   }, 5000).unref?.();
 }
 
-// Dedicated server Steam build paired with the card export's Windows build
-// 26983797. The two Steam apps have different build IDs for server image 2194562.
 async function unverifiedJourneyBuild() {
-  const build = await readSteamBuildId({ repoRoot: config.repoRoot });
-  return build && build !== "27044536" ? build : null;
+  return journeyCatalogUnverifiedBuild(await readSteamBuildId({ repoRoot: config.repoRoot }));
 }
 
 async function editPlayerJourney(playerId, body, edit) {
@@ -1702,6 +1724,7 @@ async function handleApi(req, res) {
   if (path === "/api/setup/init" && req.method === "POST") return task(req, res, "setup", "init", {});
   if (path === "/api/setup/tasks") return json(res, 200, { tasks: tasks.list().filter((entry) => mayReadTask(req, entry)).map(publicTask) });
   if (path === "/api/public-directory/status") return json(res, 200, publicDirectory.publicState());
+  if (path === "/api/setup/community-stats") return json(res, 200, await communityStats.get());
   if (path.startsWith("/api/setup/tasks/")) return taskRoute(req, res, path);
 
   if (path === "/api/server/status") return serverStatusRoute(res, url, session);
@@ -1711,6 +1734,22 @@ async function handleApi(req, res) {
   if (path === "/api/server/ports") return commandJson(res, "ports");
   if (path === "/api/server/services") return commandJson(res, "services");
   if (path === "/api/server/doctor") return safeCommandJson(res, "doctor");
+  if (path === "/api/server/storage/cleanup-schedule" && req.method === "GET") {
+    const canConfigure = evaluate(session, "server:storage-cleanup") &&
+      (!bearer || apiKeys.allows(bearer.key, "server:storage-cleanup"));
+    return json(res, 200, { ...dockerCleanupSchedule.publicState(), canConfigure });
+  }
+  if (path === "/api/server/storage/cleanup-schedule" && req.method === "POST") {
+    if (!applyMutationRateLimit(req, res, "server.storage.cleanup-schedule")) return;
+    const body = await readJson(req);
+    if (typeof body.enabled !== "boolean") return json(res, 400, { error: "Enabled must be a boolean." });
+    if (body.enabled && body.confirmation !== "ENABLE AUTOMATIC DOCKER CLEANUP") {
+      return json(res, 400, { error: "Confirm automatic Docker cleanup before enabling it." });
+    }
+    const state = dockerCleanupSchedule.setEnabled(body.enabled);
+    audit(config, req, "server.storage.cleanup-schedule", { enabled: state.enabled });
+    return json(res, 200, { ...state, canConfigure: true });
+  }
   if (path === "/api/server/network-bind/fix" && req.method === "POST") return task(req, res, "server", "networkBindFix", {});
   if (path === "/api/server/storage/cleanup-images" && req.method === "POST") {
     return confirmedTask(req, res, "storage", "storageCleanupImages", {}, "CLEAN UNUSED DOCKER IMAGES");
@@ -1830,6 +1869,9 @@ async function handleApi(req, res) {
   if (path === "/api/backups/system" && req.method === "GET") return json(res, 200, { rows: listSystemBackups(config) });
   if (path === "/api/backups/system/create" && req.method === "POST") return systemBackupCreateRoute(req, res);
   if (path === "/api/backups/system/import" && req.method === "POST") return systemBackupImportRoute(req, res);
+  if (path === "/api/backups/transfer/defaults" && req.method === "GET") return json(res, 200, { source: transferSourceDefaults() });
+  if (path === "/api/backups/transfer/analyze" && req.method === "POST") return serverTransferAnalyzeRoute(req, res);
+  if (path === "/api/backups/transfer/apply" && req.method === "POST") return serverTransferApplyRoute(req, res);
   // Ahead of the "/api/backups/system/{name}" DELETE below, which would read
   // "passphrase" as an archive name.
   if (path === "/api/backups/system/auto" && req.method === "GET") return systemBackupAutoStatusRoute(res);
@@ -2214,6 +2256,8 @@ async function handleApi(req, res) {
   if (path === "/api/admin/player-announcements") return playerAnnouncementsRoute(req, res);
   if (path === "/api/admin/map-chat-schedules") return scheduledMapMessagesRoute(req, res);
   if (path === "/api/admin/landsraad") return landsraadRoute(req, res, "overview");
+  if (path === "/api/admin/landsraad/terms") return landsraadRoute(req, res, "terms", url);
+  if (path === "/api/admin/landsraad/decrees") return landsraadRoute(req, res, "decrees");
   if (path === "/api/admin/landsraad/task-goal") return landsraadRoute(req, res, "task-goal");
   if (path === "/api/admin/landsraad/term-task-goals") return landsraadRoute(req, res, "term-task-goals");
   if (path === "/api/admin/landsraad/milestone-preset") return landsraadRoute(req, res, "milestone-preset");
@@ -2224,6 +2268,7 @@ async function handleApi(req, res) {
   if (path === "/api/admin/broadcast-shutdown" && req.method === "POST") return shutdownBroadcastRoute(req, res);
   if (path === "/api/addons/community") return json(res, 200, await fetchCommunityAddons(undefined, undefined, { refresh: url.searchParams.get("refresh") === "1" }));
   if (path === "/api/addons/installed") return json(res, 200, await installedAddonsRoute());
+  if (action === "addons:testing") return addonTestingRoute(req, res, url);
   if (path === "/api/addons/community/install" && req.method === "POST") {
     const body = await readJson(req);
     const result = await installCommunityAddon(config, body.id, { approvedPermissions: body.approvedPermissions || [] });
@@ -2339,6 +2384,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerFactions(database, playerId, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/intel$/)) return dbPlayerRoute(req, res, path, duneDb.playerIntel);
   if (path.match(/^\/api\/players\/[^/]+\/specs$/)) return dbPlayerRoute(req, res, path, duneDb.playerSpecs);
+  if (path.match(/^\/api\/players\/[^/]+\/landsraad$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.playerLandsraad);
   if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(req, res, path, (database, playerId) => duneDb.playerPosition(database, playerId, resultErrorText(session)));
   if (path.match(/^\/api\/players\/[^/]+\/progression$/)) return dbPlayerRoute(req, res, path, duneDb.playerProgression);
   if (path.match(/^\/api\/players\/[^/]+\/vitals$/)) return dbPlayerRoute(req, res, path, duneDb.playerVitals);
@@ -2389,7 +2435,7 @@ async function handleApi(req, res) {
   if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || "", resultErrorText(session)));
   if (path === "/api/map/services") return dbJson(res, () => duneDb.liveMapServices(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/spice") return dbJson(res, () => liveMapSpice(db, config, url.searchParams.get("map") || "", { partitionId: url.searchParams.get("partitionId") || "" }));
-  if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || ""));
+  if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || "", { repoRoot: config.repoRoot }));
   if (path === "/api/map/overlays") return dbJson(res, async () => filterMapAccess(await duneDb.liveMapMarkers(db, url.searchParams.get("map") || ""), action => principalMay(req, action)));
   if (path === "/api/maps/mode" && req.method === "POST") return confirmedTask(req, res, "maps", "mapsSetMode", {}, "SET MAP MODE");
   if (path === "/api/maps/settings" && req.method === "POST") return mapSettingsRoute(req, res);
@@ -3377,6 +3423,60 @@ async function handleApi(req, res) {
 const bridgeReads = createInFlightShare();
 const shareInFlight = (key, load) => bridgeReads.share(key, load);
 
+function canTestAddons(session) {
+  return !config.authDisabled && ["owner", "admin"].includes(session?.tier) && evaluate(session, "addons:testing");
+}
+
+async function addonTestingRoute(req, res, url) {
+  if (req.authApiKey || !canTestAddons(req.authSession)) {
+    return json(res, 403, { error: "Addon Testing requires an administrator browser session." });
+  }
+  const relative = url.pathname.slice("/api/addons/testing".length);
+  const [, buildId, area] = relative.split("/");
+  if (area === "bridge") {
+    const key = `test:${req.authSession.id}`;
+    const rate = bridgeRateLimiter.check(key);
+    if (!rate.allowed) return json(res, 429, { error: `Bridge rate limit exceeded. Try again in ${rate.retryAfterSeconds}s.` });
+    bridgeRateLimiter.record(key);
+    const context = addonTesting.bridge(buildId);
+    const body = await readJson(req);
+    return dispatchAddonBridgeAction(req, res, context.id, body, String(body.action || ""), context);
+  }
+  if (req.method === "GET") return json(res, 200, addonTesting.publicState());
+  if (!applyMutationRateLimit(req, res, "addons.testing")) return;
+
+  let state;
+  if (relative === "/build" && req.method === "POST") {
+    if (req.headers["content-type"] !== "application/zip") return json(res, 415, { error: "Upload an addon ZIP file." });
+    state = await addonTesting.upload((maxBytes) => {
+      if (Number(req.headers["content-length"]) > maxBytes) {
+        throw Object.assign(new Error("Addon ZIP exceeds the upload limit."), { statusCode: 413 });
+      }
+      return readRawBody(req, maxBytes);
+    }, url.searchParams.get("build"));
+  } else {
+    const body = await readJson(req);
+    if (relative === "") {
+      if (typeof body.enabled !== "boolean") return json(res, 400, { error: "Enabled must be a boolean." });
+      state = addonTesting.setEnabled(body.enabled);
+    } else if (relative === "/approve") {
+      state = addonTesting.approve(body.buildId, body.permissions);
+    } else if (relative === "/rollback") {
+      state = addonTesting.rollback(body.buildId);
+    } else if (relative === "/preview") {
+      const src = addonTesting.openPreview(body.buildId, req.authSession.id);
+      return json(res, 200, { src }, { "cache-control": "no-store" });
+    } else {
+      state = addonTesting.remove(body.buildId);
+    }
+  }
+  audit(config, req, "addons.testing", {
+    operation: relative || "settings", enabled: state.enabled, id: state.current?.id,
+    version: state.current?.version, sha256: state.current?.sha256
+  });
+  return json(res, 200, state);
+}
+
 async function addonBridgeRoute(req, res, path) {
   // The bridge authorizes against the installed addon's manifest, not the
   // caller, so a key could install an addon declaring `database: write` and
@@ -3418,51 +3518,55 @@ async function addonBridgeRoute(req, res, path) {
 }
 
 // The add-on must hold the permission, and so must the signed-in caller.
-function bridgePermission(req, id, permission) {
-  const addon = assertInstalledAddonPermission(config, id, permission);
+function bridgePermission(req, id, permission, authorizeAddon = null) {
+  const addon = authorizeAddon ? authorizeAddon(permission) : assertInstalledAddonPermission(config, id, permission);
   assertBridgeCaller(req.authSession, permission);
   return addon;
 }
 
-async function dispatchAddonBridgeAction(req, res, id, body, action) {
+async function dispatchAddonBridgeAction(req, res, id, body, action, testContext = null) {
+  if (testContext && !TEST_ADDON_ACTIONS.has(action)) return json(res, 403, { error: "This action is unavailable in Addon Testing." });
+  const authorize = (permission) => bridgePermission(req, id, permission, testContext?.authorize);
+  const storageConfig = testContext?.storageConfig || config;
+  const auditAction = testContext ? "addons.testing.bridge" : "addons.bridge";
   if (action === "leadership.players.list") {
-    const addon = bridgePermission(req, id, "players:read");
+    const addon = authorize("players:read");
     const result = await shareInFlight("addonLeadershipPlayers", () => duneDb.addonLeadershipPlayers(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.summary.list") {
-    const addon = bridgePermission(req, id, "players:read");
+    const addon = authorize("players:read");
     const result = await shareInFlight("addonLeadershipPlayers", () => duneDb.addonLeadershipPlayers(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.identity.list") {
-    const addon = bridgePermission(req, id, "players:read");
+    const addon = authorize("players:read");
     const result = await shareInFlight("addonPlayerIdentities", () => duneDb.addonPlayerIdentities(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.progression.get") {
-    const addon = bridgePermission(req, id, "players:read");
+    const addon = authorize("players:read");
     const playerId = String(body.playerId || "").trim();
     if (!playerId) return json(res, 400, { error: "playerId is required." });
     const result = await duneDb.addonPlayerProgression(db, playerId, loadJourneyTagsData(config.repoRoot));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, playerId, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, playerId, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "addon.storage.get" || action === "addon.storage.list" || action === "addon.storage.put" || action === "addon.storage.delete") {
-    const addon = bridgePermission(req, id, "files:addon-data");
+    const addon = authorize("files:addon-data");
     const writeAction = action === "addon.storage.put" || action === "addon.storage.delete";
-    if (writeAction && !applyMutationRateLimit(req, res, `addon:${id}:${action}`)) return;
+    if (writeAction && !applyMutationRateLimit(req, res, `${auditAction}:${id}:${action}`)) return;
     const result = action === "addon.storage.get"
-      ? readAddonData(config, addon.id, body.key)
+      ? readAddonData(storageConfig, addon.id, body.key)
       : action === "addon.storage.list"
-        ? listAddonData(config, addon.id, body)
+        ? listAddonData(storageConfig, addon.id, body)
         : action === "addon.storage.put"
-          ? await writeAddonData(config, addon.id, body)
-          : await deleteAddonData(config, addon.id, body);
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, key: String(body.key || ""), ok: true });
+          ? await writeAddonData(storageConfig, addon.id, body)
+          : await deleteAddonData(storageConfig, addon.id, body);
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, key: String(body.key || ""), ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "rewards.deliver" || action === "rewards.status" || action === "rewards.list") {
@@ -3490,54 +3594,54 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.health.summary" || action === "ops.health.players" || action === "ops.health.farms" || action === "ops.health.summary.v2") {
-    const addon = bridgePermission(req, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = action === "ops.health.players"
       ? await shareInFlight("addonOpsHealthPlayers", () => duneDb.addonOpsHealthPlayers(db))
       : action === "ops.health.farms"
         ? await shareInFlight("addonOpsHealthFarms", () => duneDb.addonOpsHealthFarms(db))
         : await shareInFlight("addonOpsHealthSummary", () => duneDb.addonOpsHealthSummary(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.activity.summary") {
-    const addon = bridgePermission(req, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = await shareInFlight("addonOpsActivitySummary", () => duneDb.addonOpsActivitySummary(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.resources.summary") {
-    const addon = bridgePermission(req, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = await shareInFlight("addonOpsResourcesSummary", () => duneDb.addonOpsResourcesSummary(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.combat.deaths") {
-    const addon = bridgePermission(req, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = await shareInFlight("addonOpsCombatDeaths", () => duneDb.addonOpsCombatDeaths(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.economy.summary") {
-    const addon = bridgePermission(req, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = await shareInFlight("addonOpsEconomySummary", () => duneDb.addonOpsEconomySummary(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.health.containers") {
-    const addon = bridgePermission(req, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = await collectContainerHealth();
     const ok = !result.error;
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok });
     return json(res, 200, { ok, result });
   }
   if (action === "server.hardware.status") {
-    const addon = bridgePermission(req, id, "server:status");
+    const addon = authorize("server:status");
     const result = await hardwareStatus();
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, sensorCount: result.temperatures.length, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, sensorCount: result.temperatures.length, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "realtime.health" || action === "realtime.objects") {
-    const addon = bridgePermission(req, id, "realtime:read");
+    const addon = authorize("realtime:read");
     try {
       let result;
       if (action === "realtime.health") {
@@ -3547,16 +3651,16 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
         // the same rule as the API key scope.
         let allowPlayers = false;
         try {
-          bridgePermission(req, id, "players:read");
+          authorize("players:read");
           allowPlayers = true;
         } catch {}
         result = await realtime.objects({ allowPlayers, ...parseObjectFilter({ kinds: body.kinds, map: body.map }) });
       }
-      audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+      audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
       return json(res, 200, { ok: true, result });
     } catch (error) {
       if (!(error instanceof RealtimeError)) throw error;
-      audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: false, error: redact(error.message) });
+      audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: false, error: redact(error.message) });
       // An agent that is not running is a state the addon shows, not a fault of
       // the call: answer 200 with available:false so a polling addon needs no
       // error handling for it. Bad input stays an error.
@@ -3753,7 +3857,7 @@ async function liveMapMarkersRoute(req, res, url) {
     const [markers, spice, poi] = await Promise.all([
       duneDb.liveMapMarkers(db, activeMap, resultErrorText(req.authSession)),
       liveMapSpice(db, config, activeMap, { partitionId, includeStaticPool: includeStatic, resolveCycle: async () => cycle }).catch(() => ({ capabilities: { ...(includeStatic ? { spice: false } : {}), spice_active: false, flour_sand: false }, rows: [] })),
-      includeStatic ? liveMapPoi(db, activeMap).catch(() => ({ capabilities: {}, rows: [] })) : Promise.resolve({ capabilities: {}, rows: [] })
+      includeStatic ? liveMapPoi(db, activeMap, { repoRoot: config.repoRoot }).catch(() => ({ capabilities: {}, rows: [] })) : Promise.resolve({ capabilities: {}, rows: [] })
     ]);
     return filterMapAccess({
       ...markers,
@@ -3761,6 +3865,7 @@ async function liveMapMarkersRoute(req, res, url) {
       capabilities: { ...markers.capabilities, ...spice.capabilities, ...poi.capabilities },
       knownSubtypes: poi.knownSubtypes || {},
       subtypeLabels: poi.subtypeLabels || {},
+      poiYields: poi.poiYields || {},
       overlays: { ...markers.overlays, spice: spice.reason || "" },
       rows: [...markers.rows, ...spice.rows, ...poi.rows],
       // Every server container reports the identical farm-wide seed and
@@ -3801,6 +3906,8 @@ async function liveMapTeleportPlayerRoute(req, res) {
   if (body.online === true) {
     try {
       const resolved = await duneDb.teleportPlayer(db, playerId, { mode: "coordinates", ...payload });
+      const outside = duneDb.liveMapTeleportBoundsError(resolved.map, payload.x, payload.y);
+      if (outside) return json(res, 400, { error: outside });
       const runtime = await duneDb.liveMapPartitionRuntimeState(db, resolved.partitionId);
       if (runtime.known && (!runtime.exists || !runtime.ready)) {
         return json(res, 409, { error: "The destination partition is offline. Start it through normal in-game travel before teleporting a player there." });
@@ -3816,6 +3923,9 @@ async function liveMapTeleportPlayerRoute(req, res) {
     }
   }
   try {
+    const partition = ((await duneDb.liveMapPartitions(db)).rows || []).find((row) => Number(row.partition_id) === payload.partitionId);
+    const outside = partition && duneDb.liveMapTeleportBoundsError(partition.map, payload.x, payload.y);
+    if (outside) return json(res, 400, { error: outside });
     if (!applyMutationRateLimit(req, res, "live-map.teleport.offline")) return;
     const result = await duneDb.teleportOfflinePlayerToCoords(db, playerId, payload);
     audit(config, req, "live-map.teleport.offline", { playerId, supported: result.supported, x: payload.x, y: payload.y, z: payload.z, partitionId: payload.partitionId });
@@ -5807,6 +5917,9 @@ async function task(req, res, type, operation, payload, options = {}) {
     return json(res, 400, { error: redact(error?.message || "Unexpected error.") });
   }
   if (await maybeQueueRestart(req, res, type, operation, payload)) return;
+  if (type === "storage" && dockerCleanupSchedule.isRunning()) {
+    return json(res, 409, { error: "Automatic Docker cleanup is already running." });
+  }
   // A server task changes what status/readiness report; don't serve the old answer.
   if (type === "server") statusReads.invalidate();
   // Only `payload` is audited. Secrets travel in options.env, which is never
@@ -6169,8 +6282,10 @@ async function playerAnnouncementsRoute(req, res) {
   }
 }
 
-async function landsraadRoute(req, res, action) {
+async function landsraadRoute(req, res, action, url = null) {
   if (req.method === "GET" && action === "overview") return dbJson(res, () => duneDb.landsraadOverview(db));
+  if (req.method === "GET" && action === "terms") return dbJson(res, () => duneDb.landsraadTerms(db, { limit: url?.searchParams.get("limit") || undefined }));
+  if (req.method === "GET" && action === "decrees") return dbJson(res, () => duneDb.landsraadDecrees(db));
   if (req.method === "GET" && action === "milestone-preset") return json(res, 200, { preset: readLandsraadMilestonePreset(config) });
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
   const body = await readJson(req);
@@ -6857,10 +6972,10 @@ async function deliverAddonPayload(payload, { addonId, requestId } = {}) {
     if (!isBuildingUnlockItem(resolved)) throw new Error("The requested reward is not a verified Building Sets unlock.");
     if (target.actorId) {
       // The game's lock on the matching research entry holds for this delivery too (see duneDb/researchLock.js).
-      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.catalogId || resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) throw new Error("This game database cannot verify building-set ownership.");
-      const status = buildingUnlockStatus(resolved.itemId, { ...state, supported: true });
+      const status = buildingUnlockStatusOf(resolved, { ...state, supported: true });
       if (status === "Owned" || status === "Pending") return { ok: true, type: payload.type, itemId: resolved.itemId, status, alreadyGranted: true };
     }
     const result = await grantPlayerItem(payload.playerId, { itemId: resolved.itemId, quantity: 1 }, target);
@@ -8494,6 +8609,103 @@ async function liveBaseBackupExportRoute(req, res, path) {
   return sendBaseBackupFile(req, res, (versionInfo) => exportLiveBase(db, baseId, versionInfo), `live_${baseId}`, { baseId, source: "live-base" });
 }
 
+// --- Server Transfer Import (AMP or another Dune server -> this server) ---
+// The source password travels in the request body only; it is never audited,
+// stored or echoed back.
+
+// A source on another host is reached through an SSH tunnel that lives only
+// for this request; `connection` reports what was used (never the secret).
+// Both databases are probed first, separately, so a failure names the one
+// that is down (this server's own, or the AMP source) instead of a generic
+// "Postgres is not running".
+async function withTransferSource(body, fn) {
+  const ssh = normalizeSshSettings(body?.ssh);
+  const databases = { target: await probeTransferTarget(db), source: { state: "error" } };
+  let tunnel = null;
+  let source = null;
+  try {
+    let settings = null;
+    if (ssh) {
+      try {
+        tunnel = await openSourceTunnel(ssh, {
+          remotePort: Number(body?.source?.port) || null,
+          knownHostsFile: join(config.generatedDir || join(config.repoRoot, "runtime/generated"), "server-transfer-known_hosts")
+        });
+        settings = normalizeSourceSettings({ ...(body?.source || {}), host: "127.0.0.1", port: tunnel.port });
+      } catch (error) {
+        if (!error?.code || !/^(ssh_failed|amp_instance_missing|amp_instance_ambiguous)$/.test(error.code)) throw error;
+        databases.source = { state: error.code === "ssh_failed" ? "ssh_failed" : "amp_instance", detail: error.message };
+      }
+    } else {
+      settings = normalizeSourceSettings(body?.source || {});
+    }
+    if (settings) {
+      source = openSourceDb(settings);
+      databases.source = await probeTransferSource(source);
+    }
+    if (databases.target.state !== "ok" || databases.source.state !== "ok") throw databasesUnavailable(databases);
+    const connection = ssh
+      ? { mode: "ssh", sshHost: ssh.host, sshUser: ssh.user, ampInstance: tunnel.instance, databasePort: tunnel.remotePort }
+      : { mode: "direct", host: settings.host, databasePort: settings.port };
+    const result = await fn(source);
+    return { ...result, connection, databases };
+  } finally {
+    await source?.close().catch(() => {});
+    tunnel?.close();
+  }
+}
+
+async function serverTransferAnalyzeRoute(req, res) {
+  if (!applyMutationRateLimit(req, res, "backups.transfer.analyze")) return;
+  try {
+    const body = await readJson(req);
+    const result = await withTransferSource(body, (source) => analyzeServerTransfer(source, db));
+    audit(config, req, "backups.transfer.analyze", { connection: result.connection, summary: result.summary });
+    return json(res, 200, result);
+  } catch (error) {
+    return baseBackupErrorResponse(res, error);
+  }
+}
+
+async function serverTransferApplyRoute(req, res) {
+  if (!applyMutationRateLimit(req, res, "backups.transfer.apply")) return;
+  let plan = null;
+  try {
+    const body = await readJson(req);
+    plan = normalizePlan(body?.plan || {});
+    if (config.mockMode) return json(res, 200, { ok: true, mock: true, dryRun: plan.dryRun, players: [], bases: [], warnings: [] });
+    const gameBuild = readGameBuild(config.repoRoot);
+    let backupCreated = false;
+    const result = await withTransferSource(body, (source) => applyServerTransfer(source, db, plan, {
+      allowVersionMismatch: body?.allowVersionMismatch === true,
+      serverBuild: gameBuild,
+      versionInfo: { gameBuild, consoleVersion: config.version },
+      // Only once the plan has been validated and the source read.
+      beforeWrite: async () => {
+        await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "server-transfer" } });
+        backupCreated = true;
+      }
+    }));
+    audit(config, req, "backups.transfer.apply", {
+      dryRun: plan.dryRun,
+      connection: result.connection,
+      backupCreated,
+      players: result.players.map((p) => ({ fls: p.fls, action: p.action })),
+      bases: result.bases.map((b) => ({ totemId: b.totemId, placement: b.placement, owner: b.owner })),
+      result: "ok"
+    });
+    return json(res, 200, { ...result, backupCreated });
+  } catch (error) {
+    audit(config, req, "backups.transfer.apply", {
+      dryRun: plan ? plan.dryRun : null,
+      result: "failed",
+      code: error?.code || null,
+      error: redact(error?.message || "").slice(0, 1000)
+    });
+    return baseBackupErrorResponse(res, error);
+  }
+}
+
 async function baseBackupImportRoute(req, res) {
   let playerPawnId = null;
   try {
@@ -8761,7 +8973,7 @@ async function buildingUnlocksRoute(req, res, path) {
       capabilities: state.capabilities,
       rows: listBuildingUnlockItems(config.repoRoot).map((item) => ({
         ...item,
-        status: buildingUnlockStatus(item.itemId, { ...state, supported })
+        status: buildingUnlockStatusOf(item, { ...state, supported })
       }))
     };
   });
@@ -8781,12 +8993,12 @@ async function buildingUnlockGrantRoute(req, res, path) {
 
     if (target.actorId) {
       // The game's lock on the matching research entry holds for this grant too (see duneDb/researchLock.js).
-      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.catalogId || resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) {
         throw new Error("This game database cannot verify building-set ownership, so the grant was not attempted.");
       }
-      const status = buildingUnlockStatus(resolved.itemId, {
+      const status = buildingUnlockStatusOf(resolved, {
         ...state,
         supported: true
       });
@@ -8812,15 +9024,7 @@ async function customizationGrantsRoute(req, res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
   if (!(await requireOwnPlayerAccess(req, res, playerId))) return;
   try {
-    const state = await duneDb.playerCustomizationGrantState(db, playerId);
-    return json(res, 200, {
-      capabilities: state.capabilities,
-      groups: customizationGrantGroups(config.repoRoot),
-      rows: listCustomizationGrantItems(config.repoRoot).map((item) => ({
-        ...item,
-        status: customizationGrantStatus(item.itemId, state)
-      }))
-    });
+    return json(res, 200, await customizationsListAnswer(() => duneDb.playerCustomizationGrantState(db, playerId), config.repoRoot));
   } catch (error) {
     return json(res, 400, { error: errorTextForViewer(req.authSession, error) });
   }
@@ -8852,12 +9056,12 @@ async function customizationGrantRoute(req, res, path) {
     if (selected.length === 0) throw new Error("The selected customization group is empty.");
 
     const target = await resolvePlayerGrantTarget(playerId);
-    const state = target.actorId
-      ? await duneDb.playerCustomizationGrantState(db, target.actorId)
-      : { capabilities: { customizationPending: false }, pending: [] };
+    const grantState = target.actorId ? await duneDb.playerCustomizationGrantState(db, target.actorId) : null;
+    // planCustomizationGrant decides, per item, whether to unlock it directly, skip it (a waiting token, or Unlocked in a group grant) or deliver a token.
+    const { state, steps } = planCustomizationGrant(selected, grantState, body, config.repoRoot);
     const results = [];
-    for (const item of selected) {
-      if (isDirectCustomizationUnlock(item)) {
+    for (const { item, action, result: skippedResult } of steps) {
+      if (action === "unlock") {
         try {
           const result = await duneDb.unlockPlayerCustomization(db, target.actorId, { itemId: item.itemId });
           results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId,
@@ -8869,8 +9073,8 @@ async function customizationGrantRoute(req, res, path) {
         }
         continue;
       }
-      if (customizationGrantStatus(item.itemId, state) === "Pending") {
-        results.push({ itemId: item.itemId, name: item.name, groupId: item.groupId, ok: true, status: "Pending", skipped: true });
+      if (action === "skip") {
+        results.push(skippedResult);
         continue;
       }
       try {

@@ -19,6 +19,7 @@ const claim: BaseLandClaim = {
   yaw: 90,
   verticalLevel: 1,
   maxVerticalLevel: 5,
+  maxSegments: null,
   segments: [{ x: 1, y: 0, rowCount: 1 }],
   segmentCount: 1,
   duplicateCoordinates: 0
@@ -125,5 +126,43 @@ describe("BaseLandClaimTab", () => {
     expect(screen.getByLabelText("Remove selected segment 3, 0")).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Remove selected segment 2, 0"));
     expect(screen.queryByLabelText("Remove selected segment 3, 0")).not.toBeInTheDocument();
+  });
+
+  it("only offers vertical expansion up to level two for a new Polar Sink claim", async () => {
+    vi.mocked(basesApi.landClaim).mockResolvedValue({
+      ...claim,
+      map: "PolarCap_1",
+      verticalLevel: 0,
+      maxVerticalLevel: 2,
+      maxSegments: 0,
+      segments: [],
+      segmentCount: 0
+    });
+    renderEditor();
+    expect(await screen.findByText("Horizontal expansion is unavailable on this map.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sub-Fief origin")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Add segment/)).not.toBeInTheDocument();
+    const verticalLevel = screen.getByRole("combobox", { name: "Vertical Level" });
+    expect(Array.from(verticalLevel.querySelectorAll("option"), (option) => option.value)).toEqual(["0", "1", "2"]);
+    fireEvent.change(verticalLevel, { target: { value: "2" } });
+    expect(screen.getByRole("button", { name: "Apply Changes" })).toBeEnabled();
+  });
+
+  it("still displays existing Polar Sink extensions that exceed the map limit", async () => {
+    vi.mocked(basesApi.landClaim).mockResolvedValue({ ...claim, map: "PolarCap_1", maxVerticalLevel: 2, maxSegments: 0 });
+    renderEditor();
+    expect(await screen.findByText("This claim already exceeds a limit for this map.")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Add segment 2, 0")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Existing segment 1, 0")).toBeInTheDocument();
+  });
+
+  it("offers one cell on a map allowing one more segment, then no more", async () => {
+    vi.mocked(basesApi.landClaim).mockResolvedValue({ ...claim, segmentCount: 0, segments: [], maxSegments: 1 });
+    renderEditor();
+    fireEvent.click(await screen.findByLabelText("Add segment 1, 0"));
+    expect(screen.getByLabelText("Remove selected segment 1, 0")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Add segment 2, 0")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Remove selected segment 1, 0"));
+    expect(screen.getByLabelText("Add segment 1, 0")).toBeInTheDocument();
   });
 });
