@@ -10,6 +10,8 @@ import {
   type CatalogItem
 } from "../../components/common/ItemCatalog";
 import { AugmentDropdown } from "../../components/common/AugmentDropdown";
+import { GamePicture } from "../../components/common/GamePicture";
+import { placeablePicture } from "../../lib/gamePictures";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions, itemCanUseAugments } from "../../lib/augmentEligibility";
 import { adminApi } from "../../api/admin";
 import { GRID_CELL_CAP, layoutSlots } from "../inventory/slotLayout";
@@ -1173,19 +1175,24 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
                             : 0;
                           return (
                             <div className="bases-card" key={container.placeableId}>
-                              <div className="bases-card-title">
-                                {container.name || container.typeName}
+                              <div className="bases-inventory-card-head">
+                                <GamePicture src={placeablePicture(container.buildingType)} />
+                                <div className="bases-inventory-card-head-text">
+                                  <div className="bases-card-title">
+                                    {container.name || container.typeName}
+                                  </div>
+                                  {/* The type sits under the name rather than in a
+                                      labelled row. When a container has no custom
+                                      name the title is already the type, so the
+                                      subtitle carries only the id -- most
+                                      containers on a real base are unnamed. */}
+                                  <p className="bases-inventory-card-subtitle">
+                                    {container.name
+                                      ? `${container.typeName} · #${container.placeableId}`
+                                      : `#${container.placeableId}`}
+                                  </p>
+                                </div>
                               </div>
-                              {/* The type sits under the name rather than in a
-                                  labelled row. When a container has no custom
-                                  name the title is already the type, so the
-                                  subtitle carries only the id -- most
-                                  containers on a real base are unnamed. */}
-                              <p className="bases-inventory-card-subtitle">
-                                {container.name
-                                  ? `${container.typeName} · #${container.placeableId}`
-                                  : `#${container.placeableId}`}
-                              </p>
                               <dl className="bases-card-stats">
                                 <dt>Slots Used</dt>
                                 <dd>

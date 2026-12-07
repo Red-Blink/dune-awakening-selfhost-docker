@@ -13958,7 +13958,7 @@ export async function baseInventory(db, baseId, { repoRoot = "" } = {}) {
       -- on all 44 of them in the reference dump. Keeping it would also mean
       -- dividing a slot bar by a negative capacity.
       select p.id as placeable_id, inv.id as inventory_id,
-             it.group_key, it.type_name, inv.max_item_count, ${maxItemVolumeSelect},
+             it.group_key, it.type_name, it.building_type, inv.max_item_count, ${maxItemVolumeSelect},
              coalesce(max(case when pa.actor_name not like '##%' and pa.actor_name <> 'None'
                           then pa.actor_name end), '') as container_name
       from base_entities be
@@ -13967,11 +13967,11 @@ export async function baseInventory(db, baseId, { repoRoot = "" } = {}) {
       join dune.inventories inv on inv.actor_id = p.id and inv.max_item_count >= 0
       left join dune.permission_actor pa on pa.actor_id = p.id
       where p.is_hologram = false
-      group by p.id, inv.id, it.group_key, it.type_name, inv.max_item_count${hasMaxItemVolume ? ", inv.max_item_volume" : ""}
+      group by p.id, inv.id, it.group_key, it.type_name, it.building_type, inv.max_item_count${hasMaxItemVolume ? ", inv.max_item_volume" : ""}
     )
     select c.placeable_id::text as placeable_id,
            c.inventory_id::text as inventory_id,
-           c.group_key, c.type_name, c.container_name, c.max_item_count, c.max_item_volume,
+           c.group_key, c.type_name, c.building_type, c.container_name, c.max_item_count, c.max_item_volume,
            i.template_id, i.stack_size, ${volumeOverrideSelect}
     from containers c
     left join dune.items i on i.inventory_id = c.inventory_id
@@ -13996,6 +13996,9 @@ export async function baseInventory(db, baseId, { repoRoot = "" } = {}) {
         placeableId,
         name: row.container_name || "",
         typeName: row.type_name,
+        // The lowercase building_type (e.g. "spicesilo_placeable"), the key the web picks the
+        // container's game picture by. Empty when a caller's rows carry none.
+        buildingType: String(row.building_type || ""),
         group: row.group_key,
         usedSlots: 0,
         maxSlots: 0,
