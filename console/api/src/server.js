@@ -83,6 +83,7 @@ import { applySavedLandsraadMilestonePreset, createLandsraadMilestoneReconciler,
 import { exportBlueprint, importBlueprint, listBlueprints, deleteBlueprint } from "./blueprints.js";
 import { BaseBackupError, baseBackupHttpError, checkBaseBackupDeletable, deleteBaseBackup, exportBaseBackup, exportLiveBase, importBaseBackup, listBaseBackups, updateBaseBackup } from "./baseBackups.js";
 import { loadJourneyTagsData } from "./services/journeyTags.js";
+import { journeyCatalogUnverifiedBuild } from "./duneDb/journeyProgress.js";
 import { readSteamBuildId } from "./services/steamBuild.js";
 import { getCommunityBlueprint, getCommunityBlueprintPreview, listCommunityBlueprints } from "./services/blueprintCatalog.js";
 import { createZipArchive } from "./services/zipArchive.js";
@@ -568,11 +569,8 @@ function scheduleBootAutoStart() {
   }, 5000).unref?.();
 }
 
-// Dedicated server Steam build paired with the card export's Windows build
-// 26983797. The two Steam apps have different build IDs for server image 2194562.
 async function unverifiedJourneyBuild() {
-  const build = await readSteamBuildId({ repoRoot: config.repoRoot });
-  return build && build !== "27044536" ? build : null;
+  return journeyCatalogUnverifiedBuild(await readSteamBuildId({ repoRoot: config.repoRoot }));
 }
 
 async function editPlayerJourney(playerId, body, edit) {
