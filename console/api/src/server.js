@@ -32,7 +32,7 @@ import { duneDbDomains } from "./duneDb/domains.js";
 import { API_ROUTE_DOMAINS, createExactRouteIndex } from "./http/routeTable.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
 import { redact } from "./redact.js";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { buildingUnlockStatusOf, customizationGrantGroups, customizationGrantStatus, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, streamRequestToFile } from "./httpSafety.js";
@@ -92,6 +92,7 @@ import { grantAddonItem } from "./addonItemGrants.js";
 import { deleteAddonData, listAddonData, readAddonData, writeAddonData } from "./addonDataStore.js";
 import { createAddonDeliveryService, deferAddonDelivery } from "./addonDeliveries.js";
 import { EDA_EXCHANGE_BOT_ADDON_ID, ADDON_SCHEDULER_PERMISSION, createAddonJobScheduler, probeBuybackEligibility, refreshBuybackLog, readBuybackLog, clearBuybackLog, readBuybackSchedule, saveBuybackSchedule, readSeedSchedule, saveSeedSchedule } from "./addonJobs.js";
+import { createCommunityStats } from "./services/communityStats.js";
 import { createPublicDirectoryReporter, normalizeDiscordInvite, readDirectorySettings, readGameBuild } from "./services/publicDirectory.js";
 import { choamTerminalOverview, installChoamTerminals, removeChoamTerminals, setChoamTerminalPosition, clearChoamTerminalPosition, derivePlacementFromPlayer, evaluateCaptureFreshness } from "./services/choamTerminals.js";
 import { exchangeStats, listExchangeItems, listExchangeListings, readExchangeConfig, saveExchangeConfig } from "./services/exchange.js";
@@ -288,6 +289,7 @@ const addonDeliveryService = createAddonDeliveryService(config, {
   deliver: (payload, context) => deliverAddonPayload(payload, context)
 });
 const publicDirectory = createPublicDirectoryReporter(config, { getDb: () => db });
+const communityStats = createCommunityStats();
 let carePackageAutoRunning = false;
 let carePackageAutoLastRun = 0;
 let carePackageAutoNextAllowedRun = 0;
@@ -822,6 +824,7 @@ async function handleApi(req, res) {
   if (path === "/api/setup/init" && req.method === "POST") return task(req, res, "setup", "init", {});
   if (path === "/api/setup/tasks") return json(res, 200, { tasks: tasks.list().map(publicTask) });
   if (path === "/api/public-directory/status") return json(res, 200, publicDirectory.publicState());
+  if (path === "/api/setup/community-stats") return json(res, 200, await communityStats.get());
   if (path.startsWith("/api/setup/tasks/")) return taskRoute(req, res, path);
 
   if (path === "/api/server/status") return serverStatusRoute(res, url);
@@ -4483,10 +4486,10 @@ async function deliverAddonPayload(payload, { addonId, requestId } = {}) {
     if (!isBuildingUnlockItem(resolved)) throw new Error("The requested reward is not a verified Building Sets unlock.");
     if (target.actorId) {
       // The game's lock on the matching research entry holds for this delivery too (see duneDb/researchLock.js).
-      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.catalogId || resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) throw new Error("This game database cannot verify building-set ownership.");
-      const status = buildingUnlockStatus(resolved.itemId, { ...state, supported: true });
+      const status = buildingUnlockStatusOf(resolved, { ...state, supported: true });
       if (status === "Owned" || status === "Pending") return { ok: true, type: payload.type, itemId: resolved.itemId, status, alreadyGranted: true };
     }
     const result = await grantPlayerItem(payload.playerId, { itemId: resolved.itemId, quantity: 1 }, target);
@@ -6385,7 +6388,7 @@ function buildingUnlocksRoute(res, path) {
       capabilities: state.capabilities,
       rows: listBuildingUnlockItems(config.repoRoot).map((item) => ({
         ...item,
-        status: buildingUnlockStatus(item.itemId, { ...state, supported })
+        status: buildingUnlockStatusOf(item, { ...state, supported })
       }))
     };
   });
@@ -6405,12 +6408,12 @@ async function buildingUnlockGrantRoute(req, res, path) {
 
     if (target.actorId) {
       // The game's lock on the matching research entry holds for this grant too (see duneDb/researchLock.js).
-      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.catalogId || resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) {
         throw new Error("This game database cannot verify building-set ownership, so the grant was not attempted.");
       }
-      const status = buildingUnlockStatus(resolved.itemId, {
+      const status = buildingUnlockStatusOf(resolved, {
         ...state,
         supported: true
       });

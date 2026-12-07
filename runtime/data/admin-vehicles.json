@@ -10,7 +10,10 @@
       "T5",
       "T6",
       "T6_Polar"
-    ]
+    ],
+    "template_min_build": {
+      "T6_Polar": 2194562
+    }
   },
   {
     "id": "Buggy",
@@ -21,7 +24,10 @@
       "T5_Mining",
       "T6_Combat",
       "T6_Polar"
-    ]
+    ],
+    "template_min_build": {
+      "T6_Polar": 2194562
+    }
   },
   {
     "id": "Tank",
@@ -46,7 +52,10 @@
       "T5_Boost",
       "T6_Combat",
       "T6_Polar"
-    ]
+    ],
+    "template_min_build": {
+      "T6_Polar": 2194562
+    }
   },
   {
     "id": "OrnithopterMedium",
@@ -55,7 +64,10 @@
       "T5_Inventory",
       "T6_Combat",
       "T6_Polar"
-    ]
+    ],
+    "template_min_build": {
+      "T6_Polar": 2194562
+    }
   },
   {
     "id": "OrnithopterTransport",
@@ -63,7 +75,10 @@
     "templates": [
       "T6_Boost",
       "T6_Polar"
-    ]
+    ],
+    "template_min_build": {
+      "T6_Polar": 2194562
+    }
   },
   {
     "id": "TreadWheel",

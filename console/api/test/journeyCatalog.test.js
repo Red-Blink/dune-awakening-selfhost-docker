@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { tagsForJourneyNodeSubtree } from "../src/duneDb/presentation.js";
+import { journeyDisplayName, tagsForJourneyNodeSubtree } from "../src/duneDb/presentation.js";
 
 const cards = JSON.parse(readFileSync(
   new URL("../src/duneDb/journey-cards.json", import.meta.url),
@@ -172,4 +172,101 @@ test("the subtree tag lookup returns the tags of the newly mapped Landsraad step
     ["Contract.Location.Landsraad.SampleRecovery.CanScanForTracks"]);
   // A node name that only shares a prefix is not part of the subtree.
   assert.deepEqual(tagsForJourneyNodeSubtree("DA_LDR_Combat_ClearTh", catalog), []);
+});
+
+// One source for a node's tags: the tag map. A node the map has no entry for falls back to the tags on its card, so the two
+// hand-kept places cannot silently disagree for a card whose entry was never copied. The drift tests above read the two files
+// directly, so they still fail when the files differ, whatever the lookup does.
+test("the subtree tag lookup falls back to the card tags for a node the tag map lacks", () => {
+  const node = "DA_MQ_TheGreatConventionPt3.FourtyFears.Awakening.Awaken";
+  assert.deepEqual(cards[node].ta, ["Journey.Chapter4.Progression.Awakened"]);
+  const withoutNode = { ...catalog, journey_node_tags: { ...catalog.journey_node_tags } };
+  delete withoutNode.journey_node_tags[node];
+  assert.deepEqual(tagsForJourneyNodeSubtree(node, withoutNode), cards[node].ta);
+  // The map alone has nothing for it, so the card is where these tags come from.
+  assert.deepEqual(tagsForJourneyNodeSubtree(node, withoutNode, {}), []);
+  // A parent still gets this node's tags from its card and the other branches' from the map.
+  assert.deepEqual(
+    tagsForJourneyNodeSubtree("DA_MQ_TheGreatConventionPt3", withoutNode).sort(),
+    tagsForJourneyNodeSubtree("DA_MQ_TheGreatConventionPt3", catalog).sort()
+  );
+});
+
+test("the subtree tag lookup uses the tag map's entry when it has one, even an empty one, and never doubles a tag", () => {
+  const fakeCards = { "Root.A": { ta: ["Card.Tag"] }, "Root.B": { ta: ["Card.Other"] }, "Root.C": { ta: ["Card.Same"] }, Other: { ta: ["Card.Elsewhere"] } };
+  const data = { journey_node_tags: { "Root.A": ["Map.Tag"], "Root.B": [], "Root.C": ["Card.Same"] } };
+  assert.deepEqual(tagsForJourneyNodeSubtree("Root", data, fakeCards), ["Map.Tag", "Card.Same"]);
+  assert.deepEqual(tagsForJourneyNodeSubtree("Root", { journey_node_tags: {} }, fakeCards), ["Card.Tag", "Card.Other", "Card.Same"]);
+  // A card that only shares a prefix is not under the node.
+  assert.deepEqual(tagsForJourneyNodeSubtree("Roo", { journey_node_tags: {} }, fakeCards), []);
+  assert.deepEqual(tagsForJourneyNodeSubtree("Root.A", { journey_node_tags: {} }, fakeCards), ["Card.Tag"]);
+});
+
+// The game's own contract titles (runtime/data/journey-tags.json contract_titles). The fixture holds rows copied from the
+// 1.6.0 server paks (m_Settings.Title of each ContractDataAsset); the data file must agree with it.
+const titleSample = JSON.parse(readFileSync(
+  new URL("./fixtures/contract-titles-game-sample.json", import.meta.url),
+  "utf8"
+));
+const contractIds = Object.values(catalog.contract_aliases);
+
+test("every contract title belongs to a contract the catalog lists and tags", () => {
+  const titled = Object.keys(catalog.contract_titles);
+  assert.ok(titled.length > 0);
+  for (const id of titled) {
+    assert.ok(contractIds.includes(id), `${id} is titled but has no contract_aliases entry`);
+    assert.ok(Array.isArray(catalog.contract_tags[id]), `${id} is titled but has no contract_tags entry`);
+  }
+  assert.equal(Object.keys(catalog.contract_aliases).length, new Set(contractIds).size);
+});
+
+test("contract titles are real titles, never placeholders, ids or empty text", () => {
+  for (const [id, title] of Object.entries(catalog.contract_titles)) {
+    assert.equal(typeof title, "string", `${id} title is not text`);
+    assert.ok(title.length > 0, `${id} has an empty title`);
+    assert.equal(title, title.trim(), `${id} title has surrounding whitespace`);
+    assert.ok(!/\s{2,}|[\r\n\t]/.test(title), `${id} title has stray whitespace`);
+    assert.ok(!/^(XX_|PH_|LOC_DEPRECATED)/i.test(title), `${id} has the placeholder title ${title}`);
+    assert.ok(!/^[0-9A-F]{32}$/i.test(title), `${id} title is a bare key hash`);
+    assert.ok(!title.includes("LORE_PICKUPS_AND_CONTRACTS/"), `${id} title is a bare key`);
+    assert.notEqual(title, id, `${id} title equals its id`);
+    assert.notEqual(title, id.replace(/^DA_CT_/, ""), `${id} title equals its short id`);
+  }
+});
+
+test("contract titles match the game dump sample, and placeholder or unresolved titles stay out", () => {
+  for (const row of titleSample.titled) {
+    assert.ok(row.sourceString, `${row.id} fixture has no title`);
+    assert.equal(catalog.contract_titles[row.id], row.sourceString, `${row.id} title differs from the game`);
+  }
+  assert.equal(catalog.contract_titles.DA_CT_PolarCap_CairnHouse_1, "My Missing Mentor");
+  assert.equal(catalog.contract_titles.DA_CT_PolarCap_Chingo1_BareShelves, "Bare Shelves");
+  assert.equal(catalog.contract_titles.DA_CT_PolarCap_Esope_1_PriceOfFreedom, "Off With Their Helms");
+  for (const row of [...titleSample.placeholder, ...titleSample.unresolved]) {
+    assert.ok(contractIds.includes(row.id), `${row.id} is no longer a catalog contract`);
+    assert.equal(catalog.contract_titles[row.id], undefined, `${row.id} must keep its derived name`);
+  }
+  for (const row of titleSample.placeholder) assert.match(row.sourceString, /^(XX_|PH_|LOC_DEPRECATED)/);
+  for (const row of titleSample.unresolved) assert.ok(!row.sourceString, `${row.id} fixture has a title after all`);
+});
+
+test("contract titles cover every catalog contract except the twelve the game gives no real title", () => {
+  const derived = contractIds.filter((id) => !catalog.contract_titles[id]).map((id) => id.replace(/^DA_CT_/, "")).sort();
+  assert.equal(Object.keys(catalog.contract_titles).length, 304);
+  assert.deepEqual(derived, [
+    "Halloween_Day04", "Halloween_Day05", "Halloween_Day09", "Halloween_Day10", "Halloween_Week1_03", "Halloween_Week2_02",
+    "Harko_Intrigue_03", "MTX_Ch1_Journey1_CommsRepair3", "PolarCap_GlasshouseAnnex_1", "PolarCap_RamiAtonement",
+    "PolarCap_Tekna_2_ProperBurial", "Survival1_Scavengers1_02"
+  ]);
+});
+
+// The Journeys filter splits what is typed into words and looks for each in the name, short id and id. A contract's old
+// derived name only inserts spaces into its short id, so every word of it must still be found in the short id.
+test("the name a contract showed before titles stays searchable through its short id", () => {
+  for (const [shortName, id] of Object.entries(catalog.contract_aliases)) {
+    const searchable = `${shortName} ${id}`.toLowerCase();
+    for (const word of journeyDisplayName(shortName).toLowerCase().split(/\s+/)) {
+      assert.ok(searchable.includes(word), `${id}: ${word} would no longer be found`);
+    }
+  }
 });

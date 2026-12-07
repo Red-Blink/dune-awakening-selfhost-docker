@@ -52,3 +52,18 @@ test("every vehicle in the spawn catalog has a game picture under the type the V
     assert.ok(existsSync(resolve(here, "../../web/public/images", entry.file)), `${vehicle.id}: ${entry.file} is not shipped`);
   }
 });
+
+// A template the game gained in a later build carries the first server image build that has it (template_min_build); the
+// catalog command (runtime/scripts/experimental_tanks.py, tested in tests/test_experimental_tanks.py) leaves it out for older
+// builds. 2194562 is the server image of game 1.6.0, the same build the console uses for other 1.6.0 content.
+test("each Polar template names the server build that first has it, and a floor names a listed template", () => {
+  for (const id of ["Sandbike", "Buggy", "OrnithopterLight", "OrnithopterMedium", "OrnithopterTransport"]) {
+    assert.equal(byId.get(id).template_min_build?.T6_Polar, 2194562, `${id} should hide T6_Polar before build 2194562`);
+  }
+  for (const vehicle of vehicles) {
+    for (const [template, build] of Object.entries(vehicle.template_min_build || {})) {
+      assert.ok(vehicle.templates.includes(template), `${vehicle.id}: floor for unlisted template ${template}`);
+      assert.ok(Number.isInteger(build) && build > 0, `${vehicle.id}: ${template} floor must be a build number`);
+    }
+  }
+});

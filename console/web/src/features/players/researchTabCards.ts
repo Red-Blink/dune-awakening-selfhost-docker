@@ -202,13 +202,16 @@ export function researchCardSections(cards: ResearchCard[], filterTerms: string[
     .filter((section) => section.cards.length && (!filterTerms.length || section.shown.length));
 }
 
+// A piece the game keeps locked, as the group unlock endpoint names it: the research key and its display name.
+export type SkippedLockedEntry = { key: string; name?: string };
+
 // What the group unlock endpoint reports (the fields the page reads).
 export type ResearchGroupResult = {
   changed?: boolean;
   unlocked?: string[];
   repaired?: string[];
   alreadyUnlocked?: string[];
-  skippedLocked?: string[];
+  skippedLocked?: SkippedLockedEntry[];
   skippedMissing?: string[];
   leftOut?: number;
   groupMarked?: boolean;
@@ -234,6 +237,17 @@ export function groupLeftOutLine(count: number) {
     : `${count} pieces were left out: the game keeps them locked, or they are not in the game data yet.`;
 }
 
+// Leads the line that names the pieces the game keeps locked; the names are game data and follow it unchanged.
+export const groupLockedLabel = "Locked by the game:";
+const LOCKED_NAMES_SHOWN = 5;
+
+export function groupLockedNamesLine(entries: SkippedLockedEntry[] | undefined) {
+  if (!entries?.length) return "";
+  const names = entries.slice(0, LOCKED_NAMES_SHOWN).map((entry) => entry.name || entry.key);
+  const more = entries.length - names.length;
+  return `${groupLockedLabel} ${names.join(", ")}${more > 0 ? `, and ${more} more` : ""}.`;
+}
+
 export const groupMarkedMessage = "The group entry is marked purchased.";
 export const groupNothingMessage = "Nothing to unlock: every piece that can be unlocked here is done already.";
 export const groupNextLoginMessage = "The player will see it on next login.";
@@ -250,6 +264,8 @@ export function groupResultLines(result: ResearchGroupResult): string[] {
   if (result.groupMarked) lines.push(groupMarkedMessage);
   if (!unlocked && !repaired && !result.groupMarked) lines.push(groupNothingMessage);
   if (leftOut) lines.push(groupLeftOutLine(leftOut));
+  const lockedNames = groupLockedNamesLine(result.skippedLocked);
+  if (lockedNames) lines.push(lockedNames);
   if (result.changed) lines.push(groupNextLoginMessage);
   return lines;
 }
