@@ -132,7 +132,7 @@ describe("BaseLandClaimTab", () => {
     vi.mocked(basesApi.landClaim).mockResolvedValue({ ...claim, map: "PolarCap_1", maxVerticalLevel: 3, maxSegments: 1 });
     renderEditor();
     expect(await screen.findByText("1 / 1")).toBeInTheDocument();
-    expect(screen.getByText(/The game hard-caps it at level 3/)).toBeInTheDocument();
+    expect(screen.getByText("Maximum Vertical Level").parentElement).toHaveTextContent("Maximum Vertical Level 3");
     expect(screen.queryByLabelText("Add segment 2, 0")).not.toBeInTheDocument();
     expect(screen.getByLabelText("Existing segment 1, 0")).toBeInTheDocument();
   });

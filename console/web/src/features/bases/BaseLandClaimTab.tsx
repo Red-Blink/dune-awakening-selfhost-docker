@@ -184,6 +184,8 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
   if (!claim) return <div className="bases-tab-body land-claim-editor"><p role="alert" className="error-text">{status || "Land Claim Editor is unavailable."}</p><button className="secondary-action" onClick={() => void load()}><RefreshCw size={15} />Retry</button></div>;
 
   const maxVertical = Math.max(claim.verticalLevel, claim.maxVerticalLevel);
+  const aboveMapLimit = claim.verticalLevel > claim.maxVerticalLevel
+    || (claim.maxSegments != null && claim.segmentCount > claim.maxSegments);
   return (
     <div className="bases-tab-body land-claim-editor" aria-busy={loading}>
       <div className="land-claim-summary">
@@ -194,6 +196,7 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
       </div>
 
       {claim.duplicateCoordinates > 0 && <p className="land-claim-warning" role="alert"><AlertTriangle size={17} />This claim contains {claim.duplicateCoordinates} duplicated coordinate{claim.duplicateCoordinates === 1 ? "" : "s"}. Repair the duplicate rows before editing.</p>}
+      {aboveMapLimit && <p className="land-claim-warning" role="note"><AlertTriangle size={17} />This claim already exceeds a limit for this map.</p>}
 
       <div className="land-claim-workspace">
         <section className="land-claim-grid-card" aria-label="Horizontal land claim grid">
@@ -240,7 +243,8 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
           <label><span>Vertical Level</span><select value={verticalLevel} disabled={saving || loading} onChange={(event) => setVerticalLevel(Number(event.target.value))}>
             {Array.from({ length: maxVertical - claim.verticalLevel + 1 }, (_, index) => claim.verticalLevel + index).map((level) => <option key={level} value={level}>{level}</option>)}
           </select></label>
-          <p className="muted">Vertical expansion grows equally upward and downward. The game hard-caps it at level {claim.maxVerticalLevel}.</p>
+          <p className="muted">Vertical expansion grows equally upward and downward.</p>
+          <p className="muted"><span>Maximum Vertical Level</span>{" "}<strong>{claim.maxVerticalLevel}</strong></p>
           <dl><dt>Pending Horizontal</dt><dd>{selected.size}</dd><dt>Pending Vertical</dt><dd>{verticalLevel === claim.verticalLevel ? "No Change" : `${claim.verticalLevel} → ${verticalLevel}`}</dd></dl>
           <button className="primary-action" disabled={!canSave} onClick={() => void save()}>{saving ? "Applying…" : "Apply Changes"}</button>
           {selected.size > 0 && <button className="secondary-action" disabled={saving || loading} onClick={() => setSelected(new Set())}>Clear Selection</button>}
