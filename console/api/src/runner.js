@@ -32,6 +32,7 @@ const simpleOperations = {
   networkBindFix: ["network", "fix"],
   storageCleanupImages: ["storage", "cleanup", "--unused-images"],
   storageCleanupBuildCache: ["storage", "cleanup", "--build-cache"],
+  storageCleanupAutomatic: ["storage", "cleanup-automatic"],
   start: ["start"],
   stop: ["stop"],
   updateCheck: ["update", "check"],

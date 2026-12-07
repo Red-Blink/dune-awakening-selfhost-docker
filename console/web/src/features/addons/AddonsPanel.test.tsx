@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { addonsApi, type AddonLifecycle, type CommunityAddonSummary, type InstalledAddon } from "../../api/addons";
+import { addonTestingApi, addonsApi, type AddonLifecycle, type AddonTestBuild, type AddonTestingState, type CommunityAddonSummary, type InstalledAddon } from "../../api/addons";
 import { AddonsPanel } from "./AddonsPanel";
 import { addonUpdateAvailable, hasAddonUpdates } from "./addonVersions";
 import "../../styles.css";
@@ -9,6 +9,10 @@ vi.mock("../../api/addons", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../api/addons")>();
   return {
     ...actual,
+    addonTestingApi: {
+      status: vi.fn(), setEnabled: vi.fn(), upload: vi.fn(), approve: vi.fn(), preview: vi.fn(),
+      rollback: vi.fn(), remove: vi.fn(), bridge: vi.fn()
+    },
     addonsApi: {
       community: vi.fn(),
       installed: vi.fn(),
@@ -58,6 +62,7 @@ const installedAddon: InstalledAddon = {
 beforeEach(() => {
   vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   vi.clearAllMocks();
+  vi.mocked(addonTestingApi.status).mockRejectedValue(new Error("Access denied"));
   vi.mocked(addonsApi.community).mockResolvedValue({ schemaVersion: 1, sourceUrl: "https://example.test/index.json", updatedAt: "", addons: [catalogAddon] });
   vi.mocked(addonsApi.installed).mockResolvedValue({ addons: [installedAddon] });
   vi.mocked(addonsApi.updateCommunity).mockResolvedValue({
@@ -73,6 +78,64 @@ afterEach(() => {
   // Flush pending React effects while their browser API stubs still exist.
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it("shows addon testing only when authorized by the Console", async () => {
+  render(<AddonsPanel pinnedAddons={[]} setPinnedAddons={vi.fn()} selectedAddonId="" clearSelectedAddon={vi.fn()}
+    setAddonUpdateAvailable={vi.fn()} confirmAction={vi.fn()} />);
+  await screen.findByRole("link", { name: catalogAddon.name });
+  expect(addonTestingApi.status).toHaveBeenCalled();
+  expect(screen.queryByRole("button", { name: /Addon Testing/ })).not.toBeInTheDocument();
+});
+
+it("opens approved test builds in a sandbox, reports errors and restores the previous build", async () => {
+  const disabled: AddonTestingState = { enabled: false, current: null, previous: null, maxUploadBytes: 20 * 1024 * 1024 };
+  const enabled = { ...disabled, enabled: true };
+  const build: AddonTestBuild = {
+    buildId: "latest", id: installedAddon.id, name: "Local QA Build", version: installedAddon.version,
+    permissions: ["files:addon-data", "rewards:grant"], previewPermissions: ["files:addon-data"],
+    uploadedAt: "2026-12-07T12:00:00Z", approved: false, sha256: "a".repeat(64)
+  };
+  const previous = { ...build, name: "Previous QA Build", buildId: "previous", approved: true };
+  const uploaded = { ...enabled, current: build, previous };
+  const approved = { ...uploaded, current: { ...build, approved: true } };
+  vi.mocked(addonTestingApi.status).mockResolvedValue(disabled);
+  vi.mocked(addonTestingApi.setEnabled).mockResolvedValue(enabled);
+  vi.mocked(addonTestingApi.upload).mockResolvedValue(uploaded);
+  vi.mocked(addonTestingApi.approve).mockResolvedValue(approved);
+  vi.mocked(addonTestingApi.preview).mockResolvedValue({ src: "/addon-test-preview/example/web/index.html" });
+  vi.mocked(addonTestingApi.bridge).mockRejectedValue(new Error("This action is unavailable in Addon Testing."));
+  vi.mocked(addonTestingApi.rollback).mockResolvedValue({ ...approved, current: previous, previous: approved.current });
+
+  const confirmAction = vi.fn().mockResolvedValue(true);
+  render(<AddonsPanel pinnedAddons={[]} setPinnedAddons={vi.fn()} selectedAddonId="" clearSelectedAddon={vi.fn()}
+    setAddonUpdateAvailable={vi.fn()} confirmAction={confirmAction} />);
+  fireEvent.click(await screen.findByRole("button", { name: "Enable Addon Testing" }));
+  const panel = await screen.findByRole("region", { name: "Addon Testing" });
+  const zip = new File(["fixture"], "test-addon.zip", { type: "application/zip" });
+  fireEvent.change(within(panel).getByLabelText("Addon ZIP"), { target: { files: [zip] } });
+  await within(panel).findByText("Local QA Build", { exact: false });
+  expect(addonTestingApi.upload).toHaveBeenCalledWith(zip, null);
+  expect(within(panel).getByText("Unavailable in Preview")).toBeVisible();
+  expect(within(panel).queryByTitle("Local QA Build")).not.toBeInTheDocument();
+  fireEvent.click(within(panel).getByRole("button", { name: "Approve & Open Preview" }));
+  const iframe = await within(panel).findByTitle("Local QA Build") as HTMLIFrameElement;
+  expect(iframe).toHaveAttribute("sandbox", "allow-scripts");
+  expect(addonTestingApi.approve).toHaveBeenCalledWith(build);
+  expect(addonTestingApi.preview).toHaveBeenCalledWith(build.buildId);
+
+  await act(async () => window.dispatchEvent(new MessageEvent("message", {
+    source: iframe.contentWindow, origin: "null",
+    data: { type: "dune-addon-request", requestId: "1", addonId: build.id, action: "rewards.deliver" }
+  })));
+  await within(panel).findByText(/rewards\.deliver.*unavailable in Addon Testing/);
+  expect(addonTestingApi.bridge).toHaveBeenCalledWith(build.buildId, "rewards.deliver", {});
+  expect(addonsApi.bridge).not.toHaveBeenCalled();
+  fireEvent.click(within(panel).getByRole("button", { name: "Restore Previous Build" }));
+  await within(panel).findByText("Previous QA Build", { exact: false });
+  expect(addonTestingApi.rollback).toHaveBeenCalledWith(build.buildId);
+  expect(within(panel).queryByTitle("Local QA Build")).not.toBeInTheDocument();
+  expect(screen.getByRole("table", { name: "Addons" })).toHaveTextContent(catalogAddon.name);
 });
 
 it("checks GitHub only on explicit refresh and keeps the list visible during backoff", async () => {

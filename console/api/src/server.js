@@ -35,9 +35,11 @@ import { redact } from "./redact.js";
 import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantGroups, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
-import { readJsonBody, readMultipartForm, streamRequestToFile } from "./httpSafety.js";
+import { readJsonBody, readMultipartForm, readRawBody, streamRequestToFile } from "./httpSafety.js";
 import { buildMapStatusResponse, buildMapsListResponse, buildServerStatusResponse, parseBackupAutoStatus, parseBackupListRows, parseSystemBackupAutoStatus } from "./statusParsers.js";
 import { assertInstalledAddonPermission, fetchCommunityAddons, installCommunityAddon, installedAddonContentPath, listInstalledAddons, removeInstalledAddon, setInstalledAddonEnabled, syncInstalledAddonLifecycle, updateCommunityAddon } from "./addons.js";
+import { ADDON_TEST_PREVIEW_PATH, createAddonTesting, TEST_ADDON_ACTIONS } from "./services/addonTesting.js";
+import { serveAddonTestContent } from "./http/addonTestContent.js";
 import { createHardwareStatusProvider, performanceSnapshot as collectPerformanceSnapshot } from "./services/performance.js";
 import { serveStatic, contentTypeForPath } from "./http/staticFiles.js";
 import { discoverServices } from "./services/serviceDiscovery.js";
@@ -120,6 +122,7 @@ import { retireLegacyEdaExchangeBot } from "./services/marketBotRetirement.js";
 import { readSelfUpdateStatus } from "./services/selfUpdateStatus.js";
 import { createWebhookNotifier } from "./services/webhookNotifier.js";
 import { createScheduledMapMessageScheduler } from "./services/scheduledMapMessages.js";
+import { createDockerCleanupSchedule } from "./services/dockerCleanupSchedule.js";
 import { createQaUpdates } from "./services/qaUpdates.js";
 import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig.js";
 import { readRestartHistory } from "./services/restartHistory.js";
@@ -268,6 +271,15 @@ const tasks = new TaskManager(config, {
   }
 });
 
+const dockerCleanupSchedule = createDockerCleanupSchedule(config, {
+  busy: () => tasks.list().some(({ type, status }) =>
+    ["storage", "updates", "setup"].includes(type) && ["queued", "running"].includes(status)),
+  cleanup: () => runDune(config, buildDuneArgs("storageCleanupAutomatic"), {
+    allowedExitCodes: [0, 75], timeoutMs: Math.max(config.commandTimeoutMs, 30 * 60 * 1000)
+  }).catch((error) => ({ code: Number.isInteger(error.code) ? error.code : null })),
+  onResult: (result) => audit(config, null, "server.storage.automatic-cleanup", result)
+});
+
 // Restarts are followed in the restart journal; update checks share the
 // Updates page's caches (see TaskManager.readGameUpdateCheck).
 const webhookNotifier = createWebhookNotifier({
@@ -279,6 +291,7 @@ const webhookNotifier = createWebhookNotifier({
 });
 installAuditShutdownHooks();
 let db = createDb(config);
+const addonTesting = createAddonTesting(config, { mayPreview: (sessionId) => canTestAddons(auth.peekSessionById(sessionId)) });
 const addonDeliveryService = createAddonDeliveryService(config, {
   canRun: (addonId, permission) => {
     try {
@@ -377,6 +390,12 @@ const server = createServer(async (req, res) => {
     }
   }
   try {
+    if (req.url?.startsWith(ADDON_TEST_PREVIEW_PATH)) {
+      const path = new URL(req.url, "http://localhost").pathname.slice(ADDON_TEST_PREVIEW_PATH.length);
+      const [ticket, ...asset] = path.split("/");
+      if (req.method !== "GET" || !/^[a-f0-9]{48}$/.test(ticket) || !asset.length) return json(res, 404, { error: "Not found" });
+      return await serveAddonTestContent(req, res, ticket, addonTesting.content(ticket, decodeURIComponent(asset.join("/"))));
+    }
     if (req.url?.startsWith("/api/")) {
       await handleApi(req, res);
       return;
@@ -439,6 +458,7 @@ setInterval(() => {
   runBackgroundTick("Bases auto-refill", () => autoRefillScheduler.tick());
   runBackgroundTick("Bases water auto-refill", () => autoRefillWaterScheduler.tick());
   runBackgroundTick("Restart queue", restartQueueAutoTick);
+  if (!config.mockMode) runBackgroundTick("Automatic Docker cleanup", () => dockerCleanupSchedule.tick());
 }, 10000).unref?.();
 
 setInterval(() => {
@@ -836,6 +856,22 @@ async function handleApi(req, res) {
   if (path === "/api/server/ports") return commandJson(res, "ports");
   if (path === "/api/server/services") return commandJson(res, "services");
   if (path === "/api/server/doctor") return safeCommandJson(res, "doctor");
+  if (path === "/api/server/storage/cleanup-schedule" && req.method === "GET") {
+    const canConfigure = evaluate(session, "server:storage-cleanup") &&
+      (!bearer || apiKeys.allows(bearer.key, "server:storage-cleanup"));
+    return json(res, 200, { ...dockerCleanupSchedule.publicState(), canConfigure });
+  }
+  if (path === "/api/server/storage/cleanup-schedule" && req.method === "POST") {
+    if (!applyMutationRateLimit(req, res, "server.storage.cleanup-schedule")) return;
+    const body = await readJson(req);
+    if (typeof body.enabled !== "boolean") return json(res, 400, { error: "Enabled must be a boolean." });
+    if (body.enabled && body.confirmation !== "ENABLE AUTOMATIC DOCKER CLEANUP") {
+      return json(res, 400, { error: "Confirm automatic Docker cleanup before enabling it." });
+    }
+    const state = dockerCleanupSchedule.setEnabled(body.enabled);
+    audit(config, req, "server.storage.cleanup-schedule", { enabled: state.enabled });
+    return json(res, 200, { ...state, canConfigure: true });
+  }
   if (path === "/api/server/network-bind/fix" && req.method === "POST") return task(req, res, "server", "networkBindFix", {});
   if (path === "/api/server/storage/cleanup-images" && req.method === "POST") {
     return confirmedTask(req, res, "storage", "storageCleanupImages", {}, "CLEAN UNUSED DOCKER IMAGES");
@@ -1255,6 +1291,7 @@ async function handleApi(req, res) {
   if (path === "/api/admin/broadcast-shutdown" && req.method === "POST") return shutdownBroadcastRoute(req, res);
   if (path === "/api/addons/community") return json(res, 200, await fetchCommunityAddons(undefined, undefined, { refresh: url.searchParams.get("refresh") === "1" }));
   if (path === "/api/addons/installed") return json(res, 200, await installedAddonsRoute());
+  if (action === "addons:testing") return addonTestingRoute(req, res, url);
   if (path === "/api/addons/community/install" && req.method === "POST") {
     const body = await readJson(req);
     const result = await installCommunityAddon(config, body.id, { approvedPermissions: body.approvedPermissions || [] });
@@ -1591,6 +1628,60 @@ async function handleApi(req, res) {
 const bridgeReads = createInFlightShare();
 const shareInFlight = (key, load) => bridgeReads.share(key, load);
 
+function canTestAddons(session) {
+  return !config.authDisabled && ["owner", "admin"].includes(session?.tier) && evaluate(session, "addons:testing");
+}
+
+async function addonTestingRoute(req, res, url) {
+  if (req.authApiKey || !canTestAddons(req.authSession)) {
+    return json(res, 403, { error: "Addon Testing requires an administrator browser session." });
+  }
+  const relative = url.pathname.slice("/api/addons/testing".length);
+  const [, buildId, area] = relative.split("/");
+  if (area === "bridge") {
+    const key = `test:${req.authSession.id}`;
+    const rate = bridgeRateLimiter.check(key);
+    if (!rate.allowed) return json(res, 429, { error: `Bridge rate limit exceeded. Try again in ${rate.retryAfterSeconds}s.` });
+    bridgeRateLimiter.record(key);
+    const context = addonTesting.bridge(buildId);
+    const body = await readJson(req);
+    return dispatchAddonBridgeAction(req, res, context.id, body, String(body.action || ""), context);
+  }
+  if (req.method === "GET") return json(res, 200, addonTesting.publicState());
+  if (!applyMutationRateLimit(req, res, "addons.testing")) return;
+
+  let state;
+  if (relative === "/build" && req.method === "POST") {
+    if (req.headers["content-type"] !== "application/zip") return json(res, 415, { error: "Upload an addon ZIP file." });
+    state = await addonTesting.upload((maxBytes) => {
+      if (Number(req.headers["content-length"]) > maxBytes) {
+        throw Object.assign(new Error("Addon ZIP exceeds the upload limit."), { statusCode: 413 });
+      }
+      return readRawBody(req, maxBytes);
+    }, url.searchParams.get("build"));
+  } else {
+    const body = await readJson(req);
+    if (relative === "") {
+      if (typeof body.enabled !== "boolean") return json(res, 400, { error: "Enabled must be a boolean." });
+      state = addonTesting.setEnabled(body.enabled);
+    } else if (relative === "/approve") {
+      state = addonTesting.approve(body.buildId, body.permissions);
+    } else if (relative === "/rollback") {
+      state = addonTesting.rollback(body.buildId);
+    } else if (relative === "/preview") {
+      const src = addonTesting.openPreview(body.buildId, req.authSession.id);
+      return json(res, 200, { src }, { "cache-control": "no-store" });
+    } else {
+      state = addonTesting.remove(body.buildId);
+    }
+  }
+  audit(config, req, "addons.testing", {
+    operation: relative || "settings", enabled: state.enabled, id: state.current?.id,
+    version: state.current?.version, sha256: state.current?.sha256
+  });
+  return json(res, 200, state);
+}
+
 async function addonBridgeRoute(req, res, path) {
   // The bridge authorizes against the installed addon's manifest, not the
   // caller, so a key could install an addon declaring `database: write` and
@@ -1628,45 +1719,49 @@ async function addonBridgeRoute(req, res, path) {
   return dispatch();
 }
 
-async function dispatchAddonBridgeAction(req, res, id, body, action) {
+async function dispatchAddonBridgeAction(req, res, id, body, action, testContext = null) {
+  if (testContext && !TEST_ADDON_ACTIONS.has(action)) return json(res, 403, { error: "This action is unavailable in Addon Testing." });
+  const authorize = testContext?.authorize || ((permission) => assertInstalledAddonPermission(config, id, permission));
+  const storageConfig = testContext?.storageConfig || config;
+  const auditAction = testContext ? "addons.testing.bridge" : "addons.bridge";
   if (action === "leadership.players.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = authorize("players:read");
     const result = await shareInFlight("addonLeadershipPlayers", () => duneDb.addonLeadershipPlayers(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.summary.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = authorize("players:read");
     const result = await shareInFlight("addonLeadershipPlayers", () => duneDb.addonLeadershipPlayers(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.identity.list") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = authorize("players:read");
     const result = await shareInFlight("addonPlayerIdentities", () => duneDb.addonPlayerIdentities(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.progression.get") {
-    const addon = assertInstalledAddonPermission(config, id, "players:read");
+    const addon = authorize("players:read");
     const playerId = String(body.playerId || "").trim();
     if (!playerId) return json(res, 400, { error: "playerId is required." });
     const result = await duneDb.addonPlayerProgression(db, playerId, loadJourneyTagsData(config.repoRoot));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, playerId, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, playerId, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "addon.storage.get" || action === "addon.storage.list" || action === "addon.storage.put" || action === "addon.storage.delete") {
-    const addon = assertInstalledAddonPermission(config, id, "files:addon-data");
+    const addon = authorize("files:addon-data");
     const writeAction = action === "addon.storage.put" || action === "addon.storage.delete";
-    if (writeAction && !applyMutationRateLimit(req, res, `addon:${id}:${action}`)) return;
+    if (writeAction && !applyMutationRateLimit(req, res, `${auditAction}:${id}:${action}`)) return;
     const result = action === "addon.storage.get"
-      ? readAddonData(config, addon.id, body.key)
+      ? readAddonData(storageConfig, addon.id, body.key)
       : action === "addon.storage.list"
-        ? listAddonData(config, addon.id, body)
+        ? listAddonData(storageConfig, addon.id, body)
         : action === "addon.storage.put"
-          ? await writeAddonData(config, addon.id, body)
-          : await deleteAddonData(config, addon.id, body);
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, key: String(body.key || ""), ok: true });
+          ? await writeAddonData(storageConfig, addon.id, body)
+          : await deleteAddonData(storageConfig, addon.id, body);
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, key: String(body.key || ""), ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "rewards.deliver" || action === "rewards.status" || action === "rewards.list") {
@@ -1694,54 +1789,54 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.health.summary" || action === "ops.health.players" || action === "ops.health.farms" || action === "ops.health.summary.v2") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = action === "ops.health.players"
       ? await shareInFlight("addonOpsHealthPlayers", () => duneDb.addonOpsHealthPlayers(db))
       : action === "ops.health.farms"
         ? await shareInFlight("addonOpsHealthFarms", () => duneDb.addonOpsHealthFarms(db))
         : await shareInFlight("addonOpsHealthSummary", () => duneDb.addonOpsHealthSummary(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.activity.summary") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = await shareInFlight("addonOpsActivitySummary", () => duneDb.addonOpsActivitySummary(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.resources.summary") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = await shareInFlight("addonOpsResourcesSummary", () => duneDb.addonOpsResourcesSummary(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.combat.deaths") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = await shareInFlight("addonOpsCombatDeaths", () => duneDb.addonOpsCombatDeaths(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.economy.summary") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = await shareInFlight("addonOpsEconomySummary", () => duneDb.addonOpsEconomySummary(db));
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "ops.health.containers") {
-    const addon = assertInstalledAddonPermission(config, id, "ops:read");
+    const addon = authorize("ops:read");
     const result = await collectContainerHealth();
     const ok = !result.error;
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok });
     return json(res, 200, { ok, result });
   }
   if (action === "server.hardware.status") {
-    const addon = assertInstalledAddonPermission(config, id, "server:status");
+    const addon = authorize("server:status");
     const result = await hardwareStatus();
-    audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, sensorCount: result.temperatures.length, ok: true });
+    audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, sensorCount: result.temperatures.length, ok: true });
     return json(res, 200, { ok: true, result });
   }
   if (action === "realtime.health" || action === "realtime.objects") {
-    const addon = assertInstalledAddonPermission(config, id, "realtime:read");
+    const addon = authorize("realtime:read");
     try {
       let result;
       if (action === "realtime.health") {
@@ -1751,16 +1846,16 @@ async function dispatchAddonBridgeAction(req, res, id, body, action) {
         // the same rule as the API key scope.
         let allowPlayers = false;
         try {
-          assertInstalledAddonPermission(config, id, "players:read");
+          authorize("players:read");
           allowPlayers = true;
         } catch {}
         result = await realtime.objects({ allowPlayers, ...parseObjectFilter({ kinds: body.kinds, map: body.map }) });
       }
-      audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: true });
+      audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: true });
       return json(res, 200, { ok: true, result });
     } catch (error) {
       if (!(error instanceof RealtimeError)) throw error;
-      audit(config, req, "addons.bridge", { id: addon.id, action, permission: addon.permission, ok: false, error: redact(error.message) });
+      audit(config, req, auditAction, { id: addon.id, action, permission: addon.permission, ok: false, error: redact(error.message) });
       // An agent that is not running is a state the addon shows, not a fault of
       // the call: answer 200 with available:false so a polling addon needs no
       // error handling for it. Bad input stays an error.
@@ -3495,6 +3590,9 @@ async function task(req, res, type, operation, payload, options = {}) {
     return json(res, 400, { error: redact(error?.message || "Unexpected error.") });
   }
   if (await maybeQueueRestart(req, res, type, operation, payload)) return;
+  if (type === "storage" && dockerCleanupSchedule.isRunning()) {
+    return json(res, 409, { error: "Automatic Docker cleanup is already running." });
+  }
   // A server task changes what status/readiness report; don't serve the old answer.
   if (type === "server") statusReads.invalidate();
   // Only `payload` is audited. Secrets travel in options.env, which is never

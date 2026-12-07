@@ -72,6 +72,8 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | POST | `/api/server/network-bind/fix` | Fix network binding issue | None |
 | POST | `/api/server/storage/cleanup-images` | Clean unused Docker images across the host | `confirmation: "CLEAN UNUSED DOCKER IMAGES"` |
 | POST | `/api/server/storage/cleanup-build-cache` | Clean Docker build cache | `confirmation: "CLEAN DOCKER BUILD CACHE"` |
+| GET | `/api/server/storage/cleanup-schedule` | Read automatic Docker cleanup, its next run, and the last result | None |
+| POST | `/api/server/storage/cleanup-schedule` | Enable or disable weekly cleanup of unused images and build cache across the host. Disabled by default. | `enabled` (boolean), `confirmation: "ENABLE AUTOMATIC DOCKER CLEANUP"` when enabling |
 | POST | `/api/server/start` | Start server | None |
 | POST | `/api/server/stop` | Stop server | None |
 | POST | `/api/server/restart` | Restart all services | None |

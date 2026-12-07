@@ -1038,7 +1038,7 @@ export function App() {
       return (
         <div className={`skin-embedded-source skin-embedded-single-${widgetId.replace(".", "-")}`}>
           <LazyTabBoundary label="Loading Database">
-            <DatabasePanel />
+            <DatabasePanel embeddedWidgetId={widgetId} />
           </LazyTabBoundary>
         </div>
       );

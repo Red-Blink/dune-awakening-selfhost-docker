@@ -920,6 +920,8 @@ button.summary-chip-more:hover, button.summary-chip-more:focus-visible { color: 
 .server-control-panel { display: grid; gap: 8px; }
 .server-control-panel .action-row { margin: 6px 0; }
 .server-control-panel .action-section { gap: 8px; padding: 12px; }
+.server-settings-token { display: grid; gap: 8px; padding-block-start: 12px; margin-block-start: 4px; border-block-start: 1px solid var(--border); }
+.server-settings-token h5 { margin: 0; color: var(--title); }
 .restart-history-panel { margin: 6px 0; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--panel-soft); overflow: hidden; }
 .table-wrap.grant-history-table-wrap { max-height: none; }
 .grant-history-table th, .grant-history-table td { padding: 12px; text-align: start; }
@@ -1298,7 +1300,11 @@ button.summary-chip-more:hover, button.summary-chip-more:focus-visible { color: 
 }
 .key-value-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
 .key-value-item { display: grid; gap: 5px; }
-.database-browser-note { margin: -4px 0 12px; max-width: 860px; color: var(--ink-b, #d8c8aa); line-height: 1.45; }
+.database-connection-card { margin-bottom: 12px; }
+.database-connection-heading, .database-connection-summary .key-value-grid { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.database-connection-heading h3 { margin: 0; }
+.database-connection-summary .key-value-item { background: transparent; border: 0; box-shadow: none; padding: 0; }
+.database-connection-card .technical-details { display: block; margin: 0; }
 .database-status-title { margin-bottom: 10px; }
 .database-password-panel { display: grid; gap: 10px; }
 .database-password-panel + .result-panel { margin-top: 12px; }
@@ -1311,6 +1317,7 @@ button.summary-chip-more:hover, button.summary-chip-more:focus-visible { color: 
 .database-pagination-controls select { width: 94px; min-width: 94px; }
 .database-page-indicator { min-width: 110px; text-align: center; }
 .database-edit-panel { display: grid; gap: 12px; }
+.database-edit-panel > p { margin: 0; }
 .database-edit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
 .database-edit-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .database-edit-label small { color: var(--success-text); font-size: 11px; font-weight: 800; letter-spacing: .04em; }
@@ -6732,11 +6739,16 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .addons-page-header h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .addons-page-header .addons-title-status { margin-left: 0; }
 .addons-title-actions {
-  display: grid;
-  grid-template-columns: repeat(2, max-content);
   margin-left: auto;
 }
 .addons-title-actions > * { min-height: 42px; }
+.addon-testing-panel { margin-bottom: 16px; }
+.addon-testing-panel h3 { margin: 0; }
+.addon-testing-toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+.addon-testing-build { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.addon-testing-details summary { color: var(--text-strong); cursor: pointer; }
+.addon-testing-details > p { margin-top: 8px; overflow-wrap: anywhere; }
+.addon-testing-diagnostics { margin: 8px 0 0; padding-inline-start: 22px; max-height: 200px; overflow: auto; overflow-wrap: anywhere; }
 .addons-intro-panel { margin-top: 0; }
 
 @media (min-width: 1180px) {
@@ -6782,7 +6794,7 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
   .care-package-configuration .care-package-builder { grid-template-columns: 1fr; }
   .care-package-configuration .care-package-builder > button { width: 100%; }
   .addons-page-header { align-items: stretch; }
-  .addons-title-actions { width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; }
+  .addons-title-actions { display: grid; width: 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; }
   .addons-title-actions > * { width: 100%; justify-content: center; }
 }
 

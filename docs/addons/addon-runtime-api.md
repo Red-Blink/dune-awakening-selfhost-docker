@@ -190,6 +190,21 @@ it after the iframe closes or the Console restarts. Eligibility scans and
 season-rule evaluation remain the addon's responsibility; third-party
 JavaScript is not executed as an unrestricted server process.
 
+## Testing a local build
+
+Console administrators can open **Addons → Enable Addon Testing** to upload a ZIP
+with `addon.json` at the root. Review the package's preview permissions, then
+select **Approve & Open Preview**. The preview uses the Console's real typed
+read actions and private test storage. SQL, rewards, player messages, and
+scheduled jobs are unavailable from a test build. Use only packages you trust.
+
+**Replace Build** accepts another ZIP with the same version number. The Console
+keeps one current build and one previous build. **Restore Previous Build** also
+restores that build's test storage. **Remove Test Builds** deletes both test
+copies and their data. The Community Addons catalog and installed addons are
+independent of this panel. **Preview Diagnostics** shows recent frontend errors
+and rejected bridge calls from the open test build.
+
 ## Addon Removal
 
 Uninstall disables the addon first, then removes its Console jobs, stored data,

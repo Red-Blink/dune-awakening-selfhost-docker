@@ -201,6 +201,10 @@ export function createAuth(config) {
     if (!raw) return null;
     const [id, sig] = raw.split(".");
     if (!id || !sig || !constantTimeStringEqual(sign(id), sig)) return null;
+    return peekSessionById(id);
+  }
+
+  function peekSessionById(id) {
     const session = sessions.get(id);
     return session && session.expiresAt >= now() ? session : null;
   }
@@ -229,7 +233,7 @@ export function createAuth(config) {
     return session;
   }
 
-  return { makeSession, readSession, revokeSession, peekSession, passwordMatches, requireAuth, readQaGrant, writeQaGrant };
+  return { makeSession, readSession, revokeSession, peekSession, peekSessionById, passwordMatches, requireAuth, readQaGrant, writeQaGrant };
 }
 
 export function setSessionCookie(res, session, config = {}) {

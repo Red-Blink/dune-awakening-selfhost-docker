@@ -3,13 +3,18 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ServerPanel, applyStorageCleanupReport, type HomeTaskResult, type StorageCleanupOperation } from "./ServerPanels";
 
-const mocks = vi.hoisted(() => ({ task: vi.fn(), images: vi.fn(), cache: vi.fn(), doctor: vi.fn().mockResolvedValue({ stdout: "WARN Docker has 6 reclaimable images" }), setStatus: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  task: vi.fn(), images: vi.fn(), cache: vi.fn(), doctor: vi.fn().mockResolvedValue({ stdout: "WARN Docker has 6 reclaimable images" }),
+  schedule: vi.fn(), saveSchedule: vi.fn(), setStatus: vi.fn()
+}));
 const confirmation = vi.fn().mockResolvedValue(true);
+const disabledSchedule = { enabled: false, canConfigure: true, running: false, lastRunAt: null, nextRunAt: null, lastStatus: null };
 vi.mock("../../api/server", () => ({ serverApi: {
   status: vi.fn().mockResolvedValue({ stdout: "" }), readiness: vi.fn().mockResolvedValue({ stdout: "READY: all checks passed" }),
   ports: vi.fn().mockResolvedValue({ stdout: "" }), doctor: mocks.doctor,
   restartSchedule: vi.fn().mockResolvedValue({ stdout: "" }), restartHistory: vi.fn().mockResolvedValue({ rows: [] }),
-  cleanupDockerImages: mocks.images, cleanupDockerBuildCache: mocks.cache, saveConfig: vi.fn()
+  cleanupDockerImages: mocks.images, cleanupDockerBuildCache: mocks.cache, dockerCleanupSchedule: mocks.schedule,
+  saveDockerCleanupSchedule: mocks.saveSchedule, saveConfig: vi.fn()
 } }));
 vi.mock("../../api/setup", () => ({ setupApi: { task: mocks.task } }));
 import { serverApi } from "../../api/server";
@@ -37,6 +42,20 @@ afterEach(() => { cleanup(); vi.useRealTimers(); vi.clearAllMocks(); window.loca
 // navigation, like the section a user left open.
 describe("server settings save navigation", () => {
   beforeEach(() => { window.localStorage.setItem("arrakis.serverControlTab", "configuration"); });
+  it.each(["controls", "configuration"])("opens Manage for the old %s tab with actions above settings", async (previousTab) => {
+    window.localStorage.setItem("arrakis.serverControlTab", previousTab);
+    await act(async () => { render(<Harness />); });
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "Manage", "Health", "Doctor Diagnostics", "Restart History"
+    ]);
+    expect(screen.getByRole("tab", { name: "Manage" })).toHaveAttribute("aria-selected", "true");
+    const headings = screen.getAllByRole("heading", { level: 4 }).map((heading) => heading.textContent);
+    expect(headings).toEqual(["Battlegroup & Service Controls", "Server Settings"]);
+    expect(screen.getByRole("button", { name: "Redeploy" })).toBeVisible();
+    expect(screen.getByLabelText("Restart Service")).toBeVisible();
+    expect(screen.getByLabelText("Current Server Title")).toBeVisible();
+    expect(screen.getByLabelText("Funcom token")).toBeVisible();
+  });
   it.each(["succeeded", "failed"])("keeps tracking the same save and shows its %s result after returning", async status => {
     vi.useFakeTimers();
     const task = { id: "settings", status: "running", logLines: [{ line: "Restarting director so the settings can be published..." }] };
@@ -61,7 +80,43 @@ describe("server settings save navigation", () => {
   });
 });
 describe("storage cleanup navigation", () => {
-  beforeEach(() => { window.localStorage.setItem("arrakis.serverControlTab", "health"); });
+  beforeEach(() => {
+    window.localStorage.setItem("arrakis.serverControlTab", "doctor");
+    mocks.schedule.mockResolvedValue(disabledSchedule);
+  });
+  it("places Doctor Diagnostics immediately after Health and defaults automatic cleanup to off", async () => {
+    window.localStorage.setItem("arrakis.serverControlTab", "health");
+    await act(async () => { render(<Harness />); });
+    const health = screen.getByRole("tab", { name: "Health" });
+    const doctor = screen.getByRole("tab", { name: "Doctor Diagnostics" });
+    expect(health.nextElementSibling).toBe(doctor);
+    expect(screen.queryByRole("heading", { name: "Doctor Diagnostics" })).toBeNull();
+    expect(mocks.schedule).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(doctor); });
+    expect(screen.getByRole("heading", { name: "Doctor Diagnostics" })).toBeVisible();
+    expect(screen.getByRole("checkbox", { name: "Automatic Docker Cleanup" })).not.toBeChecked();
+  });
+  it("saves an explicit opt-in with host-wide confirmation and shows the next run", async () => {
+    let schedule: { enabled: boolean; canConfigure: boolean; running: boolean; lastRunAt: null; nextRunAt: string | null; lastStatus: null } = disabledSchedule;
+    mocks.schedule.mockImplementation(async () => schedule);
+    mocks.saveSchedule.mockImplementation(async (enabled: boolean) => {
+      schedule = { ...schedule, enabled, nextRunAt: enabled ? "2026-12-14T11:00:00.000Z" : null };
+      return schedule;
+    });
+    await act(async () => { render(<Harness />); });
+    const toggle = screen.getByRole("checkbox", { name: "Automatic Docker Cleanup" });
+    confirmation.mockResolvedValueOnce(false);
+    await act(async () => { fireEvent.click(toggle); });
+    expect(mocks.saveSchedule).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(toggle); });
+    expect(confirmation.mock.calls[0][0]).toContain("across this Docker host");
+    expect(mocks.saveSchedule).toHaveBeenCalledWith(true);
+    expect(toggle).toBeChecked();
+    expect(screen.getByText("Next Cleanup")).toBeVisible();
+    await act(async () => { fireEvent.click(toggle); });
+    expect(mocks.saveSchedule).toHaveBeenCalledWith(false);
+    expect(toggle).not.toBeChecked();
+  });
   it("explains host-wide image removal and runs nothing when confirmation is declined", async () => {
     confirmation.mockResolvedValueOnce(false);
     await act(async () => { render(<Harness />); });
