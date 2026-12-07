@@ -508,10 +508,14 @@ export function normalizePlan(input = {}) {
   const players = Array.isArray(input.players) ? input.players : [];
   const bases = Array.isArray(input.bases) ? input.bases : [];
   if (players.length > 500 || bases.length > 500) throw new ServerTransferError("The transfer plan is too large.");
+  const playerIds = new Set();
+  const baseIds = new Set();
   return {
     players: players.map((p) => {
       const fls = String(p?.fls || "").toUpperCase();
       if (!/^[0-9A-F]{8,64}$/.test(fls)) throw new ServerTransferError("Invalid FLS id in the transfer plan.");
+      if (playerIds.has(fls)) throw new ServerTransferError("A player appears more than once in the transfer plan.");
+      playerIds.add(fls);
       const mode = String(p?.mode || "skip");
       if (!PLAYER_MODES.has(mode)) throw new ServerTransferError(`Invalid player mode "${mode}".`);
       const merge = p?.merge || {};
@@ -529,6 +533,8 @@ export function normalizePlan(input = {}) {
     bases: bases.map((b) => {
       const totemId = String(b?.totemId || "");
       if (!ID_PATTERN.test(totemId)) throw new ServerTransferError("Invalid base id in the transfer plan.");
+      if (baseIds.has(totemId)) throw new ServerTransferError("A base appears more than once in the transfer plan.");
+      baseIds.add(totemId);
       const owner = String(b?.owner || "unassigned");
       const placement = String(b?.placement || "world");
       if (!BASE_OWNER_MODES.has(owner)) throw new ServerTransferError(`Invalid base owner mode "${owner}".`);

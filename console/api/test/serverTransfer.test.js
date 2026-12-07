@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyServerTransfer,
   baseFootprint,
   findFreePosition,
   findOverlaps,
@@ -9,6 +10,73 @@ import {
   openSourceDb,
   ServerTransferError
 } from "../src/serverTransfer.js";
+
+test("transfer plans reject duplicate players and bases before any import", () => {
+  assert.throws(() => normalizePlan({ players: [
+    { fls: "9abcdef0", mode: "merge" }, { fls: "9ABCDEF0", mode: "merge" }
+  ] }), /player appears more than once/);
+  assert.throws(() => normalizePlan({ bases: [
+    { totemId: "42" }, { totemId: 42 }
+  ] }), /base appears more than once/);
+});
+
+test("character transfer dry runs roll back and write failures leave no partial import", async () => {
+  const fls = "9ABCDEF0";
+  const plan = { players: [{ fls, mode: "create" }] };
+  const sourcePlayer = { fls, character_name: "Test", online_status: "Offline", controller_id: "5" };
+  const read = (sql, players) => {
+    if (sql.includes("from dune.applied_patches")) return { rows: [{ checksum: "matching", count: 1 }] };
+    if (sql.includes("from dune.player_state")) return { rows: players };
+    if (sql.includes("from dune.totems") || sql.includes("from dune.world_partition")) return { rows: [] };
+    assert.fail(sql);
+  };
+  const source = {
+    query: async (sql) => read(sql, [sourcePlayer]),
+    transaction: async (fn) => fn({ query: async (sql, args) => {
+      assert.match(sql, /character_transfer_export/);
+      assert.deepEqual(args, [fls]);
+      return { rows: [{ data: "{}" }] };
+    } })
+  };
+  const committed = [];
+  let failAfterInsert = false;
+  let backups = 0;
+  const target = {
+    query: async (sql) => read(sql, []),
+    transaction: async (fn) => {
+      const staged = [];
+      const result = await fn({ query: async (sql, args) => {
+        if (sql.startsWith("set local ")) return { rows: [] };
+        if (sql.includes("character_transfer_import")) {
+          assert.deepEqual(args, ["{}", fls, "Test"]);
+          staged.push(fls);
+          return { rows: [{ id: "50" }] };
+        }
+        if (sql.includes("where player_controller_id")) {
+          if (failAfterInsert) throw new Error("simulated write failure");
+          return { rows: [{ character_id: "51", pawn_id: "52" }] };
+        }
+        assert.fail(sql);
+      } });
+      committed.push(...staged);
+      return result;
+    }
+  };
+  const options = { beforeWrite: async () => { backups += 1; } };
+  assert.equal((await applyServerTransfer(source, target, plan, options)).players[0].characterId, "51");
+  assert.deepEqual(committed, []);
+  assert.equal(backups, 0);
+
+  failAfterInsert = true;
+  await assert.rejects(applyServerTransfer(source, target, { ...plan, dryRun: false }, options), /simulated write failure/);
+  assert.deepEqual(committed, []);
+  assert.equal(backups, 1);
+
+  failAfterInsert = false;
+  assert.equal((await applyServerTransfer(source, target, { ...plan, dryRun: false }, options)).dryRun, false);
+  assert.deepEqual(committed, [fls]);
+  assert.equal(backups, 2);
+});
 
 
 // A key-shaped placeholder, assembled at runtime so secret scanners do not
