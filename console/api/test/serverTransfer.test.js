@@ -1,0 +1,252 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  applyServerTransfer,
+  baseFootprint,
+  findFreePosition,
+  findOverlaps,
+  normalizePlan,
+  normalizeSourceSettings,
+  openSourceDb,
+  ServerTransferError
+} from "../src/serverTransfer.js";
+
+test("transfer plans reject duplicate players and bases before any import", () => {
+  assert.throws(() => normalizePlan({ players: [
+    { fls: "9abcdef0", mode: "merge" }, { fls: "9ABCDEF0", mode: "merge" }
+  ] }), /player appears more than once/);
+  assert.throws(() => normalizePlan({ bases: [
+    { totemId: "42" }, { totemId: 42 }
+  ] }), /base appears more than once/);
+});
+
+test("character transfer dry runs roll back and write failures leave no partial import", async () => {
+  const fls = "9ABCDEF0";
+  const plan = { players: [{ fls, mode: "create" }] };
+  const sourcePlayer = { fls, character_name: "Test", online_status: "Offline", controller_id: "5" };
+  const read = (sql, players) => {
+    if (sql.includes("from dune.applied_patches")) return { rows: [{ checksum: "matching", count: 1 }] };
+    if (sql.includes("from dune.player_state")) return { rows: players };
+    if (sql.includes("from dune.totems") || sql.includes("from dune.world_partition")) return { rows: [] };
+    assert.fail(sql);
+  };
+  const source = {
+    query: async (sql) => read(sql, [sourcePlayer]),
+    transaction: async (fn) => fn({ query: async (sql, args) => {
+      assert.match(sql, /character_transfer_export/);
+      assert.deepEqual(args, [fls]);
+      return { rows: [{ data: "{}" }] };
+    } })
+  };
+  const committed = [];
+  let failAfterInsert = false;
+  let backups = 0;
+  const target = {
+    query: async (sql) => read(sql, []),
+    transaction: async (fn) => {
+      const staged = [];
+      const result = await fn({ query: async (sql, args) => {
+        if (sql.startsWith("set local ")) return { rows: [] };
+        if (sql.includes("character_transfer_import")) {
+          assert.deepEqual(args, ["{}", fls, "Test"]);
+          staged.push(fls);
+          return { rows: [{ id: "50" }] };
+        }
+        if (sql.includes("where player_controller_id")) {
+          if (failAfterInsert) throw new Error("simulated write failure");
+          return { rows: [{ character_id: "51", pawn_id: "52" }] };
+        }
+        assert.fail(sql);
+      } });
+      committed.push(...staged);
+      return result;
+    }
+  };
+  const options = { beforeWrite: async () => { backups += 1; } };
+  assert.equal((await applyServerTransfer(source, target, plan, options)).players[0].characterId, "51");
+  assert.deepEqual(committed, []);
+  assert.equal(backups, 0);
+
+  failAfterInsert = true;
+  await assert.rejects(applyServerTransfer(source, target, { ...plan, dryRun: false }, options), /simulated write failure/);
+  assert.deepEqual(committed, []);
+  assert.equal(backups, 1);
+
+  failAfterInsert = false;
+  assert.equal((await applyServerTransfer(source, target, { ...plan, dryRun: false }, options)).dryRun, false);
+  assert.deepEqual(committed, [fls]);
+  assert.equal(backups, 2);
+});
+
+
+// A key-shaped placeholder, assembled at runtime so secret scanners do not
+// read the test source as a private key block.
+const PEM_LABEL = ["OPENSSH", "PRIVATE", "KEY"].join(" ");
+const fakeKey = (body) => `-----BEGIN ${PEM_LABEL}-----\n${body}\n-----END ${PEM_LABEL}-----`;
+const base = (totemId, x, y, footprint = 6500, extra = {}) => ({
+  totemId, name: `Base ${totemId}`, map: "HaggaBasin", dimensionIndex: 0, location: { x, y, z: 1000 }, footprint, ...extra
+});
+
+test("baseFootprint uses the land claim radius, or the farthest piece plus a margin", () => {
+  assert.equal(baseFootprint(6491, 2000), 6491);
+  assert.equal(baseFootprint(6491, 9000), 10000);
+  assert.equal(baseFootprint(0, 0), 6500);
+});
+
+test("findOverlaps only counts bases on the same map and dimension closer than both footprints", () => {
+  const imported = base("1", 0, 0);
+  const obstacles = [
+    base("2", 10000, 0),                                   // 10000 < 13000: overlap
+    base("3", 20000, 0),                                   // far enough
+    base("4", 0, 0, 6500, { map: "DeepDesert" }),          // other map
+    base("5", 0, 0, 6500, { dimensionIndex: 1 })           // other dimension
+  ];
+  const hits = findOverlaps(imported, imported.location, obstacles);
+  assert.deepEqual(hits.map((h) => h.totemId), ["2"]);
+  assert.equal(hits[0].distance, 10000);
+  assert.equal(hits[0].required, 13000);
+});
+
+test("findFreePosition keeps a free base where it is", () => {
+  const result = findFreePosition(base("1", 0, 0), [base("2", 50000, 0)]);
+  assert.deepEqual(result, { x: 0, y: 0, z: 1000, moved: 0, offset: { x: 0, y: 0 } });
+});
+
+test("findFreePosition moves an overlapping base to the nearest free ring without changing height", () => {
+  const imported = base("1", 0, 0);
+  const result = findFreePosition(imported, [base("2", 0, 0)], { step: 1000 });
+  assert.ok(result, "a free spot exists");
+  assert.equal(result.z, 1000);
+  // Exactly the first ring that clears both footprints (13000 apart).
+  assert.equal(result.moved, 13000);
+  assert.ok(Math.hypot(result.x, result.y) >= 13000 - 0.01);
+  assert.deepEqual(findOverlaps(imported, result, [base("2", 0, 0)]), []);
+});
+
+test("findFreePosition avoids every obstacle and gives up beyond the search radius", () => {
+  const imported = base("1", 0, 0);
+  const ring = [base("2", 0, 0), base("3", 14000, 0), base("4", -14000, 0)];
+  const result = findFreePosition(imported, ring, { step: 1000 });
+  assert.ok(result);
+  assert.deepEqual(findOverlaps(imported, result, ring), []);
+  assert.equal(findFreePosition(imported, [base("2", 0, 0, 1e9)], { step: 1000, maxRings: 3 }), null);
+});
+
+test("normalizeSourceSettings applies AMP defaults and rejects unsafe values", () => {
+  assert.deepEqual(normalizeSourceSettings({}), { host: "127.0.0.1", port: 15532, database: "dune", user: "postgres", password: "" });
+  assert.throws(() => normalizeSourceSettings({ host: "a b" }), ServerTransferError);
+  assert.throws(() => normalizeSourceSettings({ port: 70000 }), /port/);
+  assert.throws(() => normalizeSourceSettings({ database: "dune;drop" }), /database/);
+  assert.throws(() => normalizeSourceSettings({ user: "x'--" }), /user/);
+});
+
+test("normalizePlan defaults to a dry run and validates every entry", () => {
+  const plan = normalizePlan({
+    players: [{ fls: "A1B2C3D4E5F60718", mode: "merge", merge: { itemIds: ["12", "12", "13"], progression: true, buildingSets: "yes" } }],
+    bases: [{ totemId: "23" }]
+  });
+  assert.equal(plan.dryRun, true);
+  assert.deepEqual(plan.players[0].merge, { itemIds: ["12", "13"], progression: true, specializations: false, buildingSets: false });
+  assert.deepEqual(plan.bases[0], { totemId: "23", owner: "unassigned", placement: "world" });
+  assert.equal(normalizePlan({ dryRun: false }).dryRun, false);
+  assert.throws(() => normalizePlan({ players: [{ fls: "nothex!", mode: "merge" }] }), /FLS/);
+  assert.throws(() => normalizePlan({ players: [{ fls: "ABCDEF12", mode: "delete" }] }), /mode/);
+  assert.throws(() => normalizePlan({ players: [{ fls: "ABCDEF12", mode: "merge", merge: { itemIds: ["1; drop"] } }] }), /Invalid id/);
+  assert.throws(() => normalizePlan({ bases: [{ totemId: "23", placement: "moon" }] }), /placement/);
+});
+
+test("the source connection is read-only and its transactions are always rolled back", async () => {
+  const log = [];
+  let poolOptions;
+  class FakePool {
+    constructor(options) { poolOptions = options; }
+    on() {}
+    query(text) { log.push(`pool:${text}`); return { rows: [] }; }
+    connect() {
+      return { query: async (text) => { log.push(text); return { rows: [] }; }, release: () => log.push("release") };
+    }
+    end() {}
+  }
+  const source = openSourceDb(normalizeSourceSettings({}), { PoolImpl: FakePool });
+  assert.match(poolOptions.options, /default_transaction_read_only=on/);
+  const value = await source.transaction(async (tx) => { await tx.query("insert into pg_temp.export_data values (1)"); return 42; });
+  assert.equal(value, 42);
+  assert.deepEqual(log, ["begin read write", "insert into pg_temp.export_data values (1)", "rollback", "release"]);
+  log.length = 0;
+  await assert.rejects(source.transaction(async () => { throw new Error("boom"); }), /boom/);
+  assert.deepEqual(log, ["begin read write", "rollback", "release"]);
+});
+
+test("imported bases that already stand side by side are not pushed apart; a moved one avoids them", async () => {
+  const { analyzeServerTransfer } = await import("../src/serverTransfer.js");
+  const rows = (bases) => ({ rows: bases.map((b) => ({ totem_id: b.id, map: "HaggaBasin", partition_id: "1", partition_map: "Survival_1", dimension_index: 0, x: b.x, y: b.y, z: 0, claim_radius: 6500, name: b.id, building_id: b.id, pieces: 1, extent: 0, placeables: 0, controller_id: null })) });
+  const fakeDb = (bases) => ({
+    query: async (sql) => {
+      if (sql.includes("from dune.player_state ps")) return { rows: [] };
+      if (sql.includes("from dune.totems")) return rows(bases);
+      if (sql.includes("applied_patches")) return { rows: [{ checksum: "x", count: 1 }] };
+      return { rows: [{ partition_id: "1", map: "Survival_1", dimension_index: 0 }] };
+    }
+  });
+  // Source bases A and B are 5000 apart (closer than two claims) and coexist;
+  // target base T sits on A.
+  const source = fakeDb([{ id: "1", x: 0, y: 0 }, { id: "2", x: 5000, y: 0 }]);
+  const target = fakeDb([{ id: "9", x: 0, y: 0 }]);
+  const a = await analyzeServerTransfer(source, target);
+  const [A, B] = a.bases;
+  assert.equal(A.overlaps.length, 1, "A overlaps the target base");
+  assert.equal(B.overlaps.length, 1, "B overlaps the target base too (5000 < 13000)");
+  assert.ok(A.suggested.moved > 0 && B.suggested.moved > 0);
+  // Neither lands on the target base nor on the other's final spot.
+  assert.ok(Math.hypot(A.suggested.x - B.suggested.x, A.suggested.y - B.suggested.y) >= 13000 - 1);
+  const far = await analyzeServerTransfer(fakeDb([{ id: "1", x: 0, y: 0 }, { id: "2", x: 5000, y: 0 }]), fakeDb([{ id: "9", x: 900000, y: 0 }]));
+  assert.deepEqual(far.bases.map((b) => [b.overlaps.length, b.suggested.moved]), [[0, 0], [0, 0]], "coexisting source bases stay put");
+});
+
+test("SSH settings validation, AMP port discovery and ssh error messages", async () => {
+  const { normalizeSshSettings, parseAmpPorts, pickAmpPort, sshFailureMessage } = await import("../src/sourceTunnel.js");
+  const key = fakeKey("AAAA");
+  assert.equal(normalizeSshSettings(null), null);
+  assert.equal(normalizeSshSettings({ host: "" }), null);
+  assert.deepEqual(normalizeSshSettings({ host: "203.0.113.9", user: "root", privateKey: `${key}\r\n` }), { host: "203.0.113.9", port: 22, user: "root", privateKey: `${key}\n`, instance: "" });
+  assert.throws(() => normalizeSshSettings({ host: "a b", user: "root", privateKey: key }), /SSH host/);
+  assert.throws(() => normalizeSshSettings({ host: "h", user: "root;rm", privateKey: key }), /SSH user/);
+  assert.throws(() => normalizeSshSettings({ host: "h", user: "root", privateKey: "ssh-ed25519 AAAA public" }), /private key/);
+  assert.throws(() => normalizeSshSettings({ host: "h", user: "root", privateKey: key, instance: "../x" }), /instance/);
+
+  const found = parseAmpPorts("/home/amp/.ampdata/instances/dune01/duneawakening/server/state/ports.env:DUNE_PG_PORT=15632\n/home/amp/.ampdata/instances/test/duneawakening/server/state/ports.env:DUNE_PG_PORT=15732\nnoise");
+  assert.deepEqual(found, [{ instance: "dune01", port: 15632 }, { instance: "test", port: 15732 }]);
+  assert.deepEqual(pickAmpPort(found, "test"), { instance: "test", port: 15732 });
+  assert.throws(() => pickAmpPort(found), /Several AMP Dune instances/);
+  assert.throws(() => pickAmpPort([]), /No AMP Dune instance/);
+  assert.deepEqual(pickAmpPort(found.slice(0, 1)), { instance: "dune01", port: 15632 });
+
+  const ssh = { host: "h", port: 22, user: "u" };
+  assert.match(sshFailureMessage("u@h: Permission denied (publickey).", ssh), /refused/);
+  assert.match(sshFailureMessage("Host key verification failed.", ssh), /host key/);
+  assert.match(sshFailureMessage("ssh: connect to host h port 22: Connection refused", ssh), /No SSH connection/);
+});
+
+test("SSH password login settings", async () => {
+  const { normalizeSshSettings, sshFailureMessage } = await import("../src/sourceTunnel.js");
+  assert.deepEqual(normalizeSshSettings({ host: "h", user: "root", password: "pw" }), { host: "h", port: 22, user: "root", password: "pw", instance: "" });
+  assert.throws(() => normalizeSshSettings({ host: "h", user: "root", password: "a\nb" }), /password/);
+  assert.throws(() => normalizeSshSettings({ host: "h", user: "root", password: "pw", privateKey: fakeKey("A") }), /not both/);
+  assert.throws(() => normalizeSshSettings({ host: "h", user: "root" }), /password, or paste/);
+  assert.match(sshFailureMessage("Permission denied (password).", { host: "h", user: "root", password: "x" }), /PasswordAuthentication/);
+});
+
+test("database probes report each side separately", async () => {
+  const { probeTarget, probeSource, databasesUnavailable } = await import("../src/serverTransfer.js");
+  const ok = { query: async () => ({ rows: [{}] }) };
+  const refused = { query: async () => { throw new Error("connect ECONNREFUSED 127.0.0.1:15432"); } };
+  const unreachable = { query: async () => { const e = new Error("x"); e.code = "source_unreachable"; throw e; } };
+  assert.deepEqual(await probeTarget(ok), { state: "ok" });
+  assert.equal((await probeTarget(refused)).state, "down");
+  assert.equal((await probeSource(unreachable)).state, "unreachable");
+  const error = databasesUnavailable({ target: { state: "down" }, source: { state: "ok" } });
+  assert.equal(error.code, "databases_unavailable");
+  assert.equal(error.statusCode, 503);
+  assert.match(error.message, /Dune Docker database \(target\)/);
+  assert.doesNotMatch(error.message, /source/);
+});

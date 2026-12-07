@@ -3,7 +3,7 @@ import { supportsStoredVehicleDelete } from "../src/duneDb.js";
 import { journeyCards } from "../src/duneDb/journeyProgress.js";
 import { researchDisplayName } from "../src/duneDb/presentation.js";
 import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
-import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
+import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, playerSpecs, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -219,6 +219,8 @@ test("player portal calculates normal and spice generator fuel with their game d
   assert.deepEqual(result.get("133"), {
     fuelCells: 51,
     generatorCount: 2,
+    fuelCapacity: 998,
+    fuelCapacityComplete: true,
     windtrapCount: 0,
     runtimeSeconds: 10800,
     unstockedCount: 0,
@@ -234,7 +236,8 @@ test("player portal calculates normal and spice generator fuel with their game d
         fuelCells: 49,
         generatorCount: 1,
         runtimeSeconds: 176400,
-        unstockedCount: 0
+        unstockedCount: 0,
+        fuelCapacity: 499
       },
       {
         type: "spice",
@@ -243,7 +246,8 @@ test("player portal calculates normal and spice generator fuel with their game d
         fuelCells: 2,
         generatorCount: 1,
         runtimeSeconds: 10800,
-        unstockedCount: 0
+        unstockedCount: 0,
+        fuelCapacity: 499
       }
     ]
   });
@@ -1738,6 +1742,82 @@ test("player vitals reports health, hydration, and spice addiction with derived 
   assert.equal(result.frostbiteStacks, null);
 });
 
+function specsDb({ keystoneRows, keystonesTablesExist = true, calls = [] }) {
+  return {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) {
+        const table = String(values[0] || "");
+        if (/keystone/.test(table)) return { rows: [{ exists: keystonesTablesExist }] };
+        return { rows: [{ exists: true }] };
+      }
+      if (text.includes("information_schema.columns")) return { rows: [] };
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 91, account_id: 201, controller_id: 301, player_state_id: 1, online_status: "Offline" }] };
+      }
+      if (text.includes("from dune.specialization_tracks")) {
+        return { rows: [{ player_id: 301, track_type: "Combat", xp_amount: 10, level: 4 }] };
+      }
+      if (text.includes("from dune.specialization_keystones_map")) {
+        assert.deepEqual(values, [301]);
+        return { rows: keystoneRows };
+      }
+      return { rows: [] };
+    }
+  };
+}
+
+test("player specs list each track's keystones by name and owned flag, and the counts agree with the list", async () => {
+  const calls = [];
+  const result = await playerSpecs(specsDb({
+    calls,
+    keystoneRows: [
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint1", owned: true },
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint2", owned: false },
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint3", owned: true },
+      { track_type: "Gathering", name: "Gathering_GatheringKeystone_SkillPoint1", owned: false }
+    ]
+  }), "91");
+  const rows = new Map(result.rows.map((row) => [row.track_type, row]));
+  assert.deepEqual(rows.get("Combat").keystones, [
+    { name: "Combat_CombatKeystone_SkillPoint1", owned: true },
+    { name: "Combat_CombatKeystone_SkillPoint2", owned: false },
+    { name: "Combat_CombatKeystone_SkillPoint3", owned: true }
+  ]);
+  assert.equal(rows.get("Combat").keystone_count, 2);
+  assert.equal(rows.get("Combat").keystone_total, 3);
+  assert.equal(rows.get("Combat").has_keystone, false);
+  assert.deepEqual(rows.get("Gathering").keystones, [{ name: "Gathering_GatheringKeystone_SkillPoint1", owned: false }]);
+  assert.equal(rows.get("Gathering").keystone_count, 0);
+  // a track with no keystones in the map answers an empty list, not a missing key
+  assert.deepEqual(rows.get("Sabotage").keystones, []);
+  assert.equal(rows.get("Sabotage").keystone_total, 0);
+  // no database id leaves the keystone entries
+  for (const row of result.rows) for (const keystone of row.keystones) assert.deepEqual(Object.keys(keystone).sort(), ["name", "owned"]);
+  // one read, ids used only inside the query
+  const keystoneCalls = calls.filter((call) => call.text.includes("from dune.specialization_keystones_map"));
+  assert.equal(keystoneCalls.length, 1);
+  assert.doesNotMatch(keystoneCalls[0].text, /\b(m\.id|p\.keystone_id)\s+as\b/);
+});
+
+test("player specs mark a track fully owned when every keystone is owned", async () => {
+  const result = await playerSpecs(specsDb({
+    keystoneRows: [
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint1", owned: true },
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint2", owned: true }
+    ]
+  }), "91");
+  const combat = result.rows.find((row) => row.track_type === "Combat");
+  assert.equal(combat.has_keystone, true);
+  assert.equal(combat.keystone_count, 2);
+});
+
+test("player specs answer empty keystone lists, and keystones: false, when the keystone tables are missing", async () => {
+  const result = await playerSpecs(specsDb({ keystoneRows: [], keystonesTablesExist: false }), "91");
+  assert.equal(result.capabilities.keystones, false);
+  for (const row of result.rows) assert.deepEqual(row.keystones, []);
+});
+
 function heatColdDb(gasRow) {
   return {
     query: async (text, values = []) => {
@@ -2839,6 +2919,36 @@ test("listVehicles filters a player's owned and shared vehicles and labels acces
   assert.deepEqual(mainQuery.values.slice(0, 2), [77, 88]);
   assert.match(mainQuery.text, /vc\.owner_account_id=\$1 or viewer\.rank is not null/);
   assert.match(mainQuery.text, /par\.player_id=\$2/);
+});
+
+test("portalGeneratorFuel reports fuel capacity per type and per base, counting only what the totals count", async () => {
+  const db = {
+    query: async (text) => {
+      if (text.includes("from generator_runtime group by")) return { rows: [
+        { base_id: "1006", generator_type: "fuel", generator_count: 2, fuel_cells: 45, runtime_seconds: 7200, unstocked_count: 0 },
+        { base_id: "1006", generator_type: "spice", generator_count: 1, fuel_cells: 100, runtime_seconds: 9000, unstocked_count: 0 },
+        { base_id: "1006", generator_type: "windTurbineOmni", generator_count: 3, fuel_cells: 10, runtime_seconds: 500, unstocked_count: 1 },
+        { base_id: "1006", generator_type: "windtrap", generator_count: 2, fuel_cells: 4, runtime_seconds: 800, unstocked_count: 0 },
+        { base_id: "1007", generator_type: "isotope", generator_count: 1, fuel_cells: 20, runtime_seconds: 100, unstocked_count: 0 },
+        { base_id: "1007", generator_type: "fuel", generator_count: 1, fuel_cells: 5, runtime_seconds: 60, unstocked_count: 0 }
+      ] };
+      return { rows: [] };
+    }
+  };
+  const byBase = await portalGeneratorFuel(db, ["1006", "1007"]);
+  const full = byBase.get("1006");
+  // fuel 2 x 499 + spice 1 x 499 + omni turbines 3 x 499; windtraps are not power and stay out
+  assert.equal(full.fuelCapacity, 2 * 499 + 499 + 3 * 499);
+  assert.equal(full.fuelCapacityComplete, true);
+  assert.equal(full.fuelCells, 45 + 100 + 10);
+  const perType = new Map(full.generators.map((generator) => [generator.type, generator]));
+  assert.equal(perType.get("fuel").fuelCapacity, 998);
+  assert.equal(perType.get("windtrap").fuelCapacity, 2 * 5);
+  // an uncapped type (isotope) has no capacity and makes the base sum a floor
+  const partial = byBase.get("1007");
+  assert.equal(partial.generators.find((generator) => generator.type === "isotope").fuelCapacity, null);
+  assert.equal(partial.fuelCapacity, 499);
+  assert.equal(partial.fuelCapacityComplete, false);
 });
 
 function storedVehiclesDb(calls) {
@@ -3956,7 +4066,7 @@ test("list bases returns rows with piece and placeable counts and a total count"
   assert.deepEqual(result.rows, [
     // partitionMap/dimensionIndex are empty here because this fake db reports
     // no dune.world_partition -- the guarded branch, not a missing value.
-    { base_id: "1006", name: "Sietch One", base_type: "Sub-Fief", owner_name: "Leader One", map: "TheDeepDesert", partition_id: 8, partitionMap: "", dimensionIndex: 0, x: 100, y: 200, z: 30, piece_count: 589, placeable_count: 126, shared_with: [{ name: "Ally Two", rank: 2, label: "Co-Owner" }], generatorDataAvailable: true, generatorCount: 0, windtrapCount: 0, fuelCells: 0, generatorRuntimeSeconds: 0, generatorUptimeMultiplier: 1, generatorUptimeEventLabel: "", generatorUptimeEventEndsAt: "", generatorUnstockedCount: 0, generatorAllUnstocked: false, generators: [] }
+    { base_id: "1006", name: "Sietch One", base_type: "Sub-Fief", owner_name: "Leader One", map: "TheDeepDesert", partition_id: 8, partitionMap: "", dimensionIndex: 0, x: 100, y: 200, z: 30, piece_count: 589, placeable_count: 126, shared_with: [{ name: "Ally Two", rank: 2, label: "Co-Owner" }], generatorDataAvailable: true, generatorCount: 0, windtrapCount: 0, fuelCells: 0, generatorFuelCapacity: 0, generatorFuelCapacityComplete: true, generatorRuntimeSeconds: 0, generatorUptimeMultiplier: 1, generatorUptimeEventLabel: "", generatorUptimeEventEndsAt: "", generatorUnstockedCount: 0, generatorAllUnstocked: false, generators: [] }
   ]);
 });
 
@@ -4239,8 +4349,10 @@ test("list bases enriches rows with generator fuel and runtime data", async () =
   assert.equal(result.rows[0].generatorUnstockedCount, 0);
   assert.equal(result.rows[0].generatorAllUnstocked, false);
   assert.deepEqual(result.rows[0].generators, [
-    { type: "fuel", name: "Fuel-Powered Generator", fuelName: "Fuel Cell", fuelCells: 10, generatorCount: 2, runtimeSeconds: 36000, unstockedCount: 0 }
+    { type: "fuel", name: "Fuel-Powered Generator", fuelName: "Fuel Cell", fuelCells: 10, generatorCount: 2, runtimeSeconds: 36000, unstockedCount: 0, fuelCapacity: 998 }
   ]);
+  assert.equal(result.rows[0].generatorFuelCapacity, 998);
+  assert.equal(result.rows[0].generatorFuelCapacityComplete, true);
 });
 
 test("list bases still returns rows when the generator query fails", async () => {
@@ -9049,6 +9161,25 @@ test("customization grant state reports pending tokens without pretending consum
   assert.equal(calls.some((call) => /^\s*(update|insert|delete)\b/i.test(call.text)), false);
 });
 
+test("customization grant state lists the unlocked ids of the character library and says when there is none", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { customizationLibrary: [{ m_CustomizationId: "Trainer_Mentat_Helmet_MeshVariant" }, { m_CustomizationId: "Halloween2026_Radsuit_Variant" }, "Plain_String_Id", { m_CustomizationId: { nested: true } }, { m_CustomizationId: "" }, null, {}] });
+  const result = await playerCustomizationGrantState(db, 123);
+  assert.equal(result.capabilities.customizationOwnership, false);  // still not an entitlement check
+  assert.deepEqual(result.library, ["Trainer_Mentat_Helmet_MeshVariant", "Halloween2026_Radsuit_Variant"]);  // a bare string, an object value, an empty id and a null are ignored, as the write path does
+  assert.deepEqual(result.owned, ["Halloween2026_Radsuit_Variant"]);
+  assert.equal(calls.some((call) => /^\s*(update|insert|delete)/i.test(call.text)), false);
+  const none = await playerCustomizationGrantState(fakeMutationDb([], {}), 123);
+  assert.equal(none.capabilities.customizationOwnership, false);
+  assert.equal(none.library, null);
+  const empty = await playerCustomizationGrantState(fakeMutationDb([], { customizationLibrary: [] }), 123);
+  assert.equal(empty.capabilities.customizationOwnership, false);
+  assert.deepEqual(empty.library, []);
+  const unreadable = await playerCustomizationGrantState(fakeMutationDb([], { customizationLibrary: ["Plain_String_Id", {}, null, { m_CustomizationId: "" }] }), 123);
+  assert.equal(unreadable.library, null);  // entries but none readable: cannot tell, not "none unlocked"
+  assert.deepEqual(unreadable.owned, []);
+});
+
 test("research unlock updates TechKnowledge and materializes verified recipe", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
@@ -9810,6 +9941,7 @@ function fakeMutationDb(calls, fixtures = {}) {
       if (text.includes("known_research")) return { rows: (fixtures.researchKnownKeys || values[0] || []).map((key) => ({ item_key: key })) };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("all_research")) return { rows: fixtures.researchListRows || [] };
       if (text.includes("from dune.building_progression") && text.includes("learned_building_sets")) return { rows: fixtures.buildingProgressionRows || [] };
+      if (text.includes("CustomizationLibraryActorComponent") && text.includes("as customizations") && !text.includes("for update")) return { rows: fixtures.customizationLibrary ? [{ customizations: fixtures.customizationLibrary }] : [] };
       if (text.includes("join dune.items") && text.includes("distinct i.template_id")) return { rows: fixtures.pendingBuildingUnlockRows || [] };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("select exists")) return { rows: [{ exists: Boolean(fixtures.researchExists) }] };
       if (text.includes("TechKnowledgePlayerComponent") && text.includes("m_TechKnowledgeData") && (text.includes("for update") || text.includes("as items"))) return { rows: fixtures.currentResearchItems === null ? [] : [{ items: fixtures.currentResearchItems || [] }] };
