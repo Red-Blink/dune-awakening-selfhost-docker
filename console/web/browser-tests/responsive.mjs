@@ -277,7 +277,7 @@ try {
   await page.evaluate(()=>sessionStorage.setItem('dune-console:active-tab','Maps'));
   await page.reload();
   await page.getByRole('button',{name:'Expand Interactive Modifiers',exact:true}).click();
-  for(const [name,selector]of [['Spice Fields','.spicefields-table'],['CHOAM Terminals','.choam-terminals-table']]){
+  for(const [name,selector]of [['Active Spice Fields','.spicefields-table'],['CHOAM Terminals','.choam-terminals-table']]){
     await page.getByRole('tab',{name,exact:true}).click();
     const table=page.locator(selector);
     await table.locator('tbody tr').first().waitFor();

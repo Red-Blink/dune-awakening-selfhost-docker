@@ -9952,6 +9952,105 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .setting-switch.on .setting-switch-thumb { transform: translateX(18px); background: var(--success-text); }
 .setting-switch-text { text-align: left; font-size: 13px; }
 
+/* Maps modifiers editor: one "Applies To" target, topic navigation, one
+   search over every modifier, a save bar for the sources with edits. */
+.modifier-editor { display: grid; gap: 12px; min-width: 0; padding: 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+.modifier-scope-bar { position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-soft); }
+.modifier-scope-bar label.modifier-scope-select { flex: 0 1 320px; }
+.modifier-scope-hint { flex: 1 1 200px; margin: 0; color: var(--text-faint); font-size: 12px; }
+.modifier-scope-bar .modifier-search-tools { flex: 0 1 380px; margin-left: auto; }
+.modifier-layout { display: grid; grid-template-columns: minmax(200px, 240px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.modifier-topics { position: sticky; top: calc(var(--modifier-scope-height, 72px) + 10px); display: grid; gap: 2px; }
+.modifier-topics button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-subtle); font-size: 13px; text-align: left; }
+.modifier-topics button:hover { background: var(--panel-soft); color: var(--text); }
+.modifier-topics button.active { border-color: var(--border-strong); background: var(--panel-soft); color: var(--text-strong); }
+.modifier-topics button > span:first-child { min-width: 0; }
+.modifier-topic-count { margin-left: auto; color: var(--text-faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.modifier-topic-changed { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--title); }
+.modifier-topic-changed + .modifier-topic-count { margin-left: 0; }
+.modifier-topics button > span:first-child + .modifier-topic-changed { margin-left: auto; }
+.modifier-topic-content { display: grid; gap: 12px; min-width: 0; }
+.modifier-quick-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.modifier-quick-filters button { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-soft); color: var(--text-subtle); font-size: 12.5px; font-weight: 600; }
+.modifier-quick-filters button.active { border-color: var(--accent); background: var(--panel); color: var(--text-strong); }
+.modifier-note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0; font-size: 12.5px; }
+.modifier-topic-group { display: grid; gap: 10px; min-width: 0; }
+.modifier-topic-group > header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.modifier-topic-group > header h3 { margin: 0; color: var(--title); font-size: 16px; }
+.modifier-topic-group > header .muted { font-size: 12px; }
+.modifier-topic-sources { margin-left: auto; color: var(--text-faint); font-size: 11px; }
+.modifier-topic-content > .empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; }
+.modifier-save-bar { position: sticky; bottom: 0; z-index: 3; display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 10px; background: var(--panel-soft); box-shadow: 0 -6px 18px rgba(0, 0, 0, .35); }
+.modifier-save-bar p { margin: 0; }
+.modifier-save-bar .action-row { margin: 0; }
+.modifier-defaults-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12.5px; }
+@media (max-width: 900px) {
+  .modifier-layout { grid-template-columns: minmax(0, 1fr); }
+  .modifier-topics { position: static; display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+  .modifier-topics button { flex: 0 0 auto; width: auto; border-color: var(--border); white-space: nowrap; }
+  .modifier-scope-bar { position: static; }
+  .modifier-scope-bar label.modifier-scope-select, .modifier-scope-bar .modifier-search-tools { flex: 1 1 100%; margin-left: 0; }
+}
+
+/* Numeric modifiers: a slider beside the typed value. Fully styled (like the
+   Live Map zoom slider) so the global input padding and border do not shift
+   the native fill away from the handle. --slider-progress (0-1) is set from
+   the value; the fill ends at the handle's centre. */
+.setting-number-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-width: 0; }
+/* Seconds as days / hours / minutes, on its own line under the field so the
+   slider does not jump while the text changes width. */
+.setting-number-control .setting-duration { flex: 1 0 100%; order: 2; text-align: right; color: var(--title); font-size: 12px; font-variant-numeric: tabular-nums; }
+.setting-number-control input[type="number"] { flex: 0 0 120px; width: 120px; min-width: 0; text-align: right; }
+.setting-number-control input[type="range"].setting-slider {
+  --slider-thumb: 18px;
+  /* Basis 0, not auto: with wrapping on, the range input's intrinsic width
+     would otherwise push the number field onto the next line. */
+  flex: 1 1 0;
+  min-width: 80px;
+  height: 24px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+}
+.setting-slider::-webkit-slider-runnable-track {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg,
+    var(--accent) 0 calc(var(--slider-thumb) / 2 + (100% - var(--slider-thumb)) * var(--slider-progress, 0)),
+    var(--surface-e, #0c0e10) calc(var(--slider-thumb) / 2 + (100% - var(--slider-thumb)) * var(--slider-progress, 0)) 100%);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.setting-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--slider-thumb);
+  height: var(--slider-thumb);
+  margin-top: calc((8px - var(--slider-thumb)) / 2);
+  border: 2px solid var(--surface-e, #0c0e10);
+  border-radius: 50%;
+  background: var(--surface-m, #f7e7c7);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.setting-slider::-moz-range-track { height: 8px; border-radius: 999px; background: var(--surface-e, #0c0e10); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.setting-slider::-moz-range-progress { height: 8px; border-radius: 999px; background: var(--accent); }
+.setting-slider::-moz-range-thumb { width: var(--slider-thumb); height: var(--slider-thumb); border: 2px solid var(--surface-e, #0c0e10); border-radius: 50%; background: var(--surface-m, #f7e7c7); box-shadow: 0 0 0 1px var(--accent); }
+.setting-slider:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 3px; }
+.setting-slider:disabled { cursor: not-allowed; opacity: .5; }
+/* An empty (inherited) value: track without a handle until it is moved. */
+.setting-number-control .setting-slider.unset { opacity: .55; }
+.setting-number-control .setting-slider.unset::-webkit-slider-thumb { opacity: 0; }
+.setting-number-control .setting-slider.unset::-moz-range-thumb { opacity: 0; }
+/* List view: the Value column is narrow, so the slider goes under the field. */
+.settings-list-table .setting-number-control { flex-wrap: wrap; }
+.settings-list-table .setting-number-control .setting-slider { order: 1; flex: 1 1 100%; min-width: 0; }
+.settings-list-table .setting-number-control input[type="number"] { flex: 1 1 120px; width: auto; }
+
 /* Memory & Startup dialog; sits under confirm dialogs. */
 .modal-overlay.maps-settings-overlay { z-index: 900; align-items: start; overflow-y: auto; padding: 6vh 16px 24px; }
 .maps-settings-dialog { width: min(980px, calc(100vw - 32px)); border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 60px rgba(0, 0, 0, .6); }
