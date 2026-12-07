@@ -3558,19 +3558,30 @@ export async function dungeonLeaderboard(db, filters = {}) {
 
 // dune.specialization_keystones_map has no track column; the track is the name prefix
 // (e.g. "Combat_CombatKeystone_SkillPoint4" belongs to the Combat track).
-async function specializationKeystoneCounts(db, controllerId) {
+// One read gives the list and the counts, so the two cannot disagree. The two database
+// id columns (the map's id and the purchase table's keystone_id) are only used inside
+// the query; what leaves it is the keystone's own name and whether the player owns it.
+async function specializationKeystones(db, controllerId) {
   const result = await db.query(`
     select split_part(m.name, '_', 1) as track_type,
-           count(*)::int as total,
-           count(p.player_id)::int as owned
+           m.name as name,
+           exists (
+             select 1 from dune.purchased_specialization_keystones p
+             where p.keystone_id = m.id and p.player_id = $1
+           ) as owned
     from dune.specialization_keystones_map m
-    left join dune.purchased_specialization_keystones p
-      on p.keystone_id = m.id and p.player_id = $1
-    group by 1`, [controllerId]).catch(() => ({ rows: [] }));
-  return new Map((result.rows || []).map((row) => [String(row.track_type || ""), {
-    owned: Number(row.owned) || 0,
-    total: Number(row.total) || 0
-  }]));
+    order by m.id`, [controllerId]).catch(() => ({ rows: [] }));
+  const byTrack = new Map();
+  for (const row of result.rows || []) {
+    const track = String(row.track_type || "");
+    if (!byTrack.has(track)) byTrack.set(track, { owned: 0, total: 0, keystones: [] });
+    const entry = byTrack.get(track);
+    const owned = row.owned === true;
+    entry.total += 1;
+    if (owned) entry.owned += 1;
+    entry.keystones.push({ name: String(row.name || ""), owned });
+  }
+  return byTrack;
 }
 
 export async function playerSpecs(db, id) {
@@ -3589,7 +3600,7 @@ export async function playerSpecs(db, id) {
     where afe.slot_name='DuneCharacter' and afe.actor_id=$1 limit 1`, [player.actorId]).catch(() => ({ rows: [] }));
   const keystonesSupported = await tableExists(db, "purchased_specialization_keystones")
     && await tableExists(db, "specialization_keystones_map");
-  const keystonesByTrack = keystonesSupported ? await specializationKeystoneCounts(db, player.controllerId) : new Map();
+  const keystonesByTrack = keystonesSupported ? await specializationKeystones(db, player.controllerId) : new Map();
   return {
     capabilities: {
       specs: true,
@@ -3601,7 +3612,7 @@ export async function playerSpecs(db, id) {
     skillModules: await playerSkillModules(db, player),
     rows: tracks.map((track) => {
       const row = byTrack.get(track);
-      const keystones = keystonesByTrack.get(track) || { owned: 0, total: 0 };
+      const keystones = keystonesByTrack.get(track) || { owned: 0, total: 0, keystones: [] };
       return {
         player_id: player.controllerId,
         track_type: track,
@@ -3609,7 +3620,8 @@ export async function playerSpecs(db, id) {
         level: row?.level ?? 0,
         keystone_count: keystones.owned,
         keystone_total: keystones.total,
-        has_keystone: keystones.total > 0 && keystones.owned >= keystones.total
+        has_keystone: keystones.total > 0 && keystones.owned >= keystones.total,
+        keystones: keystones.keystones
       };
     })
   };

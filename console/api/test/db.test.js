@@ -3,7 +3,7 @@ import { supportsStoredVehicleDelete } from "../src/duneDb.js";
 import { journeyCards } from "../src/duneDb/journeyProgress.js";
 import { researchDisplayName } from "../src/duneDb/presentation.js";
 import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
-import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
+import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, playerSpecs, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -1736,6 +1736,82 @@ test("player vitals reports health, hydration, and spice addiction with derived 
   assert.equal(result.spiceAddictionLevel, 8.2);
   assert.equal(result.maxSpiceAddictionLevel, 10);
   assert.equal(result.frostbiteStacks, null);
+});
+
+function specsDb({ keystoneRows, keystonesTablesExist = true, calls = [] }) {
+  return {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) {
+        const table = String(values[0] || "");
+        if (/keystone/.test(table)) return { rows: [{ exists: keystonesTablesExist }] };
+        return { rows: [{ exists: true }] };
+      }
+      if (text.includes("information_schema.columns")) return { rows: [] };
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 91, account_id: 201, controller_id: 301, player_state_id: 1, online_status: "Offline" }] };
+      }
+      if (text.includes("from dune.specialization_tracks")) {
+        return { rows: [{ player_id: 301, track_type: "Combat", xp_amount: 10, level: 4 }] };
+      }
+      if (text.includes("from dune.specialization_keystones_map")) {
+        assert.deepEqual(values, [301]);
+        return { rows: keystoneRows };
+      }
+      return { rows: [] };
+    }
+  };
+}
+
+test("player specs list each track's keystones by name and owned flag, and the counts agree with the list", async () => {
+  const calls = [];
+  const result = await playerSpecs(specsDb({
+    calls,
+    keystoneRows: [
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint1", owned: true },
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint2", owned: false },
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint3", owned: true },
+      { track_type: "Gathering", name: "Gathering_GatheringKeystone_SkillPoint1", owned: false }
+    ]
+  }), "91");
+  const rows = new Map(result.rows.map((row) => [row.track_type, row]));
+  assert.deepEqual(rows.get("Combat").keystones, [
+    { name: "Combat_CombatKeystone_SkillPoint1", owned: true },
+    { name: "Combat_CombatKeystone_SkillPoint2", owned: false },
+    { name: "Combat_CombatKeystone_SkillPoint3", owned: true }
+  ]);
+  assert.equal(rows.get("Combat").keystone_count, 2);
+  assert.equal(rows.get("Combat").keystone_total, 3);
+  assert.equal(rows.get("Combat").has_keystone, false);
+  assert.deepEqual(rows.get("Gathering").keystones, [{ name: "Gathering_GatheringKeystone_SkillPoint1", owned: false }]);
+  assert.equal(rows.get("Gathering").keystone_count, 0);
+  // a track with no keystones in the map answers an empty list, not a missing key
+  assert.deepEqual(rows.get("Sabotage").keystones, []);
+  assert.equal(rows.get("Sabotage").keystone_total, 0);
+  // no database id leaves the keystone entries
+  for (const row of result.rows) for (const keystone of row.keystones) assert.deepEqual(Object.keys(keystone).sort(), ["name", "owned"]);
+  // one read, ids used only inside the query
+  const keystoneCalls = calls.filter((call) => call.text.includes("from dune.specialization_keystones_map"));
+  assert.equal(keystoneCalls.length, 1);
+  assert.doesNotMatch(keystoneCalls[0].text, /\b(m\.id|p\.keystone_id)\s+as\b/);
+});
+
+test("player specs mark a track fully owned when every keystone is owned", async () => {
+  const result = await playerSpecs(specsDb({
+    keystoneRows: [
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint1", owned: true },
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint2", owned: true }
+    ]
+  }), "91");
+  const combat = result.rows.find((row) => row.track_type === "Combat");
+  assert.equal(combat.has_keystone, true);
+  assert.equal(combat.keystone_count, 2);
+});
+
+test("player specs answer empty keystone lists, and keystones: false, when the keystone tables are missing", async () => {
+  const result = await playerSpecs(specsDb({ keystoneRows: [], keystonesTablesExist: false }), "91");
+  assert.equal(result.capabilities.keystones, false);
+  for (const row of result.rows) assert.deepEqual(row.keystones, []);
 });
 
 function heatColdDb(gasRow) {
