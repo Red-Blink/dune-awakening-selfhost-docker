@@ -10520,6 +10520,13 @@ function augmentRollCount(augmentId = "") {
   return 1;
 }
 
+// Blood and Ice augments carry the game's MinQualityLevel (DA_AUGMENT_*): an augment of a lower grade does not exist
+// in the game, so the written grade is raised to it.
+function augmentMinQuality(augmentId = "") {
+  const minimum = Number(augmentCompatibilityCatalog().augments[String(augmentId || "")]?.minQuality);
+  return Number.isFinite(minimum) && minimum > 1 ? Math.min(5, Math.trunc(minimum)) : 1;
+}
+
 function perfectAugmentRollPayload(payload = {}, augmentId = "") {
   const rollCount = Array.isArray(payload.StatRolls) && payload.StatRolls.length > 0 ? payload.StatRolls.length : augmentRollCount(augmentId);
   return {
@@ -10724,6 +10731,8 @@ async function loadAugmentRollPayloads(tx, augmentIds = [], qualityOverride = nu
   }
   for (const id of uniqueIds) {
     if (!payloads.has(id)) payloads.set(id, { quality: overrideQuality ?? 1, rollData: perfectAugmentRollPayload({}, id) });
+    const payload = payloads.get(id);
+    payload.quality = Math.max(Number(payload.quality) || 1, augmentMinQuality(id));
   }
   return payloads;
 }
