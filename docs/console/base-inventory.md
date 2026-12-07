@@ -239,12 +239,14 @@ row — unacceptable for a destructive operation.
 ```
 { supported, baseId,
   groups:     [{ key, name, containerCount, itemCount }],
-  containers: [{ placeableId, name, typeName, group, usedSlots, maxSlots, currentVolume, maxVolume, volumeComplete,
+  containers: [{ placeableId, name, typeName, buildingType, group, usedSlots, maxSlots, currentVolume, maxVolume, volumeComplete,
                  itemCount, items: [{ templateId, name, quantity }] }],
   items:      [{ templateId, name, image, category, quantity, containerCount,
                  containers: [{ placeableId, name, typeName, group, quantity }] }],
   totals:     { items, distinct, containers, usedSlots, maxSlots, currentVolume, maxVolume, volumeComplete } }
 ```
+
+`buildingType` is the lowercase `dune.placeables.building_type` (for example `spicesilo_placeable`); the Containers view picks each card's game picture by it (see [game-pictures.md](game-pictures.md)).
 
 One response backs both views, so switching between Items and Containers never refetches. Item `name`/`category` come from `adminItemMetadata()` over `runtime/data/admin-items.json`, falling back to the raw `template_id`; `image` resolves through `itemImagePath()` and falls back to `image-unavailable.png`.
 

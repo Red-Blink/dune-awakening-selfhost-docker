@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Boxes, ChevronDown, ChevronUp, Trash2, X } from "lucide-react";
 import type { VehicleModule, VehicleRow, VehicleSharedEntry } from "../../api/vehicles";
 import { DataTable, type SortDirection } from "../../components/common/DataTable";
+import { GamePicture } from "../../components/common/GamePicture";
+import { vehiclePicture } from "../../lib/gamePictures";
 import { cachedInstanceNames, resolveInstanceNames } from "../maps/instanceNames";
 import { sectorForWorldPoint } from "../liveMap/liveMapSectorGrid";
 import { friendlyMapName } from "../maps/mapNames";
@@ -165,7 +167,10 @@ function renderVehicleCell(row: Record<string, unknown>, column: string, instanc
     const rawLocation = lifecycleLocation
       ? `${vehicle.map || "Unknown map"} · ${lifecycleLocation}`
       : `${vehicle.map || "Unknown map"} · Partition ${vehicle.partition_id}`;
-    return <div className="vehicles-name-cell"><span className="vehicles-name">{vehicle.name || "—"}</span><span className="vehicles-location" title={rawLocation}>{formatMapPartition(vehicle, instanceNames)}</span></div>;
+    return <div className="vehicles-name-with-picture">
+      <GamePicture src={vehiclePicture(vehicle.type)} />
+      <div className="vehicles-name-cell"><span className="vehicles-name">{vehicle.name || "—"}</span><span className="vehicles-location" title={rawLocation}>{formatMapPartition(vehicle, instanceNames)}</span></div>
+    </div>;
   }
   if (column === "location") {
     const sector = mapGridSector(vehicle);
