@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Minus, Plus, Settings } from "lucide-react";
-import { liveMapApi, type LiveMapConfig, type LiveMapMarker, type LiveMapPartition } from "../../api/liveMap";
+import { liveMapApi, type LiveMapConfig, type LiveMapMarker, type LiveMapPartition, type LiveMapPoiYield } from "../../api/liveMap";
 import { mapsApi } from "../../api/maps";
 import type { Task } from "../../api/setup";
 import { DataTable } from "../../components/common/DataTable";
@@ -215,6 +215,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
   const [capabilities, setCapabilities] = useState<Record<string, unknown>>({});
   const knownSubtypesRef = useRef<Record<string, string[]>>({});
   const subtypeLabelsRef = useRef<Record<string, Record<string, string>>>({});
+  const poiYieldsRef = useRef<Record<string, LiveMapPoiYield[]>>({});
   const knownSubtypes = knownSubtypesRef.current;
   const subtypeLabels = subtypeLabelsRef.current;
   // "Pinned" marker (clicked -- stays open until a click lands outside every
@@ -342,6 +343,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
       if (includeStatic) {
         knownSubtypesRef.current = result.knownSubtypes || {};
         subtypeLabelsRef.current = result.subtypeLabels || {};
+        poiYieldsRef.current = result.poiYields || {};
       }
       setMapConfig(result.map || null);
       setMaps(result.maps || {});
@@ -1576,6 +1578,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                 const overlayOpen = isPinned || (!selected && isHovered);
                 const isTeleportPickerOpen = Boolean(teleportPickerFor && String(teleportPickerFor.type) === String(marker.type) && String(teleportPickerFor.id) === String(marker.id));
                 const isPlayer = String(marker.type).toLowerCase() === "player";
+                const markerYields = overlayOpen && typeof marker.yieldGroup === "string" ? poiYieldsRef.current[marker.yieldGroup] || [] : [];
                 const canTeleportToMarker = onlinePlayersForMarker(marker).length > 0;
                 const isDraggingThisPlayer = Boolean(playerDrag && String(playerDrag.marker.id) === String(marker.id) && String(playerDrag.marker.type) === String(marker.type));
                 const isPreviewingThisPlayer = Boolean(playerTeleportPreview && String(playerTeleportPreview.marker.id) === String(marker.id) && String(playerTeleportPreview.marker.type) === String(marker.type));
@@ -1624,6 +1627,12 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                       {isPinned && <button type="button" className="live-map-marker-overlay-close" aria-label="Close" onClick={(event) => { event.stopPropagation(); setSelected(null); setHoveredMarker(null); }}>×</button>}
                     </div>
                     {!isPlayer && <div className="live-map-marker-overlay-subtitle">{liveMapOverlaySubtitle(marker)}</div>}
+                    {markerYields.length > 0 && <div className="live-map-marker-overlay-yields">
+                      <span>Found here</span>
+                      <ul>{markerYields.map((entry) => <li key={entry.id || entry.name}>
+                        {entry.image && <img src={entry.image} alt="" width={20} height={20} />}{entry.name}
+                      </li>)}</ul>
+                    </div>}
                     <div className="live-map-marker-overlay-facts">
                       {liveMapOverlayFacts(marker, maps, partitions, partitionDisplayNames).map(([key, value]) => <React.Fragment key={key}><span>{key}</span><strong>{value}</strong></React.Fragment>)}
                     </div>

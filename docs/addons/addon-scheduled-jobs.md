@@ -4,7 +4,7 @@
 
 The console API runs Market Bot reseed and buyback schedules in the background.
 No browser page or addon needs to remain open. Market Bot is managed from
-**Exchange > Bot** and uses the **active** seed plan (the bundled
+the robot-icon button on the Exchange page, which opens the **Market Bot** dialog, and uses the **active** seed plan (the bundled
 `runtime/data/market-seed-plan.json` by default, or an operator-named custom
 plan under `runtime/generated/market-bot/plans/`).
 

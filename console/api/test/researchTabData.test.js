@@ -5,10 +5,43 @@ import { craftingRecipeCatalogRows } from "../src/duneDb/presentation.js";
 import { researchStackGroups, researchStackMembers, researchTabCategory, researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
 
 // Pins the 64 keys of the Water Discipline tab against the recipe and building ids in the repository's own data
-// (runtime/data/admin-items.json) wherever that data has them, so a typo in a key shows up here.
+// (runtime/data/admin-items.json) wherever that data has them, and against the game's own recipe table and tech tree
+// (fixtures/researchTabGameData.json, read from the game 1.6.0 files) for every key, so a typo in a key shows up here.
 const items = JSON.parse(readFileSync(new URL("../../../runtime/data/admin-items.json", import.meta.url), "utf8"));
 const itemById = new Map(items.map((item) => [item.id, item]));
 const catalogRecipeIds = new Set(craftingRecipeCatalogRows(items).map((row) => row.recipeId));
+const game = JSON.parse(readFileSync(new URL("./fixtures/researchTabGameData.json", import.meta.url), "utf8"));
+const gameRecipeRows = new Set(game.craftingRecipeRows);
+const gameTechTreeRecipeIds = new Set(game.techTreeRecipeIds);
+const gameTechTreeBuildings = new Set(game.techTreeBuildings);
+
+// The tech-tree building node of a building patent key: BLD_<name>_Patent is the node DA_BLD_<name>_Placeable, and the node
+// of a Polar Cap building carries the chapter prefix C4 or B1C4_ in front of the name.
+function buildingNodeCandidates(key) {
+  const name = key.slice(4).replace(/_Patent$/, "");
+  return [`DA_BLD_${name}_Placeable`, `DA_BLD_C4${name}_Placeable`, `DA_BLD_B1C4_${name}_Placeable`];
+}
+
+// The keys of the table that the game's data does not know, each with what is missing. A recipe key (RCP_<id>) needs the row <id>
+// in the game's recipe table and a recipe node of the tech tree with that id; a group key (DA_GRP_...) needs the group node; a
+// building key needs the building node.
+function keysMissingFromGameData(keys) {
+  const missing = [];
+  for (const key of keys) {
+    if (key.startsWith("RCP_")) {
+      const id = key.slice(4);
+      if (!gameRecipeRows.has(id)) missing.push(`${key}: no row ${id} in DT_ItemsCraftingRecipes`);
+      if (!gameTechTreeRecipeIds.has(id)) missing.push(`${key}: no tech-tree recipe node with recipe id ${id}`);
+    } else if (key.startsWith("DA_GRP_")) {
+      if (!Object.hasOwn(game.techTreeGroups, key)) missing.push(`${key}: no tech-tree group node ${key}`);
+    } else if (key.startsWith("BLD_")) {
+      if (!buildingNodeCandidates(key).some((node) => gameTechTreeBuildings.has(node))) missing.push(`${key}: no tech-tree building node for ${key}`);
+    } else {
+      missing.push(`${key}: not a recipe, group or building key`);
+    }
+  }
+  return missing;
+}
 
 // The recipe keys whose recipe id is in the repository's recipe catalog (it is built from the schematic items).
 const RECIPE_KEYS_IN_REPO_DATA = [
@@ -32,9 +65,9 @@ const RECIPE_KEYS_IN_REPO_DATA = [
 ];
 
 // The other recipe keys have no schematic item in the repository's data (they are new in game 1.6.0 and the catalog has no row
-// for them), so they cannot be checked here. Each was checked, when the table was made, against the recipe table of the 1.6.0
-// server data (DT_ItemsCraftingRecipes), which has all 47 recipe ids exactly as spelled here. The list is pinned so that a key
-// added to the table has to be put in one of the two lists, with a reason.
+// for them), so the repository's catalog cannot check them. The game data fixture does: every one of the 47 recipe keys, these
+// 30 included, is tested below against the game's recipe table and tech tree. The list is pinned so that a key added to the
+// table has to be put in one of the two lists.
 const RECIPE_KEYS_NOT_IN_REPO_DATA = [
   "RCP_BuggyChassis_7_Recipe",
   "RCP_BuggyEngine_7_Recipe",
@@ -92,6 +125,47 @@ test("every recipe key is exactly the recipe id of the repository's recipe catal
   assert.deepEqual(recipeKeys.filter((key) => !catalogRecipeIds.has(key.slice(4))).sort(), [...RECIPE_KEYS_NOT_IN_REPO_DATA].sort());
   for (const key of recipeKeys) assert.match(key, /^RCP_[A-Za-z0-9_]+_Recipe$/, key);
 });
+
+test("the game data fixture is the real tables, not an empty or a cut-down list", () => {
+  assert.ok(game.craftingRecipeRows.length >= 1500, "recipe table rows");
+  assert.ok(gameRecipeRows.has("AmmoRecipe"));
+  assert.ok(game.techTreeRecipeIds.length >= 1000, "tech-tree recipe ids");
+  assert.ok(Object.keys(game.techTreeGroups).length >= 50, "tech-tree groups");
+  assert.ok(game.techTreeBuildings.length >= 50, "tech-tree buildings");
+});
+
+test("every one of the 64 keys is known to the game's recipe table and tech tree, the 30 recipe keys the repository's catalog lacks included", () => {
+  assert.deepEqual(keysMissingFromGameData(researchTabKeys()), []);
+  for (const key of RECIPE_KEYS_NOT_IN_REPO_DATA) assert.deepEqual(keysMissingFromGameData([key]), [], key);
+});
+
+test("the check catches a key the game does not have: a typo, a wrong case, a recipe that is only a row, a missing group or building", () => {
+  assert.deepEqual(keysMissingFromGameData(["RCP_BuggyChasis_7_Recipe"]), [
+    "RCP_BuggyChasis_7_Recipe: no row BuggyChasis_7_Recipe in DT_ItemsCraftingRecipes",
+    "RCP_BuggyChasis_7_Recipe: no tech-tree recipe node with recipe id BuggyChasis_7_Recipe"
+  ]);
+  assert.equal(keysMissingFromGameData(["RCP_BuggyMining_PolarCap_6_Recipe"]).length, 2);
+  assert.equal(keysMissingFromGameData(["RCP_Insulated_Combat_Choam_Heavy06_Boots_Recipe"]).length, 2);
+  assert.equal(keysMissingFromGameData(["DA_GRP_ChromiumBuggies"]).length, 1);
+  assert.equal(keysMissingFromGameData(["BLD_WaterTowers_Patent"]).length, 1);
+  assert.equal(keysMissingFromGameData(["Whatever"]).length, 1);
+  // A recipe that is a row of the recipe table but that no tech-tree node unlocks is not a research key.
+  const rowWithoutNode = game.craftingRecipeRows.find((row) => !gameTechTreeRecipeIds.has(row));
+  assert.ok(rowWithoutNode, "the recipe table has rows no tech-tree node unlocks");
+  assert.deepEqual(keysMissingFromGameData([`RCP_${rowWithoutNode}`]), [`RCP_${rowWithoutNode}: no tech-tree recipe node with recipe id ${rowWithoutNode}`]);
+});
+
+test("every group's stack pieces are exactly the recipes that the game's group node lists", () => {
+  for (const group of researchStackGroups()) {
+    const fromGame = game.techTreeGroups[group].map((id) => `RCP_${id}`).sort();
+    assert.deepEqual([...researchStackMembers(group)].sort(), fromGame, group);
+  }
+});
+
+// What the game data cannot show: which tab a node is drawn on and under which section. The tech-tree assets do not name the
+// tab (see researchWaterDisciplineTab.js), so the section of each key (researchTabCategory) and the tab's 40 cards were
+// settled against the hover cards in the game, by hand, and are not checked here. The tests above only prove that every key
+// names something the game has.
 
 // The game spells the polar cap two ways: PolarCap (generators) and Polarcap (the buggy mining tool, with a lower-case c). Both
 // spellings are in the 1.6.0 recipe table and the repository's own catalog has BuggyMining_Polarcap_6_Recipe, so the key is

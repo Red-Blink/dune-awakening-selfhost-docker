@@ -220,7 +220,7 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
   and raw Steam IDs are never published.
 - **Backup labeling and retention**: every Market Bot database write is preceded
   by a backup whose filename carries the origin (for example
-  `dune-db-market-bot-buyback-<scope>-<timestamp>.backup`; the sidecar's
+  `<server-slug>-market-bot-buyback-<YYYYMMDD-HHMMSS>.backup`; the sidecar's
   `backup_origin` records `market-bot-seed`, `market-bot-buyback`, or
   `market-bot-unseed`), and the Backups page shows them as **Market Bot
   Backup**. Because schedules mint backups unattended, only the **5 newest**
