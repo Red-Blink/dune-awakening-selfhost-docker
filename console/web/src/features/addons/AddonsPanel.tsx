@@ -500,4 +500,3 @@ function formatLifecycleLabel(lifecycle: AddonLifecycle) {
 function addonContentUrl(addon: InstalledAddon) {
   return `/api/addons/installed/${encodeURIComponent(addon.id)}/content/${addon.entryPath.split("/").map(encodeURIComponent).join("/")}`;
 }
-
