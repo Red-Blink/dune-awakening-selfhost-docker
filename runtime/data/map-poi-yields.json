@@ -1,0 +1,89 @@
+{
+  "tags": {
+    "cave": "Exploration.Cave",
+    "ecolab": "Exploration.Ecolab",
+    "shipwreck": "Exploration.Shipwreck",
+    "trade-post": "Exploration.POI.TradePost",
+    "ice-quarry": "Exploration.POI.PolarCap.IceQuarry",
+    "facility": "Exploration.POI.PolarCap.TheFacility",
+    "pit": "Exploration.POI.PolarCap.ThePit",
+    "bewt-mansion": "Exploration.POI.PolarCap.BewtMansion",
+    "watershipper-mansion": "Exploration.POI.PolarCap.WatershipperMansion",
+    "polar-shipwreck": "Exploration.PolarCap.Shipwreck",
+    "scrap-yard": "Exploration.PolarCap.Base.ScrapYard"
+  },
+  "groups": {
+    "cave": [
+      {"id":"FremenComponent2","name":"Micro-sandwich Fabric"},
+      {"id":"FremenComponent1","name":"EMF Generator"}
+    ],
+    "ecolab": [
+      {"id":"OldImperialComponent1","name":"Advanced Servoks"},
+      {"id":"OldImperialComponent2","name":"Particle Capacitor"}
+    ],
+    "shipwreck": [
+      {"id":"GreatHouseComponent1","name":"Plasteel Microflora Fiber"},
+      {"id":"GreatHouseComponent2","name":"Mechanical Parts"}
+    ],
+    "trade-post": [
+      {"name":"Vendor"},
+      {"name":"Contract Board"},
+      {"name":"Taxi Service"}
+    ],
+    "ice-quarry": [
+      {"id":"PolarCapComponent4","name":"Cryo Insulated Foam"},
+      {"id":"ScrapPlastanium","name":"Scrap plastanium"}
+    ],
+    "facility": [
+      {"id":"PolarCapComponent5","name":"Cryo Adapters"}
+    ],
+    "pit": [
+      {"id":"PolarCapComponent6","name":"Insulated Polymer Sheeting"}
+    ],
+    "bewt-mansion": [
+      {"id":"PolarCapComponent9","name":"Heating Coil"},
+      {"id":"RecyclableComponents4","name":"Scrap Textile Shipment"}
+    ],
+    "watershipper-mansion": [
+      {"id":"RecyclableComponents5","name":"Scrap Service Parts"}
+    ],
+    "polar-shipwreck": [
+      {"id":"PolarCapComponent2","name":"Cold Resistant Grease"},
+      {"id":"GreatHouseComponent1","name":"Plasteel Microflora Fiber"},
+      {"id":"GreatHouseComponent2","name":"Mechanical Parts"},
+      {"id":"RecyclableComponents2","name":"Scrap Machinery"}
+    ],
+    "scrap-yard": [
+      {"name":"Scrap Metals"},
+      {"name":"Scrap Components"}
+    ]
+  },
+  "markerTypes": {"cave":"cave","ecolab":"ecolab","shipwreck":"shipwreck","tradingpost":"trade-post"},
+  "polarSink": {
+    "EnemyLaborOutpost|52189,65712": "ice-quarry",
+    "EnemyLaborOutpost|118785,66723": "ice-quarry",
+    "EnemyOutpost|36297,66120": "ice-quarry",
+    "EnemyOutpost|77978,94726": "ice-quarry",
+    "EnemyOutpost|88044,124322": "ice-quarry",
+    "EnemyOutpost|126628,55379": "ice-quarry",
+    "EnemyOutpost|19279,-160109": "watershipper-mansion",
+    "EnemyOutpost|-158352,-100857": "watershipper-mansion",
+    "EnemyOutpost|-164074,-36211": "watershipper-mansion",
+    "EnemyOutpost|-73787,-151105": "watershipper-mansion",
+    "EnemyLaborOutpost|88213,113186": "ice-quarry",
+    "Dungeon|47566,118407": "facility",
+    "EnemyOutpost|54370,-132450": "scrap-yard",
+    "EnemyOutpost|75646,-78290": "scrap-yard",
+    "EnemyOutpost|53010,-102710": "scrap-yard",
+    "EnemyOutpost|-141950,-45920": "scrap-yard",
+    "EnemyOutpost|-46780,25450": "scrap-yard",
+    "EnemyOutpost|-49810,-120250": "scrap-yard",
+    "EnemyOutpost|-42210,-23030": "scrap-yard",
+    "EnemyOutpost|122820,-55970": "scrap-yard",
+    "EnemyOutpost|-114480,52030": "scrap-yard",
+    "EnemyLaborOutpost|91930,-39260": "pit",
+    "ExplorationPointOfInterest|115460,-130730": "bewt-mansion",
+    "EnemyOutpost|-122556,-46666": "scrap-yard",
+    "Shipwreck|-143710,55833": "polar-shipwreck"
+  }
+}

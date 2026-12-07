@@ -8329,6 +8329,29 @@ test("research listing flags the entries of the Water Discipline tab, marks game
   assert.equal(result.rows.length, 6);
 });
 
+test("research listing names the cards from the catalog's release names, and keeps the key's own name for a key the catalog lacks", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchListRows: researchListFixture([
+      ["BLD_AmmoContainer_Patent", "NotPurchased", true],
+      ["RCP_ExplorationSuit_Choam_06_Top_Recipe", "NotPurchased", true],
+      ["DA_GRP_ExplorationSuit_Choam_06", "NotPurchased", true],
+      ["RCP_NotInTheCatalogAtAll_Recipe", "NotPurchased", true]
+    ]),
+    craftingListRows: []
+  });
+  const result = await playerResearchItems(db, 123);
+  const names = Object.fromEntries(result.rows.map((row) => [row.itemKey, row.displayName]));
+  assert.equal(names.BLD_AmmoContainer_Patent, "Ammunition Chest");
+  assert.equal(names.RCP_ExplorationSuit_Choam_06_Top_Recipe, "Insulated Stillsuit Garment");
+  assert.equal(names.DA_GRP_ExplorationSuit_Choam_06, "Insulated Stillsuit");
+  assert.equal(names.RCP_NotInTheCatalogAtAll_Recipe, "Not In The Catalog At All");
+  // The tab's own entries are named the same way, listed for this character or not.
+  const tabNames = Object.fromEntries(result.tabEntries.map((entry) => [entry.itemKey, entry.displayName]));
+  assert.equal(tabNames.RCP_ExplorationSuit_Choam_06_Gloves_Recipe, "Insulated Stillsuit Gloves");
+  assert.equal(tabNames.DA_GRP_Insulated_Combat_Choam_Heavy06, "Water Shipper Heavy");
+});
+
 test("research unlock refuses an entry the game keeps locked and writes nothing", async () => {
   const calls = [];
   const lockedName = "BLD_AmmoContainer_Patent";
@@ -11503,5 +11526,106 @@ test("listBases access=coowner excludes a player who also holds rank 1 on the ba
   for (const sql of [await run("all"), await run(undefined)]) {
     assert.doesNotMatch(sql, /viewer_par\.rank = [12]/);
     assert.doesNotMatch(sql, /owner_par/);
+  }
+});
+
+// Solari balances are PostgreSQL bigint (player_virtual_currency_balances.balance,
+// adjust_player_virtual_currency_balance). Game 1.6.0 fixed the Solari exploit at 2^31
+// and vendors now handle balances above 2^32, so none of these paths may squeeze a
+// balance through a 32-bit integer. Values are 2^31, 2^32 and a larger round figure.
+const SOLARI_ABOVE_INT32 = 2147483648;
+const SOLARI_ABOVE_UINT32 = 4294967296;
+const SOLARI_FIVE_BILLION = 5000000000;
+
+test("currency give sends Solari amounts above 2^31 and 2^32 to the game function unchanged", async () => {
+  for (const amount of [SOLARI_ABOVE_INT32, SOLARI_ABOVE_UINT32, SOLARI_FIVE_BILLION, 1000000000000, -SOLARI_FIVE_BILLION]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, { balanceRows: [{ currency_id: 0, balance: String(Math.abs(amount)) }] });
+    const result = await addCurrency(db, 123, { currencyId: 0, amount });
+    const adjust = calls.find((call) => call.text.includes("adjust_player_virtual_currency_balance") && call.text.includes("$3::bigint"));
+    assert.ok(adjust, `amount ${amount} reaches the bigint adjustment`);
+    assert.deepEqual(adjust.values, [55, "Solaris", amount]);
+    // pg sends a JS number as its decimal text; it must not use an exponent at these sizes.
+    assert.equal(String(adjust.values[2]), String(amount));
+    assert.equal(result.amount, amount);
+  }
+});
+
+test("currency give returns the new balance without squeezing it through a 32-bit or Number conversion", async () => {
+  const calls = [];
+  const balance = "9223372036854775807";
+  const db = fakeMutationDb(calls, { balanceRows: [{ currency_id: 0, balance }] });
+  const result = await addCurrency(db, 123, { currencyId: 0, amount: SOLARI_FIVE_BILLION });
+  assert.equal(result.balance.balance, balance);
+});
+
+test("currency give still refuses an amount beyond the console limit", async () => {
+  const db = fakeMutationDb([], { balanceRows: [] });
+  await assert.rejects(() => addCurrency(db, 123, { currencyId: 0, amount: 1000000000001 }), /Invalid currency amount/);
+});
+
+test("player currency reports Solari balances above 2^32 exactly, as the database's decimal text", async () => {
+  const balances = [String(SOLARI_ABOVE_INT32), String(SOLARI_ABOVE_UINT32), String(SOLARI_FIVE_BILLION), "9223372036854775807"];
+  for (const balance of balances) {
+    const db = {
+      query: async (text, values = []) => {
+        if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+        if (text.includes("to_regprocedure")) return { rows: [{ exists: String(values[0]).includes("dune.virtualwallettype") }] };
+        if (text.includes("from dune.player_virtual_currency_balances")) return { rows: [{ currency_key: "Solaris", balance }] };
+        return { rows: [] };
+      }
+    };
+    const result = await playerCurrency(db, "91");
+    assert.deepEqual(result.rows[0], { currency_id: 0, balance, label: "Solari Credit" });
+  }
+});
+
+test("manual balance edit computes the Solari delta in BigInt across 2^31 and 2^32", async () => {
+  const cases = [
+    { from: "5000", to: String(SOLARI_ABOVE_INT32), delta: "2147478648" },
+    { from: String(SOLARI_ABOVE_UINT32), to: "9000000000000", delta: "8995705032704" },
+    { from: String(SOLARI_FIVE_BILLION), to: "100", delta: "-4999999900" },
+    { from: "9007199254740993", to: "9007199254740995", delta: "2" }
+  ];
+  for (const { from, to, delta } of cases) {
+    const calls = [];
+    const db = {
+      query: async (text, values = []) => {
+        calls.push({ text, values });
+        if (text.includes("information_schema.columns")) {
+          return { rows: [{ name: "player_controller_id" }, { name: "currency_id" }, { name: "balance" }] };
+        }
+        if (text.includes("select player_controller_id, currency_id, balance")) {
+          return { rows: [{ player_controller_id: "719", currency_id: "0", balance: from }] };
+        }
+        return { fields: [], rows: [], rowCount: 1, command: "SELECT" };
+      }
+    };
+    await updateTableRow(db, "dune", "player_virtual_currency_balances", "(1,1)", { player_controller_id: "719", currency_id: "0", balance: to });
+    const adjustCall = calls.find((call) => String(call.text).includes("adjust_player_virtual_currency_balance"));
+    assert.ok(adjustCall, `${from} to ${to}`);
+    assert.deepEqual(adjustCall.values, [719, 0, delta]);
+  }
+});
+
+test("player summary reports a Solari balance above 2^32", async () => {
+  const platformId = "12345678901234567";
+  const accountHash = createHash("sha256").update(platformId).digest("hex");
+  for (const balance of [String(SOLARI_ABOVE_INT32), String(SOLARI_ABOVE_UINT32), String(SOLARI_FIVE_BILLION)]) {
+    const db = {
+      query: async (text, values = []) => {
+        if (text.includes("from dune.accounts ac")) {
+          return { rows: [{ account_id: "44", platform_id: platformId, character_name: "Test Player", controller_id: "55", actor_id: "123", online_status: "Offline", last_seen: "2026-07-26", home_sietch_dimension_index: "1", home_sietch_partition_id: "2", home_sietch_label: "Alraab", player_map: "Survival_1", player_partition_id: "1", player_x: "1", player_y: "2", player_z: "3" }] };
+        }
+        if (text.includes("to_regclass")) return { rows: [{ exists: String(values[0]) === "dune.player_virtual_currency_balances" }] };
+        if (text.includes("to_regprocedure")) return { rows: [{ exists: String(values[0]).includes("dune.virtualwallettype") }] };
+        if (text.includes("from dune.player_virtual_currency_balances")) return { rows: [{ currency_key: "Solaris", balance }] };
+        return { rows: [] };
+      }
+    };
+    const result = await playerPortalSnapshots(db, [accountHash]);
+    assert.equal(result[0].found, true);
+    assert.equal(result[0].data.wallet.solaris, Number(balance));
+    assert.ok(result[0].data.wallet.solaris > 2147483647);
   }
 });

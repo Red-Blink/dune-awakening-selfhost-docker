@@ -15,7 +15,7 @@ export type AugmentableItem = {
 import augmentCompatibility from "../../../../runtime/data/augment-compatibility.json";
 
 type AugmentCompatibilityCatalog = {
-  augments: Record<string, { name: string; tags: string[]; gradeEffects?: Record<string, string[]>; effectSummary?: string }>;
+  augments: Record<string, { name: string; tags: string[]; gradeEffects?: Record<string, string[]>; effectSummary?: string; minQuality?: number }>;
   methodItems: Record<string, string[]>;
   itemAliases?: Record<string, string[]>;
   equipmentSlots: Record<string, { kind: "shield" | "powerPack" | "vehiclePsu"; slots: number; tag: string }>;
@@ -111,12 +111,23 @@ function normalizeAugmentGrade(value: unknown) {
   return Math.max(1, Math.min(5, Math.trunc(parsed)));
 }
 
-export function augmentEffectSummary(augmentId: string, grade: unknown = 5) {
+// Augments added with Blood and Ice carry the game's MinQualityLevel and key their effects by quality (grade),
+// so a grade below the minimum cannot exist and is shown (and written) as the minimum. Older entries have no
+// minQuality and keep their Method grade index.
+export function augmentMinQuality(augmentId: string) {
+  const minimum = Number(catalog.augments[augmentId]?.minQuality);
+  return Number.isFinite(minimum) && minimum > 1 ? Math.min(5, Math.trunc(minimum)) : 1;
+}
+
+function augmentGradeEffects(augmentId: string, grade: unknown) {
   const entry = catalog.augments[augmentId];
-  if (!entry) return "";
-  const normalizedGrade = String(normalizeAugmentGrade(grade));
-  const gradeEffects = entry.gradeEffects?.[normalizedGrade] || entry.gradeEffects?.["5"] || entry.effectSummary?.split("; ") || [];
-  return formatPerfectEffects(gradeEffects).map((effect) => effect.text).join("; ");
+  if (!entry) return [];
+  const normalizedGrade = String(Math.max(normalizeAugmentGrade(grade), augmentMinQuality(augmentId)));
+  return entry.gradeEffects?.[normalizedGrade] || entry.gradeEffects?.["5"] || entry.effectSummary?.split("; ") || [];
+}
+
+export function augmentEffectSummary(augmentId: string, grade: unknown = 5) {
+  return formatPerfectEffects(augmentGradeEffects(augmentId, grade)).map((effect) => effect.text).join("; ");
 }
 
 function numericValue(value: string) {
@@ -141,7 +152,9 @@ function effectTone(label: string, value: string): "positive" | "negative" | "ne
   const number = numericValue(value);
   if (!Number.isFinite(number) || number === 0) return "neutral";
   const normalized = label.toLowerCase();
-  const lowerIsBetter = /consumption|cost|recoil|spread|weight|volume|cooldown|delay|heat|overheat|durability loss|threat|detection/.test(normalized);
+  // A bigger vehicle cargo volume or heat buffer is the good direction, unlike weapon volume or heat gain.
+  if (/inventory (volume|slots)|max heat|heat loss/.test(normalized)) return number > 0 ? "positive" : "negative";
+  const lowerIsBetter = /consumption|cost|recoil|spread|weight|volume|cooldown|delay|heat gain|overheat|durability loss|deterioration|drain|refresh time|threat|detection/.test(normalized);
   const higherIsBetter = /damage|armor|resist|resistance|mitigation|health|clip|magazine|capacity|range|speed|rate|reload|stamina|max|yield|healing|regen|regeneration|shield/.test(normalized);
   if (lowerIsBetter) return number < 0 ? "positive" : "negative";
   if (higherIsBetter) return number > 0 ? "positive" : "negative";
@@ -160,11 +173,7 @@ function formatPerfectEffects(effects: string[]): AugmentEffect[] {
 }
 
 export function augmentOptionEffects(augmentId: string, grade: unknown = 5) {
-  const entry = catalog.augments[augmentId];
-  if (!entry) return [];
-  const normalizedGrade = String(normalizeAugmentGrade(grade));
-  const gradeEffects = entry.gradeEffects?.[normalizedGrade] || entry.gradeEffects?.["5"] || entry.effectSummary?.split("; ") || [];
-  return formatPerfectEffects(gradeEffects);
+  return formatPerfectEffects(augmentGradeEffects(augmentId, grade));
 }
 
 export function formatAugmentOptions(options: AugmentOption[], grade: unknown = 5) {
