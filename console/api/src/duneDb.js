@@ -7868,6 +7868,11 @@ function craftingRecipeCatalog() {
   return craftingRecipeCatalogCache;
 }
 
+// The release name of a catalog item (admin-items.json) by id, or "" when the catalog has none; research cards are named from it.
+function catalogItemName(id) {
+  return adminItemMetadata().get(String(id || ""))?.name || "";
+}
+
 export function adminItemMetadata() {
   if (adminItemMetadataCache) return adminItemMetadataCache;
   const metadata = new Map();
@@ -8052,7 +8057,7 @@ export async function playerResearchItems(db, id) {
     player,
     // Every entry of the Water Discipline tab as the table has it, listed here or not (display data for the page).
     tabInfo: researchTabInfo(),
-    tabEntries: researchTabEntries(),
+    tabEntries: researchTabEntries(catalogItemName),
     rows: result.rows.map((row) => {
       const unlock = linkedResearchUnlock(row.item_key);
       const recipeId = unlock.kind === "recipe" ? unlock.id : "";
@@ -8065,7 +8070,7 @@ export async function playerResearchItems(db, id) {
           : true;
       return {
         itemKey: row.item_key,
-        displayName: researchDisplayName(row.item_key),
+        displayName: researchDisplayName(row.item_key, catalogItemName),
         category: researchCategory(row.item_key),
         productGroup: researchProductGroup(row.item_key, researchCategory(row.item_key)),
         tab: researchTab(row.item_key),
@@ -8655,6 +8660,290 @@ export async function portalLandsraad(db, playerControllerId) {
     rewards: overview.rewards,
     contributions: contributions.map((row) => ({ taskId: String(row.taskId || row.task_id || ""), amount: Number(row.amount) || 0 }))
   };
+}
+
+// A guarded section that fails is left out and reported through its capability; the reason goes to the API's error output so a
+// database that is failing can be told from a build that lacks the table.
+function skippedSection(section, error) {
+  console.error(`playerLandsraad: ${section} skipped (${redact(error?.message || "unknown error").slice(0, 200)})`);
+}
+
+// One character's Landsraad standing for the current term (read-only).
+// `id` is the actor id, resolved to the controller id the same way as the other
+// /api/players/:id/* reads; dune.landsraad_task_player_contributions and the
+// house reward tables are keyed by the controller id. Only this character's rows
+// are selected (player_id = $1), so no other player's id or amount is returned.
+// The optional tables and the columns that differ between builds are probed first and
+// degrade to a `capabilities` flag, because the Landsraad tables differ between game
+// builds. The player-keyed reads are each inside a guard: if one of them has a column
+// of another type than expected, that section reports its capability as false instead
+// of failing the whole answer. A character without a controller id has no per-character
+// data, so the per-character capabilities are false for it (not "contributed nothing").
+export async function playerLandsraad(db, id) {
+  if (!(await tableExists(db, "landsraad_decree_term")) || !(await tableExists(db, "landsraad_tasks"))) {
+    // term and tasks are present so a caller can read `tasks` without checking the shape first.
+    return { ...unsupported("landsraad", ["dune.landsraad_decree_term", "dune.landsraad_tasks"]), term: null, tasks: [] };
+  }
+  const player = await resolvePlayerTargetCached(db, id);
+  const controllerId = Number(player.controllerId) || 0;
+  const taskColumns = await columnsFor(db, "landsraad_tasks");
+  const hasFactions = await tableExists(db, "factions");
+  const termColumns = await columnsFor(db, "landsraad_decree_term");
+
+  const termResult = await db.query(`
+    select t.term_id::text as term_id,
+           ${termColumns.has("start_time") ? "t.start_time::text" : "null"} as start_time,
+           ${termColumns.has("end_time") ? "t.end_time::text" : "null"} as end_time
+    from dune.landsraad_decree_term t
+    order by t.term_id desc
+    limit 1`);
+  const term = termResult.rows[0] || null;
+  const capabilities = {
+    landsraad: true,
+    playerContributions: false,
+    rewardTiers: false,
+    pendingRewards: false,
+    oneTimeRewards: false
+  };
+  const result = {
+    capabilities,
+    player: { actorId: player.actorId },
+    term: term ? { termId: term.term_id, startTime: term.start_time || null, endTime: term.end_time || null } : null,
+    tasks: []
+  };
+  if (!term) return result;
+
+  const taskRows = (await db.query(`
+    select t.id::text as task_id,
+           ${taskColumns.has("board_index") ? "coalesce(t.board_index, 0)::int" : "0"} as board_index,
+           ${taskColumns.has("house_name") ? "coalesce(t.house_name, '')" : "''"} as house_name,
+           ${taskColumns.has("goal_amount") ? "coalesce(t.goal_amount, 0)::int" : "0"} as goal_amount,
+           ${taskColumns.has("completed") ? "coalesce(t.completed, false)" : "false"} as completed,
+           ${taskColumns.has("winning_faction_id") && hasFactions ? "coalesce(wf.name, '')" : "''"} as winning_faction
+    from dune.landsraad_tasks t
+    ${taskColumns.has("winning_faction_id") && hasFactions ? "left join dune.factions wf on wf.id = t.winning_faction_id" : ""}
+    where t.term_id = $1
+    order by ${taskColumns.has("board_index") ? "coalesce(t.board_index, 0)" : "t.id"}, t.id`, [term.term_id])).rows;
+
+  // Without a controller id the character has no per-character rows, which is not the same as having contributed
+  // nothing: playerContributions stays false and the contribution is reported as 0.
+  const contributions = new Map();
+  if (controllerId > 0 && await tableExists(db, "landsraad_task_player_contributions")) {
+    const columns = await columnsFor(db, "landsraad_task_player_contributions");
+    if (["player_id", "task_id", "amount"].every((column) => columns.has(column))) {
+      try {
+        // The column is cast before it is summed, so a single-precision column is not rounded by the sum (raw contribution points).
+        const rows = (await db.query(`
+          select pc.task_id::text as task_id, coalesce(sum(pc.amount::float8), 0)::float8 as amount
+          from dune.landsraad_task_player_contributions pc
+          join dune.landsraad_tasks t on t.id = pc.task_id
+          where pc.player_id = $1 and t.term_id = $2
+          group by pc.task_id`, [controllerId, term.term_id])).rows;
+        for (const row of rows) contributions.set(String(row.task_id), Number(row.amount) || 0);
+        capabilities.playerContributions = true;
+      } catch (error) {
+        skippedSection("contributions", error);
+        contributions.clear();
+      }
+    }
+  }
+
+  const tiersByTask = new Map();
+  if (await tableExists(db, "landsraad_task_rewards")) {
+    const columns = await columnsFor(db, "landsraad_task_rewards");
+    if (["task_id", "threshold", "template_id", "amount"].every((column) => columns.has(column))) {
+      try {
+        const rows = (await db.query(`
+          select r.task_id::text as task_id,
+                 r.threshold::int as threshold,
+                 coalesce(r.template_id, '') as template_id,
+                 coalesce(r.amount, 0)::int as amount
+          from dune.landsraad_task_rewards r
+          join dune.landsraad_tasks t on t.id = r.task_id
+          where t.term_id = $1
+          order by r.task_id, r.threshold`, [term.term_id])).rows;
+        for (const row of rows) {
+          const key = String(row.task_id);
+          if (!tiersByTask.has(key)) tiersByTask.set(key, []);
+          tiersByTask.get(key).push({ threshold: Number(row.threshold) || 0, templateId: String(row.template_id || ""), amount: Number(row.amount) || 0 });
+        }
+        capabilities.rewardTiers = true;
+      } catch (error) {
+        skippedSection("reward tiers", error);
+        tiersByTask.clear();
+      }
+    }
+  }
+
+  // Pending rewards are the house reward rows still waiting for this character
+  // (the game sets amount to 0 once they are collected). Needs a player_id column
+  // to be able to restrict the answer to this one character, and a controller id.
+  const pendingByHouse = new Map();
+  if (await tableExists(db, "landsraad_house_rewards")) {
+    const columns = await columnsFor(db, "landsraad_house_rewards");
+    if (controllerId > 0 && ["player_id", "house_name", "template_id", "amount"].every((column) => columns.has(column))) {
+      capabilities.pendingRewards = true;
+      try {
+        const rows = (await db.query(`
+          select coalesce(house_name, '') as house_name,
+                 coalesce(template_id, '') as template_id,
+                 coalesce(amount, 0)::int as amount,
+                 ${columns.has("last_updated") ? "last_updated::text" : "null"} as last_updated
+          from dune.landsraad_house_rewards
+          where player_id = $1 and coalesce(amount, 0) > 0
+          order by house_name, template_id`, [controllerId])).rows;
+        for (const row of rows) {
+          const key = String(row.house_name);
+          if (!pendingByHouse.has(key)) pendingByHouse.set(key, []);
+          pendingByHouse.get(key).push({ templateId: String(row.template_id || ""), amount: Number(row.amount) || 0, lastUpdated: row.last_updated || null });
+        }
+      } catch (error) {
+        skippedSection("pending rewards", error);
+        capabilities.pendingRewards = false;
+        pendingByHouse.clear();
+      }
+    }
+  }
+
+  // One-time house swatches. Two sources, because the game does not use them the
+  // same way on every install (on some installs
+  // landsraad_player_one_time_house_rewards stays empty while the swatch shows up
+  // in landsraad_house_rewards):
+  //  - landsraad_player_one_time_house_rewards: a row per (character, house) once awarded.
+  //  - landsraad_house_rewards: the row whose template is the house's swatch template in
+  //    landsraad_one_time_house_rewards; amount > 0 is delivered but not collected, 0 is collected.
+  // A source that exists but cannot be read leaves the status unknown (null), never "none".
+  const swatchByHouse = new Map();
+  const swatchConfigByHouse = new Map();
+  const swatchStateByHouse = new Map();
+  const swatchTemplatesByHouse = new Map();
+  let swatchTableUsable = false;
+  let swatchStateUsable = false;
+  let swatchTableExists = false;
+  let swatchConfigExists = false;
+  let swatchDefinitionOk = false;
+  if (await tableExists(db, "landsraad_player_one_time_house_rewards")) {
+    swatchTableExists = true;
+    const columns = await columnsFor(db, "landsraad_player_one_time_house_rewards");
+    if (controllerId > 0 && ["player_id", "house_name"].every((column) => columns.has(column))) {
+      swatchTableUsable = true;
+      try {
+        const rows = (await db.query(`
+          select coalesce(house_name, '') as house_name,
+                 ${columns.has("term_id") ? "max(term_id)::text" : "null"} as term_id
+          from dune.landsraad_player_one_time_house_rewards
+          where player_id = $1
+          group by house_name`, [controllerId])).rows;
+        for (const row of rows) swatchByHouse.set(String(row.house_name), row.term_id ?? null);
+      } catch (error) {
+        skippedSection("one-time swatch table", error);
+        swatchTableUsable = false;
+        swatchByHouse.clear();
+      }
+    }
+  }
+  if (await tableExists(db, "landsraad_one_time_house_rewards")) {
+    swatchConfigExists = true;
+    const configColumns = await columnsFor(db, "landsraad_one_time_house_rewards");
+    if (["house_name", "template_id", "threshold", "amount"].every((column) => configColumns.has(column))) {
+      try {
+        // Ordered so a house that ever has more than one swatch row always reports the same one (the lowest threshold).
+        const rows = (await db.query(`
+          select coalesce(house_name, '') as house_name,
+                 coalesce(template_id, '') as template_id,
+                 coalesce(threshold, 0)::int as threshold,
+                 coalesce(amount, 0)::int as amount
+          from dune.landsraad_one_time_house_rewards
+          order by house_name, threshold, template_id`)).rows;
+        for (const row of rows) {
+          const house = String(row.house_name);
+          if (!swatchConfigByHouse.has(house)) {
+            swatchConfigByHouse.set(house, { templateId: String(row.template_id), threshold: Number(row.threshold) || 0, amount: Number(row.amount) || 0 });
+          }
+        }
+        swatchDefinitionOk = true;
+      } catch (error) {
+        skippedSection("swatch definition", error);
+        swatchConfigByHouse.clear();
+      }
+    }
+    // capabilities.pendingRewards already proved landsraad_house_rewards has the columns used below (and that there is a controller id).
+    // The join only needs the house and template columns, so it still runs when the rest of the definition cannot be read; the
+    // templates it returns keep the swatch row out of pendingRewards even then.
+    if (capabilities.pendingRewards && ["house_name", "template_id"].every((column) => configColumns.has(column))) {
+      try {
+        const states = (await db.query(`
+          select coalesce(hr.house_name, '') as house_name,
+                 coalesce(hr.template_id, '') as template_id,
+                 coalesce(hr.amount, 0)::int as amount
+          from dune.landsraad_house_rewards hr
+          join dune.landsraad_one_time_house_rewards o
+            on o.house_name = hr.house_name and o.template_id = hr.template_id
+          where hr.player_id = $1`, [controllerId])).rows;
+        for (const row of states) {
+          const house = String(row.house_name);
+          if (!swatchTemplatesByHouse.has(house)) swatchTemplatesByHouse.set(house, new Set());
+          swatchTemplatesByHouse.get(house).add(String(row.template_id));
+          // A pending row wins over a collected one if the house ever has both.
+          if ((Number(row.amount) || 0) > 0) swatchStateByHouse.set(house, "pending");
+          else if (!swatchStateByHouse.has(house)) swatchStateByHouse.set(house, "collected");
+        }
+        swatchStateUsable = true;
+      } catch (error) {
+        skippedSection("swatch state", error);
+        swatchStateByHouse.clear();
+        swatchTemplatesByHouse.clear();
+      }
+    }
+    // Neither the definition nor the state could be read: the swatch template is unknown, so the swatch row cannot be told
+    // from a real pending reward. Report pending rewards as not read rather than count the swatch as one.
+    if (!swatchDefinitionOk && !swatchStateUsable && capabilities.pendingRewards) {
+      skippedSection("pending rewards", new Error("swatch template unknown"));
+      capabilities.pendingRewards = false;
+      pendingByHouse.clear();
+    }
+  }
+  capabilities.oneTimeRewards = swatchTableUsable || swatchStateUsable;
+  // "none" is only an answer when every source that exists on this build was read; otherwise the swatch may be held and the
+  // status is unknown.
+  const swatchDeterminable = capabilities.oneTimeRewards
+    && !(swatchTableExists && !swatchTableUsable)
+    && !(swatchConfigExists && (!swatchStateUsable || !swatchDefinitionOk));
+
+  result.tasks = taskRows.map((task) => {
+    const taskId = String(task.task_id);
+    const contribution = contributions.get(taskId) || 0;
+    const houseName = String(task.house_name || "");
+    const swatchTemplates = new Set(swatchTemplatesByHouse.get(houseName) || []);
+    if (swatchConfigByHouse.get(houseName)) swatchTemplates.add(swatchConfigByHouse.get(houseName).templateId);
+    const held = swatchByHouse.has(houseName) || swatchStateByHouse.has(houseName);
+    return {
+      taskId,
+      boardIndex: Number(task.board_index) || 0,
+      houseName,
+      displayName: houseName.replace(/^DA_House/, ""),
+      goalAmount: Number(task.goal_amount) || 0,
+      completed: task.completed === true,
+      winningFaction: String(task.winning_faction || ""),
+      contribution,
+      tiers: (tiersByTask.get(taskId) || []).map((tier) => ({ ...tier, reached: contribution >= tier.threshold })),
+      // The house's one-time swatch row is reported through the oneTimeSwatch* fields only, so a consumer
+      // that adds up pendingRewards does not count it twice.
+      pendingRewards: (pendingByHouse.get(houseName) || []).filter((reward) => !swatchTemplates.has(reward.templateId)),
+      oneTimeSwatch: swatchConfigByHouse.get(houseName) || null,
+      // "pending" (delivered, not collected), "collected" (a reward row with amount 0, or the one-time
+      // table records the house for this character and no reward row is waiting) or "none" (every source
+      // that exists was read and held nothing). null when the swatch cannot be determined: neither source
+      // exists, the character has no controller, or a source or the swatch definition could not be read.
+      oneTimeSwatchStatus: swatchStateByHouse.get(houseName)
+        || (swatchByHouse.has(houseName) ? "collected" : (swatchDeterminable ? "none" : null)),
+      // Awarded to this character: a one-time row exists or the swatch row is
+      // pending/collected. false when determinable and absent; null when it cannot be determined.
+      oneTimeSwatchHeld: held ? true : (swatchDeterminable ? false : null),
+      oneTimeSwatchTermId: swatchTableUsable ? (swatchByHouse.get(houseName) ?? null) : null
+    };
+  });
+  return result;
 }
 
 function portalHomeSietch(identity, configuredNames = {}) {
@@ -10516,6 +10805,13 @@ function augmentRollCount(augmentId = "") {
   return 1;
 }
 
+// Blood and Ice augments carry the game's MinQualityLevel (DA_AUGMENT_*): an augment of a lower grade does not exist
+// in the game, so the written grade is raised to it.
+function augmentMinQuality(augmentId = "") {
+  const minimum = Number(augmentCompatibilityCatalog().augments[String(augmentId || "")]?.minQuality);
+  return Number.isFinite(minimum) && minimum > 1 ? Math.min(5, Math.trunc(minimum)) : 1;
+}
+
 function perfectAugmentRollPayload(payload = {}, augmentId = "") {
   const rollCount = Array.isArray(payload.StatRolls) && payload.StatRolls.length > 0 ? payload.StatRolls.length : augmentRollCount(augmentId);
   return {
@@ -10720,6 +11016,8 @@ async function loadAugmentRollPayloads(tx, augmentIds = [], qualityOverride = nu
   }
   for (const id of uniqueIds) {
     if (!payloads.has(id)) payloads.set(id, { quality: overrideQuality ?? 1, rollData: perfectAugmentRollPayload({}, id) });
+    const payload = payloads.get(id);
+    payload.quality = Math.max(Number(payload.quality) || 1, augmentMinQuality(id));
   }
   return payloads;
 }

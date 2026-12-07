@@ -81,7 +81,10 @@ unclaimed base renders "No Owner set", which is exactly the state that button
 exists to resolve, making it the shortest path into the failure.
 
 The pickup ("backed-up") case is caught earlier and separately, by
-`baseIsBackedUp` in `server.js`, which returns a 409 naming the base-backup tool.
+`baseBackedUp()` in `server.js`, which returns a 409 naming the base-backup tool.
+It goes through `verifyBaseBackupState()` (`services/baseBackupSafety.js`), which calls
+`duneDb.baseIsBackedUp` and fails closed: if that check itself fails, the request gets a 503
+rather than being treated as "not backed up".
 That check requires *both* signals — unclaimed **and** registered in
 `base_backup_linked_actors` — so a base that is unclaimed for any other reason
 falls through to this one.

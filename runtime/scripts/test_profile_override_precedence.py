@@ -265,6 +265,12 @@ class GameFieldOverridePrecedenceTests(ProfilePathTestCase):
             (0.1, 10.0),
         )
 
+    def test_cold_buildup_help_says_zero_also_stops_frostbite(self):
+        text = usersettings.FIELD_DESCRIPTIONS["cold_buildup_rate"]
+        self.assertIn("Set to 0 to disable cold buildup", text)
+        self.assertIn("frostbite", text.lower())
+        self.assertIn("fatal", text.lower())
+
     def test_blood_and_ice_fields_are_gated_and_preserve_configured_fief_limits(self):
         profile = usersettings.empty_profile()
         with patch.object(usersettings, "blood_and_ice_settings_supported", return_value=False):
