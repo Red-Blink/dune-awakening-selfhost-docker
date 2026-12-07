@@ -52,7 +52,9 @@ but the bot wasn't there to answer it.
 ### "Adapter request failed HTTP 503"
 
 **What it means:** The console's Discord adapter has no token configured, or
-the token file is missing or empty.
+the token file is missing or empty. The `players/*` and `guilds/*` routes also
+return 503 with `database_unavailable` when the console has no database
+connection.
 
 **How to fix:**
 1. Check that the console has the adapter enabled:
@@ -147,7 +149,7 @@ Then only use guild-scoped registration going forward.
    docker exec redblink-dune-docker-console /repo/runtime/scripts/dune status
    ```
 2. Check that the console's Docker socket is mounted
-3. If using a non-standard setup, set `config.duneScript` in the config
+3. If using a non-standard setup, point `DUNE_DOCKER_DIR` at the repo root: the console runs `<repo root>/runtime/scripts/dune`, with the root taken from `DUNE_DOCKER_DIR`, then `RUNTIME_DIR`, then the working directory. The stock `docker-compose.web.yml` sets `DUNE_DOCKER_DIR: /repo`, so change it there, not in `.env`
 
 ---
 
