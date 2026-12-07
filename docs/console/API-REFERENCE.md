@@ -1104,6 +1104,8 @@ Character transfer settings are persisted and applied through Director's live se
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | GET | `/api/admin/landsraad` | Get Landsraad overview | None |
+| GET | `/api/admin/landsraad/terms` | Earlier Landsraad terms, newest first: `number`, `current`, `startTime`, `endTime`, `testTerm`, `reigningFaction`, `activeDecree`, `electedDecree`, `winningFaction`, `houseCount`, `housesCompleted`, `factions[]` (`name`, `progress`, `housesWon`) and `houses[]` (`name`, `completed`, `winningFaction`). Names and numbers only: no row ids, no player data. Read-only (`landsraad:read`) | `limit?` (1-50, default 12) |
+| GET | `/api/admin/landsraad/decrees` | The decree pool: `decrees[]` (`name`, `weight`, `disabled`, `inRotation`, `active`, `elected`), the names in the current `rotation[]` and the newest term's `term` number. Names and flags only. Read-only (`landsraad:read`) | None |
 | GET | `/api/admin/landsraad/milestone-preset` | Get milestone preset | None |
 | POST | `/api/admin/landsraad/milestone-preset` | Save milestone preset | `enabled`, `goalAmount`, `thresholds[]` |
 | POST | `/api/admin/landsraad/task-goal` | Update task goal | `taskId`, `goalAmount` |

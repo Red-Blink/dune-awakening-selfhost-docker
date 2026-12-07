@@ -587,6 +587,179 @@ export async function landsraadOverview(db) {
   };
 }
 
+// Read-only Landsraad history for consumers that carry no database ids (the hosted
+// portal's collector): every key is a name, a flag or a number. The term list is
+// newest first and capped; a term's faction totals sum the faction contribution rows
+// of its tasks (float8, never ::int, so a total above 2^31 does not fail the route).
+// "None" is the game's placeholder faction and is left out of the totals.
+const LANDSRAAD_TERMS_DEFAULT_LIMIT = 12;
+const LANDSRAAD_TERMS_MAX_LIMIT = 50;
+
+export async function landsraadTerms(db, { limit = LANDSRAAD_TERMS_DEFAULT_LIMIT } = {}) {
+  if (!(await tableExists(db, "landsraad_decree_term")) || !(await tableExists(db, "landsraad_tasks"))) {
+    return unsupported("landsraad", ["dune.landsraad_decree_term", "dune.landsraad_tasks"]);
+  }
+  const cap = Math.min(Math.max(Math.floor(Number(limit)) || LANDSRAAD_TERMS_DEFAULT_LIMIT, 1), LANDSRAAD_TERMS_MAX_LIMIT);
+  const hasDecrees = await tableExists(db, "landsraad_decrees");
+  const hasFactions = await tableExists(db, "factions");
+  const hasFactionContributions = hasFactions && await tableExists(db, "landsraad_task_faction_contributions");
+  const termColumns = await columnsFor(db, "landsraad_decree_term");
+  const taskColumns = await columnsFor(db, "landsraad_tasks");
+  const factionName = (column, alias) => (hasFactions && termColumns.has(column)
+    ? `coalesce(${alias}.name, '')` : "''");
+  const termResult = await db.query(`
+    select t.term_id,
+           ${termColumns.has("start_time") ? "t.start_time::text" : "''"} as start_time,
+           ${termColumns.has("end_time") ? "t.end_time::text" : "''"} as end_time,
+           ${termColumns.has("test_term") ? "coalesce(t.test_term, false)" : "false"} as test_term,
+           ${factionName("reigning_faction_id", "rf")} as reigning_faction,
+           ${hasDecrees && termColumns.has("active_decree_id") ? "coalesce(ad.decree_name, '')" : "''"} as active_decree,
+           ${hasDecrees && termColumns.has("elected_decree_id") ? "coalesce(ed.decree_name, '')" : "''"} as elected_decree,
+           ${factionName("winning_faction_id", "wf")} as winning_faction
+    from dune.landsraad_decree_term t
+    ${hasFactions && termColumns.has("reigning_faction_id") ? "left join dune.factions rf on rf.id = t.reigning_faction_id" : ""}
+    ${hasDecrees && termColumns.has("active_decree_id") ? "left join dune.landsraad_decrees ad on ad.id = t.active_decree_id" : ""}
+    ${hasDecrees && termColumns.has("elected_decree_id") ? "left join dune.landsraad_decrees ed on ed.id = t.elected_decree_id" : ""}
+    ${hasFactions && termColumns.has("winning_faction_id") ? "left join dune.factions wf on wf.id = t.winning_faction_id" : ""}
+    order by t.term_id desc
+    limit $1`, [cap]);
+  const termRows = termResult.rows || [];
+  const termIds = termRows.map((row) => String(row.term_id));
+
+  const housesByTerm = new Map();
+  const factionsByTerm = new Map();
+  if (termIds.length) {
+    const hasHouse = taskColumns.has("house_name");
+    const houseRows = (await db.query(`
+      select t.term_id,
+             ${hasHouse ? "regexp_replace(coalesce(t.house_name, ''), '^DA_House', '')" : "''"} as house,
+             ${taskColumns.has("completed") ? "coalesce(t.completed, false)" : "false"} as completed,
+             ${hasFactions && taskColumns.has("winning_faction_id") ? "coalesce(wf.name, '')" : "''"} as winning_faction
+      from dune.landsraad_tasks t
+      ${hasFactions && taskColumns.has("winning_faction_id") ? "left join dune.factions wf on wf.id = t.winning_faction_id" : ""}
+      where t.term_id::text = any($1::text[])
+      order by t.term_id desc, ${taskColumns.has("board_index") ? "coalesce(t.board_index, 0)" : "t.id::text"}, t.id::text`, [termIds])).rows || [];
+    for (const row of houseRows) {
+      const key = String(row.term_id);
+      if (!housesByTerm.has(key)) housesByTerm.set(key, []);
+      housesByTerm.get(key).push({
+        name: String(row.house || ""),
+        completed: row.completed === true,
+        winningFaction: String(row.winning_faction || "")
+      });
+    }
+    if (hasFactionContributions) {
+      const totals = (await db.query(`
+        select t.term_id,
+               f.name as faction,
+               coalesce(sum(fc.amount), 0)::float8 as progress
+        from dune.landsraad_task_faction_contributions fc
+        join dune.landsraad_tasks t on t.id = fc.task_id
+        join dune.factions f on f.id = fc.faction_id
+        where t.term_id::text = any($1::text[]) and f.name <> 'None'
+        group by t.term_id, f.name
+        order by t.term_id desc, f.name`, [termIds])).rows || [];
+      for (const row of totals) {
+        const key = String(row.term_id);
+        if (!factionsByTerm.has(key)) factionsByTerm.set(key, new Map());
+        factionsByTerm.get(key).set(String(row.faction || ""), Number(row.progress) || 0);
+      }
+    }
+  }
+
+  const terms = termRows.map((row, index) => {
+    const key = String(row.term_id);
+    const houses = housesByTerm.get(key) || [];
+    // Houses won per faction come from the same rows the list shows.
+    const won = new Map();
+    for (const house of houses) {
+      if (house.completed && house.winningFaction && house.winningFaction !== "None") {
+        won.set(house.winningFaction, (won.get(house.winningFaction) || 0) + 1);
+      }
+    }
+    const progress = factionsByTerm.get(key) || new Map();
+    const factionNames = [...new Set([...progress.keys(), ...won.keys()])].sort();
+    return {
+      number: Number(row.term_id),
+      current: index === 0,
+      startTime: row.start_time || null,
+      endTime: row.end_time || null,
+      testTerm: row.test_term === true,
+      reigningFaction: String(row.reigning_faction || ""),
+      activeDecree: String(row.active_decree || ""),
+      electedDecree: String(row.elected_decree || ""),
+      winningFaction: String(row.winning_faction || ""),
+      houseCount: houses.length,
+      housesCompleted: houses.filter((house) => house.completed).length,
+      factions: factionNames.map((name) => ({ name, progress: progress.get(name) || 0, housesWon: won.get(name) || 0 })),
+      houses
+    };
+  });
+  return {
+    capabilities: { landsraad: true, terms: true, factionContributions: hasFactionContributions },
+    limit: cap,
+    terms
+  };
+}
+
+// The decree pool with the flags the Landsraad page shows: the pool's own `disabled`
+// flag, the decree's weight, whether it is in the current rotation (the list in
+// dune.landsraad_decree_rotation, which nothing else reads) and whether it is the
+// newest term's active or elected decree. Decrees are named, never numbered.
+export async function landsraadDecrees(db) {
+  if (!(await tableExists(db, "landsraad_decrees"))) {
+    return unsupported("landsraad", ["dune.landsraad_decrees"]);
+  }
+  const hasRotation = await tableExists(db, "landsraad_decree_rotation");
+  const hasTerm = await tableExists(db, "landsraad_decree_term");
+  const termColumns = hasTerm ? await columnsFor(db, "landsraad_decree_term") : new Set();
+  const decreeColumns = await columnsFor(db, "landsraad_decrees");
+  const decrees = (await db.query(`
+    select d.id,
+           d.decree_name as name,
+           ${decreeColumns.has("weight") ? "coalesce(d.weight, 0)::float8" : "0::float8"} as weight,
+           ${decreeColumns.has("disabled") ? "coalesce(d.disabled, false)" : "false"} as disabled
+    from dune.landsraad_decrees d
+    order by d.id`)).rows || [];
+  const rotationIds = new Set(hasRotation
+    ? ((await db.query("select decree_id from dune.landsraad_decree_rotation")).rows || []).map((row) => String(row.decree_id))
+    : []);
+  let activeId = null;
+  let electedId = null;
+  let termNumber = null;
+  if (hasTerm) {
+    const row = (await db.query(`
+      select t.term_id,
+             ${termColumns.has("active_decree_id") ? "t.active_decree_id" : "null"} as active_id,
+             ${termColumns.has("elected_decree_id") ? "t.elected_decree_id" : "null"} as elected_id
+      from dune.landsraad_decree_term t
+      order by t.term_id desc
+      limit 1`)).rows?.[0];
+    if (row) {
+      termNumber = Number(row.term_id);
+      activeId = row.active_id == null ? null : String(row.active_id);
+      electedId = row.elected_id == null ? null : String(row.elected_id);
+    }
+  }
+  const rows = decrees.map((decree) => {
+    const id = String(decree.id);
+    return {
+      name: String(decree.name || ""),
+      weight: Number(decree.weight) || 0,
+      disabled: decree.disabled === true,
+      inRotation: rotationIds.has(id),
+      active: activeId !== null && id === activeId,
+      elected: electedId !== null && id === electedId
+    };
+  });
+  return {
+    capabilities: { landsraad: true, decrees: true, rotation: hasRotation },
+    term: termNumber,
+    rotation: rows.filter((row) => row.inRotation).map((row) => row.name),
+    decrees: rows
+  };
+}
+
 export async function updateLandsraadTaskGoal(db, taskId, goalAmount) {
   await requireCapability(await tableExists(db, "landsraad_tasks"), "Landsraad task goals require dune.landsraad_tasks.");
   const id = intParam(taskId, "task id", 1);

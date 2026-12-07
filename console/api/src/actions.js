@@ -342,6 +342,8 @@ export const ROUTE_ACTIONS = {
 
   // --- Landsraad ---
   "GET /api/admin/landsraad":                  "landsraad:read",
+  "GET /api/admin/landsraad/terms":            "landsraad:read",
+  "GET /api/admin/landsraad/decrees":          "landsraad:read",
   "POST /api/admin/landsraad":                 "landsraad:write",
   "POST /api/admin/landsraad/task-goal":       "landsraad:write",
   "POST /api/admin/landsraad/term-task-goals": "landsraad:write",
