@@ -2691,6 +2691,79 @@ test("listVehicles filters a player's owned and shared vehicles and labels acces
   assert.match(mainQuery.text, /par\.player_id=\$2/);
 });
 
+function storedVehiclesDb(calls) {
+  return {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("information_schema.columns")) {
+        const columns = {
+          actors: ["id", "state", "partition_id", "map", "transform", "owner_account_id"],
+          player_state: ["id", "account_id", "character_name"],
+          recovered_vehicles: ["vehicle_id", "time_stored", "reason", "character_id"],
+          backup_vehicles: ["vehicle_id", "character_id"]
+        }[values[1]] || [];
+        return { rows: columns.map((column_name) => ({ column_name })) };
+      }
+      if (text.includes("coalesce(ps.player_controller_id")) return { rows: [{ actor_id: 42, account_id: 77, controller_id: 88, player_state_id: 99, online_status: "Offline" }] };
+      if (text.includes("total_vehicles")) return { rows: [{ total_vehicles: 2 }] };
+      if (text.includes("module_durability")) return { rows: [
+        { id: "7001", name: "Stored Buggy", type: "Buggy", owner: "Duncan_Idaho", relationship: "Owner", condition_percent: null, current_fuel: null, max_fuel: null, fuel_percent: null,
+          map: "HaggaBasin", partition_id: null, lifecycle_state: "VehicleRecovery", stored_at: "2026-12-01T10:00:00Z", stored_reason: "Abandoned",
+          x: null, y: null, z: null, total_count: 2, modules: [], shared_with: [] },
+        { id: "7002", name: "Backed-up Sandbike", type: "Sandbike", owner: "Duncan_Idaho", relationship: "Owner", condition_percent: null, current_fuel: null, max_fuel: null, fuel_percent: null,
+          map: "HaggaBasin", partition_id: null, lifecycle_state: "VehicleBackup", stored_at: null, stored_reason: null,
+          x: null, y: null, z: null, total_count: 2, modules: [], shared_with: [] }
+      ] };
+      return { rows: [] };
+    }
+  };
+}
+
+test("listVehicles for one player also matches vehicles stored for that character (recovery and backup)", async () => {
+  const calls = [];
+  const result = await listVehicles(storedVehiclesDb(calls), { playerId: "42", pageSize: 200 });
+  const mainQuery = calls.find((call) => call.text.includes("module_durability"));
+  // account, controller, then the character's player_state id for the stored tables
+  assert.deepEqual(mainQuery.values.slice(0, 3), [77, 88, 99]);
+  for (const table of ["recovered_vehicles", "backup_vehicles"]) {
+    assert.match(mainQuery.text, new RegExp(`exists \\(select 1 from dune\\.${table} sv where sv\\.vehicle_id=vc\\.id and sv\\.character_id=\\$3\\)`));
+  }
+  // both the all-access filter and the Owner label take the stored match
+  assert.match(mainQuery.text, /viewer\.rank is not null or exists \(select 1 from dune\.recovered_vehicles/);
+  assert.match(mainQuery.text, /viewer\.rank=1 or exists \(select 1 from dune\.recovered_vehicles/);
+  // the stored states and the stored time come back on the rows
+  assert.deepEqual(result.rows.map((row) => row.lifecycle_state), ["VehicleRecovery", "VehicleBackup"]);
+  assert.equal(result.rows[0].stored_at, "2026-12-01T10:00:00Z");
+  assert.equal(result.rows[1].stored_at, null);
+});
+
+test("listVehicles keeps the co-owner filter free of the stored match", async () => {
+  const calls = [];
+  await listVehicles(storedVehiclesDb(calls), { playerId: "42", pageSize: 200, access: "coowner" });
+  const mainQuery = calls.find((call) => call.text.includes("module_durability"));
+  // the co-owner filter itself stays rank 2 only; the stored match is only in the Owner label
+  assert.match(mainQuery.text, /\(vc\.owner_account_id is distinct from \$1 and viewer\.rank=2\)/);
+  assert.doesNotMatch(mainQuery.text, /viewer\.rank=2 or exists/);
+});
+
+test("listVehicles without the stored tables or a player_state id adds no stored match", async () => {
+  const calls = [];
+  const db = {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("coalesce(ps.player_controller_id")) return { rows: [{ actor_id: 42, account_id: 77, controller_id: 88, player_state_id: 99, online_status: "Offline" }] };
+      if (text.includes("total_vehicles")) return { rows: [{ total_vehicles: 0 }] };
+      return { rows: [] };
+    }
+  };
+  await listVehicles(db, { playerId: "42" });
+  const mainQuery = calls.find((call) => call.text.includes("module_durability"));
+  assert.doesNotMatch(mainQuery.text, /sv\.character_id=\$3/);
+  assert.deepEqual(mainQuery.values.slice(0, 2), [77, 88]);
+});
+
 test("listVehicles resolves positional locomotion module names from the catalog", async () => {
   const db = {
     query: async (text) => {
