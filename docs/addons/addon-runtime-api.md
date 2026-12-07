@@ -16,7 +16,9 @@ const result = await window.DuneAddon.request("players.summary.list");
 
 | Permission | Capability |
 | --- | --- |
-| `players:read` | Player summaries, identities, and supported progression data |
+| `players:read` | Player summaries, identities, and supported progression data (`players.summary.list`, `players.identity.list`, `players.progression.get`, `leadership.players.list`; also needed for player objects in `realtime.objects`) |
+| `ops:read` | Read-only operations data: `ops.health.summary`, `ops.health.summary.v2`, `ops.health.players`, `ops.health.farms`, `ops.health.containers`, `ops.activity.summary`, `ops.resources.summary`, `ops.combat.deaths`, `ops.economy.summary` |
+| `server:status` | Host hardware snapshot (`server.hardware.status`); see [Hardware Status](hardware-status.md) |
 | `files:addon-data` | Private persistent JSON storage scoped to the addon ID |
 | `rewards:grant` | Item, game XP, Intel, currency, and Building Sets rewards |
 | `players:message` | Queue a private in-game message for one player |
@@ -31,7 +33,7 @@ Requires `realtime:read` (manifest: `"permissions": { "realtime": ["read"] }`). 
 MapViewer3D position agent must run on the host; see
 [Realtime Data](../console/realtime.md). Both actions are read-only snapshots; the
 bridge has no streaming channel, so poll at a modest rate (the bridge allows 60
-calls per minute per addon).
+calls per minute per addon and client IP, and 300 per minute across all addons).
 
 ### `realtime.health`
 
