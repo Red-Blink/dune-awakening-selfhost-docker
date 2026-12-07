@@ -2069,10 +2069,13 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   // own draft, validation and save, because each is written to its own file.
   const modifierTargetKey = userGameTargetKey || engineTargetKey;
   const modifierTargetLabel = userGameTargets.find((target) => target.key === modifierTargetKey)?.label || "Global";
+  const overrideField = serverCustomFields.find((field) => field.id === "override_fiefdom_map_limits");
+  const showSubFiefLimit = normalizeBooleanText(serverCustomDraft.override_fiefdom_map_limits ?? overrideField?.default ?? "False") === "True";
+  const visibleCustomFields = showSubFiefLimit ? serverCustomFields : serverCustomFields.filter((field) => field.id !== "fiefdom_limit");
   const modifierSources: ModifierSourceState[] = [
     { source: "engine", label: "UserEngine", file: "UserEngine.ini", fields: engineFields, draft: engineDraft, setDraft: setEngineDraft, dirty: engineDirty, invalid: [] },
     { source: "game", label: "UserGame", file: "UserGame.ini", fields: userGameFields, draft: gameDraft, setDraft: setGameDraft, dirty: gameDirty, invalid: invalidGameDirty },
-    { source: "serverCustom", label: "Custom Settings", file: "ServerCustomSettings.ini", fields: serverCustomFields, draft: serverCustomDraft, setDraft: setServerCustomDraft, dirty: serverCustomDirty, invalid: invalidServerCustomDirty },
+    { source: "serverCustom", label: "Custom Settings", file: "ServerCustomSettings.ini", fields: visibleCustomFields, draft: serverCustomDraft, setDraft: setServerCustomDraft, dirty: serverCustomDirty, invalid: invalidServerCustomDirty },
     // Overmap hosts no spice fields, so their settings are left out there.
     { source: "spice", label: "Spice Fields", file: "UserGame.ini", fields: isUserGameOvermap ? [] : spiceFieldSettings, draft: spiceFieldDraft, setDraft: setSpiceFieldDraft, dirty: spiceFieldsDirty, invalid: invalidSpiceFieldsDirty }
   ];

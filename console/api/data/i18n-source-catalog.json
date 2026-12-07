@@ -630,6 +630,7 @@
     "Co-owned",
     "Co-owner",
     "Code",
+    "Codex",
     "Cold blue-gray with glacial blue and pale mint.",
     "Collapse",
     "Collapse API Keys",
@@ -737,6 +738,7 @@
     "Contents view",
     "Continue",
     "Continue?",
+    "Contract",
     "Contract Abandon Cooldown",
     "Contract Repeat Cooldown",
     "Contracts",
@@ -3465,6 +3467,7 @@
     "Turn On",
     "Turn off automatic system backups first",
     "Turning Off Schedule",
+    "Tutorial",
     "Type",
     "Type to search fillable items…",
     "Type to search items…",
@@ -4306,7 +4309,7 @@
     ". Dune Docker keeps": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3455,
+        "line": 3458,
         "nearby": [
           "Files these settings are saved to",
           "Custom Settings are official Patch 1.5 settings stored in",
@@ -4330,7 +4333,7 @@
     ". Leave empty to use inherited or game defaults.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4096,
+        "line": 4099,
         "nearby": [
           "Allowed:",
           "(whole numbers)",
@@ -4390,7 +4393,7 @@
     ". Saving is available once they have loaded.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3445,
+        "line": 3448,
         "nearby": [
           "Overmap doesn't host spice fields, so Spice Field settings are not shown for this target.",
           "Loading modifier values for",
@@ -4604,7 +4607,7 @@
     "(whole numbers)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4096,
+        "line": 4099,
         "nearby": [
           "Use inherited or game defaults",
           "Allowed:",
@@ -4724,7 +4727,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1370,
+        "line": 1390,
         "nearby": [
           "Filter Crafting Schematics",
           "Clear",
@@ -4734,7 +4737,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1399,
+        "line": 1419,
         "nearby": [
           "Filter Research Schematics",
           "Clear",
@@ -4744,7 +4747,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1402,
+        "line": 1422,
         "nearby": [
           "Research Cards Detected",
           "Purchased",
@@ -4848,7 +4851,7 @@
     "{count0} run mode changes are not saved yet.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3038,
+        "line": 3041,
         "nearby": [
           "Unsaved",
           "1 run mode change is not saved yet.",
@@ -5046,7 +5049,7 @@
     "+X": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3718,
+        "line": 3721,
         "nearby": [
           "Install",
           "Direction the terminal faces, in degrees",
@@ -5058,7 +5061,7 @@
     "+Y": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3719,
+        "line": 3722,
         "nearby": [
           "Direction the terminal faces, in degrees",
           "+X",
@@ -5140,7 +5143,7 @@
     "1 run mode change is not saved yet.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3038,
+        "line": 3041,
         "nearby": [
           "Open Modifiers",
           "Unsaved",
@@ -5188,7 +5191,7 @@
     "16.00 GB (Default)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4751,
+        "line": 4754,
         "nearby": [
           "Unallocated",
           "maps",
@@ -5235,7 +5238,7 @@
     "3.00 GB (Default)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4752,
+        "line": 4755,
         "nearby": [
           "maps",
           "16.00 GB (Default)",
@@ -5244,7 +5247,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4753,
+        "line": 4756,
         "nearby": [
           "16.00 GB (Default)",
           "Ready",
@@ -5428,7 +5431,7 @@
     "A relog is required to see the change.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "Loadout",
           "Unique schematics",
@@ -5440,7 +5443,7 @@
     "A server is assigned, but it has not reported alive yet.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4231,
+        "line": 4234,
         "nearby": [
           "Travel-ready: the map has a server ID, endpoint, and farm readiness.",
           "The container/server is up, but travel should wait until farm readiness is true.",
@@ -5512,7 +5515,7 @@
     "About Always On Worlds": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3195,
+        "line": 3198,
         "nearby": [
           "Maximum Worlds",
           "Always On Worlds",
@@ -5524,7 +5527,7 @@
     "About Always-On host memory protection": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3077,
+        "line": 3080,
         "nearby": [
           "GB RAM.",
           "Parallel Starts",
@@ -5570,7 +5573,7 @@
     "About Client Configuration Downloads": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3414,
+        "line": 3417,
         "nearby": [
           "Active Spice Fields",
           "CHOAM Terminals",
@@ -5593,7 +5596,7 @@
     "About Faction Reputation": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1348,
+        "line": 1368,
         "nearby": [
           "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
           "Give Faction Reputation",
@@ -5605,7 +5608,7 @@
     "About Give Ice": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1346,
+        "line": 1366,
         "nearby": [
           "Refill Container",
           "Give Ice",
@@ -5617,7 +5620,7 @@
     "About Give Intel": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1347,
+        "line": 1367,
         "nearby": [
           "Ice is not a wallet currency like Solari. In the game it is the Processed Ice item (stacks up to 5000), so this gives that item to the player's inventory, the same as choosing Processed Ice under Give Items.",
           "Give Intel",
@@ -5629,7 +5632,7 @@
     "About host swappiness": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3060,
+        "line": 3063,
         "nearby": [
           "GB",
           "Swappiness",
@@ -5641,7 +5644,7 @@
     "About managed swap": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3059,
+        "line": 3062,
         "nearby": [
           "GB",
           "Managed Swap",
@@ -5664,7 +5667,7 @@
     "About Memory Balancer": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3043,
+        "line": 3046,
         "nearby": [
           "Review in Overview",
           "Memory & Startup",
@@ -5676,7 +5679,7 @@
     "About Memory Swap": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3043,
+        "line": 3046,
         "nearby": [
           "ON",
           "OFF",
@@ -5700,7 +5703,7 @@
     "About Repair Vehicle Durability": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1505,
+        "line": 1525,
         "nearby": [
           "Repair Gear",
           "Repair Vehicle Durability",
@@ -5723,7 +5726,7 @@
     "About the per-running-map allowance": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3058,
+        "line": 3061,
         "nearby": [
           "Custom",
           "Per Running Map",
@@ -5747,7 +5750,7 @@
     "Above Funcom's recommended range. Higher values may increase server and client load.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4098,
+        "line": 4101,
         "nearby": [
           ". Leave empty to use inherited or game defaults.",
           "Recommended:",
@@ -5851,7 +5854,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1231,
+        "line": 1251,
         "nearby": [
           "Tags",
           "Result",
@@ -5861,7 +5864,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3110,
+        "line": 3113,
         "nearby": [
           "Map list could not be loaded.",
           "Retry",
@@ -5871,7 +5874,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4168,
+        "line": 4171,
         "nearby": [
           "World",
           "Combat Mode",
@@ -5962,7 +5965,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1351,
+        "line": 1371,
         "nearby": [
           "Augments",
           "Aug. Grade",
@@ -5992,7 +5995,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3571,
+        "line": 3574,
         "nearby": [
           "Position",
           "Status",
@@ -6160,7 +6163,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3265,
+        "line": 3268,
         "nearby": [
           "Deep Desert Layout",
           "Choose how many independent Deep Desert instances this battlegroup provides.",
@@ -6204,7 +6207,7 @@
     "Active Sietches": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3186,
+        "line": 3189,
         "nearby": [
           "Memory",
           "GB",
@@ -6216,7 +6219,7 @@
     "Active Spice Fields": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3410,
+        "line": 3413,
         "nearby": [
           "Modifier editor",
           "Gameplay Modifiers",
@@ -6228,7 +6231,7 @@
     "Active Spice Fields reported by the current game database. Patch 1.5 removed the old per-type caps and weights; supported resource settings are available below this table.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3525,
+        "line": 3528,
         "nearby": [
           "Filter by map, size, or dimension",
           "Refresh",
@@ -6422,7 +6425,7 @@
     "Add Item": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1350,
+        "line": 1370,
         "nearby": [
           "Give Package",
           "Give Item",
@@ -6873,7 +6876,7 @@
     "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1347,
+        "line": 1367,
         "nearby": [
           "Give Intel",
           "About Give Intel",
@@ -6895,7 +6898,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 112,
+        "line": 116,
         "nearby": [
           "Bases",
           "Vehicles",
@@ -7043,7 +7046,7 @@
     "Advanced": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3500,
+        "line": 3503,
         "nearby": [
           "Spice Field settings are under Gameplay Modifiers.",
           "Open Resources, Spice & Loot",
@@ -7067,7 +7070,7 @@
     "Advanced manual override": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1590,
+        "line": 1610,
         "nearby": [
           "Manual Template",
           "Spawn",
@@ -7414,7 +7417,7 @@
     "All Modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3433,
+        "line": 3436,
         "nearby": [
           "List view",
           "Modifier topics",
@@ -7450,7 +7453,7 @@
     "All Polar Sink Worlds": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2722,
+        "line": 2725,
         "nearby": [
           "Safety",
           "Impact",
@@ -7459,7 +7462,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2746,
+        "line": 2749,
         "nearby": [
           "Force Spawn",
           "Each running Polar Sink world will restart in order. The next world waits until the previous one is ready.",
@@ -7470,7 +7473,7 @@
     "All Product Groups": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1405,
+        "line": 1425,
         "nearby": [
           "ies",
           "Detected",
@@ -7611,7 +7614,7 @@
     "Allowed:": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4096,
+        "line": 4099,
         "nearby": [
           "The slider covers common values. You can type a value beyond it.",
           "Use inherited or game defaults",
@@ -7731,7 +7734,7 @@
     "Always On": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3293,
+        "line": 3296,
         "nearby": [
           "The first two instances keep the standard PvE/PvP pair. Triple layouts let you choose the third instance role. A safety backup is created before removing instances.",
           "Partition",
@@ -7741,7 +7744,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4931,
+        "line": 4934,
         "nearby": [
           "Not Running",
           "Dynamic",
@@ -7763,7 +7766,7 @@
     "Always On Worlds": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3194,
+        "line": 3197,
         "nearby": [
           "Active Sietches",
           "Maximum Worlds",
@@ -7775,7 +7778,7 @@
     "Always On Worlds stay running. Extra worlds start on demand and stop when idle.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3195,
+        "line": 3198,
         "nearby": [
           "Always On Worlds",
           "About Always On Worlds",
@@ -7787,7 +7790,7 @@
     "Always-On Startup": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3067,
+        "line": 3070,
         "nearby": [
           "Collapse Always-On Startup",
           "Expand Always-On Startup",
@@ -7881,7 +7884,7 @@
     "and preserves unmanaged file values.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3455,
+        "line": 3458,
         "nearby": [
           "Custom Settings are official Patch 1.5 settings stored in",
           ". Dune Docker keeps",
@@ -8013,7 +8016,7 @@
     "Applies To": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3421,
+        "line": 3424,
         "nearby": [
           "Download client Game.ini for the selected target",
           "Download client Game.ini for global values",
@@ -8209,7 +8212,7 @@
     "Apply Layout": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2654,
+        "line": 2657,
         "nearby": [
           "Restart Queued",
           "Deep Desert Layout",
@@ -8219,7 +8222,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3272,
+        "line": 3275,
         "nearby": [
           "PvP",
           "Applying...",
@@ -8255,7 +8258,7 @@
     "Apply Swap Settings": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3062,
+        "line": 3065,
         "nearby": [
           "Controls how readily Linux considers swapping. This is a host-wide kernel setting, not a per-container value. The default is 10.",
           "Applying...",
@@ -8337,7 +8340,7 @@
     "Applying Polar Sink Combat Modes": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2341,
+        "line": 2344,
         "nearby": [
           "Polar Sink",
           "Registering Polar Sink Worlds",
@@ -8349,7 +8352,7 @@
     "Applying...": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3062,
+        "line": 3065,
         "nearby": [
           "About host swappiness",
           "Controls how readily Linux considers swapping. This is a host-wide kernel setting, not a per-container value. The default is 10.",
@@ -8359,7 +8362,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3272,
+        "line": 3275,
         "nearby": [
           "PvE",
           "PvP",
@@ -8621,7 +8624,7 @@
     "Aug. Grade": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1350,
+        "line": 1370,
         "nearby": [
           "Grade",
           "Augments",
@@ -8631,7 +8634,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1351,
+        "line": 1371,
         "nearby": [
           "Grade",
           "Augments",
@@ -8715,7 +8718,7 @@
     "Augments": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1350,
+        "line": 1370,
         "nearby": [
           "Quantity",
           "Grade",
@@ -8725,7 +8728,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1351,
+        "line": 1371,
         "nearby": [
           "Quantity",
           "Grade",
@@ -9093,7 +9096,7 @@
     "Automatic (": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3082,
+        "line": 3085,
         "nearby": [
           "OFF",
           "Physical RAM Reserve",
@@ -9105,7 +9108,7 @@
     "Automatic (2 GB/Server)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3056,
+        "line": 3059,
         "nearby": [
           "Host Swappiness",
           "Mode",
@@ -9208,7 +9211,7 @@
     "Automatic protection preserves 15% of physical RAM, with a 4 GB minimum. Swap remains emergency headroom rather than normal startup capacity.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3072,
+        "line": 3075,
         "nearby": [
           "Parallel Map Warmup",
           "Controls Always-On map warmup only. Dynamic maps requested by player travel are not blocked by this protection.",
@@ -9317,7 +9320,7 @@
     "Available once the running save has finished.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3471,
+        "line": 3474,
         "nearby": [
           "Save Custom Settings",
           "Save Spice Fields",
@@ -9456,7 +9459,7 @@
     "Backpack": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "Remove",
           "Inventory type",
@@ -9792,7 +9795,7 @@
     "Ban Player": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1563,
+        "line": 1583,
         "nearby": [
           "Unban Player",
           "Player"
@@ -9800,7 +9803,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1564,
+        "line": 1584,
         "nearby": [
           "Player",
           "Enforcement"
@@ -9808,7 +9811,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1572,
+        "line": 1592,
         "nearby": [
           "Enforcement",
           "Unban Player",
@@ -10300,7 +10303,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 110,
+        "line": 114,
         "nearby": [
           "Journey",
           "Blueprints",
@@ -10372,7 +10375,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2260,
+        "line": 2263,
         "nearby": [
           "Discard Unsaved Changes?",
           "Discard And Switch",
@@ -10490,7 +10493,7 @@
     "Battlegroup restart queued — see the Restart Queue panel in Admin Tools.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2264,
+        "line": 2267,
         "nearby": [
           "battlegroup",
           "Restart Queued",
@@ -10606,7 +10609,7 @@
     "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4099,
+        "line": 4102,
         "nearby": [
           "Recommended:",
           "Above Funcom's recommended range. Higher values may increase server and client load.",
@@ -10630,7 +10633,7 @@
     "Bene Gesserit starter skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1094,
+        "line": 1110,
         "nearby": [
           "Mentat starter skills",
           "Planetologist starter skills",
@@ -10920,7 +10923,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 109,
+        "line": 113,
         "nearby": [
           "Specialization",
           "Journey",
@@ -10930,7 +10933,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1489,
+        "line": 1509,
         "nearby": [
           "Detected",
           "Combat history is not available for this character.",
@@ -11274,7 +11277,7 @@
     "Building Sets": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 104,
+        "line": 108,
         "nearby": [
           "Crafting",
           "Research",
@@ -11555,7 +11558,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1353,
+        "line": 1373,
         "nearby": [
           "Actions",
           "Save",
@@ -11615,7 +11618,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3924,
+        "line": 3927,
         "nearby": [
           "Working...",
           "Reset to Default",
@@ -11906,7 +11909,7 @@
     "Card": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 595,
+        "line": 601,
         "nearby": [
           "Research the pieces of this card",
           "Research",
@@ -12469,7 +12472,7 @@
     "Character": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 100,
+        "line": 104,
         "nearby": [
           "Combat",
           "Crafting"
@@ -12477,7 +12480,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "Inventory type",
           "Backpack",
@@ -12487,7 +12490,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3863,
+        "line": 3866,
         "nearby": [
           "+Y",
           "Edit the position directly, or stand where the terminal should go facing the way it should face and capture it from a character.",
@@ -12988,7 +12991,7 @@
     "Checking deleted character history...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Recover Deleted Character",
           "The player must be offline.",
@@ -13146,7 +13149,7 @@
     "CHOAM terminal placement is unavailable.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3569,
+        "line": 3572,
         "nearby": [
           "Restart the map after installing, moving or removing terminals for the changes to appear in-game.",
           "CHOAM terminal state is loading.",
@@ -13218,7 +13221,7 @@
     "CHOAM terminal state is loading.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3568,
+        "line": 3571,
         "nearby": [
           "Field ID",
           "Restart the map after installing, moving or removing terminals for the changes to appear in-game.",
@@ -13230,7 +13233,7 @@
     "CHOAM Terminals": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3411,
+        "line": 3414,
         "nearby": [
           "Gameplay Modifiers",
           "Active Spice Fields",
@@ -13393,7 +13396,7 @@
     "Choose how many independent Deep Desert instances this battlegroup provides.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3264,
+        "line": 3267,
         "nearby": [
           "Force Spawn",
           "Deep Desert Layout",
@@ -13718,7 +13721,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "Filter by name, item ID, or template",
           "Filter Inventory",
@@ -13728,7 +13731,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1357,
+        "line": 1377,
         "nearby": [
           "No inventory items match this filter.",
           "No inventory items were found.",
@@ -13738,7 +13741,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1369,
+        "line": 1389,
         "nearby": [
           "Filter by name, recipe ID, source, or category",
           "Filter Crafting Schematics",
@@ -13748,7 +13751,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1396,
+        "line": 1416,
         "nearby": [
           "Filter Research Cards",
           "Filter Research Schematics",
@@ -13758,7 +13761,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1487,
+        "line": 1507,
         "nearby": [
           "Filter by name, ID, status, or dependency",
           "Filter Journey Browser",
@@ -13768,7 +13771,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1590,
+        "line": 1610,
         "nearby": [
           "Manual Template",
           "T1_ExtraSeat",
@@ -13903,7 +13906,7 @@
     "Client \"": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3955,
+        "line": 3958,
         "nearby": [
           "Setting Key",
           "Value",
@@ -13913,7 +13916,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4022,
+        "line": 4025,
         "nearby": [
           "empty",
           "Modified",
@@ -13935,7 +13938,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1327,
+        "line": 1347,
         "nearby": [
           "Player admin layout",
           "Player Summary",
@@ -14003,7 +14006,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3172,
+        "line": 3175,
         "nearby": [
           "Retry",
           "Action",
@@ -14013,7 +14016,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3322,
+        "line": 3325,
         "nearby": [
           "Force Despawn",
           "Partition",
@@ -14023,7 +14026,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3362,
+        "line": 3365,
         "nearby": [
           "Sietch",
           "Unallocated",
@@ -14033,7 +14036,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3600,
+        "line": 3603,
         "nearby": [
           "Install",
           "Install or remove this trade post's terminal in one partition",
@@ -14209,6 +14212,17 @@
         ]
       }
     ],
+    "Codex": [
+      {
+        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
+        "line": 948,
+        "nearby": [
+          "Contracts",
+          "Tutorial",
+          "Type:"
+        ]
+      }
+    ],
     "Cold blue-gray with glacial blue and pale mint.": [
       {
         "file": "console/web/src/themes/consolePalettes.ts",
@@ -14224,7 +14238,7 @@
     "Collapse": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1239,
+        "line": 1259,
         "nearby": [
           "Result",
           "Action",
@@ -14287,7 +14301,7 @@
     "Collapse Always-On Startup": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3067,
+        "line": 3070,
         "nearby": [
           "Applying...",
           "Apply Swap Settings",
@@ -14395,7 +14409,7 @@
     "Collapse Interactive Modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3405,
+        "line": 3408,
         "nearby": [
           "Restart Battlegroup",
           "Modifier settings are loading independently of live map status.",
@@ -14609,7 +14623,7 @@
     "Combat": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 101,
+        "line": 105,
         "nearby": [
           "Character",
           "Crafting",
@@ -14655,7 +14669,7 @@
     "Combat history is not available for this character.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1488,
+        "line": 1508,
         "nearby": [
           "ies",
           "Detected",
@@ -14667,7 +14681,7 @@
     "Combat Mode": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4168,
+        "line": 4171,
         "nearby": [
           "Combat Modes",
           "World",
@@ -14677,7 +14691,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4175,
+        "line": 4178,
         "nearby": [
           "Action",
           "Polar Sink",
@@ -14689,7 +14703,7 @@
     "Combat Modes": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4165,
+        "line": 4168,
         "nearby": [
           "Sietch Abbir",
           "Sietch Alraab",
@@ -14698,7 +14712,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4166,
+        "line": 4169,
         "nearby": [
           "Sietch Alraab",
           "World",
@@ -14742,7 +14756,7 @@
     "Combined RAM and swap usage": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4122,
+        "line": 4125,
         "nearby": [
           "Above Funcom's recommended range. Higher values may increase server and client load.",
           "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior.",
@@ -14903,7 +14917,7 @@
     "Complete": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 805,
+        "line": 811,
         "nearby": [
           "Continue",
           "Complete Journey Node",
@@ -14913,7 +14927,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1249,
+        "line": 1269,
         "nearby": [
           "Expand",
           "Unknown",
@@ -14925,7 +14939,7 @@
     "Complete Journey Node": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 804,
+        "line": 810,
         "nearby": [
           "Unverified Game Build",
           "Continue",
@@ -15188,7 +15202,7 @@
     "Confirming the character held still across that save": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3887,
+        "line": 3890,
         "nearby": [
           "Waiting for the game to save the character position",
           "That save caught the character moving. Waiting for the next one.",
@@ -15200,7 +15214,7 @@
     "Conflict": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4179,
+        "line": 4182,
         "nearby": [
           "Polar Sink",
           "Combat Mode",
@@ -15210,7 +15224,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4206,
+        "line": 4209,
         "nearby": [
           "PvP",
           "PvE",
@@ -15776,7 +15790,7 @@
     "Continue": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 794,
+        "line": 800,
         "nearby": [
           "Pieces left out",
           "Unverified Game Build",
@@ -15794,6 +15808,17 @@
           "Confirm Action",
           "Yes",
           "Choose Battlegroup Identity"
+        ]
+      }
+    ],
+    "Contract": [
+      {
+        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
+        "line": 947,
+        "nearby": [
+          "Node",
+          "Story",
+          "Contracts"
         ]
       }
     ],
@@ -15822,6 +15847,15 @@
       }
     ],
     "Contracts": [
+      {
+        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
+        "line": 947,
+        "nearby": [
+          "Story",
+          "Contract",
+          "Codex"
+        ]
+      },
       {
         "file": "console/web/src/features/exchange/display.ts",
         "line": 8,
@@ -15884,7 +15918,7 @@
     "Controls Always-On map warmup only. Dynamic maps requested by player travel are not blocked by this protection.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3071,
+        "line": 3074,
         "nearby": [
           "Always-On Startup",
           "Parallel Map Warmup",
@@ -15896,7 +15930,7 @@
     "Controls how readily Linux considers swapping. This is a host-wide kernel setting, not a per-container value. The default is 10.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3060,
+        "line": 3063,
         "nearby": [
           "Swappiness",
           "About host swappiness",
@@ -16074,7 +16108,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4934,
+        "line": 4937,
         "nearby": [
           "Overmap Active",
           "Disabled",
@@ -16247,7 +16281,7 @@
     "Coverage": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3571,
+        "line": 3574,
         "nearby": [
           "CHOAM terminal placement is unavailable.",
           "Trade Post",
@@ -16271,7 +16305,7 @@
     "Crafting": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 102,
+        "line": 106,
         "nearby": [
           "Character",
           "Combat",
@@ -16293,7 +16327,7 @@
     "Crafting Schematics": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1362,
+        "line": 1382,
         "nearby": [
           "Clear",
           "No character actions have been recorded in this layout yet.",
@@ -16668,7 +16702,7 @@
     "Current Character": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 353,
+        "line": 358,
         "nearby": [
           "Recover Deleted Character",
           "Recover Character",
@@ -16797,7 +16831,7 @@
     "Custom": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3056,
+        "line": 3059,
         "nearby": [
           "Automatic (2 GB/Server)",
           "Low (1 GB/Server)",
@@ -16807,7 +16841,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3082,
+        "line": 3085,
         "nearby": [
           "Automatic (",
           "GB)",
@@ -16817,7 +16851,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3589,
+        "line": 3592,
         "nearby": [
           "Actions",
           "Sietches",
@@ -16863,7 +16897,7 @@
     "Custom Settings": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2075,
+        "line": 2078,
         "nearby": [
           "UserEngine",
           "UserGame",
@@ -16873,7 +16907,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3478,
+        "line": 3481,
         "nearby": [
           "UserGame",
           "Set every Custom Setting back to its default value",
@@ -16897,7 +16931,7 @@
     "Custom Settings are official Patch 1.5 settings stored in": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3455,
+        "line": 3458,
         "nearby": [
           "setting",
           "Files these settings are saved to",
@@ -16945,7 +16979,7 @@
     "Customizations": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 105,
+        "line": 109,
         "nearby": [
           "Research",
           "Building Sets",
@@ -17071,7 +17105,7 @@
     "Danger Zone": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1540,
+        "line": 1560,
         "nearby": [
           "Map Servers",
           "Repair Vehicles",
@@ -17504,7 +17538,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4563,
+        "line": 4566,
         "nearby": [
           "Queued",
           "Loading",
@@ -17528,7 +17562,7 @@
     "Deep Desert instances": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3268,
+        "line": 3271,
         "nearby": [
           "Choose how many independent Deep Desert instances this battlegroup provides.",
           "Active",
@@ -17540,7 +17574,7 @@
     "Deep Desert Layout": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2653,
+        "line": 2656,
         "nearby": [
           "Partition",
           "Restart Queued",
@@ -17550,7 +17584,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3264,
+        "line": 3267,
         "nearby": [
           "Force Despawn",
           "Force Spawn",
@@ -17609,7 +17643,7 @@
     "Default": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3589,
+        "line": 3592,
         "nearby": [
           "Sietches",
           "Custom",
@@ -17690,7 +17724,7 @@
     "Default name": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3200,
+        "line": 3203,
         "nearby": [
           "Always On Worlds stay running. Extra worlds start on demand and stop when idle.",
           "Name",
@@ -17700,7 +17734,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3368,
+        "line": 3371,
         "nearby": [
           "GB",
           "Name",
@@ -18406,7 +18440,7 @@
     "Deleted character to recover": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Restores the selected character's saved data while preserving the current Funcom identity. A safety backup and Sietch restart are included.",
           "No recoverable deleted character was detected.",
@@ -18588,7 +18622,7 @@
     "Depends On": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1204,
+        "line": 1224,
         "nearby": [
           "Name",
           "Type",
@@ -18863,7 +18897,7 @@
     "Detected": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1370,
+        "line": 1390,
         "nearby": [
           "{count0} of {count1}",
           "Schematic",
@@ -18873,7 +18907,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1402,
+        "line": 1422,
         "nearby": [
           "Research Entr",
           "ies",
@@ -18883,7 +18917,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1487,
+        "line": 1507,
         "nearby": [
           "Journey Entr",
           "ies",
@@ -18906,7 +18940,7 @@
     "Detected Event": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 355,
+        "line": 360,
         "nearby": [
           "Current Character",
           "Recover From",
@@ -18918,7 +18952,7 @@
     "Detecting Third Role...": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3271,
+        "line": 3274,
         "nearby": [
           "Dual",
           "Triple",
@@ -18990,7 +19024,7 @@
     "Dimension": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3531,
+        "line": 3534,
         "nearby": [
           "Map",
           "Size",
@@ -19013,7 +19047,7 @@
     "Direction the terminal faces, in degrees": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3693,
+        "line": 3696,
         "nearby": [
           "Working...",
           "Install",
@@ -19290,7 +19324,7 @@
     "Disabled maps stay offline and do not start for travel demand. Players on a running map that is disabled are disconnected when it stops.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2463,
+        "line": 2466,
         "nearby": [
           "Save Mode Changes",
           "Restart Required",
@@ -19378,7 +19412,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1467,
+        "line": 1487,
         "nearby": [
           "Leave empty for now.",
           "Save",
@@ -19412,7 +19446,7 @@
     "Discard And Switch": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2223,
+        "line": 2226,
         "nearby": [
           "Spice Fields",
           "Discard Unsaved Changes?",
@@ -19434,7 +19468,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3471,
+        "line": 3474,
         "nearby": [
           "Save Spice Fields",
           "Available once the running save has finished.",
@@ -19444,7 +19478,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3502,
+        "line": 3505,
         "nearby": [
           "Import",
           "Save",
@@ -19454,7 +19488,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3503,
+        "line": 3506,
         "nearby": [
           "Import",
           "Save",
@@ -19540,7 +19574,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2222,
+        "line": 2225,
         "nearby": [
           "Custom Settings",
           "Spice Fields",
@@ -19917,7 +19951,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3502,
+        "line": 3505,
         "nearby": [
           "Open Resources, Spice & Loot",
           "Advanced",
@@ -19927,7 +19961,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3503,
+        "line": 3506,
         "nearby": [
           "Discard Changes",
           "Restore Defaults",
@@ -20027,7 +20061,7 @@
     "Download client Engine.ini for global values": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3415,
+        "line": 3418,
         "nearby": [
           "Some modifiers must match on the server and each player's client. Save changes first, then close Dune: Awakening and back up the existing files. Merge the generated Game.ini and Engine.ini sections into their matching files under Saved/Config/Windows. Only non-default settings known to require client configuration are included.",
           "Download client Engine.ini for the selected target",
@@ -20039,7 +20073,7 @@
     "Download client Engine.ini for the selected target": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3415,
+        "line": 3418,
         "nearby": [
           "About Client Configuration Downloads",
           "Some modifiers must match on the server and each player's client. Save changes first, then close Dune: Awakening and back up the existing files. Merge the generated Game.ini and Engine.ini sections into their matching files under Saved/Config/Windows. Only non-default settings known to require client configuration are included.",
@@ -20051,7 +20085,7 @@
     "Download client Game.ini for global values": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3416,
+        "line": 3419,
         "nearby": [
           "Download client Engine.ini for global values",
           "Download client Game.ini for the selected target",
@@ -20063,7 +20097,7 @@
     "Download client Game.ini for the selected target": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3416,
+        "line": 3419,
         "nearby": [
           "Download client Engine.ini for the selected target",
           "Download client Engine.ini for global values",
@@ -20246,7 +20280,7 @@
     "Drag the dial or type a heading. Arrow keys nudge by 1 degree, shift-arrow by 15.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3908,
+        "line": 3911,
         "nearby": [
           "Facing",
           "Facing in degrees",
@@ -20270,7 +20304,7 @@
     "Dual": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3269,
+        "line": 3272,
         "nearby": [
           "Deep Desert instances",
           "Single",
@@ -20596,7 +20630,7 @@
     "Dynamic": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3293,
+        "line": 3296,
         "nearby": [
           "Partition",
           "Always On",
@@ -20605,7 +20639,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4930,
+        "line": 4933,
         "nearby": [
           "Loading",
           "Not Running",
@@ -20663,7 +20697,7 @@
     "Each active map or Sietch runs in its own game-server container. This is the maximum emergency swap each one may use; it is not a limit for the whole physical server.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3058,
+        "line": 3061,
         "nearby": [
           "Per Running Map",
           "About the per-running-map allowance",
@@ -20687,7 +20721,7 @@
     "Each running Polar Sink world will restart in order. The next world waits until the previous one is ready.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2751,
+        "line": 2754,
         "nearby": [
           "Force Spawn",
           "All Polar Sink Worlds",
@@ -20731,7 +20765,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1353,
+        "line": 1373,
         "nearby": [
           "Save",
           "Cancel",
@@ -20751,7 +20785,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3172,
+        "line": 3175,
         "nearby": [
           "Action",
           "Close",
@@ -20761,7 +20795,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3322,
+        "line": 3325,
         "nearby": [
           "Partition",
           "Close",
@@ -20771,7 +20805,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3362,
+        "line": 3365,
         "nearby": [
           "Unallocated",
           "Close",
@@ -20916,7 +20950,7 @@
     "Edit the position directly, or stand where the terminal should go facing the way it should face and capture it from a character.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3861,
+        "line": 3864,
         "nearby": [
           "+X",
           "+Y",
@@ -20983,7 +21017,7 @@
     "Emergency Swap Settings": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3047,
+        "line": 3050,
         "nearby": [
           "OFF",
           "Memory Balancer is monitoring running maps",
@@ -21006,7 +21040,7 @@
     "empty": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4003,
+        "line": 4006,
         "nearby": [
           "Client \"",
           "Match Region",
@@ -21029,7 +21063,7 @@
     "Empty for none": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4239,
+        "line": 4242,
         "nearby": [
           "Map configuration is being updated.",
           "Runtime state from map registration and readiness checks.",
@@ -21431,7 +21465,7 @@
     "Enforcement": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1568,
+        "line": 1588,
         "nearby": [
           "Ban Player",
           "Player",
@@ -21478,7 +21512,7 @@
     "Enter a supported value within the displayed range before saving.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3465,
+        "line": 3468,
         "nearby": [
           "unsaved change",
           "for",
@@ -21583,7 +21617,7 @@
     "Equipped and carried gear durability. Relog required.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Repair Gear",
           "The player must be offline.",
@@ -21818,7 +21852,7 @@
     "Every setting here is at its default value.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3448,
+        "line": 3451,
         "nearby": [
           "Settings schema is loading.",
           "No modifiers available for this target.",
@@ -21830,7 +21864,7 @@
     "Every setting is at its default value.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4259,
+        "line": 4262,
         "nearby": [
           "No modifiers available for this target.",
           "No modifiers match your filter.",
@@ -21842,7 +21876,7 @@
     "Every value must be a number.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3909,
+        "line": 3912,
         "nearby": [
           "Facing in degrees",
           "Drag the dial or type a heading. Arrow keys nudge by 1 degree, shift-arrow by 15.",
@@ -22044,7 +22078,7 @@
     "Existing Swap": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3048,
+        "line": 3051,
         "nearby": [
           "GB",
           "Safe Disk Available"
@@ -22054,7 +22088,7 @@
     "Expand": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1239,
+        "line": 1259,
         "nearby": [
           "Action",
           "Collapse",
@@ -22137,7 +22171,7 @@
     "Expand Always-On Startup": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3067,
+        "line": 3070,
         "nearby": [
           "Apply Swap Settings",
           "Collapse Always-On Startup",
@@ -22245,7 +22279,7 @@
     "Expand Interactive Modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3405,
+        "line": 3408,
         "nearby": [
           "Modifier settings are loading independently of live map status.",
           "Collapse Interactive Modifiers",
@@ -22547,7 +22581,7 @@
     "Facing": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3903,
+        "line": 3906,
         "nearby": [
           "No characters are online right now.",
           "Position",
@@ -22559,7 +22593,7 @@
     "Facing in degrees": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3905,
+        "line": 3908,
         "nearby": [
           "Position",
           "Facing",
@@ -22605,7 +22639,7 @@
     "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1348,
+        "line": 1368,
         "nearby": [
           "Give Faction Reputation",
           "About Faction Reputation",
@@ -22734,7 +22768,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4275,
+        "line": 4278,
         "nearby": [
           "Select a modifier category.",
           "True",
@@ -22758,7 +22792,7 @@
     "Field ID": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3531,
+        "line": 3534,
         "nearby": [
           "Dimension",
           "Spice Remaining",
@@ -22806,7 +22840,7 @@
     "Files these settings are saved to": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3453,
+        "line": 3456,
         "nearby": [
           "Show All Modifiers",
           "setting",
@@ -22915,7 +22949,7 @@
     "Filter": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3522,
+        "line": 3525,
         "nearby": [
           "Restore Defaults",
           "Restore All UserGame Defaults",
@@ -22993,7 +23027,7 @@
     "Filter by map, size, or dimension": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3522,
+        "line": 3525,
         "nearby": [
           "Restore All UserGame Defaults",
           "Filter",
@@ -23005,7 +23039,7 @@
     "Filter by name, ID, status, or dependency": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1487,
+        "line": 1507,
         "nearby": [
           "Journey Browser",
           "Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.",
@@ -23029,7 +23063,7 @@
     "Filter by name, item ID, or template": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "A relog is required to see the change.",
           "of",
@@ -23053,7 +23087,7 @@
     "Filter by name, item key or piece": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1395,
+        "line": 1415,
         "nearby": [
           "Research Schematics",
           "Research unlocks require the player to be offline and add the linked build recipe. Existing incomplete unlocks show Repair Unlock. Group markers are informational; unlock their individual Recipe or Building entries.",
@@ -23065,7 +23099,7 @@
     "Filter by name, item key, type, or product group": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1395,
+        "line": 1415,
         "nearby": [
           "Research unlocks require the player to be offline and add the linked build recipe. Existing incomplete unlocks show Repair Unlock. Group markers are informational; unlock their individual Recipe or Building entries.",
           "Filter by name, item key or piece",
@@ -23077,7 +23111,7 @@
     "Filter by name, recipe ID, source, or category": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1368,
+        "line": 1388,
         "nearby": [
           "Crafting Schematics",
           "Recipe unlocks require the player to be offline. The Grade shown is the recipe grade found in the game database.",
@@ -23101,7 +23135,7 @@
     "Filter Crafting Schematics": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1368,
+        "line": 1388,
         "nearby": [
           "Recipe unlocks require the player to be offline. The Grade shown is the recipe grade found in the game database.",
           "Filter by name, recipe ID, source, or category",
@@ -23125,7 +23159,7 @@
     "Filter Inventory": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "of",
           "Filter by name, item ID, or template",
@@ -23161,7 +23195,7 @@
     "Filter Journey Browser": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1487,
+        "line": 1507,
         "nearby": [
           "Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.",
           "Filter by name, ID, status, or dependency",
@@ -23216,7 +23250,7 @@
     "Filter Research Cards": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1395,
+        "line": 1415,
         "nearby": [
           "Filter by name, item key or piece",
           "Filter by name, item key, type, or product group",
@@ -23228,7 +23262,7 @@
     "Filter Research Schematics": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1395,
+        "line": 1415,
         "nearby": [
           "Filter by name, item key, type, or product group",
           "Filter Research Cards",
@@ -23765,7 +23799,7 @@
     "for": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3464,
+        "line": 3467,
         "nearby": [
           "Unsaved modifier changes",
           "unsaved change",
@@ -23873,7 +23907,7 @@
     "Force Despawn": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3216,
+        "line": 3219,
         "nearby": [
           "Force despawn this running map",
           "Force Despawn All Worlds",
@@ -23883,7 +23917,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3297,
+        "line": 3300,
         "nearby": [
           "Always On",
           "Dynamic",
@@ -23893,7 +23927,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3330,
+        "line": 3333,
         "nearby": [
           "Force Spawn",
           "Force despawn this running Deep Desert instance",
@@ -23905,7 +23939,7 @@
     "Force Despawn All Worlds": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3216,
+        "line": 3219,
         "nearby": [
           "Force Spawn",
           "Force despawn this running map",
@@ -23916,7 +23950,7 @@
     "Force despawn this running Deep Desert instance": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3330,
+        "line": 3333,
         "nearby": [
           "Force spawn this stopped Deep Desert instance",
           "Force Spawn",
@@ -23928,7 +23962,7 @@
     "Force despawn this running map": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3216,
+        "line": 3219,
         "nearby": [
           "Force spawn this stopped map",
           "Force Spawn",
@@ -23940,7 +23974,7 @@
     "Force Spawn": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2729,
+        "line": 2732,
         "nearby": [
           "Impact",
           "All Polar Sink Worlds",
@@ -23949,7 +23983,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2779,
+        "line": 2782,
         "nearby": [
           "Each running Polar Sink world will restart in order. The next world waits until the previous one is ready.",
           "Restart Queued",
@@ -23959,7 +23993,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3215,
+        "line": 3218,
         "nearby": [
           "Restart this map by despawning and respawning its partition",
           "Force spawn this stopped map",
@@ -23969,7 +24003,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3248,
+        "line": 3251,
         "nearby": [
           "Force Despawn All Worlds",
           "Force Despawn",
@@ -23979,7 +24013,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3329,
+        "line": 3332,
         "nearby": [
           "GB",
           "Force spawn this stopped Deep Desert instance",
@@ -23991,7 +24025,7 @@
     "Force spawn this stopped Deep Desert instance": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3329,
+        "line": 3332,
         "nearby": [
           "Memory",
           "GB",
@@ -24003,7 +24037,7 @@
     "Force spawn this stopped map": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3215,
+        "line": 3218,
         "nearby": [
           "Restart only this Sietch",
           "Restart this map by despawning and respawning its partition",
@@ -24567,7 +24601,7 @@
     "Gameplay modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3406,
+        "line": 3409,
         "nearby": [
           "Expand Interactive Modifiers",
           "Interactive Modifiers",
@@ -24579,7 +24613,7 @@
     "Gameplay Modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3409,
+        "line": 3412,
         "nearby": [
           "Gameplay modifiers",
           "Modifier editor",
@@ -24645,7 +24679,7 @@
     "GB": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3048,
+        "line": 3051,
         "nearby": [
           "Memory Balancer is monitoring running maps",
           "Emergency Swap Settings",
@@ -24654,7 +24688,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3058,
+        "line": 3061,
         "nearby": [
           "About the per-running-map allowance",
           "Each active map or Sietch runs in its own game-server container. This is the maximum emergency swap each one may use; it is not a limit for the whole physical server.",
@@ -24664,7 +24698,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3059,
+        "line": 3062,
         "nearby": [
           "About managed swap",
           "This is the additional host swap file created and managed by the Console. Existing host swap is counted first, so this can be 0 GB when the host already has enough swap.",
@@ -24674,7 +24708,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3083,
+        "line": 3086,
         "nearby": [
           "Custom",
           "Reserve",
@@ -24684,7 +24718,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3185,
+        "line": 3188,
         "nearby": [
           "Memory per World",
           "Memory",
@@ -24694,7 +24728,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3327,
+        "line": 3330,
         "nearby": [
           "Edit",
           "Memory",
@@ -24704,7 +24738,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3367,
+        "line": 3370,
         "nearby": [
           "Edit",
           "Memory",
@@ -24716,7 +24750,7 @@
     "GB of its": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3073,
+        "line": 3076,
         "nearby": [
           "parallel start",
           "to preserve",
@@ -24728,7 +24762,7 @@
     "GB RAM.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3073,
+        "line": 3076,
         "nearby": [
           "to preserve",
           "GB of its",
@@ -24740,7 +24774,7 @@
     "GB)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3082,
+        "line": 3085,
         "nearby": [
           "Physical RAM Reserve",
           "Automatic (",
@@ -24946,7 +24980,7 @@
     "Give Faction Reputation": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1348,
+        "line": 1368,
         "nearby": [
           "About Give Intel",
           "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
@@ -24958,7 +24992,7 @@
     "Give Ice": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1346,
+        "line": 1366,
         "nearby": [
           "Give Water",
           "Refill Container",
@@ -24970,7 +25004,7 @@
     "Give Intel": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1347,
+        "line": 1367,
         "nearby": [
           "About Give Ice",
           "Ice is not a wallet currency like Solari. In the game it is the Processed Ice item (stacks up to 5000), so this gives that item to the player's inventory, the same as choosing Processed Ice under Give Items.",
@@ -24982,7 +25016,7 @@
     "Give Item": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 426,
+        "line": 431,
         "nearby": [
           "Items Retained",
           "Sietch",
@@ -24992,7 +25026,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1350,
+        "line": 1370,
         "nearby": [
           "Aug. Grade",
           "Give Package",
@@ -25034,7 +25068,7 @@
     "Give Items": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1350,
+        "line": 1370,
         "nearby": [
           "About Faction Reputation",
           "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.",
@@ -25046,7 +25080,7 @@
     "Give Multiple Items": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 426,
+        "line": 431,
         "nearby": [
           "Sietch",
           "Give Item",
@@ -25069,7 +25103,7 @@
     "Give Package": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1350,
+        "line": 1370,
         "nearby": [
           "Augments",
           "Aug. Grade",
@@ -25081,7 +25115,7 @@
     "Give Water": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1336,
+        "line": 1356,
         "nearby": [
           "Close",
           "Player admin sections",
@@ -25145,7 +25179,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2965,
+        "line": 2968,
         "nearby": [
           "UserEngine",
           "UserGame",
@@ -25154,7 +25188,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2966,
+        "line": 2969,
         "nearby": [
           "UserGame",
           "Restore Defaults",
@@ -25216,7 +25250,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1350,
+        "line": 1370,
         "nearby": [
           "Selected Item",
           "Quantity",
@@ -25226,7 +25260,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1351,
+        "line": 1371,
         "nearby": [
           "Item ID",
           "Quantity",
@@ -25317,7 +25351,7 @@
     "Grade 0 items and Grade 0 physical schematics use the live grant path and require the player to be online. Item Grades 1-5, ranked schematics, standalone augments, and pre-augmented items use database grants; relog after granting to an online player.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1350,
+        "line": 1370,
         "nearby": [
           "Give Item",
           "Add Item",
@@ -25722,7 +25756,7 @@
     "Grid view": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3426,
+        "line": 3429,
         "nearby": [
           "Search all modifiers",
           "Modifier view",
@@ -25742,7 +25776,7 @@
     "Group Entry": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1181,
+        "line": 1201,
         "nearby": [
           "Researched",
           "Locked",
@@ -25754,7 +25788,7 @@
     "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1181,
+        "line": 1201,
         "nearby": [
           "No research entries found for this filter.",
           "The game keeps this entry locked, so it cannot be unlocked here.",
@@ -26182,7 +26216,7 @@
     "Host Memory Protection": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3077,
+        "line": 3080,
         "nearby": [
           "About Always-On host memory protection",
           "Prevents automatic Always-On map startup from consuming the physical RAM reserved for the host. Dynamic maps requested by player travel are not subject to this check.",
@@ -26240,7 +26274,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3048,
+        "line": 3051,
         "nearby": [
           "GB",
           "Safe Disk Available",
@@ -26380,7 +26414,7 @@
     "Ice is not a wallet currency like Solari. In the game it is the Processed Ice item (stacks up to 5000), so this gives that item to the player's inventory, the same as choosing Processed Ice under Give Items.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1346,
+        "line": 1366,
         "nearby": [
           "Give Ice",
           "About Give Ice",
@@ -26446,7 +26480,7 @@
     "ies": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1402,
+        "line": 1422,
         "nearby": [
           "{count0} of {count1}",
           "Research Entr",
@@ -26456,7 +26490,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1487,
+        "line": 1507,
         "nearby": [
           "Clear",
           "Journey Entr",
@@ -26561,7 +26595,7 @@
     "Impact": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2591,
+        "line": 2594,
         "nearby": [
           "Save And Restart",
           "Sietch",
@@ -26571,7 +26605,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2659,
+        "line": 2662,
         "nearby": [
           "Instances",
           "Third Instance",
@@ -26580,7 +26614,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2661,
+        "line": 2664,
         "nearby": [
           "Safety",
           "All Polar Sink Worlds",
@@ -26642,7 +26676,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3502,
+        "line": 3505,
         "nearby": [
           "Advanced",
           "Download",
@@ -26652,7 +26686,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3503,
+        "line": 3506,
         "nearby": [
           "Restore Defaults",
           "Download",
@@ -27171,7 +27205,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3599,
+        "line": 3602,
         "nearby": [
           "Remove",
           "Working...",
@@ -27181,7 +27215,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3613,
+        "line": 3616,
         "nearby": [
           "Remove",
           "Working...",
@@ -27282,7 +27316,7 @@
     "Install or remove this trade post's terminal in one partition": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3600,
+        "line": 3603,
         "nearby": [
           "Working...",
           "Install",
@@ -27306,7 +27340,7 @@
     "Installed": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3593,
+        "line": 3596,
         "nearby": [
           "Custom",
           "Default",
@@ -27316,7 +27350,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3610,
+        "line": 3613,
         "nearby": [
           "Close",
           "Set Position",
@@ -27442,7 +27476,7 @@
     "Instances": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2657,
+        "line": 2660,
         "nearby": [
           "Deep Desert Layout",
           "Apply Layout",
@@ -27454,7 +27488,7 @@
     "Interactive Modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3405,
+        "line": 3408,
         "nearby": [
           "Collapse Interactive Modifiers",
           "Expand Interactive Modifiers",
@@ -27548,7 +27582,7 @@
     "Inventory type": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "Edit",
           "Remove",
@@ -27865,7 +27899,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1351,
+        "line": 1371,
         "nearby": [
           "Preview",
           "Item Name",
@@ -27976,7 +28010,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1351,
+        "line": 1371,
         "nearby": [
           "Grade 0 items and Grade 0 physical schematics use the live grant path and require the player to be online. Item Grades 1-5, ranked schematics, standalone augments, and pre-augmented items use database grants; relog after granting to an online player.",
           "Preview",
@@ -28124,7 +28158,7 @@
     "Items ·": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "No recoverable deleted character was detected.",
           "Deleted character to recover",
@@ -28170,7 +28204,7 @@
     "Items Retained": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 356,
+        "line": 361,
         "nearby": [
           "Recover From",
           "Detected Event",
@@ -28228,7 +28262,7 @@
     "Journey": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 108,
+        "line": 112,
         "nearby": [
           "Skills",
           "Specialization",
@@ -28240,7 +28274,7 @@
     "Journey Browser": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1487,
+        "line": 1507,
         "nearby": [
           "Save",
           "Discard",
@@ -28252,7 +28286,7 @@
     "Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1487,
+        "line": 1507,
         "nearby": [
           "Discard",
           "Journey Browser",
@@ -28264,7 +28298,7 @@
     "Journey Entr": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1487,
+        "line": 1507,
         "nearby": [
           "Filter Journey Browser",
           "Clear",
@@ -28533,7 +28567,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1321,
+        "line": 1341,
         "nearby": [
           "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)",
           "Teleport",
@@ -28543,7 +28577,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1551,
+        "line": 1571,
         "nearby": [
           "Queue",
           "Repair Login Queue",
@@ -29145,7 +29179,7 @@
     "Leave empty for now.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1467,
+        "line": 1487,
         "nearby": [
           "Reload",
           "Select Skill School",
@@ -29257,7 +29291,7 @@
     "limit": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3912,
+        "line": 3915,
         "nearby": [
           "Every value must be a number.",
           "m from the trade post",
@@ -29303,7 +29337,7 @@
     "List view": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3427,
+        "line": 3430,
         "nearby": [
           "Grid view",
           "Modifier topics"
@@ -29458,7 +29492,7 @@
     "Live memory could not be read:": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3391,
+        "line": 3394,
         "nearby": [
           "No maps match this filter.",
           "Some map data could not be refreshed:",
@@ -29529,7 +29563,7 @@
     "Loading": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4476,
+        "line": 4479,
         "nearby": [
           "True",
           "False",
@@ -29538,7 +29572,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4480,
+        "line": 4483,
         "nearby": [
           "Queued",
           "Deep Desert",
@@ -29547,7 +29581,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4902,
+        "line": 4905,
         "nearby": [
           "3.00 GB (Default)",
           "Ready",
@@ -29556,7 +29590,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4903,
+        "line": 4906,
         "nearby": [
           "Ready",
           "Not Running",
@@ -29567,7 +29601,7 @@
     "Loading active Spice Fields...": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3527,
+        "line": 3530,
         "nearby": [
           "Refresh",
           "Active Spice Fields reported by the current game database. Patch 1.5 removed the old per-type caps and weights; supported resource settings are available below this table.",
@@ -29733,7 +29767,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1490,
+        "line": 1510,
         "nearby": [
           "Combat history is not available for this character.",
           "Blueprints",
@@ -30060,7 +30094,7 @@
     "Loading journey data...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1256,
+        "line": 1276,
         "nearby": [
           "The game manages related rewards, schematics, and tags.",
           "Read-only",
@@ -30240,7 +30274,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3101,
+        "line": 3104,
         "nearby": [
           "Saving...",
           "Save Settings",
@@ -30296,7 +30330,7 @@
     "Loading modifier values for": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3445,
+        "line": 3448,
         "nearby": [
           "Modifier filter",
           "Overmap doesn't host spice fields, so Spice Field settings are not shown for this target.",
@@ -30385,7 +30419,7 @@
     "Loading recipes...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1144,
+        "line": 1160,
         "nearby": [
           "Restore",
           "Modules",
@@ -30397,7 +30431,7 @@
     "Loading research...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1169,
+        "line": 1186,
         "nearby": [
           "Unlocked",
           "Unlock",
@@ -30664,7 +30698,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1373,
+        "line": 1393,
         "nearby": [
           "Schematic",
           "Detected",
@@ -30674,7 +30708,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1406,
+        "line": 1426,
         "nearby": [
           "Detected",
           "All Product Groups",
@@ -30684,7 +30718,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1451,
+        "line": 1471,
         "nearby": [
           "Unsaved Change",
           "Restore Starter Skills",
@@ -30827,7 +30861,7 @@
     "Loadout": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "Backpack",
           "Character",
@@ -30938,7 +30972,7 @@
     "Locked": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1181,
+        "line": 1201,
         "nearby": [
           "Researching...",
           "Researched",
@@ -31088,7 +31122,7 @@
     "Low (1 GB/Server)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3056,
+        "line": 3059,
         "nearby": [
           "Mode",
           "Automatic (2 GB/Server)",
@@ -31160,7 +31194,7 @@
     "m from the trade post": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3911,
+        "line": 3914,
         "nearby": [
           "Drag the dial or type a heading. Arrow keys nudge by 1 degree, shift-arrow by 15.",
           "Every value must be a number.",
@@ -31172,7 +31206,7 @@
     "Managed Swap": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3059,
+        "line": 3062,
         "nearby": [
           "Each active map or Sietch runs in its own game-server container. This is the maximum emergency swap each one may use; it is not a limit for the whole physical server.",
           "GB",
@@ -31219,7 +31253,7 @@
     "Manual Template": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1578,
+        "line": 1598,
         "nearby": [
           "Spawn Vehicle",
           "Manual Vehicle ID",
@@ -31229,7 +31263,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1590,
+        "line": 1610,
         "nearby": [
           "Manual Vehicle ID",
           "Sandbike",
@@ -31250,7 +31284,7 @@
     "Manual Vehicle ID": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1578,
+        "line": 1598,
         "nearby": [
           "Movement / Vehicles",
           "Spawn Vehicle",
@@ -31260,7 +31294,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1590,
+        "line": 1610,
         "nearby": [
           "Spawn",
           "Advanced manual override",
@@ -31342,7 +31376,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3531,
+        "line": 3534,
         "nearby": [
           "No Spice Fields are active right now.",
           "No Spice Fields match this filter.",
@@ -31445,7 +31479,7 @@
     "Map configuration is being updated.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4234,
+        "line": 4237,
         "nearby": [
           "This map is configured Always On and is waiting for the autoscaler to start it.",
           "No active server is assigned for this map.",
@@ -31469,7 +31503,7 @@
     "Map list could not be loaded.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3102,
+        "line": 3105,
         "nearby": [
           "Save Settings",
           "Loading Maps",
@@ -31493,7 +31527,7 @@
     "Map mode saved successfully.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2419,
+        "line": 2422,
         "nearby": [
           "Sietch settings saved successfully. Changes may take a short time to appear in-game.",
           "Mode and memory settings saved successfully.",
@@ -31527,7 +31561,7 @@
     "Map Servers": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1516,
+        "line": 1536,
         "nearby": [
           "Repair Vehicles",
           "Threshold",
@@ -31630,7 +31664,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4647,
+        "line": 4650,
         "nearby": [
           "Waiting for Sample",
           "Unallocated",
@@ -31712,7 +31746,7 @@
     "Maps & Sietches": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3026,
+        "line": 3029,
         "nearby": [
           "Target",
           "Nothing is written yet. Press Save to apply, or Discard Changes to undo.",
@@ -31736,7 +31770,7 @@
     "Maps sections": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3027,
+        "line": 3030,
         "nearby": [
           "Nothing is written yet. Press Save to apply, or Discard Changes to undo.",
           "Maps & Sietches",
@@ -31889,7 +31923,7 @@
     "Match Region": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3981,
+        "line": 3984,
         "nearby": [
           "Value",
           "Client \"",
@@ -32004,7 +32038,7 @@
     "Maximum Worlds": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3189,
+        "line": 3192,
         "nearby": [
           "GB",
           "Active Sietches",
@@ -32094,7 +32128,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3184,
+        "line": 3187,
         "nearby": [
           "Vehicle-deploy Overland maps use Overmap Active instead of Always On by default to avoid vehicle ownership restore races during startup.",
           "Memory per World",
@@ -32104,7 +32138,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3326,
+        "line": 3329,
         "nearby": [
           "Close",
           "Edit",
@@ -32114,7 +32148,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3366,
+        "line": 3369,
         "nearby": [
           "Close",
           "Edit",
@@ -32136,7 +32170,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3042,
+        "line": 3045,
         "nearby": [
           "{count0} run mode changes are not saved yet.",
           "Review in Overview",
@@ -32148,7 +32182,7 @@
     "Memory Balancer": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3043,
+        "line": 3046,
         "nearby": [
           "About Memory Balancer",
           "Memory Balancer redistributes existing physical RAM limits between running map containers. It does not create additional memory.",
@@ -32160,7 +32194,7 @@
     "Memory Balancer error:": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3030,
+        "line": 3033,
         "nearby": [
           "Maps & Sietches",
           "Maps sections",
@@ -32172,7 +32206,7 @@
     "Memory Balancer is monitoring running maps": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3044,
+        "line": 3047,
         "nearby": [
           "ON",
           "OFF",
@@ -32184,7 +32218,7 @@
     "Memory Balancer redistributes existing physical RAM limits between running map containers. It does not create additional memory.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3043,
+        "line": 3046,
         "nearby": [
           "Memory & Startup",
           "About Memory Balancer",
@@ -32220,7 +32254,7 @@
     "Memory per World": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3184,
+        "line": 3187,
         "nearby": [
           "This story map stays Dynamic so its completed instance is retired and the next visit starts in a fresh server process.",
           "Vehicle-deploy Overland maps use Overmap Active instead of Always On by default to avoid vehicle ownership restore races during startup.",
@@ -32232,7 +32266,7 @@
     "Memory settings saved successfully.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2420,
+        "line": 2423,
         "nearby": [
           "Mode and memory settings saved successfully.",
           "Map mode saved successfully.",
@@ -32241,7 +32275,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2598,
+        "line": 2601,
         "nearby": [
           "Impact",
           "Sietch settings saved successfully. Changes may take a short time to appear in-game.",
@@ -32253,7 +32287,7 @@
     "Memory Swap": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3043,
+        "line": 3046,
         "nearby": [
           "About Memory Swap",
           "Memory Swap adds controlled per-map emergency swap limits and can create a Console-managed host swap file. Turning it off removes those custom controls and restores Docker's normal swap behavior without changing existing host swap.",
@@ -32265,7 +32299,7 @@
     "Memory Swap adds controlled per-map emergency swap limits and can create a Console-managed host swap file. Turning it off removes those custom controls and restores Docker's normal swap behavior without changing existing host swap.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3043,
+        "line": 3046,
         "nearby": [
           "OFF",
           "About Memory Swap",
@@ -32344,7 +32378,7 @@
     "Mentat starter skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1080,
+        "line": 1096,
         "nearby": [
           "Type:",
           "Trooper starter skills",
@@ -32628,7 +32662,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3051,
+        "line": 3054,
         "nearby": [
           "Safe Disk Available",
           "Host Swappiness",
@@ -32640,7 +32674,7 @@
     "Mode and memory settings saved successfully.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2417,
+        "line": 2420,
         "nearby": [
           "Sietch changes saved successfully. The sietch is starting and may take a few minutes to appear in-game after it is running.",
           "Sietch settings saved successfully. Changes may take a short time to appear in-game.",
@@ -32652,7 +32686,7 @@
     "Modified": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4005,
+        "line": 4008,
         "nearby": [
           "Match Region",
           "empty",
@@ -32664,7 +32698,7 @@
     "Modifier": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3949,
+        "line": 3952,
         "nearby": [
           "Reset to Default",
           "Cancel",
@@ -32676,7 +32710,7 @@
     "Modifier editor": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3408,
+        "line": 3411,
         "nearby": [
           "Interactive Modifiers",
           "Gameplay modifiers",
@@ -32688,7 +32722,7 @@
     "Modifier filter": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3441,
+        "line": 3444,
         "nearby": [
           "Modifier topics",
           "All Modifiers",
@@ -32700,7 +32734,7 @@
     "Modifier settings are loading independently of live map status.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3405,
+        "line": 3408,
         "nearby": [
           "saved — apply at the next battlegroup restart.",
           "Restart Battlegroup",
@@ -32712,7 +32746,7 @@
     "Modifier topics": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3432,
+        "line": 3435,
         "nearby": [
           "List view",
           "All Modifiers",
@@ -32723,7 +32757,7 @@
     "Modifier view": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3425,
+        "line": 3428,
         "nearby": [
           "Search Modifiers",
           "Search all modifiers",
@@ -32746,7 +32780,7 @@
     "Modules": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1118,
+        "line": 1134,
         "nearby": [
           "Restore Starter Skills",
           "Restore",
@@ -32818,7 +32852,7 @@
     "Movement / Vehicles": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1578,
+        "line": 1598,
         "nearby": [
           "Wipe Inventory",
           "Reset Progression",
@@ -32874,7 +32908,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1201,
+        "line": 1221,
         "nearby": [
           "Repair Unlock",
           "Research",
@@ -32893,7 +32927,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3200,
+        "line": 3203,
         "nearby": [
           "About Always On Worlds",
           "Always On Worlds stay running. Extra worlds start on demand and stop when idle.",
@@ -32903,7 +32937,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3368,
+        "line": 3371,
         "nearby": [
           "Memory",
           "GB",
@@ -33673,7 +33707,7 @@
     "No active server is assigned for this map.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4233,
+        "line": 4236,
         "nearby": [
           "A server is assigned, but it has not reported alive yet.",
           "This map is configured Always On and is waiting for the autoscaler to start it.",
@@ -33697,7 +33731,7 @@
     "No admin actions have been recorded in this layout yet.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1590,
+        "line": 1610,
         "nearby": [
           "T1_ExtraSeat",
           "Clear"
@@ -33908,7 +33942,7 @@
     "No character actions have been recorded in this layout yet.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1357,
+        "line": 1377,
         "nearby": [
           "No inventory items were found.",
           "Clear",
@@ -33920,7 +33954,7 @@
     "No characters are online right now.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3892,
+        "line": 3895,
         "nearby": [
           "Confirming the character held still across that save",
           "Stop waiting",
@@ -34026,7 +34060,7 @@
     "No crafting recipes found for this category.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1144,
+        "line": 1160,
         "nearby": [
           "Modules",
           "Loading recipes...",
@@ -34214,7 +34248,7 @@
     "No inventory items match this filter.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "Filter Inventory",
           "Clear",
@@ -34225,7 +34259,7 @@
     "No inventory items were found.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "Clear",
           "No inventory items match this filter.",
@@ -34283,7 +34317,7 @@
     "No maps match this filter.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3387,
+        "line": 3390,
         "nearby": [
           "Password",
           "Restart only this Sietch",
@@ -34490,7 +34524,7 @@
     "No modifiers available for this target.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3447,
+        "line": 3450,
         "nearby": [
           ". Saving is available once they have loaded.",
           "Settings schema is loading.",
@@ -34500,7 +34534,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4257,
+        "line": 4260,
         "nearby": [
           "Empty for none",
           "Settings schema is loading.",
@@ -34512,7 +34546,7 @@
     "No modifiers match your filter.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4258,
+        "line": 4261,
         "nearby": [
           "Settings schema is loading.",
           "No modifiers available for this target.",
@@ -34524,7 +34558,7 @@
     "No modifiers match your search.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3448,
+        "line": 3451,
         "nearby": [
           "Every setting here is at its default value.",
           "No setting here needs client configuration.",
@@ -34874,7 +34908,7 @@
     "No recoverable deleted character was detected.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Checking deleted character history...",
           "Restores the selected character's saved data while preserving the current Funcom identity. A safety backup and Sietch restart are included.",
@@ -34898,7 +34932,7 @@
     "No research entries found for this filter.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1169,
+        "line": 1186,
         "nearby": [
           "Unlock",
           "Loading research...",
@@ -35013,7 +35047,7 @@
     "No setting here needs client configuration.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3448,
+        "line": 3451,
         "nearby": [
           "No modifiers available for this target.",
           "Every setting here is at its default value.",
@@ -35035,7 +35069,7 @@
     "No Spice Fields are active right now.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3528,
+        "line": 3531,
         "nearby": [
           "Active Spice Fields reported by the current game database. Patch 1.5 removed the old per-type caps and weights; supported resource settings are available below this table.",
           "Loading active Spice Fields...",
@@ -35047,7 +35081,7 @@
     "No Spice Fields match this filter.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3529,
+        "line": 3532,
         "nearby": [
           "Loading active Spice Fields...",
           "No Spice Fields are active right now.",
@@ -35210,7 +35244,7 @@
     "Node": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 806,
+        "line": 812,
         "nearby": [
           "Complete",
           "Player",
@@ -35220,12 +35254,12 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 831,
+        "line": 837,
         "nearby": [
           "Reset",
           "Player",
-          "Type:",
-          "Trooper starter skills"
+          "Story",
+          "Contract"
         ]
       }
     ],
@@ -35337,7 +35371,7 @@
     "Not Available": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4935,
+        "line": 4938,
         "nearby": [
           "Disabled",
           "Core Map",
@@ -35346,7 +35380,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 5014,
+        "line": 5017,
         "nearby": [
           "Core Map",
           "Waiting for map startup."
@@ -35508,7 +35542,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3593,
+        "line": 3596,
         "nearby": [
           "Installed",
           "Partial",
@@ -35518,7 +35552,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3610,
+        "line": 3613,
         "nearby": [
           "Set Position",
           "Installed",
@@ -35584,7 +35618,7 @@
     "Not Running": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4904,
+        "line": 4907,
         "nearby": [
           "Loading",
           "Dynamic",
@@ -35683,7 +35717,7 @@
     "Nothing is written yet. Press Save to apply, or Discard Changes to undo.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2976,
+        "line": 2979,
         "nearby": [
           "Settings",
           "Target",
@@ -35831,7 +35865,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "Unique schematics",
           "A relog is required to see the change.",
@@ -36539,7 +36573,7 @@
     "Open Memory & Startup": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3031,
+        "line": 3034,
         "nearby": [
           "Maps sections",
           "Memory Balancer error:",
@@ -36551,7 +36585,7 @@
     "Open Modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3035,
+        "line": 3038,
         "nearby": [
           "Settings",
           "saved — apply at the next battlegroup restart.",
@@ -36587,7 +36621,7 @@
     "Open Resources, Spice & Loot": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3485,
+        "line": 3488,
         "nearby": [
           "Spice Fields",
           "Spice Field settings are under Gameplay Modifiers.",
@@ -37016,7 +37050,7 @@
     "Overmap Active": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4932,
+        "line": 4935,
         "nearby": [
           "Dynamic",
           "Always On",
@@ -37038,7 +37072,7 @@
     "Overmap doesn't host spice fields, so Spice Field settings are not shown for this target.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3444,
+        "line": 3447,
         "nearby": [
           "All Modifiers",
           "Modifier filter",
@@ -37558,7 +37592,7 @@
     "Parallel Map Warmup": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3070,
+        "line": 3073,
         "nearby": [
           "Expand Always-On Startup",
           "Always-On Startup",
@@ -37570,7 +37604,7 @@
     "parallel start": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3073,
+        "line": 3076,
         "nearby": [
           "Automatic protection preserves 15% of physical RAM, with a 4 GB minimum. Swap remains emergency headroom rather than normal startup capacity.",
           "This host is limited to",
@@ -37582,7 +37616,7 @@
     "Parallel Starts": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3076,
+        "line": 3079,
         "nearby": [
           "GB of its",
           "GB RAM.",
@@ -37594,7 +37628,7 @@
     "Partial": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3593,
+        "line": 3596,
         "nearby": [
           "Default",
           "Installed",
@@ -37644,7 +37678,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2624,
+        "line": 2627,
         "nearby": [
           "Players in this Sietch will be disconnected. Other Sietches will remain running.",
           "Sietch",
@@ -37654,7 +37688,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3291,
+        "line": 3294,
         "nearby": [
           "Apply Layout",
           "The first two instances keep the standard PvE/PvP pair. Triple layouts let you choose the third instance role. A safety backup is created before removing instances.",
@@ -37664,7 +37698,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3322,
+        "line": 3325,
         "nearby": [
           "Dynamic",
           "Force Despawn",
@@ -37674,7 +37708,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3362,
+        "line": 3365,
         "nearby": [
           "Force despawn this running Deep Desert instance",
           "Force Despawn",
@@ -37698,7 +37732,7 @@
     "Partitions": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3600,
+        "line": 3603,
         "nearby": [
           "Install or remove this trade post's terminal in one partition",
           "Close",
@@ -37818,7 +37852,7 @@
     "Password": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3201,
+        "line": 3204,
         "nearby": [
           "Name",
           "Default name",
@@ -37828,7 +37862,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3369,
+        "line": 3372,
         "nearby": [
           "Name",
           "Default name",
@@ -37958,7 +37992,7 @@
     "Password set": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4198,
+        "line": 4201,
         "nearby": [
           "PvE",
           "PvP"
@@ -38040,7 +38074,7 @@
     "Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; the Spice Field settings here are the supported controls that remain.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3456,
+        "line": 3459,
         "nearby": [
           ". Dune Docker keeps",
           "and preserves unmanaged file values.",
@@ -38175,7 +38209,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3034,
+        "line": 3037,
         "nearby": [
           "Memory Balancer error:",
           "Open Memory & Startup",
@@ -38185,7 +38219,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3398,
+        "line": 3401,
         "nearby": [
           "Live memory could not be read:",
           "Unsaved changes:",
@@ -38231,7 +38265,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3058,
+        "line": 3061,
         "nearby": [
           "Low (1 GB/Server)",
           "Custom",
@@ -38342,7 +38376,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3078,
+        "line": 3081,
         "nearby": [
           "ON",
           "OFF",
@@ -38470,7 +38504,7 @@
     "Pieces left out": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 597,
+        "line": 603,
         "nearby": [
           "Card",
           "Pieces to write",
@@ -38482,7 +38516,7 @@
     "Pieces to write": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 596,
+        "line": 602,
         "nearby": [
           "Research",
           "Card",
@@ -38561,7 +38595,7 @@
     "Planetologist starter skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1087,
+        "line": 1103,
         "nearby": [
           "Trooper starter skills",
           "Mentat starter skills",
@@ -38604,7 +38638,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 317,
+        "line": 322,
         "nearby": [
           "Repair Landsraad Quests",
           "Repair Quests",
@@ -38614,7 +38648,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 806,
+        "line": 812,
         "nearby": [
           "Complete Journey Node",
           "Complete",
@@ -38624,17 +38658,17 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 831,
+        "line": 837,
         "nearby": [
           "Reset Journey Node",
           "Reset",
           "Node",
-          "Type:"
+          "Story"
         ]
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1546,
+        "line": 1566,
         "nearby": [
           "Repair Login Queue",
           "Repair Queue",
@@ -38643,7 +38677,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1557,
+        "line": 1577,
         "nearby": [
           "Unban Player",
           "Ban Player"
@@ -38651,7 +38685,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1567,
+        "line": 1587,
         "nearby": [
           "Ban Player",
           "Enforcement",
@@ -38712,7 +38746,7 @@
     "Player Admin Actions": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Blueprints",
           "Loading Bases",
@@ -38724,7 +38758,7 @@
     "Player admin layout": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1326,
+        "line": 1346,
         "nearby": [
           "Teleport",
           "Kick Player",
@@ -38736,7 +38770,7 @@
     "Player admin sections": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1329,
+        "line": 1349,
         "nearby": [
           "Player Summary",
           "Close",
@@ -38945,7 +38979,7 @@
     "Player Summary": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1327,
+        "line": 1347,
         "nearby": [
           "Kick Player",
           "Player admin layout",
@@ -39083,7 +39117,7 @@
     "Players in this Sietch will be disconnected. Other Sietches will remain running.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2621,
+        "line": 2624,
         "nearby": [
           "Sietch settings saved successfully. Changes may take a short time to appear in-game.",
           "Memory settings saved successfully.",
@@ -39178,7 +39212,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2309,
+        "line": 2312,
         "nearby": [
           "Restart Queued",
           "Battlegroup restart queued — see the Restart Queue panel in Admin Tools.",
@@ -39188,7 +39222,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4174,
+        "line": 4177,
         "nearby": [
           "Combat Mode",
           "Action",
@@ -39199,7 +39233,7 @@
     "Polar Sink settings saved. Existing worlds and bases are preserved.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2405,
+        "line": 2408,
         "nearby": [
           "Saving Maximum Worlds",
           "Saving Always On Worlds",
@@ -39301,7 +39335,7 @@
     "Position": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3571,
+        "line": 3574,
         "nearby": [
           "Trade Post",
           "Coverage",
@@ -39311,7 +39345,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3897,
+        "line": 3900,
         "nearby": [
           "Stop waiting",
           "No characters are online right now.",
@@ -39635,7 +39669,7 @@
     "Prevents automatic Always-On map startup from consuming the physical RAM reserved for the host. Dynamic maps requested by player travel are not subject to this check.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3077,
+        "line": 3080,
         "nearby": [
           "Parallel Starts",
           "About Always-On host memory protection",
@@ -39647,7 +39681,7 @@
     "Preview": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1351,
+        "line": 1371,
         "nearby": [
           "Add Item",
           "Grade 0 items and Grade 0 physical schematics use the live grant path and require the player to be online. Item Grades 1-5, ranked schematics, standalone augments, and pre-augmented items use database grants; relog after granting to an online player.",
@@ -40279,7 +40313,7 @@
     "Purchased": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1400,
+        "line": 1420,
         "nearby": [
           "{count0} of {count1}",
           "Research Cards Detected",
@@ -40318,7 +40352,7 @@
     "PvE": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3271,
+        "line": 3274,
         "nearby": [
           "Third Instance",
           "Third Deep Desert role",
@@ -40328,7 +40362,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4180,
+        "line": 4183,
         "nearby": [
           "Unknown",
           "Server Default",
@@ -40338,7 +40372,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4206,
+        "line": 4209,
         "nearby": [
           "Password set",
           "PvP",
@@ -40350,7 +40384,7 @@
     "PvP": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3271,
+        "line": 3274,
         "nearby": [
           "Third Deep Desert role",
           "PvE",
@@ -40360,7 +40394,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4181,
+        "line": 4184,
         "nearby": [
           "Server Default",
           "PvE",
@@ -40369,7 +40403,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4206,
+        "line": 4209,
         "nearby": [
           "Password set",
           "PvE",
@@ -40524,7 +40558,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1350,
+        "line": 1370,
         "nearby": [
           "Give Items",
           "Selected Item",
@@ -40534,7 +40568,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1351,
+        "line": 1371,
         "nearby": [
           "Item Name",
           "Item ID",
@@ -40622,7 +40656,7 @@
     "Queue": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1547,
+        "line": 1567,
         "nearby": [
           "Repair Queue",
           "Player",
@@ -40699,7 +40733,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4476,
+        "line": 4479,
         "nearby": [
           "False",
           "Loading",
@@ -40915,7 +40949,7 @@
     "RAM usage": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4122,
+        "line": 4125,
         "nearby": [
           "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior.",
           "Combined RAM and swap usage",
@@ -41022,7 +41056,7 @@
     "Read-only": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1251,
+        "line": 1271,
         "nearby": [
           "Reset",
           "The game manages related rewards, schematics, and tags.",
@@ -41171,7 +41205,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4901,
+        "line": 4904,
         "nearby": [
           "3.00 GB (Default)",
           "Loading"
@@ -41364,7 +41398,7 @@
     "Recipe unlocks require the player to be offline. The Grade shown is the recipe grade found in the game database.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1364,
+        "line": 1384,
         "nearby": [
           "No character actions have been recorded in this layout yet.",
           "Crafting Schematics",
@@ -41388,7 +41422,7 @@
     "Recommended:": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4097,
+        "line": 4100,
         "nearby": [
           "(whole numbers)",
           ". Leave empty to use inherited or game defaults.",
@@ -41492,7 +41526,7 @@
     "Recover Character": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 350,
+        "line": 355,
         "nearby": [
           "Player",
           "Recover Deleted Character",
@@ -41502,7 +41536,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Items ·",
           "Unknown Date",
@@ -41514,7 +41548,7 @@
     "Recover Deleted Character": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 349,
+        "line": 354,
         "nearby": [
           "Repair Quests",
           "Player",
@@ -41524,7 +41558,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Use this area for player maintenance and high-impact admin actions. Some actions require the player to be online, while database repairs require the player to be offline.",
           "Repair",
@@ -41536,7 +41570,7 @@
     "Recover From": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 354,
+        "line": 359,
         "nearby": [
           "Recover Character",
           "Current Character",
@@ -41728,7 +41762,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1337,
+        "line": 1357,
         "nearby": [
           "Player admin sections",
           "Give Water",
@@ -42037,7 +42071,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3523,
+        "line": 3526,
         "nearby": [
           "Filter",
           "Filter by map, size, or dimension",
@@ -42500,7 +42534,7 @@
     "Registering Polar Sink Worlds": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2341,
+        "line": 2344,
         "nearby": [
           "Battlegroup restart queued — see the Restart Queue panel in Admin Tools.",
           "Polar Sink",
@@ -42557,7 +42591,7 @@
     "Reload": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1373,
+        "line": 1393,
         "nearby": [
           "Detected",
           "Loading...",
@@ -42567,7 +42601,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1406,
+        "line": 1426,
         "nearby": [
           "All Product Groups",
           "Loading...",
@@ -42577,7 +42611,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1451,
+        "line": 1471,
         "nearby": [
           "Restore Starter Skills",
           "Loading...",
@@ -42680,7 +42714,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1353,
+        "line": 1373,
         "nearby": [
           "Cancel",
           "Edit",
@@ -42720,7 +42754,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3598,
+        "line": 3601,
         "nearby": [
           "Not Installed",
           "Working...",
@@ -42729,7 +42763,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3612,
+        "line": 3615,
         "nearby": [
           "Not Installed",
           "Working...",
@@ -43051,7 +43085,7 @@
     "Repair": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Player Admin Actions",
           "Use this area for player maintenance and high-impact admin actions. Some actions require the player to be online, while database repairs require the player to be offline.",
@@ -43063,7 +43097,7 @@
     "Repair Below": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1505,
+        "line": 1525,
         "nearby": [
           "About Repair Vehicle Durability",
           "Repairs owned vehicle modules whose current durability is below the selected percentage of a trustworthy stored or inferred maximum. Modules without usable current durability or a trustworthy maximum are skipped. Affected running map servers restart so their in-memory vehicle state cannot overwrite the repair.",
@@ -43075,7 +43109,7 @@
     "Repair Faction": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Unknown Date",
           "Recover Character",
@@ -43097,7 +43131,7 @@
     "Repair Gear": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Repairs recognized stuck Landsraad quest states. A safety backup is created when needed.",
           "Repair Quests",
@@ -43107,7 +43141,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1505,
+        "line": 1525,
         "nearby": [
           "The player must be offline.",
           "Equipped and carried gear durability. Relog required.",
@@ -43119,7 +43153,7 @@
     "Repair Landsraad Quests": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 315,
+        "line": 320,
         "nearby": [
           "Solari Credit",
           "Scrip",
@@ -43129,7 +43163,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Restores earned story progression and synchronizes reputation. Relog required.",
           "Repair Faction",
@@ -43141,7 +43175,7 @@
     "Repair Login Queue": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1542,
+        "line": 1562,
         "nearby": [
           "Repair Vehicles",
           "Danger Zone",
@@ -43151,7 +43185,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1551,
+        "line": 1571,
         "nearby": [
           "Player",
           "Queue",
@@ -43163,7 +43197,7 @@
     "Repair Quests": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 316,
+        "line": 321,
         "nearby": [
           "Scrip",
           "Repair Landsraad Quests",
@@ -43173,7 +43207,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "The player must be offline.",
           "Repairs recognized stuck Landsraad quest states. A safety backup is created when needed.",
@@ -43184,7 +43218,7 @@
     "Repair Queue": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1543,
+        "line": 1563,
         "nearby": [
           "Danger Zone",
           "Repair Login Queue",
@@ -43196,7 +43230,7 @@
     "Repair Unlock": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1181,
+        "line": 1201,
         "nearby": [
           "Locked",
           "Group Entry",
@@ -43208,7 +43242,7 @@
     "Repair Vehicle Durability": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1505,
+        "line": 1525,
         "nearby": [
           "Equipped and carried gear durability. Relog required.",
           "Repair Gear",
@@ -43218,7 +43252,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1512,
+        "line": 1532,
         "nearby": [
           "The player must be offline.",
           "Repairs eligible modules and restarts only their affected running maps.",
@@ -43230,7 +43264,7 @@
     "Repair Vehicles": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1513,
+        "line": 1533,
         "nearby": [
           "Repairs eligible modules and restarts only their affected running maps.",
           "Repair Vehicle Durability",
@@ -43240,7 +43274,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1540,
+        "line": 1560,
         "nearby": [
           "Threshold",
           "Map Servers",
@@ -43276,7 +43310,7 @@
     "Repairing...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1181,
+        "line": 1201,
         "nearby": [
           "The game keeps this entry locked, so it cannot be unlocked here.",
           "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries.",
@@ -43309,7 +43343,7 @@
     "Repairs eligible modules and restarts only their affected running maps.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1505,
+        "line": 1525,
         "nearby": [
           "Vehicle durability repair threshold percent",
           "The player must be offline.",
@@ -43321,7 +43355,7 @@
     "Repairs owned vehicle modules whose current durability is below the selected percentage of a trustworthy stored or inferred maximum. Modules without usable current durability or a trustworthy maximum are skipped. Affected running map servers restart so their in-memory vehicle state cannot overwrite the repair.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1505,
+        "line": 1525,
         "nearby": [
           "Repair Vehicle Durability",
           "About Repair Vehicle Durability",
@@ -43333,7 +43367,7 @@
     "Repairs recognized stuck Landsraad quest states. A safety backup is created when needed.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Repair Landsraad Quests",
           "The player must be offline.",
@@ -43543,7 +43577,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 103,
+        "line": 107,
         "nearby": [
           "Combat",
           "Crafting",
@@ -43553,7 +43587,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 592,
+        "line": 598,
         "nearby": [
           "Give Multiple Items",
           "Research the pieces of this card",
@@ -43563,7 +43597,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1181,
+        "line": 1201,
         "nearby": [
           "Group Entry",
           "Repair Unlock",
@@ -43587,7 +43621,7 @@
     "Research Cards Detected": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1399,
+        "line": 1419,
         "nearby": [
           "Clear",
           "{count0} of {count1}",
@@ -43598,7 +43632,7 @@
     "Research Entr": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1402,
+        "line": 1422,
         "nearby": [
           "Purchased",
           "{count0} of {count1}",
@@ -43610,7 +43644,7 @@
     "Research Schematics": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1389,
+        "line": 1409,
         "nearby": [
           "Loading...",
           "Reload",
@@ -43622,7 +43656,7 @@
     "Research the pieces of this card": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 591,
+        "line": 597,
         "nearby": [
           "Give Item",
           "Give Multiple Items",
@@ -43634,7 +43668,7 @@
     "Research unlocks require the player to be offline and add the linked build recipe. Existing incomplete unlocks show Repair Unlock. Group markers are informational; unlock their individual Recipe or Building entries.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1391,
+        "line": 1411,
         "nearby": [
           "Reload",
           "Research Schematics",
@@ -43646,7 +43680,7 @@
     "Researched": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1181,
+        "line": 1201,
         "nearby": [
           "Repairing...",
           "Researching...",
@@ -43682,7 +43716,7 @@
     "Researching...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1181,
+        "line": 1201,
         "nearby": [
           "Group markers cannot be safely unlocked as one entry. Unlock the individual Recipe or Building entries.",
           "Repairing...",
@@ -43736,7 +43770,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3083,
+        "line": 3086,
         "nearby": [
           "GB)",
           "Custom",
@@ -43748,7 +43782,7 @@
     "Reset": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 829,
+        "line": 835,
         "nearby": [
           "Node",
           "Reset Journey Node",
@@ -43757,7 +43791,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1250,
+        "line": 1270,
         "nearby": [
           "Unknown",
           "Complete",
@@ -43837,7 +43871,7 @@
     "Reset Journey Node": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 828,
+        "line": 834,
         "nearby": [
           "Player",
           "Node",
@@ -43870,7 +43904,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1578,
+        "line": 1598,
         "nearby": [
           "Ban Player",
           "Wipe Inventory",
@@ -43905,7 +43939,7 @@
     "Reset to Default": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3923,
+        "line": 3926,
         "nearby": [
           "Save Position",
           "Working...",
@@ -44035,7 +44069,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3400,
+        "line": 3403,
         "nearby": [
           "Settings",
           "saved — apply at the next battlegroup restart.",
@@ -44214,7 +44248,7 @@
     "Restart only this Sietch": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3209,
+        "line": 3212,
         "nearby": [
           "Default name",
           "Password",
@@ -44224,7 +44258,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3372,
+        "line": 3375,
         "nearby": [
           "Default name",
           "Password",
@@ -44326,7 +44360,7 @@
     "Restart Queued": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2264,
+        "line": 2267,
         "nearby": [
           "Discard And Switch",
           "battlegroup",
@@ -44336,7 +44370,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2633,
+        "line": 2636,
         "nearby": [
           "Sietch",
           "Partition",
@@ -44346,7 +44380,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2758,
+        "line": 2761,
         "nearby": [
           "All Polar Sink Worlds",
           "Each running Polar Sink world will restart in order. The next world waits until the previous one is ready.",
@@ -44388,7 +44422,7 @@
     "Restart Required": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2587,
+        "line": 2590,
         "nearby": [
           "Save Mode Changes",
           "Disabled maps stay offline and do not start for travel demand. Players on a running map that is disabled are disconnected when it stops.",
@@ -44456,7 +44490,7 @@
     "Restart the map after installing, moving or removing terminals for the changes to appear in-game.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3565,
+        "line": 3568,
         "nearby": [
           "Spice Remaining",
           "Field ID",
@@ -44468,7 +44502,7 @@
     "Restart this map by despawning and respawning its partition": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3213,
+        "line": 3216,
         "nearby": [
           "Password",
           "Restart only this Sietch",
@@ -44734,7 +44768,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1116,
+        "line": 1132,
         "nearby": [
           "Swordmaster starter skills",
           "Restore Starter Skills",
@@ -44788,7 +44822,7 @@
     "Restore All UserGame Defaults": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3503,
+        "line": 3506,
         "nearby": [
           "Discard Changes",
           "Restore Defaults",
@@ -44926,7 +44960,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2969,
+        "line": 2972,
         "nearby": [
           "Global",
           "Settings",
@@ -44935,7 +44969,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3502,
+        "line": 3505,
         "nearby": [
           "Save",
           "Discard Changes",
@@ -44945,7 +44979,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3503,
+        "line": 3506,
         "nearby": [
           "Save",
           "Discard Changes",
@@ -44957,7 +44991,7 @@
     "Restore defaults for": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3475,
+        "line": 3478,
         "nearby": [
           "Available once the running save has finished.",
           "Discard Changes",
@@ -45028,7 +45062,7 @@
     "Restore Starter Skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1115,
+        "line": 1131,
         "nearby": [
           "Bene Gesserit starter skills",
           "Swordmaster starter skills",
@@ -45038,7 +45072,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1450,
+        "line": 1470,
         "nearby": [
           "The player must be online to change skills or restore starter skills.",
           "Unsaved Change",
@@ -45108,7 +45142,7 @@
     "Restores earned story progression and synchronizes reputation. Relog required.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Repair Faction",
           "The player must be offline.",
@@ -45119,7 +45153,7 @@
     "Restores the selected character's saved data while preserving the current Funcom identity. A safety backup and Sietch restart are included.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "The player must be offline.",
           "Checking deleted character history...",
@@ -45252,7 +45286,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1231,
+        "line": 1251,
         "nearby": [
           "Status",
           "Tags",
@@ -45348,7 +45382,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3102,
+        "line": 3105,
         "nearby": [
           "Loading Maps",
           "Map list could not be loaded.",
@@ -45624,7 +45658,7 @@
     "Review in Overview": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3039,
+        "line": 3042,
         "nearby": [
           "1 run mode change is not saved yet.",
           "{count0} run mode changes are not saved yet.",
@@ -46324,7 +46358,7 @@
     "Runtime state from map registration and readiness checks.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4235,
+        "line": 4238,
         "nearby": [
           "No active server is assigned for this map.",
           "Map configuration is being updated.",
@@ -46348,7 +46382,7 @@
     "Safe Disk Available": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3048,
+        "line": 3051,
         "nearby": [
           "Existing Swap",
           "GB",
@@ -46360,7 +46394,7 @@
     "Safety": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2660,
+        "line": 2663,
         "nearby": [
           "Third Instance",
           "Impact",
@@ -46419,7 +46453,7 @@
     "Sandbike": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1590,
+        "line": 1610,
         "nearby": [
           "Advanced manual override",
           "Manual Vehicle ID",
@@ -46523,7 +46557,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1353,
+        "line": 1373,
         "nearby": [
           "Aug. Grade",
           "Actions",
@@ -46533,7 +46567,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1467,
+        "line": 1487,
         "nearby": [
           "Select Skill School",
           "Leave empty for now.",
@@ -46593,7 +46627,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3502,
+        "line": 3505,
         "nearby": [
           "Download",
           "Import",
@@ -46671,7 +46705,7 @@
     "Save And Restart": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2588,
+        "line": 2591,
         "nearby": [
           "Disabled maps stay offline and do not start for travel demand. Players on a running map that is disabled are disconnected when it stops.",
           "Restart Required",
@@ -46813,7 +46847,7 @@
     "Save Custom Settings": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3469,
+        "line": 3472,
         "nearby": [
           "Save UserEngine",
           "Save UserGame",
@@ -46881,7 +46915,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2460,
+        "line": 2463,
         "nearby": [
           "Map mode saved successfully.",
           "Memory settings saved successfully.",
@@ -46890,7 +46924,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2461,
+        "line": 2464,
         "nearby": [
           "Memory settings saved successfully.",
           "Disabled maps stay offline and do not start for travel demand. Players on a running map that is disabled are disconnected when it stops.",
@@ -46994,7 +47028,7 @@
     "Save Position": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3922,
+        "line": 3925,
         "nearby": [
           "Saving records the position. An installed terminal only moves in-game after a map restart.",
           "Saving...",
@@ -47096,7 +47130,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3084,
+        "line": 3087,
         "nearby": [
           "GB",
           "Saving...",
@@ -47118,7 +47152,7 @@
     "Save Spice Fields": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3470,
+        "line": 3473,
         "nearby": [
           "Save UserGame",
           "Save Custom Settings",
@@ -47154,7 +47188,7 @@
     "Save UserEngine": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3467,
+        "line": 3470,
         "nearby": [
           "for",
           "Enter a supported value within the displayed range before saving.",
@@ -47166,7 +47200,7 @@
     "Save UserGame": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3468,
+        "line": 3471,
         "nearby": [
           "Enter a supported value within the displayed range before saving.",
           "Save UserEngine",
@@ -47240,7 +47274,7 @@
     "saved — apply at the next battlegroup restart.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3034,
+        "line": 3037,
         "nearby": [
           "Pending Restart",
           "Settings",
@@ -47250,7 +47284,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3399,
+        "line": 3402,
         "nearby": [
           "Pending Restart",
           "Settings",
@@ -47349,7 +47383,7 @@
     "Saving Always On Worlds": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2348,
+        "line": 2351,
         "nearby": [
           "Applying Polar Sink Combat Modes",
           "Saving Maximum Worlds",
@@ -47442,7 +47476,7 @@
     "Saving Maximum Worlds": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2341,
+        "line": 2344,
         "nearby": [
           "Registering Polar Sink Worlds",
           "Applying Polar Sink Combat Modes",
@@ -47486,7 +47520,7 @@
     "Saving records the position. An installed terminal only moves in-game after a map restart.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3920,
+        "line": 3923,
         "nearby": [
           "This position is outside the allowed range for this trade post.",
           "The game writes character positions about once a minute. Capture waits for that write and for the character to hold still across it, so it can take up to two minutes.",
@@ -47689,7 +47723,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3084,
+        "line": 3087,
         "nearby": [
           "Reserve",
           "GB",
@@ -47699,7 +47733,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3922,
+        "line": 3925,
         "nearby": [
           "The game writes character positions about once a minute. Capture waits for that write and for the character to hold still across it, so it can take up to two minutes.",
           "Saving records the position. An installed terminal only moves in-game after a map restart.",
@@ -48078,7 +48112,7 @@
     "Schematic": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1370,
+        "line": 1390,
         "nearby": [
           "Clear",
           "{count0} of {count1}",
@@ -48125,7 +48159,7 @@
     "Scrip": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 217,
+        "line": 222,
         "nearby": [
           "Admin",
           "Solari Credit",
@@ -48290,7 +48324,7 @@
     "Search all modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3424,
+        "line": 3427,
         "nearby": [
           "Server-wide values for every map and partition.",
           "Search Modifiers",
@@ -48522,7 +48556,7 @@
     "Search Modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3424,
+        "line": 3427,
         "nearby": [
           "Applies To",
           "Server-wide values for every map and partition.",
@@ -48863,7 +48897,7 @@
     "Select a modifier category.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4260,
+        "line": 4263,
         "nearby": [
           "No modifiers match your filter.",
           "Every setting is at its default value.",
@@ -48949,7 +48983,7 @@
     "Select an online character": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3865,
+        "line": 3868,
         "nearby": [
           "Edit the position directly, or stand where the terminal should go facing the way it should face and capture it from a character.",
           "Character",
@@ -49068,7 +49102,7 @@
     "Select Skill School": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1462,
+        "line": 1482,
         "nearby": [
           "Loading...",
           "Reload",
@@ -49214,7 +49248,7 @@
     "Selected Item": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1350,
+        "line": 1370,
         "nearby": [
           "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.",
           "Give Items",
@@ -49510,7 +49544,7 @@
     "Server Default": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4179,
+        "line": 4182,
         "nearby": [
           "Conflict",
           "Unknown",
@@ -49832,7 +49866,7 @@
     "Server-wide values for every map and partition.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3422,
+        "line": 3425,
         "nearby": [
           "Download client Game.ini for global values",
           "Applies To",
@@ -50040,7 +50074,7 @@
     "Set every Custom Setting back to its default value": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3478,
+        "line": 3481,
         "nearby": [
           "Set every UserGame setting back to its default value",
           "UserGame",
@@ -50052,7 +50086,7 @@
     "Set every Spice Field setting back to its default value": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3479,
+        "line": 3482,
         "nearby": [
           "Set every Custom Setting back to its default value",
           "Custom Settings",
@@ -50064,7 +50098,7 @@
     "Set every UserEngine setting back to its default value": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3476,
+        "line": 3479,
         "nearby": [
           "Discard Changes",
           "Restore defaults for",
@@ -50076,7 +50110,7 @@
     "Set every UserGame setting back to its default value": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3477,
+        "line": 3480,
         "nearby": [
           "Set every UserEngine setting back to its default value",
           "UserEngine",
@@ -50088,7 +50122,7 @@
     "Set Position": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3601,
+        "line": 3604,
         "nearby": [
           "Set the position this trade post's terminals install at",
           "Close",
@@ -50136,7 +50170,7 @@
     "Set the position this trade post's terminals install at": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3601,
+        "line": 3604,
         "nearby": [
           "Close",
           "Partitions",
@@ -50169,7 +50203,7 @@
     "setting": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3452,
+        "line": 3455,
         "nearby": [
           "No modifiers match your search.",
           "Show All Modifiers",
@@ -50181,7 +50215,7 @@
     "Setting Key": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3949,
+        "line": 3952,
         "nearby": [
           "Cancel",
           "Modifier",
@@ -50246,7 +50280,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2973,
+        "line": 2976,
         "nearby": [
           "Global",
           "Restore Defaults",
@@ -50256,7 +50290,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3034,
+        "line": 3037,
         "nearby": [
           "Open Memory & Startup",
           "Pending Restart",
@@ -50266,7 +50300,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3399,
+        "line": 3402,
         "nearby": [
           "Unsaved changes:",
           "Pending Restart",
@@ -50361,7 +50395,7 @@
     "Settings schema is loading.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3446,
+        "line": 3449,
         "nearby": [
           "Loading modifier values for",
           ". Saving is available once they have loaded.",
@@ -50371,7 +50405,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4256,
+        "line": 4259,
         "nearby": [
           "Runtime state from map registration and readiness checks.",
           "Empty for none",
@@ -50528,7 +50562,7 @@
     "Show All Modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3448,
+        "line": 3451,
         "nearby": [
           "No setting here needs client configuration.",
           "No modifiers match your search.",
@@ -50909,7 +50943,7 @@
     "Sietch": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 357,
+        "line": 362,
         "nearby": [
           "Detected Event",
           "Items Retained",
@@ -50919,7 +50953,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2590,
+        "line": 2593,
         "nearby": [
           "Restart Required",
           "Save And Restart",
@@ -50929,7 +50963,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2623,
+        "line": 2626,
         "nearby": [
           "Memory settings saved successfully.",
           "Players in this Sietch will be disconnected. Other Sietches will remain running.",
@@ -50939,7 +50973,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3362,
+        "line": 3365,
         "nearby": [
           "Force Despawn",
           "Partition",
@@ -50951,7 +50985,7 @@
     "Sietch Abbir": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4144,
+        "line": 4147,
         "nearby": [
           "Swap",
           "Used)",
@@ -50963,7 +50997,7 @@
     "Sietch Alraab": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4145,
+        "line": 4148,
         "nearby": [
           "Used)",
           "Sietch Abbir",
@@ -50974,7 +51008,7 @@
     "Sietch changes saved successfully. Extra sietches were despawned, and the main sietch settings were updated. Changes may take a short time to appear in-game.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2409,
+        "line": 2412,
         "nearby": [
           "Saving Always On Worlds",
           "Polar Sink settings saved. Existing worlds and bases are preserved.",
@@ -50986,7 +51020,7 @@
     "Sietch changes saved successfully. Extra Sietches were removed. The primary Sietch is restarting; the in-game list will update once it is Ready.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2410,
+        "line": 2413,
         "nearby": [
           "Polar Sink settings saved. Existing worlds and bases are preserved.",
           "Sietch changes saved successfully. Extra sietches were despawned, and the main sietch settings were updated. Changes may take a short time to appear in-game.",
@@ -50998,7 +51032,7 @@
     "Sietch changes saved successfully. The new sietch is starting, and the main sietch settings were updated. Changes may take a short time to appear in-game.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2412,
+        "line": 2415,
         "nearby": [
           "Sietch changes saved successfully. Extra sietches were despawned, and the main sietch settings were updated. Changes may take a short time to appear in-game.",
           "Sietch changes saved successfully. Extra Sietches were removed. The primary Sietch is restarting; the in-game list will update once it is Ready.",
@@ -51010,7 +51044,7 @@
     "Sietch changes saved successfully. The sietch is starting and may take a few minutes to appear in-game after it is running.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2413,
+        "line": 2416,
         "nearby": [
           "Sietch changes saved successfully. Extra Sietches were removed. The primary Sietch is restarting; the in-game list will update once it is Ready.",
           "Sietch changes saved successfully. The new sietch is starting, and the main sietch settings were updated. Changes may take a short time to appear in-game.",
@@ -51022,7 +51056,7 @@
     "Sietch settings saved successfully. Changes may take a short time to appear in-game.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2415,
+        "line": 2418,
         "nearby": [
           "Sietch changes saved successfully. The new sietch is starting, and the main sietch settings were updated. Changes may take a short time to appear in-game.",
           "Sietch changes saved successfully. The sietch is starting and may take a few minutes to appear in-game after it is running.",
@@ -51032,7 +51066,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2597,
+        "line": 2600,
         "nearby": [
           "Sietch",
           "Impact",
@@ -51054,7 +51088,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3587,
+        "line": 3590,
         "nearby": [
           "Status",
           "Actions",
@@ -51114,7 +51148,7 @@
     "Single": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3269,
+        "line": 3272,
         "nearby": [
           "Active",
           "Deep Desert instances",
@@ -51148,7 +51182,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3531,
+        "line": 3534,
         "nearby": [
           "No Spice Fields match this filter.",
           "Map",
@@ -51172,7 +51206,7 @@
     "Skill Browser": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1445,
+        "line": 1465,
         "nearby": [
           "Reload",
           "Skill Point Controls",
@@ -51196,7 +51230,7 @@
     "Skill Point Controls": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1441,
+        "line": 1461,
         "nearby": [
           "Loading...",
           "Reload",
@@ -51220,7 +51254,7 @@
     "Skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 106,
+        "line": 110,
         "nearby": [
           "Building Sets",
           "Customizations",
@@ -51387,7 +51421,7 @@
     "Smuggler's Run stays Dynamic so its instance is retired as soon as it becomes empty and the next visit starts with fresh vehicle permissions.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3178,
+        "line": 3181,
         "nearby": [
           "Close",
           "Edit",
@@ -51459,7 +51493,7 @@
     "Solari Credit": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 217,
+        "line": 222,
         "nearby": [
           "Vehicles",
           "Admin",
@@ -51505,7 +51539,7 @@
     "Some map data could not be refreshed:": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3390,
+        "line": 3393,
         "nearby": [
           "Restart only this Sietch",
           "No maps match this filter.",
@@ -51517,7 +51551,7 @@
     "Some modifiers must match on the server and each player's client. Save changes first, then close Dune: Awakening and back up the existing files. Merge the generated Game.ini and Engine.ini sections into their matching files under Saved/Config/Windows. Only non-default settings known to require client configuration are included.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3414,
+        "line": 3417,
         "nearby": [
           "CHOAM Terminals",
           "About Client Configuration Downloads",
@@ -51583,7 +51617,7 @@
     "Spawn": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1590,
+        "line": 1610,
         "nearby": [
           "Manual Vehicle ID",
           "Manual Template",
@@ -51604,7 +51638,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1578,
+        "line": 1598,
         "nearby": [
           "Reset Progression",
           "Movement / Vehicles",
@@ -51639,7 +51673,7 @@
     "Specialization": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 107,
+        "line": 111,
         "nearby": [
           "Customizations",
           "Skills",
@@ -51687,7 +51721,7 @@
     "Spice Field settings are under Gameplay Modifiers.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3485,
+        "line": 3488,
         "nearby": [
           "Set every Spice Field setting back to its default value",
           "Spice Fields",
@@ -51699,7 +51733,7 @@
     "Spice Fields": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2077,
+        "line": 2080,
         "nearby": [
           "UserGame",
           "Custom Settings",
@@ -51709,7 +51743,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3479,
+        "line": 3482,
         "nearby": [
           "Custom Settings",
           "Set every Spice Field setting back to its default value",
@@ -51733,7 +51767,7 @@
     "Spice Remaining": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3531,
+        "line": 3534,
         "nearby": [
           "Size",
           "Dimension",
@@ -52186,7 +52220,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1205,
+        "line": 1225,
         "nearby": [
           "Type",
           "Depends On",
@@ -52206,7 +52240,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3571,
+        "line": 3574,
         "nearby": [
           "Coverage",
           "Position",
@@ -52388,7 +52422,7 @@
     "Stop waiting": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3890,
+        "line": 3893,
         "nearby": [
           "That save caught the character moving. Waiting for the next one.",
           "Confirming the character held still across that save",
@@ -52651,6 +52685,16 @@
       }
     ],
     "Story": [
+      {
+        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
+        "line": 946,
+        "nearby": [
+          "Player",
+          "Node",
+          "Contract",
+          "Contracts"
+        ]
+      },
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
         "line": 27,
@@ -52978,7 +53022,7 @@
     "Swap": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4128,
+        "line": 4131,
         "nearby": [
           "Combined RAM and swap usage",
           "RAM usage",
@@ -52990,7 +53034,7 @@
     "Swappiness": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3060,
+        "line": 3063,
         "nearby": [
           "This is the additional host swap file created and managed by the Console. Existing host swap is counted first, so this can be 0 GB when the host already has enough swap.",
           "GB",
@@ -53014,7 +53058,7 @@
     "Swordmaster starter skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1101,
+        "line": 1117,
         "nearby": [
           "Planetologist starter skills",
           "Bene Gesserit starter skills",
@@ -53188,7 +53232,7 @@
     "T1_ExtraSeat": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1590,
+        "line": 1610,
         "nearby": [
           "Sandbike",
           "Manual Template",
@@ -53255,7 +53299,7 @@
     "Tags": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1206,
+        "line": 1226,
         "nearby": [
           "Depends On",
           "Status",
@@ -53299,7 +53343,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2974,
+        "line": 2977,
         "nearby": [
           "Restore Defaults",
           "Settings",
@@ -53417,7 +53461,7 @@
     "Teleport": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1320,
+        "line": 1340,
         "nearby": [
           "Water Discipline Category",
           "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)",
@@ -53947,7 +53991,7 @@
     "That save caught the character moving. Waiting for the next one.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3879,
+        "line": 3882,
         "nearby": [
           "Use Character Position",
           "Waiting for the game to save the character position",
@@ -54220,7 +54264,7 @@
     "The container/server is up, but travel should wait until farm readiness is true.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4230,
+        "line": 4233,
         "nearby": [
           "UserGame has overlapping PvP/PvE selections. This is a Console configuration warning, not a verified game error.",
           "Travel-ready: the map has a server ID, endpoint, and farm readiness.",
@@ -54347,7 +54391,7 @@
     "The first two instances keep the standard PvE/PvP pair. Triple layouts let you choose the third instance role. A safety backup is created before removing instances.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3278,
+        "line": 3281,
         "nearby": [
           "Applying...",
           "Apply Layout",
@@ -54430,7 +54474,7 @@
     "The game keeps this entry locked, so it cannot be unlocked here.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1181,
+        "line": 1201,
         "nearby": [
           "Loading research...",
           "No research entries found for this filter.",
@@ -54453,7 +54497,7 @@
     "The game manages related rewards, schematics, and tags.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1251,
+        "line": 1271,
         "nearby": [
           "Complete",
           "Reset",
@@ -54513,7 +54557,7 @@
     "The game writes character positions about once a minute. Capture waits for that write and for the character to hold still across it, so it can take up to two minutes.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3919,
+        "line": 3922,
         "nearby": [
           "limit",
           "This position is outside the allowed range for this trade post.",
@@ -54848,7 +54892,7 @@
     "The player must be offline.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Repair",
           "Recover Deleted Character",
@@ -54858,7 +54902,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1505,
+        "line": 1525,
         "nearby": [
           "Repair Below",
           "Vehicle durability repair threshold percent",
@@ -54870,7 +54914,7 @@
     "The player must be online to change skills or restore starter skills.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1447,
+        "line": 1467,
         "nearby": [
           "Skill Browser",
           "Use Restore Starter Skills after a progression reset leaves the starting tree locked.",
@@ -54926,7 +54970,7 @@
     "The saved UserGame combat selection could not be determined.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4208,
+        "line": 4211,
         "nearby": [
           "Conflict",
           "Unknown",
@@ -54970,7 +55014,7 @@
     "The slider covers common values. You can type a value beyond it.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4071,
+        "line": 4074,
         "nearby": [
           "Modified",
           "Client \"",
@@ -55099,7 +55143,7 @@
     "The Water Discipline research category, not the game's Water Discipline tab (the button between Vehicles and Augmentations)": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1289,
+        "line": 1309,
         "nearby": [
           "The Water Discipline tab of the game's Research screen: its entries in sections, one card each",
           "Water Discipline Category",
@@ -55111,7 +55155,7 @@
     "The Water Discipline tab of the game's Research screen: its entries in sections, one card each": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1282,
+        "line": 1302,
         "nearby": [
           "Loading journey data...",
           "Water Discipline Tab",
@@ -55217,7 +55261,7 @@
     "Third Deep Desert role": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3271,
+        "line": 3274,
         "nearby": [
           "Detecting Third Role...",
           "Third Instance",
@@ -55229,7 +55273,7 @@
     "Third Instance": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2658,
+        "line": 2661,
         "nearby": [
           "Apply Layout",
           "Instances",
@@ -55239,7 +55283,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3271,
+        "line": 3274,
         "nearby": [
           "Triple",
           "Detecting Third Role...",
@@ -55520,7 +55564,7 @@
     "This host is limited to": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3073,
+        "line": 3076,
         "nearby": [
           "Controls Always-On map warmup only. Dynamic maps requested by player travel are not blocked by this protection.",
           "Automatic protection preserves 15% of physical RAM, with a 4 GB minimum. Swap remains emergency headroom rather than normal startup capacity.",
@@ -55567,7 +55611,7 @@
     "This is the additional host swap file created and managed by the Console. Existing host swap is counted first, so this can be 0 GB when the host already has enough swap.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3059,
+        "line": 3062,
         "nearby": [
           "Managed Swap",
           "About managed swap",
@@ -55631,7 +55675,7 @@
     "This map is configured Always On and is waiting for the autoscaler to start it.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4232,
+        "line": 4235,
         "nearby": [
           "The container/server is up, but travel should wait until farm readiness is true.",
           "A server is assigned, but it has not reported alive yet.",
@@ -55713,7 +55757,7 @@
     "This position is outside the allowed range for this trade post.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3917,
+        "line": 3920,
         "nearby": [
           "m from the trade post",
           "limit",
@@ -55785,7 +55829,7 @@
     "This story map stays Dynamic so its completed instance is retired and the next visit starts in a fresh server process.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3179,
+        "line": 3182,
         "nearby": [
           "Edit",
           "Smuggler's Run stays Dynamic so its instance is retired as soon as it becomes empty and the next visit starts with fresh vehicle permissions.",
@@ -55851,7 +55895,7 @@
     "Threshold": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1515,
+        "line": 1535,
         "nearby": [
           "Repair Vehicle Durability",
           "Repair Vehicles",
@@ -56029,7 +56073,7 @@
     "to preserve": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3073,
+        "line": 3076,
         "nearby": [
           "This host is limited to",
           "parallel start",
@@ -56329,7 +56373,7 @@
     "Trade Post": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3571,
+        "line": 3574,
         "nearby": [
           "CHOAM terminal state is loading.",
           "CHOAM terminal placement is unavailable.",
@@ -56475,7 +56519,7 @@
     "Travel-ready: the map has a server ID, endpoint, and farm readiness.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4229,
+        "line": 4232,
         "nearby": [
           "The saved UserGame combat selection could not be determined.",
           "UserGame has overlapping PvP/PvE selections. This is a Console configuration warning, not a verified game error.",
@@ -56531,7 +56575,7 @@
     "Triple": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3269,
+        "line": 3272,
         "nearby": [
           "Single",
           "Dual",
@@ -56555,9 +56599,9 @@
     "Trooper starter skills": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1073,
+        "line": 1089,
         "nearby": [
-          "Node",
+          "Tutorial",
           "Type:",
           "Mentat starter skills",
           "Planetologist starter skills"
@@ -56586,7 +56630,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4275,
+        "line": 4278,
         "nearby": [
           "Every setting is at its default value.",
           "Select a modifier category.",
@@ -56661,6 +56705,18 @@
         ]
       }
     ],
+    "Tutorial": [
+      {
+        "file": "console/web/src/features/players/CharacterAdminUI.tsx",
+        "line": 949,
+        "nearby": [
+          "Contracts",
+          "Codex",
+          "Type:",
+          "Trooper starter skills"
+        ]
+      }
+    ],
     "Type": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -56694,7 +56750,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1202,
+        "line": 1222,
         "nearby": [
           "Research",
           "Name",
@@ -56789,10 +56845,10 @@
     "Type:": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 952,
+        "line": 966,
         "nearby": [
-          "Player",
-          "Node",
+          "Codex",
+          "Tutorial",
           "Trooper starter skills",
           "Mentat starter skills"
         ]
@@ -56801,7 +56857,7 @@
     "Unallocated": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3362,
+        "line": 3365,
         "nearby": [
           "Partition",
           "Sietch",
@@ -56811,7 +56867,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4619,
+        "line": 4622,
         "nearby": [
           "Deep Desert",
           "Waiting for Sample",
@@ -56933,7 +56989,7 @@
     "Unban Player": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1554,
+        "line": 1574,
         "nearby": [
           "Repair Login Queue",
           "Kick Player",
@@ -56942,7 +56998,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1555,
+        "line": 1575,
         "nearby": [
           "Kick Player",
           "Player",
@@ -56951,7 +57007,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1572,
+        "line": 1592,
         "nearby": [
           "Player",
           "Enforcement",
@@ -57055,7 +57111,7 @@
     "Unique schematics": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1356,
+        "line": 1376,
         "nearby": [
           "Character",
           "Loadout",
@@ -57245,7 +57301,7 @@
     "Unknown Date": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Deleted character to recover",
           "Items ·",
@@ -57351,7 +57407,7 @@
     "Unlock": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1160,
+        "line": 1177,
         "nearby": [
           "Unlocking...",
           "Unlocked",
@@ -57363,7 +57419,7 @@
     "Unlocked": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1160,
+        "line": 1177,
         "nearby": [
           "No crafting recipes found for this category.",
           "Unlocking...",
@@ -57384,7 +57440,7 @@
     "Unlocking...": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1160,
+        "line": 1177,
         "nearby": [
           "Loading recipes...",
           "No crafting recipes found for this category.",
@@ -57476,7 +57532,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3038,
+        "line": 3041,
         "nearby": [
           "saved — apply at the next battlegroup restart.",
           "Open Modifiers",
@@ -57488,7 +57544,7 @@
     "unsaved change": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3464,
+        "line": 3467,
         "nearby": [
           "Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; the Spice Field settings here are the supported controls that remain.",
           "Unsaved modifier changes",
@@ -57500,7 +57556,7 @@
     "Unsaved Change": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1449,
+        "line": 1469,
         "nearby": [
           "Use Restore Starter Skills after a progression reset leaves the starting tree locked.",
           "The player must be online to change skills or restore starter skills.",
@@ -57564,7 +57620,7 @@
     "Unsaved changes:": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3396,
+        "line": 3399,
         "nearby": [
           "Some map data could not be refreshed:",
           "Live memory could not be read:",
@@ -57612,7 +57668,7 @@
     "Unsaved modifier changes": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3463,
+        "line": 3466,
         "nearby": [
           "and preserves unmanaged file values.",
           "Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; the Spice Field settings here are the supported controls that remain.",
@@ -57701,7 +57757,7 @@
     "Unverified Game Build": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 794,
+        "line": 800,
         "nearby": [
           "Pieces to write",
           "Pieces left out",
@@ -58303,7 +58359,7 @@
     "Use Character Position": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3869,
+        "line": 3872,
         "nearby": [
           "Character",
           "Select an online character",
@@ -58351,7 +58407,7 @@
     "Use inherited or game defaults": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4071,
+        "line": 4074,
         "nearby": [
           "Client \"",
           "The slider covers common values. You can type a value beyond it.",
@@ -58373,7 +58429,7 @@
     "Use Restore Starter Skills after a progression reset leaves the starting tree locked.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1447,
+        "line": 1467,
         "nearby": [
           "Skill Point Controls",
           "Skill Browser",
@@ -58397,7 +58453,7 @@
     "Use this area for player maintenance and high-impact admin actions. Some actions require the player to be online, while database repairs require the player to be offline.": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1492,
+        "line": 1512,
         "nearby": [
           "Loading Bases",
           "Player Admin Actions",
@@ -58409,7 +58465,7 @@
     "Used)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4128,
+        "line": 4131,
         "nearby": [
           "RAM usage",
           "Swap",
@@ -58421,7 +58477,7 @@
     "UserEngine": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2073,
+        "line": 2076,
         "nearby": [
           "Global",
           "UserGame",
@@ -58430,7 +58486,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2963,
+        "line": 2966,
         "nearby": [
           "Restart Queued",
           "Force Spawn",
@@ -58440,7 +58496,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3476,
+        "line": 3479,
         "nearby": [
           "Restore defaults for",
           "Set every UserEngine setting back to its default value",
@@ -58464,7 +58520,7 @@
     "UserGame": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2074,
+        "line": 2077,
         "nearby": [
           "Global",
           "UserEngine",
@@ -58474,7 +58530,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 2963,
+        "line": 2966,
         "nearby": [
           "Force Spawn",
           "UserEngine",
@@ -58483,7 +58539,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3477,
+        "line": 3480,
         "nearby": [
           "UserEngine",
           "Set every UserGame setting back to its default value",
@@ -58495,7 +58551,7 @@
     "UserGame has overlapping PvP/PvE selections. This is a Console configuration warning, not a verified game error.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4210,
+        "line": 4213,
         "nearby": [
           "Unknown",
           "The saved UserGame combat selection could not be determined.",
@@ -58555,7 +58611,7 @@
     "Value": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3949,
+        "line": 3952,
         "nearby": [
           "Modifier",
           "Setting Key",
@@ -58709,7 +58765,7 @@
     "Vehicle durability repair threshold percent": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1505,
+        "line": 1525,
         "nearby": [
           "Repairs owned vehicle modules whose current durability is below the selected percentage of a trustworthy stored or inferred maximum. Modules without usable current durability or a trustworthy maximum are skipped. Affected running map servers restart so their in-memory vehicle state cannot overwrite the repair.",
           "Repair Below",
@@ -58721,7 +58777,7 @@
     "Vehicle-deploy Overland maps use Overmap Active instead of Always On by default to avoid vehicle ownership restore races during startup.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3180,
+        "line": 3183,
         "nearby": [
           "Smuggler's Run stays Dynamic so its instance is retired as soon as it becomes empty and the next visit starts with fresh vehicle permissions.",
           "This story map stays Dynamic so its completed instance is retired and the next visit starts in a fresh server process.",
@@ -58784,7 +58840,7 @@
       },
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 111,
+        "line": 115,
         "nearby": [
           "Blueprints",
           "Bases",
@@ -59322,7 +59378,7 @@
     "Waiting for map startup.": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 5026,
+        "line": 5029,
         "nearby": [
           "Not Available"
         ]
@@ -59349,7 +59405,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4618,
+        "line": 4621,
         "nearby": [
           "Loading",
           "Deep Desert",
@@ -59373,7 +59429,7 @@
     "Waiting for the game to save the character position": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3875,
+        "line": 3878,
         "nearby": [
           "Select an online character",
           "Use Character Position",
@@ -59555,7 +59611,7 @@
     "Water Discipline Category": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1289,
+        "line": 1309,
         "nearby": [
           "Water Discipline Tab",
           "The Water Discipline tab of the game's Research screen: its entries in sections, one card each",
@@ -59567,7 +59623,7 @@
     "Water Discipline Tab": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1281,
+        "line": 1301,
         "nearby": [
           "Read-only",
           "Loading journey data...",
@@ -59940,7 +59996,7 @@
     "Wipe Inventory": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
-        "line": 1575,
+        "line": 1595,
         "nearby": [
           "Unban Player",
           "Ban Player",
@@ -60020,7 +60076,7 @@
     "Working...": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3598,
+        "line": 3601,
         "nearby": [
           "Partial",
           "Not Installed",
@@ -60029,7 +60085,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3599,
+        "line": 3602,
         "nearby": [
           "Remove",
           "Install",
@@ -60038,7 +60094,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3612,
+        "line": 3615,
         "nearby": [
           "Installed",
           "Not Installed",
@@ -60047,7 +60103,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3613,
+        "line": 3616,
         "nearby": [
           "Remove",
           "Install",
@@ -60056,7 +60112,7 @@
       },
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 3923,
+        "line": 3926,
         "nearby": [
           "Saving...",
           "Save Position",
@@ -60068,7 +60124,7 @@
     "World": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
-        "line": 4168,
+        "line": 4171,
         "nearby": [
           "Combat Modes",
           "Combat Mode",

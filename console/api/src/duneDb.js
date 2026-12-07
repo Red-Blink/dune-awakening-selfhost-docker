@@ -3159,6 +3159,14 @@ export async function playerIntel(db, id) {
   };
 }
 
+// A saved stack count is a plain decimal whole number of at least 0 (up to nine digits). A blank string, a negative or
+// fractional number, a hex, binary or exponent form, or any non-numeric value is "unknown" (null), not a count.
+function frostbiteStackCount(value) {
+  if (value === null || value === undefined) return null;
+  const text = String(value).trim();
+  return /^\d{1,9}$/.test(text) ? Number(text) : null;
+}
+
 export async function playerVitals(db, id) {
   if (!(await supportsPlayerVitals(db))) {
     return unsupported("vitals", ["dune.actors (gas_attributes column)", "dune.player_state", "dune.actor_fgl_entities", "dune.fgl_entities"]);
@@ -3180,7 +3188,8 @@ export async function playerVitals(db, id) {
              (gas_attributes->'DuneHydrationAttributeSet'->'HeatExhaustion'->>'CurrentValue')::numeric as heat_exhaustion,
              ${hasProperties ? "(properties->'BP_DunePlayerCharacter_C'->>'m_bHeatstroke')" : "null::text"} as sunstroke,
              (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelCurrent'->>'CurrentValue')::numeric as cold_level,
-             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelMax'->>'CurrentValue')::numeric as cold_level_max
+             (gas_attributes->'DuneColdnessAttributeSet'->'ColdLevelMax'->>'CurrentValue')::numeric as cold_level_max,
+             ${hasProperties ? "(properties->'ColdnessLevelActorComponent'->>'m_PersistedFrostbiteStackCount')" : "null::text"} as frostbite_stacks
       from dune.actors
       where id = $1`, [player.actorId]),
     hasSpecTracks
@@ -3219,6 +3228,9 @@ export async function playerVitals(db, id) {
     coldLevel,
     maxColdLevel,
     maxColdLevelEstimated: coldLevel === null ? null : storedColdMax === null || storedColdMax <= 0,
+    // The game's persisted Frostbite stack count (ColdnessLevelActorComponent.m_PersistedFrostbiteStackCount),
+    // read as text and converted so another shape cannot fail the query. Null when the save has none.
+    frostbiteStacks: frostbiteStackCount(gas?.frostbite_stacks),
     frostbiteStage: stage,
     frostbiteStageName: stage === null ? null : FROSTBITE_STAGE_NAMES[stage],
     frostbiteThresholds: FROSTBITE_THRESHOLDS
@@ -7881,7 +7893,8 @@ export function adminItemMetadata() {
       resolve(process.cwd(), "../../runtime/data/admin-items.json")
     ].find((candidate) => existsSync(candidate)) || resolve(process.cwd(), "runtime/data/admin-items.json");
     const items = JSON.parse(readFileSync(path, "utf8"));
-    for (const item of Array.isArray(items) ? items : []) {
+    const rows = Array.isArray(items) ? items : [];
+    for (const item of rows) {
       const id = String(item.id || "").trim();
       if (!id) continue;
       metadata.set(id, {
@@ -7897,6 +7910,14 @@ export function adminItemMetadata() {
           ? item.stackSize
           : null
       });
+    }
+    // A row's grantId is the id the item carries in a player's inventory when it
+    // differs from the catalog id, so an item given by its grantId shows with the
+    // same name and stack data. A row's own id is never taken over by an alias.
+    for (const item of rows) {
+      const grantId = String(item.grantId || "").trim();
+      const id = String(item.id || "").trim();
+      if (grantId && id && !metadata.has(grantId)) metadata.set(grantId, metadata.get(id));
     }
   } catch (error) {
     // Inventory display still works without the optional local catalog
@@ -8350,6 +8371,7 @@ export async function playerJourney(db, id, journeyTagsData = {}) {
   const journeyAliases = journeyTagsData?.journey_aliases || {};
   const contractTags = journeyTagsData?.contract_tags || {};
   const contractAliases = journeyTagsData?.contract_aliases || {};
+  const contractTitles = journeyTagsData?.contract_titles || {};
   const taggedNodeIds = Object.keys(tagMap).sort((a, b) => a.localeCompare(b));
   const discovered = await db.query(`
     select story_node_id
@@ -8394,7 +8416,7 @@ export async function playerJourney(db, id, journeyTagsData = {}) {
   const journeyContractRows = knownNodeIds.filter((nodeId) => journeyGroup(nodeId) === "contract").map((nodeId) => journeyNodeRow(nodeId, "Contract", state, tagMap, knownNodeIds, journeyAliases));
   const contractRows = [
     ...journeyContractRows,
-    ...contractNodeIds.map((nodeId) => contractNodeRow(String(nodeId), contractTags, contractAliases, tagState))
+    ...contractNodeIds.map((nodeId) => contractNodeRow(String(nodeId), contractTags, contractAliases, tagState, contractTitles))
   ].sort((a, b) => a.rawName.localeCompare(b.rawName));
   const codexIds = codex.rows.map((row) => row.story_node_id).filter(Boolean);
   const codexRows = codexIds.map((nodeId) => journeyNodeRow(nodeId, "Codex", state, {}, codexIds, journeyAliases));
@@ -15625,13 +15647,15 @@ function journeyNodeRow(nodeId, category, state, tagMap, allNodeIds, journeyAlia
   };
 }
 
-function contractNodeRow(nodeId, contractTags, contractAliases, tagState) {
+// contract_titles holds the game's own title per contract id; a contract without one keeps the name derived from its id.
+function contractNodeRow(nodeId, contractTags, contractAliases, tagState, contractTitles = {}) {
   const tags = Array.isArray(contractTags?.[nodeId]) ? contractTags[nodeId] : [];
   const shortName = Object.entries(contractAliases || {}).find(([, full]) => full === nodeId)?.[0] || nodeId.replace(/^DA_CT_/, "");
   const complete = tags.length > 0 && tags.every((tag) => tagState.has(String(tag)));
+  const title = String(contractTitles?.[nodeId] || "").trim();
   return {
     id: nodeId,
-    name: journeyDisplayName(shortName),
+    name: title || journeyDisplayName(shortName),
     rawName: shortName,
     category: "Contract",
     depth: 0,

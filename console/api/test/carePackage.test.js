@@ -1201,6 +1201,34 @@ test("care package item saved with an id is not checked by name", async () => {
   }
 });
 
+// The catalog row for Desert Mechanic Set 02 keeps the game's unlock-data key as its id
+// and carries the item table's spelling as grantId. Packages saved with either id, or
+// with the name, must all hand the game the id that is an item.
+test("care package items saved with the old Desert Mechanic Set 02 id, the item id or the name are all given by the item id", async () => {
+  const config = tempConfig();
+  try {
+    mkdirSync(resolve(config.repoRoot, "runtime/data"), { recursive: true });
+    writeFileSync(resolve(config.repoRoot, "runtime/data/admin-items.json"), JSON.stringify([
+      { id: "MTX_Neut_DesertMechanicSet02_Patent", name: "Desert Mechanic Set 02", category: "buildings", source: "BuildingSets", grantId: "MTX_Neut_DesertMechanicSet_02_Patent" }
+    ]));
+    saveCarePackageConfig(config, {
+      enabled: true,
+      version: "care-package-v1",
+      xp: 0,
+      items: [
+        { itemId: "MTX_Neut_DesertMechanicSet02_Patent", itemName: "Desert Mechanic Set 02", quantity: 1 },
+        { itemId: "MTX_Neut_DesertMechanicSet_02_Patent", quantity: 1 },
+        { itemName: "Desert Mechanic Set 02", quantity: 1 }
+      ]
+    });
+    const result = await grantCarePackage(config, "RedBlink#75570", { confirmation: "GRANT CARE PACKAGE" });
+    assert.equal(result.status, "granted");
+    assert.deepEqual(result.results.map((entry) => entry.item.itemId), Array(3).fill("MTX_Neut_DesertMechanicSet_02_Patent"));
+  } finally {
+    rmSync(config.repoRoot, { recursive: true, force: true });
+  }
+});
+
 function tempConfig() {
   const repoRoot = mkdtempSync(join(tmpdir(), "care-package-test-"));
   return {

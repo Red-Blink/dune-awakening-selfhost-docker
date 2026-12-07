@@ -11,6 +11,8 @@ import { ItemCatalogSelector, ItemGradeSelect, PackageItemPreview, catalogItemId
 import { firstDefined, formatCell } from "../../lib/display";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions } from "../../lib/augmentEligibility";
 import { PlayerCategoryIconRail, RESEARCH_TAB_ICON_KEY, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
+import { RowNameWithPicture } from "./RowNameWithPicture";
+import { itemPictureUrl, researchRowPicture } from "./researchRowPictures";
 import { ResearchCardResult, ResearchTabCardsView, type ResearchCardFocusRequest, type ResearchCardResultState } from "./ResearchTabCardsView";
 import { buildResearchCards, groupFailedMessage, groupConfirmMessage, groupResultLines, isResearchTabValue, researchTabValue, type ResearchCard, type ResearchGroupResult, type ResearchTabEntry, type ResearchTabInfo } from "./researchTabCards";
 import { PlayerDetailTab } from "./PlayerDetailTab";
@@ -26,11 +28,13 @@ import { BaseBackupsView } from "../bases/BaseBackupsView";
 import { BuildingUnlocksTab } from "./BuildingUnlocksTab";
 import { CustomizationsTab } from "./CustomizationsTab";
 import { PlayerTeleportControls } from "./PlayerTeleportControls";
+import { SkillPicture } from "./SkillPicture";
+import { schoolPicturePath, skillPicturePath } from "./skillPictures";
 import type { RestartGate } from "../server/restartQueueGuard";
 
 const PlayerBasesPanel = lazy(() => import("../bases/BasesPanel").then((module) => ({ default: module.BasesPanel })));
 
-type CraftingRecipeRow = { recipeId: string; displayName: string; category: string; source: string; qualityLevel: number; unlocked: boolean };
+type CraftingRecipeRow = { recipeId: string; itemId: string; displayName: string; category: string; source: string; qualityLevel: number; unlocked: boolean };
 type ResearchItemRow = { itemKey: string; displayName: string; category: string; productGroup: string; tab?: string; stackOf?: string; type: string; unlockedState: string; unlocked: boolean; isNew: boolean; recipeId: string; recipeUnlocked: boolean; unlockKind: string; unlockId: string; unlockMaterialized: boolean; researchPurchased: boolean; locked?: boolean; actionable: boolean; needsUnlockRepair: boolean };
 type SkillModuleCatalogRow = { skillModule: string; category: string; id: string; maxLevel: number };
 type LearnedSkillModuleRow = { module_id?: unknown; moduleId?: unknown; id?: unknown; level?: unknown; rank?: unknown; skill_points_spent?: unknown; skillPointsSpent?: unknown };
@@ -189,6 +193,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_journeyError, playerAdmin_setJourneyError] = useState("");
   const [unverifiedJourneyBuild, setUnverifiedJourneyBuild] = useState<string>();
   const [playerAdmin_journeyFilter, playerAdmin_setJourneyFilter] = useState("");
+  const [playerAdmin_journeyCategory, playerAdmin_setJourneyCategory] = useState("");
   const [playerAdmin_expandedJourney, playerAdmin_setExpandedJourney] = useState<Record<string, boolean>>({});
   const [playerAdmin_vehicleId, playerAdmin_setVehicleId] = useState("");
   const [playerAdmin_vehicleTemplate, playerAdmin_setVehicleTemplate] = useState("");
@@ -462,6 +467,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       const response = await playersApi.craftingRecipes(dbPlayerId);
       playerAdmin_setCraftingRows((response.rows || []).map((row) => ({
         recipeId: String(row.recipeId || ""),
+        itemId: String(row.itemId || ""),
         displayName: String(row.displayName || row.recipeId || ""),
         category: String(row.category || "Essentials"),
         source: String(row.source || "Unknown"),
@@ -934,6 +940,14 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       </table>
     </div>
   );
+  // The game's own Journey category pictures, one button per box. The rail names the Contract picture "Contract" (its file) and
+  // speaks and shows "Contracts"; nothing is chosen by default, so all four boxes show as before.
+  const playerAdmin_journeyRailOptions: PlayerCategoryRailOption[] = [
+    { value: "story", label: "Story" },
+    { value: "contract", label: "Contract", caption: "Contracts", title: "Contracts" },
+    { value: "codex", label: "Codex" },
+    { value: "tutorial", label: "Tutorial" }
+  ];
   const playerAdmin_toggleBox = (playerAdmin_key: string, playerAdmin_title: string, playerAdmin_children: React.ReactNode) => (
     <div className={`playerAdmin_toggle ${playerAdmin_openToggles[playerAdmin_key] ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" onClick={() => playerAdmin_toggle(playerAdmin_key)}>{playerAdmin_openToggles[playerAdmin_key] ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>{playerAdmin_title}</span></button>
@@ -948,7 +962,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       const value = playerAdmin_skillValue(playerAdmin_school, playerAdmin_item);
       const dirty = key in playerAdmin_skillChanges;
       return <article className={`playerAdmin_card playerAdmin_skillCard ${dirty ? "dirty" : ""}`} key={`${playerAdmin_school}-${playerAdmin_item.name}-${playerAdmin_item.type}`}>
-        <div className="playerAdmin_skillCardHeader"><strong>{playerAdmin_item.name}</strong><span>{value}/{maxRank}</span></div>
+        <div className="playerAdmin_skillCardHeader"><div className="playerAdmin_skillCardTitle"><SkillPicture src={skillPicturePath(playerAdmin_school, playerAdmin_item.name, module?.id)} alt="" /><strong>{playerAdmin_item.name}</strong></div><span>{value}/{maxRank}</span></div>
         <span>Type: {playerAdmin_item.type}</span>
         <div className="playerAdmin_rankBars" aria-label={`${playerAdmin_item.name} rank`}>
           {Array.from({ length: maxRank }, (_, index) => {
@@ -1003,7 +1017,9 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const playerAdmin_craftingCategoryCount = (category: string) => playerAdmin_craftingRows.filter((row) => !category || row.category === category).length;
   const playerAdmin_researchCategoryCount = (category: string) => playerAdmin_researchRows.filter((row) => !category || playerAdmin_researchInCategory(row, category)).length;
   const playerAdmin_journeyEntryCount = playerAdmin_journeyRows.story.length + playerAdmin_journeyRows.contract.length + playerAdmin_journeyRows.codex.length + playerAdmin_journeyRows.tutorial.length;
-  const playerAdmin_journeyFilterTerms = playerAdmin_journeyFilter.toLowerCase().split(/\s+/).map((term) => term.trim()).filter(Boolean);
+  // Game titles use curly apostrophes; a typed straight one still matches.
+  const playerAdmin_foldApostrophes = (text: string) => text.replace(/[\u2018\u2019]/g, "'");
+  const playerAdmin_journeyFilterTerms = playerAdmin_foldApostrophes(playerAdmin_journeyFilter).toLowerCase().split(/\s+/).map((term) => term.trim()).filter(Boolean);
   const playerAdmin_filterJourneyRows = (rows: JourneyRow[]) => {
     if (!playerAdmin_journeyFilterTerms.length) return rows;
     const byKey = new Map<string, JourneyRow>();
@@ -1036,7 +1052,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       }
     };
     for (const row of rows) {
-      const haystack = [row.name, row.rawName, row.id, row.category, row.status, row.dependency || "", row.pendingReward ? "pending reward" : ""].join(" ").toLowerCase();
+      const haystack = playerAdmin_foldApostrophes([row.name, row.rawName, row.id, row.category, row.status, row.dependency || "", row.pendingReward ? "pending reward" : ""].join(" ")).toLowerCase();
       if (!playerAdmin_journeyFilterTerms.every((term) => haystack.includes(term))) continue;
       addRow(row);
       addDescendants(row);
@@ -1150,6 +1166,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       rowKey={(row) => String(row.recipeId)}
       renderCell={(row, col) =>
         col === "recipeId" ? <code>{String(row.recipeId)}</code> :
+        col === "recipeName" ? <RowNameWithPicture src={itemPictureUrl(String(row.itemId || ""))} name={formatCell(row[col])} /> :
         col === "source" ? friendlyCraftingSource(String(row.source)) :
         formatCell(row[col])
       }
@@ -1173,7 +1190,10 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       resizableColumns
       tableClassName="playerAdmin_schematicTable playerAdmin_researchTable"
       rowKey={(row) => String(row.itemKey)}
-      renderCell={(row, col) => col === "itemKey" ? <code>{String(row.itemKey)}</code> : formatCell(row[col])}
+      renderCell={(row, col) =>
+        col === "itemKey" ? <code>{String(row.itemKey)}</code> :
+        col === "researchName" ? <RowNameWithPicture src={researchRowPicture(String(row.itemKey))} name={formatCell(row[col])} /> :
+        formatCell(row[col])}
       secondaryAction={(row) => <InlineActionResult result={playerAdmin_actionResult} resultKey={`research:${row.itemKey}`} />}
       secondaryActionLabel="Result"
       secondaryActionClassName="playerAdmin_schematicResultCell"
@@ -1464,7 +1484,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
             />
             {playerAdmin_skillCatalogError && <p className="playerAdmin_note danger">{playerAdmin_skillCatalogError}</p>}
             {playerAdmin_skillBaselineError && <p className="playerAdmin_note danger">{playerAdmin_skillBaselineError}</p>}
-            {playerAdmin_skillSchool && <div className="playerAdmin_section"><h5>{playerAdmin_skillSchool}</h5>{playerAdmin_skillTrees[playerAdmin_skillSchool].map((playerAdmin_tree) => playerAdmin_toggleBox(`skill_${playerAdmin_skillSchool}_${playerAdmin_tree.tree}`, playerAdmin_tree.tree, playerAdmin_tree.cards.length ? playerAdmin_skillCards(playerAdmin_skillSchool, playerAdmin_tree.cards) : <p>Leave empty for now.</p>))}{playerAdmin_skillChangeCount > 0 && <div className="playerAdmin_saveBar"><button disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={() => playerAdmin_saveSkillChanges()}>Save</button><button disabled={playerAdmin_actionResult?.pending} onClick={() => playerAdmin_discardSkillChanges()}>Discard</button><InlineActionResult result={playerAdmin_actionResult} resultKey="skillSave" /></div>}</div>}
+            {playerAdmin_skillSchool && <div className="playerAdmin_section"><h5 className="playerAdmin_skillSchoolHeading"><SkillPicture src={schoolPicturePath(playerAdmin_skillSchool)} alt="" size="school" />{playerAdmin_skillSchool}</h5>{playerAdmin_skillTrees[playerAdmin_skillSchool].map((playerAdmin_tree) => playerAdmin_toggleBox(`skill_${playerAdmin_skillSchool}_${playerAdmin_tree.tree}`, playerAdmin_tree.tree, playerAdmin_tree.cards.length ? playerAdmin_skillCards(playerAdmin_skillSchool, playerAdmin_tree.cards) : <p>Leave empty for now.</p>))}{playerAdmin_skillChangeCount > 0 && <div className="playerAdmin_saveBar"><button disabled={!playerAdmin_canRunLiveAction || playerAdmin_actionResult?.pending} onClick={() => playerAdmin_saveSkillChanges()}>Save</button><button disabled={playerAdmin_actionResult?.pending} onClick={() => playerAdmin_discardSkillChanges()}>Discard</button><InlineActionResult result={playerAdmin_actionResult} resultKey="skillSave" /></div>}</div>}
           </section>
         </div>
       )}
@@ -1484,7 +1504,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
           />
         </div>
       )}
-      {playerAdmin_activeTab === "Journey" && <div className="playerAdmin_content"><section className="playerAdmin_box"><h4>Journey Browser</h4><div className="playerAdmin_boxHeaderLine playerAdmin_filterHeaderLine"><p>Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.</p><div className="playerAdmin_filterToolsRow"><input className="playerAdmin_filterTextInput" value={playerAdmin_journeyFilter} onChange={(event) => playerAdmin_setJourneyFilter(event.target.value)} placeholder="Filter by name, ID, status, or dependency" aria-label="Filter Journey Browser" />{playerAdmin_journeyFilter && <button type="button" onClick={() => playerAdmin_setJourneyFilter("")}>Clear</button>}<span className="playerAdmin_note">{playerAdmin_journeyFilterTerms.length ? `${playerAdmin_filteredJourneyEntryCount} of ${playerAdmin_journeyEntryCount}` : playerAdmin_journeyEntryCount} Journey Entr{(playerAdmin_journeyFilterTerms.length ? playerAdmin_filteredJourneyEntryCount : playerAdmin_journeyEntryCount) === 1 ? "y" : "ies"} Detected</span></div></div>{playerAdmin_journeyError && <p className="playerAdmin_note danger">{playerAdmin_journeyError}</p>}{playerAdmin_toggleBox("journey_story", `Story (${playerAdmin_filteredJourneyRows.story.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.story.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.story, playerAdmin_journeyFilterTerms.length ? "No story entries match this filter." : "No story entries were found.", playerAdmin_journeySortStory, playerAdmin_journeyResizeStory))}{playerAdmin_toggleBox("journey_contract", `Contracts (${playerAdmin_filteredJourneyRows.contract.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.contract.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.contract, playerAdmin_journeyFilterTerms.length ? "No contract entries match this filter." : "No contract entries were found.", playerAdmin_journeySortContract, playerAdmin_journeyResizeContract))}{playerAdmin_toggleBox("journey_codex", `Codex (${playerAdmin_filteredJourneyRows.codex.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.codex.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.codex, playerAdmin_journeyFilterTerms.length ? "No codex entries match this filter." : "No codex entries were found.", playerAdmin_journeySortCodex, playerAdmin_journeyResizeCodex))}{playerAdmin_toggleBox("journey_tutorial", `Tutorial (${playerAdmin_filteredJourneyRows.tutorial.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.tutorial.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.tutorial, playerAdmin_journeyFilterTerms.length ? "No tutorial entries match this filter." : "No tutorial entries were found.", playerAdmin_journeySortTutorial, playerAdmin_journeyResizeTutorial))}</section></div>}
+      {playerAdmin_activeTab === "Journey" && <div className="playerAdmin_content"><section className="playerAdmin_box"><h4>Journey Browser</h4><div className="playerAdmin_boxHeaderLine playerAdmin_filterHeaderLine"><p>Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.</p><div className="playerAdmin_filterToolsRow"><input className="playerAdmin_filterTextInput" value={playerAdmin_journeyFilter} onChange={(event) => playerAdmin_setJourneyFilter(event.target.value)} placeholder="Filter by name, ID, status, or dependency" aria-label="Filter Journey Browser" />{playerAdmin_journeyFilter && <button type="button" onClick={() => playerAdmin_setJourneyFilter("")}>Clear</button>}<span className="playerAdmin_note">{playerAdmin_journeyFilterTerms.length ? `${playerAdmin_filteredJourneyEntryCount} of ${playerAdmin_journeyEntryCount}` : playerAdmin_journeyEntryCount} Journey Entr{(playerAdmin_journeyFilterTerms.length ? playerAdmin_filteredJourneyEntryCount : playerAdmin_journeyEntryCount) === 1 ? "y" : "ies"} Detected</span></div></div>{playerAdmin_journeyError && <p className="playerAdmin_note danger">{playerAdmin_journeyError}</p>}<PlayerCategoryIconRail options={playerAdmin_journeyRailOptions} value={playerAdmin_journeyCategory} onChange={(category) => { playerAdmin_setJourneyCategory(category); if (category) playerAdmin_setOpenToggles((current) => ({ ...current, [`journey_${category}`]: true })); }} />{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "story") && playerAdmin_toggleBox("journey_story", `Story (${playerAdmin_filteredJourneyRows.story.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.story.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.story, playerAdmin_journeyFilterTerms.length ? "No story entries match this filter." : "No story entries were found.", playerAdmin_journeySortStory, playerAdmin_journeyResizeStory))}{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "contract") && playerAdmin_toggleBox("journey_contract", `Contracts (${playerAdmin_filteredJourneyRows.contract.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.contract.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.contract, playerAdmin_journeyFilterTerms.length ? "No contract entries match this filter." : "No contract entries were found.", playerAdmin_journeySortContract, playerAdmin_journeyResizeContract))}{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "codex") && playerAdmin_toggleBox("journey_codex", `Codex (${playerAdmin_filteredJourneyRows.codex.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.codex.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.codex, playerAdmin_journeyFilterTerms.length ? "No codex entries match this filter." : "No codex entries were found.", playerAdmin_journeySortCodex, playerAdmin_journeyResizeCodex))}{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "tutorial") && playerAdmin_toggleBox("journey_tutorial", `Tutorial (${playerAdmin_filteredJourneyRows.tutorial.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.tutorial.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.tutorial, playerAdmin_journeyFilterTerms.length ? "No tutorial entries match this filter." : "No tutorial entries were found.", playerAdmin_journeySortTutorial, playerAdmin_journeyResizeTutorial))}</section></div>}
       {playerAdmin_activeTab === "Combat" && <div className="playerAdmin_content"><section className="playerAdmin_box">{Number(playerAdmin_profile.player_controller_id) > 0 ? <CombatPanel controllerId={String(playerAdmin_profile.player_controller_id)} playerName={playerName} /> : <p className="empty">Combat history is not available for this character.</p>}</section></div>}
       {playerAdmin_activeTab === "Blueprints" && <div className="playerAdmin_content"><section className="playerAdmin_box"><h4>Blueprints</h4><BlueprintsPanel dbPlayerId={dbPlayerId} playerName={playerName} onError={onError} confirmAction={confirmAction} /></section></div>}
       {playerAdmin_activeTab === "Bases" && <div className="playerAdmin_content"><Suspense fallback={<section className="playerAdmin_box"><div className="loading-panel"><span className="spinner" aria-hidden="true" /><strong className="loading-dots">Loading Bases</strong></div></section>}><PlayerBasesPanel key={dbPlayerId} playerId={dbPlayerId} playerName={playerName} embedded onError={onError} confirmAction={confirmAction} restartGate={restartGate} formatMutationResult={formatMutationResult} /></Suspense>{/* Picked-up bases sit with the player's bases rather than in a 13th tab. */}<BaseBackupsView key={`backups-${dbPlayerId}`} playerId={dbPlayerId} playerName={playerName} playerOnline={playerAdmin_isOnline} embedded onError={onError} confirmAction={confirmAction} /></div>}
