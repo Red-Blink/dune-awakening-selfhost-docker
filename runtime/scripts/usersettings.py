@@ -518,7 +518,7 @@ FIELD_DESCRIPTIONS = {
     "building_blueprint_max_extensions": "Maximum number of times a blueprinted building can be extended.",
     "base_backup_max_extensions": "Maximum number of times a Base Backup can be extended.",
     "building_restriction_limits_enabled": "Enforces building restriction limits (e.g. disallowing construction inside dungeons/restricted areas).",
-    "cold_buildup_rate": "Controls how quickly players get cold. Set to 0 to disable cold buildup.",
+    "cold_buildup_rate": "Controls how quickly players get cold (the game calls it Cold Buildup Speed). Set to 0 to disable cold buildup: the cold bar never fills, so none of the frostbite stages (suspensor drain, slower power packs, damage over time) and no fatal overflow can start.",
     "override_fiefdom_map_limits": "Replace the game's per-map Sub-fief limits with the configured Sub-fief Limit.",
     "fiefdom_limit": "Maximum Sub-fiefs a player may own. In Blood and Ice, enable Override Per-Map Sub-fief Limits to apply this value.",
     "building_piece_limit_multiplier": "Scales building-piece limits, including lights. Values above Funcom's recommended range are supported, but may increase server and client load.",
