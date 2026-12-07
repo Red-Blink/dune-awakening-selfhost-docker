@@ -4707,6 +4707,7 @@ const POI_CATEGORY_PATTERNS = {
     "%cave%", "%ecolab%", "%sietch%",
     "%dojo%", "%vendor%", "%choam%", "%bank%", "%tradingpost%",
     "%taxi%", "%imperialconsulate%", "%shipwreck%",
+    "ExplorationPointOfInterest", "HeatSource",
     // Exact, so Overmap_Poi_Dungeon stays out. PolarCave already matches %cave%.
     "Dungeon"
   ]

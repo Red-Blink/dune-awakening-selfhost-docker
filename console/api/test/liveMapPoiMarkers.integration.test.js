@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { liveMapPoiAllMarkers, liveMapPoiMarkers } from "../src/duneDb.js";
 import { liveMapPoi, POI_CATEGORIES } from "../src/services/liveMapPoi.js";
+import { POLAR_SINK_MARKERS } from "../src/services/polarSinkMarkers.js";
 import { pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 
 // Real schema pulled from dune2's live database -- marker_type is a flat
@@ -134,10 +135,11 @@ test("real PostgreSQL: Polar Sink marker types land in Ores and POI's, without c
     createFailLabel: "the Polar Sink POI integration test"
   }, async (pool) => {
     await pool.query(SCHEMA);
+    const [, , x, y, z] = POLAR_SINK_MARKERS.find(([subtype]) => subtype === "HeatSource");
     // marker_type values are the row names of DT_PolarCap_FullscreenMapMarkers
     // (game update 1.6.0 test client).
     await pool.query(`
-      insert into dune.map_names (map_name_id, map_name) values (12, 'PolarCap_1'), (3, 'Overmap');
+      insert into dune.map_names (map_name_id, map_name) values (12, 'PolarCap_1'), (3, 'Overmap'), (11, 'HaggaBasin');
       insert into dune.markers (marker_hash_id, dimension_index, marker_type, position, payload_type, map_name_id) values
         (1, -1, 'GlacialIce', (52189, 65712, 21927)::dune.vector, 'EMarkerPayloadType::Default', 12),
         (2, -1, 'SalvagedPlastic', (1, 2, 3)::dune.vector, 'EMarkerPayloadType::Default', 12),
@@ -145,18 +147,30 @@ test("real PostgreSQL: Polar Sink marker types land in Ores and POI's, without c
         (4, -1, 'PolarCave', (1, 2, 3)::dune.vector, 'EMarkerPayloadType::Default', 12),
         (5, -1, 'Dungeon', (1, 2, 3)::dune.vector, 'EMarkerPayloadType::Default', 12),
         (6, -1, 'HeatSource', (1, 2, 3)::dune.vector, 'EMarkerPayloadType::Default', 12),
-        (7, -1, 'Overmap_Poi_Dungeon', (1, 2, 3)::dune.vector, 'EMarkerPayloadType::Default', 3);
+        (7, -1, 'Overmap_Poi_Dungeon', (1, 2, 3)::dune.vector, 'EMarkerPayloadType::Default', 3),
+        (9, -1, 'ExplorationPointOfInterest', (1, 2, 3)::dune.vector, 'EMarkerPayloadType::Default', 11);
     `);
+    await pool.query(`
+      insert into dune.markers (marker_hash_id, dimension_index, marker_type, position, payload_type, map_name_id)
+      values (8, -1, 'HeatSource', row($1, $2, $3)::dune.vector, 'EMarkerPayloadType::Default', 12)
+    `, [x + 1, y, z]);
     const db = pgTransactionalDb(pool);
     const ore = await liveMapPoiMarkers(db, "PolarCap_1", "ore");
     assert.deepEqual(ore.rows.map((r) => r.marker_type).sort(), ["GlacialIce", "IrradiatedParts", "SalvagedPlastic"]);
     assert.equal(ore.rows.find((r) => r.marker_type === "GlacialIce").map, "PolarCap_1");
     const poi = await liveMapPoiMarkers(db, "", "poi");
-    assert.deepEqual(poi.rows.map((r) => r.marker_type).sort(), ["Dungeon", "PolarCave"]);
+    assert.deepEqual(poi.rows.map((r) => r.marker_type).sort(), [
+      "Dungeon", "ExplorationPointOfInterest", "HeatSource", "HeatSource", "PolarCave"
+    ]);
     const batch = await liveMapPoiAllMarkers(db, "");
     const everywhere = Object.values(batch.byCategory).flat().map((r) => r.marker_type);
-    assert.ok(!everywhere.includes("HeatSource"), "HeatSource has no icon and no category");
     assert.ok(!everywhere.includes("Overmap_Poi_Dungeon"), "the exact Dungeon pattern must not catch Overmap_Poi_Dungeon");
+    const polar = await liveMapPoi(db, "PolarCap_1");
+    assert.equal(polar.rows.filter((row) => row.subtype === "HeatSource" && Math.hypot(row.x - x, row.y - y) < 90).length, 1);
+    assert.equal(polar.rows.find((row) => row.id === "8").subtypeLabel, "Heat Source");
+    assert.equal(polar.rows.find((row) => row.id === "6").subtypeLabel, "Heat Source");
+    const hagga = await liveMapPoi(db, "HaggaBasin");
+    assert.deepEqual(hagga.rows.map((row) => [row.id, row.type, row.subtypeLabel]), [["9", "poi", "Exploration Point of Interest"]]);
   });
 });
 

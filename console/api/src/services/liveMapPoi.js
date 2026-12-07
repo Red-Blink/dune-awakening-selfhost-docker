@@ -55,8 +55,14 @@ const RESOURCE_DISPLAY_NAMES = Object.freeze({
   IrradiatedParts: "Irradiated Parts"
 });
 
+const POI_DISPLAY_NAMES = Object.freeze({
+  ExplorationPointOfInterest: "Exploration Point of Interest",
+  HeatSource: "Heat Source"
+});
+
 export function liveMapSubtypeLabel(category, subtype) {
   const raw = String(subtype || "");
+  if (category === "poi" && Object.hasOwn(POI_DISPLAY_NAMES, raw)) return POI_DISPLAY_NAMES[raw];
   if (category !== "ore") return raw;
   const material = raw.replace(/(Ore|Pickup|Rock)$/, "");
   return RESOURCE_DISPLAY_NAMES[material] || material || raw;
