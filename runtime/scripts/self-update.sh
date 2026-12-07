@@ -788,6 +788,8 @@ backup_current_stack() {
   self_update_running backup 40 "Backing up the current console files."
   mkdir -p "$backup_dir"
 
+  # Archive installs remove the files listed here. Keep host-local state,
+  # including the scheduled backup passphrase, out of the archive and in place.
   tar -czf "$backup_dir/project-files.tgz" \
     --exclude='./.git' \
     --exclude='./.env' \
@@ -797,6 +799,7 @@ backup_current_stack() {
     --exclude='*.pyo' \
     --exclude='./runtime/generated' \
     --exclude='./runtime/secrets' \
+    --exclude='./runtime/system-backup' \
     --exclude='./runtime/backups' \
     --exclude='./runtime/addons' \
     --exclude='./runtime/game' \
