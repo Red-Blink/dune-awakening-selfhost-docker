@@ -106,7 +106,7 @@ the body.
 | `/api/integrations/discord/db` | POST | Database health | Observer |
 | `/api/integrations/discord/population` | POST | Player count (aggregate only) | Moderator |
 | `/api/integrations/discord/map-state` | POST | Map state | Moderator |
-| `/api/integrations/discord/announcements` | POST | Recent in-game announcements | Moderator |
+| `/api/integrations/discord/announcements` | POST | Player announcement settings and defaults | Moderator |
 | `/api/integrations/discord/players/link`, `/players/link/verify`, `/players/unlink` | POST | Link a Discord user to a character (writes link tables, whispers a code) | Moderator |
 | `/api/integrations/discord/players/me`, `/players/inventory`, `/players/find`, `/players/inventory-search` | POST | Linked player's identity, inventory and item search | Moderator |
 | `/api/integrations/discord/players/storage`, `/guilds/storage`, `/guilds/find` | POST | Owned or guild storage and search for the linked player | Moderator |
@@ -169,7 +169,7 @@ read only by the bot, never by the console.
 |---------|-----|
 | Adapter returns 404 | `DUNE_DISCORD_ADAPTER_ENABLED` not set to `true` |
 | Adapter returns 401 | Token mismatch between console and bot |
-| Adapter returns 503 | No token configured, or the token file is missing or empty |
+| Adapter returns 503 | No token configured, or the token file is missing or empty. `players/*` and `guilds/*` routes also return 503 `database_unavailable` when the console has no database |
 | Status returns empty | Console can't reach Docker (check socket mount) |
 | "not authorized" | Role IDs don't match between console and bot config |
 

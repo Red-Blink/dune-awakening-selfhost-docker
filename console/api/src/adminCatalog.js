@@ -74,6 +74,17 @@ const KNOWN_DLC_REQUIREMENTS = Object.freeze([
   }
 ]);
 
+// Names are compared ignoring case and ignoring which apostrophe is used. The game
+// writes many names with a typographic apostrophe (the right single quotation mark
+// in "Smuggler's Stillsuit Boots") while a keyboard types a straight one, so both
+// must find the same row. runtime/scripts/admin-tools.sh (resolve_item) folds the
+// same five characters: U+2018, U+2019, U+201B, U+02BC and U+2032.
+const APOSTROPHE_LIKE = /[‘’‛ʼ′]/g;
+
+export function foldItemName(value) {
+  return String(value ?? "").replace(APOSTROPHE_LIKE, "'").toLowerCase();
+}
+
 // A display name can match more than one catalog row. This rule decides which
 // row wins, and runtime/scripts/admin-tools.sh (resolve_item, used by
 // "dune admin grant-item") applies the same four steps, so the console and the
@@ -115,8 +126,8 @@ export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}
     return normalizeItem(exact || { id: value, name: value, category: "manual", source: "manual" }, repoRoot, { forGrant: true });
   }
 
-  const folded = value.toLowerCase();
-  const exactNames = items.filter((item) => String(item.name || "").toLowerCase() === folded);
+  const folded = foldItemName(value);
+  const exactNames = items.filter((item) => foldItemName(item.name) === folded);
   if (exactNames.length > 0) {
     const winner = pickNameMatch(exactNames, value);
     if (winner) return normalizeItem(winner, repoRoot, { forGrant: true });
@@ -126,6 +137,60 @@ export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}
   const exactId = byId.get(value);
   if (exactId) return normalizeItem(exactId, repoRoot, { forGrant: true });
   throw new Error(`No item found for: ${value}`);
+}
+
+// runtime/data/item-renames.json lists the names the game changed in the 1.6.0
+// release. It never makes an old name resolve (names are not aliased); it only
+// lets a failed or changed lookup say what the old name belonged to.
+export function listItemRenames(repoRoot) {
+  try {
+    const parsed = JSON.parse(readFileSync(resolve(repoRoot, "runtime/data/item-renames.json"), "utf8"));
+    return (Array.isArray(parsed?.renames) ? parsed.renames : [])
+      .filter((row) => row && row.id && row.oldName && row.newName)
+      .map((row) => ({ id: String(row.id), oldName: String(row.oldName), newName: String(row.newName) }));
+  } catch {
+    return [];
+  }
+}
+
+function renamedFromText(renames) {
+  return renames.map((row) => `"${row.newName}" (${row.id})`).join(", ");
+}
+
+// Checks one name typed into a saved item (a Care Package entry that holds a name
+// and no id) against the catalog as it is now. Returns:
+//   { ok: true }                          the name resolves to the item it always meant
+//   { ok: true, warning }                 it resolves, but to a different item than the
+//                                         one the name belonged to before a rename
+//   { ok: false, error }                  it does not resolve (renamed, gone, or ambiguous);
+//                                         the error names the new name where a rename is known
+export function checkCatalogItemName(repoRoot, itemName) {
+  const typed = String(itemName || "").trim();
+  const folded = foldItemName(typed);
+  const renames = listItemRenames(repoRoot).filter((row) => foldItemName(row.oldName) === folded);
+  let resolved = null;
+  let failure = "";
+  try {
+    resolved = resolveCatalogItem(repoRoot, { itemName: typed });
+  } catch (error) {
+    failure = error?.message || "Item lookup failed";
+  }
+  if (resolved) {
+    if (renames.length && !renames.some((row) => row.id === resolved.itemId)) {
+      return {
+        ok: true,
+        warning: `"${typed}" was the old name of ${renamedFromText(renames)} before the game renamed it; the name now resolves to ${resolved.name} (${resolved.itemId}), a different item. Select the item by its id if that is not the one intended.`
+      };
+    }
+    return { ok: true };
+  }
+  if (renames.length) {
+    return {
+      ok: false,
+      error: `"${typed}" was renamed by the game and no longer resolves. It is now ${renamedFromText(renames)}. Select the item again or save its id.`
+    };
+  }
+  return { ok: false, error: failure };
 }
 
 export function resolveFillableCatalogItem(repoRoot, query = {}) {
@@ -453,7 +518,45 @@ export function itemImagePath(repoRoot, id) {
   const filename = `${id}.png`;
   const relativePath = `images/items/${filename}`;
   const absolutePath = resolve(repoRoot, "console/web/public", relativePath);
-  const resolved = existsSync(absolutePath) ? `/${relativePath}` : "/images/items/image-unavailable.png";
+  const resolved = existsSync(absolutePath)
+    ? `/${relativePath}`
+    : genericItemImagePath(repoRoot, id) || "/images/items/image-unavailable.png";
   byId.set(id, resolved);
   return resolved;
+}
+
+// Items the game gives no icon of their own: every Customizations row on the
+// shared Variant or Swatches texture, contracts and schematics on the wrapped
+// package, the NPC Bruiser hammers on the hammer outline. runtime/data/
+// item-generic-pictures.json maps each such id to the game's shared texture;
+// the textures live in console/web/public/images/items/generic. The map holds
+// ids only, never paths: the texture name is checked against a plain-name
+// pattern here and the path is built from it, so nothing in the file can point
+// outside that directory. A missing, unreadable or malformed file just means
+// no fallback.
+const GENERIC_TEXTURE_NAME = /^[A-Za-z0-9_]{1,120}$/;
+const genericItemPictureCache = new Map();
+
+function loadGenericItemPictures(repoRoot) {
+  let byId = genericItemPictureCache.get(repoRoot);
+  if (byId) return byId;
+  byId = new Map();
+  try {
+    const parsed = JSON.parse(readFileSync(resolve(repoRoot, "runtime/data/item-generic-pictures.json"), "utf8"));
+    const items = parsed && typeof parsed.items === "object" && parsed.items ? parsed.items : {};
+    for (const [id, texture] of Object.entries(items)) {
+      if (typeof texture === "string" && GENERIC_TEXTURE_NAME.test(texture)) byId.set(id, texture);
+    }
+  } catch {
+    // No map: items without a picture of their own show the unavailable image.
+  }
+  genericItemPictureCache.set(repoRoot, byId);
+  return byId;
+}
+
+function genericItemImagePath(repoRoot, id) {
+  const texture = loadGenericItemPictures(repoRoot).get(id);
+  if (!texture) return "";
+  const relativePath = `images/items/generic/${texture}.png`;
+  return existsSync(resolve(repoRoot, "console/web/public", relativePath)) ? `/${relativePath}` : "";
 }
