@@ -3817,7 +3817,10 @@
     "Optional Content",
     "Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed.",
     "Partitions",
-    "Install or remove this trade post's terminal in one partition"
+    "Install or remove this trade post's terminal in one partition",
+    "Maximum Vertical Level",
+    "This claim already exceeds a limit for this map.",
+    "Vertical expansion grows equally upward and downward."
   ],
   "translations": {
     "FR": {
