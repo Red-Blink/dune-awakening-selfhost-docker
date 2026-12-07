@@ -923,12 +923,17 @@ export function versionComparison(fileGame = {}, serverGame = {}, serverBuild = 
   return { mismatch: !file.patchesChecksum || file.patchesChecksum !== server.patchesChecksum, file, server };
 }
 
-export async function importBaseBackup(db, playerPawnId, fileText, { allowVersionMismatch = false, serverBuild = "" } = {}) {
+// `ownerControllerId` hands the backup to a player controller that has no
+// character pawn (a system custodian persona); the server transfer import uses
+// it for bases that are imported without an owner yet.
+export async function importBaseBackup(db, playerPawnId, fileText, { allowVersionMismatch = false, serverBuild = "", ownerControllerId = null } = {}) {
   const text = Buffer.isBuffer(fileText) ? fileText.toString("utf8") : String(fileText ?? "");
   const { file, placeholderTransferId, counts } = parseBaseBackupFile(text);
   await requireBaseBackupCapability(db);
 
-  const player = await resolvePlayerTarget(db, playerPawnId);
+  const player = ownerControllerId
+    ? { actorId: null, controllerId: intParam(ownerControllerId, "owner controller id", 1), onlineStatus: "Offline" }
+    : await resolvePlayerTarget(db, playerPawnId);
   if (!player.controllerId) throw new BaseBackupError("Target player has no player controller", { statusCode: 409, code: "invalid_target" });
 
   const version = versionComparison(file.game, await serverGameVersion(db), serverBuild);

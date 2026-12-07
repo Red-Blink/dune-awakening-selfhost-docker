@@ -64,6 +64,8 @@ import { createCombatAvailability } from "./services/combatAvailability.js";
 import { updateEnvFileValue as updateEnvValue } from "./services/envFile.js";
 import { funcomAuthMismatchDetected, matchingFuncomAuthLines, saveFuncomTokenValue as writeFuncomToken, validDockerSince } from "./services/funcomAuth.js";
 import { readCharacterTransferSettingsStatus, saveAndApplyCharacterTransferSettings } from "./services/characterTransferSettings.js";
+import { analyzeServerTransfer, applyServerTransfer, databasesUnavailable, normalizePlan, normalizeSourceSettings, openSourceDb, probeSource as probeTransferSource, probeTarget as probeTransferTarget, sourceDefaults as transferSourceDefaults } from "./serverTransfer.js";
+import { normalizeSshSettings, openSourceTunnel } from "./sourceTunnel.js";
 import { handleDiscordAdapterRoute, isDiscordAdapterRoute } from "./integrations/discord/routes.js";
 import { handleI18nRoute, isPublicOrMeshI18nRoute } from "./services/i18nService.js";
 import { discordAdapterEnabled } from "./integrations/discord/adapter.js";
@@ -953,6 +955,9 @@ async function handleApi(req, res) {
   if (path === "/api/backups/system" && req.method === "GET") return json(res, 200, { rows: listSystemBackups(config) });
   if (path === "/api/backups/system/create" && req.method === "POST") return systemBackupCreateRoute(req, res);
   if (path === "/api/backups/system/import" && req.method === "POST") return systemBackupImportRoute(req, res);
+  if (path === "/api/backups/transfer/defaults" && req.method === "GET") return json(res, 200, { source: transferSourceDefaults() });
+  if (path === "/api/backups/transfer/analyze" && req.method === "POST") return serverTransferAnalyzeRoute(req, res);
+  if (path === "/api/backups/transfer/apply" && req.method === "POST") return serverTransferApplyRoute(req, res);
   // Ahead of the "/api/backups/system/{name}" DELETE below, which would read
   // "passphrase" as an archive name.
   if (path === "/api/backups/system/auto" && req.method === "GET") return systemBackupAutoStatusRoute(res);
@@ -6120,6 +6125,103 @@ async function liveBaseBackupExportRoute(req, res, path) {
   const baseId = Number(decodeURIComponent(path.split("/")[3]));
   if (!Number.isInteger(baseId) || baseId < 1) return json(res, 400, { ok: false, code: "invalid", error: "Invalid base ID" });
   return sendBaseBackupFile(req, res, (versionInfo) => exportLiveBase(db, baseId, versionInfo), `live_${baseId}`, { baseId, source: "live-base" });
+}
+
+// --- Server Transfer Import (AMP or another Dune server -> this server) ---
+// The source password travels in the request body only; it is never audited,
+// stored or echoed back.
+
+// A source on another host is reached through an SSH tunnel that lives only
+// for this request; `connection` reports what was used (never the secret).
+// Both databases are probed first, separately, so a failure names the one
+// that is down (this server's own, or the AMP source) instead of a generic
+// "Postgres is not running".
+async function withTransferSource(body, fn) {
+  const ssh = normalizeSshSettings(body?.ssh);
+  const databases = { target: await probeTransferTarget(db), source: { state: "error" } };
+  let tunnel = null;
+  let source = null;
+  try {
+    let settings = null;
+    if (ssh) {
+      try {
+        tunnel = await openSourceTunnel(ssh, {
+          remotePort: Number(body?.source?.port) || null,
+          knownHostsFile: join(config.generatedDir || join(config.repoRoot, "runtime/generated"), "server-transfer-known_hosts")
+        });
+        settings = normalizeSourceSettings({ ...(body?.source || {}), host: "127.0.0.1", port: tunnel.port });
+      } catch (error) {
+        if (!error?.code || !/^(ssh_failed|amp_instance_missing|amp_instance_ambiguous)$/.test(error.code)) throw error;
+        databases.source = { state: error.code === "ssh_failed" ? "ssh_failed" : "amp_instance", detail: error.message };
+      }
+    } else {
+      settings = normalizeSourceSettings(body?.source || {});
+    }
+    if (settings) {
+      source = openSourceDb(settings);
+      databases.source = await probeTransferSource(source);
+    }
+    if (databases.target.state !== "ok" || databases.source.state !== "ok") throw databasesUnavailable(databases);
+    const connection = ssh
+      ? { mode: "ssh", sshHost: ssh.host, sshUser: ssh.user, ampInstance: tunnel.instance, databasePort: tunnel.remotePort }
+      : { mode: "direct", host: settings.host, databasePort: settings.port };
+    const result = await fn(source);
+    return { ...result, connection, databases };
+  } finally {
+    await source?.close().catch(() => {});
+    tunnel?.close();
+  }
+}
+
+async function serverTransferAnalyzeRoute(req, res) {
+  if (!applyMutationRateLimit(req, res, "backups.transfer.analyze")) return;
+  try {
+    const body = await readJson(req);
+    const result = await withTransferSource(body, (source) => analyzeServerTransfer(source, db));
+    audit(config, req, "backups.transfer.analyze", { connection: result.connection, summary: result.summary });
+    return json(res, 200, result);
+  } catch (error) {
+    return baseBackupErrorResponse(res, error);
+  }
+}
+
+async function serverTransferApplyRoute(req, res) {
+  if (!applyMutationRateLimit(req, res, "backups.transfer.apply")) return;
+  let plan = null;
+  try {
+    const body = await readJson(req);
+    plan = normalizePlan(body?.plan || {});
+    if (config.mockMode) return json(res, 200, { ok: true, mock: true, dryRun: plan.dryRun, players: [], bases: [], warnings: [] });
+    const gameBuild = readGameBuild(config.repoRoot);
+    let backupCreated = false;
+    const result = await withTransferSource(body, (source) => applyServerTransfer(source, db, plan, {
+      allowVersionMismatch: body?.allowVersionMismatch === true,
+      serverBuild: gameBuild,
+      versionInfo: { gameBuild, consoleVersion: config.version },
+      // Only once the plan has been validated and the source read.
+      beforeWrite: async () => {
+        await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "server-transfer" } });
+        backupCreated = true;
+      }
+    }));
+    audit(config, req, "backups.transfer.apply", {
+      dryRun: plan.dryRun,
+      connection: result.connection,
+      backupCreated,
+      players: result.players.map((p) => ({ fls: p.fls, action: p.action })),
+      bases: result.bases.map((b) => ({ totemId: b.totemId, placement: b.placement, owner: b.owner })),
+      result: "ok"
+    });
+    return json(res, 200, { ...result, backupCreated });
+  } catch (error) {
+    audit(config, req, "backups.transfer.apply", {
+      dryRun: plan ? plan.dryRun : null,
+      result: "failed",
+      code: error?.code || null,
+      error: redact(error?.message || "").slice(0, 1000)
+    });
+    return baseBackupErrorResponse(res, error);
+  }
 }
 
 async function baseBackupImportRoute(req, res) {

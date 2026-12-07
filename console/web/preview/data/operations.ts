@@ -2,6 +2,7 @@ import settingsSchema from './settingsSchema.json';
 import mapCatalog from './mapCatalog.json';
 import landsraadDefaults from './landsraadDefaults.json';
 import { ago, later, baseRows, capabilities, itemRows, people, vehicleRows } from './shared';
+import { sampleTransferDefaults } from './serverTransfer';
 
 export const mapNames=mapCatalog.map(row=>row.map);
 export const partitionRows=mapNames.map((map,index)=>{
@@ -71,6 +72,7 @@ export function operationsData(url:URL):unknown|undefined {
   });
   return {currentBattlegroupId:'Dawnspire',rows,stdout:rows.map(row=>`${row.created}\t${row.name}\t${row.size}`).join('\n')};
  }
+ if(path==='/api/backups/transfer/defaults')return sampleTransferDefaults;
  if(path==='/api/backups/system')return {rows:[1.79,1.72].map((size,index)=>({name:'dune-system-dawnspire-'+ago(index*24+6).slice(0,10)+'.tar.gz.enc',createdAt:ago(index*24+6),origin:'Dawnspire',type:'System Backup',source:index?'Manual':'Scheduled',encryption:'OpenPGP',serverTitle:'Docker Community',battlegroupId:'Dawnspire',hasSidecar:true,includesAuditLog:true,sizeBytes:Math.round(size*2**20),size:size.toFixed(2)+' MB'}))};
  if(path==='/api/backups/system/auto')return {status:{ok:true,enabled:true,backupTime:'04:30',intervalHours:'24',keep:'7',execution:'image',timer:'enabled',nextRun:later(14),lastRunAt:ago(10),lastResult:'success',lastMessage:'',lastArchive:'',passphraseSaved:true,passphraseSavedAt:ago(240),automaticCount:9,automaticBytes:Math.round(9*1.75*2**20)}};
  if(path==='/api/backups/auto')return {enabled:true,intervalHours:6,keep:12,settings:{enabled:true,intervalHours:6,retentionDays:7,keep:12},defaults:{enabled:false,intervalHours:24,keep:7},nextRunAt:later(2),lastRunAt:ago(4),lastStatus:'Succeeded',stdout:'Enabled: true\nInterval: 6 hours\nKeep: 12\nLast backup: Succeeded'};
