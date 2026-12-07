@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 
+const VERIFIED_SERVER_BUILDS = new Set(["27044536", "27097813"]);
+
+export function journeyCatalogUnverifiedBuild(build) {
+  return build && !VERIFIED_SERVER_BUILDS.has(build) ? build : null;
+}
+
 // Cooked card conditions from client build 26983797 (server image 2194562),
 // rechecked unchanged on client build 27097626 (server image 2196818).
 // O is an opaque game condition. Its counter target is absent from the export.
