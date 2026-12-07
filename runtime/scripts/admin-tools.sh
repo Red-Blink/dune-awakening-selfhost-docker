@@ -357,6 +357,19 @@ items_path, mode, value = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(items_path, encoding="utf-8") as f:
     items = json.load(f)
 
+# A row may carry "grantId": the id the game's item table uses, when it differs from
+# the catalog id (the catalog id is the key of the game's building-unlock data). The
+# item is given by its grantId, and either spelling finds the row. The console API
+# (normalizeItem in adminCatalog.js) does the same.
+def by_id(wanted):
+    for item in items:
+        if str(item.get("id") or "") == wanted:
+            return item
+    for item in items:
+        if str(item.get("grantId") or "") == wanted:
+            return item
+    return None
+
 # Names are compared ignoring case and ignoring which apostrophe is used: the game
 # writes many names with a typographic apostrophe, a keyboard types a straight one.
 # The console API (foldItemName in adminCatalog.js) folds the same five characters.
@@ -367,17 +380,17 @@ def fold(text):
 
 def emit(item):
     print(json.dumps({
-        "id": item.get("id") or value,
+        "id": item.get("grantId") or item.get("id") or value,
         "name": item.get("name") or item.get("id") or value,
         "category": item.get("category") or "manual",
         "source": item.get("source") or "manual",
     }, ensure_ascii=False))
 
 if mode == "id":
-    for item in items:
-        if str(item.get("id") or "") == value:
-            emit(item)
-            raise SystemExit(0)
+    found = by_id(value)
+    if found is not None:
+        emit(found)
+        raise SystemExit(0)
     emit({"id": value, "name": value, "category": "manual", "source": "manual"})
     raise SystemExit(0)
 
@@ -422,6 +435,11 @@ id_matches = [item for item in items if str(item.get("id") or "") == value]
 if len(id_matches) == 1:
     emit(id_matches[0])
     raise SystemExit(0)
+if not id_matches:
+    grant_id_match = by_id(value)
+    if grant_id_match is not None:
+        emit(grant_id_match)
+        raise SystemExit(0)
 
 partial = [
     item for item in items
