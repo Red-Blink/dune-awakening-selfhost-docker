@@ -157,7 +157,7 @@ delete is refused up front with a 409.
 `vehicles:delete-item` and `vehicles:bulk-delete-items` mirror the base
 container pair, and both are carved out of `vehicles:mutate` deliberately: the
 vehicle panel shipped with no way to destroy items, so an operator whose
-hand-authored policy grants `vehicles:mutate` for roster edits and refuels
+hand-authored policy grants `vehicles:mutate` for roster edits and custodian transfers
 cannot have consented to item destruction. Default tiers are unaffected — owner
 (`*`) and admin (`vehicles:*`) still match; moderator, player, and observer hold
 only `vehicles:read`.

@@ -96,7 +96,16 @@ function stubMapsApi() {
   return api;
 }
 
+// The Maps page remembers its tab and open groups per viewer; every test
+// starts on the Overview tab with all map groups open.
+function resetMapsPageStorage() {
+  localStorage.removeItem("arrakis.mapsTab");
+  sessionStorage.removeItem("arrakis.mapsModeDrafts");
+  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core", "worlds", "hubs", "dungeons", "story", "dlc", "ecolab", "overland", "events"]));
+}
+
 function renderMapsPanel() {
+  resetMapsPageStorage();
   const props = {
     onError: vi.fn(),
     confirmAction: vi.fn().mockResolvedValue(true),
@@ -155,8 +164,12 @@ it("shows the pinned Polar Sink world count only in Always On mode and registers
 
   const maximum = await screen.findByLabelText("Maximum Worlds");
   expect(screen.queryByLabelText("Always On Worlds")).toBeNull();
-  const mode = screen.getByLabelText("Mode");
-  fireEvent.change(mode, { target: { value: "always-on" } });
+  // The mode is picked in the table; the open editor follows it.
+  const pickPolarMode = (name: RegExp) => {
+    fireEvent.click(within(row).getByRole("button", { name: /Run mode for Polar Sink/ }));
+    fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitemradio", { name }));
+  };
+  pickPolarMode(/Always On/);
   const alwaysOn = screen.getByRole("spinbutton", { name: "Always On Worlds" });
   expect(alwaysOn).toBeVisible();
   expect(maximum.compareDocumentPosition(alwaysOn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -170,7 +183,7 @@ it("shows the pinned Polar Sink world count only in Always On mode and registers
   const tooltip = document.getElementById(info.getAttribute("aria-describedby")!);
   expect(tooltip).toHaveAttribute("role", "tooltip");
   expect(tooltip).toHaveTextContent("Always On Worlds stay running. Extra worlds start on demand and stop when idle.");
-  fireEvent.change(mode, { target: { value: "dynamic" } });
+  pickPolarMode(/Dynamic/);
   expect(screen.queryByLabelText("Always On Worlds")).toBeNull();
   expect(screen.queryByRole("button", { name: "About Always On Worlds" })).toBeNull();
 
@@ -363,12 +376,200 @@ it("waits for the selected map to start after switching it to Always On", async 
   renderMapsPanel();
   const mapRow = (await screen.findByText("The Old Quarry")).closest("tr") as HTMLElement;
   fireEvent.click(within(mapRow).getByRole("button", { name: "Edit" }));
-  fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "always-on" } });
+  fireEvent.click(within(mapRow).getByRole("button", { name: /Run mode for The Old Quarry/ }));
+  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitemradio", { name: /Always On/ }));
+  // With the editor open, Save Map Settings saves the picked mode too.
   fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" }));
   expect(await screen.findByText("Waiting for map startup.")).toBeVisible();
   runtime(true);
   fireEvent(window, new Event("focus"));
   await waitFor(() => expect(screen.getByText("Waiting for map startup.").closest(".map-result-fading")).toBeTruthy());
+});
+
+it("collects run mode picks and saves them together from the changes bar", async () => {
+  const api = stubMapsApi();
+  const map = "CB_Dungeon_ThePit";
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [
+      { map: "Survival_1", status: "Ready", mode: "Core Map", memory: "12 GB" },
+      { map, status: "Not Running", mode: "Dynamic", memory: "4 GB" },
+      { map: "SH_Arrakeen", status: "Ready", mode: "Always On", memory: "5 GB" }
+    ] }) },
+    services: { stdout: "" },
+    readiness: { stdout: "" }
+  });
+  api.saveMapSettings.mockResolvedValue({ task: { id: "mode-save", status: "succeeded" } });
+  const props = renderMapsPanel();
+  const mapRow = (await screen.findByText("The Old Quarry")).closest("tr") as HTMLElement;
+  // Core maps keep their mode: no menu is offered for them.
+  expect(screen.queryByRole("button", { name: /Run mode for Hagga Basin/ })).toBeNull();
+  fireEvent.click(within(mapRow).getByRole("button", { name: "Run mode for The Old Quarry: Dynamic. Change mode" }));
+  const menu = screen.getByRole("menu", { name: "Run mode for The Old Quarry" });
+  // Compact options: the short summary only, the full meaning stays in the guide.
+  expect(within(menu).getByText("Follows Overmap Players")).toBeVisible();
+  expect(within(menu).queryByText(/waits 5 minutes/)).toBeNull();
+  fireEvent.click(within(menu).getByRole("menuitemradio", { name: /Overmap Active/ }));
+  // Picking only marks the change; nothing is saved yet.
+  expect(api.saveMapSettings).not.toHaveBeenCalled();
+  expect(within(mapRow).getByText("Unsaved")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Run mode for Arrakeen/ }));
+  fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitemradio", { name: /Disabled/ }));
+  const bar = screen.getByRole("region", { name: "Run mode changes" });
+  expect(within(bar).getByText("2 unsaved mode changes")).toBeVisible();
+  fireEvent.click(within(bar).getByRole("button", { name: "Save Mode Changes" }));
+  await waitFor(() => expect(api.saveMapSettings).toHaveBeenCalledTimes(2));
+  expect(props.confirmAction).toHaveBeenCalledWith("Save 2 run mode changes?", expect.objectContaining({ title: "Save Mode Changes", danger: true }));
+  expect(api.saveMapSettings).toHaveBeenCalledWith(expect.objectContaining({ map, mode: "overmap-active", modeChanged: true, memoryChanged: false, confirmation: "SAVE MAP SETTINGS" }));
+  expect(api.saveMapSettings).toHaveBeenCalledWith(expect.objectContaining({ map: "SH_Arrakeen", mode: "disabled", modeChanged: true, memoryChanged: false }));
+  expect((await within(screen.getByRole("region", { name: "Run mode changes" })).findAllByText(/Mode Changes Saved/))[0]).toBeVisible();
+  await waitFor(() => expect(within(mapRow).queryByText("Unsaved")).toBeNull());
+});
+
+it("discards picks, keeps them when the save is cancelled, and keeps a pick while the editor is open", async () => {
+  const api = stubMapsApi();
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "SH_Arrakeen", status: "Ready", mode: "Always On", memory: "5 GB" }] }) },
+    services: { stdout: "" },
+    readiness: { stdout: "" }
+  });
+  const props = renderMapsPanel();
+  props.confirmAction.mockResolvedValue(false);
+  const pick = async (mode: RegExp) => {
+    fireEvent.click(await screen.findByRole("button", { name: /Run mode for Arrakeen/ }));
+    fireEvent.click(within(screen.getByRole("menu")).getByRole("menuitemradio", { name: mode }));
+  };
+  await pick(/Dynamic/);
+  fireEvent.click(screen.getByRole("button", { name: "Save Mode Changes" }));
+  await waitFor(() => expect(props.confirmAction).toHaveBeenCalled());
+  expect(api.saveMapSettings).not.toHaveBeenCalled();
+  expect(screen.getByText("1 unsaved mode change")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Discard Changes" }));
+  expect(screen.queryByRole("region", { name: "Run mode changes" })).toBeNull();
+  await pick(/Disabled/);
+  const row = screen.getByText("Arrakeen").closest("tr") as HTMLElement;
+  fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
+  // The editor has no second mode picker; the table menu stays usable and the
+  // pick stays listed, so either Save path applies it.
+  expect(screen.queryByLabelText("Mode")).toBeNull();
+  expect(within(row).getByRole("button", { name: /Run mode for Arrakeen/ })).toBeEnabled();
+  expect(screen.getByRole("button", { name: "Save Map Settings" })).toBeEnabled();
+  expect(screen.getByText("1 unsaved mode change")).toBeVisible();
+  fireEvent.click(within(row).getByRole("button", { name: "Close" }));
+  expect(screen.getByText("1 unsaved mode change")).toBeVisible();
+  // Other tabs say a pick is waiting, and picks survive leaving the page.
+  fireEvent.click(screen.getByRole("tab", { name: "Modifiers" }));
+  expect(screen.getByText("1 run mode change is not saved yet.")).toBeVisible();
+  expect(JSON.parse(sessionStorage.getItem("arrakis.mapsModeDrafts") || "{}")).toEqual({ SH_Arrakeen: "disabled" });
+});
+
+it("offers only Dynamic and Disabled for maps that need a fresh process", async () => {
+  const api = stubMapsApi();
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "CB_Overland_S_06", status: "Not Running", mode: "Dynamic", memory: "3 GB" }] }) },
+    services: { stdout: "" },
+    readiness: { stdout: "" }
+  });
+  renderMapsPanel();
+  fireEvent.click(await screen.findByRole("button", { name: /Run mode for Smugglers Run/ }));
+  const menu = screen.getByRole("menu");
+  expect(within(menu).getAllByRole("menuitemradio").map((item) => item.querySelector("strong")?.textContent)).toEqual(["Dynamic", "Disabled"]);
+});
+
+function stubTwoGroups(api: Record<string, ReturnType<typeof vi.fn>>) {
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [
+      { map: "Survival_1", status: "Ready", mode: "Core Map", memory: "12 GB" },
+      { map: "CB_Dungeon_ThePit", status: "Not Running", mode: "Dynamic", memory: "4 GB" }
+    ] }) },
+    services: { stdout: "" },
+    readiness: { stdout: "" }
+  });
+}
+
+it("keeps groups open and their toggles locked while a filter is active", async () => {
+  const api = stubMapsApi();
+  stubTwoGroups(api);
+  renderMapsPanel();
+  const dungeons = await screen.findByRole("button", { name: /Dungeons/ });
+  expect(dungeons).toBeEnabled();
+  fireEvent.click(screen.getByRole("button", { name: /^Dynamic/, pressed: false }));
+  expect(dungeons).toBeDisabled();
+  expect(dungeons).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("button", { name: "Collapse All" })).toBeDisabled();
+  fireEvent.click(dungeons);
+  fireEvent.click(screen.getByRole("button", { name: /^All/ }));
+  expect(screen.getByRole("button", { name: /Dungeons/ })).toHaveAttribute("aria-expanded", "true");
+});
+
+it("filters to running maps and shows group values only while a group is collapsed", async () => {
+  const api = stubMapsApi();
+  stubTwoGroups(api);
+  renderMapsPanel();
+  await screen.findByText("The Old Quarry");
+  // Open groups show only title, count and running state; the mode counts sit
+  // in the collapsed header instead.
+  const dungeons = screen.getByRole("button", { name: /Dungeons/ }).closest("tr") as HTMLElement;
+  expect(within(dungeons).queryByLabelText("1 Dynamic")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /Dungeons/ }));
+  expect(within(screen.getByRole("button", { name: /Dungeons/ }).closest("tr") as HTMLElement).getByLabelText("1 Dynamic")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /Dungeons/ }));
+  // Running Only hides the stopped dungeon and keeps the running core map.
+  fireEvent.click(screen.getByRole("button", { name: /^Running Only/ }));
+  expect(screen.queryByText("The Old Quarry")).toBeNull();
+  expect(screen.getAllByText(/Hagga Basin/).length).toBeGreaterThan(0);
+  // Not-ready states explain themselves; Ready does not need an info button.
+  fireEvent.click(screen.getByRole("button", { name: /^Running Only/ }));
+  expect(screen.getByRole("button", { name: "About status Not Running" })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "About status Ready" })).toBeNull();
+});
+
+it("finds a map by the name of one of its Sietches", async () => {
+  stubMapsApi();
+  renderMapsPanel();
+  await waitFor(() => expect(sietchRow("31")).toBeTruthy());
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "abbir" } });
+  expect(sietchRow("31")).toBeTruthy();
+  fireEvent.change(screen.getByRole("searchbox"), { target: { value: "no such map" } });
+  expect(screen.getByText("No maps match this filter.")).toBeVisible();
+});
+
+it("moves through the mode menu with the keyboard", async () => {
+  const api = stubMapsApi();
+  stubTwoGroups(api);
+  renderMapsPanel();
+  const trigger = await screen.findByRole("button", { name: /Run mode for The Old Quarry/ });
+  fireEvent.click(trigger);
+  const items = within(screen.getByRole("menu")).getAllByRole("menuitemradio");
+  await waitFor(() => expect(items[1]).toHaveFocus());
+  fireEvent.keyDown(items[1], { key: "ArrowDown" });
+  expect(items[2]).toHaveFocus();
+  fireEvent.keyDown(items[2], { key: "End" });
+  expect(items[3]).toHaveFocus();
+  fireEvent.keyDown(items[3], { key: "ArrowDown" });
+  expect(items[0]).toHaveFocus();
+  fireEvent.keyDown(items[0], { key: "Escape" });
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(trigger).toHaveFocus();
+});
+
+it("shows a Memory Balancer error on the Overview tab and opens Memory & Startup as a dialog", async () => {
+  const api = stubMapsApi();
+  api.memoryBalancer.mockResolvedValue({ enabled: true, lastError: "limit update failed" });
+  renderMapsPanel();
+  expect(await screen.findByText("Memory Balancer error: limit update failed")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Open Memory & Startup" }));
+  const dialog = screen.getByRole("dialog", { name: "Memory & Startup" });
+  // Opening must not focus an info button, which would pop its tooltip open.
+  expect(dialog).toHaveFocus();
+  expect(within(dialog).getByText(/Memory Balancer/, { selector: ".switch-label" })).toBeVisible();
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  expect(screen.queryByRole("dialog")).toBeNull();
+  // The same settings open from the toolbar, next to Expand All and Refresh Maps.
+  expect(screen.queryByRole("tab", { name: "Memory & Startup" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: /^Memory & Startup/ }));
+  expect(screen.getByRole("dialog", { name: "Memory & Startup" })).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Close Memory & Startup" }));
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 beforeEach(() => {
