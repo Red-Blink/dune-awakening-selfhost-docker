@@ -8280,7 +8280,7 @@ export async function unlockResearchItem(db, id, { itemKey }) {
 
 // Unlocks the pieces of one group card of the Water Discipline tab in one transaction: either every piece that can be unlocked is
 // written, or (on any error) nothing is. A piece that is already purchased and materialized, locked by the game, or not in the
-// game data is left as it is and counted. When every piece is purchased afterwards the group's own DA_GRP_* node is set to
+// game data is left as it is and counted. A piece the game keeps locked is named in `skippedLocked`, a list of { key, name }. When every piece is purchased afterwards the group's own DA_GRP_* node is set to
 // Purchased, as the journey path does when a group's recipes are all known (see journeyTechGroups).
 export async function unlockResearchGroup(db, id, { groupKey }) {
   await requireCapability(await supportsResearchItems(db), "Research unlocks require dune.actors.properties with TechKnowledgePlayerComponent.");
@@ -8308,7 +8308,7 @@ export async function unlockResearchGroup(db, id, { groupKey }) {
     const outcome = { unlocked: [], repaired: [], alreadyUnlocked: [], skippedLocked: [], skippedMissing: [] };
     let nextItems = items;
     for (const member of members) {
-      if (findResearchLock([member], lockContext)) { outcome.skippedLocked.push(member); continue; }
+      if (findResearchLock([member], lockContext)) { outcome.skippedLocked.push({ key: member, name: researchDisplayName(member) || member }); continue; }
       const unlock = linkedResearchUnlock(member);
       if (!known.has(member) || !unlock.id) { outcome.skippedMissing.push(member); continue; }
       const materialized = unlock.kind === "building"

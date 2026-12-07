@@ -1756,6 +1756,7 @@
     "Location",
     "Locked",
     "Locked by the game",
+    "Locked by the game:",
     "Locked: {count0} of {count1} pieces purchased",
     "Logging In To Steam",
     "Login Password",
@@ -4815,12 +4816,12 @@
     "{count0} pieces were left out: the game keeps them locked, or they are not in the game data yet.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 234,
+        "line": 237,
         "nearby": [
           "Repaired {count0} pieces.",
           "1 piece was left out: the game keeps it locked, or it is not in the game data yet.",
-          "The group entry is marked purchased.",
-          "Nothing to unlock: every piece that can be unlocked here is done already."
+          "Locked by the game:",
+          "The group entry is marked purchased."
         ]
       }
     ],
@@ -5119,12 +5120,12 @@
     "1 piece was left out: the game keeps it locked, or it is not in the game data yet.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 233,
+        "line": 236,
         "nearby": [
           "Repaired 1 piece.",
           "Repaired {count0} pieces.",
           "{count0} pieces were left out: the game keeps them locked, or they are not in the game data yet.",
-          "The group entry is marked purchased."
+          "Locked by the game:"
         ]
       }
     ],
@@ -31001,6 +31002,18 @@
         ]
       }
     ],
+    "Locked by the game:": [
+      {
+        "file": "console/web/src/features/players/researchTabCards.ts",
+        "line": 241,
+        "nearby": [
+          "1 piece was left out: the game keeps it locked, or it is not in the game data yet.",
+          "{count0} pieces were left out: the game keeps them locked, or they are not in the game data yet.",
+          "The group entry is marked purchased.",
+          "Nothing to unlock: every piece that can be unlocked here is done already."
+        ]
+      }
+    ],
     "Locked: {count0} of {count1} pieces purchased": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
@@ -34664,7 +34677,7 @@
     "No piece of this card was changed.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 240,
+        "line": 254,
         "nearby": [
           "Nothing to unlock: every piece that can be unlocked here is done already.",
           "The player will see it on next login."
@@ -35729,9 +35742,9 @@
     "Nothing to unlock: every piece that can be unlocked here is done already.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 238,
+        "line": 252,
         "nearby": [
-          "{count0} pieces were left out: the game keeps them locked, or they are not in the game data yet.",
+          "Locked by the game:",
           "The group entry is marked purchased.",
           "The player will see it on next login.",
           "No piece of this card was changed."
@@ -43286,7 +43299,7 @@
     "Repaired {count0} pieces.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 228,
+        "line": 231,
         "nearby": [
           "Researched {count0} pieces.",
           "Repaired 1 piece.",
@@ -43298,7 +43311,7 @@
     "Repaired 1 piece.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 228,
+        "line": 231,
         "nearby": [
           "Researched 1 piece.",
           "Researched {count0} pieces.",
@@ -43609,7 +43622,7 @@
     "Research {count0} pieces of this card for the character? The character must be offline. This writes to the character's save. Either every piece is written or none is.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 220,
+        "line": 223,
         "nearby": [
           "It cannot be unlocked here.",
           "There is nothing to unlock for this entry here",
@@ -43692,7 +43705,7 @@
     "Researched {count0} pieces.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 224,
+        "line": 227,
         "nearby": [
           "Research {count0} pieces of this card for the character? The character must be offline. This writes to the character's save. Either every piece is written or none is.",
           "Researched 1 piece.",
@@ -43704,7 +43717,7 @@
     "Researched 1 piece.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 224,
+        "line": 227,
         "nearby": [
           "There is nothing to unlock for this entry here",
           "Research {count0} pieces of this card for the character? The character must be offline. This writes to the character's save. Either every piece is written or none is.",
@@ -54581,10 +54594,10 @@
     "The group entry is marked purchased.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 237,
+        "line": 251,
         "nearby": [
-          "1 piece was left out: the game keeps it locked, or it is not in the game data yet.",
           "{count0} pieces were left out: the game keeps them locked, or they are not in the game data yet.",
+          "Locked by the game:",
           "Nothing to unlock: every piece that can be unlocked here is done already.",
           "The player will see it on next login."
         ]
@@ -54936,7 +54949,7 @@
     "The player will see it on next login.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
-        "line": 239,
+        "line": 253,
         "nearby": [
           "The group entry is marked purchased.",
           "Nothing to unlock: every piece that can be unlocked here is done already.",

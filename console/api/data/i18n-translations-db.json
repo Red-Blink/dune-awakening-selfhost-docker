@@ -91,6 +91,7 @@
     "Game updates keep Tanks enabled when the new build is compatible. If compatibility cannot be verified, the update pauses before shutdown. Disabling Tanks restores the original Hagga image and can remove existing Tank vehicles.",
     "Checking Tank Compatibility",
     "Game Update Paused",
+    "Locked by the game:",
     "host RAM",
     "Large Worlds",
     "Limits exceed host RAM by",
