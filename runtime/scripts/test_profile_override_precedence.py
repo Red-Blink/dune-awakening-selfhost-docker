@@ -32,8 +32,10 @@ import sys
 import tempfile
 import unittest
 from base64 import b64encode
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -73,6 +75,40 @@ class GameFieldOverridePrecedenceTests(ProfilePathTestCase):
     """UserGame.ini's Global -> Map -> Partition chain."""
 
     FIELD_ID = "default_reconnect_grace_period_seconds"
+
+    def test_concurrent_usergame_and_spice_saves_keep_both_changes(self):
+        usersettings.write_profile(usersettings.empty_profile())
+        read_profile = usersettings.read_profile
+        first_read = Event()
+        second_read = Event()
+
+        def read_with_overlap():
+            profile = read_profile()
+            if first_read.is_set():
+                second_read.set()
+            else:
+                first_read.set()
+                # Without a lock the second save reads the old profile here.
+                second_read.wait(timeout=0.25)
+            return profile
+
+        with patch.object(usersettings, "read_profile", read_with_overlap):
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                game = pool.submit(
+                    usersettings.bulk_save, "global", MAP_NAME, "",
+                    _encode_bulk_save_payload({"global_harvest_amount_multiplier": "2.5"}),
+                )
+                self.assertTrue(first_read.wait(timeout=5))
+                spice = pool.submit(
+                    usersettings.bulk_save, "global", MAP_NAME, "",
+                    _encode_bulk_save_payload({"spice_prime_rate_seconds": "120"}),
+                )
+                self.assertEqual(game.result(timeout=5), 0)
+                self.assertEqual(spice.result(timeout=5), 0)
+
+        values = usersettings.profile_global_values(read_profile())
+        self.assertEqual(float(values["global_harvest_amount_multiplier"]), 2.5)
+        self.assertEqual(float(values["spice_prime_rate_seconds"]), 120)
 
     def _spec(self):
         return usersettings.MAP_FIELDS[self.FIELD_ID]

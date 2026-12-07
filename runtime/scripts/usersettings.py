@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
+import fcntl
 import json
 import math
 import os
@@ -9,6 +10,7 @@ import sys
 import tempfile
 from base64 import b64decode
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from functools import wraps
 from pathlib import Path
 
 
@@ -18,6 +20,23 @@ PROFILE_PATH = Path(os.environ.get("DUNE_GAMEPLAY_PROFILE", str(ROOT / "runtime"
 SIETCH_CONFIG_PATH = Path(os.environ.get("DUNE_SIETCH_CONFIG", str(ROOT / "runtime" / "generated" / "sietch-config.json")))
 LANDSRAAD_RESTART_MARKER_PATH = Path(os.environ.get("DUNE_LANDSRAAD_RESTART_MARKER", str(ROOT / "runtime" / "generated" / "landsraad-restart-required")))
 PRIVATE_SETTINGS_MODE = 0o600
+
+
+def lock_gameplay_profile(operation):
+    @wraps(operation)
+    def locked(*args, **kwargs):
+        # Lock a separate inode because writing the profile replaces the file.
+        lock_path = PROFILE_PATH.with_suffix(PROFILE_PATH.suffix + ".lock")
+        lock_path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, PRIVATE_SETTINGS_MODE)
+        try:
+            apply_host_ownership(lock_path)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            return operation(*args, **kwargs)
+        finally:
+            os.close(fd)
+
+    return locked
 
 
 def configured_host_owner() -> tuple[int, int] | None:
@@ -946,6 +965,7 @@ CORIOLIS_REGION_MIGRATION_FIELDS = (
 )
 
 
+@lock_gameplay_profile
 def migrate_coriolis_region_fields(region: str) -> str:
     """One-time, idempotent global-scope migration: for each of
     coriolis_cycle_start_hour/_day, if this deployment's region has a known
@@ -2584,6 +2604,7 @@ def metadata() -> int:
     return 0
 
 
+@lock_gameplay_profile
 def set_field(scope: str, name: str | None, field_id: str, value: str) -> int:
     config = load_config()
     profile = read_profile()
@@ -2606,6 +2627,7 @@ def set_field(scope: str, name: str | None, field_id: str, value: str) -> int:
     return 0
 
 
+@lock_gameplay_profile
 def unset_map_field(name: str, field_id: str) -> int:
     if field_id not in MAP_FIELDS:
         raise SystemExit(f"Unknown map field: {field_id}")
@@ -2620,6 +2642,7 @@ def unset_map_field(name: str, field_id: str) -> int:
     return 0
 
 
+@lock_gameplay_profile
 def set_dual_deepdesert_matchmaker(enabled: bool) -> int:
     """Manage only the two exact Unreal array entries owned by Dual Deep Desert.
 
@@ -2662,6 +2685,7 @@ def set_dual_deepdesert_matchmaker(enabled: bool) -> int:
     return 0
 
 
+@lock_gameplay_profile
 def set_partition_field(map_name: str, partition_id: str, field_id: str, value: str) -> int:
     if field_id not in PARTITION_FIELDS:
         raise SystemExit(f"Unknown partition field: {field_id}")
@@ -2671,6 +2695,7 @@ def set_partition_field(map_name: str, partition_id: str, field_id: str, value: 
     return 0
 
 
+@lock_gameplay_profile
 def set_partition_engine_field(map_name: str, partition_id: str, field_id: str, value: str) -> int:
     if field_id not in PARTITION_ENGINE_FIELDS:
         raise SystemExit(f"Unknown partition engine field: {field_id}")
@@ -2680,6 +2705,7 @@ def set_partition_engine_field(map_name: str, partition_id: str, field_id: str, 
     return 0
 
 
+@lock_gameplay_profile
 def reset_all() -> int:
     if CONFIG_PATH.exists():
         CONFIG_PATH.unlink()
@@ -2688,6 +2714,7 @@ def reset_all() -> int:
     return 0
 
 
+@lock_gameplay_profile
 def reset_engine_gameplay() -> int:
     profile = read_profile()
     for key, spec in ENGINE_FIELDS.items():
@@ -2699,6 +2726,7 @@ def reset_engine_gameplay() -> int:
     return 0
 
 
+@lock_gameplay_profile
 def reset_scoped_engine(map_name: str, partition_id: str | None = None) -> int:
     profile = read_profile()
     target_map = canonical_map(map_name)
@@ -2712,6 +2740,7 @@ def reset_scoped_engine(map_name: str, partition_id: str | None = None) -> int:
     return 0
 
 
+@lock_gameplay_profile
 def reset_game(map_name: str, partition_id: str | None = None) -> int:
     profile = read_profile()
     target_map = canonical_map(map_name)
@@ -2730,6 +2759,7 @@ def reset_game(map_name: str, partition_id: str | None = None) -> int:
     return 0
 
 
+@lock_gameplay_profile
 def reset_global_game() -> int:
     profile = read_profile()
     profile["sections"] = [
@@ -3191,6 +3221,7 @@ def decode_payload(encoded: str) -> dict:
     return payload
 
 
+@lock_gameplay_profile
 def bulk_save(scope: str, map_name: str, partition_id: str, encoded_values: str) -> int:
     values = decode_payload(encoded_values)
     target_map = canonical_map(map_name or "Survival_1")
@@ -3247,6 +3278,7 @@ def raw_write_encoded(kind: str, encoded_content: str, map_name: str | None = No
     return write_raw(kind, content, map_name, partition_id)
 
 
+@lock_gameplay_profile
 def profile_write_encoded(encoded_content: str) -> int:
     try:
         content = b64decode(encoded_content.encode("ascii")).decode("utf-8")
@@ -3555,6 +3587,7 @@ def _advanced_editor_legacy_field_warnings(sections: list[dict]) -> list[str]:
     return warnings
 
 
+@lock_gameplay_profile
 def profile_game_write_encoded(encoded_content: str) -> int:
     try:
         content = b64decode(encoded_content.encode("ascii")).decode("utf-8")
@@ -3606,6 +3639,7 @@ def _validate_engine_section(scope: str, section: str, existing_sections_by_scop
     raise SystemExit(f'UserEngine.ini cannot contain a "{section}" section.')
 
 
+@lock_gameplay_profile
 def profile_engine_write_encoded(encoded_content: str) -> int:
     try:
         content = b64decode(encoded_content.encode("ascii")).decode("utf-8")
@@ -4023,6 +4057,7 @@ Dune.GlobalVehicleMiningOutputMultiplier=10
     return 0
 
 
+@lock_gameplay_profile
 def materialize_current_runtime_files() -> int:
     profile = read_profile()
     game_root = Path(os.environ.get("DUNE_USERSETTINGS_GAME_ROOT", str(ROOT / "runtime" / "game")))
@@ -4096,6 +4131,7 @@ def materialize_current_runtime_files() -> int:
     return 0
 
 
+@lock_gameplay_profile
 def materialize(map_name: str, saved_dir: str, partition_id: str | None = None) -> int:
     profile = read_profile()
     target_map = canonical_map(map_name)
@@ -4474,6 +4510,7 @@ def set_polar_combat_modes(profile: dict, modes: list[tuple[str, str]]) -> None:
         set_profile_field(profile, "partition", map_name, partition, "server_pve", "True" if mode == "pve" else "False")
 
 
+@lock_gameplay_profile
 def set_polar_combat_modes_command(args: list[str]) -> int:
     if not args or any(not re.fullmatch(r"[1-9]\d{0,8}:(?:pve|pvp)", arg) for arg in args):
         raise SystemExit("Invalid Polar Sink partition combat modes.")

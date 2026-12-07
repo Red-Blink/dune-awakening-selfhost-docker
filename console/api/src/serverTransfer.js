@@ -12,7 +12,7 @@
 
 import pg from "pg";
 import { BaseBackupError, exportLiveBase, importBaseBackup } from "./baseBackups.js";
-import { permissionSystemCustodian } from "./duneDb.js";
+import { inventoryVolumeState, permissionSystemCustodian, quantityThatFitsByVolume, resolvedItemUnitVolume } from "./duneDb.js";
 import { ensureCarePackageServerPersona } from "./carePackage.js";
 import { CARE_PACKAGE_SERVER_PERSONA } from "./systemPersonas.js";
 import { redactDbError } from "./db.js";
@@ -411,7 +411,17 @@ async function sourceCharacterDetails(source, pawnId, controllerId, characterId)
 // Analysis
 
 function isOnline(status) {
-  return String(status || "").toLowerCase() === "online";
+  return String(status).toLowerCase() !== "offline";
+}
+
+function destinationCharacter(row) {
+  return {
+    characterName: row.character_name,
+    characterId: row.character_id,
+    pawnId: row.pawn_id,
+    controllerId: row.controller_id,
+    online: isOnline(row.online_status)
+  };
 }
 
 // Both servers, players matched by FLS id (upper-cased by the SQL) and bases
@@ -433,13 +443,7 @@ export async function analyzeServerTransfer(source, target, { details = true } =
       pawnId: p.pawn_id,
       dimensionIndex: Number(p.dimension_index) || 0,
       online: isOnline(p.online_status),
-      existing: existing ? {
-        characterName: existing.character_name,
-        characterId: existing.character_id,
-        pawnId: existing.pawn_id,
-        controllerId: existing.controller_id,
-        online: isOnline(existing.online_status)
-      } : null
+      existing: existing ? destinationCharacter(existing) : null
     };
     if (existing && details) Object.assign(entry, await sourceCharacterDetails(source, p.pawn_id, p.controller_id, p.character_id));
     return entry;
@@ -634,9 +638,8 @@ async function readSource(source, plan, players, bases, versionInfo) {
   }
   for (const b of plan.bases) {
     const base = bases.get(b.totemId);
-    const exported = await exportLiveBase(source, base.buildingId, versionInfo);
-    const permissions = b.placement === "world" ? (await source.query(SOURCE_PERMISSIONS_SQL, [base.totemId])).rows : [];
-    exports.set(b.totemId, { ...exported, permissions });
+    const exported = await exportLiveBase(source, base.buildingId, versionInfo, { includeWorldPermissions: b.placement === "world" });
+    exports.set(b.totemId, exported);
   }
   return { characters, merges, exports };
 }
@@ -645,19 +648,27 @@ async function readSource(source, plan, players, bases, versionInfo) {
 // Writing this server (inside one transaction)
 
 async function inventoryState(tx, pawnId) {
+  // Serialize with other Console inventory writes before measuring slots or volume.
+  await tx.query(`
+    select id from dune.inventories
+    where actor_id = $1::bigint and inventory_type = any($2::int[])
+    order by id for update`, [pawnId, TRANSFERABLE_INVENTORY_TYPES]);
   const rows = (await tx.query(`
     select inv.inventory_type, inv.id::text as id, coalesce(inv.max_item_count, -1) as max_item_count,
+           inv.max_item_volume,
            coalesce(array_agg(it.position_index::text) filter (where it.id is not null), '{}') as positions,
            coalesce(array_agg(it.template_id) filter (where it.id is not null), '{}') as templates,
            count(it.id)::int as item_count
     from dune.inventories inv
     left join dune.items it on it.inventory_id = inv.id
-    where inv.actor_id = $1::bigint
-    group by inv.inventory_type, inv.id, inv.max_item_count`, [pawnId])).rows;
+    where inv.actor_id = $1::bigint and inv.inventory_type = any($2::int[])
+    group by inv.id`, [pawnId, TRANSFERABLE_INVENTORY_TYPES])).rows;
   return new Map(rows.map((row) => [Number(row.inventory_type), {
     id: row.id,
     type: Number(row.inventory_type),
     max: Number(row.max_item_count),
+    maxVolume: Number(row.max_item_volume),
+    volume: null,
     positions: new Set(row.positions),
     count: Number(row.item_count),
     templates: new Set(row.templates)
@@ -692,6 +703,23 @@ async function mergeItems(tx, existing, data) {
       report.skipped.push({ id: item.id, templateId: item.template_id, reason: "Target inventory is full." });
       continue;
     }
+    const quantity = Number(item.stack_size);
+    let addedVolume = 0;
+    if (inventory.maxVolume > 0) {
+      const unitVolume = resolvedItemUnitVolume(item.template_id, item.volume_override);
+      if (unitVolume !== 0) {
+        inventory.volume ??= await inventoryVolumeState(tx, inventory.id);
+        if (unitVolume === null || inventory.volume.unknownTemplates.length) {
+          report.skipped.push({ id: item.id, templateId: item.template_id, reason: "Target inventory capacity could not be verified because an item volume is unknown." });
+          continue;
+        }
+        if (quantity > quantityThatFitsByVolume(inventory.maxVolume, inventory.volume.currentVolume, unitVolume)) {
+          report.skipped.push({ id: item.id, templateId: item.template_id, reason: "The full stack exceeds the target inventory's remaining volume." });
+          continue;
+        }
+        addedVolume = unitVolume * quantity;
+      }
+    }
     position ??= freePosition(inventory);
     const inserted = await tx.query(`
       insert into dune.items (inventory_id, stack_size, position_index, template_id, is_new, acquisition_time, stats, quality_level, volume_override)
@@ -700,6 +728,7 @@ async function mergeItems(tx, existing, data) {
     [inventory.id, item.stack_size, position, item.template_id, item.acquisition_time || "0", item.stats || "{}", item.quality_level || "0", item.volume_override]);
     inventory.positions.add(position);
     inventory.count += 1;
+    if (inventory.volume) inventory.volume.currentVolume += addedVolume;
     inventory.templates.add(item.template_id);
     report.transferred.push({ sourceId: item.id, targetId: inserted.rows[0].id, templateId: item.template_id, stackSize: item.stack_size, inventory: INVENTORY_LABELS[inventory.type] || "Backpack" });
   }
@@ -776,7 +805,6 @@ async function resolveCustodian(tx) {
 // actor and building piece by the placement offset, attaches it to the target
 // map partition and removes the base backup row (what the game's
 // base_backup_finish_placing does when a player redeploys it in-game).
-// Returns the placed actors (class and new position) for permission matching.
 async function placeImportedBase(tx, backupId, offset, partition) {
   const linked = "select actor_id from dune.base_backup_linked_actors where id = $1::bigint";
   await tx.query(`
@@ -804,55 +832,27 @@ async function placeImportedBase(tx, backupId, offset, partition) {
           t.landclaim_original_global_location[array_lower(t.landclaim_original_global_location, 1) + 1] + $3::real
       where t.id in (${linked})`, [backupId, offset.x, offset.y]);
   }
-  const placed = (await tx.query(`
-    select a.id::text as id, a.class, (a.transform).location.x as x, (a.transform).location.y as y
-    from dune.actors a where a.id in (${linked})`, [backupId])).rows;
   await tx.query("delete from dune.base_backups where id = $1::bigint", [backupId]);
-  return placed;
 }
 
-const SOURCE_PERMISSIONS_SQL = `
-  with base_actors as (
-    select $1::bigint as id
-    union select p.id from dune.placeables p
-      join dune.actor_fgl_entities af on af.entity_id = p.owner_entity_id and af.slot_name = 'Actor' and af.actor_id = $1::bigint
-    union select bi.building_id from dune.building_instances bi
-      join dune.actor_fgl_entities af on af.entity_id = bi.owner_entity_id and af.slot_name = 'Actor' and af.actor_id = $1::bigint
-  )
-  select pa.actor_id::text as actor_id, a.class, (a.transform).location.x as x, (a.transform).location.y as y,
-         pa.actor_name, pa.actor_type, pa.access_level, pa.is_child,
-         coalesce((select jsonb_agg(jsonb_build_object('playerId', r.player_id::text, 'rank', r.rank))
-                   from dune.permission_actor_rank r where r.permission_actor_id = pa.actor_id), '[]'::jsonb) as ranks
-  from dune.permission_actor pa
-  join dune.actors a on a.id = pa.actor_id
-  where pa.actor_id in (select id from base_actors)`;
-
-const POSITION_TOLERANCE = 5;
-
-// A picked-up base carries no permissions; the game recreates them when a
-// player redeploys it. A base placed directly gets the source server's access
-// rows back: actors are matched by class and shifted position, the owner rank
-// goes to the new owner and co-owners are kept when they exist here too.
-async function restorePermissions(tx, rows, analysisBase, placed, offset, ownerControllerId, controllerMap) {
+// The import allocates a new actor id for each transfer id. Reuse that mapping
+// so access follows the exact actor even for identical or stacked placeables.
+export async function restoreWorldPermissions(tx, rows, analysisBase, actorIds, ownerControllerId, controllerMap) {
   const sourceOwner = analysisBase.owner?.controllerId || null;
   const result = { actors: 0, ranks: 0, droppedRanks: 0, unmatched: 0 };
-  const used = new Set();
   for (const row of rows) {
-    const match = placed.find((actor) => !used.has(actor.id) && actor.class === row.class
-      && Math.abs(Number(actor.x) - (Number(row.x) + offset.x)) < POSITION_TOLERANCE
-      && Math.abs(Number(actor.y) - (Number(row.y) + offset.y)) < POSITION_TOLERANCE);
-    if (!match) { result.unmatched += 1; continue; }
-    used.add(match.id);
+    const actorId = actorIds.get(row.transfer_id);
+    if (!actorId) throw new ServerTransferError("Could not identify the imported actor for a base permission. The transfer was canceled.", { statusCode: 409, code: "base_permissions_unmapped" });
     await tx.query(`
       insert into dune.permission_actor (actor_id, actor_name, actor_type, access_level, is_child, edited_by_player_id)
       values ($1::bigint, $2, $3, $4, $5, $6::bigint) on conflict do nothing`,
-    [match.id, row.actor_name, row.actor_type, row.access_level, row.is_child, ownerControllerId]);
+    [actorId, row.actor_name, row.actor_type, row.access_level, row.is_child, ownerControllerId]);
     result.actors += 1;
     for (const rank of row.ranks || []) {
       const playerId = rank.playerId === sourceOwner ? ownerControllerId : controllerMap.get(rank.playerId);
       if (!playerId) { result.droppedRanks += 1; continue; }
       await tx.query(`insert into dune.permission_actor_rank (permission_actor_id, player_id, rank)
-        values ($1::bigint, $2::bigint, $3) on conflict do nothing`, [match.id, playerId, rank.rank]);
+        values ($1::bigint, $2::bigint, $3) on conflict do nothing`, [actorId, playerId, rank.rank]);
       result.ranks += 1;
     }
   }
@@ -863,7 +863,8 @@ async function transferBase(tx, planBase, analysisBase, exported, owner, obstacl
   const imported = await importBaseBackup(transactionDb(tx), owner.pawnId, exported.text, {
     allowVersionMismatch: options.allowVersionMismatch,
     serverBuild: options.serverBuild,
-    ownerControllerId: owner.pawnId ? null : owner.controllerId
+    ownerControllerId: owner.pawnId ? null : owner.controllerId,
+    includeActorIds: planBase.placement === "world"
   });
   // The importer lowers statement_timeout for the rest of the transaction.
   await tx.query(`set local statement_timeout = ${TRANSFER_TIMEOUT_MS}`);
@@ -888,9 +889,9 @@ async function transferBase(tx, planBase, analysisBase, exported, owner, obstacl
     report.warnings.push("No overlap-free position was found nearby; the base was kept as a base backup to redeploy in-game.");
     return report;
   }
-  const placed = await placeImportedBase(tx, imported.backupId, position.offset, analysisBase.targetPartition);
+  await placeImportedBase(tx, imported.backupId, position.offset, analysisBase.targetPartition);
   if (position.moved) obstacles.push({ ...analysisBase, location: position, origin: "import" });
-  report.permissions = await restorePermissions(tx, exported.permissions, analysisBase, placed, position.offset,
+  report.permissions = await restoreWorldPermissions(tx, exported.worldPermissions, analysisBase, imported.actorIds,
     String(owner.controllerId || imported.playerControllerId), controllerMap);
   if (report.permissions.droppedRanks) {
     report.warnings.push(`${report.permissions.droppedRanks} access rank(s) of players that do not exist on this server were not copied.`);
@@ -913,12 +914,31 @@ function transactionDb(tx) {
 async function sourceAccountsByController(source) {
   const rows = (await source.query(`
     select ps.player_controller_id::text as controller_id, upper(a."user") as fls
-    from dune.player_state ps join dune.accounts a on a.id = ps.account_id`)).rows;
+    from dune.encrypted_player_state ps join dune.accounts a on a.id = ps.account_id`)).rows;
   return new Map(rows.map((row) => [row.controller_id, row.fls]));
 }
 
 // ---------------------------------------------------------------------------
 // Apply
+
+async function lockDestinationCharacters(tx, plan, players) {
+  try {
+    if (plan.some((player) => player.mode === "create")) {
+      // No character row exists to lock on create. The native importer can
+      // replace an offline character, so block account/character writes from
+      // the fresh validation through commit. Source reads and backup are done.
+      await tx.query("lock table dune.encrypted_accounts, dune.encrypted_player_state in share row exclusive mode nowait");
+    } else if (plan.length) {
+      await tx.query(`
+        select id from dune.encrypted_player_state
+        where id = any($1::bigint[]) order by id for update nowait`,
+      [plan.map(({ fls }) => players.get(fls).existing.characterId)]);
+    }
+  } catch (error) {
+    if (error.code !== "55P03") throw error;
+    throw new ServerTransferError("Character data is busy. Wait for the current operation to finish and try the transfer again.", { statusCode: 409, code: "players_busy" });
+  }
+}
 
 // options.beforeWrite runs after the plan was validated and before anything is
 // written (the HTTP route takes its safety backup there).
@@ -926,12 +946,13 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
   const plan = normalizePlan(rawPlan);
   const analysis = await analyzeServerTransfer(source, target, { details: false });
   const { players, bases } = validatePlan(plan, analysis, options.allowVersionMismatch);
+  const selectedPlayers = plan.players.filter((p) => p.mode !== "skip");
   const data = await readSource(source, plan, players, bases, options.versionInfo || {});
   const sourceAccounts = await sourceAccountsByController(source);
   if (!plan.dryRun) await options.beforeWrite?.();
 
   const report = { ok: true, dryRun: plan.dryRun, players: [], bases: [], warnings: [] };
-  const sourceOnline = plan.players.filter((p) => p.mode !== "skip" && players.get(p.fls).online);
+  const sourceOnline = selectedPlayers.filter((p) => players.get(p.fls).online);
   if (sourceOnline.length) {
     report.warnings.push(`Online on the source server: ${sourceOnline.map((p) => p.fls).join(", ")}. Unsaved in-game progress since the last save is not included.`);
   }
@@ -947,13 +968,28 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
         // The game's transfer functions use unqualified table names.
         await tx.query("set local search_path = dune, public");
         await tx.query(`set local statement_timeout = ${TRANSFER_TIMEOUT_MS}`);
+        await tx.query("set local lock_timeout = '5s'");
+        await lockDestinationCharacters(tx, selectedPlayers, players);
         // FLS id -> this server's character, for base owners and co-owners.
         // By FLS rather than controller id: a base may still rank an older
         // (deleted) character of the same account.
-        const targetPlayers = new Map();
-        for (const info of analysis.players) if (info.existing) targetPlayers.set(info.fls, info.existing);
-        for (const p of plan.players) {
-          if (p.mode === "skip") continue;
+        const targetPlayers = new Map((await tx.query(PLAYERS_SQL)).rows.map((row) => [row.fls, destinationCharacter(row)]));
+        for (const { fls, mode } of selectedPlayers) {
+          const destination = targetPlayers.get(fls);
+          if (mode === "create" && destination) {
+            throw new ServerTransferError("A destination character appeared while preparing the import. Analyze the servers again and choose Merge.", { statusCode: 409, code: "player_exists" });
+          }
+          if (mode === "merge") {
+            const expected = players.get(fls).existing;
+            if (!destination || destination.characterId !== expected.characterId || destination.pawnId !== expected.pawnId || destination.controllerId !== expected.controllerId) {
+              throw new ServerTransferError("The destination character changed while preparing the import. Analyze the servers again.", { statusCode: 409, code: "player_changed" });
+            }
+            if (destination.online) {
+              throw new ServerTransferError("The destination character must finish logging out before it can be changed.", { statusCode: 409, code: "player_online" });
+            }
+          }
+        }
+        for (const p of selectedPlayers) {
           const info = players.get(p.fls);
           if (p.mode === "create") {
             const created = await createCharacter(tx, p.fls, info.characterName, data.characters.get(p.fls));
@@ -962,11 +998,12 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
             continue;
           }
           const merge = data.merges.get(p.fls);
-          const entry = { fls: p.fls, action: "merged", characterName: info.existing.characterName };
-          entry.items = await mergeItems(tx, info.existing, merge);
-          if (p.merge.progression) entry.progression = await mergeProgression(tx, info.existing, merge);
-          if (p.merge.specializations) entry.specializations = await mergeSpecializations(tx, info.existing, merge);
-          if (p.merge.buildingSets) entry.buildingSets = await mergeBuildingSets(tx, info.existing, merge.buildingSets);
+          const destination = targetPlayers.get(p.fls);
+          const entry = { fls: p.fls, action: "merged", characterName: destination.characterName };
+          entry.items = await mergeItems(tx, destination, merge);
+          if (p.merge.progression) entry.progression = await mergeProgression(tx, destination, merge);
+          if (p.merge.specializations) entry.specializations = await mergeSpecializations(tx, destination, merge);
+          if (p.merge.buildingSets) entry.buildingSets = await mergeBuildingSets(tx, destination, merge.buildingSets);
           report.players.push(entry);
         }
         const controllerMap = new Map([...sourceAccounts]

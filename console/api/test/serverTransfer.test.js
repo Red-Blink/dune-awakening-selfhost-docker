@@ -8,6 +8,7 @@ import {
   normalizePlan,
   normalizeSourceSettings,
   openSourceDb,
+  restoreWorldPermissions,
   ServerTransferError
 } from "../src/serverTransfer.js";
 
@@ -20,62 +21,150 @@ test("transfer plans reject duplicate players and bases before any import", () =
   ] }), /base appears more than once/);
 });
 
-test("character transfer dry runs roll back and write failures leave no partial import", async () => {
-  const fls = "9ABCDEF0";
-  const plan = { players: [{ fls, mode: "create" }] };
-  const sourcePlayer = { fls, character_name: "Test", online_status: "Offline", controller_id: "5" };
+const fls = "9ABCDEF0";
+const sourcePlayer = { fls, character_name: "Test", online_status: "Offline", character_id: "4", controller_id: "5", pawn_id: "6" };
+const destinationPlayer = { ...sourcePlayer, character_id: "51", controller_id: "50", pawn_id: "52" };
+const createPlan = { players: [{ fls, mode: "create" }] };
+const mergePlan = { players: [{ fls, mode: "merge" }] };
+
+function transferFixture({ initialPlayers = [], readItems, write } = {}) {
+  let destination = initialPlayers;
+  const sqlCalls = [];
   const read = (sql, players) => {
     if (sql.includes("from dune.applied_patches")) return { rows: [{ checksum: "matching", count: 1 }] };
     if (sql.includes("from dune.player_state")) return { rows: players };
+    if (sql.includes("from dune.encrypted_player_state")) return { rows: players };
     if (sql.includes("from dune.totems") || sql.includes("from dune.world_partition")) return { rows: [] };
     assert.fail(sql);
   };
   const source = {
-    query: async (sql) => read(sql, [sourcePlayer]),
+    query: async (sql) => sql.includes("where inv.actor_id") ? { rows: readItems } : read(sql, [sourcePlayer]),
     transaction: async (fn) => fn({ query: async (sql, args) => {
       assert.match(sql, /character_transfer_export/);
       assert.deepEqual(args, [fls]);
       return { rows: [{ data: "{}" }] };
     } })
   };
+  const target = {
+    query: async (sql) => read(sql, destination),
+    transaction: async (fn) => fn({ query: async (sql, args) => {
+      sqlCalls.push(sql.trim());
+      if (sql.startsWith("set local ") || sql.startsWith("lock table ") || sql.includes("for update nowait")) return { rows: [] };
+      if (sql.includes("from dune.player_state ps")) return read(sql, destination);
+      return write(sql, args);
+    } })
+  };
+  return { source, target, sqlCalls, setDestination: (rows) => { destination = rows; } };
+}
+
+test("character transfer dry runs roll back and write failures leave no partial import", async () => {
   const committed = [];
+  let staged = [];
   let failAfterInsert = false;
   let backups = 0;
-  const target = {
-    query: async (sql) => read(sql, []),
-    transaction: async (fn) => {
-      const staged = [];
-      const result = await fn({ query: async (sql, args) => {
-        if (sql.startsWith("set local ")) return { rows: [] };
-        if (sql.includes("character_transfer_import")) {
-          assert.deepEqual(args, ["{}", fls, "Test"]);
-          staged.push(fls);
-          return { rows: [{ id: "50" }] };
-        }
-        if (sql.includes("where player_controller_id")) {
-          if (failAfterInsert) throw new Error("simulated write failure");
-          return { rows: [{ character_id: "51", pawn_id: "52" }] };
-        }
-        assert.fail(sql);
-      } });
-      committed.push(...staged);
-      return result;
+  const { source, target } = transferFixture({ write: (sql, args) => {
+    if (sql.includes("character_transfer_import")) {
+      assert.deepEqual(args, ["{}", fls, "Test"]);
+      staged.push(fls);
+      return { rows: [{ id: "50" }] };
     }
+    if (sql.includes("where player_controller_id")) {
+      if (failAfterInsert) throw new Error("simulated write failure");
+      return { rows: [{ character_id: "51", pawn_id: "52" }] };
+    }
+    assert.fail(sql);
+  } });
+  const transaction = target.transaction;
+  target.transaction = async (fn) => {
+    staged = [];
+    const result = await transaction(fn);
+    committed.push(...staged);
+    return result;
   };
   const options = { beforeWrite: async () => { backups += 1; } };
-  assert.equal((await applyServerTransfer(source, target, plan, options)).players[0].characterId, "51");
+  assert.equal((await applyServerTransfer(source, target, createPlan, options)).players[0].characterId, "51");
   assert.deepEqual(committed, []);
   assert.equal(backups, 0);
 
   failAfterInsert = true;
-  await assert.rejects(applyServerTransfer(source, target, { ...plan, dryRun: false }, options), /simulated write failure/);
+  await assert.rejects(applyServerTransfer(source, target, { ...createPlan, dryRun: false }, options), /simulated write failure/);
   assert.deepEqual(committed, []);
   assert.equal(backups, 1);
 
   failAfterInsert = false;
-  assert.equal((await applyServerTransfer(source, target, { ...plan, dryRun: false }, options)).dryRun, false);
+  assert.equal((await applyServerTransfer(source, target, { ...createPlan, dryRun: false }, options)).dryRun, false);
   assert.deepEqual(committed, [fls]);
   assert.equal(backups, 2);
+});
+
+test("transfer refuses a destination character created during backup before invoking the game importer", async () => {
+  const { source, target, sqlCalls, setDestination } = transferFixture({ write: assert.fail });
+  await assert.rejects(applyServerTransfer(source, target, { ...createPlan, dryRun: false }, {
+    beforeWrite: async () => setDestination([destinationPlayer])
+  }), { statusCode: 409, code: "player_exists" });
+  const lockIndex = sqlCalls.findIndex((sql) => sql.includes("lock table dune.encrypted_accounts, dune.encrypted_player_state"));
+  assert.ok(lockIndex >= 0 && lockIndex < sqlCalls.findIndex((sql) => sql.includes("from dune.player_state")));
+  assert.equal(sqlCalls.some((sql) => sql.includes("character_transfer_import")), false);
+});
+
+test("merge refuses a replacement character or a login that began during backup", async () => {
+  for (const [destination, code] of [
+    [{ ...destinationPlayer, character_id: "57" }, "player_changed"],
+    [{ ...destinationPlayer, online_status: "Online" }, "player_online"],
+    [{ ...destinationPlayer, online_status: "LoggingOut" }, "player_online"]
+  ]) {
+    const { source, target, sqlCalls, setDestination } = transferFixture({ initialPlayers: [destinationPlayer], write: assert.fail });
+    await assert.rejects(applyServerTransfer(source, target, { ...mergePlan, dryRun: false }, {
+      beforeWrite: async () => setDestination([destination])
+    }), { statusCode: 409, code });
+    assert.ok(sqlCalls.some((sql) => sql.includes("for update nowait")));
+    assert.equal(sqlCalls.some((sql) => sql.startsWith("lock table")), false);
+  }
+});
+
+test("merge measures existing inventory volume and skips entire stacks that no longer fit", async () => {
+  const stack = (id, stack_size, volume_override) => ({
+    id, template_id: "AluminiumBar", inventory_type: 0, stack_size, volume_override
+  });
+  const inserts = [];
+  const { source, target } = transferFixture({
+    initialPlayers: [destinationPlayer],
+    readItems: [stack("101", "3", 2), stack("102", "2", 2), stack("103", "1", 2), stack("104", "1", 1)],
+    write: (sql, args) => {
+      if (sql.includes("order by id for update")) return { rows: [{ id: "22" }] };
+      if (sql.includes("from dune.inventories")) {
+        return { rows: [{ id: "22", inventory_type: 0, max_item_count: 10, max_item_volume: 10, item_count: 1, positions: ["0"], templates: ["IronBar"] }] };
+      }
+      if (sql.includes("select template_id, stack_size, volume_override")) {
+        return { rows: [{ template_id: "IronBar", stack_size: "2", volume_override: 1 }] };
+      }
+      if (sql.includes("insert into dune.items")) {
+        inserts.push(args);
+        return { rows: [{ id: String(199 + inserts.length) }] };
+      }
+      assert.fail(sql);
+    }
+  });
+  const plan = { players: [{ fls, mode: "merge", merge: { itemIds: ["101", "102", "103", "104"] } }], dryRun: false };
+  const { items } = (await applyServerTransfer(source, target, plan)).players[0];
+  assert.deepEqual(items.transferred.map((item) => item.sourceId), ["101", "103"]);
+  assert.deepEqual(items.skipped.map((item) => item.id), ["102", "104"]);
+  assert.ok(items.skipped.every((item) => item.reason.includes("remaining volume")));
+  assert.deepEqual(inserts.map((args) => args.slice(0, 3)), [["22", "3", "1"], ["22", "1", "2"]]);
+});
+
+test("world base permissions follow actor ids for vertically aligned containers", async () => {
+  const writes = [];
+  const tx = { query: async (sql, values) => writes.push(values) };
+  const stacked = [
+    { transfer_id: "7", actor_name: "Lower", ranks: [{ playerId: "6", rank: 2 }] },
+    { transfer_id: "8", actor_name: "Upper", ranks: [{ playerId: "5", rank: 1 }, { playerId: "7", rank: 2 }] }
+  ];
+  const restored = await restoreWorldPermissions(tx, stacked, { owner: { controllerId: "5" } },
+    new Map([["8", "102"], ["7", "101"]]), "50", new Map([["6", "60"], ["7", "70"]]));
+  assert.deepEqual(writes.filter((values) => values.length === 3), [["101", "60", 2], ["102", "50", 1], ["102", "70", 2]]);
+  assert.deepEqual(restored, { actors: 2, ranks: 3, droppedRanks: 0, unmatched: 0 });
+  await assert.rejects(restoreWorldPermissions(tx, stacked, {}, new Map(), "50", new Map()), { code: "base_permissions_unmapped" });
 });
 
 

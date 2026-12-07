@@ -796,8 +796,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   // Files whose save (task and reload) is running. Their Save button and
   // Discard Changes stay disabled meanwhile; the ref also stops a second click
   // that lands before the disabled state has rendered.
-  const [savingModifierSources, setSavingModifierSources] = useState<string[]>([]);
-  const savingModifierSourcesRef = useRef(new Set<string>());
+  const [savingModifier, setSavingModifier] = useState(false);
+  const savingModifierRef = useRef(false);
   // The latest render's modifier target and unsaved-edit state. A maps task
   // can run for minutes, so the refresh at its end reads this ref instead of
   // the values captured when the task was queued.
@@ -2106,15 +2106,15 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   function changeModifier(fieldId: string, value: string) {
     modifierSourceById.get(fieldId)?.setDraft((current) => ({ ...current, [fieldId]: value }));
   }
-  async function saveModifierSource(source: string, save: () => Promise<void>) {
-    if (savingModifierSourcesRef.current.has(source)) return;
-    savingModifierSourcesRef.current.add(source);
-    setSavingModifierSources([...savingModifierSourcesRef.current]);
+  async function saveModifierSource(save: () => Promise<void>) {
+    if (savingModifierRef.current) return;
+    savingModifierRef.current = true;
+    setSavingModifier(true);
     try {
       await save();
     } finally {
-      savingModifierSourcesRef.current.delete(source);
-      setSavingModifierSources([...savingModifierSourcesRef.current]);
+      savingModifierRef.current = false;
+      setSavingModifier(false);
     }
   }
   function discardModifierDrafts() {
@@ -3467,11 +3467,11 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
               <p><strong>{modifierDirtyCount} unsaved change{modifierDirtyCount === 1 ? "" : "s"}</strong> <span className="muted">for {modifierTargetLabel}: {dirtyModifierSources.map((source) => `${source.label} (${source.dirty.length})`).join(", ")}</span></p>
               {dirtyModifierSources.some((source) => source.invalid.length > 0) && <p className="error">Enter a supported value within the displayed range before saving.</p>}
               <div className="action-row">
-                {engineDirty.length > 0 && <button disabled={!engineValuesReady || savingModifierSources.includes("engine")} onClick={() => run(() => saveModifierSource("engine", saveEngine))}>Save UserEngine</button>}
-                {gameDirty.length > 0 && <button disabled={invalidGameDirty.length > 0 || !gameValuesReady || savingModifierSources.includes("game")} onClick={() => run(() => saveModifierSource("game", saveGame))}>Save UserGame</button>}
-                {serverCustomDirty.length > 0 && <button disabled={invalidServerCustomDirty.length > 0 || !serverCustomValuesReady || savingModifierSources.includes("serverCustom")} onClick={() => run(() => saveModifierSource("serverCustom", saveServerCustom))}>Save Custom Settings</button>}
-                {spiceFieldsDirty.length > 0 && <button disabled={isUserGameOvermap || invalidSpiceFieldsDirty.length > 0 || !spiceFieldValuesReady || savingModifierSources.includes("spice")} onClick={() => run(() => saveModifierSource("spice", saveSpiceFields))}>Save Spice Fields</button>}
-                <button className="secondary" disabled={savingModifierSources.length > 0} title={savingModifierSources.length > 0 ? "Available once the running save has finished." : undefined} onClick={discardModifierDrafts}>Discard Changes</button>
+                {engineDirty.length > 0 && <button disabled={!engineValuesReady || savingModifier} onClick={() => run(() => saveModifierSource(saveEngine))}>Save UserEngine</button>}
+                {gameDirty.length > 0 && <button disabled={invalidGameDirty.length > 0 || !gameValuesReady || savingModifier} onClick={() => run(() => saveModifierSource(saveGame))}>Save UserGame</button>}
+                {serverCustomDirty.length > 0 && <button disabled={invalidServerCustomDirty.length > 0 || !serverCustomValuesReady || savingModifier} onClick={() => run(() => saveModifierSource(saveServerCustom))}>Save Custom Settings</button>}
+                {spiceFieldsDirty.length > 0 && <button disabled={isUserGameOvermap || invalidSpiceFieldsDirty.length > 0 || !spiceFieldValuesReady || savingModifier} onClick={() => run(() => saveModifierSource(saveSpiceFields))}>Save Spice Fields</button>}
+                <button className="secondary" disabled={savingModifier} title={savingModifier ? "Available once the running save has finished." : undefined} onClick={discardModifierDrafts}>Discard Changes</button>
               </div>
             </div>}
             <div className="modifier-defaults-row">

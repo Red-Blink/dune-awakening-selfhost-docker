@@ -11808,7 +11808,7 @@ async function insertPlannedStackRows(tx, itemColumns, { inventoryId, templateId
 // Game-created rows normally leave volume_override NULL, which means "use the
 // template's catalog volume" rather than zero. Capacity checks must therefore
 // resolve each occupied stack instead of summing only explicit overrides.
-function resolvedItemUnitVolume(templateId, volumeOverride) {
+export function resolvedItemUnitVolume(templateId, volumeOverride) {
   if (volumeOverride !== null && volumeOverride !== undefined) {
     const explicit = Number(volumeOverride);
     if (Number.isFinite(explicit) && explicit >= 0) return explicit;
@@ -11821,7 +11821,7 @@ function resolvedItemUnitVolume(templateId, volumeOverride) {
   return null;
 }
 
-async function inventoryVolumeState(tx, inventoryId) {
+export async function inventoryVolumeState(tx, inventoryId) {
   const result = await tx.query(
     "select template_id, stack_size, volume_override from dune.items where inventory_id = $1",
     [inventoryId]
@@ -11849,7 +11849,7 @@ function requireCompleteInventoryVolume(state) {
 // Volumes originate in PostgreSQL REAL columns, so a mathematically exact
 // final unit can arrive as 0.999999999999 of a unit. Compare fixed micro-units
 // to avoid rejecting that valid last item while still never exceeding capacity.
-function quantityThatFitsByVolume(maxVolume, currentVolume, unitVolume) {
+export function quantityThatFitsByVolume(maxVolume, currentVolume, unitVolume) {
   const scale = 1_000_000;
   const max = Math.round(maxVolume * scale);
   const current = Math.round(currentVolume * scale);

@@ -86,8 +86,9 @@ they run in a transaction that is **always rolled back**.
     - learned building sets (added to the current ones).
 
     Items go into the same container. Worn-gear and loadout items whose slot is taken go into
-    the backpack instead. Unlocks the character already has are skipped. When the target
-    inventory is full, the item is skipped and listed in the result.
+    the backpack instead. The result lists items skipped because an unlock is already owned,
+    the inventory has no free slot, the full stack exceeds the remaining volume, or an item
+    volume could not be verified.
   - **Bases of an existing player:** you choose whether they belong to the existing character,
     or are transferred **without an owner** and assigned manually later.
 - **Bases** are compared with the bases on this server on the same map and dimension.
@@ -116,7 +117,8 @@ they run in a transaction that is **always rolled back**.
   shows exactly what the import would do.
 - **Run Import** asks for confirmation, creates a database safety backup
   (`DB_BACKUP_ORIGIN=server-transfer`) and runs the plan in one transaction. A failure leaves
-  this server unchanged.
+  this server unchanged. If a destination character changed during preparation, analyze both
+  servers again before retrying.
 - Afterwards, restart the affected map server (for example Survival) and let the players log in.
 
 ## Permissions and API

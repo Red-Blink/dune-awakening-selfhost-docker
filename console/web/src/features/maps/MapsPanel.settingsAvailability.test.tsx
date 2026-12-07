@@ -614,6 +614,8 @@ describe("MapsPanel modifier availability", () => {
 
     // An edit to another file while the save runs survives the refresh at its end.
     fireEvent.change(screen.getByLabelText("Fuel Burning Multiplier"), { target: { value: "2.5" } });
+    expect(screen.getByRole("button", { name: "Save UserEngine" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Discard Changes" })).toBeDisabled();
     finishTask();
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save UserGame" })).not.toBeInTheDocument());
     expect(screen.getByLabelText("Fuel Burning Multiplier")).toHaveValue(2.5);
