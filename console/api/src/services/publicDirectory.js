@@ -20,14 +20,12 @@ import { readCharacterTransferSettings, incomingCharacterTransferPolicies } from
 import { readMessageOfTheDay } from "./messageOfTheDay.js";
 import { buildDuneArgs, runDune } from "../runner.js";
 import { writeDiagnostic } from "./diagnosticLog.js";
-import { fitPlayerPortalSnapshot, PLAYER_PORTAL_SNAPSHOT_MAX_BYTES } from "./playerPortalSnapshotFit.js";
 
 const DEFAULT_BASE_URL = "https://dunedocker.app/api/v1/servers";
 const DEFAULT_HEARTBEAT_SECONDS = 30;
 const MAX_BACKOFF_SECONDS = 15 * 60;
 const REQUEST_TIMEOUT_MS = 10000;
-// A near-limit snapshot body needs about 72 KB/s to finish inside the default
-// 10 s window, so the player snapshot upload gets a longer one.
+// Larger player snapshots need a longer timeout than a heartbeat.
 const PLAYER_PORTAL_SNAPSHOT_TIMEOUT_MS = 30000;
 // Time the player snapshot upload may spend in total, so a hung portal cannot
 // hold the heartbeat for (batches x timeout).
@@ -35,13 +33,23 @@ const PLAYER_PORTAL_UPLOAD_BUDGET_MS = 60_000;
 const PLAYER_PORTAL_RETRY_BASE_MS = 30_000;
 const PLAYER_PORTAL_RETRY_MAX_MS = 5 * 60_000;
 const PLAYER_PORTAL_LOG_INTERVAL_MS = 10 * 60_000;
-const PLAYER_PORTAL_SHED_KEYS = {
-  "unlocks.missingResearch": "missingResearch",
-  "unlocks.missingSchematics": "missingSchematics",
-  "storage.items": "storageItems",
-  "journeys.completed": "journeysCompleted",
-  "journeys.current": "journeysCurrent"
-};
+const PLAYER_PORTAL_LEGACY_SNAPSHOT_BYTES = 750 * 1024;
+const PLAYER_PORTAL_LEGACY_REQUEST_BYTES = 900 * 1024;
+const PLAYER_PORTAL_MAX_REQUEST_BYTES = 4 * 1024 * 1024;
+
+function playerPortalLimits(limits) {
+  const { snapshotBytes, requestBytes } = limits || {};
+  if (Number.isSafeInteger(snapshotBytes) && snapshotBytes > 0 &&
+      Number.isSafeInteger(requestBytes) && requestBytes > snapshotBytes &&
+      requestBytes <= PLAYER_PORTAL_MAX_REQUEST_BYTES) {
+    return { snapshotBytes, requestBytes, advertised: true };
+  }
+  return {
+    snapshotBytes: PLAYER_PORTAL_LEGACY_SNAPSHOT_BYTES,
+    requestBytes: PLAYER_PORTAL_LEGACY_REQUEST_BYTES,
+    advertised: false
+  };
+}
 const DIRECTOR_CONFIG_PATH = "/Tools/Battlegroups/Director/BattlegroupDirector/director_config.ini";
 const DIRECTOR_CAPACITY_AWK = "/^\\[[^]]+\\]$/ { print; next } /^(PlayerHardCap|ShouldUpdatePlayerCountOnFls)=/ { print }";
 const BATTLEGROUP_CORE_CONTAINERS = new Set([
@@ -645,7 +653,9 @@ export function createPublicDirectoryReporter(config, options = {}) {
               // upload if the local Market Bot configuration is unavailable.
             }
             const observedAt = new Date(now()).toISOString();
-            const portalContext = await buildPlayerPortalContext(snapshot);
+            const limits = playerPortalLimits(playerPortalStatus.playerPortalLimits);
+            const context = await buildPlayerPortalContext(snapshot);
+            const portalContext = limits.advertised ? { ...context, snapshotBytes: limits.snapshotBytes } : context;
             if (playerPortalStatus.playerPortalMapEnabled !== false && now() - lastPlayerPortalMapUploadAt >= 60_000) {
               try {
                 const mapSnapshot = await collectPlayerPortalMapSnapshot(getDb(), {
@@ -699,50 +709,36 @@ export function createPublicDirectoryReporter(config, options = {}) {
                   return { ...snapshot, data: privateData };
                 })
               : snapshots;
-            // Keep every snapshot under the size the hosted portal stores. This
-            // measures the objects that are actually sent (market overview already
-            // removed above). A snapshot that cannot be made to fit is withheld so
-            // it cannot take a whole batch down with it.
-            portalPhase = "fit";
+            // Keep each account intact and report data too large for the portal.
+            portalPhase = "size";
             const outgoing = [];
             const snapshotBytes = new Map();
-            const fitStats = { accounts: 0, shedAccounts: 0, withheld: 0, unmeasurable: 0, largestOriginalBytes: 0, largestWithheldBytes: 0, shedRows: {} };
+            let accounts = 0, withheld = 0, unmeasurable = 0, largestBytes = 0;
             for (const candidate of Array.isArray(privateSnapshots) ? privateSnapshots : []) {
-              const fit = fitPlayerPortalSnapshot(candidate);
-              fitStats.accounts += 1;
-              fitStats.largestOriginalBytes = Math.max(fitStats.largestOriginalBytes, fit.originalBytes);
-              if (!fit.fits) {
-                fitStats.withheld += 1;
-                if (fit.error) fitStats.unmeasurable += 1;
-                fitStats.largestWithheldBytes = Math.max(fitStats.largestWithheldBytes, fit.originalBytes);
+              accounts += 1;
+              let bytes;
+              let requestBytes;
+              try {
+                bytes = Buffer.byteLength(JSON.stringify(candidate?.data ?? {}));
+                requestBytes = Buffer.byteLength(JSON.stringify({ observedAt, snapshots: [candidate] }));
+              } catch {
+                unmeasurable += 1;
+              }
+              if (requestBytes === undefined || bytes > limits.snapshotBytes || requestBytes > limits.requestBytes ||
+                  (limits.advertised && candidate?.data?.storage?.truncated === true)) {
+                withheld += 1;
+                largestBytes = Math.max(largestBytes, bytes || 0);
+                if (limits.advertised && requestBytes !== undefined && candidate?.accountHash) {
+                  outgoing.push({ accountHash: candidate.accountHash, failure: "snapshot_too_large" });
+                }
                 continue;
               }
-              if (fit.shed.length) {
-                fitStats.shedAccounts += 1;
-                for (const step of fit.shed) {
-                  const key = PLAYER_PORTAL_SHED_KEYS[step.step] || "other";
-                  fitStats.shedRows[key] = (fitStats.shedRows[key] || 0) + step.dropped;
-                }
-              }
-              snapshotBytes.set(fit.snapshot, fit.bytes);
-              outgoing.push(fit.snapshot);
+              snapshotBytes.set(candidate, bytes);
+              outgoing.push(candidate);
             }
-            if (fitStats.withheld) {
+            if (withheld) {
               portalLog("player_portal.snapshot.too_large", {
-                accounts: fitStats.accounts,
-                withheld: fitStats.withheld,
-                unmeasurable: fitStats.unmeasurable,
-                largestBytes: fitStats.largestWithheldBytes,
-                maxBytes: PLAYER_PORTAL_SNAPSHOT_MAX_BYTES
-              });
-            }
-            if (fitStats.shedAccounts) {
-              portalLog("player_portal.snapshot.fitted", {
-                accounts: fitStats.accounts,
-                shedAccounts: fitStats.shedAccounts,
-                largestOriginalBytes: fitStats.largestOriginalBytes,
-                maxBytes: PLAYER_PORTAL_SNAPSHOT_MAX_BYTES,
-                shedRows: fitStats.shedRows
+                accounts, withheld, unmeasurable, largestBytes, maxBytes: limits.snapshotBytes
               });
             }
 
@@ -756,7 +752,7 @@ export function createPublicDirectoryReporter(config, options = {}) {
             const failedHashes = new Set();
             let firstFailure = null;
             let stopUploading = false;
-            for (const batch of playerPortalSnapshotBatches(toSend, observedAt)) {
+            for (const batch of playerPortalSnapshotBatches(toSend, observedAt, limits.requestBytes)) {
               if (!stopUploading && now() - uploadStartedAt >= PLAYER_PORTAL_UPLOAD_BUDGET_MS) {
                 stopUploading = true;
                 firstFailure = firstFailure || { budget: true, ms: Math.max(0, now() - uploadStartedAt) };
@@ -780,7 +776,7 @@ export function createPublicDirectoryReporter(config, options = {}) {
                 // The hosted portal answers 200 even when it keeps nothing. Only a
                 // real integer count below what was sent is a discard; a missing or
                 // differently typed `stored` is unknown, not a failure.
-                const expected = batch.filter((item) => item?.found !== false).length;
+                const expected = batch.filter((item) => item?.found !== false && !item?.failure).length;
                 const stored = result?.stored;
                 if (Number.isSafeInteger(stored) && stored >= 0 && stored < expected) {
                   portalLog("player_portal.upload.discarded", {

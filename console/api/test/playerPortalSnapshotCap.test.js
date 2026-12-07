@@ -12,7 +12,8 @@ import { createPublicDirectoryReporter } from "../src/services/publicDirectory.j
 import { hashFor, makeProdShapedSnapshot, makeSnapshot, sizeOf } from "../test-support/portalSnapshots.js";
 
 const T0 = Date.parse("2026-12-04T12:00:00Z");
-const MAX_BYTES = 700 * 1024;
+const MAX_BYTES = 750 * 1024;
+const HOSTED_LIMITS = { snapshotBytes: 2 * 1024 * 1024, requestBytes: 3 * 1024 * 1024 };
 
 function fixture() {
   const repoRoot = mkdtempSync(join(tmpdir(), "dune-portal-cap-"));
@@ -100,6 +101,7 @@ function harness(overrides = {}) {
         claimed: true,
         playerPortalEnabled: true,
         playerPortalMapEnabled: false,
+        playerPortalLimits: overrides.limits,
         requestedAccountHashes: state.snapshots.map((snapshot) => snapshot.accountHash)
       });
     }
@@ -146,20 +148,19 @@ function iso(offsetMs = 0) {
   return new Date(T0 + offsetMs).toISOString();
 }
 
-for (const threshold of [768_000, 740_000]) {
-  test(`REGRESSION: an account whose snapshot is above the hosted limit is still stored (hosted limit ${threshold})`, async () => {
-    const h = harness({ snapshots: [makeProdShapedSnapshot(hashFor("b")), makeSnapshot({ hash: hashFor("a") })] });
-    h.state.portal = hostedThreshold(threshold, h.stored);
-    try {
-      assert.ok(sizeOf(h.state.snapshots[0]) > threshold, "the fixture is above what the hosted portal keeps");
-      await h.tickAt(0);
-      assert.equal(h.stored.has(hashFor("a")), true, "the small account is stored");
-      assert.equal(h.stored.has(hashFor("b")), true, "the large account is stored, not silently dropped");
-    } finally {
-      h.files.cleanup();
-    }
-  });
-}
+test("a previously oversized account uploads in full under the published limits", async () => {
+  const snapshot = makeProdShapedSnapshot(hashFor("b"));
+  const h = harness({ snapshots: [snapshot], limits: HOSTED_LIMITS });
+  h.state.portal = hostedThreshold(HOSTED_LIMITS.snapshotBytes, h.stored);
+  try {
+    assert.ok(sizeOf(snapshot.data) > MAX_BYTES);
+    await h.tickAt(0);
+    assert.deepEqual(h.stored.get(snapshot.accountHash), snapshot);
+    assert.deepEqual(h.logs, []);
+  } finally {
+    h.files.cleanup();
+  }
+});
 
 test("a snapshot at or under the ceiling is uploaded byte for byte as collected", async () => {
   const snapshot = makeSnapshot({ hash: hashFor("a") });
@@ -174,33 +175,34 @@ test("a snapshot at or under the ceiling is uploaded byte for byte as collected"
   }
 });
 
-test("an oversized snapshot is fitted and logged once with sizes and row counts only", async () => {
+test("an over-limit account is reported without replacing its data", async () => {
   const big = makeProdShapedSnapshot(hashFor("b"));
-  const h = harness({ snapshots: [big, makeSnapshot({ hash: hashFor("a") })] });
+  const h = harness({
+    snapshots: [big, makeSnapshot({ hash: hashFor("a") })],
+    limits: { snapshotBytes: MAX_BYTES, requestBytes: HOSTED_LIMITS.requestBytes },
+    portal: async () => response({ ok: true, stored: 1, rejected: [{ index: 0, reason: "snapshot_too_large" }] })
+  });
   try {
     await h.tickAt(0);
     const [post] = h.snapshotPosts();
     const sent = post.body.snapshots.find((snapshot) => snapshot.accountHash === hashFor("b"));
-    assert.ok(sizeOf(sent) <= MAX_BYTES);
-    assert.equal(sent.data.storage.truncated, true);
+    assert.deepEqual(sent, { accountHash: big.accountHash, failure: "snapshot_too_large" });
     assert.equal(h.logs.length, 1);
     const [record] = h.logs;
-    assert.deepEqual(Object.keys(record), ["at", "event", "accounts", "shedAccounts", "largestOriginalBytes", "maxBytes", "shedRows"]);
+    assert.deepEqual(Object.keys(record), ["at", "event", "accounts", "withheld", "unmeasurable", "largestBytes", "maxBytes"]);
     assert.equal(record.at, iso(0));
-    assert.equal(record.event, "player_portal.snapshot.fitted");
+    assert.equal(record.event, "player_portal.snapshot.too_large");
     assert.equal(record.accounts, 2);
-    assert.equal(record.shedAccounts, 1);
-    assert.equal(record.largestOriginalBytes, sizeOf(big));
+    assert.equal(record.withheld, 1);
+    assert.equal(record.largestBytes, sizeOf(big.data));
     assert.equal(record.maxBytes, MAX_BYTES);
-    assert.ok(Object.values(record.shedRows).every((value) => Number.isInteger(value) && value > 0));
-    assert.ok(Object.keys(record.shedRows).length >= 1);
   } finally {
     h.files.cleanup();
   }
 });
 
 test("a lower hosted limit than the ceiling is reported as a discard, not hidden", async () => {
-  const h = harness({ snapshots: [makeProdShapedSnapshot(hashFor("b"))] });
+  const h = harness({ snapshots: [makeProdShapedSnapshot(hashFor("b"))], limits: HOSTED_LIMITS });
   h.state.portal = hostedThreshold(640_000, h.stored);
   try {
     await h.tickAt(0);
@@ -227,7 +229,7 @@ test("stored 0 for a snapshot is logged as a discard with the exact record and k
       expected: 1,
       stored: 0,
       requestBytes: Buffer.byteLength(body),
-      largestSnapshotBytes: sizeOf(snapshot),
+      largestSnapshotBytes: sizeOf(snapshot.data),
       ms: 0
     }]);
     await h.tickAt(30_000);
@@ -301,7 +303,7 @@ test("a snapshot that cannot be made to fit is withheld, logged, and does not ho
       accounts: 2,
       withheld: 1,
       unmeasurable: 0,
-      largestBytes: sizeOf(hopeless),
+      largestBytes: sizeOf(hopeless.data),
       maxBytes: MAX_BYTES
     });
     await h.tickAt(30_000);
@@ -644,18 +646,13 @@ test("durations in the log are measured from the request that took them", async 
   }
 });
 
-test("the rows reported as shed are exactly the rows missing from what was sent", async () => {
-  const big = makeProdShapedSnapshot(hashFor("b"));
-  const h = harness({ snapshots: [big] });
+test("previously truncated storage does not replace a complete account", async () => {
+  const snapshot = makeSnapshot({ hash: hashFor("b") });
+  snapshot.data.storage = { items: [], truncated: true };
+  const h = harness({ snapshots: [snapshot], limits: HOSTED_LIMITS, portal: async () => response({ ok: true, stored: 0 }) });
   try {
     await h.tickAt(0);
-    const sent = h.snapshotPosts()[0].body.snapshots[0];
-    const record = h.logs[0];
-    assert.deepEqual(record.shedRows, {
-      storageItems: big.data.storage.items.length - sent.data.storage.items.length
-    });
-    assert.deepEqual(sent.data.unlocks, big.data.unlocks, "storage alone was enough, so the unlock lists are whole");
-    assert.equal(sent.data.storage.omittedItemRows, big.data.storage.totalItemRows - sent.data.storage.items.length);
+    assert.deepEqual(h.snapshotPosts()[0].body.snapshots, [{ accountHash: snapshot.accountHash, failure: "snapshot_too_large" }]);
   } finally {
     h.files.cleanup();
   }
