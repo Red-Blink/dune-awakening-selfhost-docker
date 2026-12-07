@@ -56,6 +56,7 @@ export const LEVEL_EXCLUDED_ACTIONS = new Set([
   "backups:import-system",
   "backups:restore-system",
   "backups:set-system-passphrase",
+  "backups:import-transfer",
   "bases:import-backup",
   "bases:edit-backup",
   "bases:export-backup",
