@@ -105,9 +105,7 @@ function resetMapsPageStorage() {
 }
 
 async function openModifiersTab() {
-  const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-  await waitFor(() => expect(modifiers).toBeEnabled());
-  fireEvent.click(modifiers);
+  fireEvent.click(await screen.findByRole("tab", { name: "Modifiers" }));
   await screen.findByLabelText("Applies To");
 }
 

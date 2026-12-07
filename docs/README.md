@@ -101,6 +101,9 @@ by nature, so it gets its own.
 - [PERFORMANCE-TROUBLESHOOTING.md](runtime/PERFORMANCE-TROUBLESHOOTING.md) — Current. Request and memory-limit timing, native log locations, GC investigation, and evidence for cross-map stalls or story ejections.
 - [MULTI-SERVER-SINGLE-PUBLIC-IP.md](runtime/MULTI-SERVER-SINGLE-PUBLIC-IP.md) — Current. Executive overview and detailed SOP for running multiple isolated battlegroups behind one public IPv4, including full per-instance port profiles, NAT/hairpin requirements, UserEngine configuration, validation, rollback, and the `multi-server-config.py` automation helper.
 
+- [KNOWN-GAME-LIMITATIONS.md](runtime/KNOWN-GAME-LIMITATIONS.md) — Observed. Stock game behavior the Console cannot fix, starting with Deep Desert buried treasure inventories that refuse loot operations (issue #241).
+- [CHAT-HISTORY-RESEARCH.md](runtime/CHAT-HISTORY-RESEARCH.md) — Current. The Console's opt-in Map, Guild and Proximity chat history (issue #295): using the viewer, privacy and bounded storage, permissions, and remaining native-client validation; private whispers are never collected.
+
 ## Addons
 
 - [addon-item-grants.md](addons/addon-item-grants.md) — Current. The `admin:grant-items` permissioned addon item grant flow.
@@ -170,4 +173,4 @@ current doc for anything still accurate today.
 
 - [Release Notes](../RELEASE_NOTES.md) — Current. Notes for the latest release.
 - README editions — Current. [English](../README.md), [简体中文](readme/README_zh.md), [繁體中文](readme/README_zh-TW.md), [日本語](readme/README_ja.md), [한국어](readme/README_ko.md), [Türkçe](readme/README_tr.md), [Русский](readme/README_ru.md), [Tiếng Việt](readme/README_vi.md), [ไทย](readme/README_th.md), [Deutsch](readme/README_de.md), [Español](readme/README_es.md), [Français](readme/README_fr.md), [Українська](readme/README_uk.md), [Polski](readme/README_pl.md), [Português (Brasil)](readme/README_pt-BR.md), [العربية](readme/README_ar.md), [فارسی](readme/README_fa.md), [Bahasa Indonesia](readme/README_id.md), [Italiano](readme/README_it.md), [Ελληνικά](readme/README_el.md), [മലയാളം](readme/README_ml.md), [Roman Urdu](readme/README_ur-Latn.md), [Română](readme/README_ro.md): project overview, features, requirements, and installation.
-- [operator-guide.md](operator-guide.md) — Current. End-user/operator guide: Web UI feature tour, readiness and recovery, language settings, bases, backups, updates, community addons, the Public Server Directory, Discord integration, and multi-server hosting. Cross-links the feature docs above rather than duplicating them.
+- [operator-guide.md](operator-guide.md) — Current. End-user/operator guide: Web UI feature tour (including Chat and Webhooks), readiness and recovery, language settings, bases, backups, updates, community addons, the Public Server Directory, Discord integration, and multi-server hosting. Cross-links the feature docs above rather than duplicating them.

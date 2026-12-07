@@ -66,9 +66,7 @@ function resetMapsPageStorage() {
 }
 
 async function openModifiersTab() {
-  const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-  await waitFor(() => expect(modifiers).toBeEnabled());
-  fireEvent.click(modifiers);
+  fireEvent.click(await screen.findByRole("tab", { name: "Modifiers" }));
   await screen.findByLabelText("Applies To");
 }
 
@@ -202,9 +200,9 @@ describe("MapsPanel modifier availability", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
 
     expect(screen.getByText(/completed instance is retired/i)).toBeVisible();
-    expect(screen.getByLabelText("Mode")).toHaveValue("dynamic");
-    expect(screen.queryByRole("option", { name: "Always On" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Overmap Active" })).not.toBeInTheDocument();
+    // The mode is chosen in the table; this map only offers Dynamic and Disabled.
+    fireEvent.click(screen.getByRole("button", { name: /Run mode for Sardaukar Orbital Monitor: Dynamic/ }));
+    expect(within(screen.getByRole("menu")).getAllByRole("menuitemradio").map((item) => item.querySelector("strong")?.textContent)).toEqual(["Dynamic", "Disabled"]);
   });
 
   it("force despawns the whole map instead of only its first partition", async () => {
@@ -249,6 +247,7 @@ describe("MapsPanel modifier availability", () => {
     renderMapsPanel();
 
     expect(await screen.findByText("Loading Maps")).toBeInTheDocument();
+    expect(api.rawUserSettings).not.toHaveBeenCalledWith("engine");
 
     await openModifiersTab();
 

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -329,6 +329,129 @@ test("item image ids cannot escape the images directory", () => {
   // The ordinary path is untouched.
   writeFileSync(join(root, "console/web/public/images/items/PlantFiber.png"), "");
   assert.equal(itemImagePath(root, "PlantFiber"), "/images/items/PlantFiber.png");
+});
+
+// An item without a picture of its own falls back to the game's shared texture
+// for its kind (runtime/data/item-generic-pictures.json), and only then to the
+// unavailable image. The map holds texture names, never paths.
+test("items without their own picture fall back to the shared game texture", () => {
+  const root = fixtureRepo();
+  const items = join(root, "console/web/public/images/items");
+  mkdirSync(join(items, "generic"), { recursive: true });
+  writeFileSync(join(root, "runtime/data/item-generic-pictures.json"), JSON.stringify({
+    items: {
+      B1C3_Atre_Maula_Pistol: "T_UI_IconTmogItemVariant_D",
+      B1C3_Hark_Maula_Pistol: "T_UI_IconTmogItemVariant_D",
+      MTX_B1C3_Smuggler_Kindjal_Variant: "T_UI_IconTmogItemSwatches_D",
+      // Mapped, but the texture file is not shipped: unavailable, not a dead link.
+      Unrelated_Swatch: "T_UI_IconNotShipped_D",
+      // Texture names are plain names: anything with structure is ignored.
+      PlantFiber: "../../../secret",
+      CupOfWater: "generic/T_UI_IconTmogItemVariant_D",
+      SteelBar: 42
+    }
+  }));
+  writeFileSync(join(items, "generic/T_UI_IconTmogItemVariant_D.png"), "");
+  writeFileSync(join(items, "generic/T_UI_IconTmogItemSwatches_D.png"), "");
+  writeFileSync(join(items, "B1C3_Hark_Maula_Pistol.png"), "");
+  writeFileSync(join(root, "secret.png"), "");
+
+  const unavailable = "/images/items/image-unavailable.png";
+  assert.equal(itemImagePath(root, "B1C3_Atre_Maula_Pistol"), "/images/items/generic/T_UI_IconTmogItemVariant_D.png");
+  assert.equal(itemImagePath(root, "MTX_B1C3_Smuggler_Kindjal_Variant"), "/images/items/generic/T_UI_IconTmogItemSwatches_D.png");
+  // The item's own picture always wins over the shared one.
+  assert.equal(itemImagePath(root, "B1C3_Hark_Maula_Pistol"), "/images/items/B1C3_Hark_Maula_Pistol.png");
+  assert.equal(itemImagePath(root, "Unrelated_Swatch"), unavailable);
+  for (const id of ["PlantFiber", "CupOfWater", "SteelBar", "NotInTheMap"]) assert.equal(itemImagePath(root, id), unavailable, id);
+  // The same answer reaches the catalog rows every screen is built from.
+  assert.equal(resolveCatalogItem(root, { itemId: "B1C3_Atre_Maula_Pistol" }).image, "/images/items/generic/T_UI_IconTmogItemVariant_D.png");
+  assert.equal(listCustomizationGrantItems(root).find((row) => row.itemId === "B1C3_Atre_Maula_Pistol")?.image, "/images/items/generic/T_UI_IconTmogItemVariant_D.png");
+});
+
+test("the shared-picture fallback does not weaken the item id rules", () => {
+  const root = fixtureRepo();
+  const items = join(root, "console/web/public/images/items");
+  mkdirSync(join(items, "generic"), { recursive: true });
+  const traversal = ["../../../../../secret", "..\\..\\..\\..\\..\\secret", "images/items/../../secret", "..", ".", "", "a/b"];
+  const map = { items: Object.fromEntries(traversal.map((id) => [id, "T_UI_IconTmogItemVariant_D"])) };
+  writeFileSync(join(root, "runtime/data/item-generic-pictures.json"), JSON.stringify(map));
+  writeFileSync(join(items, "generic/T_UI_IconTmogItemVariant_D.png"), "");
+  writeFileSync(join(root, "secret.png"), "");
+  for (const id of traversal) {
+    assert.equal(itemImagePath(root, id), "/images/items/image-unavailable.png", `id ${JSON.stringify(id)} must not resolve`);
+  }
+  // A missing, empty or malformed map is no fallback, not an error.
+  for (const body of [null, "", "not json", "[]", '{"items":null}', '{"items":["x"]}']) {
+    const bare = fixtureRepo();
+    mkdirSync(join(bare, "console/web/public/images/items/generic"), { recursive: true });
+    writeFileSync(join(bare, "console/web/public/images/items/generic/T_UI_IconTmogItemVariant_D.png"), "");
+    if (body !== null) writeFileSync(join(bare, "runtime/data/item-generic-pictures.json"), body);
+    assert.equal(itemImagePath(bare, "B1C3_Atre_Maula_Pistol"), "/images/items/image-unavailable.png", String(body));
+  }
+});
+
+// Items the game ships no usable icon for. Each id is listed with the reason,
+// and an id leaves the list the day it gets a picture: the test below fails on
+// an id that is listed but already resolves, so the list cannot go stale.
+const NO_PICTURE_ITEMS = {
+  "Building set: the game's only icon is the shared water cistern texture, shown for 196 unrelated items": [
+    "MTX_Neut_Miniature_FremenTroops_Patent", "MTX_LandingPadSet_Patent", "MTX_Atre_Movie_Window_Patent",
+    "MTX_Atreides_Outpost_Bookshelf_Patent", "MTX_Atreides_Outpost_FloorLight_Movie_Patent",
+    "MTX_Atreides_Outpost_DoorFrame_Patent", "Developer_Storage_Container_Patent", "MTX_MaasKharet_Glowglobe_Patent",
+    "MTX_TheGluttonRedLight_Glowglobe_Patent", "MTX_WaterFatManorProjection_Patent", "MTX_ArakeenAlleyway_Carpet_Patent",
+    "MTX_RevMotherFloatingChair_Patent", "MTX_MinotaurMaskWall_Patent", "MTX_DualBladesDeco_Patent",
+    "MTX_DestroyedZanovar_Hologram_Patent", "MTX_BeastRabbanProjection_Patent", "MTX_DukeLetoProjection_Patent",
+    "MTX_PhaedraPortrait_Patent", "MTX_WormMouthWall_Patent", "Console_Placeable_Playstation_Patent",
+    "Console_Placeable_Xbox_Patent", "MTX_Dancer_Projections_pack_Patent", "MTX_Leto_Ceiling_Light_Patent",
+    "MTX_Observer_Building_Set_Extension_Patent", "MTX_Roof_Spire_Pack_1_Patent", "MTX_Roof_Spire_Pack_2_Patent",
+    "MTX_WaterCrisis_Pauls_Throne_Patent", "MTX_Reception_Light_&_Carpet_pack_Patent"
+  ],
+  "The game row names no icon texture": [
+    "T1_UtilityClothing_LeakyStillsuit_Schematic", "T6SchematicFragmentQL2_Schematic", "T6SchematicFragmentQL3_Schematic",
+    "T6SchematicFragmentQL4_Schematic", "T6SchematicFragmentQL5_Schematic", "SardaukarBlade", "Sardaukar_Dagger_CR",
+    "Ghola_NPC_Knife_01", "Ghola_NPC_Knife_02", "Ghola_NPC_Knife_03", "LasFlare"
+  ],
+  "The game's only icon is its work-in-progress badge (T_UI_WIPBadge_D)": ["Emote_Curtsy", "Emote_SocialChat"],
+  "The game's only icon is its generic placeholder (T_UI_PlaceholderIcon_D)": ["ChromiumBuggy_Schematic", "ChromiumSandbike_Schematics"]
+};
+
+test("every catalog item shows a picture or is on the explicit no-picture list", () => {
+  const catalog = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const publicDir = join(REAL_REPO_ROOT, "console/web/public");
+  const noPicture = new Map(Object.entries(NO_PICTURE_ITEMS).flatMap(([reason, ids]) => ids.map((id) => [id, reason])));
+  const ids = new Set(catalog.map((item) => String(item.id)));
+  const unavailable = "/images/items/image-unavailable.png";
+
+  const missing = [];
+  const staleListed = [];
+  for (const id of ids) {
+    const image = itemImagePath(REAL_REPO_ROOT, id);
+    if (image === unavailable) {
+      if (!noPicture.has(id)) missing.push(id);
+      continue;
+    }
+    assert.ok(existsSync(join(publicDir, image)), `${id} resolves to ${image}, which is not in console/web/public`);
+    if (noPicture.has(id)) staleListed.push(id);
+  }
+  assert.deepEqual(missing, [], "catalog items with no picture and no reason on the no-picture list");
+  assert.deepEqual(staleListed, [], "items on the no-picture list that now have a picture: remove them from the list");
+  for (const id of noPicture.keys()) assert.ok(ids.has(id), `${id} is on the no-picture list but not in the catalog`);
+});
+
+test("the shared-picture map only names catalog items and shipped game textures", () => {
+  const map = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/item-generic-pictures.json"), "utf8"));
+  const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => String(item.id)));
+  const generic = join(REAL_REPO_ROOT, "console/web/public/images/items/generic");
+  const items = join(REAL_REPO_ROOT, "console/web/public/images/items");
+  for (const texture of new Set(Object.values(map.items))) {
+    assert.match(texture, /^[A-Za-z0-9_]+$/);
+    assert.ok(existsSync(join(generic, `${texture}.png`)), `${texture}.png is not shipped`);
+  }
+  for (const id of Object.keys(map.items)) {
+    assert.ok(ids.has(id), `${id} is in the shared-picture map but not in the catalog`);
+    // A map entry for an item that has its own picture does nothing: keep the file honest.
+    assert.ok(!existsSync(join(items, `${id}.png`)), `${id} has its own picture, remove it from the shared-picture map`);
+  }
 });
 
 test("ranked physical schematics are distinguished from Grade 0 live grants", () => {
