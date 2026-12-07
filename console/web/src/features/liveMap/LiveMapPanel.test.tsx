@@ -256,6 +256,56 @@ it("hovering a marker previews the overlay, and leaving without clicking closes 
   expect(screen.queryByText("Chani")).not.toBeInTheDocument();
 });
 
+it("lists what a point of interest yields on hover, and nothing for one without a group", async () => {
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    rows: [
+      { id: "c1", type: "poi", name: "Cave", subtype: "Cave", subtypeLabel: "Cave", map: "HaggaBasin", partition_id: 1, x: 100, y: 100, z: 5, yieldGroup: "cave" },
+      { id: "t1", type: "poi", name: "TradingPost", subtype: "TradingPost", subtypeLabel: "Trading Post", map: "HaggaBasin", partition_id: 1, x: 200, y: 200, z: 5, yieldGroup: "trade-post" },
+      { id: "d1", type: "poi", name: "Dojo", subtype: "Dojo", subtypeLabel: "Dojo", map: "HaggaBasin", partition_id: 1, x: 300, y: 300, z: 5 }
+    ],
+    overlays: {},
+    capabilities: { poi: true },
+    poiYields: {
+      cave: [{ id: "FremenComponent2", name: "Micro-sandwich Fabric", image: "/images/items/FremenComponent2.png" }, { id: "FremenComponent1", name: "EMF Generator" }],
+      "trade-post": [{ name: "Vendor" }, { name: "Contract Board" }]
+    },
+    map,
+    maps: { HaggaBasin: map },
+    defaultMap: "HaggaBasin",
+    partitions: [{ map: "HaggaBasin", partition_id: 1, name: "Sietch New", marker_count: 3 }]
+  });
+  renderPanel();
+
+  const cave = await screen.findByRole("button", { name: "POI's: Cave" });
+  expect(screen.queryByText("Found here")).not.toBeInTheDocument();
+  fireEvent.mouseEnter(cave);
+  const list = screen.getByText("Found here").parentElement!;
+  expect(list.querySelectorAll("li")).toHaveLength(2);
+  expect(screen.getByText("Micro-sandwich Fabric")).toBeInTheDocument();
+  expect(screen.getByText("EMF Generator")).toBeInTheDocument();
+  // A picture only where the API sent one.
+  expect(list.querySelectorAll("img")).toHaveLength(1);
+  expect(list.querySelector("img")).toHaveAttribute("src", "/images/items/FremenComponent2.png");
+  fireEvent.mouseLeave(cave);
+  expect(screen.queryByText("Found here")).not.toBeInTheDocument();
+
+  const post = screen.getByRole("button", { name: "POI's: Trading Post" });
+  fireEvent.mouseEnter(post);
+  expect(screen.getByText("Vendor")).toBeInTheDocument();
+  expect(screen.getByText("Contract Board")).toBeInTheDocument();
+  fireEvent.mouseLeave(post);
+
+  const dojo = screen.getByRole("button", { name: "POI's: Dojo" });
+  fireEvent.mouseEnter(dojo);
+  expect(screen.getByText("Dojo", { selector: "strong" })).toBeInTheDocument();
+  expect(screen.queryByText("Found here")).not.toBeInTheDocument();
+  fireEvent.mouseLeave(dojo);
+
+  // Keyboard: Enter pins the overlay, which carries the same list.
+  fireEvent.keyDown(cave, { key: "Enter" });
+  expect(screen.getByText("Found here")).toBeInTheDocument();
+});
+
 it("shows player status beside the player name with distinct online and offline tones", async () => {
   render(<LiveMapPanel
     onError={vi.fn()}

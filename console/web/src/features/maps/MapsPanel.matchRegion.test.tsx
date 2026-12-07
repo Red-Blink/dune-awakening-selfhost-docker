@@ -96,7 +96,21 @@ const CORIOLIS_CYCLE_START_DAY_FIELD = {
 
 const BOTH_CORIOLIS_FIELDS = [CORIOLIS_CYCLE_START_HOUR_FIELD, CORIOLIS_CYCLE_START_DAY_FIELD];
 
+// The Maps page remembers its tab and open groups per viewer; every test
+// starts on the Overview tab with all map groups open.
+function resetMapsPageStorage() {
+  localStorage.removeItem("arrakis.mapsTab");
+  sessionStorage.removeItem("arrakis.mapsModeDrafts");
+  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core", "worlds", "hubs", "dungeons", "story", "dlc", "ecolab", "overland", "events"]));
+}
+
+async function openModifiersTab() {
+  fireEvent.click(await screen.findByRole("tab", { name: "Modifiers" }));
+  await screen.findByLabelText("Applies To");
+}
+
 function renderMapsPanel() {
+  resetMapsPageStorage();
   render(<MapsPanel
     onError={vi.fn()}
     confirmAction={vi.fn().mockResolvedValue(true)}
@@ -107,14 +121,12 @@ function renderMapsPanel() {
   />);
 }
 
+// The Modifiers editor opens on the Global target and loads its UserGame
+// values on its own.
 async function openUserGameGlobalTab(api: Record<string, ReturnType<typeof vi.fn>>) {
   renderMapsPanel();
-  const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-  await waitFor(() => expect(modifiers).toBeEnabled());
-  fireEvent.click(modifiers);
-  fireEvent.click(screen.getByRole("tab", { name: "UserGame" }));
-  const targetSelect = await screen.findByLabelText("Target");
-  fireEvent.change(targetSelect, { target: { value: "__global__::" } });
+  await openModifiersTab();
+  expect(screen.getByLabelText("Applies To")).toHaveValue("__global__::");
   await waitFor(() => expect(api.userGame).toHaveBeenCalled());
 }
 
@@ -137,6 +149,16 @@ function hourRadiogroup() {
 }
 function dayRadiogroup() {
   return screen.getByRole("radiogroup", { name: "Match Region for Cycle Start Day" });
+}
+
+// Number fields carry a slider with the same value; these find the typed field.
+function getNumberInput(value: string) {
+  const input = screen.getAllByDisplayValue(value).find((element) => (element as HTMLInputElement).type === "number");
+  if (!input) throw new Error(`No number field shows ${value}`);
+  return input;
+}
+function findNumberInput(value: string) {
+  return waitFor(() => getNumberInput(value));
 }
 
 beforeEach(() => {
@@ -181,7 +203,7 @@ describe("MapsPanel Match Region toggle -- Cycle Start Hour", () => {
 
     await openUserGameGlobalTab(api);
 
-    const hourInput = await screen.findByDisplayValue("10");
+    const hourInput = await findNumberInput("10");
     expect(hourInput).toBeDisabled();
     expect(within(hourRadiogroup()).getByRole("radio", { name: "On" })).toBeChecked();
     // Migration is server-side only (see server.js's migrateCoriolisRegionFields)
@@ -197,7 +219,7 @@ describe("MapsPanel Match Region toggle -- Cycle Start Hour", () => {
 
     await openUserGameGlobalTab(api);
 
-    const hourInput = await screen.findByDisplayValue("5");
+    const hourInput = await findNumberInput("5");
     expect(hourInput).toBeEnabled();
     expect(within(hourRadiogroup()).getByRole("radio", { name: "Off" })).toBeChecked();
     expect(api.saveUserSettings).not.toHaveBeenCalled();
@@ -213,7 +235,7 @@ describe("MapsPanel Match Region toggle -- Cycle Start Hour", () => {
 
     await openUserGameGlobalTab(api);
 
-    const hourInput = await screen.findByDisplayValue("11");
+    const hourInput = await findNumberInput("11");
     expect(hourInput).toBeEnabled();
     expect(within(hourRadiogroup()).getByRole("radio", { name: "Off" })).toBeChecked();
     expect(api.saveUserSettings).not.toHaveBeenCalled();
@@ -226,11 +248,11 @@ describe("MapsPanel Match Region toggle -- Cycle Start Hour", () => {
     (setupApi.state as ReturnType<typeof vi.fn>).mockResolvedValue({ files: {}, config: {}, serverConfig: { SERVER_REGION: "North America" } });
 
     await openUserGameGlobalTab(api);
-    await screen.findByDisplayValue("10");
+    await findNumberInput("10");
 
     fireEvent.click(within(hourRadiogroup()).getByRole("radio", { name: "Off" }));
 
-    const hourInput = await screen.findByDisplayValue("10");
+    const hourInput = await findNumberInput("10");
     expect(hourInput).toBeEnabled();
   });
 
@@ -241,11 +263,11 @@ describe("MapsPanel Match Region toggle -- Cycle Start Hour", () => {
     (setupApi.state as ReturnType<typeof vi.fn>).mockResolvedValue({ files: {}, config: {}, serverConfig: { SERVER_REGION: "North America" } });
 
     await openUserGameGlobalTab(api);
-    await screen.findByDisplayValue("14");
+    await findNumberInput("14");
 
     fireEvent.click(within(hourRadiogroup()).getByRole("radio", { name: "On" }));
 
-    const hourInput = await screen.findByDisplayValue("10");
+    const hourInput = await findNumberInput("10");
     expect(hourInput).toBeDisabled();
     expect(api.saveUserSettings).not.toHaveBeenCalled();
   });
@@ -262,7 +284,7 @@ describe("MapsPanel Match Region toggle -- Cycle Start Day", () => {
 
     await openUserGameGlobalTab(api);
 
-    const dayInput = await screen.findByDisplayValue("2");
+    const dayInput = await findNumberInput("2");
     expect(dayInput).toBeDisabled();
     expect(within(dayRadiogroup()).getByRole("radio", { name: "On" })).toBeChecked();
     expect(api.saveUserSettings).not.toHaveBeenCalled();
@@ -285,7 +307,7 @@ describe("MapsPanel Match Region toggle -- Cycle Start Day", () => {
 
     await openUserGameGlobalTab(api);
 
-    const dayInput = await screen.findByDisplayValue("3");
+    const dayInput = await findNumberInput("3");
     expect(dayInput).toBeDisabled();
     expect(within(dayRadiogroup()).getByRole("radio", { name: "On" })).toBeChecked();
     expect(api.saveUserSettings).not.toHaveBeenCalled();
@@ -305,7 +327,7 @@ describe("MapsPanel Match Region toggle -- Cycle Start Day", () => {
 
     await openUserGameGlobalTab(api);
 
-    const dayInput = await screen.findByDisplayValue("3");
+    const dayInput = await findNumberInput("3");
     expect(dayInput).toBeEnabled();
     expect(within(dayRadiogroup()).getByRole("radio", { name: "Off" })).toBeChecked();
     expect(api.saveUserSettings).not.toHaveBeenCalled();
@@ -319,7 +341,7 @@ describe("MapsPanel Match Region toggle -- Cycle Start Day", () => {
 
     await openUserGameGlobalTab(api);
 
-    const dayInput = await screen.findByDisplayValue("6");
+    const dayInput = await findNumberInput("6");
     expect(dayInput).toBeEnabled();
     expect(within(dayRadiogroup()).getByRole("radio", { name: "Off" })).toBeChecked();
     expect(api.saveUserSettings).not.toHaveBeenCalled();
@@ -332,11 +354,11 @@ describe("MapsPanel Match Region toggle -- Cycle Start Day", () => {
     (setupApi.state as ReturnType<typeof vi.fn>).mockResolvedValue({ files: {}, config: {}, serverConfig: { SERVER_REGION: "Asia" } });
 
     await openUserGameGlobalTab(api);
-    await screen.findByDisplayValue("2");
+    await findNumberInput("2");
 
     fireEvent.click(within(dayRadiogroup()).getByRole("radio", { name: "Off" }));
 
-    const dayInput = await screen.findByDisplayValue("2");
+    const dayInput = await findNumberInput("2");
     expect(dayInput).toBeEnabled();
   });
 
@@ -347,11 +369,11 @@ describe("MapsPanel Match Region toggle -- Cycle Start Day", () => {
     (setupApi.state as ReturnType<typeof vi.fn>).mockResolvedValue({ files: {}, config: {}, serverConfig: { SERVER_REGION: "Asia" } });
 
     await openUserGameGlobalTab(api);
-    await screen.findByDisplayValue("6");
+    await findNumberInput("6");
 
     fireEvent.click(within(dayRadiogroup()).getByRole("radio", { name: "On" }));
 
-    const dayInput = await screen.findByDisplayValue("2");
+    const dayInput = await findNumberInput("2");
     expect(dayInput).toBeDisabled();
     expect(api.saveUserSettings).not.toHaveBeenCalled();
   });
@@ -367,10 +389,10 @@ describe("MapsPanel Match Region -- Hour and Day toggles are independent", () =>
     (setupApi.state as ReturnType<typeof vi.fn>).mockResolvedValue({ files: {}, config: {}, serverConfig: { SERVER_REGION: "North America" } });
 
     await openUserGameGlobalTab(api);
-    await screen.findByDisplayValue("10");
+    await findNumberInput("10");
 
-    const hourInput = screen.getByDisplayValue("10");
-    const dayInput = screen.getByDisplayValue("6");
+    const hourInput = getNumberInput("10");
+    const dayInput = getNumberInput("6");
     expect(hourInput).toBeDisabled();
     expect(dayInput).toBeEnabled();
     expect(within(hourRadiogroup()).getByRole("radio", { name: "On" })).toBeChecked();
@@ -380,9 +402,9 @@ describe("MapsPanel Match Region -- Hour and Day toggles are independent", () =>
     // and must not touch the hour field's own locked value or state at all.
     fireEvent.click(within(dayRadiogroup()).getByRole("radio", { name: "On" }));
 
-    await waitFor(() => expect(screen.getByDisplayValue("3")).toBeDisabled());
+    await waitFor(() => expect(getNumberInput("3")).toBeDisabled());
     expect(within(hourRadiogroup()).getByRole("radio", { name: "On" })).toBeChecked();
-    expect(screen.getByDisplayValue("10")).toBeDisabled();
+    expect(getNumberInput("10")).toBeDisabled();
     expect(api.saveUserSettings).not.toHaveBeenCalled();
   });
 });
