@@ -69,6 +69,7 @@ export const liveMapDomain = Object.freeze({
   liveMapPartitions: duneDb.liveMapPartitions,
   liveMapPartitionRuntimeState: duneDb.liveMapPartitionRuntimeState,
   teleportPlayer: duneDb.teleportPlayer,
+  liveMapTeleportBoundsError: duneDb.liveMapTeleportBoundsError,
   teleportOfflinePlayerToCoords: duneDb.teleportOfflinePlayerToCoords
 });
 

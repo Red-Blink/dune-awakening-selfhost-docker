@@ -1999,6 +1999,8 @@ async function liveMapTeleportPlayerRoute(req, res) {
   if (body.online === true) {
     try {
       const resolved = await duneDb.teleportPlayer(db, playerId, { mode: "coordinates", ...payload });
+      const outside = duneDb.liveMapTeleportBoundsError(resolved.map, payload.x, payload.y);
+      if (outside) return json(res, 400, { error: outside });
       const runtime = await duneDb.liveMapPartitionRuntimeState(db, resolved.partitionId);
       if (runtime.known && (!runtime.exists || !runtime.ready)) {
         return json(res, 409, { error: "The destination partition is offline. Start it through normal in-game travel before teleporting a player there." });
@@ -2014,6 +2016,9 @@ async function liveMapTeleportPlayerRoute(req, res) {
     }
   }
   try {
+    const partition = ((await duneDb.liveMapPartitions(db)).rows || []).find((row) => Number(row.partition_id) === payload.partitionId);
+    const outside = partition && duneDb.liveMapTeleportBoundsError(partition.map, payload.x, payload.y);
+    if (outside) return json(res, 400, { error: outside });
     if (!applyMutationRateLimit(req, res, "live-map.teleport.offline")) return;
     const result = await duneDb.teleportOfflinePlayerToCoords(db, playerId, payload);
     audit(config, req, "live-map.teleport.offline", { playerId, supported: result.supported, x: payload.x, y: payload.y, z: payload.z, partitionId: payload.partitionId });

@@ -13,7 +13,8 @@ and is retained between live polls.
 
 The Deep Desert is not drawn from a picture: it is rendered from the game's own
 map meshes for the layout the current cycle selected, and can be tilted and
-turned. See [Rendered terrain](#rendered-terrain-deep-desert).
+turned. See [Rendered terrain](#rendered-terrain-deep-desert). Hagga Basin is a
+picture. See [The Hagga Basin picture](#the-hagga-basin-picture).
 
 See [API-REFERENCE.md](API-REFERENCE.md#live-map) for the endpoint contract.
 
@@ -393,6 +394,69 @@ map -- silently, since nothing about a stale layout looks broken. The same
 expiry check that suppresses the stale seed nulls the layout, so the Live Map
 falls back to the flat image until the map server restarts.
 
+## Zoom
+
+Each map zooms from the whole map in view up to its own limit: 6x on Hagga
+Basin, where one pixel of the picture covers three on screen, and 8x on every
+other map (`liveMapMaximumZoom`). The slider is logarithmic, so equal travel
+magnifies by an equal factor.
+
+## The Hagga Basin picture
+
+Hagga Basin is one 8448 x 8448 picture, shipped at two levels of detail:
+
+| part | size |
+|---|---|
+| base, 4096 px, WebP: `public/images/maps/hagga-basin.webp` | 1.7 MB |
+| 16 tiles of 2112 px, AVIF: `features/liveMap/tiles/hagga-basin/<column>-<row>.avif` | 4.1 MB |
+
+- **The base is always drawn.** Tiles go over it only once it would be magnified
+  (`zoom x devicePixelRatio > 1`), and only those within 256 px of the view. All
+  16 decode to 285 MB; a 1,100 px frame needs at most nine.
+- **A tile that cannot load is dropped** and the base shows there. A browser
+  without AVIF keeps the base everywhere.
+- **The tiles are imported through Vite**, which earns their URLs the immutable
+  cache. `/images/` is served `no-cache`, so a tile there would be downloaded
+  again on every visit. The base stays there because `image` in the API response
+  must be a fixed address.
+- **The map rect is the game's own map frame widened by 1.5% on every side**,
+  -469,392 to 367,792 on both axes (the frame is -457,200 to 355,600), so the rock
+  that runs past the frame's edge is not cut off. Picture and rect belong
+  together: changing one alone moves every marker and every picked teleport
+  location.
+- **Teleports stop at the game's frame** (`teleportBounds`), not at the
+  picture's edge. See [Player teleport](#player-teleport).
+- **The Player Portal snapshot keeps the previous Hagga Basin image path and
+  rect** (`PLAYER_PORTAL_HAGGA_MAP` in `publicDirectory.js`), because the portal
+  site is not in this repo and may draw its own copy of that picture. The region
+  outlines are left out of it too, since that picture has them painted in.
+
+The picture carries no overlays; two layers draw them over it:
+
+- **Regions:** the game's twelve areas (`haggaBasinRegions.js`), outlined and
+  named, switched by **Regions** in the legend (on by default). From the
+  `Survival_1_AreaDefinedSplines` actors; area ids and names match
+  `hagga-regions.json`, which labels vehicles.
+- **Hazard Zones:** the areas the game's own map draws
+  (`features/liveMap/hazards/hagga-basin.json`, from
+  `DA_WorldMap_AreasData_Survival_1`): 113 quicksand, 34 drumsand and 3
+  radiation areas, each the union of circles and rotated boxes. Quicksand is
+  striped, drumsand filled with a dotted edge, radiation tinted yellow with a
+  dashed edge. They replace the Hazard Zones markers on this map and follow the
+  same legend row and sub-types (`Hazard_Quicksand`, `Hazard_Drumsand`,
+  `Hazard_Radiation`), off by default. On this map the legend shows each
+  sub-type's area style and counts areas, not markers. The row only shows when
+  the database holds hazard markers.
+
+**How it was made.** The game ships no such picture. It is rendered from the
+map's own mesh diorama, with the sand from the landscape's heights, each
+region's sand colour matched to the game's own capture of the map, and the rock
+painted with its baked diffuse. About 2% of the rock has no baked colour and is
+filled with the surrounding rock's. The landscape's heights stop at the frame,
+so in the 12,192 uu past it the strip just inside is carried outward, fading
+into the frame's edge; rock there is the map's own. The renderer is
+developer-only and not in the repo; it needs the game's paks.
+
 ## Rendered terrain (Deep Desert)
 
 The Deep Desert is drawn from the game's own map meshes for whichever layout the
@@ -737,6 +801,14 @@ under the cursor rather than from the flat map, and nothing past the map's edge
 can be picked. What is sent is unchanged. See
 [Tilt and rotation](#tilt-and-rotation).
 
+**Nothing past a map's teleport bounds can be picked or dragged to.** They are
+the map config's `teleportBounds`, else its rect. Hagga Basin's picture reaches
+12,192 uu past the game's frame, and its bounds are the frame itself: a
+double-click in that margin picks nothing, and a player dropped there goes back
+where it was. `POST /api/map/teleport-player` refuses a position outside the
+bounds of the destination's map with a 400, so a request that skips the panel
+is refused too.
+
 ## Related
 
 - [API-REFERENCE.md](API-REFERENCE.md#live-map) -- full HTTP API reference.
@@ -749,6 +821,7 @@ Feature-level changes to the Live Map, newest first.
 
 | Release | Date | Change |
 |---|---|---|
+| Unreleased | 2026-12 | **Hagga Basin redrawn at 8448 px** (the old picture held 1152 px of detail), with detail tiles loaded as the map is magnified and the map rect corrected to the game's own frame plus 1.5% each side, so markers sit on their landmarks and the edge's rock is not cut off. Zoom limit per map (Hagga Basin 6x); the zoom slider is logarithmic. Region outlines and hazard areas (quicksand, drumsand, radiation) are drawn from the game's data instead of being painted into the picture. `hagga-basin.png` is removed. |
 | v1.4.47 | 2026-10 | Instances under 8 pixels across draw with a reduced triangle list built at load: 15-45% less frame time on the views that were slowest. |
 | v1.4.47 | 2026-10 | Sand height fields are stored as one shared base plus each layout's differences: terrain assets drop from 16.0 MB to 11.5 MB, and a Coriolis reset re-fetches about 0.24 MB instead of 0.65 MB. |
 | v1.4.47 | 2026-10 | **Sector grid corrected** to the game's measured grid (about 269,650 x 269,217 uu cells). It was 250,000 uu cells, which mislabelled anything more than a fraction of a cell from the centre. **Map rect widened** to that grid, about 90,000 uu further each way, so the whole of every edge sector shows, row A in the south included. The Vehicles page now uses the same grid. |

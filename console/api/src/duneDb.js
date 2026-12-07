@@ -10,6 +10,7 @@ import { clampInt, writeJsonAtomic } from "./jsonStore.js";
 import { isFiefClaimPlaceable } from "./blueprintSafety.js";
 import { journeyCards, planJourneyChange } from "./duneDb/journeyProgress.js";
 import { withLiveMapSector } from "./liveMapSector.js";
+import { HAGGA_BASIN_REGIONS } from "./haggaBasinRegions.js";
 import { POLAR_SINK_REGIONS } from "./polarSinkRegions.js";
 import { renderPlayerMessageTemplate } from "./services/messageTemplate.js";
 import { CARE_PACKAGE_SERVER_PERSONA, FUNCOM_GM_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
@@ -3691,14 +3692,19 @@ const LIVE_MAP_CONFIGS = {
     key: "HaggaBasin",
     label: "Hagga Basin",
     actorMap: "HaggaBasin",
-    image: "/images/maps/hagga-basin.png",
+    image: "/images/maps/hagga-basin.webp",
     width: 4096,
     height: 4096,
-    minX: -456752.21,
-    maxX: 354547.46,
-    minY: -450630.14,
-    maxY: 353821.95,
+    // The game's own map frame (-457200..355600) and 1.5% of it, 12,192 uu, on every
+    // side, which is what the image was rendered to. The two change together.
+    minX: -469392,
+    maxX: 367792,
+    minY: -469392,
+    maxY: 367792,
     flipY: false,
+    regions: HAGGA_BASIN_REGIONS,
+    // The picture reaches past the game's frame; teleports stop at the frame.
+    teleportBounds: { minX: -457200, maxX: 355600, minY: -457200, maxY: 355600 },
     defaultPartitionId: 1
   },
   DeepDesert: {
@@ -3761,6 +3767,19 @@ export function liveMapConfigPayload(selected = "") {
 // listed a partition once something existed inside it, so a brand-new
 // instance was invisible in the Partition dropdown (confirmed live: a
 // second Hagga Basin partition with 0 actors never appeared at all).
+/**
+ * Why a Live Map teleport to (x, y) on this actor map is refused, or null. The
+ * limit is the map's `teleportBounds`, else its rect; an unknown map is not limited.
+ */
+export function liveMapTeleportBoundsError(actorMap, x, y) {
+  const map = Object.values(LIVE_MAP_CONFIGS).find((config) => config.actorMap === actorMap || config.key === actorMap);
+  if (!map) return null;
+  const bounds = map.teleportBounds || map;
+  return x >= bounds.minX && x <= bounds.maxX && y >= bounds.minY && y <= bounds.maxY
+    ? null
+    : `That location is outside ${map.label}'s map.`;
+}
+
 export async function liveMapPartitions(db) {
   if (!(await tableExists(db, "world_partition"))) {
     if (!(await tableExists(db, "actors"))) return { rows: [] };
@@ -4132,6 +4151,7 @@ export async function teleportPlayer(db, id, body = {}, { allowOfflineCoordinate
     z: destination.z,
     yaw: Number.isFinite(destination.yaw) ? destination.yaw : 0,
     partitionId: source.partitionId,
+    map: source.map,
     message: `${source.characterName} will be teleported near ${destination.label}.`
   };
 }

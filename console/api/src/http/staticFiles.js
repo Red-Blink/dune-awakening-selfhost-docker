@@ -13,7 +13,9 @@ const mime = new Map([
   [".css", "text/css; charset=utf-8"],
   [".json", "application/json; charset=utf-8"],
   [".svg", "image/svg+xml"],
-  [".png", "image/png"]
+  [".png", "image/png"],
+  [".webp", "image/webp"],
+  [".avif", "image/avif"]
 ]);
 
 const COMPRESSIBLE_EXTENSIONS = new Set([".html", ".js", ".css", ".json", ".svg"]);

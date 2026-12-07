@@ -29,6 +29,12 @@ test("contentTypeForPath is unaffected by the cache-control change", () => {
   assert.equal(contentTypeForPath("/app/dist/assets/index-abc.js"), "text/javascript; charset=utf-8");
 });
 
+test("contentTypeForPath names the image formats the maps ship in", () => {
+  // nosniff is sent on every response, so an unnamed image type is not guessed.
+  assert.equal(contentTypeForPath("/app/dist/images/maps/hagga-basin.webp"), "image/webp");
+  assert.equal(contentTypeForPath("/app/dist/assets/0-0-abc.avif"), "image/avif");
+});
+
 // A real Writable so createReadStream(...).pipe(res) works as it does against
 // an actual http.ServerResponse, while still capturing writeHead's arguments.
 function fakeResponse() {
