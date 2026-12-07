@@ -1,6 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { PlayerCategoryIconRail } from "./PlayerCategoryIconRail";
+import { PlayerCategoryIconRail, RESEARCH_TAB_ICON_KEY } from "./PlayerCategoryIconRail";
+
+// Every icon file of the rail, found by the build tool without reading any of them.
+const iconFiles = new Set(Object.keys(import.meta.glob("/public/assets/dune/*.png", { query: "?url" })).map((path) => path.replace(/^\/public/, "")));
 
 describe("PlayerCategoryIconRail", () => {
   it("draws a plain category with its icon picture", () => {
@@ -32,6 +35,23 @@ describe("PlayerCategoryIconRail", () => {
     expect(screen.getByTitle("The tab")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByTitle("The category")).toHaveAttribute("aria-pressed", "false");
     expect(document.querySelector(".playerAdmin_iconRailLabel")?.textContent).toBe("Water Discipline Tab");
+  });
+
+  it("draws an entry that names its own icon files with them, in both states, beside a category of the same name", () => {
+    const options = [
+      { value: "Water Discipline", label: "Water Discipline", title: "The category" },
+      { value: "tab:Water Discipline", label: "Water Discipline", title: "The tab", caption: "Water Discipline Tab", iconKey: RESEARCH_TAB_ICON_KEY }
+    ];
+    const { rerender } = render(<PlayerCategoryIconRail options={options} value="" onChange={vi.fn()} />);
+    const src = () => ({ tab: screen.getByTitle("The tab").querySelector("img")?.getAttribute("src"), category: screen.getByTitle("The category").querySelector("img")?.getAttribute("src") });
+    expect(src()).toEqual({ tab: "/assets/dune/water_discipline_tab_icon.png", category: "/assets/dune/water_discipline_icon.png" });
+    rerender(<PlayerCategoryIconRail options={options} value="tab:Water Discipline" onChange={vi.fn()} />);
+    expect(src()).toEqual({ tab: "/assets/dune/water_discipline_tab_icon_selected.png", category: "/assets/dune/water_discipline_icon.png" });
+    expect(screen.getByTitle("The tab").className).not.toContain("playerAdmin_iconRailButton--text");
+    // The file names the tab points at are shipped, and the category's own pair is still there.
+    for (const file of ["water_discipline_tab_icon.png", "water_discipline_tab_icon_selected.png", "water_discipline_icon.png", "water_discipline_icon_selected.png"]) {
+      expect(iconFiles.has(`/assets/dune/${file}`), file).toBe(true);
+    }
   });
 
   it("marks the selected tile with aria-current and the frame class of a text tile, not by colour alone", () => {

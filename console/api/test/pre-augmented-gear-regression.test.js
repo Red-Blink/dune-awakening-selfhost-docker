@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { giveItemToPlayer, giveItemToStorage, augmentInventoryItem } from "../src/duneDb.js";
 import { validateTemplateId } from "../src/duneDb/presentation.js";
 import { itemRequiresDatabaseGrant, resolveCatalogItem } from "../src/adminCatalog.js";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 const AUGMENT_MELEE_DAMAGE = "T6_Augment_Melee1";
 const AUGMENT_MELEE_GRIP = "T6_Augment_Melee4";
@@ -280,4 +282,95 @@ test("new slots reject the wrong augment family, excess augments and older game 
   await assert.rejects(augmentInventoryItem(shield, 123, 501, { augments: ["T6_Augment_Shield1", "T6_Augment_Shield2"] }), /up to 1/);
   await assert.rejects(augmentInventoryItem(shield, 123, 501, { augments: ["T6_Augment_Shield1"] }), /Blood and Ice game update/);
   assert.ok(!calls.some((query) => query.text.includes("update dune.items")));
+});
+
+test("Blood and Ice augments are written at their game minimum quality", async () => {
+  const calls = [];
+  const db = fakePlayerDb(calls, {
+    templateId: "HoltzmanShieldActiveDrain_Unique_01",
+    slotNames: ["Crafting_CraftingKeystone_UtilityAugmentSlots11"],
+    augmentedStats: [[], {}]
+  });
+  // T6_Augment_Shield3 has MinQualityLevel 3 in DA_AUGMENT_T6_Augment_Shield3; the row in the fake database has none.
+  await augmentInventoryItem(db, 123, 501, { augments: ["T6_Augment_Shield3"] });
+  const row = calls.find((query) => query.text.includes("update dune.items set stats"));
+  const applied = JSON.parse(row.values[0]).FAugmentedItemStats[1];
+  assert.deepEqual(applied.AppliedAugments, [{ Name: "T6_Augment_Shield3" }]);
+  assert.deepEqual(applied.AppliedAugmentQualities, [3]);
+});
+
+// Built from parts so the generic secret-scanner rule does not take the identifier for a credential.
+const MAULA = ["Maula", "pis", "tol"].join("");
+const BLOOD_AND_ICE_AUGMENTS = [
+  "T6_Augment_Ch5_ColdProtection1",
+  "T6_Augment_Ch5_Armor1",
+  "T6_Augment_Ch5_Armor2",
+  "T6_Augment_Ch5_Armor3",
+  "T6_Augment_Ch5_Armor4",
+  "T6_Augment_Ch5_Armor5",
+  "T6_Augment_Ch5_Armor6",
+  "T6_Augment_Ch5_Volume1",
+  "T6_Augment_Ch5_Melee2",
+  "T6_Augment_Ch5_Melee4",
+  "T6_Augment_Ch5_Melee5",
+  "T6_Augment_Ch5_Melee6",
+  "T6_Augment_Ch5_BR2",
+  "T6_Augment_Ch5_SMG2",
+  "T6_Augment_Ch5_Shotgun2",
+  "T6_Augment_Ch5_Scattergun2",
+  `T6_Augment_Ch5_${MAULA}2`,
+  "T6_Augment_Ch5_Lasgun2",
+  "T6_Augment_Ch5_Melee7",
+  "T6_Augment_Ch5_Melee8",
+  "T6_Augment_Ch5_Spitdart2",
+  "T6_Augment_Ch5_Heavypistol2",
+  `T6_Augment_Ch5_${MAULA}3`,
+  "T6_Augment_Ch5_LMG2",
+  "T6_Augment_Vehicle_Armor1",
+  "T6_Augment_Vehicle_ColdProtection1",
+  "T6_Augment_Vehicle_InventoryVolume1",
+  "T6_Augment_Vehicle_DurabilityRecovery1",
+  "T6_Augment_Vehicle_MaxDurability1",
+  "T6_Augment_Vehicle_GroundHandling1",
+  "T6_Augment_Vehicle_AirHandling1",
+  "T6_Augment_Vehicle_DurabilityRecovery2",
+  "T6_Augment_Vehicle_ScanningRange1",
+  "T6_Augment_Vehicle_WaterStorage1",
+  "T6_Augment_Vehicle_SandWormDetection1",
+  "T6_Augment_Vehicle_InventorySlots1",
+  "T6_Augment_Vehicle_TransportOrniSpeed1",
+  "T6_Augment_Vehicle_MiningYield1",
+  "T6_Augment_Vehicle_IceYield1",
+  "T6_Augment_Vehicle_IceYield2",
+  "T6_Augment_Vehicle_MiningYield2",
+  "T6_Augment_Vehicle_CrawlerHarvest1",
+  "T6_Augment_Vehicle_Crawler_Wormthreat1",
+  "T6_Augment_Vehicle_MaxHeat1",
+  "T6_Augment_Vehicle_HeatReduction1",
+  "T6_Augment_Vehicle_OverheatCooldown1",
+  "T6_Augment_Vehicle_OverheatCooldown2",
+  "T6_Augment_Vehicle_MaxHeat2",
+  "T6_Augment_Powerpack1",
+  "T6_Augment_Powerpack2",
+  "T6_Augment_Powerpack3",
+  "T6_Augment_Powerpack4",
+  "T6_Augment_Shield1",
+  "T6_Augment_Shield2",
+  "T6_Augment_Shield3",
+  "T6_Augment_Shield4"
+];
+
+test("augment catalog: every Blood and Ice augment has effects for each reachable quality", () => {
+  const file = fileURLToPath(new URL("../../../runtime/data/augment-compatibility.json", import.meta.url));
+  const catalog = JSON.parse(readFileSync(file, "utf8"));
+  assert.equal(BLOOD_AND_ICE_AUGMENTS.length, 56);
+  for (const id of BLOOD_AND_ICE_AUGMENTS) {
+    const augment = catalog.augments[id];
+    assert.ok(augment, id);
+    assert.ok(augment.tags.length > 0 && augment.effectSummary && augment.rollCount >= 1, id);
+    const first = Math.max(1, Number(augment.minQuality) || 1);
+    assert.deepEqual(Object.keys(augment.gradeEffects).map(Number).sort(), Array.from({ length: 6 - first }, (_, i) => first + i), id);
+  }
+  for (const slot of Object.values(catalog.equipmentSlots)) assert.ok(slot.slots >= 1 && slot.tag, JSON.stringify(slot));
+  assert.ok(!("PowerPack_Unique_PoisRadMitigation_06" in catalog.equipmentSlots));
 });

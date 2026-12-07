@@ -10,7 +10,9 @@ import { AugmentDropdown } from "../../components/common/AugmentDropdown";
 import { ItemCatalogSelector, ItemGradeSelect, PackageItemPreview, catalogItemId, catalogItemMinimumGrade, catalogItemName, grantItemDurability, itemGrade, normalizeItemGrade, type CatalogItem } from "../../components/common/ItemCatalog";
 import { firstDefined, formatCell } from "../../lib/display";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions } from "../../lib/augmentEligibility";
-import { PlayerCategoryIconRail, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
+import { PlayerCategoryIconRail, RESEARCH_TAB_ICON_KEY, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
+import { RowNameWithPicture } from "./RowNameWithPicture";
+import { itemPictureUrl, researchRowPicture } from "./researchRowPictures";
 import { ResearchCardResult, ResearchTabCardsView, type ResearchCardFocusRequest, type ResearchCardResultState } from "./ResearchTabCardsView";
 import { buildResearchCards, groupFailedMessage, groupConfirmMessage, groupResultLines, isResearchTabValue, researchTabValue, type ResearchCard, type ResearchGroupResult, type ResearchTabEntry, type ResearchTabInfo } from "./researchTabCards";
 import { PlayerDetailTab } from "./PlayerDetailTab";
@@ -30,7 +32,7 @@ import type { RestartGate } from "../server/restartQueueGuard";
 
 const PlayerBasesPanel = lazy(() => import("../bases/BasesPanel").then((module) => ({ default: module.BasesPanel })));
 
-type CraftingRecipeRow = { recipeId: string; displayName: string; category: string; source: string; qualityLevel: number; unlocked: boolean };
+type CraftingRecipeRow = { recipeId: string; itemId: string; displayName: string; category: string; source: string; qualityLevel: number; unlocked: boolean };
 type ResearchItemRow = { itemKey: string; displayName: string; category: string; productGroup: string; tab?: string; stackOf?: string; type: string; unlockedState: string; unlocked: boolean; isNew: boolean; recipeId: string; recipeUnlocked: boolean; unlockKind: string; unlockId: string; unlockMaterialized: boolean; researchPurchased: boolean; locked?: boolean; actionable: boolean; needsUnlockRepair: boolean };
 type SkillModuleCatalogRow = { skillModule: string; category: string; id: string; maxLevel: number };
 type LearnedSkillModuleRow = { module_id?: unknown; moduleId?: unknown; id?: unknown; level?: unknown; rank?: unknown; skill_points_spent?: unknown; skillPointsSpent?: unknown };
@@ -138,6 +140,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_currencyType, playerAdmin_setCurrencyType] = useState("0");
   const [playerAdmin_currencyAmount, playerAdmin_setCurrencyAmount] = useState("100");
   const [playerAdmin_intelAmount, playerAdmin_setIntelAmount] = useState("100");
+  const [playerAdmin_iceAmount, playerAdmin_setIceAmount] = useState("100");
   const [playerAdmin_factionAmount, playerAdmin_setFactionAmount] = useState("100");
   const [playerAdmin_summaryRefreshKey, playerAdmin_setSummaryRefreshKey] = useState(0);
   const [playerAdmin_selectedItem, playerAdmin_setSelectedItem] = useState<CatalogItem | null>(null);
@@ -188,6 +191,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_journeyError, playerAdmin_setJourneyError] = useState("");
   const [unverifiedJourneyBuild, setUnverifiedJourneyBuild] = useState<string>();
   const [playerAdmin_journeyFilter, playerAdmin_setJourneyFilter] = useState("");
+  const [playerAdmin_journeyCategory, playerAdmin_setJourneyCategory] = useState("");
   const [playerAdmin_expandedJourney, playerAdmin_setExpandedJourney] = useState<Record<string, boolean>>({});
   const [playerAdmin_vehicleId, playerAdmin_setVehicleId] = useState("");
   const [playerAdmin_vehicleTemplate, playerAdmin_setVehicleTemplate] = useState("");
@@ -461,6 +465,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       const response = await playersApi.craftingRecipes(dbPlayerId);
       playerAdmin_setCraftingRows((response.rows || []).map((row) => ({
         recipeId: String(row.recipeId || ""),
+        itemId: String(row.itemId || ""),
         displayName: String(row.displayName || row.recipeId || ""),
         category: String(row.category || "Essentials"),
         source: String(row.source || "Unknown"),
@@ -933,6 +938,14 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       </table>
     </div>
   );
+  // The game's own Journey category pictures, one button per box. The rail names the Contract picture "Contract" (its file) and
+  // speaks and shows "Contracts"; nothing is chosen by default, so all four boxes show as before.
+  const playerAdmin_journeyRailOptions: PlayerCategoryRailOption[] = [
+    { value: "story", label: "Story" },
+    { value: "contract", label: "Contract", caption: "Contracts", title: "Contracts" },
+    { value: "codex", label: "Codex" },
+    { value: "tutorial", label: "Tutorial" }
+  ];
   const playerAdmin_toggleBox = (playerAdmin_key: string, playerAdmin_title: string, playerAdmin_children: React.ReactNode) => (
     <div className={`playerAdmin_toggle ${playerAdmin_openToggles[playerAdmin_key] ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" onClick={() => playerAdmin_toggle(playerAdmin_key)}>{playerAdmin_openToggles[playerAdmin_key] ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>{playerAdmin_title}</span></button>
@@ -1151,6 +1164,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       rowKey={(row) => String(row.recipeId)}
       renderCell={(row, col) =>
         col === "recipeId" ? <code>{String(row.recipeId)}</code> :
+        col === "recipeName" ? <RowNameWithPicture src={itemPictureUrl(String(row.itemId || ""))} name={formatCell(row[col])} /> :
         col === "source" ? friendlyCraftingSource(String(row.source)) :
         formatCell(row[col])
       }
@@ -1174,7 +1188,10 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       resizableColumns
       tableClassName="playerAdmin_schematicTable playerAdmin_researchTable"
       rowKey={(row) => String(row.itemKey)}
-      renderCell={(row, col) => col === "itemKey" ? <code>{String(row.itemKey)}</code> : formatCell(row[col])}
+      renderCell={(row, col) =>
+        col === "itemKey" ? <code>{String(row.itemKey)}</code> :
+        col === "researchName" ? <RowNameWithPicture src={researchRowPicture(String(row.itemKey))} name={formatCell(row[col])} /> :
+        formatCell(row[col])}
       secondaryAction={(row) => <InlineActionResult result={playerAdmin_actionResult} resultKey={`research:${row.itemKey}`} />}
       secondaryActionLabel="Result"
       secondaryActionClassName="playerAdmin_schematicResultCell"
@@ -1281,7 +1298,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         label: playerAdmin_researchTabName,
         caption: "Water Discipline Tab",
         title: "The Water Discipline tab of the game's Research screen: its entries in sections, one card each",
-        textOnly: true
+        iconKey: RESEARCH_TAB_ICON_KEY
       });
     }
     if (category === playerAdmin_researchTabName && playerAdmin_researchHasTab) {
@@ -1344,6 +1361,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
           </div>
           {playerAdmin_actionRow("xp", "Give XP", <input type="number" min="1" value={playerAdmin_xpAmount} onChange={(event) => playerAdmin_setXpAmount(event.target.value)} />, "Give", () => playerAdmin_runAction("xp", `Giving ${Number(playerAdmin_xpAmount) || 0} XP to ${playerName}`, () => playerAdmin_runTask(() => playersApi.addXp(actionPlayerId, Number(playerAdmin_xpAmount) || 0)), `${playerName} received ${Number(playerAdmin_xpAmount) || 0} XP.`, { actionType: "Give XP", target: playerName, amount: String(Number(playerAdmin_xpAmount) || 0) }), !playerAdmin_canRunLiveAction, "The player must be online.")}
           {playerAdmin_actionRow("currency", "Give Currency", <><select value={playerAdmin_currencyType} onChange={(event) => playerAdmin_setCurrencyType(event.target.value)}>{playerAdmin_currencyOptions.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}</select><input type="number" min="1" value={playerAdmin_currencyAmount} onChange={(event) => playerAdmin_setCurrencyAmount(event.target.value)} /></>, "Give", () => playerAdmin_runAction("currency", `Giving ${Number(playerAdmin_currencyAmount) || 0} ${playerAdmin_selectedCurrency.label} to ${playerName}`, () => playerAdmin_withSummaryRefresh(() => playersApi.addCurrency(dbPlayerId, { currencyId: playerAdmin_selectedCurrency.id, amount: Number(playerAdmin_currencyAmount) || 0, confirmation: "ADD CURRENCY" })), `${playerName}'s ${playerAdmin_selectedCurrency.label} was updated. Relog required.`, { actionType: `Give ${playerAdmin_selectedCurrency.label}`, target: playerName, amount: String(Number(playerAdmin_currencyAmount) || 0) }), !dbPlayerId, "A relog is required to see the change.")}
+          {playerAdmin_actionRow("ice", <span className="playerAdmin_labelWithInfo"><span>Give Ice</span><InfoTooltip id="give-ice-help" label="About Give Ice">Ice is not a wallet currency like Solari. In the game it is the Processed Ice item (stacks up to 5000), so this gives that item to the player&apos;s inventory, the same as choosing Processed Ice under Give Items.</InfoTooltip></span>, <input type="number" min="1" max="5000" value={playerAdmin_iceAmount} onChange={(event) => playerAdmin_setIceAmount(event.target.value)} />, "Give", () => playerAdmin_runAction("ice", `Giving ${Number(playerAdmin_iceAmount) || 0} Processed Ice to ${playerName}`, () => playerAdmin_runTask(() => playersApi.giveItemId(actionPlayerId, { itemId: "ProcessedIce", quantity: Number(playerAdmin_iceAmount) || 0 })), `${playerName} received ${Number(playerAdmin_iceAmount) || 0} Processed Ice.`, { actionType: "Give Ice", target: playerName, amount: String(Number(playerAdmin_iceAmount) || 0) }), !playerAdmin_canRunLiveAction || !(Number(playerAdmin_iceAmount) >= 1), "The player must be online.")}
           {playerAdmin_actionRow("intel", <span className="playerAdmin_labelWithInfo"><span>Give Intel</span><InfoTooltip id="give-intel-help" label="About Give Intel">Adds available Intel while the player is offline and never exceeds the game&apos;s spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.</InfoTooltip></span>, <input type="number" min="1" value={playerAdmin_intelAmount} onChange={(event) => playerAdmin_setIntelAmount(event.target.value)} />, "Give", () => playerAdmin_runAction("intel", `Giving ${Number(playerAdmin_intelAmount) || 0} Intel to ${playerName}`, () => playerAdmin_withSummaryRefresh(() => playersApi.addIntel(dbPlayerId, { amount: Number(playerAdmin_intelAmount) || 0, confirmation: "ADD INTEL" })), `${playerName}'s Intel was updated and will load on next join.`, { actionType: "Give Intel", target: playerName, amount: String(Number(playerAdmin_intelAmount) || 0) }), !dbPlayerId || playerAdmin_isOnline, "The player must be offline for this database edit.")}
           {playerAdmin_faction && playerAdmin_actionRow("faction", <span className="playerAdmin_labelWithInfo"><span>Give Faction Reputation</span><InfoTooltip id="faction-reputation-help" label="About Faction Reputation">Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.</InfoTooltip></span>, <input type="number" min="1" max="12474" value={playerAdmin_factionAmount} onChange={(event) => playerAdmin_setFactionAmount(event.target.value)} />, "Give", () => playerAdmin_runAction("faction", `Giving ${Number(playerAdmin_factionAmount) || 0} ${playerAdmin_faction.name} reputation to ${playerName}`, () => playerAdmin_withSummaryRefresh(() => playersApi.addFactionReputation(dbPlayerId, { factionId: playerAdmin_faction.id, amount: Number(playerAdmin_factionAmount) || 0, confirmation: "ADD FACTION REPUTATION" })), `${playerName}'s faction reputation and vendor access were synchronized. Estimated rank may be limited by unfinished faction story progression.`, { actionType: "Give Faction Reputation", target: playerAdmin_faction.name, amount: String(Number(playerAdmin_factionAmount) || 0) }), !dbPlayerId || playerAdmin_isOnline, "The player must be offline for this database edit.")}
         </div>)}
@@ -1484,7 +1502,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
           />
         </div>
       )}
-      {playerAdmin_activeTab === "Journey" && <div className="playerAdmin_content"><section className="playerAdmin_box"><h4>Journey Browser</h4><div className="playerAdmin_boxHeaderLine playerAdmin_filterHeaderLine"><p>Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.</p><div className="playerAdmin_filterToolsRow"><input className="playerAdmin_filterTextInput" value={playerAdmin_journeyFilter} onChange={(event) => playerAdmin_setJourneyFilter(event.target.value)} placeholder="Filter by name, ID, status, or dependency" aria-label="Filter Journey Browser" />{playerAdmin_journeyFilter && <button type="button" onClick={() => playerAdmin_setJourneyFilter("")}>Clear</button>}<span className="playerAdmin_note">{playerAdmin_journeyFilterTerms.length ? `${playerAdmin_filteredJourneyEntryCount} of ${playerAdmin_journeyEntryCount}` : playerAdmin_journeyEntryCount} Journey Entr{(playerAdmin_journeyFilterTerms.length ? playerAdmin_filteredJourneyEntryCount : playerAdmin_journeyEntryCount) === 1 ? "y" : "ies"} Detected</span></div></div>{playerAdmin_journeyError && <p className="playerAdmin_note danger">{playerAdmin_journeyError}</p>}{playerAdmin_toggleBox("journey_story", `Story (${playerAdmin_filteredJourneyRows.story.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.story.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.story, playerAdmin_journeyFilterTerms.length ? "No story entries match this filter." : "No story entries were found.", playerAdmin_journeySortStory, playerAdmin_journeyResizeStory))}{playerAdmin_toggleBox("journey_contract", `Contracts (${playerAdmin_filteredJourneyRows.contract.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.contract.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.contract, playerAdmin_journeyFilterTerms.length ? "No contract entries match this filter." : "No contract entries were found.", playerAdmin_journeySortContract, playerAdmin_journeyResizeContract))}{playerAdmin_toggleBox("journey_codex", `Codex (${playerAdmin_filteredJourneyRows.codex.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.codex.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.codex, playerAdmin_journeyFilterTerms.length ? "No codex entries match this filter." : "No codex entries were found.", playerAdmin_journeySortCodex, playerAdmin_journeyResizeCodex))}{playerAdmin_toggleBox("journey_tutorial", `Tutorial (${playerAdmin_filteredJourneyRows.tutorial.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.tutorial.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.tutorial, playerAdmin_journeyFilterTerms.length ? "No tutorial entries match this filter." : "No tutorial entries were found.", playerAdmin_journeySortTutorial, playerAdmin_journeyResizeTutorial))}</section></div>}
+      {playerAdmin_activeTab === "Journey" && <div className="playerAdmin_content"><section className="playerAdmin_box"><h4>Journey Browser</h4><div className="playerAdmin_boxHeaderLine playerAdmin_filterHeaderLine"><p>Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.</p><div className="playerAdmin_filterToolsRow"><input className="playerAdmin_filterTextInput" value={playerAdmin_journeyFilter} onChange={(event) => playerAdmin_setJourneyFilter(event.target.value)} placeholder="Filter by name, ID, status, or dependency" aria-label="Filter Journey Browser" />{playerAdmin_journeyFilter && <button type="button" onClick={() => playerAdmin_setJourneyFilter("")}>Clear</button>}<span className="playerAdmin_note">{playerAdmin_journeyFilterTerms.length ? `${playerAdmin_filteredJourneyEntryCount} of ${playerAdmin_journeyEntryCount}` : playerAdmin_journeyEntryCount} Journey Entr{(playerAdmin_journeyFilterTerms.length ? playerAdmin_filteredJourneyEntryCount : playerAdmin_journeyEntryCount) === 1 ? "y" : "ies"} Detected</span></div></div>{playerAdmin_journeyError && <p className="playerAdmin_note danger">{playerAdmin_journeyError}</p>}<PlayerCategoryIconRail options={playerAdmin_journeyRailOptions} value={playerAdmin_journeyCategory} onChange={(category) => { playerAdmin_setJourneyCategory(category); if (category) playerAdmin_setOpenToggles((current) => ({ ...current, [`journey_${category}`]: true })); }} />{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "story") && playerAdmin_toggleBox("journey_story", `Story (${playerAdmin_filteredJourneyRows.story.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.story.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.story, playerAdmin_journeyFilterTerms.length ? "No story entries match this filter." : "No story entries were found.", playerAdmin_journeySortStory, playerAdmin_journeyResizeStory))}{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "contract") && playerAdmin_toggleBox("journey_contract", `Contracts (${playerAdmin_filteredJourneyRows.contract.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.contract.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.contract, playerAdmin_journeyFilterTerms.length ? "No contract entries match this filter." : "No contract entries were found.", playerAdmin_journeySortContract, playerAdmin_journeyResizeContract))}{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "codex") && playerAdmin_toggleBox("journey_codex", `Codex (${playerAdmin_filteredJourneyRows.codex.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.codex.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.codex, playerAdmin_journeyFilterTerms.length ? "No codex entries match this filter." : "No codex entries were found.", playerAdmin_journeySortCodex, playerAdmin_journeyResizeCodex))}{(!playerAdmin_journeyCategory || playerAdmin_journeyCategory === "tutorial") && playerAdmin_toggleBox("journey_tutorial", `Tutorial (${playerAdmin_filteredJourneyRows.tutorial.length}${playerAdmin_journeyFilterTerms.length ? `/${playerAdmin_journeyRows.tutorial.length}` : ""})`, playerAdmin_journeyTable(playerAdmin_filteredJourneyRows.tutorial, playerAdmin_journeyFilterTerms.length ? "No tutorial entries match this filter." : "No tutorial entries were found.", playerAdmin_journeySortTutorial, playerAdmin_journeyResizeTutorial))}</section></div>}
       {playerAdmin_activeTab === "Combat" && <div className="playerAdmin_content"><section className="playerAdmin_box">{Number(playerAdmin_profile.player_controller_id) > 0 ? <CombatPanel controllerId={String(playerAdmin_profile.player_controller_id)} playerName={playerName} /> : <p className="empty">Combat history is not available for this character.</p>}</section></div>}
       {playerAdmin_activeTab === "Blueprints" && <div className="playerAdmin_content"><section className="playerAdmin_box"><h4>Blueprints</h4><BlueprintsPanel dbPlayerId={dbPlayerId} playerName={playerName} onError={onError} confirmAction={confirmAction} /></section></div>}
       {playerAdmin_activeTab === "Bases" && <div className="playerAdmin_content"><Suspense fallback={<section className="playerAdmin_box"><div className="loading-panel"><span className="spinner" aria-hidden="true" /><strong className="loading-dots">Loading Bases</strong></div></section>}><PlayerBasesPanel key={dbPlayerId} playerId={dbPlayerId} playerName={playerName} embedded onError={onError} confirmAction={confirmAction} restartGate={restartGate} formatMutationResult={formatMutationResult} /></Suspense>{/* Picked-up bases sit with the player's bases rather than in a 13th tab. */}<BaseBackupsView key={`backups-${dbPlayerId}`} playerId={dbPlayerId} playerName={playerName} playerOnline={playerAdmin_isOnline} embedded onError={onError} confirmAction={confirmAction} /></div>}
