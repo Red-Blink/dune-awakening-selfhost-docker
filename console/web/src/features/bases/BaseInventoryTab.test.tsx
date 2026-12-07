@@ -1642,6 +1642,51 @@ describe("BaseInventoryTab", () => {
     await waitFor(() => expect(screen.getByText(/Only 25 of the requested 50 x AzuriteOre fit/)).toBeTruthy());
   });
 
+  // Type-restricted 1.6.0 containers (issue 1418): the server writes nothing for
+  // a refused item and names it in skippedNotAccepted; the tab must say so
+  // instead of claiming the item was given.
+  it("names an item a restricted container refused instead of claiming it was given", async () => {
+    mockInventory();
+    vi.mocked(basesApi.giveContainerItem).mockResolvedValue({
+      supported: true,
+      result: { ok: true, requested: 20, given: 0, clamped: false, skippedNotAccepted: [{ templateId: "AzuriteOre", name: "Azurite Ore" }] }
+    } as never);
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await showGiveFill();
+
+    await pickItem("Item to give", "AzuriteOre");
+    fireEvent.change(screen.getByLabelText("Quantity to give"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Give Item" }));
+
+    await waitFor(() => expect(screen.getByText(/does not accept this item, so it was skipped: Azurite Ore\. Nothing was added/)).toBeTruthy());
+    expect(screen.queryByText(/was given to the container/)).toBeNull();
+  });
+
+  it("keeps the add form open and names the item when a restricted container refuses it", async () => {
+    mockInventory();
+    vi.mocked(basesApi.addContainerItem).mockResolvedValue({
+      supported: true,
+      result: {
+        ok: true, inventoryId: "9001", typeName: "Mineral Vault", group: "storage", requested: 25, clamped: false,
+        skippedNotAccepted: [{ templateId: "ScrapMetal", name: "Scrap Metal" }],
+        message: "Scrap Metal was not added.",
+        addSafety: { safe: true, known: true, map: "HaggaBasin", partitionId: 1, reason: "" }
+      }
+    } as never);
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await openAddPanel();
+    await pickCatalogItem();
+    fireEvent.change(screen.getByLabelText(/Quantity to add/i), { target: { value: "25" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add to container/i }));
+
+    await waitFor(() => expect(screen.getByText(/does not accept this item, so it was skipped: Scrap Metal\. Nothing was added/)).toBeTruthy());
+    expect(addPanel()).toBeTruthy();
+  });
+
   it("does not give an item when the confirmation is declined", async () => {
     mockInventory();
     renderTab();

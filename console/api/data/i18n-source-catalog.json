@@ -2232,6 +2232,7 @@
     "Nothing eligible; no backup was taken.",
     "Nothing is written yet. Press Save to apply, or Discard Changes to undo.",
     "Nothing to unlock: every piece that can be unlocked here is done already.",
+    "Nothing was added to the container.",
     "Nothing was saved. This is what the import would do.",
     "Notification time must be between 1 and 1440 minutes.",
     "Notifications",
@@ -3591,6 +3592,8 @@
     "This character has no customization library on record, so no cosmetic can be shown as Unlocked here.",
     "This claim already exceeds a limit for this map.",
     "This claim contains",
+    "This container does not accept these items, so they were skipped:",
+    "This container does not accept this item, so it was skipped:",
     "This count is from the last load; use Reload to refresh it.",
     "This database schema does not support CHOAM terminal placement.",
     "This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.",
@@ -5161,7 +5164,7 @@
     "{count0} distinct": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1242,
+        "line": 1256,
         "nearby": [
           "Contents",
           "View Contents",
@@ -5815,7 +5818,7 @@
     "A database snapshot, not a live view. Adding an item via \"Add Item to Container\" requires the owning map to be safely stopped first; Give, Fill, and deletion do not, but none of these changes are reflected in-game until the Survival server restarts.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1027,
+        "line": 1041,
         "nearby": [
           "Retry",
           "Base inventory is unsupported by the detected schema.",
@@ -6898,7 +6901,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 693,
+        "line": 694,
         "nearby": [
           "Removing",
           "Add Item to Container",
@@ -6910,7 +6913,7 @@
     "Add an item to this container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1386,
+        "line": 1400,
         "nearby": [
           "Inventory #",
           "slots",
@@ -6919,7 +6922,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1388,
+        "line": 1402,
         "nearby": [
           "slots",
           "Adding items is unavailable for this container.",
@@ -6928,7 +6931,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1794,
+        "line": 1808,
         "nearby": [
           "Filling…",
           "Fill to Capacity",
@@ -7023,7 +7026,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1454,
+        "line": 1468,
         "nearby": [
           "Qty",
           "Delete this stack",
@@ -7033,7 +7036,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1797,
+        "line": 1811,
         "nearby": [
           "Add an item to this container",
           "Adding items is unavailable for this container.",
@@ -7044,7 +7047,7 @@
     "Add Item to Container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 692,
+        "line": 693,
         "nearby": [
           "Item",
           "Removing",
@@ -7128,7 +7131,7 @@
     "Add to Batch": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1748,
+        "line": 1762,
         "nearby": [
           "Quantity to give",
           "Quantity to fill",
@@ -7140,7 +7143,7 @@
     "Add to container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1521,
+        "line": 1535,
         "nearby": [
           "Enter a quantity between 1 and 1,000,000.",
           "Adding…",
@@ -7198,7 +7201,7 @@
     "Adding items is unavailable for this container.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1389,
+        "line": 1403,
         "nearby": [
           "Add an item to this container",
           "item has",
@@ -7207,7 +7210,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1795,
+        "line": 1809,
         "nearby": [
           "Fill to Capacity",
           "Add an item to this container",
@@ -7230,7 +7233,7 @@
     "Adding…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1521,
+        "line": 1535,
         "nearby": [
           "Aug. Grade",
           "Enter a quantity between 1 and 1,000,000.",
@@ -7807,7 +7810,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1049,
+        "line": 1063,
         "nearby": [
           "Volume used",
           "Filter by container group",
@@ -8664,7 +8667,7 @@
     "Appends to the next free slot. Existing stacks are never topped up — this always creates a new slot.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1463,
+        "line": 1477,
         "nearby": [
           "Add Item",
           "slots used",
@@ -9384,7 +9387,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1499,
+        "line": 1513,
         "nearby": [
           "Grade",
           "Augments",
@@ -9486,7 +9489,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 699,
+        "line": 700,
         "nearby": [
           "Item",
           "Grade",
@@ -9496,7 +9499,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1490,
+        "line": 1504,
         "nearby": [
           "Quantity to add",
           "Grade",
@@ -9518,7 +9521,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1554,
+        "line": 1568,
         "nearby": [
           "held",
           "Grade",
@@ -10637,7 +10640,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 637,
+        "line": 638,
         "nearby": [
           "Delete",
           "Remove",
@@ -10647,7 +10650,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 695,
+        "line": 696,
         "nearby": [
           "Add Item to Container",
           "Add",
@@ -10657,7 +10660,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 753,
+        "line": 760,
         "nearby": [
           "Delete Selected Items",
           "Delete",
@@ -10667,7 +10670,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 790,
+        "line": 797,
         "nearby": [
           "Delete All Items",
           "Delete All",
@@ -10677,7 +10680,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 855,
+        "line": 862,
         "nearby": [
           "Give Item",
           "Give",
@@ -10687,7 +10690,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 934,
+        "line": 946,
         "nearby": [
           "Fill Container",
           "Fill",
@@ -10920,7 +10923,7 @@
     "Base inventory is unsupported by the detected schema.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1000,
+        "line": 1014,
         "nearby": [
           "Loading base inventory…",
           "Retry",
@@ -14982,7 +14985,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1287,
+        "line": 1301,
         "nearby": [
           "List",
           "Grid",
@@ -16512,7 +16515,7 @@
     "container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1156,
+        "line": 1170,
         "nearby": [
           "No containers match this filter.",
           "No storage at this base.",
@@ -16532,7 +16535,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 638,
+        "line": 639,
         "nearby": [
           "Remove",
           "Base",
@@ -16542,7 +16545,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 696,
+        "line": 697,
         "nearby": [
           "Add",
           "Base",
@@ -16552,7 +16555,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 754,
+        "line": 761,
         "nearby": [
           "Delete",
           "Base",
@@ -16562,7 +16565,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 791,
+        "line": 798,
         "nearby": [
           "Delete All",
           "Base",
@@ -16572,7 +16575,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 856,
+        "line": 863,
         "nearby": [
           "Give",
           "Base",
@@ -16582,7 +16585,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 935,
+        "line": 947,
         "nearby": [
           "Fill",
           "Base",
@@ -16618,7 +16621,7 @@
     "containers": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1156,
+        "line": 1170,
         "nearby": [
           "No storage at this base.",
           "container",
@@ -16640,7 +16643,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1035,
+        "line": 1049,
         "nearby": [
           "Items",
           "Distinct",
@@ -16650,7 +16653,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1069,
+        "line": 1083,
         "nearby": [
           "Inventory view",
           "Items",
@@ -16660,7 +16663,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1091,
+        "line": 1105,
         "nearby": [
           "Item",
           "Qty",
@@ -16704,7 +16707,7 @@
     "Contents": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1222,
+        "line": 1236,
         "nearby": [
           "Volume Used",
           "Items",
@@ -16726,7 +16729,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1275,
+        "line": 1289,
         "nearby": [
           "{count0} distinct",
           "Empty",
@@ -18919,7 +18922,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 787,
+        "line": 794,
         "nearby": [
           "Items",
           "Delete All Items",
@@ -18929,7 +18932,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1536,
+        "line": 1550,
         "nearby": [
           "Deleting…",
           "Unplaced",
@@ -18982,7 +18985,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 786,
+        "line": 793,
         "nearby": [
           "Container",
           "Items",
@@ -19255,7 +19258,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 749,
+        "line": 756,
         "nearby": [
           "Augments",
           "Slot",
@@ -19267,7 +19270,7 @@
     "Delete stack": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1572,
+        "line": 1586,
         "nearby": [
           "Augments:",
           "Remove",
@@ -19291,7 +19294,7 @@
     "Delete Stored Item": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 633,
+        "line": 634,
         "nearby": [
           "Show Controls",
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.",
@@ -19378,7 +19381,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1438,
+        "line": 1452,
         "nearby": [
           "Slot",
           "Qty",
@@ -19518,7 +19521,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1531,
+        "line": 1545,
         "nearby": [
           "Add to container",
           "Cancel",
@@ -19527,7 +19530,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1536,
+        "line": 1550,
         "nearby": [
           "Cancel",
           "Delete All",
@@ -20783,7 +20786,7 @@
     "distinct": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1158,
+        "line": 1172,
         "nearby": [
           "container",
           "containers",
@@ -20805,7 +20808,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1034,
+        "line": 1048,
         "nearby": [
           "A database snapshot, not a live view. Adding an item via \"Add Item to Container\" requires the owning map to be safely stopped first; Give, Fill, and deletion do not, but none of these changes are reflected in-game until the Survival server restarts.",
           "Items",
@@ -20815,7 +20818,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1305,
+        "line": 1319,
         "nearby": [
           "Volume Used",
           "Items",
@@ -22162,7 +22165,7 @@
     "Empty": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1242,
+        "line": 1256,
         "nearby": [
           "View Contents",
           "{count0} distinct",
@@ -22635,7 +22638,7 @@
     "Enter a quantity between 1 and 1,000,000.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1512,
+        "line": 1526,
         "nearby": [
           "Augments",
           "Aug. Grade",
@@ -22693,7 +22696,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1575,
+        "line": 1589,
         "nearby": [
           "Remove",
           "Delete stack",
@@ -24080,7 +24083,7 @@
     "Fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 932,
+        "line": 944,
         "nearby": [
           "Container",
           "Fill Container",
@@ -24089,7 +24092,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1666,
+        "line": 1680,
         "nearby": [
           "Give",
           "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
@@ -24099,7 +24102,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1681,
+        "line": 1695,
         "nearby": [
           "Give or Fill",
           "Give",
@@ -24111,7 +24114,7 @@
     "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 257,
+        "line": 258,
         "nearby": [
           "Show Give / Fill / Delete Controls",
           "Show Controls",
@@ -24123,7 +24126,7 @@
     "Fill Amount": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1757,
+        "line": 1771,
         "nearby": [
           "Give Item",
           "Filling…",
@@ -24134,7 +24137,7 @@
     "Fill Container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 931,
+        "line": 943,
         "nearby": [
           "Base",
           "Container",
@@ -24145,7 +24148,7 @@
     "Fill to Capacity": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1761,
+        "line": 1775,
         "nearby": [
           "Fill Amount",
           "Filling…",
@@ -24157,7 +24160,7 @@
     "Filling…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1757,
+        "line": 1771,
         "nearby": [
           "Giving…",
           "Give Item",
@@ -24166,7 +24169,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1761,
+        "line": 1775,
         "nearby": [
           "Fill Amount",
           "Fill to Capacity",
@@ -24199,7 +24202,7 @@
     "Filter base inventory": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1076,
+        "line": 1090,
         "nearby": [
           "Items",
           "Containers",
@@ -24243,7 +24246,7 @@
     "Filter by container group": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1044,
+        "line": 1058,
         "nearby": [
           "Known volume",
           "Volume used",
@@ -24351,7 +24354,7 @@
     "Filter containers…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1077,
+        "line": 1091,
         "nearby": [
           "Filter base inventory",
           "Filter items…",
@@ -24411,7 +24414,7 @@
     "Filter items…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1077,
+        "line": 1091,
         "nearby": [
           "Containers",
           "Filter base inventory",
@@ -26186,7 +26189,7 @@
     "Give": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 853,
+        "line": 860,
         "nearby": [
           "Items",
           "Give Item",
@@ -26196,7 +26199,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1665,
+        "line": 1679,
         "nearby": [
           "ON",
           "OFF",
@@ -26206,7 +26209,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1675,
+        "line": 1689,
         "nearby": [
           "tops up one item toward capacity, including filling it in one click.",
           "Give or Fill",
@@ -26218,7 +26221,7 @@
     "Give / Fill / Delete Controls": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1604,
+        "line": 1618,
         "nearby": [
           "Enter an amount between 1 and",
           "Give, Fill, and bulk delete are available only for Storage containers.",
@@ -26298,7 +26301,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 852,
+        "line": 859,
         "nearby": [
           "Container",
           "Items",
@@ -26308,7 +26311,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1752,
+        "line": 1766,
         "nearby": [
           "Add to Batch",
           "Giving…",
@@ -26354,7 +26357,7 @@
     "Give or Fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1669,
+        "line": 1683,
         "nearby": [
           "Fill",
           "tops up one item toward capacity, including filling it in one click.",
@@ -26401,7 +26404,7 @@
     "Give, Fill, and bulk delete are available only for Storage containers.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1601,
+        "line": 1615,
         "nearby": [
           "Delete stack",
           "Enter an amount between 1 and",
@@ -26413,7 +26416,7 @@
     "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1719,
+        "line": 1733,
         "nearby": [
           "Give",
           "Fill",
@@ -26425,7 +26428,7 @@
     "Giving…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1752,
+        "line": 1766,
         "nearby": [
           "Quantity to fill",
           "Add to Batch",
@@ -26605,7 +26608,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 698,
+        "line": 699,
         "nearby": [
           "Container",
           "Item",
@@ -26615,7 +26618,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1481,
+        "line": 1495,
         "nearby": [
           "Quantity",
           "Quantity to add",
@@ -26625,7 +26628,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1546,
+        "line": 1560,
         "nearby": [
           "Unplaced",
           "held",
@@ -27030,7 +27033,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1285,
+        "line": 1299,
         "nearby": [
           "Contents view",
           "List",
@@ -27304,7 +27307,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1545,
+        "line": 1559,
         "nearby": [
           "Delete All",
           "Unplaced",
@@ -28544,7 +28547,7 @@
     "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1665,
+        "line": 1679,
         "nearby": [
           "OFF",
           "Give",
@@ -28987,7 +28990,7 @@
     "Inventory #": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1348,
+        "line": 1362,
         "nearby": [
           "Retry",
           "That container is no longer at this base.",
@@ -29023,7 +29026,7 @@
     "Inventory view": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1059,
+        "line": 1073,
         "nearby": [
           "Filter by container group",
           "All",
@@ -29245,7 +29248,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 641,
+        "line": 642,
         "nearby": [
           "Container",
           "Slot",
@@ -29255,7 +29258,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 697,
+        "line": 698,
         "nearby": [
           "Base",
           "Container",
@@ -29265,7 +29268,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1091,
+        "line": 1105,
         "nearby": [
           "No items match this filter.",
           "No stored items at this base.",
@@ -29275,7 +29278,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1405,
+        "line": 1419,
         "nearby": [
           "items have",
           "no place in the grid — a duplicate or out-of-range slot number.",
@@ -29308,7 +29311,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1398,
+        "line": 1412,
         "nearby": [
           "Add an item to this container",
           "Adding items is unavailable for this container.",
@@ -29471,7 +29474,7 @@
     "Item to fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1729,
+        "line": 1743,
         "nearby": [
           "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.",
           "Item to give",
@@ -29483,7 +29486,7 @@
     "Item to give": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1729,
+        "line": 1743,
         "nearby": [
           "Fill",
           "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.",
@@ -29537,7 +29540,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 755,
+        "line": 762,
         "nearby": [
           "Base",
           "Container",
@@ -29547,7 +29550,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 792,
+        "line": 799,
         "nearby": [
           "Base",
           "Container",
@@ -29557,7 +29560,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1033,
+        "line": 1047,
         "nearby": [
           "Base inventory is unsupported by the detected schema.",
           "A database snapshot, not a live view. Adding an item via \"Add Item to Container\" requires the owning map to be safely stopped first; Give, Fill, and deletion do not, but none of these changes are reflected in-game until the Survival server restarts.",
@@ -29567,7 +29570,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1064,
+        "line": 1078,
         "nearby": [
           "All",
           "Inventory view",
@@ -29577,7 +29580,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1217,
+        "line": 1231,
         "nearby": [
           "Known Volume",
           "Volume Used",
@@ -29587,7 +29590,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1301,
+        "line": 1315,
         "nearby": [
           "Known Volume",
           "Volume Used",
@@ -29633,7 +29636,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1398,
+        "line": 1412,
         "nearby": [
           "Adding items is unavailable for this container.",
           "item has",
@@ -30089,7 +30092,7 @@
     "Known volume": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1038,
+        "line": 1052,
         "nearby": [
           "Containers",
           "Slots used",
@@ -30111,7 +30114,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1207,
+        "line": 1221,
         "nearby": [
           "distinct",
           "Slots Used",
@@ -30121,7 +30124,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1298,
+        "line": 1312,
         "nearby": [
           "Close contents",
           "Slots Used",
@@ -30814,7 +30817,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1280,
+        "line": 1294,
         "nearby": [
           "Empty",
           "Contents view",
@@ -31228,7 +31231,7 @@
     "Loading base inventory…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 986,
+        "line": 1000,
         "nearby": [
           "Base",
           "Container",
@@ -32013,7 +32016,7 @@
     "Loading slots…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1308,
+        "line": 1322,
         "nearby": [
           "Items",
           "Distinct",
@@ -35678,7 +35681,7 @@
     "No containers match this filter.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1141,
+        "line": 1155,
         "nearby": [
           "Show fewer items",
           "Show all {count0} items",
@@ -35900,7 +35903,7 @@
     "No items match this filter.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1088,
+        "line": 1102,
         "nearby": [
           "Search",
           "Clear",
@@ -36348,7 +36351,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1398,
+        "line": 1412,
         "nearby": [
           "item has",
           "items have",
@@ -36769,7 +36772,7 @@
     "No storage at this base.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1141,
+        "line": 1155,
         "nearby": [
           "Show all {count0} items",
           "No containers match this filter.",
@@ -36781,7 +36784,7 @@
     "No stored items at this base.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1088,
+        "line": 1102,
         "nearby": [
           "Clear",
           "No items match this filter.",
@@ -37461,6 +37464,16 @@
           "The group entry is marked purchased.",
           "The player will see it on next login.",
           "No piece of this card was changed."
+        ]
+      }
+    ],
+    "Nothing was added to the container.": [
+      {
+        "file": "console/web/src/features/bases/notAccepted.ts",
+        "line": 8,
+        "nearby": [
+          "This container does not accept this item, so it was skipped:",
+          "This container does not accept these items, so they were skipped:"
         ]
       }
     ],
@@ -42585,7 +42598,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1091,
+        "line": 1105,
         "nearby": [
           "No stored items at this base.",
           "Item",
@@ -42595,7 +42608,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1405,
+        "line": 1419,
         "nearby": [
           "Item",
           "Slot",
@@ -42697,7 +42710,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1470,
+        "line": 1484,
         "nearby": [
           "Appends to the next free slot. Existing stacks are never topped up — this always creates a new slot.",
           "Select item to add",
@@ -42709,7 +42722,7 @@
     "Quantity to add": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1476,
+        "line": 1490,
         "nearby": [
           "Select item to add",
           "Quantity",
@@ -42721,7 +42734,7 @@
     "Quantity to fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1740,
+        "line": 1754,
         "nearby": [
           "Type to search fillable items…",
           "Quantity to give",
@@ -42733,7 +42746,7 @@
     "Quantity to give": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1740,
+        "line": 1754,
         "nearby": [
           "Type to search items…",
           "Type to search fillable items…",
@@ -44959,7 +44972,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 634,
+        "line": 635,
         "nearby": [
           "Remove From Stack",
           "Delete",
@@ -44969,7 +44982,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1558,
+        "line": 1572,
         "nearby": [
           "Grade",
           "Augments:",
@@ -45024,7 +45037,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 633,
+        "line": 634,
         "nearby": [
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.",
           "Delete Stored Item",
@@ -45160,7 +45173,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 641,
+        "line": 642,
         "nearby": [
           "Slot",
           "Item",
@@ -47588,7 +47601,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 990,
+        "line": 1004,
         "nearby": [
           "Container",
           "Loading base inventory…",
@@ -47598,7 +47611,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1310,
+        "line": 1324,
         "nearby": [
           "Distinct",
           "Loading slots…",
@@ -51293,7 +51306,7 @@
     "Select item to add": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1466,
+        "line": 1480,
         "nearby": [
           "slots used",
           "Appends to the next free slot. Existing stacks are never topped up — this always creates a new slot.",
@@ -52948,7 +52961,7 @@
     "Show all {count0} items": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1136,
+        "line": 1150,
         "nearby": [
           "View Contents",
           "Show fewer items",
@@ -53005,7 +53018,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 256,
+        "line": 257,
         "nearby": [
           "Show Give / Fill / Delete Controls",
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.",
@@ -53028,7 +53041,7 @@
     "Show fewer items": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1136,
+        "line": 1150,
         "nearby": [
           "Containers",
           "View Contents",
@@ -53062,7 +53075,7 @@
     "Show Give / Fill / Delete Controls": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 255,
+        "line": 256,
         "nearby": [
           "Show Controls",
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details."
@@ -53768,7 +53781,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 639,
+        "line": 640,
         "nearby": [
           "Base",
           "Container",
@@ -53778,7 +53791,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 702,
+        "line": 703,
         "nearby": [
           "Grade",
           "Augments",
@@ -53788,7 +53801,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1405,
+        "line": 1419,
         "nearby": [
           "no place in the grid — a duplicate or out-of-range slot number.",
           "Item",
@@ -53800,7 +53813,7 @@
     "slots": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1348,
+        "line": 1362,
         "nearby": [
           "That container is no longer at this base.",
           "Inventory #",
@@ -53811,7 +53824,7 @@
     "slots used": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1456,
+        "line": 1470,
         "nearby": [
           "Delete this stack",
           "Add Item",
@@ -53823,7 +53836,7 @@
     "Slots used": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1036,
+        "line": 1050,
         "nearby": [
           "Distinct",
           "Containers",
@@ -53845,7 +53858,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1197,
+        "line": 1211,
         "nearby": [
           "containers",
           "distinct",
@@ -53855,7 +53868,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1294,
+        "line": 1308,
         "nearby": [
           "Grid",
           "Close contents",
@@ -56623,7 +56636,7 @@
     "That container is no longer at this base.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1327,
+        "line": 1341,
         "nearby": [
           "Loading slots…",
           "Retry",
@@ -58254,6 +58267,26 @@
         ]
       }
     ],
+    "This container does not accept these items, so they were skipped:": [
+      {
+        "file": "console/web/src/features/bases/notAccepted.ts",
+        "line": 7,
+        "nearby": [
+          "This container does not accept this item, so it was skipped:",
+          "Nothing was added to the container."
+        ]
+      }
+    ],
+    "This container does not accept this item, so it was skipped:": [
+      {
+        "file": "console/web/src/features/bases/notAccepted.ts",
+        "line": 6,
+        "nearby": [
+          "This container does not accept these items, so they were skipped:",
+          "Nothing was added to the container."
+        ]
+      }
+    ],
     "This count is from the last load; use Reload to refresh it.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
@@ -59052,7 +59085,7 @@
     "tops up one item toward capacity, including filling it in one click.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1666,
+        "line": 1680,
         "nearby": [
           "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
           "Fill",
@@ -59693,7 +59726,7 @@
     "Type to search fillable items…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1730,
+        "line": 1744,
         "nearby": [
           "Item to fill",
           "Type to search items…",
@@ -59705,7 +59738,7 @@
     "Type to search items…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1730,
+        "line": 1744,
         "nearby": [
           "Item to give",
           "Item to fill",
@@ -60394,7 +60427,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1544,
+        "line": 1558,
         "nearby": [
           "Deleting…",
           "Delete All",
@@ -62047,7 +62080,7 @@
     "View Contents": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1124,
+        "line": 1138,
         "nearby": [
           "Qty",
           "Containers",
@@ -62057,7 +62090,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1236,
+        "line": 1250,
         "nearby": [
           "Items",
           "Contents",
@@ -62139,7 +62172,7 @@
     "Volume used": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1038,
+        "line": 1052,
         "nearby": [
           "Slots used",
           "Known volume",
@@ -62161,7 +62194,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1207,
+        "line": 1221,
         "nearby": [
           "Slots Used",
           "Known Volume",
@@ -62171,7 +62204,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1298,
+        "line": 1312,
         "nearby": [
           "Slots Used",
           "Known Volume",

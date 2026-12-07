@@ -13,6 +13,7 @@ import { withLiveMapSector } from "./liveMapSector.js";
 import { HAGGA_BASIN_REGIONS } from "./haggaBasinRegions.js";
 import { POLAR_SINK_REGIONS } from "./polarSinkRegions.js";
 import { renderPlayerMessageTemplate } from "./services/messageTemplate.js";
+import { containerAcceptsItem } from "./duneDb/typedContainerRules.js";
 import { CARE_PACKAGE_SERVER_PERSONA, FUNCOM_GM_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 import {
   craftingRecipeCatalogRows,
@@ -11643,6 +11644,46 @@ function maxStackSizeForTemplate(templateId) {
   return stackSizeByLowerTemplateId.get(key.toLowerCase()) || 0;
 }
 
+// The 1.6.0 type-restricted containers (Schematic, Ore, Sand, Components,
+// Medical, Ammo) refuse items by hand that Give/Fill/Add would otherwise write
+// straight into the database. Returns the skipped-item entry the responses
+// carry as `skippedNotAccepted`, or null when the container takes the item
+// (every other container, and anything the Console cannot prove the game
+// refuses -- see typedContainerRules.js, which fails open). Whether the game keeps or
+// removes an item the database wrote into a restricted container is unverified.
+function notAcceptedEntry(buildingType, templateId, typeName = "") {
+  const id = String(templateId || "");
+  const metadata = adminItemMetadata();
+  if (containerAcceptsItem(buildingType, id, undefined, { unknownItem: !metadata.has(id) }).accepted) return null;
+  const name = metadata.get(id)?.name || id;
+  const container = typeName || "this container";
+  return { templateId: id, name, reason: `${name} is not on the allowed-item list of ${container}.` };
+}
+
+// The standalone Storage tab addresses a container by its actor id. A placeable
+// shares its actor's id; a vehicle, or a schema without the column, has no
+// building type, so no rule applies and the item is accepted.
+async function storageBuildingType(tx, actorId) {
+  if (!(await columnsFor(tx, "placeables")).has("building_type")) return null;
+  const row = await tx.query("select building_type from dune.placeables where id = $1", [actorId]);
+  return row.rows[0]?.building_type ?? null;
+}
+
+// What a single-item Give/Fill reports when the container refuses the item:
+// nothing was written, and the item is named in skippedNotAccepted.
+function notAcceptedOutcome(entry, requested, verb) {
+  return {
+    requested,
+    given: 0,
+    stacks: 0,
+    insertedStacks: [],
+    clamped: false,
+    clampReason: null,
+    skippedNotAccepted: [entry],
+    message: `${entry.name} was not ${verb}: ${entry.reason} Nothing was changed.`
+  };
+}
+
 // Runaway backstop, NOT an operational limit (revised per explicit operator
 // direction, 2026-08-20): a give/fill computes full stacks plus one final
 // remainder stack and completes in ONE action, bounded only by the
@@ -11862,6 +11903,8 @@ export async function giveItemToStorage(db, storageId, { itemName = "", itemId =
       for update`, [target]);
     if (!storage.rows[0]) throw new Error("Storage inventory was not found for the selected storage actor");
     const inventory = storage.rows[0];
+    const notAccepted = notAcceptedEntry(await storageBuildingType(tx, inventory.actor_id), resolvedTemplate);
+    if (notAccepted) return { ok: true, storage: inventory, ...notAcceptedOutcome(notAccepted, requestedQuantity, "given") };
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
     // A container's slot count is the one capacity axis a single give
@@ -11993,6 +12036,10 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
       max_item_count: Number(resolved.max_item_count) || 0,
       max_item_volume: Number(resolved.max_item_volume) || 0
     };
+    const notAccepted = notAcceptedEntry(resolved.building_type, resolvedTemplate, resolved.type_name);
+    if (notAccepted) {
+      return { ok: true, storage: inventory, placeableId: resolved.placeable_id, inventoryId: String(inventory.id), ...notAcceptedOutcome(notAccepted, requestedQuantity, "given") };
+    }
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
     if (inventory.max_item_count > 0 && currentCount >= inventory.max_item_count) throw new Error("Storage is full by item slot count");
@@ -12089,6 +12136,8 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
       for update`, [target]);
     if (!storage.rows[0]) throw new Error("Storage inventory was not found for the selected storage actor -- if this is a vehicle, it may not have a storage module attached");
     const inventory = storage.rows[0];
+    const notAccepted = notAcceptedEntry(await storageBuildingType(tx, inventory.actor_id), resolvedTemplate);
+    if (notAccepted) return { ok: true, storage: inventory, ...notAcceptedOutcome(notAccepted, toCapacity ? null : requestedQuantity, "filled") };
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
     // One fill-item call always inserts exactly one dune.items row (one
@@ -12221,6 +12270,10 @@ export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId,
       max_item_count: Number(resolved.max_item_count) || 0,
       max_item_volume: Number(resolved.max_item_volume) || 0
     };
+    const notAccepted = notAcceptedEntry(resolved.building_type, resolvedTemplate, resolved.type_name);
+    if (notAccepted) {
+      return { ok: true, storage: inventory, placeableId: resolved.placeable_id, inventoryId: String(inventory.id), ...notAcceptedOutcome(notAccepted, toCapacity ? null : requestedQuantity, "filled") };
+    }
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
     if (inventory.max_item_count > 0 && currentCount >= inventory.max_item_count) throw new Error("Storage is full by item slot count");
@@ -12434,7 +12487,24 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
     // budget would multiply the maximum transaction size by up to 50. A
     // batch of 50 unsplit entries still fits comfortably (one row each).
     let rowBudgetRemaining = MAX_STACK_ROWS_PER_OPERATION;
+    // Items the container refuses are reported by name and never stop the
+    // batch: they take no slot or volume, so later items are still tried.
+    const skippedNotAccepted = [];
     for (const entry of prepared) {
+      const notAccepted = notAcceptedEntry(resolved.building_type, entry.resolvedTemplate, resolved.type_name);
+      if (notAccepted) {
+        skippedNotAccepted.push(notAccepted);
+        results.push({
+          templateId: entry.resolvedTemplate,
+          requested: entry.requestedQuantity,
+          given: 0,
+          clamped: false,
+          attempted: false,
+          notAccepted: true,
+          reason: notAccepted.reason
+        });
+        continue;
+      }
       if (!stopped && rowBudgetRemaining < 1) {
         stopped = true;
         stopReason = "Batch stopped at the per-operation stack-row limit -- the container may still have room; repeat the action with the remaining items.";
@@ -12550,7 +12620,14 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
         }
       }
     }
-    return { ok: true, storage: inventory, placeableId: resolved.placeable_id, inventoryId: String(inventory.id), results };
+    return {
+      ok: true,
+      storage: inventory,
+      placeableId: resolved.placeable_id,
+      inventoryId: String(inventory.id),
+      results,
+      ...(skippedNotAccepted.length > 0 ? { skippedNotAccepted } : {})
+    };
   });
 }
 
@@ -14862,7 +14939,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
         select * from unnest($2::text[], $3::text[], $4::text[]) as t(group_key, building_type, type_name)
       ), containers as (
         select distinct p.id as placeable_id, inv.id as inventory_id,
-               it.group_key, it.type_name
+               it.group_key, it.type_name, p.building_type
         from base_entities be
         join dune.placeables p on p.owner_entity_id = be.owner_entity_id
         join inventory_types it on it.building_type = lower(p.building_type)
@@ -14870,7 +14947,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
         where p.is_hologram = false and p.id = $5
       )
       select c.placeable_id::text as placeable_id, c.inventory_id,
-             c.group_key, c.type_name,
+             c.group_key, c.type_name, c.building_type,
              coalesce(inv.max_item_count, 0)::int as max_item_count
       from containers c
       join dune.inventories inv on inv.id = c.inventory_id
@@ -14882,6 +14959,24 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
     if (!containerRow) throw new Error("That container was not found at the selected base.");
     if (containerRow.group_key !== "storage") {
       throw new Error("Items can only be added to Storage containers. Crafting and Refining contents are read-only to protect active jobs.");
+    }
+
+    // A restricted 1.6.0 container refuses the item by hand, so nothing is
+    // written; the caller names it in skippedNotAccepted.
+    const notAccepted = notAcceptedEntry(containerRow.building_type, resolvedTemplate, containerRow.type_name);
+    if (notAccepted) {
+      return {
+        ok: true,
+        baseId: target,
+        placeableId: containerRow.placeable_id,
+        inventoryId: String(containerRow.inventory_id),
+        typeName: containerRow.type_name,
+        group: containerRow.group_key,
+        requested: requestedQuantity,
+        clamped: false,
+        skippedNotAccepted: [notAccepted],
+        message: `${notAccepted.name} was not added: ${notAccepted.reason} Nothing was changed.`
+      };
     }
 
     // One inventory, resolved deterministically rather than chosen by the
@@ -15056,7 +15151,7 @@ async function resolveOwnedStorageContainer(tx, baseId, placeableId, actionLabel
       select * from unnest($2::text[], $3::text[], $4::text[]) as t(group_key, building_type, type_name)
     ), candidates as (
       select distinct p.id as placeable_id, inv.id as inventory_id,
-             it.group_key, it.type_name
+             it.group_key, it.type_name, p.building_type
       from base_entities be
       join dune.placeables p on p.owner_entity_id = be.owner_entity_id
       join inventory_types it on it.building_type = lower(p.building_type)
@@ -15064,7 +15159,7 @@ async function resolveOwnedStorageContainer(tx, baseId, placeableId, actionLabel
       where p.is_hologram = false and p.id = $5
     )
     select c.placeable_id::text as placeable_id, c.inventory_id,
-           c.group_key, c.type_name, inv.actor_id,
+           c.group_key, c.type_name, c.building_type, inv.actor_id,
            coalesce(inv.max_item_count, 0)::int as max_item_count,
            coalesce(inv.max_item_volume, 0)::real as max_item_volume
     from candidates c
