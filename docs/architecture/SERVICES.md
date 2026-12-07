@@ -44,8 +44,12 @@ observed.
 | game servers | Funcom (`seabass-server`) | out of scope |
 
 The Funcom infrastructure services, Postgres included, run on the `dune-net`
-bridge network. All game servers and every container from this repo use host
-networking.
+bridge network. The game servers, orchestrator, console, autoscaler, Coriolis
+coordinator, TLS front (`dune-tls-front`) and realtime agent
+(`dune-realtime-agent`) use host networking. The metrics stack and the Docker socket proxy
+use bridge networking with ports published only on host loopback
+(`docker-compose.metrics.yml`, `docker-compose.socket-proxy.yml`); the public
+probe uses host networking only with `docker-compose.public-probe-host.yml`.
 
 ---
 
@@ -66,7 +70,8 @@ board" symptom points here first, not at RabbitMQ.
 
 ### The Director (`dune-server-bg-director` → `dune-director`)
 
-A .NET service on loopback (`127.0.0.1:11717`). Its configuration is dominated
+A .NET service on `dune-net`, with container port 11717 published only to host
+loopback (`127.0.0.1:${DIRECTOR_PORT}`, default 11717). Its configuration is dominated
 by backend-login settings — server login secrets, username secrets, a
 login-password skew tolerance — so it is the battlegroup's login/session
 coordination point. It is passed the hostnames of both brokers. Loopback-only:
@@ -267,9 +272,10 @@ and `Failed to process travel queue for partition N` about once a second.
 
 The autoscaler starts that partition itself: it reads the refusal, checks that partition `N` has no live
 server and no container, and runs `spawn-server.sh N`. Look in the autoscaler log for
-`SPAWN deepdesert-login-resume partition=N player=<FLS id>`, then `DONE ... rc=0` (the script finished; it also
-exits 0 when a spawn for that partition was already in progress) or `ERROR failed to spawn ... rc=<code>`.
-`SKIP deepdesert-login-resume ... reason=map-disabled` means Deep Desert is disabled;
+`SPAWN login-resume map=<map> partition=N`, then `DONE login-resume map=<map> partition=N rc=0 elapsed=<n>s` (the script finished; it also
+exits 0 when a spawn for that partition was already in progress) or `ERROR failed to spawn <map> partition=N for login resume rc=<code> elapsed=<n>s`.
+The same recovery runs for Polar Sink (`PolarCap_1`).
+`SKIP login-resume map=<map> reason=map-disabled` means that map is disabled;
 `reason=container-present-unbound` means no spawn is running, yet a container for the partition exists and is not
 bound to it (a spawn that did not finish binding), which needs an operator (`docker logs dune-server-deepdesert-1-N`, then `dune despawn N` and `dune spawn N`).
 

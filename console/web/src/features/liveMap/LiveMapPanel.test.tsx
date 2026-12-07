@@ -217,6 +217,42 @@ it("opens an overlay on the picked point, with its coordinates and a teleport ac
   expect(container.querySelector(".live-map-target")).toBeNull();
 });
 
+it("picks nothing past the map's teleport bounds", async () => {
+  // World units equal map pixels here; teleports stop at the left half.
+  const bounded = { ...map, width: 4096, height: 4096, minX: 0, maxX: 4096, minY: 0, maxY: 4096, teleportBounds: { minX: 0, maxX: 2048, minY: 0, maxY: 2048 } };
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    rows: [{ id: 1, type: "base", name: "Desert Home", base_type: "Sub-Fief", owner_name: "A", map: "HaggaBasin", partition_id: 1, x: 100, y: 100, z: 0 }],
+    overlays: {}, capabilities: { bases: true }, map: bounded, maps: { HaggaBasin: bounded }, defaultMap: "HaggaBasin",
+    partitions: [{ map: "HaggaBasin", partition_id: 1, name: "One", marker_count: 1 }]
+  } as never);
+  const { container } = renderPanel();
+  await screen.findByRole("button", { name: "Base: Desert Home" });
+  const frame = container.querySelector(".live-map-frame")!;
+  // Far past the bounds at any zoom the panel allows.
+  fireEvent.doubleClick(frame, { clientX: 100000, clientY: 100000 });
+  expect(screen.queryByRole("dialog", { name: "Picked location" })).toBeNull();
+  fireEvent.doubleClick(frame, { clientX: 1, clientY: 1 });
+  expect(screen.getByRole("dialog", { name: "Picked location" })).toBeInTheDocument();
+});
+
+it("snaps a player dragged past the teleport bounds back, without asking to teleport", async () => {
+  const bounded = { ...map, width: 4096, height: 4096, minX: 0, maxX: 4096, minY: 0, maxY: 4096, teleportBounds: { minX: 0, maxX: 2048, minY: 0, maxY: 2048 } };
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    rows: [{ id: 500, action_player_id: "FLS500", type: "player", name: "Liet", online_status: "online", map: "HaggaBasin", partition_id: 1, x: 10, y: 10 }],
+    overlays: {}, capabilities: { players: true }, map: bounded, maps: { HaggaBasin: bounded }, defaultMap: "HaggaBasin",
+    partitions: [{ map: "HaggaBasin", partition_id: 1, name: "One", marker_count: 1 }]
+  } as never);
+  const confirmAction = vi.fn().mockResolvedValue(false);
+  render(<LiveMapPanel onError={vi.fn()} confirmAction={confirmAction} waitForTask={vi.fn()} taskTechnicalDetails={vi.fn().mockReturnValue("")} onOpenBase={vi.fn()} onOpenVehicle={vi.fn()} />);
+  const liet = await screen.findByRole("button", { name: "Player: Liet" });
+  fireEvent.mouseDown(liet, { button: 0, clientX: 5, clientY: 5 });
+  fireEvent.mouseUp(window, { clientX: 100000, clientY: 100000 });
+  expect(confirmAction).not.toHaveBeenCalled();
+  fireEvent.mouseDown(liet, { button: 0, clientX: 5, clientY: 5 });
+  fireEvent.mouseUp(window, { clientX: 60, clientY: 60 });
+  await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+});
+
 it("shows a base owner and opens that exact base from the marker drawer", async () => {
   const onOpenBase = vi.fn();
   render(<LiveMapPanel
@@ -254,6 +290,56 @@ it("hovering a marker previews the overlay, and leaving without clicking closes 
 
   fireEvent.mouseLeave(marker);
   expect(screen.queryByText("Chani")).not.toBeInTheDocument();
+});
+
+it("lists what a point of interest yields on hover, and nothing for one without a group", async () => {
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    rows: [
+      { id: "c1", type: "poi", name: "Cave", subtype: "Cave", subtypeLabel: "Cave", map: "HaggaBasin", partition_id: 1, x: 100, y: 100, z: 5, yieldGroup: "cave" },
+      { id: "t1", type: "poi", name: "TradingPost", subtype: "TradingPost", subtypeLabel: "Trading Post", map: "HaggaBasin", partition_id: 1, x: 200, y: 200, z: 5, yieldGroup: "trade-post" },
+      { id: "d1", type: "poi", name: "Dojo", subtype: "Dojo", subtypeLabel: "Dojo", map: "HaggaBasin", partition_id: 1, x: 300, y: 300, z: 5 }
+    ],
+    overlays: {},
+    capabilities: { poi: true },
+    poiYields: {
+      cave: [{ id: "FremenComponent2", name: "Micro-sandwich Fabric", image: "/images/items/FremenComponent2.png" }, { id: "FremenComponent1", name: "EMF Generator" }],
+      "trade-post": [{ name: "Vendor" }, { name: "Contract Board" }]
+    },
+    map,
+    maps: { HaggaBasin: map },
+    defaultMap: "HaggaBasin",
+    partitions: [{ map: "HaggaBasin", partition_id: 1, name: "Sietch New", marker_count: 3 }]
+  });
+  renderPanel();
+
+  const cave = await screen.findByRole("button", { name: "POI's: Cave" });
+  expect(screen.queryByText("Found here")).not.toBeInTheDocument();
+  fireEvent.mouseEnter(cave);
+  const list = screen.getByText("Found here").parentElement!;
+  expect(list.querySelectorAll("li")).toHaveLength(2);
+  expect(screen.getByText("Micro-sandwich Fabric")).toBeInTheDocument();
+  expect(screen.getByText("EMF Generator")).toBeInTheDocument();
+  // A picture only where the API sent one.
+  expect(list.querySelectorAll("img")).toHaveLength(1);
+  expect(list.querySelector("img")).toHaveAttribute("src", "/images/items/FremenComponent2.png");
+  fireEvent.mouseLeave(cave);
+  expect(screen.queryByText("Found here")).not.toBeInTheDocument();
+
+  const post = screen.getByRole("button", { name: "POI's: Trading Post" });
+  fireEvent.mouseEnter(post);
+  expect(screen.getByText("Vendor")).toBeInTheDocument();
+  expect(screen.getByText("Contract Board")).toBeInTheDocument();
+  fireEvent.mouseLeave(post);
+
+  const dojo = screen.getByRole("button", { name: "POI's: Dojo" });
+  fireEvent.mouseEnter(dojo);
+  expect(screen.getByText("Dojo", { selector: "strong" })).toBeInTheDocument();
+  expect(screen.queryByText("Found here")).not.toBeInTheDocument();
+  fireEvent.mouseLeave(dojo);
+
+  // Keyboard: Enter pins the overlay, which carries the same list.
+  fireEvent.keyDown(cave, { key: "Enter" });
+  expect(screen.getByText("Found here")).toBeInTheDocument();
 });
 
 it("shows player status beside the player name with distinct online and offline tones", async () => {
@@ -898,6 +984,73 @@ function useTwoHeights() {
     ]
   });
 }
+
+it("draws Hagga Basin's detail tiles only once its base image is magnified, and never on the Deep Desert", async () => {
+  const hagga = { ...map, image: "/images/maps/hagga-basin.webp", width: 4096, height: 4096, minX: -469392, maxX: 367792, minY: -469392, maxY: 367792 };
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    rows: [{ id: 1, type: "base", name: "Desert Home", base_type: "Sub-Fief", owner_name: "A", map: "HaggaBasin", partition_id: 1, x: 0, y: 0, z: 0 }],
+    overlays: {}, capabilities: { bases: true }, map: hagga, maps: { HaggaBasin: hagga }, defaultMap: "HaggaBasin",
+    partitions: [{ map: "HaggaBasin", partition_id: 1, name: "One", marker_count: 1 }]
+  } as never);
+  const first = renderPanel();
+  await screen.findByRole("button", { name: "Base: Desert Home" });
+  sizeFrame(first.container);
+  const canvasWidth = (container: HTMLElement) => (container.querySelector(".live-map-canvas") as HTMLElement).style.width;
+  // The fit runs a frame after the map loads; at it, the base image is all there is.
+  await waitFor(() => expect(canvasWidth(first.container)).toBe("600px"));
+  expect(first.container.querySelector("img.live-map-image")).not.toBeNull();
+  expect(first.container.querySelectorAll("img.live-map-tile")).toHaveLength(0);
+  fireEvent.change(screen.getByRole("slider", { name: "Zoom" }), { target: { value: "100" } });
+  await waitFor(() => expect(first.container.querySelectorAll("img.live-map-tile").length).toBeGreaterThan(0));
+  expect(first.container.querySelector("img.live-map-image")).not.toBeNull();
+  // Screen readers hear the zoom, not the slider's position.
+  expect(screen.getByRole("slider", { name: "Zoom" }).getAttribute("aria-valuetext")).toBe("600%");
+  // The limit is Hagga's own: 4096 px at 6x, not 8x.
+  expect(canvasWidth(first.container)).toBe("24576px");
+  first.unmount();
+
+  useDeepDesert({ coriolisLayout: null });
+  const second = renderPanel();
+  await screen.findByRole("button", { name: "Base: Sietch Tabr" });
+  sizeFrame(second.container);
+  await waitFor(() => expect(canvasWidth(second.container)).toBe("600px"));
+  fireEvent.change(screen.getByRole("slider", { name: "Zoom" }), { target: { value: "100" } });
+  await waitFor(() => expect(canvasWidth(second.container)).toBe("32768px"));
+  expect(second.container.querySelectorAll("img.live-map-tile")).toHaveLength(0);
+});
+
+it("draws Hagga Basin's hazards as areas in place of their markers, with the Hazard Zones layer", async () => {
+  const hagga = { ...map, image: "/images/maps/hagga-basin.webp", width: 4096, height: 4096, minX: -469392, maxX: 367792, minY: -469392, maxY: 367792 };
+  vi.mocked(liveMapApi.markers).mockResolvedValue({
+    rows: [
+      { id: 1, type: "base", name: "Desert Home", base_type: "Sub-Fief", owner_name: "A", map: "HaggaBasin", partition_id: 1, x: 0, y: 0, z: 0 },
+      { id: 2, type: "hazard", name: "Hazard_Drumsand", subtype: "Hazard_Drumsand", map: "HaggaBasin", x: 154732, y: 14877, z: 0 }
+    ],
+    overlays: {}, capabilities: { bases: true, hazard: true }, map: hagga, maps: { HaggaBasin: hagga }, defaultMap: "HaggaBasin",
+    knownSubtypes: { hazard: ["Hazard_Drumsand", "Hazard_Quicksand", "Hazard_Radiation"] },
+    partitions: [{ map: "HaggaBasin", partition_id: 1, name: "One", marker_count: 1 }]
+  } as never);
+  const { container } = renderPanel();
+  await screen.findByRole("button", { name: "Base: Desert Home" });
+  // Off by default, like the markers were.
+  expect(container.querySelector("svg.live-map-hazards")).toBeNull();
+  const hazardRow = [...container.querySelectorAll(".live-map-layer")].find((row) => row.textContent?.startsWith("Hazard Zones"))!;
+  fireEvent.click(hazardRow.querySelector("input[type=checkbox]")!);
+  await waitFor(() => expect(container.querySelector("svg.live-map-hazards")).not.toBeNull());
+  expect(container.querySelector(".live-map-hazards .hazard-drumsand")).not.toBeNull();
+  expect(screen.queryByRole("button", { name: /^Hazard Zones?:/ })).toBeNull();
+  // The legend counts and draws the areas, not the one marker.
+  expect(hazardRow.querySelector(".muted")!.textContent).toBe("150");
+  fireEvent.click(hazardRow.querySelector("button.live-map-layer-expand")!);
+  const subRow = (name: RegExp) => [...container.querySelectorAll(".live-map-layer-sub")].find((row) => name.test(row.textContent || ""))!;
+  expect([/Drumsand/, /Quicksand/, /Radiation/].map((name) => [subRow(name).querySelector(".muted")!.textContent, subRow(name).querySelector(".live-map-legend-dot")!.className.match(/hazard-area-\w+/)?.[0]]))
+    .toEqual([["34", "hazard-area-drumsand"], ["113", "hazard-area-quicksand"], ["3", "hazard-area-radiation"]]);
+  // A sub-type switches its own kind off.
+  const drumRow = subRow(/Drumsand/);
+  fireEvent.click(drumRow.querySelector("input[type=checkbox]")!);
+  await waitFor(() => expect(container.querySelector(".live-map-hazards .hazard-drumsand")).toBeNull());
+  expect(container.querySelector(".live-map-hazards .hazard-quicksand")).not.toBeNull();
+});
 
 it("offers tilt only while the rendered terrain is drawing", async () => {
   // Hagga Basin: a flat image, which cannot tilt.

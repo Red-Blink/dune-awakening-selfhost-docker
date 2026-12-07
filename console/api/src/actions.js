@@ -76,6 +76,7 @@ export const ROUTE_ACTIONS = {
   "POST /api/setup/save-token":                "setup:write",
   "POST /api/setup/init":                      "setup:write",
   "GET /api/public-directory/status":          "setup:read",
+  "GET /api/setup/community-stats":            "setup:read",
 
   // --- Server ---
   "GET /api/server/status":                    "server:read",
