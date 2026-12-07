@@ -1,4 +1,6 @@
-import { RESEARCH_TAB_NAME, researchStackOf, researchTabCategory, researchTabInfo, researchTabKeys } from "./researchWaterDisciplineTab.js";
+import { hasPlaceholderName } from "../adminCatalog.js";
+import { journeyCards } from "./journeyProgress.js";
+import { RESEARCH_TAB_NAME, researchStackMembers, researchStackOf, researchTabCategory, researchTabInfo, researchTabKeys } from "./researchWaterDisciplineTab.js";
 
 const CUMULATIVE_XP_BY_LEVEL = [
   0, 40, 215, 440, 740, 1240, 1790, 2390, 2990, 3590, 4190,
@@ -151,7 +153,10 @@ export function tutorialStatus(value) {
   return "Not Started";
 }
 
-export function tagsForJourneyNodeSubtree(nodeId, journeyTagsData = {}) {
+// The tags of a node and everything under it. The tag map (journey_node_tags) is the source; a node the map has no entry for
+// falls back to the tags on its journey card (`ta`), so a card whose tags were never copied into the map still completes with
+// its own tags. An entry the map does have, even an empty one, is used as it is.
+export function tagsForJourneyNodeSubtree(nodeId, journeyTagsData = {}, cards = journeyCards) {
   const tagMap = journeyTagsData?.journey_node_tags || {};
   const prefix = `${nodeId}.`;
   const seen = new Set();
@@ -168,6 +173,9 @@ export function tagsForJourneyNodeSubtree(nodeId, journeyTagsData = {}) {
   add(tagMap[nodeId]);
   for (const [id, items] of Object.entries(tagMap)) {
     if (String(id).startsWith(prefix)) add(items);
+  }
+  for (const [id, card] of Object.entries(cards || {})) {
+    if ((id === nodeId || id.startsWith(prefix)) && !Object.hasOwn(tagMap, id)) add(card?.ta);
   }
   return tags;
 }
@@ -326,6 +334,8 @@ export function craftingRecipeCatalogRows(items = []) {
       if (!recipeId) return null;
       return {
         recipeId,
+        // The catalog item the row lists (the schematic, or the building patent): the console shows its picture next to the name.
+        itemId: String(item.id),
         displayName: String(item.name || "").trim() || recipeDisplayName(recipeId),
         category: recipeCategory(recipeId),
         source: category === "buildings" ? "Building Patents" : "Schematics",
@@ -352,9 +362,54 @@ export function researchRecipeId(itemKey) {
   return "";
 }
 
-export function researchDisplayName(itemKey) {
+// The catalog item ids whose name is the release name of a research key: a building patent is the item <building>_Patent; a
+// recipe is the item it makes (<recipe id> without its Recipe suffix), else that item's schematic.
+function researchCatalogIds(itemKey) {
+  const value = String(itemKey || "");
+  if (value.startsWith("BLD_")) {
+    const base = value.slice(4).replace(/_?Patent$/i, "");
+    return base ? [`${base}_Patent`] : [];
+  }
+  if (value.startsWith("RCP_")) {
+    const base = value.slice(4).replace(/_?Recipe$/, "");
+    return base ? [base, `${base}_Schematic`, `${base}Schematic`, `${base}_Schematics`] : [];
+  }
+  return [];
+}
+
+function usableCatalogName(catalogName, id) {
+  const name = String(catalogName(id) || "").trim();
+  return name && !hasPlaceholderName({ id, name }) ? name : "";
+}
+
+// A group card has no catalog item of its own; its pieces do, and the pieces of a set share the set's name as their first words
+// ("Insulated Stillsuit Boots", "Insulated Stillsuit Gloves" ...). The group's name is those shared words, when there are some.
+function researchGroupCatalogName(itemKey, catalogName) {
+  const names = researchStackMembers(itemKey)
+    .map((member) => researchCatalogIds(member).map((id) => usableCatalogName(catalogName, id)).find(Boolean))
+    .filter(Boolean)
+    .map((name) => name.split(/\s+/));
+  if (names.length < 2) return "";
+  const shared = [];
+  for (let i = 0; i < names[0].length; i += 1) {
+    if (!names.every((words) => words[i] === names[0][i])) break;
+    shared.push(names[0][i]);
+  }
+  return shared.join(" ");
+}
+
+// The card's name: the alias when there is one, else the release name of the catalog item the key stands for, else a name built
+// from the key. catalogName(id) returns a catalog item's name or "" (placeholder names are ignored); a key with no catalog item
+// keeps the name built from the key.
+export function researchDisplayName(itemKey, catalogName = null) {
   const alias = RESEARCH_DISPLAY_ALIASES.get(String(itemKey || ""));
   if (alias) return alias;
+  if (typeof catalogName === "function") {
+    const fromCatalog = String(itemKey || "").startsWith("DA_GRP_")
+      ? researchGroupCatalogName(itemKey, catalogName)
+      : researchCatalogIds(itemKey).map((id) => usableCatalogName(catalogName, id)).find(Boolean);
+    if (fromCatalog) return fromCatalog;
+  }
   return String(itemKey || "")
     .replace(/^(RCP_|DA_GRP_|BLD_)/, "")
     .replace(/_?Patent$/i, "")
@@ -387,11 +442,11 @@ export { researchStackOf, researchTabInfo };
 // Every entry of the tab as the table has it, listed whether or not the character has it: the game writes research entries
 // lazily, so the page takes its sections, cards and totals from this list and draws the ones a listing lacks as not available.
 // Read-only display data.
-export function researchTabEntries() {
+export function researchTabEntries(catalogName = null) {
   return researchTabKeys()
     .map((itemKey) => ({
       itemKey,
-      displayName: researchDisplayName(itemKey),
+      displayName: researchDisplayName(itemKey, catalogName),
       category: researchTabCategory(itemKey),
       type: researchType(itemKey),
       stackOf: researchStackOf(itemKey)

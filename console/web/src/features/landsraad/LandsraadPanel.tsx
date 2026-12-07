@@ -6,7 +6,9 @@ import { serverApi } from "../../api/server";
 import { runGatedRestart, type RestartGate } from "../server/restartQueueGuard";
 import { setupApi, type Task } from "../../api/setup";
 import { DataTable } from "../../components/common/DataTable";
+import { GamePicture } from "../../components/common/GamePicture";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
+import { decreePicture, housePicture } from "../../lib/gamePictures";
 import { conciseTaskError } from "../../lib/taskDisplay";
 import { friendlyInlineError } from "../players/playerAdminUtils";
 
@@ -77,6 +79,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
 
   const taskOptions = overview?.tasks || [];
   const taskNameById = useMemo(() => new Map(taskOptions.map((task) => [task.task_id, task.display_name || task.house_name || `Task ${task.task_id}`])), [taskOptions]);
+  const houseNameByTaskId = useMemo(() => new Map(taskOptions.map((task) => [task.task_id, task.house_name])), [taskOptions]);
   const rewardRows = useMemo(() => (overview?.rewards || []).map((reward) => ({
     ...reward,
     task: taskNameById.get(reward.task_id) || `Task ${reward.task_id}`
@@ -308,6 +311,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
     if (column === "completed") return task.completed ? "Yes" : "No";
     if (column === "sysselraad") return task.sysselraad ? "Yes" : "No";
     if (column === "winning_faction") return task.winning_faction || "None";
+    if (column === "display_name") return <span className="landsraad-house-cell"><GamePicture glyph src={housePicture(task.house_name)} /><span>{String(row[column] ?? "")}</span></span>;
     return String(row[column] ?? "");
   }
 
@@ -318,6 +322,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
     if (column === "threshold") return <input className="landsraad-number-input" type="number" min="0" step="1" value={draft.threshold} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, threshold: event.target.value } }))} />;
     if (column === "template_id") return <input className="landsraad-template-input" value={draft.templateId} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, templateId: event.target.value } }))} />;
     if (column === "amount") return <input className="landsraad-number-input" type="number" min="0" step="1" value={draft.amount} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, amount: event.target.value } }))} />;
+    if (column === "task") return <span className="landsraad-house-cell"><GamePicture glyph src={housePicture(houseNameByTaskId.get(reward.task_id))} /><span>{String(row[column] ?? "")}</span></span>;
     return String(row[column] ?? "");
   }
 
@@ -335,8 +340,8 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
         <span><strong>Term</strong>{String(overview.term.term_id)}</span>
         <span><strong>Starts</strong>{formatLandsraadTime(overview.term.start_time)}</span>
         <span><strong>Ends</strong>{formatLandsraadTime(overview.term.end_time)}</span>
-        <span><strong>Active Decree</strong>{overview.term.active_decree || "None"}</span>
-        <span><strong>Elected Decree</strong>{overview.term.elected_decree || "None"}</span>
+        <span><strong>Active Decree</strong><DecreeValue name={overview.term.active_decree} /></span>
+        <span><strong>Elected Decree</strong><DecreeValue name={overview.term.elected_decree} /></span>
         <span><strong>Winning Faction</strong>{overview.term.winning_faction || "None"}</span>
       </div>}
       {overview && !overview.term && <p className="empty">No Landsraad term found in the database.</p>}
@@ -452,6 +457,12 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
       </div>}
     </div>
   </section>;
+}
+
+// A decree's id with its game picture beside it; "None" (no decree set) has no picture.
+function DecreeValue({ name }: { name?: string | null }) {
+  if (!name) return <>None</>;
+  return <span className="landsraad-decree-value"><GamePicture wide src={decreePicture(name)} /><span>{name}</span></span>;
 }
 
 function PersistentSettingControl({ field, value, disabled, onChange }: { field: PersistentField; value: string; disabled: boolean; onChange: (value: string) => void }) {

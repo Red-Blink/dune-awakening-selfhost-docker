@@ -26,6 +26,12 @@ Both write to `dune.items.stats` under `FAugmentedItemStats`. The player must be
 The new slots use exact item IDs and game compatibility tags. To use the inventory
 editor on a PSU, it must be carried in the player's inventory.
 
+Blood and Ice augments carry the game's `MinQualityLevel`. The catalog stores it as
+`minQuality`, keys `gradeEffects` by quality from that level up to 5, and the API
+writes `AppliedAugmentQualities` at no less than the minimum. A unique power pack
+the game's `m_AugmentableItemsFilter` excludes (`PowerPack_Unique_PoisRadMitigation_06`,
+no `LootTier.6` tag) has no augment slot.
+
 Both flows auto-purchase missing Crafting specialization keystones via
 `ensureAugmentSlotKeystones()`.
 
@@ -92,10 +98,11 @@ phrase `APPLY AUGMENTS` in the request.
 1. Validates augment IDs, quality level
 2. `requireOfflinePlayer()` — rejects online players
 3. Locks item row `for update`, validates ownership
-4. Extracts existing augments, deduplicates (internal cap: 20)
+4. Reads the item's existing augments only to return them as `previous`; the
+   requested list (deduplicated, internal cap: 20) replaces them
 5. `validateAugmentsForTemplate()` — tag-based compatibility
-6. `ensureAugmentSlotKeystones()` — auto-purchases Crafting spec keystones
-7. `loadAugmentRollPayloads()` — determines the payload shape and normalizes rolls to perfect values
+6. `loadAugmentRollPayloads()` — determines the payload shape and normalizes rolls to perfect values
+7. `ensureAugmentSlotKeystones()` — auto-purchases Crafting spec keystones
 8. `buildAugmentedItemStats()` — generates `FAugmentedItemStats`
 9. Updates `dune.items.stats`, resets `is_new` flag
 
@@ -108,9 +115,10 @@ Body: { itemId: "AtreLMG5", quality: 5, augments: ["T6_Augment_Lmg1"], augmentQu
 
 **Flow:**
 1. `grantPlayerItem()` selects the database path when `augments` is non-empty
-2. Creates new item via `giveItemToPlayer()`
-3. `ensureAugmentSlotKeystones()` — auto-purchases Crafting spec keystones
-4. `loadAugmentRollPayloads()` — determines roll count/effect indices and produces perfect rolls
+2. Creates new item via `giveItemToPlayer()`, which validates the augment IDs and template
+   compatibility, then inside its transaction rejects an online player and runs the steps below
+3. `loadAugmentRollPayloads()` — determines roll count/effect indices and produces perfect rolls
+4. `ensureAugmentSlotKeystones()` — auto-purchases Crafting spec keystones
 5. `buildItemStats()` — generates full stats JSON including `FAugmentedItemStats`
 6. Writes to `dune.items` directly (offline path)
 
@@ -118,9 +126,10 @@ Body: { itemId: "AtreLMG5", quality: 5, augments: ["T6_Augment_Lmg1"], augmentQu
 
 ## 4. Key Functions
 
-### `buildAugmentedItemStats(augmentIds, rollPayloads)`
+### `buildAugmentedItemStats(augmentIds, rollPayloads, existing = [])`
 
-Generates `FAugmentedItemStats` with parallel arrays:
+Generates `FAugmentedItemStats` with parallel arrays; any fields already present
+in `existing` are spread in, with the applied-augment arrays overwritten:
 ```js
 return [[], {
   AppliedAugments: augmentIds.map(id => ({ Name: id })),
@@ -164,6 +173,8 @@ Returns keystone IDs for augment slots:
 - **Melee weapons**: `[44, 45, 46]` — 3 slots
 - **Ranged weapons**: `[47, 48, 49]` — 3 slots
 - **Dual-type**: all 6
+- **Equipment slots** (shields, power packs): `[211]`
+- **Vehicle PSUs**: `[222, 228]`
 
 ### `augmentTagsMatch(itemTags, augmentTags)`
 
@@ -191,9 +202,10 @@ the `T6_Augment_` prefix:
 ```
 
 The API does not derive compatibility tags from generic words such as
-`rifle`, `knife`, or `armor`. `inferredAugmentItemTags()` resolves the item's
-catalog metadata name and performs a normalized exact-name lookup in the
-catalog's `methodItems` mapping. Items without a catalog mapping cannot use
+`rifle`, `knife`, or `armor`. `inferredAugmentItemTags()` first uses the
+catalog's `equipmentSlots[templateId].tag` when the template has one; otherwise
+it resolves the item's catalog metadata name and performs a normalized
+exact-name lookup in the catalog's `methodItems` mapping. Items without a catalog mapping cannot use
 augments through the API. The frontend also checks `itemAliases` when matching
 known template IDs.
 

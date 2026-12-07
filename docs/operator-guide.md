@@ -32,16 +32,19 @@ additional roles/policies rather than sharing the owner password.
 `runtime/secrets/admin-web-password.txt` on the host — read it directly
 from there (e.g. `cat runtime/secrets/admin-web-password.txt`) rather than
 re-running the installer, which will not restore an original password
-once it has been changed via the Settings page's Login Password section.
+once it has been changed via the Settings page's Login Password section. When
+`ADMIN_PASSWORD` is set in `.env` it manages the login password instead, and
+changing it from Settings is refused; update the `.env` value.
 
 **Do not expose the Web UI port (`8088` by default) to untrusted users.**
 Only forward it to trusted administrators — see the root README's Ports
 table.
 
-**Configuration reference.** Every supported `.env` setting (bind host and
-port, database pool and timeouts, retention, update and refill tuning) is
+**Configuration reference.** Most `.env` settings (bind host and
+port, database pool and timeouts, retention, update and refill tuning) are
 documented, grouped by feature, in the commented
-[`.env.example`](../.env.example). The installer also honours
+[`.env.example`](../.env.example); feature-specific variables are documented
+in their own sections. The installer also honours
 `ADMIN_BIND_PORT=<port>` to choose the Web UI port at install time, and the
 port can later be changed from Settings → Web Console Port.
 
@@ -58,19 +61,20 @@ issue if you get stuck on one of those.
 
 | Panel | What it's for | Further reading |
 |---|---|---|
-| Home | Battlegroup state, Readiness & Health rows, Game Servers, Restart History | §2.1 below |
-| Server Control | Start/stop/restart the server and individual services | [`docs/console/restart-queue.md`](console/restart-queue.md) |
+| Home | Battlegroup Status & Actions, Feature Highlights, Readiness & Health rows, Host Performance | §2.1 below |
+| Server Control | Start/stop/restart the server and individual services, Restart History tab | §2.1 below, [`docs/console/restart-queue.md`](console/restart-queue.md) |
 | Backups | Database, encrypted system, and base backups | §4 below, [`docs/console/database-backups.md`](console/database-backups.md) |
 | Database | Schema/table browsing, SQL preview/export | — |
 | Updates | Game updates, Console (Dune Docker) updates, automatic-update configuration; a **QA Tester Login** button in the page title is for project testers and is not needed for normal operation | §5 below |
 | Logs | Service and container logs | — |
-| Settings | Public listing profile and directory claim, Server Startup, Web Console Port, Login Password, Encrypted API Access, API Keys, Experimental Features (Regis Tanks) | §7 below, [`docs/console/encrypted-api.md`](console/encrypted-api.md), [`docs/console/api-keys.md`](console/api-keys.md) |
-| Maps | Per-map mode configuration (dynamic / always-on / disabled) and settings | — |
+| Chat | Opt-in Map, Guild and Proximity chat history; private whispers are never collected | [`docs/runtime/CHAT-HISTORY-RESEARCH.md`](runtime/CHAT-HISTORY-RESEARCH.md) |
+| Settings | Public listing profile and directory claim, Server Startup, Web Console Port, Login Password, Encrypted API Access, Webhooks (Notifications tab), API Keys, Experimental Features (Regis Tanks) | §7 below, [`docs/console/encrypted-api.md`](console/encrypted-api.md), [`docs/integrations/webhooks/README.md`](integrations/webhooks/README.md), [`docs/console/api-keys.md`](console/api-keys.md) |
+| Maps | Per-map mode configuration (dynamic / always-on / overmap-active / disabled) and settings | — |
 | Players | Player management, kick/ban, inventory actions. A player's Bases and Vehicles tabs list owned items by default; the Permission dropdown (Owner / Co-owner / All levels) widens or narrows them | [`docs/console/API-REFERENCE.md`](console/API-REFERENCE.md) (Players section) |
 | Guilds | Guild list, members, promote/demote and delete | [`docs/console/API-REFERENCE.md`](console/API-REFERENCE.md) |
 | Bases | Power, Water, Inventory, Sub-Fief Permissions, Base Permissions and Land Claim tabs (expand a base row) | [`docs/console/base-inventory.md`](console/base-inventory.md), [`docs/console/base-permissions.md`](console/base-permissions.md), [`docs/console/base-child-permissions.md`](console/base-child-permissions.md), [`docs/console/base-deletion.md`](console/base-deletion.md) |
 | Vehicles | Vehicle list, permissions, storage and deletion | [`docs/console/vehicle-permissions.md`](console/vehicle-permissions.md), [`docs/console/vehicle-storage.md`](console/vehicle-storage.md), [`docs/console/vehicle-deletion.md`](console/vehicle-deletion.md) |
-| Exchange | CHOAM market listings (All / Player / Bot), transactions, and the Market Bot (NPC market seeding and buyback) | [`docs/console/exchange.md`](console/exchange.md) |
+| Exchange | CHOAM market listings (All / Player / Bot), transactions, Bot Items, and the Market Bot (NPC market seeding and buyback) | [`docs/console/exchange.md`](console/exchange.md) |
 | Live Map | Real-time map/player activity view | [`docs/console/live-map.md`](console/live-map.md), [Realtime Data API](console/API-REFERENCE.md#realtime-data) |
 | Landsraad | The in-game faction/political system | — |
 | Admin Tools | GM/admin toolbox: item grants, XP/skill grants, teleport, broadcasts, scheduled map messages, scheduled restarts | [`docs/console/restart-queue.md`](console/restart-queue.md) |
@@ -82,7 +86,7 @@ The sidebar groups these as Server Operations (Home through Settings), Arrakis
 Management (Maps through Care Package) and Community (Addons). Two further
 pages, Services and Storage, exist but have no sidebar entry.
 
-### 2.1 Home: readiness, health and restart history
+### 2.1 Home readiness and health; Server Control restart history
 
 Home shows the state of the Battlegroup and five **Readiness & Health** rows:
 Database, Messaging, Battlegroup Services, Game Servers and Funcom/FLS. Each row
@@ -92,7 +96,7 @@ Readings are dated, and a reading older than 90 seconds is treated as stale
 rather than shown as current. Readiness reflects whether the Battlegroup can
 accept players, not only whether containers are running.
 
-**Restart History** is a collapsible panel on Home. It lists completed
+**Restart History** is a tab on the Server Control page. It lists completed
 restarts with their time, type (Battlegroup, Map or Service), target, source
 (for example Console, Scheduled, Game Update or Automatic), reason, duration and result (Succeeded or
 Failed), and can be filtered by type. Records are kept in
@@ -152,10 +156,13 @@ Claim Editor not covered here):
   Refills are queued and applied on the next safe window — they do not
   necessarily take effect the instant you click.
 - **Water** — restores stored water only, for cisterns and windtraps. Same refill mechanism as Power, queued to the next safe window.
-- **Inventory** — a read-only snapshot of everything stored at the base,
-  with the ability to open a container and delete individual items. See
+- **Inventory** — a database snapshot of everything stored at the base,
+  with the ability to open a storage container and Give, Fill or Delete
+  items. These do not need a stopped map, but changes do not show in-game
+  until the Survival server restarts; only **Add Item to Container**
+  requires the owning map to be safely stopped. See
   [`docs/console/base-inventory.md`](console/base-inventory.md) for what
-  counts as "storage" and the stopped-map safety boundary for deletions.
+  counts as "storage" and the safety boundaries.
 - **Sub-Fief Permissions** — edit who owns the base and who it's shared
   with. Unlike generator refills, permission changes apply to a running
   map immediately, with no restart required. See
@@ -393,9 +400,11 @@ Local and LAN-only servers are never listed. By default, installations
 contribute only an anonymous server count (never server names, addresses,
 players, or settings) to the directory even if you don't claim a listing;
 this anonymous count can also be disabled separately in Settings. There is
-no dedicated deep-dive document for this feature beyond the root
+no dedicated deep-dive document for the listing itself beyond the root
 [`README.md`](../README.md)'s "Public Server Directory" section and this
-summary — treat those two as the complete current documentation for it.
+summary. The Player Portal upload that the directory service can request,
+including its size ceiling and log lines, is described in
+[`docs/console/player-portal.md`](console/player-portal.md).
 
 ---
 
@@ -407,9 +416,11 @@ doc set still exists under the "Discord" name — use the right one:
 - **The Discord adapter** (current, operator-facing) — lets you connect a
   companion Discord bot,
   [`yacketrj/dune-awakening-selfhost-discordbot`](https://github.com/yacketrj/dune-awakening-selfhost-discordbot),
-  for server monitoring; its slash commands are organized into 6 groups
-  (`core`, `server`, `data`, `ops`, `admin`, `infra`) — see the linked
-  README below for the current, authoritative command list and count. The
+  for server monitoring; its slash commands are organized into groups
+  (`server`, `data`, `logs`, `ops`, `admin`, `player`, `infra`) — the
+  bot can fetch the current list from `GET /api/integrations/discord/catalog`
+  (bearer-token auth), which is the authoritative command and tier list;
+  the bot's own README lists its commands. The
   adapter is disabled by default, read-mostly (its only writes are player-link
   bookkeeping and the opt-in `/broadcast`, which stays disabled on the stock
   `docker-compose.web.yml`), bearer-token protected, and role-gated. Start with
