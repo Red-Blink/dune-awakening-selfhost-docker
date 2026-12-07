@@ -87,6 +87,7 @@ by nature, so it gets its own.
 - [deleted-characters.md](console/deleted-characters.md) — Current. Find characters deleted from the server that still hold bases or vehicles.
 - [restart-queue.md](console/restart-queue.md) — Current. The Restart Queue toggle: player-aware countdowns with in-game warnings, the two broadcast variants, concurrency rules, crash recovery, the "Restart later" deferred-restart option, and the join-lock limitation.
 - [exchange.md](console/exchange.md) — Current. The read-only Market Board: aggregated-by-item CHOAM exchange listings, seller resolution, how bot listings are identified, the bot/blacklist filter config, the Market Bot seed/buyback engine, and the Bot items tab's per-item catalog overrides.
+- [player-portal.md](console/player-portal.md) — Current. The Player Portal upload to DuneDocker.app: the 700 KiB per-snapshot ceiling and why, which lists are shortened and in what order, and the `player_portal.*` log lines with what to do about each.
 - [encrypted-api.md](console/encrypted-api.md) — Optional. The encrypted front door for the Console API: HTTPS with its own long-lived key that clients pin, the API-only door (`GET /api/*` with an API key, no web UI, no cookies), the fingerprint shown by the installer, Settings and `dune encrypted-api`, and how to compare it.
 - [console-iam.md](console-iam.md) — Current. The Console's IAM layer: how every authenticated route maps to one action, the tiers and policy overrides, and the split namespaces.
 - [realtime.md](console/realtime.md) — Optional. Live sandworm, NPC, storm and vehicle positions from the optional MapViewer3D `mvagent`, including the `/api/realtime/*` routes and their limits.
@@ -100,6 +101,9 @@ by nature, so it gets its own.
 - [E2E-METRICS-TESTING.md](runtime/E2E-METRICS-TESTING.md) — Current. End-to-end validation procedure for the metrics stack (`runtime/metrics`).
 - [PERFORMANCE-TROUBLESHOOTING.md](runtime/PERFORMANCE-TROUBLESHOOTING.md) — Current. Request and memory-limit timing, native log locations, GC investigation, and evidence for cross-map stalls or story ejections.
 - [MULTI-SERVER-SINGLE-PUBLIC-IP.md](runtime/MULTI-SERVER-SINGLE-PUBLIC-IP.md) — Current. Executive overview and detailed SOP for running multiple isolated battlegroups behind one public IPv4, including full per-instance port profiles, NAT/hairpin requirements, UserEngine configuration, validation, rollback, and the `multi-server-config.py` automation helper.
+
+- [KNOWN-GAME-LIMITATIONS.md](runtime/KNOWN-GAME-LIMITATIONS.md) — Observed. Stock game behavior the Console cannot fix, starting with Deep Desert buried treasure inventories that refuse loot operations (issue #241).
+- [CHAT-HISTORY-RESEARCH.md](runtime/CHAT-HISTORY-RESEARCH.md) — Current. The Console's opt-in Map, Guild and Proximity chat history (issue #295): using the viewer, privacy and bounded storage, permissions, and remaining native-client validation; private whispers are never collected.
 
 ## Addons
 
@@ -170,4 +174,4 @@ current doc for anything still accurate today.
 
 - [Release Notes](../RELEASE_NOTES.md) — Current. Notes for the latest release.
 - README editions — Current. [English](../README.md), [简体中文](readme/README_zh.md), [繁體中文](readme/README_zh-TW.md), [日本語](readme/README_ja.md), [한국어](readme/README_ko.md), [Türkçe](readme/README_tr.md), [Русский](readme/README_ru.md), [Tiếng Việt](readme/README_vi.md), [ไทย](readme/README_th.md), [Deutsch](readme/README_de.md), [Español](readme/README_es.md), [Français](readme/README_fr.md), [Українська](readme/README_uk.md), [Polski](readme/README_pl.md), [Português (Brasil)](readme/README_pt-BR.md), [العربية](readme/README_ar.md), [فارسی](readme/README_fa.md), [Bahasa Indonesia](readme/README_id.md), [Italiano](readme/README_it.md), [Ελληνικά](readme/README_el.md), [മലയാളം](readme/README_ml.md), [Roman Urdu](readme/README_ur-Latn.md), [Română](readme/README_ro.md): project overview, features, requirements, and installation.
-- [operator-guide.md](operator-guide.md) — Current. End-user/operator guide: Web UI feature tour, readiness and recovery, language settings, bases, backups, updates, community addons, the Public Server Directory, Discord integration, and multi-server hosting. Cross-links the feature docs above rather than duplicating them.
+- [operator-guide.md](operator-guide.md) — Current. End-user/operator guide: Web UI feature tour (including Chat and Webhooks), readiness and recovery, language settings, bases, backups, updates, community addons, the Public Server Directory, Discord integration, and multi-server hosting. Cross-links the feature docs above rather than duplicating them.

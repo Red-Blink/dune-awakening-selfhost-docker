@@ -207,6 +207,33 @@ substring, because a substring match on `%ore%` false-positived on
 Fortress, House Representative and Trainer are top-level categories rather
 than sub-groups of `poi`, so each has its own legend row.
 
+#### What a point of interest yields (game update 1.6.0)
+
+The marker overlay (hover, or Enter on a marker) lists "Found here" for the
+kinds the game's own fullscreen map tooltips cover. `runtime/data/map-poi-yields.json`
+holds the extract: item ids and names only (every id is in the item catalog,
+checked by `console/api/test/poiYields.test.js`), a game tag per group, and
+which markers belong to which group. The API adds `yieldGroup` to a POI row
+and `poiYields` (the lists, with catalog names and a picture where the Console
+has one) to the markers response; `LiveMapPanel.tsx` shows them.
+
+- **By kind, every map except the Polar Sink:** `Cave`, `EcoLab`, `Shipwreck`
+  and `TradingPost` markers carry the game's default tag for their kind
+  (`Exploration.Cave`, `.Ecolab`, `.Shipwreck`, `.POI.TradePost`), so every
+  marker of the kind gets the same list.
+- **By exact place, Polar Sink:** one kind covers different places there, so
+  `polarSink` keys are `type|x,y` of a location in `polarSinkMarkers.js`
+  (ice quarries and the four factories on an ice-quarry actor, The Facility,
+  The Pit, Bewt Mansion, the four mansions, the wreck, ten scrap yards).
+- **Left out because the Console cannot tell them apart:** enemy base kinds on
+  Hagga Basin and the Deep Desert (they share one marker type), faction rules,
+  rules that need a loot-zone tag (Polar Sink caves and bases), Sheol wrecks'
+  extra Irradiated Slag, and the polar trade post. A tooltip is missing there,
+  never guessed.
+- The lists come from the 1.6.0 tooltip rule asset and its entry assets; the
+  game's rules add up where a place matches more than one, which is read from
+  the rule list and not yet confirmed in game.
+
 ## The Layers legend
 
 - **Terrain overlays sit above the marker legend**, in a group of their own:
@@ -334,8 +361,9 @@ LogWorldLayout: Display: BP_DuneGameState_C_...: 'DA_DeepDesert_1_Layout_03'
                 layout selected with 678 content blocks.
 ```
 
-`/api/map/markers` reports that number as `coriolisLayout` (`0`-`11`), or
-`null` when it cannot be read. It is parsed from the log line rather than
+`/api/map/markers` reports that number as `coriolisLayout` (accepted
+range `0`-`63`; 12 layouts, `0`-`11`, ship today), or `null` when it cannot be
+read. It is parsed from the log line rather than
 derived from the seed: the two have matched every time they have been observed
 together, but this is the game stating its own choice, so it needs no mapping
 assumption and stays correct if they ever diverge.
@@ -354,9 +382,9 @@ Two details worth knowing when reading `coriolisSeed.js`:
   no "All Partitions" entry -- but other API callers need not supply one.
 
 `coriolisLayout` is `null` whenever the layout cannot be determined -- the
-container is down, the line is not in the log, or the game reports a layout
-this console has no terrain for. Consumers must treat `null` as
-"fall back", never as an error.
+container is down, the line is not in the log, or the layout is above `63`.
+A layout of `12`-`63` is reported as-is, and the client falls back on it. Consumers must
+treat `null` as "fall back", never as an error.
 
 **It is also null once the cycle boundary has passed**, for exactly the reason
 the seed is (above): the layout line is printed only at container startup, so
@@ -458,7 +486,7 @@ lazy-loaded so a Hagga Basin user never downloads it.
   `worldToLiveMapPoint` allows 16 px of tolerance, and such markers are drawn at
   their true position, never clamped.
 - **The canvas covers the viewport, not the scaled map**, and is translated to
-  follow the scroll. At maximum zoom the map is 16,384 px across, beyond
+  follow the scroll. At maximum zoom (8x) the 4096 px map is 32,768 px across, beyond
   `MAX_TEXTURE_SIZE` on many GPUs.
 - **That translation is clamped to the map's extent, and the clamp must stay.** A
   transform counts toward the frame's scrollable width, so an unclamped one
