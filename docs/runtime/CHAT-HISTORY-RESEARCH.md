@@ -1,5 +1,7 @@
 # Console chat history
 
+**Status:** Current | **Last Updated:** December 2026
+
 [Issue #295](https://github.com/Red-Blink/dune-awakening-selfhost-docker/issues/295)
 tracks the Console's opt-in Map, Guild and Proximity history. **Private whispers
 are excluded entirely:** there is no collection option, history endpoint or IAM

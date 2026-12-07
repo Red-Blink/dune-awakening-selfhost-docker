@@ -1,5 +1,7 @@
 # Server Transfer System (CubeCoders AMP → Dune Docker)
 
+**Status:** Current | **Last Updated:** December 2026
+
 **Backups → Server Transfer Import** moves players and bases from a Dune: Awakening server
 hosted with [CubeCoders AMP](https://cubecoders.com/AMP) (or any other Dune self-host
 database) into this server. The tab also shows a short version of this guide.
@@ -29,8 +31,10 @@ tables and copy them with the game's own transfer functions
 ## Ways to connect to the AMP database
 
 1. **Same host (recommended):** keep the defaults (`127.0.0.1`, `15532`, `dune`, `postgres`,
-   no password). Defaults can be changed with `ADMIN_TRANSFER_SOURCE_HOST`, `_PORT`,
-   `_DATABASE` and `_USER` in `.env`.
+   no password). The Console reads other defaults from `ADMIN_TRANSFER_SOURCE_HOST`, `_PORT`,
+   `_DATABASE` and `_USER` in its environment. `docker-compose.web.yml` does not pass these
+   through from `.env`, so they only take effect when added to the console service's
+   `environment:` map (issue #410).
 2. **AMP on another server (SSH tunnel, built in):** choose *On another server (SSH tunnel)*
    and enter the AMP server's SSH host, port and user, plus either the SSH password or a private key. For each analysis and
    import the console runs `ssh -N -L 127.0.0.1:<free port>:127.0.0.1:<DUNE_PG_PORT>` from its
@@ -119,6 +123,12 @@ they run in a transaction that is **always rolled back**.
   (`DB_BACKUP_ORIGIN=server-transfer`) and runs the plan in one transaction. A failure leaves
   this server unchanged. If a destination character changed during preparation, analyze both
   servers again before retrying.
+- Both runs lock the destination characters first, without waiting (`NOWAIT`): a plan that
+  creates a character locks the account and character tables, a merge-only plan locks the
+  merged characters' rows. If another operation holds them, the run is refused at once with
+  "Character data is busy" (409, `players_busy`).
+- Statements on both databases time out after `ADMIN_SERVER_TRANSFER_TIMEOUT_MS`
+  (default 300000 ms).
 - Afterwards, restart the affected map server (for example Survival) and let the players log in.
 
 ## Permissions and API
@@ -127,11 +137,14 @@ The action is `backups:import-transfer`. It is owner only and no API key level g
 because it connects to a database host chosen in the request. Endpoints:
 `GET /api/backups/transfer/defaults`, `POST /api/backups/transfer/analyze` and
 `POST /api/backups/transfer/apply` (see [API-REFERENCE.md](API-REFERENCE.md)). The source
-password is never stored, audited or returned.
+password is never stored, audited or returned. The apply body accepts
+`allowVersionMismatch: true` to skip the patch-level check; the tab never sends it.
 
 ## Limits
 
 - Both servers must have the same patch level; a different game build is refused.
+- A plan holds at most 500 players and 500 bases, and each player (FLS ID) and base may
+  appear only once.
 - Guild membership, Landsraad state, the exchange and world state are not transferred.
 - A moved base keeps its original height; uneven terrain may need a manual fix (or use the
   base backup option and let the owner place it).

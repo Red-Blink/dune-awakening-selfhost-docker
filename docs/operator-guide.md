@@ -1,6 +1,6 @@
 # Operator Guide
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 This is the end-user (server operator) guide to running a Dune: Awakening
 server with this project. It assumes you have already completed
@@ -48,6 +48,50 @@ in their own sections. The installer also honours
 `ADMIN_BIND_PORT=<port>` to choose the Web UI port at install time, and the
 port can later be changed from Settings → Web Console Port.
 
+### 1.1 First-run setup wizard
+
+Until the host is set up (a `.env`, the Funcom token at
+`runtime/secrets/funcom-token.txt` and `runtime/generated/battlegroup.env`, or
+other evidence of an earlier deployment), signing in opens the setup wizard
+instead of the Console. Next stays disabled until the current step is
+satisfied; finished steps can be reopened from the stepper.
+
+The **Welcome** step asks what the host should do. When the DuneDocker.app
+directory answers, it also shows live community numbers (servers, online
+servers, players, regions and the four busiest servers). The Console fetches
+these itself and sends nothing about this host; the panel is hidden when the
+directory cannot be reached.
+
+- **Deploy a New Server** (recommended): Host Check, Server Identity, Funcom
+  Token, Ports, Review, Install, Finish.
+  - **Host Check** runs when the step opens: operating system, x64
+    architecture, AVX/AVX2, RAM (a warning under 16 GiB), Docker CLI, Compose,
+    socket and daemon, the disk path, the repository files, and whether each configured game
+    and service port is free. Only a failed check blocks Next; a busy port is a
+    warning, and files setup will create are listed as set up later.
+  - **Server Identity**: Server Title, Region, and who can join: **Everyone on
+    the Internet** (public) or **Only My Network** (local). Advanced Settings
+    holds Server IP (`auto` detects it), Server Hostname (Datacenter ID) and
+    Steam App ID, and opens by itself when one of them is invalid.
+  - **Funcom Token**: paste the self-host token. An already saved token is
+    kept unless you paste a new one.
+  - **Ports**: the three rules to forward (the game UDP range, the two RabbitMQ
+    game TCP ports) with Home Router, ufw and Cloud Firewall instructions. Local
+    mode needs no forwarding.
+  - **Install** writes the identity values to `.env`, saves the token, and runs
+    `dune init` as a background task that keeps going if you close the page.
+- **Restore a Dune Docker System Backup**: Host Check, Backup Archive,
+  Passphrase, Restore, Finish. Upload the `.tar` downloaded from the old
+  server's System Backups (or its `.tar.gz.enc`); a Funcom database `.backup`
+  is refused. **Restore** installs the game files, checks the passphrase with a
+  dry run, applies the archive (adopting its Battlegroup ID and audit log),
+  starts the Battlegroup and restarts the Console. The archive's admin password
+  replaces the current one. See
+  [`docs/console/database-backups.md`](console/database-backups.md).
+
+**Server Control → Manage → Redeploy** reopens the same wizard with only Server
+Identity, Funcom Token, Review, Install and Finish.
+
 ---
 
 ## 2. Web UI feature tour
@@ -62,14 +106,14 @@ issue if you get stuck on one of those.
 | Panel | What it's for | Further reading |
 |---|---|---|
 | Home | Battlegroup Status & Actions, Feature Highlights, Readiness & Health rows, Host Performance | §2.1 below |
-| Server Control | Start/stop/restart the server and individual services, Restart History tab | §2.1 below, [`docs/console/restart-queue.md`](console/restart-queue.md) |
-| Backups | Database, encrypted system, and base backups | §4 below, [`docs/console/database-backups.md`](console/database-backups.md) |
-| Database | Schema/table browsing, SQL preview/export | — |
+| Server Control | Tabs: Manage (start/stop/restart the Battlegroup and individual services, Redeploy, Server Settings, Change Funcom Token), Health (readiness timeline, port checklist), Doctor Diagnostics (diagnostics, storage cleanup, opt-in weekly Docker cleanup) and Restart History | §2.1 below, [`docs/console/restart-queue.md`](console/restart-queue.md), [`docs/console/docker-storage-cleanup.md`](console/docker-storage-cleanup.md) |
+| Backups | Tabs: Funcom Backups (database), System Backups (encrypted) and Server Transfer Import (players and bases from a CubeCoders AMP server); base backups live in the Bases panel | §4 below, [`docs/console/database-backups.md`](console/database-backups.md), [`docs/console/server-transfer.md`](console/server-transfer.md) |
+| Database | Tabs: Tables (row preview), Access (connection status, database password, SSH tunnel for DBeaver), Column Search and SQL Console | — |
 | Updates | Game updates, Console (Dune Docker) updates, automatic-update configuration; a **QA Tester Login** button in the page title is for project testers and is not needed for normal operation | §5 below |
 | Logs | Service and container logs | — |
 | Chat | Opt-in Map, Guild and Proximity chat history; private whispers are never collected | [`docs/runtime/CHAT-HISTORY-RESEARCH.md`](runtime/CHAT-HISTORY-RESEARCH.md) |
 | Settings | Public listing profile and directory claim, Server Startup, Web Console Port, Login Password, Encrypted API Access, Webhooks (Notifications tab), API Keys, Experimental Features (Regis Tanks) | §7 below, [`docs/console/encrypted-api.md`](console/encrypted-api.md), [`docs/integrations/webhooks/README.md`](integrations/webhooks/README.md), [`docs/console/api-keys.md`](console/api-keys.md) |
-| Maps | Per-map mode configuration (dynamic / always-on / overmap-active / disabled) and settings | — |
+| Maps | Overview tab (run modes, status, players and memory per map) and Modifiers tab (gameplay settings for Global, a map or a partition) | §2.3 below, [`docs/console/server-custom-settings.md`](console/server-custom-settings.md) |
 | Players | Player management, kick/ban, inventory actions. A player's Bases and Vehicles tabs list owned items by default; the Permission dropdown (Owner / Co-owner / All levels) widens or narrows them | [`docs/console/API-REFERENCE.md`](console/API-REFERENCE.md) (Players section) |
 | Guilds | Guild list, members, promote/demote and delete | [`docs/console/API-REFERENCE.md`](console/API-REFERENCE.md) |
 | Bases | Power, Water, Inventory, Sub-Fief Permissions, Base Permissions and Land Claim tabs (expand a base row) | [`docs/console/base-inventory.md`](console/base-inventory.md), [`docs/console/base-permissions.md`](console/base-permissions.md), [`docs/console/base-child-permissions.md`](console/base-child-permissions.md), [`docs/console/base-deletion.md`](console/base-deletion.md) |
@@ -95,6 +139,13 @@ partitions were checked), so a warning can be traced to a specific service.
 Readings are dated, and a reading older than 90 seconds is treated as stale
 rather than shown as current. Readiness reflects whether the Battlegroup can
 accept players, not only whether containers are running.
+
+**Doctor Diagnostics** on the Server Control page also has **Automatic Cleanup**
+(Docker Cleanup, off by default): once a week it removes unused Docker images
+and build cache across the host, keeping images that running or stopped
+containers and configured startup images use. A run due while a storage,
+update or setup task is running waits for it. See
+[`docs/console/docker-storage-cleanup.md`](console/docker-storage-cleanup.md).
 
 **Restart History** is a tab on the Server Control page. It lists completed
 restarts with their time, type (Battlegroup, Map or Service), target, source
@@ -141,6 +192,47 @@ is off by default and requires an explicit opt-in plus a per-installation
 enrollment key. See the Localization (i18n) section of
 [`docs/console/API-REFERENCE.md`](console/API-REFERENCE.md#localization-i18n)
 for the routes.
+
+### 2.3 Maps: Overview and Modifiers
+
+**Overview** opens with summary cards (server instances running, players
+online, memory in use against host RAM, memory limits set, dynamic maps
+sleeping until needed, with a disabled-map count when any are disabled) and a table of every map, grouped as Core World,
+Large Worlds, Social Hubs, Dungeons, Story, DLC, Ecolabs, Overland Sites and
+Events. The first three groups start open; your open/closed choice is kept in
+this browser. A collapsed group's row still sums its running instances, players,
+modes and memory. Filter by mode (Always On, Dynamic, Overmap Active, Disabled)
+or **Running Only**, or search by name or map ID. Core maps and Sietches always
+run, so their mode is fixed. A changed mode is not applied at once: the changes
+are listed together and applied with **Save Mode Changes** (or dropped with
+**Discard Changes**). **Edit** on a row opens its settings (memory limit,
+Sietches, partitions, Last Restart). **Memory & Startup** opens Memory Balancer,
+Memory Swap and Always-On Startup.
+
+**Modifiers → Interactive Modifiers** has three tabs:
+
+- **Gameplay Modifiers**: one list of the settings from `UserEngine.ini`,
+  `UserGame.ini`, `ServerCustomSettings.ini` and the Spice Field settings,
+  grouped by topic (Sandworms; Storms, Coriolis & Environment; Vehicles &
+  Travel; and so on, with Other Settings as a catch-all). **Applies To** picks
+  Global, a map or a partition. Search, a grid or list view, and the filters
+  **Changed From Default** and **Needs Client Config** narrow the list. Numeric
+  settings have a slider; a value in seconds is also spelled out in days, hours
+  and minutes. Unsaved changes collect in a save bar with one Save button per
+  file. **Engine.ini** and **Game.ini** download the client-side sections that
+  players must merge for settings that need client configuration.
+- **Active Spice Fields** and **CHOAM Terminals**.
+
+**Advanced** below it holds the raw `UserEngine.ini` and `UserGame.ini` editors.
+
+**Instanced Map Return Grace Period (Seconds)** (game build 1.6.0.1 and later)
+sets how long the game holds a player's place in an instanced map, such as a
+dungeon, after they leave it. It is a UserGame setting saved to
+`m_InstancedMapReturnGracePeriodSeconds` under
+`[/Script/DuneSandbox.PlayerOnlineStateSettings]` (stock 1800); it does not
+change The Facility's separate 2400-second value. Set it globally and restart
+the Battlegroup. It is listed under **Other Settings** in Gameplay Modifiers
+(searching for "grace" also finds it).
 
 ---
 
@@ -365,6 +457,10 @@ in each lifecycle state.
   requests additional permissions, the confirmation names them, and confirming
   approves that extra access.
 - **Uninstall** (trash icon) removes the addon.
+- **Enable Addon Testing** (page title) lets addon creators preview an
+  unpublished ZIP with read-only Console access and isolated test storage;
+  game changes and scheduled jobs are blocked. See
+  [Testing a local build](addons/addon-runtime-api.md#testing-a-local-build).
 
 Each addon has a lifecycle state, shown in the Status column in place of
 "Available" when it is not active: **Deprecated** (installable, may stop

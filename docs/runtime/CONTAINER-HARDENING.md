@@ -115,6 +115,17 @@ preserves them via proper shell argument forwarding.
 - [Shell parameter expansion](https://www.gnu.org/software/bash/manual/html_node/Special-Parameters.html): `$*` vs `$@` — `$@` preserves argument boundaries
 - [runuser man page](https://man7.org/linux/man-pages/man1/runuser.1.html): Designed to replace `su` for service management
 
+#### 6. Packaged files readable by any runtime UID
+
+**What**: A build can inherit private modes from the checkout (for example a
+`0600` source file). Since the console can run as any host UID/GID, the
+Dockerfile sets `entrypoint.sh` to `0755` and makes everything under `/app`
+world-readable, directories world-traversable, and any file that is executable
+for someone executable for all. The `console-image` CI job builds from a
+checkout with deliberately restricted modes, then checks as UID 5678 (no
+network) that the entrypoint is readable and executable, `server.js` parses,
+and no file under `/app` is unreadable.
+
 ---
 
 ### Test Results (10 scenarios, 11 pass)
@@ -165,8 +176,10 @@ $ bash tests/container-lifecycle-test.sh
 
 ### CI Status
 
-All 4 upstream CI checks pass on every push:
+The jobs that cover this work, all required by the `release-gate` job in
+`.github/workflows/ci.yml`:
+- `container-lifecycle` — the lifecycle tests above
+- `console-image` — builds the console image and checks its packaged files as a non-root UID
 - `api-tests` — full test suite
-- `metrics-unit` — metrics stack tests
 - `security-checks` — gitleaks, trivy, shellcheck, whitespace (details: [CI security checks](../security/ci-security-checks.md))
 - `api-dependency-audit` — npm audit

@@ -68,7 +68,9 @@ is the one exception to "never stored": it sits in
 `runtime/system-backup/passphrase`, mode `0600` and owned by the console's user,
 because a timer cannot type. It is still never logged, never sent back by any
 route, and never placed inside an archive -- that directory is deliberately
-outside `runtime/secrets/`, which every archive copies. Keeping it on the host
+outside `runtime/secrets/`, which every archive copies. A Console update
+(`self-update.sh`) leaves the directory in place, with its modes, and keeps it
+out of its own `runtime/backups/self-update/` archives. Keeping it on the host
 does not weaken what the encryption is for: anyone who can read that file can
 already read the plaintext `.env` and `runtime/secrets/` beside it. The
 encryption protects an archive **once it leaves the host**, and a copied archive
@@ -314,7 +316,15 @@ it exists only after SteamCMD has downloaded the game files and their image
 tarballs have been loaded. A host that has never run the game has neither, so
 the restore stops before it changes anything and says so.
 
-Install the game files first. From a shell:
+On a host that has not been set up yet, the first-run setup wizard's **Restore
+a Dune Docker System Backup** path does all of this in order: it uploads the
+archive, installs the game files, runs the restore as a dry run to check the
+passphrase, applies it adopting the archive's Battlegroup ID and audit log,
+starts the Battlegroup and restarts the console. A failed restore can be retried
+from the wizard; the retry starts again from the install. See the
+[operator guide](../operator-guide.md#11-first-run-setup-wizard).
+
+Otherwise, install the game files first. From a shell:
 
 ```bash
 dune update install-assets
