@@ -97,6 +97,7 @@ Kartentypen für den Filter **Map types**:
 | Dungeon | Dungeons und Ecolabs (The Old Quarry, Wreck of Hephaestus, Radiation Lab …) |
 | Story | Story- und DLC-Instanzen |
 | Deep Desert | Deep Desert |
+| Polar Sink | Polar Sink |
 | Social Hub | Arrakeen, Harko Village |
 | Overland | Weitere Overland-Instanzen |
 | Event | Saisonale Events |
@@ -203,7 +204,7 @@ Wie die URL wird auch der Schlüssel nach dem Speichern nie wieder angezeigt. Fe
 | Methode und Pfad | Berechtigung | Zweck |
 |---|---|---|
 | `GET /api/settings/webhooks` | `settings:read` | Einstellungen, Grenzen und letzte Zustellung pro Webhook. URLs und Signaturschlüssel sind nie enthalten (stattdessen `hasUrl`, `urlHint`, `hasSigningSecret`). |
-| `POST /api/settings/webhooks` | `settings:write` | Ersetzt alle Webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "signingSecret"?, "enabled", "events", "restartScopes", "restartTriggers", "restartFailuresOnly", "mapCategories", "mapTriggers", "discordMentionRoleId", "discordMentionOn" }] }`. `url` oder `signingSecret` bei einer bestehenden `id` weglassen, um den gespeicherten Wert zu behalten; `"signingSecret": ""` entfernt den Schlüssel. Weitere Felder: `restartScopes` (`battlegroup`, `map`, `service`), `restartTriggers` / `mapTriggers` (`manual`, `automatic`), `restartFailuresOnly`, `mapCategories` (`landsraad`, `dungeon`, `story`, `deepDesert`, `socialHub`, `overland`, `event`, `other`), `discordMentionRoleId`, `discordMentionOn` (`never`, `failures`, `always`); `events` zusätzlich `mapStarted`, `mapStopped`. Ein fehlender Filter behält seinen Standard; Einstellungen mit dem älteren Schalter `includeMapRestarts` gelten als alle Bereiche (an) bzw. nur Battlegroup (aus). |
+| `POST /api/settings/webhooks` | `settings:write` | Ersetzt alle Webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "signingSecret"?, "enabled", "events", "restartScopes", "restartTriggers", "restartFailuresOnly", "mapCategories", "mapTriggers", "discordMentionRoleId", "discordMentionOn" }] }`. `url` oder `signingSecret` bei einer bestehenden `id` weglassen, um den gespeicherten Wert zu behalten; `"signingSecret": ""` entfernt den Schlüssel. Weitere Felder: `restartScopes` (`battlegroup`, `map`, `service`), `restartTriggers` / `mapTriggers` (`manual`, `automatic`), `restartFailuresOnly`, `mapCategories` (`landsraad`, `dungeon`, `story`, `deepDesert`, `polarSink`, `socialHub`, `overland`, `event`, `other`), `discordMentionRoleId`, `discordMentionOn` (`never`, `failures`, `always`); `events` zusätzlich `mapStarted`, `mapStopped`. Ein fehlender Filter behält seinen Standard; Einstellungen mit dem älteren Schalter `includeMapRestarts` gelten als alle Bereiche (an) bzw. nur Battlegroup (aus). |
 | `POST /api/settings/webhooks/test` | `settings:write` | Sendet eine Testnachricht an einen gespeicherten Webhook. Body: `{ "id": "<webhook id>" }`. |
 
 ## Fehlersuche
@@ -215,6 +216,6 @@ Wie die URL wird auch der Schlüssel nach dem Speichern nie wieder angezeigt. Fe
 | Letzte Zustellung zeigt HTTP 400 bei einem Discord-Webhook | Meist ein Forum- oder Medienkanal ohne Thread. `?thread_id=<Thread-ID>` an die URL anhängen. |
 | Letzte Zustellung zeigt HTTP 429 | Discord hat den Webhook gedrosselt. Die Nachrichten gehen von selbst weiter; einen Webhook möglichst nicht mit vielen Tools teilen. |
 | Generischer Empfänger lehnt die Signatur ab | Den HMAC über den unveränderten Body berechnen, genau wie empfangen, nicht über neu serialisiertes JSON, und den kompletten Header-Wert samt Präfix `sha256=` vergleichen. |
-| Keine Neustart-Nachrichten | Prüfen, ob der Webhook **Enabled** ist und **Server restart** angehakt hat. Map- oder Dienst-Neustarts brauchen **Include map and service restarts**. Neustarts, die vor dem Einrichten endeten, werden nicht gesendet. |
+| Keine Neustart-Nachrichten | Prüfen, ob der Webhook **Enabled** ist und **Server restart** angehakt hat. Map- oder Dienst-Neustarts brauchen **Maps** oder **Services** unter **Scope**. Neustarts, die vor dem Einrichten endeten, werden nicht gesendet. |
 | Keine Update-Nachrichten | Die erste Prüfung abwarten (etwa zwei Minuten nach dem Start der Console, danach pro Intervall). Die Seite Updates prüfen: Schlägt dort die Prüfung fehl, kann keine Update-Nachricht gesendet werden. Im Console-Log steht dann `Webhook gameUpdate check failed` oder `Webhook consoleUpdate check failed` mit dem Grund. |
 | Nachrichten in der falschen Sprache | Nachrichten sind auf Englisch, wie die restliche Console. |
