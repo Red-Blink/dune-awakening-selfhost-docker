@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume, checkCatalogItemName, foldItemName, listItemRenames } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -936,6 +936,16 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
     if (rows.length > 1 || single++ % 40 === 0) typed.push(rows[0].name);
   }
   typed.push("No Such Item Name", "T6_Augment_Acuracy1");
+  // Every name with an apostrophe, typed again with the other kind of apostrophe
+  // (the game writes U+2019, a keyboard types a straight one). Both resolvers must
+  // find the same row for both spellings.
+  const flipped = new Map();
+  for (const item of items) {
+    const swapped = item.name.includes("’") ? item.name.replaceAll("’", "'") : item.name.includes("'") ? item.name.replaceAll("'", "’") : "";
+    if (swapped && swapped !== item.name && !rowsByName.has(swapped.toLowerCase())) flipped.set(swapped, item.name);
+  }
+  assert.ok(flipped.size >= 150, `expected the catalog to carry many names with an apostrophe, found ${flipped.size}`);
+  typed.push(...flipped.keys(), ...flipped.values());
 
   const dir = mkdtempSync(join(tmpdir(), "resolve-item-"));
   writeFileSync(join(dir, "resolve_item.py"), source);
@@ -964,6 +974,8 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
   const cli = JSON.parse(run.stdout);
 
   let ambiguous = 0;
+  const apiResult = new Map();
+  const shellResult = new Map();
   for (const name of typed) {
     let api;
     try {
@@ -971,6 +983,7 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
     } catch (error) {
       api = /Ambiguous item name/.test(error.message) ? "AMBIGUOUS" : "NOT_FOUND";
     }
+    apiResult.set(name, api);
     const row = cli[name];
     let shell;
     if (row.status === 0) shell = JSON.parse(row.out).id;
@@ -981,9 +994,16 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
       // The command line lists the candidate ids, as the console error does.
       assert.match(row.err, /id: /, name);
     }
+    shellResult.set(name, shell);
     assert.equal(shell, api, `"${name}": command line says ${shell}, console says ${api}`);
   }
   assert.ok(ambiguous >= 2, "expected the names carried by two different items to stay ambiguous");
+  // The other apostrophe finds exactly what the catalog's own spelling finds, in both resolvers.
+  for (const [swapped, original] of flipped) {
+    assert.notEqual(apiResult.get(original), "NOT_FOUND", original);
+    assert.equal(apiResult.get(swapped), apiResult.get(original), `console: "${swapped}" vs "${original}"`);
+    assert.equal(shellResult.get(swapped), shellResult.get(original), `command line: "${swapped}" vs "${original}"`);
+  }
 });
 
 // The 1.6.0 release build renamed these catalog rows (public-test name on the
@@ -1111,6 +1131,69 @@ test("names whose owner changed with the renames, and the two names that now bel
   // Two different items now carry these names; a name lookup cannot choose between them.
   assert.deepEqual(idsNamed("Castra's Armor").sort(), ["Polarcap_Legendary_Heavy", "ThePit_Cosmetic_Armor_Light"]);
   assert.deepEqual(idsNamed("Jail Building Kit").sort(), ["MTX_Jail_Building_Set_Patent", "MTX_Neut_JailSet_Patent"]);
+});
+
+test("name lookup ignores which apostrophe is typed", () => {
+  // The catalog spells these with U+2019; a keyboard types a straight apostrophe.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Smuggler's Stillsuit Boots" }).itemId, "MTX_Stillsuit_Smuggler_Boots");
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Smuggler’s Stillsuit Boots" }).itemId, "MTX_Stillsuit_Smuggler_Boots");
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Hannivar's Insulated Stillsuit Mask" }).itemId, "ExplorationSuit_Choam_06_Unique_Mask");
+  // And the other way round: this name is stored with a straight apostrophe.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "’Thopter Pilot Swatch" }).itemId, "MTX_G-suit_Ornithopter_Swatch");
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "‘Thopter Pilot Swatch" }).itemId, "MTX_G-suit_Ornithopter_Swatch");
+  // Two items carry this name, so it stays ambiguous whichever apostrophe is typed.
+  assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Castra’s Armor" }), /Ambiguous item name: Castra’s Armor/);
+  // Case is still ignored, and the apostrophe change does not make other names match.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "SMUGGLER'S STILLSUIT BOOTS" }).itemId, "MTX_Stillsuit_Smuggler_Boots");
+  assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Smugglers Stillsuit Boots" }), /No item found/);
+  assert.equal(foldItemName("A‘B’C‛DʼE′F"), "a'b'c'd'e'f");
+});
+
+test("item-renames.json lists every renamed name that stopped resolving, and matches the catalog", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const renames = listItemRenames(REAL_REPO_ROOT);
+  assert.equal(renames.length, 40);
+  const names = new Map();
+  for (const item of items) if (!names.has(item.id)) names.set(item.id, item.name);
+  for (const row of renames) {
+    assert.equal(names.get(row.id), row.newName, `${row.id}: the list must carry the name the catalog has now`);
+    assert.equal(RELEASE_NAMES.get(row.id), row.newName, `${row.id} is one of the 50 pinned renames`);
+    assert.notEqual(row.oldName.toLowerCase(), row.newName.toLowerCase());
+  }
+  // Every pinned rename is listed unless only its letter case changed (those names still resolve).
+  const listed = new Set(renames.map((row) => row.id));
+  const caseOnly = [...RELEASE_NAMES.keys()].filter((id) => !listed.has(id));
+  assert.deepEqual(caseOnly.sort(), [
+    "T6_Augment_Ch5_LMG1", "T6_Augment_Ch5_LMG1_Schematic", "T6_Augment_Lmg1", "T6_Augment_Lmg1_Schematic",
+    "T6_Augment_Lmg4", "T6_Augment_Lmg4_Schematic", "T6_Augment_Lmg5", "T6_Augment_Lmg5_Schematic",
+    "T6_Augment_Lmg6", "T6_Augment_Lmg6_Schematic"
+  ]);
+  // Every old name that no catalog row carries any more is explained by an entry.
+  const oldNames = new Set(renames.map((row) => row.oldName.toLowerCase()));
+  for (const oldName of OLD_NAMES_GONE) assert.equal(oldNames.has(oldName.toLowerCase()), true, `${oldName} has no entry in item-renames.json`);
+});
+
+test("checkCatalogItemName names the new item for a renamed name, and flags a name that moved to another item", () => {
+  const renamed = checkCatalogItemName(REAL_REPO_ROOT, "Jail Building Set");
+  assert.equal(renamed.ok, false);
+  assert.match(renamed.error, /"Jail Building Set" was renamed by the game and no longer resolves\. It is now "Jail Building Kit" \(MTX_Neut_JailSet_Patent\)/);
+  // Two ids share the old name "JABAL Spitdart Ranger" (the augment and its schematic); case is ignored.
+  const twoIds = checkCatalogItemName(REAL_REPO_ROOT, "jabal spitdart ranger");
+  assert.equal(twoIds.ok, false);
+  assert.match(twoIds.error, /"JABAL Spitdart Focuser" \(T6_Augment_Ch5_Spitdart1\), "JABAL Spitdart Focuser" \(T6_Augment_Ch5_Spitdart1_Schematic\)/);
+  // The schematic kept the name "Clapper Mk2": it still resolves, but not to the item the name used to mean.
+  const moved = checkCatalogItemName(REAL_REPO_ROOT, "Clapper Mk2");
+  assert.equal(moved.ok, true);
+  assert.match(moved.warning, /"Clapper Mk2" was the old name of "Wormsong Echo" \(UniqueThumper_02\).*now resolves to Clapper Mk2 \(UniqueThumper_02_Schematic\)/);
+  // "Caladan Stormcoat" was the whole set; it is now the Top piece.
+  assert.match(checkCatalogItemName(REAL_REPO_ROOT, "Caladan Stormcoat").warning, /"Caladan Stormcoat Ensemble" \(MTX_Atre_CaladanTrenchcoat_SetVariant\).*MTX_Atre_CaladanTrenchcoat_SetVariant_Top/);
+  // A current name, and a name nobody ever had.
+  assert.deepEqual(checkCatalogItemName(REAL_REPO_ROOT, "Wormsong Echo"), { ok: true });
+  assert.deepEqual(checkCatalogItemName(REAL_REPO_ROOT, "No Such Item Name"), { ok: false, error: "No item found for: No Such Item Name" });
+  // A repository without the list still reports plain lookups.
+  const bare = fixtureRepo();
+  assert.deepEqual(listItemRenames(bare), []);
+  assert.deepEqual(checkCatalogItemName(bare, "Plant Fiber"), { ok: true });
 });
 
 test("retired items are not offered by search or name lookup, and no bundled data file lists them", () => {

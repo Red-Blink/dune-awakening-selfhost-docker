@@ -475,6 +475,7 @@ ENGINE_FIELD_CATEGORIES = {
 # Free-text field descriptions shown in the console UI. Only populated for
 # fields as they're documented; metadata() falls back to "" for the rest.
 FIELD_DESCRIPTIONS = {
+    "instanced_map_return_grace_period_seconds": "Seconds the game holds a player's place in an instanced map (such as a dungeon) after they leave it, so they can return. Funcom added this setting in game build 1.6.0.1 with a stock value of 1800 (30 minutes). The game's stock config also lists a separate 2400-second value for The Facility, which this setting does not change. Earlier builds do not read it. Apply globally and restart the Battlegroup.",
     "partition_pvp_enabled": "Adds this selected partition to UserGame's PvP list. This selects a whole server instance, not the northern Deep Desert zones. Do not also select the same partition in the PvE list. Zone boundaries are separate from this selector; Custom Settings also has PVPMode.",
     "partition_pve_enabled": "Adds this selected partition to UserGame's PvE list. This is not the southern safe-zone switch. Selecting both lists produces a Console configuration warning; it does not confirm how the game resolves the overlap.",
     "legacy_pvp_enabled": "Legacy UserGame game-mode flag (bPvPEnabled). The Console uses this only as a fallback when partition selectors are absent. It does not establish whether PvP is active in game or override Custom Settings by itself.",
@@ -543,6 +544,7 @@ FIELD_DESCRIPTIONS = {
 }
 
 FIELD_LABELS = {
+    "instanced_map_return_grace_period_seconds": "Instanced Map Return Grace Period (Seconds)",
     "cold_buildup_rate": "Cold Buildup Rate",
     "override_fiefdom_map_limits": "Override Per-Map Sub-fief Limits",
     "staking_unit_extension_default_times": "Horizontal Staking Unit Cooldown (Seconds)",
@@ -711,6 +713,7 @@ MAP_FIELDS = {
     "inventory_weight_multiplier": ("/Script/DuneSandbox.DuneGameMode", "m_InventoryWeightMultiplier", "1.0"),
     "player_starting_water": ("/Script/DuneSandbox.DuneGameMode", "m_PlayerStartingWater", "100.0"),
     "default_reconnect_grace_period_seconds": ("/Script/DuneSandbox.DuneGameMode", "m_DefaultReconnectGracePeriodSeconds", "300"),
+    "instanced_map_return_grace_period_seconds": ("/Script/DuneSandbox.PlayerOnlineStateSettings", "m_InstancedMapReturnGracePeriodSeconds", "1800"),
     "cycle_duration_in_days": ("/Script/DuneSandbox.DuneGameMode", "m_CycleDurationInDays", "7"),
     "db_wipe_enabled": ("/Script/DuneSandbox.DuneGameMode", "m_bIsDbWipeEnabled", "True"),
     "max_guild_members_allowed": ("/Script/DuneSandbox.DuneGameMode", "m_MaxGuildMembersAllowed", "32"),

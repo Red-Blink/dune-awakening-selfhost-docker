@@ -10,7 +10,7 @@ import { AugmentDropdown } from "../../components/common/AugmentDropdown";
 import { ItemCatalogSelector, ItemGradeSelect, PackageItemPreview, catalogItemId, catalogItemMinimumGrade, catalogItemName, grantItemDurability, itemGrade, normalizeItemGrade, type CatalogItem } from "../../components/common/ItemCatalog";
 import { firstDefined, formatCell } from "../../lib/display";
 import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions } from "../../lib/augmentEligibility";
-import { PlayerCategoryIconRail, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
+import { PlayerCategoryIconRail, RESEARCH_TAB_ICON_KEY, type PlayerCategoryRailOption } from "./PlayerCategoryIconRail";
 import { ResearchCardResult, ResearchTabCardsView, type ResearchCardFocusRequest, type ResearchCardResultState } from "./ResearchTabCardsView";
 import { buildResearchCards, groupFailedMessage, groupConfirmMessage, groupResultLines, isResearchTabValue, researchTabValue, type ResearchCard, type ResearchGroupResult, type ResearchTabEntry, type ResearchTabInfo } from "./researchTabCards";
 import { PlayerDetailTab } from "./PlayerDetailTab";
@@ -1280,7 +1280,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         label: playerAdmin_researchTabName,
         caption: "Water Discipline Tab",
         title: "The Water Discipline tab of the game's Research screen: its entries in sections, one card each",
-        textOnly: true
+        iconKey: RESEARCH_TAB_ICON_KEY
       });
     }
     if (category === playerAdmin_researchTabName && playerAdmin_researchHasTab) {

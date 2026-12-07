@@ -357,6 +357,14 @@ items_path, mode, value = sys.argv[1], sys.argv[2], sys.argv[3]
 with open(items_path, encoding="utf-8") as f:
     items = json.load(f)
 
+# Names are compared ignoring case and ignoring which apostrophe is used: the game
+# writes many names with a typographic apostrophe, a keyboard types a straight one.
+# The console API (foldItemName in adminCatalog.js) folds the same five characters.
+APOSTROPHES = {0x2018: "'", 0x2019: "'", 0x201B: "'", 0x02BC: "'", 0x2032: "'"}
+
+def fold(text):
+    return str(text or "").translate(APOSTROPHES).casefold()
+
 def emit(item):
     print(json.dumps({
         "id": item.get("id") or value,
@@ -379,11 +387,11 @@ if mode == "id":
 #   2. of several ids, the one that is exactly the text typed wins
 #   3. otherwise the only row that is not a schematic wins
 #   4. otherwise the name is ambiguous and must be given as an id
-folded = value.casefold()
+folded = fold(value)
 name_matches = []
 seen_ids = set()
 for item in items:
-    if str(item.get("name") or "").casefold() != folded:
+    if fold(item.get("name")) != folded:
         continue
     item_id = str(item.get("id") or "")
     if item_id in seen_ids:
@@ -417,10 +425,10 @@ if len(id_matches) == 1:
 
 partial = [
     item for item in items
-    if folded in str(item.get("name") or "").casefold()
-    or folded in str(item.get("category") or "").casefold()
-    or folded in str(item.get("source") or "").casefold()
-    or folded in str(item.get("id") or "").casefold()
+    if folded in fold(item.get("name"))
+    or folded in fold(item.get("category"))
+    or folded in fold(item.get("source"))
+    or folded in fold(item.get("id"))
 ]
 if partial:
     print(f"No exact item name or id found for: {value}", file=sys.stderr)
