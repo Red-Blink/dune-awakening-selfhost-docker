@@ -9922,6 +9922,8 @@ function fakeMutationDb(calls, fixtures = {}) {
         const table = values[1];
         const names = table === "inventories"
           ? ["id", "actor_id", "max_item_count", "max_item_volume", "inventory_type"]
+          : table === "placeables"
+            ? ["id", "owner_entity_id", "building_type", "is_hologram"]
           : table === "building_progression"
             ? ["character_id", "learned_building_sets", "new_buildable_pieces"]
           : table === "actors"
@@ -9959,6 +9961,7 @@ function fakeMutationDb(calls, fixtures = {}) {
         const rows = [{ online_status: fixtures.lockedPlayerStatus || "Offline" }];
         return { rows, rowCount: rows.length };
       }
+      if (text === "select building_type from dune.placeables where id = $1") return { rows: fixtures.placeableTypeRows || [] };
       if (text.includes("select tag from dune.player_tags")) return { rows: fixtures.playerTagRows || [] };
       if (text.includes("update dune.journey_story_node")) return { rows: [], rowCount: fixtures.journeyUpdateRows ?? 0 };
       if (text.includes("insert into dune.journey_story_node")) return { rows: [{ ok: true }], rowCount: 1 };
@@ -11905,6 +11908,165 @@ test("listBases access=coowner excludes a player who also holds rank 1 on the ba
     assert.doesNotMatch(sql, /viewer_par\.rank = [12]/);
     assert.doesNotMatch(sql, /owner_par/);
   }
+});
+
+// --- Type-restricted 1.6.0 storage containers (issue 1418) ------------------
+// Give, Fill and Add skip an item the container does not accept and name it in
+// skippedNotAccepted; nothing is written for it. Ore and Sand are fully
+// resolved (ids only). The tag-only rules fail open, because the Console has no
+// per-item tag data (see runtime/data/typed-container-rules.json).
+const ORE_ROW = { placeable_id: "42", inventory_id: 7, group_key: "storage", type_name: "Mineral Vault", building_type: "C4OreContainer_Placeable", max_item_count: 30, max_item_volume: 0 };
+const SAND_ROW = { ...ORE_ROW, type_name: "Sand Silo", building_type: "SandContainer_Placeable" };
+const PLAIN_ROW = { ...ORE_ROW, type_name: "Storage Container", building_type: "StorageContainer_Placeable" };
+const MEDICAL_ROW = { ...ORE_ROW, type_name: "Medical Storage Bin", building_type: "MedicalContainer_Placeable" };
+const insertedFor = (templateId) => ({ id: 801, template_id: templateId, stack_size: 5, quality_level: 0, position_index: 3, inventory_id: 7 });
+const writesTo = (calls) => calls.filter((call) => call.text.includes("insert into dune.items"));
+
+test("give to a base container skips an item the Mineral Vault refuses and names it", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { containerRows: [ORE_ROW], countRows: [{ count: 1 }] });
+  const result = await giveItemToBaseContainer(db, 16836, 42, { templateId: "SpiceSand", quantity: 5 });
+  assert.equal(result.ok, true);
+  assert.equal(result.given, 0);
+  assert.equal(result.requested, 5);
+  assert.deepEqual(result.skippedNotAccepted.map((entry) => [entry.templateId, entry.name]), [["SpiceSand", "Spice Sand"]]);
+  assert.match(result.skippedNotAccepted[0].reason, /Mineral Vault/);
+  assert.match(result.message, /Spice Sand was not given/);
+  assert.equal(writesTo(calls).length, 0, "nothing may be written for a refused item");
+});
+
+test("give to a base container still writes an item the container accepts", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { containerRows: [ORE_ROW], countRows: [{ count: 1 }], insertedRows: [insertedFor("Stone")] });
+  const result = await giveItemToBaseContainer(db, 16836, 42, { templateId: "Stone", quantity: 5 });
+  assert.equal(result.skippedNotAccepted, undefined);
+  assert.equal(result.given, 5);
+  assert.equal(writesTo(calls).length, 1);
+});
+
+test("an ordinary storage container takes any item and never reports a skip", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { containerRows: [PLAIN_ROW], countRows: [{ count: 1 }], insertedRows: [insertedFor("SpiceSand")] });
+  const result = await giveItemToBaseContainer(db, 16836, 42, { templateId: "SpiceSand", quantity: 5 });
+  assert.equal(result.skippedNotAccepted, undefined);
+  assert.equal(writesTo(calls).length, 1);
+});
+
+test("the Medical bin takes a Health-tagged item and refuses a catalog item that carries no medical tag", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { containerRows: [MEDICAL_ROW], countRows: [{ count: 1 }], insertedRows: [insertedFor("HealthPack_Channeled")] });
+  const taken = await giveItemToBaseContainer(db, 16836, 42, { templateId: "HealthPack_Channeled", quantity: 5 });
+  assert.equal(taken.skippedNotAccepted, undefined);
+  assert.equal(writesTo(calls).length, 1);
+  const refused = await giveItemToBaseContainer(fakeMutationDb(calls, { containerRows: [MEDICAL_ROW], countRows: [{ count: 1 }] }), 16836, 42, { templateId: "Stone", quantity: 5 });
+  assert.deepEqual(refused.skippedNotAccepted.map((entry) => entry.name), ["Granite Stone"]);
+  assert.equal(writesTo(calls).length, 1, "the refused item wrote nothing");
+});
+
+test("an id the catalog does not carry fails open on a tagged container", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { containerRows: [MEDICAL_ROW], countRows: [{ count: 1 }], insertedRows: [insertedFor("SomeUncatalogedItem")] });
+  const result = await giveItemToBaseContainer(db, 16836, 42, { templateId: "SomeUncatalogedItem", quantity: 5 });
+  assert.equal(result.skippedNotAccepted, undefined);
+  assert.equal(writesTo(calls).length, 1);
+});
+
+test("fill of a base container skips a refused item, for an amount and for fill-to-capacity", async () => {
+  for (const quantity of [50, 0]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, { containerRows: [SAND_ROW], countRows: [{ count: 1 }] });
+    const result = await fillItemToBaseContainer(db, "/tmp", 16836, 42, { templateId: "Stone", quantity, itemVolume: 0.1 });
+    assert.equal(result.ok, true);
+    assert.equal(result.given, 0);
+    assert.equal(result.requested, quantity === 0 ? null : quantity);
+    assert.deepEqual(result.skippedNotAccepted.map((entry) => entry.name), ["Granite Stone"]);
+    assert.equal(writesTo(calls).length, 0);
+  }
+});
+
+test("fill of a base container accepts an item on the allowed list", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { containerRows: [SAND_ROW], countRows: [{ count: 1 }], insertedRows: [insertedFor("MelangeSpice")] });
+  const result = await fillItemToBaseContainer(db, "/tmp", 16836, 42, { templateId: "MelangeSpice", quantity: 5, itemVolume: 0.2 });
+  assert.equal(result.skippedNotAccepted, undefined);
+  assert.equal(writesTo(calls).length, 1);
+});
+
+test("the standalone Storage give and fill read the container type and skip a refused item", async () => {
+  const calls = [];
+  const storageRows = [{ id: 7, actor_id: 222, max_item_count: 30, max_item_volume: 0 }];
+  const placeableTypeRows = [{ building_type: "OreContainer_Placeable" }];
+  const give = await giveItemToStorage(fakeMutationDb(calls, { storageRows, placeableTypeRows, countRows: [{ count: 1 }] }), 222, { templateId: "SpiceSand", quantity: 3 });
+  assert.deepEqual(give.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
+  const fill = await fillItemToStorage(fakeMutationDb(calls, { storageRows, placeableTypeRows, countRows: [{ count: 1 }] }), "/tmp", 222, { templateId: "SpiceSand", quantity: 0, itemVolume: 0.15 });
+  assert.deepEqual(fill.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
+  assert.equal(fill.requested, null);
+  assert.equal(writesTo(calls).length, 0);
+  const typeQuery = calls.find((call) => call.text === "select building_type from dune.placeables where id = $1");
+  assert.deepEqual(typeQuery?.values, [222], "the storage lookup must read the placeable's building type by actor id");
+});
+
+test("a vehicle or unknown inventory has no building type and takes the item", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    storageRows: [{ id: 7, actor_id: 222, max_item_count: 30, max_item_volume: 0 }],
+    placeableTypeRows: [],
+    countRows: [{ count: 1 }],
+    insertedRows: [insertedFor("SpiceSand")]
+  });
+  const result = await giveItemToStorage(db, 222, { templateId: "SpiceSand", quantity: 3 });
+  assert.equal(result.skippedNotAccepted, undefined);
+  assert.equal(writesTo(calls).length, 1);
+});
+
+test("give-items skips refused items by name and keeps going with the rest of the batch", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    containerRows: [SAND_ROW],
+    countRows: [{ count: 1 }],
+    insertedRowsSequence: [insertedFor("SpiceSand"), insertedFor("MelangeSpice")]
+  });
+  const result = await giveMultipleItemsToBaseContainer(db, 16836, 42, {
+    items: [
+      { templateId: "SpiceSand", quantity: 5 },
+      { templateId: "Stone", quantity: 5 },
+      { templateId: "MelangeSpice", quantity: 5 }
+    ]
+  });
+  assert.equal(result.results.length, 3, "every requested item is still accounted for");
+  assert.deepEqual(result.skippedNotAccepted.map((entry) => entry.name), ["Granite Stone"]);
+  assert.equal(result.results[1].notAccepted, true);
+  assert.equal(result.results[1].given, 0);
+  assert.equal(result.results[1].clamped, false);
+  assert.equal(result.results[2].given, 5, "a refused item must not stop the batch");
+  assert.equal(writesTo(calls).length, 2);
+});
+
+test("give-items reports no skippedNotAccepted when every item is accepted", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, { containerRows: [SAND_ROW], countRows: [{ count: 1 }], insertedRowsSequence: [insertedFor("SpiceSand")] });
+  const result = await giveMultipleItemsToBaseContainer(db, 16836, 42, { items: [{ templateId: "SpiceSand", quantity: 5 }] });
+  assert.equal("skippedNotAccepted" in result, false);
+});
+
+test("add item to a container skips a refused item and writes nothing", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, { containerRows: [{ ...CONTAINER_ADD_ROW, type_name: "Mineral Vault", building_type: "C4OreContainer_Placeable" }] });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "SpiceSand", quantity: 5 });
+  assert.equal(result.ok, true);
+  assert.equal(result.added, undefined);
+  assert.deepEqual(result.skippedNotAccepted.map((entry) => [entry.templateId, entry.name]), [["SpiceSand", "Spice Sand"]]);
+  assert.match(result.message, /Spice Sand was not added/);
+  assert.equal(insertCalls(calls).length, 0);
+});
+
+test("add item to a container still adds an accepted item", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, { containerRows: [{ ...CONTAINER_ADD_ROW, type_name: "Mineral Vault", building_type: "OreContainer_Placeable" }] });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "CopperBar", quantity: 5 });
+  assert.equal(result.skippedNotAccepted, undefined);
+  assert.equal(result.added.templateId, "CopperBar");
+  assert.equal(insertCalls(calls).length, 1);
 });
 
 // Solari balances are PostgreSQL bigint (player_virtual_currency_balances.balance,
