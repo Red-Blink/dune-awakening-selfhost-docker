@@ -8375,12 +8375,17 @@ export async function playerCustomizationGrantState(db, id) {
     select properties->'CustomizationLibraryActorComponent'->'m_UnlockedCustomizationSerializableList'->'m_UnlockedCustomizationIds' as customizations
     from dune.actors where id = $1`, [player.actorId]);
   const customizations = ownership.rows[0]?.customizations;
-  const owned = Array.isArray(customizations)
-    ? customizations.map((entry) => entry?.m_CustomizationId).filter((itemId) => isDirectCustomizationUnlock({ itemId })) : [];
+  // null when the character has no library at all, or its list has entries but none with a readable id (a save format this
+  // code does not know), so a reader can tell "none unlocked" from "cannot tell"
+  const readable = Array.isArray(customizations)
+    ? customizations.map((entry) => entry?.m_CustomizationId).filter((id) => typeof id === "string" && id !== "") : null;
+  const library = readable && (readable.length > 0 || customizations.length === 0) ? readable : null;
+  const owned = library ? library.filter((itemId) => isDirectCustomizationUnlock({ itemId })) : [];
   return {
     capabilities: { customizationOwnership: false, customizationPending: pendingSupported },
     player,
     owned,
+    library,
     pending
   };
 }
