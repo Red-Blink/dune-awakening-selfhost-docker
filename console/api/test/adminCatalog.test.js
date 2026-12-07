@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume, checkCatalogItemName, foldItemName, listItemRenames } from "../src/adminCatalog.js";
+import { buildingUnlockStatus, buildingUnlockStatusOf, checkCatalogItemName, customizationGrantGroups, customizationGrantStatus, foldItemName, hasPlaceholderName, hasRemovedAbility, isEndedEventItem, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, listItemRenames, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -1380,4 +1380,35 @@ test("Heartbeat of War stays grantable and reports the missing ability on Blood 
 
   const rows = listCatalogItems(root, { limit: 10000 });
   assert.deepEqual(rows.filter((row) => row.abilityRemoved).map((row) => row.id), ["Emote_Chestpump"]);
+});
+
+test("Blood Marks, the ended Scourge currency, are hidden on Blood and Ice but still grantable by id", (t) => {
+  const root = fixtureRepo();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "runtime/data/admin-items.json"), readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json")));
+  const generated = join(root, "runtime/generated");
+  mkdirSync(generated);
+  const tags = join(generated, "image-tags.env");
+  const listed = () => listCatalogItems(root, { q: "Blood Marks" }).map((row) => row.id);
+
+  assert.deepEqual(listed(), ["HalloweenCoin"], "unknown build");
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2181988-0-shipping\n");
+  assert.deepEqual(listed(), ["HalloweenCoin"], "pre-Blood and Ice build");
+  assert.equal(resolveCatalogItem(root, { itemName: "Blood Marks" }).id, "HalloweenCoin");
+
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2194562-0-shipping\n");
+  assert.equal(isEndedEventItem({ id: "HalloweenCoin" }, root), true);
+  assert.equal(isEndedEventItem({ itemId: "HalloweenCoin" }, root), true);
+  assert.equal(isEndedEventItem({ id: "Halloween_Consumable" }, root), false);
+  assert.equal(isEndedEventItem({ id: "toString" }, root), false);
+  assert.equal(isEndedEventItem({}, root), false);
+  assert.deepEqual(listed(), []);
+  assert.deepEqual(listCatalogItems(root, { q: "HalloweenCoin" }), []);
+  assert.throws(() => resolveCatalogItem(root, { itemName: "Blood Marks" }), /No item found/);
+  assert.ok(!listCatalogItems(root, { limit: 10000 }).some((row) => row.id === "HalloweenCoin"));
+  // A grant by exact id keeps working, with the curated stack size.
+  assert.equal(resolveCatalogItem(root, { itemId: "HalloweenCoin" }).name, "Blood Marks");
+  assert.equal(resolveItemStackSize(root, "HalloweenCoin"), 50000);
+  // Only that one row goes: the neighbouring event item is still offered.
+  assert.deepEqual(listCatalogItems(root, { q: "Halloween_Consumable" }).map((row) => row.id), ["Halloween_Consumable"]);
 });
