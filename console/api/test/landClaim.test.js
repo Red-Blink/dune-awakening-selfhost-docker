@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { getBaseLandClaim, updateBaseLandClaim } from "../src/duneDb.js";
 
-function fixture({ segments = [{ x: 1, y: 0, row_count: 1 }], verticalLevel = 1 } = {}) {
+function fixture({ segments = [{ x: 1, y: 0, row_count: 1 }], verticalLevel = 1, map = "HaggaBasin" } = {}) {
   const calls = [];
   let currentSegments = segments.map((segment) => ({ ...segment }));
   let currentVertical = verticalLevel;
@@ -16,7 +16,7 @@ function fixture({ segments = [{ x: 1, y: 0, row_count: 1 }], verticalLevel = 1 
       return { rows: columns.map((column_name) => ({ column_name })), rowCount: columns.length };
     }
     if (text.includes("select t.id::text as totem_id")) {
-      return { rows: [{ totem_id: "459", map: "HaggaBasin", partition_id: 1, vertical_level: currentVertical, yaw: 90 }], rowCount: 1 };
+      return { rows: [{ totem_id: "459", map, partition_id: 1, vertical_level: currentVertical, yaw: 90 }], rowCount: 1 };
     }
     if (text.includes("from dune.landclaim_segments") && text.includes("group by")) {
       return { rows: currentSegments, rowCount: currentSegments.length };
@@ -48,6 +48,7 @@ test("getBaseLandClaim resolves the displayed base ID to its totem and local gri
   assert.equal(result.yaw, 90);
   assert.equal(result.verticalLevel, 2);
   assert.equal(result.maxVerticalLevel, 5);
+  assert.equal(result.maxSegments, null);
   assert.deepEqual(result.segments.map(({ x, y }) => [x, y]), [[-1, 0], [-1, -1]]);
 });
 
@@ -102,4 +103,53 @@ test("updateBaseLandClaim refuses a claim that already contains duplicate coordi
     () => updateBaseLandClaim(db, 31573, { addSegments: [{ x: 2, y: 0 }], verticalLevel: 1 }),
     /duplicate database rows/
   );
+});
+
+test("getBaseLandClaim reports two vertical expansions and zero horizontal expansions for Polar Sink", async () => {
+  const { db } = fixture({ map: "PolarCap_1", segments: [], verticalLevel: 0 });
+  const result = await getBaseLandClaim(db, 31573);
+  assert.equal(result.maxVerticalLevel, 2);
+  assert.equal(result.maxSegments, 0);
+});
+
+test("updateBaseLandClaim refuses a Polar Sink vertical level above the map's cap and writes nothing", async () => {
+  const { db, calls } = fixture({ map: "PolarCap_1", segments: [], verticalLevel: 0 });
+  await assert.rejects(
+    () => updateBaseLandClaim(db, 31573, { verticalLevel: 3 }),
+    /PolarCap_1 at 2/
+  );
+  assert.equal(calls.some((call) => call.text.includes("update dune.totems")), false);
+  const allowed = await updateBaseLandClaim(db, 31573, { verticalLevel: 2 });
+  assert.equal(allowed.verticalLevel, 2);
+});
+
+test("updateBaseLandClaim rejects the first Polar Sink horizontal expansion without saving the requested vertical expansion", async () => {
+  const { db, calls } = fixture({ map: "PolarCap_1", segments: [], verticalLevel: 0 });
+  await assert.rejects(
+    () => updateBaseLandClaim(db, 31573, { addSegments: [{ x: 1, y: 0 }], verticalLevel: 2 }),
+    /Horizontal land claim expansion is unavailable on PolarCap_1/
+  );
+  assert.equal(calls.some((call) => call.text.includes("insert into dune.landclaim_segments")), false);
+  assert.equal(calls.some((call) => call.text.includes("update dune.totems")), false);
+});
+
+test("updateBaseLandClaim preserves existing Polar Sink horizontal extensions during a vertical edit", async () => {
+  const { db } = fixture({ map: "PolarCap_1", segments: [{ x: 1, y: 0, row_count: 1 }], verticalLevel: 0 });
+  await assert.rejects(
+    () => updateBaseLandClaim(db, 31573, { addSegments: [{ x: 2, y: 0 }] }),
+    /Horizontal land claim expansion is unavailable on PolarCap_1/
+  );
+  const result = await updateBaseLandClaim(db, 31573, { verticalLevel: 2 });
+  assert.equal(result.segmentCount, 1);
+  assert.equal(result.verticalLevel, 2);
+});
+
+test("updateBaseLandClaim leaves other maps on the global vertical cap with no segment cap", async () => {
+  const { db } = fixture({ map: "DeepDesert", segments: [], verticalLevel: 0 });
+  const result = await updateBaseLandClaim(db, 31573, {
+    addSegments: [{ x: 1, y: 0 }, { x: 2, y: 0 }, { x: 3, y: 0 }],
+    verticalLevel: 5
+  });
+  assert.equal(result.added, 3);
+  assert.equal(result.verticalLevel, 5);
 });

@@ -6210,6 +6210,19 @@ const BASE_NAME_SQL = `case
 end`;
 
 const LAND_CLAIM_MAX_VERTICAL_LEVEL = 5;
+// Funcom's Polar Sink overrides count the original Sub-Fief as level zero and
+// as the first horizontal segment. The editor's limits count expansions.
+const LAND_CLAIM_MAP_LIMITS = new Map([
+  ["polarcap_1", { maxVerticalLevel: 2, maxSegments: 0 }]
+]);
+
+function landClaimLimits(map) {
+  const limits = LAND_CLAIM_MAP_LIMITS.get(String(map || "").toLowerCase());
+  return {
+    maxVerticalLevel: limits?.maxVerticalLevel ?? LAND_CLAIM_MAX_VERTICAL_LEVEL,
+    maxSegments: limits?.maxSegments ?? null
+  };
+}
 const LAND_CLAIM_MAX_COORDINATE = 128;
 const LAND_CLAIM_MAX_ADDITIONS = 100;
 
@@ -6262,6 +6275,7 @@ async function landClaimState(db, baseId, options = {}) {
     y: Number(row.y),
     rowCount: Number(row.row_count)
   }));
+  const limits = landClaimLimits(totem.map);
   return {
     baseId: totem.target,
     totemId: totem.totem_id,
@@ -6269,7 +6283,8 @@ async function landClaimState(db, baseId, options = {}) {
     partitionId: Number(totem.partition_id || 0),
     yaw: Number(totem.yaw || 0),
     verticalLevel: Number(totem.vertical_level || 0),
-    maxVerticalLevel: LAND_CLAIM_MAX_VERTICAL_LEVEL,
+    maxVerticalLevel: limits.maxVerticalLevel,
+    maxSegments: limits.maxSegments,
     segments,
     segmentCount: segments.reduce((total, segment) => total + segment.rowCount, 0),
     duplicateCoordinates: segments.filter((segment) => segment.rowCount > 1).length
@@ -6334,6 +6349,15 @@ export async function updateBaseLandClaim(db, baseId, { addSegments = [], vertic
     const current = await landClaimState(tx, target, { lock: true });
     if (current.duplicateCoordinates) {
       throw new Error("This land claim contains duplicate database rows. Repair those duplicates before using the editor.");
+    }
+    if (hasVerticalLevel && normalizedVerticalLevel > current.maxVerticalLevel && normalizedVerticalLevel > current.verticalLevel) {
+      throw new Error(`The game caps vertical land claim level on ${current.map || "this map"} at ${current.maxVerticalLevel}.`);
+    }
+    if (additions.length && current.maxSegments !== null && current.segmentCount + additions.length > current.maxSegments) {
+      if (current.maxSegments === 0) {
+        throw new Error(`Horizontal land claim expansion is unavailable on ${current.map || "this map"}.`);
+      }
+      throw new Error(`The game caps land claims on ${current.map || "this map"} at ${current.maxSegments} horizontal segment${current.maxSegments === 1 ? "" : "s"}.`);
     }
     if (hasVerticalLevel && normalizedVerticalLevel < current.verticalLevel) {
       throw new Error("Land Claim Editor is expansion-only and cannot lower the existing vertical level.");

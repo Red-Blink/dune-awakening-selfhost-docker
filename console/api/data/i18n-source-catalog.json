@@ -1548,6 +1548,7 @@
     "Home",
     "Horizontal Claim",
     "Horizontal Segments",
+    "Horizontal expansion is unavailable on this map.",
     "Horizontal land claim grid",
     "Host Check",
     "Host Memory Protection",
@@ -1939,6 +1940,7 @@
     "Max Level",
     "Maximum Active Contracts",
     "Maximum Daily Bonus",
+    "Maximum Vertical Level",
     "Maximum Worlds",
     "Maximum durability is set by the game when the item is created. Current durability can be repaired up to that stored maximum.",
     "Maximum number of vehicles a single player is allowed to own at once. 0 = no limit.",
@@ -3589,6 +3591,7 @@
     "This can take a while on a fresh server. Elapsed time:",
     "This cargo hold is empty.",
     "This character has no customization library on record, so no cosmetic can be shown as Unlocked here.",
+    "This claim already exceeds a limit for this map.",
     "This claim contains",
     "This container does not accept these items, so they were skipped:",
     "This container does not accept this item, so it was skipped:",
@@ -3848,7 +3851,7 @@
     "Version",
     "Version details unavailable",
     "Vertical Level",
-    "Vertical expansion grows equally upward and downward. The game hard-caps it at level 5.",
+    "Vertical expansion grows equally upward and downward.",
     "Vietnamese",
     "View Commit",
     "View Contents",
@@ -4784,12 +4787,12 @@
     ". Repair the duplicate rows before editing.": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 194,
+        "line": 200,
         "nearby": [
           "This claim contains",
           "duplicated coordinate",
-          "Horizontal land claim grid",
-          "Horizontal Claim"
+          "This claim already exceeds a limit for this map.",
+          "Horizontal land claim grid"
         ]
       }
     ],
@@ -5863,7 +5866,7 @@
     "A full database backup is created before every save.": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 245,
+        "line": 253,
         "nearby": [
           "Apply Changes",
           "Clear Selection",
@@ -7711,7 +7714,7 @@
     "after saving to load the changes.": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 246,
+        "line": 254,
         "nearby": [
           "Restart",
           "the affected game server",
@@ -8840,7 +8843,7 @@
     "Apply Changes": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 150,
+        "line": 152,
         "nearby": [
           "Edit Land Claim",
           "Horizontal Segments",
@@ -8849,7 +8852,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 243,
+        "line": 251,
         "nearby": [
           "No Change",
           "Applying…",
@@ -9069,7 +9072,7 @@
     "Applying…": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 243,
+        "line": 251,
         "nearby": [
           "Pending Vertical",
           "No Change",
@@ -10014,7 +10017,7 @@
     "Available": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 232,
+        "line": 239,
         "nearby": [
           "Existing",
           "New",
@@ -14795,7 +14798,7 @@
     "Clear Selection": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 244,
+        "line": 252,
         "nearby": [
           "Applying…",
           "Apply Changes",
@@ -14819,10 +14822,10 @@
     "Click a dotted cell to add it. New cells must remain connected edge-to-edge.": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 198,
+        "line": 205,
         "nearby": [
-          "Horizontal land claim grid",
           "Horizontal Claim",
+          "Horizontal expansion is unavailable on this map.",
           "Reloading land claim",
           "Reload"
         ]
@@ -21644,12 +21647,12 @@
     "duplicated coordinate": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 194,
+        "line": 200,
         "nearby": [
           "Vertical Level",
           "This claim contains",
           ". Repair the duplicate rows before editing.",
-          "Horizontal land claim grid"
+          "This claim already exceeds a limit for this map."
         ]
       }
     ],
@@ -22003,7 +22006,7 @@
     "Edit Land Claim": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 149,
+        "line": 151,
         "nearby": [
           "Apply Changes",
           "Horizontal Segments"
@@ -23250,7 +23253,7 @@
     "Existing": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 232,
+        "line": 239,
         "nearby": [
           "Sub-Fief origin",
           "Sub-Fief",
@@ -23595,12 +23598,12 @@
     "Expansion": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 237,
+        "line": 244,
         "nearby": [
           "Available",
           "World-oriented view: North stays at the top. The claim grid is rotated using the Sub-Fief's original yaw, while saved coordinates remain unchanged.",
           "Vertical Level",
-          "Vertical expansion grows equally upward and downward. The game hard-caps it at level 5."
+          "Vertical expansion grows equally upward and downward."
         ]
       }
     ],
@@ -27450,10 +27453,22 @@
     "Horizontal Claim": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 198,
+        "line": 205,
         "nearby": [
-          ". Repair the duplicate rows before editing.",
+          "This claim already exceeds a limit for this map.",
           "Horizontal land claim grid",
+          "Horizontal expansion is unavailable on this map.",
+          "Click a dotted cell to add it. New cells must remain connected edge-to-edge."
+        ]
+      }
+    ],
+    "Horizontal expansion is unavailable on this map.": [
+      {
+        "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
+        "line": 205,
+        "nearby": [
+          "Horizontal land claim grid",
+          "Horizontal Claim",
           "Click a dotted cell to add it. New cells must remain connected edge-to-edge.",
           "Reloading land claim"
         ]
@@ -27462,19 +27477,19 @@
     "Horizontal land claim grid": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 197,
+        "line": 204,
         "nearby": [
-          "duplicated coordinate",
           ". Repair the duplicate rows before editing.",
+          "This claim already exceeds a limit for this map.",
           "Horizontal Claim",
-          "Click a dotted cell to add it. New cells must remain connected edge-to-edge."
+          "Horizontal expansion is unavailable on this map."
         ]
       }
     ],
     "Horizontal Segments": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 153,
+        "line": 155,
         "nearby": [
           "Edit Land Claim",
           "Apply Changes",
@@ -27484,7 +27499,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 190,
+        "line": 196,
         "nearby": [
           "Totem ID",
           "Original Yaw",
@@ -30146,7 +30161,7 @@
     "Land Claim Editor is unavailable.": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 182,
+        "line": 184,
         "nearby": [
           "Totem ID",
           "Loading land claim",
@@ -31620,7 +31635,7 @@
     "Loading land claim": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 181,
+        "line": 183,
         "nearby": [
           "Vertical Level",
           "Totem ID",
@@ -33596,6 +33611,18 @@
         ]
       }
     ],
+    "Maximum Vertical Level": [
+      {
+        "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
+        "line": 249,
+        "nearby": [
+          "Vertical Level",
+          "Vertical expansion grows equally upward and downward.",
+          "Pending Horizontal",
+          "Pending Vertical"
+        ]
+      }
+    ],
     "Maximum wait": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -34938,7 +34965,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 232,
+        "line": 239,
         "nearby": [
           "Sub-Fief",
           "Existing",
@@ -35537,7 +35564,7 @@
     "No Change": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 242,
+        "line": 250,
         "nearby": [
           "Pending Horizontal",
           "Pending Vertical",
@@ -37038,7 +37065,7 @@
     "North": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 202,
+        "line": 209,
         "nearby": [
           "Reload",
           "World North, fixed at the top",
@@ -38708,7 +38735,7 @@
     "Original Yaw": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 189,
+        "line": 195,
         "nearby": [
           "Retry",
           "Totem ID",
@@ -40155,10 +40182,10 @@
     "Pending Horizontal": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 242,
+        "line": 250,
         "nearby": [
-          "Vertical Level",
-          "Vertical expansion grows equally upward and downward. The game hard-caps it at level 5.",
+          "Vertical expansion grows equally upward and downward.",
+          "Maximum Vertical Level",
           "Pending Vertical",
           "No Change"
         ]
@@ -40221,9 +40248,9 @@
     "Pending Vertical": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 242,
+        "line": 250,
         "nearby": [
-          "Vertical expansion grows equally upward and downward. The game hard-caps it at level 5.",
+          "Maximum Vertical Level",
           "Pending Horizontal",
           "No Change",
           "Applying…"
@@ -44826,7 +44853,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 198,
+        "line": 205,
         "nearby": [
           "Click a dotted cell to add it. New cells must remain connected edge-to-edge.",
           "Reloading land claim",
@@ -44849,9 +44876,9 @@
     "Reloading land claim": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 198,
+        "line": 205,
         "nearby": [
-          "Horizontal Claim",
+          "Horizontal expansion is unavailable on this map.",
           "Click a dotted cell to add it. New cells must remain connected edge-to-edge.",
           "Reload"
         ]
@@ -46171,7 +46198,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 246,
+        "line": 254,
         "nearby": [
           "Clear Selection",
           "A full database backup is created before every save.",
@@ -55394,7 +55421,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 232,
+        "line": 239,
         "nearby": [
           "North",
           "Sub-Fief origin",
@@ -55406,7 +55433,7 @@
     "Sub-Fief origin": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 222,
+        "line": 229,
         "nearby": [
           "World North, fixed at the top",
           "North",
@@ -56682,7 +56709,7 @@
     "the affected game server": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 246,
+        "line": 254,
         "nearby": [
           "A full database backup is created before every save.",
           "Restart",
@@ -58105,7 +58132,7 @@
     "This advanced editor bypasses normal in-game staking validation. Claiming a protected area does not guarantee that the game will permit building there, particularly around enemy camps and other restricted locations.": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 250,
+        "line": 258,
         "nearby": [
           "the affected game server",
           "after saving to load the changes."
@@ -58229,10 +58256,22 @@
         ]
       }
     ],
+    "This claim already exceeds a limit for this map.": [
+      {
+        "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
+        "line": 201,
+        "nearby": [
+          "duplicated coordinate",
+          ". Repair the duplicate rows before editing.",
+          "Horizontal land claim grid",
+          "Horizontal Claim"
+        ]
+      }
+    ],
     "This claim contains": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 194,
+        "line": 200,
         "nearby": [
           "Horizontal Segments",
           "Vertical Level",
@@ -59150,7 +59189,7 @@
     "Totem ID": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 155,
+        "line": 157,
         "nearby": [
           "Horizontal Segments",
           "Vertical Level",
@@ -59160,7 +59199,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 188,
+        "line": 194,
         "nearby": [
           "Land Claim Editor is unavailable.",
           "Retry",
@@ -61995,22 +62034,22 @@
         ]
       }
     ],
-    "Vertical expansion grows equally upward and downward. The game hard-caps it at level 5.": [
+    "Vertical expansion grows equally upward and downward.": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 241,
+        "line": 248,
         "nearby": [
           "Expansion",
           "Vertical Level",
-          "Pending Horizontal",
-          "Pending Vertical"
+          "Maximum Vertical Level",
+          "Pending Horizontal"
         ]
       }
     ],
     "Vertical Level": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 154,
+        "line": 156,
         "nearby": [
           "Apply Changes",
           "Horizontal Segments",
@@ -62020,7 +62059,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 191,
+        "line": 197,
         "nearby": [
           "Original Yaw",
           "Horizontal Segments",
@@ -62030,12 +62069,12 @@
       },
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 238,
+        "line": 245,
         "nearby": [
           "World-oriented view: North stays at the top. The claim grid is rotated using the Sub-Fief's original yaw, while saved coordinates remain unchanged.",
           "Expansion",
-          "Vertical expansion grows equally upward and downward. The game hard-caps it at level 5.",
-          "Pending Horizontal"
+          "Vertical expansion grows equally upward and downward.",
+          "Maximum Vertical Level"
         ]
       }
     ],
@@ -63123,7 +63162,7 @@
     "World North, fixed at the top": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 200,
+        "line": 207,
         "nearby": [
           "Reload",
           "North",
@@ -63134,7 +63173,7 @@
     "World-oriented view: North stays at the top. The claim grid is rotated using the Sub-Fief's original yaw, while saved coordinates remain unchanged.": [
       {
         "file": "console/web/src/features/bases/BaseLandClaimTab.tsx",
-        "line": 233,
+        "line": 240,
         "nearby": [
           "New",
           "Available",

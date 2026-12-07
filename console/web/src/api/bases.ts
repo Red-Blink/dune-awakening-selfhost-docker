@@ -441,6 +441,7 @@ export type BaseLandClaim = {
   yaw: number;
   verticalLevel: number;
   maxVerticalLevel: number;
+  maxSegments: number | null;
   segments: LandClaimSegment[];
   segmentCount: number;
   duplicateCoordinates: number;
