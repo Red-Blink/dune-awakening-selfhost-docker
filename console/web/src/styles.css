@@ -1924,6 +1924,12 @@ body.debug .technical-details { display: block; }
 .playerAdmin_craftingTable th:nth-child(4), .playerAdmin_craftingTable td:nth-child(4) { width: 80px; }
 .playerAdmin_researchTable th:nth-child(3), .playerAdmin_researchTable td:nth-child(3) { width: 10%; }
 .playerAdmin_researchTable th:nth-child(4), .playerAdmin_researchTable td:nth-child(4) { width: 14%; }
+/* The picture of the item a Research or Crafting row is for, left of its name. The box is a fixed size so rows do not shift while pictures
+   load; the name takes the rest of the cell and wraps (a long key or name never pushes the row wider). */
+.playerAdmin_rowName { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; text-align: left; }
+.playerAdmin_rowPic { flex: none; display: block; width: 40px; height: 40px; object-fit: contain; }
+.playerAdmin_rowPic[data-row-picture="placeholder"] { opacity: .55; }
+.playerAdmin_rowNameText { min-width: 0; overflow-wrap: anywhere; }
 .playerAdmin_schematicTable th.playerAdmin_schematicActionCell,
 .playerAdmin_schematicTable td.playerAdmin_schematicActionCell { width: 150px; }
 .playerAdmin_schematicTable th.playerAdmin_schematicResultCell,
