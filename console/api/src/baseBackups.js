@@ -630,7 +630,7 @@ async function beginWork(run) {
 // Runs the export steps in one repeatable-read snapshot and renders the file.
 // `prepare(run)` sets the scope up and returns the owner's local id (the
 // placeholder); `source(run)` describes what was exported.
-async function renderExport(db, versionInfo, steps, params, prepare, source) {
+async function renderExport(db, versionInfo, steps, params, prepare, source, readWorldPermissions) {
   const game = await serverGameVersion(db);
   return runTracked(db, "export", async (run) => {
     await run("starting transaction", "set transaction isolation level repeatable read");
@@ -677,7 +677,8 @@ async function renderExport(db, versionInfo, steps, params, prepare, source) {
     const rendered = await run("writing export file",
       "select jsonb_pretty($1::jsonb || jsonb_build_object('entries', coalesce(dune._character_transfer_data_table_save(), '[]'::jsonb))) as text",
       [JSON.stringify(envelope)]);
-    return rendered.rows[0].text;
+    const worldPermissions = await readWorldPermissions?.(run);
+    return { text: rendered.rows[0].text, ...(worldPermissions && { worldPermissions }) };
   });
 }
 
@@ -687,7 +688,7 @@ export async function exportBaseBackup(db, backupId, versionInfo = {}) {
   const id = intParam(backupId, "base backup id", 1);
   await requireBaseBackupCapability(db);
   const summary = await getBaseBackupSummary(db, id);
-  const text = await renderExport(db, versionInfo, EXPORT_STEPS, { backup: id }, async (run) => {
+  const { text } = await renderExport(db, versionInfo, EXPORT_STEPS, { backup: id }, async (run) => {
     const owner = await run("reading backup owner", "select player_id from dune.base_backups where id = $1", [id]);
     if (!owner.rows[0]) throw new Error(`Base backup ${id} no longer exists`);
     return owner.rows[0].player_id;
@@ -745,7 +746,7 @@ async function liveBaseSummary(db, baseId) {
 // Exports a live base, one that has not been picked up, as the same file a
 // pickup followed by a backup export would give. Read-only: the base and
 // everything in it are left exactly as they are.
-export async function exportLiveBase(db, baseId, versionInfo = {}) {
+export async function exportLiveBase(db, baseId, versionInfo = {}, { includeWorldPermissions = false } = {}) {
   const id = intParam(baseId, "base id", 1);
   await requireBaseBackupCapability(db);
   const summary = await liveBaseSummary(db, id);
@@ -753,6 +754,13 @@ export async function exportLiveBase(db, baseId, versionInfo = {}) {
   // lost its owner) since the pre-check. db.transaction drops custom error
   // properties, so the refusal is carried out here and rethrown with them.
   let refusal = null;
+  const readWorldPermissions = includeWorldPermissions ? async (run) => (await run("mapping world permissions", `
+    select e.transfer_id::text as transfer_id, pa.actor_name, pa.actor_type, pa.access_level, pa.is_child,
+           coalesce((select jsonb_agg(jsonb_build_object('playerId', r.player_id::text, 'rank', r.rank))
+                     from dune.permission_actor_rank r where r.permission_actor_id = pa.actor_id), '[]'::jsonb) as ranks
+    from pg_temp.live_base_actors b
+    join pg_temp.export_data e on e.kind = 'act' and e.id = b.actor_id
+    join dune.permission_actor pa on pa.actor_id = b.actor_id`)).rows : undefined;
   const renderLive = () => renderExport(db, versionInfo, LIVE_EXPORT_STEPS, {}, async (run) => {
     await run("finding the base's totem", `create temporary table live_base on commit drop as ${LIVE_BASE_SQL}`, [id]);
     const base = await run("finding the base's totem", "select totem_id, owner_id, state from pg_temp.live_base");
@@ -779,15 +787,15 @@ export async function exportLiveBase(db, baseId, versionInfo = {}) {
       ownerName: summary.ownerName,
       counts: { pieces: counts.pieces, placeables: counts.placeables, items: counts.items }
     };
-  });
-  let text;
+  }, readWorldPermissions);
+  let rendered;
   try {
-    text = await renderLive();
+    rendered = await renderLive();
   } catch (error) {
     if (refusal) throw refusal;
     throw error;
   }
-  return { text, summary };
+  return { ...rendered, summary };
 }
 
 // Upgrades an older export to the current format. Version 1 is current.
@@ -923,12 +931,17 @@ export function versionComparison(fileGame = {}, serverGame = {}, serverBuild = 
   return { mismatch: !file.patchesChecksum || file.patchesChecksum !== server.patchesChecksum, file, server };
 }
 
-export async function importBaseBackup(db, playerPawnId, fileText, { allowVersionMismatch = false, serverBuild = "" } = {}) {
+// `ownerControllerId` hands the backup to a player controller that has no
+// character pawn (a system custodian persona); the server transfer import uses
+// it for bases that are imported without an owner yet.
+export async function importBaseBackup(db, playerPawnId, fileText, { allowVersionMismatch = false, serverBuild = "", ownerControllerId = null, includeActorIds = false } = {}) {
   const text = Buffer.isBuffer(fileText) ? fileText.toString("utf8") : String(fileText ?? "");
   const { file, placeholderTransferId, counts } = parseBaseBackupFile(text);
   await requireBaseBackupCapability(db);
 
-  const player = await resolvePlayerTarget(db, playerPawnId);
+  const player = ownerControllerId
+    ? { actorId: null, controllerId: intParam(ownerControllerId, "owner controller id", 1), onlineStatus: "Offline" }
+    : await resolvePlayerTarget(db, playerPawnId);
   if (!player.controllerId) throw new BaseBackupError("Target player has no player controller", { statusCode: 409, code: "invalid_target" });
 
   const version = versionComparison(file.game, await serverGameVersion(db), serverBuild);
@@ -1008,7 +1021,11 @@ export async function importBaseBackup(db, playerPawnId, fileText, { allowVersio
     }
 
     const created = await run("reading the new backup", "select id from pg_temp.export_data where kind = 'BaseBackup'");
-    return { backupId: Number(created.rows[0].id) };
+    const actorIds = includeActorIds ? new Map((await run("reading imported actor ids", `
+      select transfer_id::text, id::text
+      from pg_temp.export_data where kind = 'act' and transfer_id <> $1`, [placeholderTransferId])).rows
+      .map((row) => [row.transfer_id, row.id])) : undefined;
+    return { backupId: Number(created.rows[0].id), ...(actorIds && { actorIds }) };
   });
 
   const warnings = [];
@@ -1022,6 +1039,7 @@ export async function importBaseBackup(db, playerPawnId, fileText, { allowVersio
   return {
     ok: true,
     backupId: result.backupId,
+    ...(result.actorIds && { actorIds: result.actorIds }),
     name: clip(file.source?.name),
     playerPawnId: player.actorId,
     playerControllerId: player.controllerId,

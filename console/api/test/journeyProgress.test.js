@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { planJourneyChange } from "../src/duneDb/journeyProgress.js";
+import { journeyCatalogUnverifiedBuild, planJourneyChange } from "../src/duneDb/journeyProgress.js";
+
+test("both verified Blood and Ice server builds can edit Journeys without a warning", () => {
+  assert.equal(journeyCatalogUnverifiedBuild("27044536"), null);
+  assert.equal(journeyCatalogUnverifiedBuild("27097813"), null);
+  assert.equal(journeyCatalogUnverifiedBuild("27097814"), "27097814");
+  assert.equal(journeyCatalogUnverifiedBuild(null), null);
+});
 
 const trial = "DA_MQ_FindTheFremen.FirstTest";
 const question = trial + ".FirstQuestion";

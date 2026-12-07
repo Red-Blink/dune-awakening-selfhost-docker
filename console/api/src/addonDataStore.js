@@ -27,10 +27,10 @@ export function listAddonData(config, addonId, { prefix = "" } = {}) {
 }
 
 export function writeAddonData(config, addonId, input, { now = () => new Date() } = {}) {
-  return serialize(addonId, () => {
+  const path = storePath(config, addonId);
+  return serialize(path, () => {
     const key = normalizeKey(input?.key);
     const value = normalizeValue(input?.value);
-    const path = storePath(config, addonId);
     const store = readStore(path);
     const previous = Object.prototype.hasOwnProperty.call(store.entries, key) ? store.entries[key] : null;
     assertExpectedVersion(input, previous);
@@ -49,9 +49,9 @@ export function writeAddonData(config, addonId, input, { now = () => new Date() 
 }
 
 export function deleteAddonData(config, addonId, input) {
-  return serialize(addonId, () => {
+  const path = storePath(config, addonId);
+  return serialize(path, () => {
     const key = normalizeKey(input?.key);
-    const path = storePath(config, addonId);
     const store = readStore(path);
     const previous = Object.prototype.hasOwnProperty.call(store.entries, key) ? store.entries[key] : null;
     assertExpectedVersion(input, previous);
@@ -103,7 +103,7 @@ function assertExpectedVersion(input, previous) {
 }
 
 function storePath(config, addonId) {
-  return resolve(config.repoRoot, "runtime/addons/data", addonId, "store.json");
+  return resolve(config.addonDataRoot || resolve(config.repoRoot, "runtime/addons/data"), addonId, "store.json");
 }
 
 function readStore(path) {
@@ -134,11 +134,11 @@ function writeStore(path, store) {
   renameSync(temporaryPath, path);
 }
 
-function serialize(addonId, operation) {
-  const previous = addonQueues.get(addonId) || Promise.resolve();
+function serialize(path, operation) {
+  const previous = addonQueues.get(path) || Promise.resolve();
   const current = previous.catch(() => {}).then(operation);
-  addonQueues.set(addonId, current);
+  addonQueues.set(path, current);
   return current.finally(() => {
-    if (addonQueues.get(addonId) === current) addonQueues.delete(addonId);
+    if (addonQueues.get(path) === current) addonQueues.delete(path);
   });
 }

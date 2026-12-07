@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, Database, Search, SquareTerminal, Table } from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, LockKeyhole, Search, SquareTerminal, Table } from "lucide-react";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { databaseApi, type ColumnFilterTerm, type ColumnFilterTree } from "../../api/database";
 import { setupApi, type Task } from "../../api/setup";
 import { SecretInput } from "../../components/SecretInput";
 import { DataTable, useSortableRows } from "../../components/common/DataTable";
-import { KeyValueGrid, StatusPill, TechnicalDetails } from "../../components/common/DisplayPrimitives";
+import { KeyValueGrid, StatusPill } from "../../components/common/DisplayPrimitives";
 import { formatUiSentence } from "../../lib/display";
 import { conciseTaskError } from "../../lib/taskDisplay";
 import { serializeEditableDbValue, parseEditableDbValue } from "../../lib/dbValues";
@@ -144,13 +144,13 @@ async function pollDatabasePasswordRestart(
 
 // Database sections as page tabs (components/common/PageTabs.tsx).
 const DATABASE_TABS: PageTab[] = [
-  { id: "status", label: "Status & Access", icon: Database, widgets: ["database.controls"] },
   { id: "tables", label: "Tables", icon: Table, widgets: ["database.tables"] },
+  { id: "status", label: "Access", icon: LockKeyhole, widgets: ["database.controls"] },
   { id: "search", label: "Column Search", icon: Search, widgets: ["database.search"] },
   { id: "sql", label: "SQL Console", icon: SquareTerminal, widgets: ["database.sql"] }
 ];
 
-export function DatabasePanel() {
+export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string }) {
   const [schema, setSchema] = useState("dune");
   const [tables, setTables] = useState<Record<string, unknown>[]>([]);
   const [selected, setSelected] = useState("");
@@ -168,8 +168,7 @@ export function DatabasePanel() {
   const [queryRan, setQueryRan] = useState(false);
   const [databaseStatus, setDatabaseStatus] = useState<Record<string, unknown> | null>(null);
   const [databaseStatusError, setDatabaseStatusError] = useState("");
-  const [databaseStatusLoading, setDatabaseStatusLoading] = useState(false);
-  const [databaseStatusVisible, setDatabaseStatusVisible] = useState(false);
+  const [databaseStatusLoading, setDatabaseStatusLoading] = useState(true);
   const [tunnelPanelOpen, setTunnelPanelOpen] = useState(false);
   const [tunnelLocalPort, setTunnelLocalPort] = useState("15432");
   const [tunnelCopyResult, setTunnelCopyResult] = useState("");
@@ -192,10 +191,13 @@ export function DatabasePanel() {
   const previewRef = useRef<HTMLHeadingElement | null>(null);
   const editRef = useRef<HTMLElement | null>(null);
   const sqlEditorRef = useRef<HTMLTextAreaElement | null>(null);
+  const statusRequest = useRef(0);
+  const databaseStatusTitleId = useId();
   const databasePasswordResult = databasePasswordState.result;
   async function loadTables() { setTables(await databaseApi.tables(schema)); }
   useEffect(() => {
     loadTables().catch(() => undefined);
+    if (!embeddedWidgetId || embeddedWidgetId === "database.controls") void loadDatabaseStatus();
     if (import.meta.env.VITE_CONSOLE_PREVIEW === "true") void open("players");
   }, []);
   useEffect(() => {
@@ -210,13 +212,6 @@ export function DatabasePanel() {
       cancelled = true;
     };
   }, [databasePasswordState.taskId, databasePasswordState.result?.status]);
-  useEffect(() => {
-    if (!databaseStatusVisible || databaseStatusLoading) return undefined;
-    const timer = window.setTimeout(() => {
-      setDatabaseStatusVisible(false);
-    }, 5000);
-    return () => window.clearTimeout(timer);
-  }, [databaseStatusVisible, databaseStatusLoading, databaseStatus, databaseStatusError]);
   useEffect(() => {
     if (!editResult || editResult.status === "running") return undefined;
     const timer = window.setTimeout(() => setEditResult(null), 5000);
@@ -308,24 +303,26 @@ export function DatabasePanel() {
     previewSort.reset();
     if (selected) await refreshTablePreview(selected, 0, previewPageSize, null);
   }
-  async function loadDatabaseStatus(showResult = true) {
-    if (showResult) setDatabaseStatusVisible(true);
+  async function loadDatabaseStatus() {
+    const request = ++statusRequest.current;
     setDatabaseStatusLoading(true);
     setDatabaseStatusError("");
     try {
-      setDatabaseStatus(await databaseApi.status());
+      const status = await databaseApi.status();
+      if (request === statusRequest.current) setDatabaseStatus(status);
     } catch (error) {
+      if (request !== statusRequest.current) return;
       setDatabaseStatus(null);
       setDatabaseStatusError(error instanceof Error ? error.message : String(error));
     } finally {
-    setDatabaseStatusLoading(false);
+      if (request === statusRequest.current) setDatabaseStatusLoading(false);
     }
   }
   function toggleTunnelPanel() {
     const nextOpen = !tunnelPanelOpen;
     setTunnelPanelOpen(nextOpen);
     setTunnelCopyResult("");
-    if (nextOpen && !databaseStatus && !databaseStatusLoading) void loadDatabaseStatus(false);
+    if (nextOpen && databaseStatus?.connected !== true && !databaseStatusLoading) void loadDatabaseStatus();
   }
   async function copyTunnelCommand(command: string) {
     try {
@@ -426,6 +423,8 @@ export function DatabasePanel() {
   }
   const databaseServer = databaseStatus?.server as Record<string, unknown> | undefined;
   const databaseConfig = databaseStatus?.config as Record<string, unknown> | undefined;
+  const databaseConnected = databaseStatus?.connected === true;
+  const connectionError = databaseStatusError || (typeof databaseStatus?.error === "string" ? databaseStatus.error : "");
   const tunnelAccess = databaseStatus?.sshTunnelAccess as Record<string, unknown> | undefined;
   const tunnelRemotePort = Number(tunnelAccess?.port || databaseConfig?.port || 15432);
   const safeTunnelLocalPort = /^\d{1,5}$/.test(tunnelLocalPort) && Number(tunnelLocalPort) > 0 && Number(tunnelLocalPort) <= 65535 ? tunnelLocalPort : "15432";
@@ -458,15 +457,35 @@ export function DatabasePanel() {
   const searchSort = useSortableRows(searchRows);
   const querySort = useSortableRows(queryRows);
   const databaseTabs = usePageTabs("arrakis.databaseTab", DATABASE_TABS);
-  const shows = databaseTabs.shows;
+  const shows = (widgetId: string) => embeddedWidgetId ? widgetId === embeddedWidgetId : databaseTabs.shows(widgetId);
   return <LayoutZone page="Database" className="panel">
-    <h2 className="wide">Database Browser</h2>
-    {!databaseTabs.layoutEditMode && <PageTabBar tabs={DATABASE_TABS} active={databaseTabs.active} onSelect={databaseTabs.select} label="Database sections" idPrefix="database-tab" />}
-    {shows("database.controls") && <LayoutWidget id="database.controls" widgetTitle="Database Status, Password & SSH Tunnel">
-    <p className="database-browser-note">
-      Database edits may require relog or map/server restart.
-    </p>
-    <div className="action-row"><button onClick={loadTables}>Refresh Tables</button><button onClick={() => setPasswordPanelOpen((open) => !open)}>Change Password</button><button disabled={databaseStatusLoading} onClick={() => void loadDatabaseStatus(true)}>{databaseStatusLoading && databaseStatusVisible ? "Checking..." : "Status"}</button><button onClick={toggleTunnelPanel}>SSH Tunnel Access</button></div>
+    {!embeddedWidgetId && <h2 className="wide">Database Browser</h2>}
+    {!embeddedWidgetId && <section className="action-section database-connection-card wide" aria-labelledby={databaseStatusTitleId}>
+      <div className="panel-title">
+        <div className="database-connection-heading">
+          <h3 id={databaseStatusTitleId}>Database Status</h3>
+          <span role="status"><StatusPill value={databaseStatusLoading ? "Checking" : databaseConnected ? "Connected" : "Disconnected"} /></span>
+        </div>
+        {databaseConnected && <div className="database-connection-summary"><KeyValueGrid items={[
+          ["Database", databaseServer?.current_database || databaseConfig?.database || "Unknown"],
+          ["Dune Tables", databaseStatus?.duneTableCount ?? "Unknown"]
+        ]} /></div>}
+        <button disabled={databaseStatusLoading} onClick={() => void loadDatabaseStatus()}>Refresh Status</button>
+      </div>
+      {!databaseStatusLoading && !databaseConnected && <p className="danger-note">{connectionError || "The Console could not connect to the database."}</p>}
+      {databaseConnected && <details className="technical-details">
+        <summary>Connection Details</summary>
+        <KeyValueGrid items={[
+          ["User", databaseServer?.current_user || databaseConfig?.user],
+          ["Host", databaseConfig?.host],
+          ["Port", databaseConfig?.port],
+          ["PostgreSQL Version", databaseServer?.version]
+        ]} />
+      </details>}
+    </section>}
+    {!embeddedWidgetId && !databaseTabs.layoutEditMode && <PageTabBar tabs={DATABASE_TABS} active={databaseTabs.active} onSelect={databaseTabs.select} label="Database sections" idPrefix="database-tab" />}
+    {shows("database.controls") && <LayoutWidget id="database.controls" widgetTitle="Database Access">
+    <div className="action-row"><button onClick={() => setPasswordPanelOpen((open) => !open)}>Change Password</button><button onClick={toggleTunnelPanel}>SSH Tunnel Access</button></div>
     {passwordPanelOpen && <section className="result-panel database-password-panel">
       <div className="panel-title database-status-title"><strong>Change Database Password</strong><StatusPill value={databasePasswordResult?.status === "failed" ? "Failed" : databasePasswordResult?.status === "succeeded" ? "Saved" : "Info"} /></div>
       {showDefaultDatabasePasswordNote && <p className="muted">The default password is "dune".</p>}
@@ -480,24 +499,12 @@ export function DatabasePanel() {
         {databasePasswordResult.message && <span className="inline-task-message">{formatResultMessage(databasePasswordResult.message)}</span>}
       </span>}
     </section>}
-    {databaseStatusVisible && (databaseStatus || databaseStatusError || databaseStatusLoading) && <section className={`result-panel database-status-result ${databaseStatusError ? "result-fail" : "result-ok"}`}>
-      <div className="panel-title database-status-title"><strong>Database Status</strong><StatusPill value={databaseStatusLoading ? "Checking" : databaseStatusError ? "Failed" : "Connected"} /></div>
-      {databaseStatusLoading ? <p className="muted">Checking the database connection...</p> : databaseStatusError ? <p>{databaseStatusError}</p> : <KeyValueGrid items={[
-        ["Connected", databaseStatus?.connected ? "Yes" : "No"],
-        ["Database", databaseServer?.current_database || databaseConfig?.database || "Unknown"],
-        ["User", databaseServer?.current_user || databaseConfig?.user || "Unknown"],
-        ["Dune Tables", databaseStatus?.duneTableCount ?? "Unknown"],
-        ["Host", databaseConfig?.host || "Unknown"],
-        ["Port", databaseConfig?.port || "Unknown"]
-      ]} />}
-      {!databaseStatusLoading && !databaseStatusError && Boolean(databaseServer?.version) && <TechnicalDetails title="Postgres version" text={String(databaseServer?.version)} />}
-    </section>}
     {tunnelPanelOpen && <section className="result-panel database-tunnel-panel">
       <div className="panel-title database-status-title"><strong>SSH Tunnel Access</strong><StatusPill value={databaseStatusLoading ? "Checking" : tunnelAccess?.available ? "Loopback Only" : "Unavailable"} /></div>
       <p>Connect DBeaver or another PostgreSQL application without exposing the database to your network. PostgreSQL remains bound to the server loopback interface, and the encrypted SSH connection carries database traffic.</p>
       {databaseStatusLoading && <p className="muted">Checking the database listener...</p>}
-      {databaseStatusError && <p className="danger-note">{databaseStatusError}</p>}
-      {!databaseStatusLoading && !databaseStatusError && tunnelAccess?.available === true && <>
+      {!databaseStatusLoading && !databaseConnected && <p className="danger-note">{connectionError || "The Console could not connect to the database."}</p>}
+      {!databaseStatusLoading && databaseConnected && tunnelAccess?.available === true && <>
         {databaseStatus?.usesDefaultPassword !== false && <p className="danger-note">Change the default database password before connecting an external database tool.</p>}
         <ol className="database-tunnel-steps">
           <li><div><strong>Choose a port on your computer</strong><p>Keep <code>15432</code> unless another application on your computer already uses it. This does not change the server’s database port.</p></div>
@@ -522,7 +529,7 @@ export function DatabasePanel() {
         <p className="database-tunnel-security-note"><strong>External access:</strong> use a VPN address or an SSH-reachable public hostname. Never forward or expose PostgreSQL port <code>{tunnelRemotePort}</code> on your router.</p>
         {tunnelCopyResult && <span className="muted" role="status">{tunnelCopyResult}</span>}
       </>}
-      {!databaseStatusLoading && !databaseStatusError && tunnelAccess?.available !== true && <p className="danger-note">The console is using a non-loopback database connection, so tunnel instructions are unavailable. No public binding will be created automatically.</p>}
+      {!databaseStatusLoading && databaseConnected && tunnelAccess?.available !== true && <p className="danger-note">The console is using a non-loopback database connection, so tunnel instructions are unavailable. No public binding will be created automatically.</p>}
     </section>}
     </LayoutWidget>}
     {shows("database.tables") && <LayoutWidget id="database.tables" widgetTitle="Tables & Row Preview">
@@ -530,6 +537,7 @@ export function DatabasePanel() {
     <div className="action-row database-table-search-row">
       <input value={tableSearch} onChange={(event) => setTableSearch(event.target.value)} placeholder="Search table names" />
       {tableSearch && <button onClick={() => setTableSearch("")}>Clear</button>}
+      <button onClick={() => void loadTables().catch(() => undefined)}>Refresh Tables</button>
     </div>
     {filteredTables.length
       ? <DataTable rows={tablesSort.sortedRows} columns={["schema", "name", "row_count"]} onRowClick={(row) => open(String(row.name))} sortColumn={tablesSort.sortColumn} sortDirection={tablesSort.sortDirection} onSort={tablesSort.onSort} rowKey={(row) => `${String(row.schema)}.${String(row.name)}`} />
@@ -572,6 +580,7 @@ export function DatabasePanel() {
       </section>}
       {editRow && <section ref={editRef} className="result-panel database-edit-panel">
         <div className="panel-title"><strong>Edit Row</strong><StatusPill value={editResult?.status === "failed" ? "Failed" : editResult?.status === "succeeded" ? "Saved" : "Editing"} /></div>
+        <p className="muted">Database edits may require relog or map/server restart.</p>
         <div className="database-edit-grid">
           {previewColumns.map((column) => {
             const jsonColumn = isJsonDatabaseColumn(columns, column);

@@ -33,6 +33,7 @@ test("real PostgreSQL: event cosmetics unlock idempotently without inventory tok
       } }
     });
     assert.deepEqual((await playerCustomizationGrantState(db, 123)).owned, [itemId]);
+    assert.deepEqual((await playerCustomizationGrantState(db, 123)).library, ["Existing", itemId]);  // the whole library, read only
     await assert.rejects(giveItemToPlayer(db, 123, { templateId: itemId }), /Customizations/);
     await assert.rejects(unlockPlayerCustomization(db, 123, { itemId: "MTX_Unreviewed" }), /verified/);
     await pool.query("update dune.player_state set online_status='Online'");

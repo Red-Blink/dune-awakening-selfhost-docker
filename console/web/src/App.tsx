@@ -997,12 +997,6 @@ export function App() {
             <span className="home-sand-fine" />
             <span className="home-sand-near" />
           </div>
-          <header className="topbar">
-            <div>
-              <strong>Setup</strong>
-              <span>Finish the first-time setup to unlock the console.</span>
-            </div>
-          </header>
           {error && <div className="error-banner">{error}</div>}
           <SetupWizard
             initialStep={setupJump.step}
@@ -1186,7 +1180,7 @@ export function App() {
       return (
         <div className={`skin-embedded-source skin-embedded-single-${widgetId.replace(".", "-")}`}>
           <LazyTabBoundary label="Loading Database">
-            <DatabasePanel />
+            <DatabasePanel embeddedWidgetId={widgetId} />
           </LazyTabBoundary>
         </div>
       );

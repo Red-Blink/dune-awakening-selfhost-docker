@@ -11,12 +11,14 @@ import { formatUiSentence } from "../../lib/display";
 import { conciseTaskError, funcomTokenMismatchDetected } from "../../lib/taskDisplay";
 import { gameAssetsMissingInText } from "../updates/updateUtils";
 import { SystemBackupScheduleCard } from "./SystemBackupScheduleCard";
-import { Database, ShieldCheck } from "lucide-react";
+import { ArrowRightLeft, Database, ShieldCheck } from "lucide-react";
+import { ServerTransferImport } from "./ServerTransferImport";
+import { ServerTransferGuide } from "./ServerTransferGuide";
 import { PageTabBar, type PageTab } from "../../components/common/PageTabs";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
 
 type BackupResult = { status: "running" | "succeeded" | "failed"; title: string; message?: string; details?: string; detailsOpen?: boolean; detailsTitle?: string; tone?: "danger" | "attention"; action?: { label: string; onClick: () => void } };
-type ConfirmAction = (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[] }) => Promise<boolean>;
+export type ConfirmAction = (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[] }) => Promise<boolean>;
 type BackupIdentityChoice = "adopt-backup" | "keep-current" | "cancel";
 type AuditLogChoice = "adopt-backup" | "keep-current" | "cancel";
 type CommandStatus = { status: string; reason?: string };
@@ -41,21 +43,26 @@ type BackupsPanelProps = {
   isTerminalTask: (status: string) => boolean;
 };
 
-type BackupsView = "funcom" | "system";
+type BackupsView = "funcom" | "system" | "transfer";
+const BACKUPS_VIEWS: readonly BackupsView[] = ["funcom", "system", "transfer"];
 const BACKUPS_VIEW_KEY = "dune-console.backups.view";
 // The page tab design (components/common/PageTabs.tsx). The two groups are
 // hidden, not unmounted, so they are switched here rather than by widget ids.
 const BACKUPS_VIEW_TABS: PageTab[] = [
   { id: "funcom", label: "Funcom Backups", icon: Database, widgets: [] },
-  { id: "system", label: "System Backups", icon: ShieldCheck, widgets: [] }
+  { id: "system", label: "System Backups", icon: ShieldCheck, widgets: [] },
+  { id: "transfer", label: "Server Transfer Import", icon: ArrowRightLeft, widgets: [] }
 ];
+
+function asBackupsView(value: unknown): BackupsView {
+  return BACKUPS_VIEWS.find((view) => view === value) ?? BACKUPS_VIEWS[0];
+}
 
 // A per-browser convenience only, so a blocked or empty storage just means
 // starting on Funcom Backups.
 function readBackupsView(): BackupsView {
   try {
-    const view: BackupsView = localStorage.getItem(BACKUPS_VIEW_KEY) === "system" ? "system" : "funcom";
-    return view;
+    return asBackupsView(localStorage.getItem(BACKUPS_VIEW_KEY));
   } catch {
     return "funcom";
   }
@@ -651,7 +658,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   return (
     <section className="panel backups-panel">
       <div className="panel-title"><h2>Backups</h2></div>
-      <PageTabBar tabs={BACKUPS_VIEW_TABS} active={backupsView} onSelect={(view) => chooseBackupsView(view === "system" ? "system" : "funcom")}
+      <PageTabBar tabs={BACKUPS_VIEW_TABS} active={backupsView} onSelect={(view) => chooseBackupsView(asBackupsView(view))}
         label="Backup type" idPrefix="backups-tab" />
       {backupRestoreTask ? <BackupResultCard result={backupRestoreTaskResult(backupRestoreTask)} /> : backupResult && <BackupResultCard result={backupResult} />}
       {/* Hidden, not unmounted, so half-typed edits on the other tab survive a switch. */}
@@ -854,6 +861,10 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
         refreshToken={systemRows}
         onStatus={setSystemSchedule}
       />
+      </div>
+      <div className="backups-tab-group" hidden={backupsView !== "transfer"}>
+        <ServerTransferGuide />
+        <ServerTransferImport confirmAction={confirmAction} disabled={Boolean(busyAction)} />
       </div>
     </section>
   );

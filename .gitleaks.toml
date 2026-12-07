@@ -24,6 +24,12 @@
     # ("Authorization: Bearer local-dev-bot-api"): a documentation placeholder, not a credential.
     "^local-dev-bot-api$",
   ]
+  # Generated map of game research keys to item ids (console/web/scripts/build-research-row-pictures.mjs). Ids such as
+  # RCP_UniqueRapier_02_recipe and T6_Augment_Ch5_Maulapistol1 contain "api", which the generic-api-key rule reads as a
+  # key name next to a high-entropy value. The file holds game identifiers only, no credentials. Anchored to this one path.
+  paths = [
+    '''(^|/)console/web/src/features/players/researchRowPictures\.json$''',
+  ]
 
 # Pre-existing documentation example, not a real credential -- the literal
 # string "local-dev-bot-api" in a curl example showing the Authorization

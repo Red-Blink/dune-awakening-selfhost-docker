@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { allKnownActions } from "../src/policy.js";
+import { actionForRoute } from "../src/actions.js";
 import {
   EXTRA_READ_ACTIONS,
   KEY_DENIED_NAMESPACES,
@@ -50,6 +51,17 @@ test("actions ending in :read are reads, at any depth", () => {
   assert.equal(isReadAction("admin:motd:write"), false);
   assert.equal(isReadAction(""), false);
   assert.equal(isReadAction(null), false);
+});
+
+test("Landsraad history and rotation require the Landsraad read scope", () => {
+  for (const resource of ["terms", "decrees"]) {
+    const path = `/api/admin/landsraad/${resource}`;
+    const action = actionForRoute(path, "GET");
+    assert.equal(action, "landsraad:read");
+    assert.equal(keyAllows({ scopes: { landsraad: "read" } }, action), true);
+    assert.equal(keyAllows({ scopes: { players: "read" } }, action), false);
+    assert.notEqual(actionForRoute(path, "POST"), action);
+  }
 });
 
 test("the two POST-shaped read exceptions are reachable by a read grant", () => {

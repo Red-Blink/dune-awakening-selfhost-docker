@@ -12,9 +12,10 @@ function actionBlock(action, length = 1500) {
 }
 
 test("typed addon player reads require players:read before querying", () => {
+  assert.match(source, /authorize = testContext\?\.authorize \|\| \(\(permission\) => assertInstalledAddonPermission\(config, id, permission\)\)/);
   for (const action of ["players.summary.list", "players.progression.get"]) {
     const block = actionBlock(action);
-    const permissionAt = block.indexOf('assertInstalledAddonPermission(config, id, "players:read")');
+    const permissionAt = block.indexOf('authorize("players:read")');
     assert.ok(permissionAt >= 0, `${action} is not protected by players:read`);
     assert.ok(permissionAt < block.indexOf("duneDb."), `${action} reads data before checking permission`);
   }
@@ -22,9 +23,9 @@ test("typed addon player reads require players:read before querying", () => {
 
 test("addon storage is isolated behind files:addon-data", () => {
   const block = actionBlock("addon.storage.get", 2200);
-  assert.match(block, /assertInstalledAddonPermission\(config, id, "files:addon-data"\)/);
-  assert.match(block, /readAddonData\(config, addon\.id/);
-  assert.match(block, /writeAddonData\(config, addon\.id/);
+  assert.match(block, /authorize\("files:addon-data"\)/);
+  assert.match(block, /readAddonData\(storageConfig, addon\.id/);
+  assert.match(block, /writeAddonData\(storageConfig, addon\.id/);
 });
 
 test("reward and message delivery use separate explicit permissions", () => {
