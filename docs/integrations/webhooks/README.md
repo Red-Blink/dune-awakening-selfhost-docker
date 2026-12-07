@@ -97,6 +97,7 @@ Map types used by the **Map types** filter:
 | Dungeon | Dungeons and Ecolabs (The Old Quarry, Wreck of Hephaestus, Radiation Lab …) |
 | Story | Story and DLC instances |
 | Deep Desert | Deep Desert |
+| Polar Sink | Polar Sink |
 | Social Hub | Arrakeen, Harko Village |
 | Overland | Other Overland instances |
 | Event | Seasonal events |
@@ -201,7 +202,7 @@ Like the URL, the secret is never shown again after saving. Leave the field empt
 | Method and path | Permission | Purpose |
 |---|---|---|
 | `GET /api/settings/webhooks` | `settings:read` | Settings, limits and the last delivery per webhook. URLs and signing secrets are never included (`hasUrl`, `urlHint`, `hasSigningSecret` instead). |
-| `POST /api/settings/webhooks` | `settings:write` | Replace all webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "signingSecret"?, "enabled", "events", "restartScopes", "restartTriggers", "restartFailuresOnly", "mapCategories", "mapTriggers", "discordMentionRoleId", "discordMentionOn" }] }`. `events`: `serverRestart`, `mapStarted`, `mapStopped`, `gameUpdate`, `consoleUpdate`. `restartScopes`: `battlegroup`, `map`, `service`. `restartTriggers` / `mapTriggers`: `manual`, `automatic`. `mapCategories`: `landsraad`, `dungeon`, `story`, `deepDesert`, `socialHub`, `overland`, `event`, `other`. `discordMentionOn`: `never`, `failures`, `always`. A missing filter keeps its default; settings saved with the older `includeMapRestarts` switch are read as all scopes (on) or Battlegroup only (off). Omit `url` or `signingSecret` for an existing `id` to keep the saved value; `"signingSecret": ""` removes the secret. |
+| `POST /api/settings/webhooks` | `settings:write` | Replace all webhooks. Body: `{ "updateCheckMinutes": 60, "webhooks": [{ "id"?, "name", "type", "url"?, "signingSecret"?, "enabled", "events", "restartScopes", "restartTriggers", "restartFailuresOnly", "mapCategories", "mapTriggers", "discordMentionRoleId", "discordMentionOn" }] }`. `events`: `serverRestart`, `mapStarted`, `mapStopped`, `gameUpdate`, `consoleUpdate`. `restartScopes`: `battlegroup`, `map`, `service`. `restartTriggers` / `mapTriggers`: `manual`, `automatic`. `mapCategories`: `landsraad`, `dungeon`, `story`, `deepDesert`, `polarSink`, `socialHub`, `overland`, `event`, `other`. `discordMentionOn`: `never`, `failures`, `always`. A missing filter keeps its default; settings saved with the older `includeMapRestarts` switch are read as all scopes (on) or Battlegroup only (off). Omit `url` or `signingSecret` for an existing `id` to keep the saved value; `"signingSecret": ""` removes the secret. |
 | `POST /api/settings/webhooks/test` | `settings:write` | Send a test message to a saved webhook. Body: `{ "id": "<webhook id>" }`. |
 
 ## Troubleshooting
@@ -213,6 +214,6 @@ Like the URL, the secret is never shown again after saving. Leave the field empt
 | Last delivery shows HTTP 400 for a Discord webhook | Usually a forum or media channel without a thread. Add `?thread_id=<thread id>` to the URL. |
 | Last delivery shows HTTP 429 | Discord rate-limited the webhook. Messages resume on their own; avoid sharing one webhook between many tools. |
 | Generic receiver rejects the signature | Compute the HMAC over the raw body exactly as received, not over re-serialized JSON, and compare the full header value including the `sha256=` prefix. |
-| No restart messages | Check that the webhook is **Enabled** and has **Server restart** ticked. Map or service restarts need **Include map and service restarts**. Restarts that finished before the webhook was set up are not sent. |
+| No restart messages | Check that the webhook is **Enabled** and has **Server restart** ticked. Map or service restarts need **Maps** or **Services** selected under **Scope**. Restarts that finished before the webhook was set up are not sent. |
 | No update messages | Wait for the first check (about two minutes after the Console starts, then every interval). Check the Updates page: if its check fails, no update message can be sent. The Console log contains `Webhook gameUpdate check failed` or `Webhook consoleUpdate check failed` with the reason. |
 | Messages in the wrong language | Messages are in English, like the rest of the Console. |

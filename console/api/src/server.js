@@ -1358,6 +1358,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(res, path, (database, playerId) => duneDb.playerFactions(database, playerId, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/intel$/)) return dbPlayerRoute(res, path, duneDb.playerIntel);
   if (path.match(/^\/api\/players\/[^/]+\/specs$/)) return dbPlayerRoute(res, path, duneDb.playerSpecs);
+  if (path.match(/^\/api\/players\/[^/]+\/landsraad$/) && req.method === "GET") return dbPlayerRoute(res, path, duneDb.playerLandsraad);
   if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(res, path, duneDb.playerPosition);
   if (path.match(/^\/api\/players\/[^/]+\/progression$/)) return dbPlayerRoute(res, path, duneDb.playerProgression);
   if (path.match(/^\/api\/players\/[^/]+\/vitals$/)) return dbPlayerRoute(res, path, duneDb.playerVitals);
@@ -1408,7 +1409,7 @@ async function handleApi(req, res) {
   if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/services") return dbJson(res, () => duneDb.liveMapServices(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/spice") return dbJson(res, () => liveMapSpice(db, config, url.searchParams.get("map") || "", { partitionId: url.searchParams.get("partitionId") || "" }));
-  if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || ""));
+  if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || "", { repoRoot: config.repoRoot }));
   if (path === "/api/map/overlays") return dbJson(res, () => duneDb.liveMapMarkers(db, url.searchParams.get("map") || ""));
   if (path === "/api/maps/mode" && req.method === "POST") return confirmedTask(req, res, "maps", "mapsSetMode", {}, "SET MAP MODE");
   if (path === "/api/maps/settings" && req.method === "POST") return mapSettingsRoute(req, res);
@@ -1951,7 +1952,7 @@ async function liveMapMarkersRoute(res, url) {
     const [markers, spice, poi] = await Promise.all([
       duneDb.liveMapMarkers(db, activeMap),
       liveMapSpice(db, config, activeMap, { partitionId, includeStaticPool: includeStatic, resolveCycle: async () => cycle }).catch(() => ({ capabilities: { ...(includeStatic ? { spice: false } : {}), spice_active: false, flour_sand: false }, rows: [] })),
-      includeStatic ? liveMapPoi(db, activeMap).catch(() => ({ capabilities: {}, rows: [] })) : Promise.resolve({ capabilities: {}, rows: [] })
+      includeStatic ? liveMapPoi(db, activeMap, { repoRoot: config.repoRoot }).catch(() => ({ capabilities: {}, rows: [] })) : Promise.resolve({ capabilities: {}, rows: [] })
     ]);
     return {
       ...markers,
@@ -1959,6 +1960,7 @@ async function liveMapMarkersRoute(res, url) {
       capabilities: { ...markers.capabilities, ...spice.capabilities, ...poi.capabilities },
       knownSubtypes: poi.knownSubtypes || {},
       subtypeLabels: poi.subtypeLabels || {},
+      poiYields: poi.poiYields || {},
       overlays: { ...markers.overlays, spice: spice.reason || "" },
       rows: [...markers.rows, ...spice.rows, ...poi.rows],
       // Every server container reports the identical farm-wide seed and
