@@ -96,7 +96,21 @@ const CORIOLIS_CYCLE_START_DAY_FIELD = {
 
 const BOTH_CORIOLIS_FIELDS = [CORIOLIS_CYCLE_START_HOUR_FIELD, CORIOLIS_CYCLE_START_DAY_FIELD];
 
+// The Maps page remembers its tab and open groups per viewer; every test
+// starts on the Overview tab with all map groups open.
+function resetMapsPageStorage() {
+  localStorage.removeItem("arrakis.mapsTab");
+  sessionStorage.removeItem("arrakis.mapsModeDrafts");
+  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core", "worlds", "hubs", "dungeons", "story", "dlc", "ecolab", "overland", "events"]));
+}
+
+async function openModifiersTab() {
+  fireEvent.click(await screen.findByRole("tab", { name: "Modifiers" }));
+  await screen.findByRole("button", { name: "Collapse Interactive Modifiers" });
+}
+
 function renderMapsPanel() {
+  resetMapsPageStorage();
   render(<MapsPanel
     onError={vi.fn()}
     confirmAction={vi.fn().mockResolvedValue(true)}
@@ -109,9 +123,7 @@ function renderMapsPanel() {
 
 async function openUserGameGlobalTab(api: Record<string, ReturnType<typeof vi.fn>>) {
   renderMapsPanel();
-  const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-  await waitFor(() => expect(modifiers).toBeEnabled());
-  fireEvent.click(modifiers);
+  await openModifiersTab();
   fireEvent.click(screen.getByRole("tab", { name: "UserGame" }));
   const targetSelect = await screen.findByLabelText("Target");
   fireEvent.change(targetSelect, { target: { value: "__global__::" } });
