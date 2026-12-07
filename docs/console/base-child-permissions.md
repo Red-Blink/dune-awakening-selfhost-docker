@@ -115,9 +115,11 @@ queued change carries no ownership snapshot, so replaying one across an
 ownership change would apply an authorization decision made about a
 different owner.
 
-Both caps are enforced, not silently applied: one save is 1-100 pieces on
-the queued path exactly as on the immediate path, and a merge that would
-push an entry past 500 total pieces is refused. Truncating instead would
+All caps are enforced, not silently applied: one save is 1-100 pieces on
+the queued path exactly as on the immediate path, a merge that would
+push an entry past 500 total pieces is refused, and at most 200 bases can
+be queued at once (a save for a new base beyond that is refused until the
+affected maps restart and apply the queue). Truncating instead would
 report success for changes that never get written.
 
 Each entry carries a `revision` that increments on every merge. `queuedAt`

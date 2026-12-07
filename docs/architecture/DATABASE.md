@@ -207,8 +207,11 @@ Four schemas may be present:
   `pg_trgm` (trigram text search) and `pgcrypto` ([§4](#4-the-encryption-layer)).
 - **`console_market_history`** — console-owned exchange history
   ([§9](#9-project-authored-objects)).
-- **`dune_runtime`** — project-owned compatibility state, created only when a
-  relevant patch needs it ([§9](#the-dune_runtime-compatibility-schema)).
+- **`dune_console_combat`** — console-owned combat history
+  ([§9](#the-dune_console_combat-schema)).
+
+A `dune_runtime` schema may also exist on some installations, but no runtime
+code in this repository creates it ([§9](#the-dune_runtime-compatibility-schema)).
 
 ---
 
@@ -422,6 +425,7 @@ a fault**.
 | `dune.admin_choam_terminals` | `ensureTrackingTable()` in `services/choamTerminals.js` |
 | `dune.admin_choam_terminal_positions` | `ensurePositionTable()` in `services/choamTerminals.js` |
 | `dune.player_death_log` (+2 indexes) | `ensureTableSQL()` in `deathPoller.js` |
+| `dune.console_blueprint_pitch_first` | `ensurePlaceableRotationTable()` in `blueprints.js` |
 | `dune.network_address_config` | `runtime/scripts/network-addresses.sh` |
 
 `runtime/scripts/network-addresses.sh` also creates the
@@ -458,10 +462,19 @@ See [exchange.md](../console/exchange.md) for the feature itself.
 
 ### The `dune_runtime` compatibility schema
 
-The SQL patches may create `dune_runtime` for project-owned compatibility
-state. The current patches create `dune_runtime.compatibility_migrations` and
-can update an already-installed `guard_recovered_vehicle_restore()` function.
-These objects are not part of Funcom's shipped schema.
+No runtime code in this repository creates the `dune_runtime` schema (only
+test fixtures do).
+`runtime/sql/patch-vehicle-recovery-guard-schema.sql` only redefines
+`dune_runtime.guard_recovered_vehicle_restore()` when that function already
+exists (raising an error, with no change made, if its
+`dune_runtime.vehicle_recovery_guard` table is missing), and otherwise does
+nothing.
+
+### The `dune_console_combat` schema
+
+`console/api/src/services/combatHistory.js` creates the console-owned
+`dune_console_combat` schema with `if not exists`, holding the
+`combat_events` and `combat_recorder_state` tables.
 
 ---
 
@@ -504,3 +517,5 @@ A name in the drift list is **not automatically a bug.** It is one of:
 4. an actual latent bug.
 
 On the verified build the list is ten names, and none are case 4.
+
+Two more names are referenced by `GET /api/players/{playerId}/landsraad`: `landsraad_player_one_time_house_rewards` and `landsraad_one_time_house_rewards`. The route probes for them and reports `capabilities.oneTimeRewards: false` where they are absent. The Landsraad row above and the count of ten unresolved names apply to the verified build 2168446 only; neither was re-checked for these two names, and they are not in that row. Both tables, and the columns the route reads from them and from `landsraad_house_rewards` (`player_id`, `house_name`, `amount`, `template_id`, `last_updated`; `house_name`, `threshold`, `template_id`, `amount`; `player_id`, `house_name`, `term_id`), were seen on one development deployment on 2026-12-04, where all five `capabilities` flags of the route were `true`. That deployment runs a build that is different from, or not recorded as, 2168446, so this shows nothing about whether build 2168446 has them. Re-run `runtime/scripts/schema-report.sh` against the verified build if the Landsraad row or the count of ten has to include them.

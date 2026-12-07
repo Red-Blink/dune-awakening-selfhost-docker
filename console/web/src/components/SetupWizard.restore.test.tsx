@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SetupWizard } from "./SetupWizard";
 import { setupApi } from "../api/setup";
@@ -42,15 +42,13 @@ async function chooseRestore() {
   fireEvent.click(await screen.findByText("Restore a Dune Docker System Backup"));
 }
 
-// The host step gates Next until its checks pass, so a test cannot simply click
-// through: it has to run them, the way the operator does.
+// The host step gates Next until its checks pass. They start on their own when
+// the step opens, so the test waits for them the way the operator does.
 async function walkToArchive() {
   await chooseRestore();
   fireEvent.click(screen.getByText("Next"));
-  fireEvent.click(await screen.findByText("Run Checks"));
+  await waitFor(() => expect(setupApi.preflight).toHaveBeenCalled());
   await waitFor(() => expect(screen.getByText("Next")).not.toBeDisabled());
-  fireEvent.click(screen.getByText("Next"));
-  fireEvent.click(screen.getByText("Next"));
   fireEvent.click(screen.getByText("Next"));
   return screen.findByLabelText("System backup archive");
 }
@@ -78,7 +76,7 @@ describe("setup wizard restore path", () => {
       vi.mocked(setupApi.init).mockResolvedValue({ task: completed } as never);
       vi.mocked(setupApi.task).mockResolvedValue({ task: completed } as never);
       const onSetupComplete = vi.fn();
-      render(<SetupWizard mode="first-run" initialStep={8} onSetupComplete={onSetupComplete} />);
+      render(<SetupWizard mode="first-run" initialStep={6} onSetupComplete={onSetupComplete} />);
       await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Start Deployment" })); });
       await act(async () => { await vi.advanceTimersByTimeAsync(20000); });
       expect(screen.getByRole("button", { name: "Deployment Complete" })).toBeDisabled();
@@ -106,7 +104,7 @@ describe("setup wizard restore path", () => {
       vi.mocked(setupApi.init).mockResolvedValue({ task: completed } as never);
       vi.mocked(setupApi.task).mockResolvedValue({ task: completed } as never);
       const onSetupComplete = vi.fn();
-      render(<SetupWizard mode="first-run" initialStep={8} onSetupComplete={onSetupComplete} />);
+      render(<SetupWizard mode="first-run" initialStep={6} onSetupComplete={onSetupComplete} />);
       await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Start Deployment" })); });
       fireEvent.click(screen.getByRole("button", { name: /^Next$/ }));
       for (let second = 0; second < 14; second++) await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
@@ -117,17 +115,17 @@ describe("setup wizard restore path", () => {
   });
 
   it("retains the banner across steps and uses the requested Review labels", async () => {
-    const { container } = render(<SetupWizard mode="first-run" initialStep={4} />);
+    const { container } = render(<SetupWizard mode="first-run" initialStep={2} />);
     const banner = container.querySelector(".setup-banner img");
     expect(banner).toHaveAttribute("src", "/images/features/five_survivors.png");
-    expect(screen.getByLabelText("Install Mode")).toHaveValue("public");
+    expect(screen.getByRole("radio", { name: "Install Mode: Public" })).toHaveAttribute("aria-checked", "true");
     fireEvent.click(screen.getByRole("button", { name: /^Next$/ }));
     fireEvent.change(screen.getByPlaceholderText("Paste token"), { target: { value: "preview-token" } });
     fireEvent.click(screen.getByRole("button", { name: /^Next$/ }));
     fireEvent.click(screen.getByRole("button", { name: /^Next$/ }));
     expect(container.querySelector(".setup-banner img")).toBe(banner);
     for (const text of ["Funcom Token", "Admin Auth", "Secret Storage", "Ready to Save", "Enabled Unless ADMIN_AUTH_DISABLED is Set", "Saved Privately on Server", "Don't Expose Publicly"]) {
-      expect(screen.getByText(text, { exact: true })).toBeInTheDocument();
+      expect(within(container.querySelector(".setup-review-grid") as HTMLElement).getByText(text, { exact: true })).toBeInTheDocument();
     }
     expect(screen.getByText(/\/TCP Private Only$/)).toBeInTheDocument();
     expect(screen.getAllByText(/\/UDP$/)).toHaveLength(2);
@@ -137,11 +135,11 @@ describe("setup wizard restore path", () => {
     await chooseRestore();
     // Identity, token, ports and review all collect values the restore
     // overwrites; asking for them would be typing for nothing.
-    expect(screen.queryByText("5. Server Identity")).toBeNull();
-    expect(screen.queryByText("6. Funcom Token")).toBeNull();
-    expect(await screen.findByText("5. Backup Archive")).toBeTruthy();
-    expect(screen.getByText("6. Passphrase")).toBeTruthy();
-    expect(screen.getByText("7. Restore")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Server Identity$/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Funcom Token$/ })).toBeNull();
+    expect(await screen.findByRole("button", { name: "3. Backup Archive" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "4. Passphrase" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "5. Restore" })).toBeTruthy();
   });
 
   it("links the Funcom token requirement to the account site", async () => {
@@ -159,10 +157,10 @@ describe("setup wizard restore path", () => {
     // unlocked a deploy step that was never satisfied.
     await walkToArchive();
 
-    fireEvent.click(screen.getByText("1. Welcome"));
+    fireEvent.click(screen.getByRole("button", { name: "1. Welcome" }));
     fireEvent.click(await screen.findByText("Deploy a New Server"));
 
-    const identity = await screen.findByText("5. Server Identity");
+    const identity = await screen.findByRole("button", { name: "3. Server Identity" });
     expect(identity).toBeDisabled();
   });
 
@@ -326,9 +324,9 @@ describe("setup wizard restore path", () => {
     window.localStorage.setItem("arrakis.setupRestore", JSON.stringify({ archive: "dune-system-x.tar.gz.enc", stage: "uploaded" }));
     render(<SetupWizard mode="redeploy" />);
 
-    expect(await screen.findByText("Server Identity")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Server Identity" })).toBeTruthy();
     expect(screen.queryByLabelText("Archive passphrase")).toBeNull();
-    await waitFor(() => expect(document.querySelector(".stepper button.active")).not.toBeNull());
+    await waitFor(() => expect(document.querySelector(".setup-stepper button[aria-current=\"step\"]")).not.toBeNull());
     expect(screen.getByText("Next")).not.toBeDisabled();
   });
 
@@ -356,7 +354,7 @@ describe("setup wizard restore path", () => {
     renderWizard();
     expect(await screen.findByLabelText("Archive passphrase")).toBeTruthy();
 
-    fireEvent.click(screen.getByText("1. Welcome"));
+    fireEvent.click(screen.getByRole("button", { name: "1. Welcome" }));
     fireEvent.click(await screen.findByText("Deploy a New Server"));
 
     expect(window.localStorage.getItem("arrakis.setupRestore")).toBeNull();
@@ -377,7 +375,7 @@ describe("setup wizard restore path", () => {
     vi.mocked(setupApi.task).mockImplementation(async (id: string) => ({ task: { ...done(id), status: "running" } }) as never);
 
     renderWizard();
-    expect(await screen.findByText("Restore")).toBeTruthy();
+    expect(await screen.findByRole("heading", { level: 2, name: "Restore" })).toBeTruthy();
     // The checklist has to come back mid-sequence, not restart at the top:
     // the install already ran, and re-running it is a multi-gigabyte download.
     expect(screen.getByText("Game files installed").closest("li")?.className).toContain("restore-step-done");
@@ -418,7 +416,7 @@ describe("setup wizard restore path", () => {
 
     expect(await screen.findByText(/interrupted before it finished/i)).toBeTruthy();
     expect(serverApi.start).not.toHaveBeenCalled();
-    expect(screen.queryByText("Restore complete")).toBeNull();
+    expect(screen.queryByText("Restore Complete")).toBeNull();
   });
 
   it("lets the operator retry a restore that failed", async () => {

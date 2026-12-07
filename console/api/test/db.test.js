@@ -1,6 +1,7 @@
 import test, { beforeEach } from "node:test";
 import { supportsStoredVehicleDelete } from "../src/duneDb.js";
 import { journeyCards } from "../src/duneDb/journeyProgress.js";
+import { researchDisplayName } from "../src/duneDb/presentation.js";
 import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
 import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
 import assert from "node:assert/strict";
@@ -24,7 +25,7 @@ import {
   supportsGeneratorRefillQueue
 } from "../src/duneDb.js";
 import { BASE_REFILL_BACKED_UP_MESSAGE, deleteBaseCompletely } from "../src/duneDb.js";
-import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, assertResearchUnlockNotGameLocked, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchGroup, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests, listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime, playerProcessedIceTotal, storageBuildingTypeKeys, frostbiteStage, FROSTBITE_THRESHOLDS } from "../src/duneDb.js";
+import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, assertResearchUnlockNotGameLocked, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, landsraadTerms, landsraadDecrees, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchGroup, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests, listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime, playerProcessedIceTotal, storageBuildingTypeKeys, frostbiteStage, FROSTBITE_THRESHOLDS } from "../src/duneDb.js";
 
 beforeEach(() => {
   _resetPlayerTargetCacheForTests();
@@ -1008,6 +1009,156 @@ test("landsraad overview reads current term tasks and rewards", async () => {
   assert.match(taskQuery.text, /order by coalesce\(t\.board_index, 0\), t\.id::text/);
 });
 
+function landsraadHistoryDb({ tables = {}, termColumns, taskColumns, calls = [], terms, houses, totals, decrees, rotation, newest }) {
+  const has = { landsraad_decree_term: true, landsraad_tasks: true, landsraad_decrees: true, factions: true, landsraad_task_faction_contributions: true, landsraad_decree_rotation: true, ...tables };
+  return {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) return { rows: [{ exists: Boolean(has[String(values[0]).replace("dune.", "")]) }] };
+      if (text.includes("information_schema.columns")) {
+        const columns = values[1] === "landsraad_decree_term"
+          ? termColumns || ["term_id", "start_time", "end_time", "test_term", "reigning_faction_id", "active_decree_id", "elected_decree_id", "winning_faction_id"]
+          : taskColumns || ["id", "term_id", "board_index", "house_name", "completed", "winning_faction_id"];
+        return { rows: columns.map((column_name) => ({ column_name })) };
+      }
+      if (text.includes("from dune.landsraad_decree_term t") && text.includes("limit $1")) return { rows: terms };
+      if (text.includes("from dune.landsraad_decree_term t") && text.includes("limit 1")) return { rows: newest };
+      if (text.includes("from dune.landsraad_tasks t")) return { rows: houses };
+      if (text.includes("from dune.landsraad_task_faction_contributions fc")) return { rows: totals };
+      if (text.includes("from dune.landsraad_decrees d")) return { rows: decrees };
+      if (text.includes("from dune.landsraad_decree_rotation")) return { rows: rotation };
+      return { rows: [] };
+    }
+  };
+}
+
+const NO_ID_KEY = /id$/;
+function assertNoIdKeys(value, path = "$") {
+  if (Array.isArray(value)) return value.forEach((item, index) => assertNoIdKeys(item, `${path}[${index}]`));
+  if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      assert.ok(!NO_ID_KEY.test(key.toLowerCase().replace(/[_-]/g, "")), `${path}.${key} would be refused by a consumer that drops id keys`);
+      assertNoIdKeys(item, `${path}.${key}`);
+    }
+  }
+}
+
+test("landsraadTerms lists earlier terms newest first with factions, houses and no id keys", async () => {
+  const calls = [];
+  const db = landsraadHistoryDb({
+    calls,
+    terms: [
+      { term_id: "9", start_time: "100", end_time: "200", test_term: false, reigning_faction: "Atreides", active_decree: "DecreeA", elected_decree: "DecreeB", winning_faction: "" },
+      { term_id: "8", start_time: "10", end_time: "99", test_term: false, reigning_faction: "Harkonnen", active_decree: "", elected_decree: "DecreeC", winning_faction: "Harkonnen" }
+    ],
+    houses: [
+      { term_id: "9", house: "Alexin", completed: true, winning_faction: "Atreides" },
+      { term_id: "9", house: "Mutelli", completed: false, winning_faction: "" },
+      { term_id: "8", house: "Alexin", completed: true, winning_faction: "Harkonnen" },
+      { term_id: "8", house: "Mutelli", completed: true, winning_faction: "Atreides" },
+      { term_id: "8", house: "Vernius", completed: true, winning_faction: "None" }
+    ],
+    totals: [
+      { term_id: "9", faction: "Atreides", progress: 3000000000.5 },
+      { term_id: "8", faction: "Atreides", progress: 10 },
+      { term_id: "8", faction: "Harkonnen", progress: 20 }
+    ]
+  });
+  const result = await landsraadTerms(db, { limit: "2" });
+  assert.equal(result.capabilities.landsraad, true);
+  assert.equal(result.limit, 2);
+  assert.deepEqual(result.terms.map((term) => [term.number, term.current]), [[9, true], [8, false]]);
+  const [newest, earlier] = result.terms;
+  assert.equal(newest.reigningFaction, "Atreides");
+  assert.equal(newest.activeDecree, "DecreeA");
+  assert.equal(newest.houseCount, 2);
+  assert.equal(newest.housesCompleted, 1);
+  // a total above 2^31 survives (float8, not ::int)
+  assert.deepEqual(newest.factions, [{ name: "Atreides", progress: 3000000000.5, housesWon: 1 }]);
+  assert.deepEqual(earlier.factions, [
+    { name: "Atreides", progress: 10, housesWon: 1 },
+    { name: "Harkonnen", progress: 20, housesWon: 1 }
+  ]);
+  // the placeholder faction is not counted as a winner
+  assert.equal(earlier.houses[2].winningFaction, "None");
+  assert.equal(earlier.houses.length, 3);
+  assertNoIdKeys(result);
+  const termQuery = calls.find((call) => call.text.includes("limit $1"));
+  assert.deepEqual(termQuery.values, [2]);
+  const totalsQuery = calls.find((call) => call.text.includes("landsraad_task_faction_contributions fc"));
+  assert.match(totalsQuery.text, /::float8/);
+  assert.doesNotMatch(totalsQuery.text, /::int\b/);
+});
+
+test("landsraadTerms caps the limit and falls back to the default for junk", async () => {
+  for (const [given, expected] of [[undefined, 12], ["abc", 12], [0, 12], [-3, 1], [9999, 50], ["7", 7]]) {
+    const db = landsraadHistoryDb({ terms: [], houses: [], totals: [] });
+    const result = await landsraadTerms(db, { limit: given });
+    assert.equal(result.limit, expected, `limit ${given}`);
+    assert.deepEqual(result.terms, []);
+  }
+});
+
+test("landsraadTerms degrades when optional tables and columns are missing", async () => {
+  const db = landsraadHistoryDb({
+    tables: { landsraad_decrees: false, factions: false, landsraad_task_faction_contributions: false },
+    termColumns: ["term_id"],
+    taskColumns: ["id", "term_id"],
+    terms: [{ term_id: 3, start_time: "", end_time: "", test_term: false, reigning_faction: "", active_decree: "", elected_decree: "", winning_faction: "" }],
+    houses: [{ term_id: 3, house: "", completed: false, winning_faction: "" }]
+  });
+  const result = await landsraadTerms(db);
+  assert.equal(result.capabilities.factionContributions, false);
+  assert.equal(result.terms[0].number, 3);
+  assert.equal(result.terms[0].startTime, null);
+  assert.deepEqual(result.terms[0].factions, []);
+  assert.equal(result.terms[0].houseCount, 1);
+});
+
+test("landsraadTerms reports unsupported without the term and task tables", async () => {
+  const db = landsraadHistoryDb({ tables: { landsraad_tasks: false }, terms: [], houses: [], totals: [] });
+  const result = await landsraadTerms(db);
+  assert.equal(result.capabilities.landsraad, false);
+  assert.match(result.reason, /dune\.landsraad_tasks/);
+});
+
+test("landsraadDecrees returns the pool with disabled, weight, rotation, active and elected flags by name", async () => {
+  const db = landsraadHistoryDb({
+    decrees: [
+      { id: "1", name: "DecreeA", weight: 2, disabled: false },
+      { id: "4", name: "DecreeB", weight: 1.5, disabled: true },
+      { id: "10", name: "DecreeC", weight: 0, disabled: false }
+    ],
+    rotation: [{ decree_id: "1" }, { decree_id: 10 }],
+    newest: [{ term_id: "9", active_id: "4", elected_id: "1" }]
+  });
+  const result = await landsraadDecrees(db);
+  assert.equal(result.term, 9);
+  assert.deepEqual(result.rotation, ["DecreeA", "DecreeC"]);
+  assert.deepEqual(result.decrees, [
+    { name: "DecreeA", weight: 2, disabled: false, inRotation: true, active: false, elected: true },
+    { name: "DecreeB", weight: 1.5, disabled: true, inRotation: false, active: true, elected: false },
+    { name: "DecreeC", weight: 0, disabled: false, inRotation: true, active: false, elected: false }
+  ]);
+  assert.equal(result.capabilities.rotation, true);
+  assertNoIdKeys(result);
+});
+
+test("landsraadDecrees copes with no rotation table, no term table and an unsupported schema", async () => {
+  const noRotation = landsraadHistoryDb({
+    tables: { landsraad_decree_rotation: false, landsraad_decree_term: false },
+    decrees: [{ id: 1, name: "DecreeA", weight: 1, disabled: false }]
+  });
+  const result = await landsraadDecrees(noRotation);
+  assert.equal(result.capabilities.rotation, false);
+  assert.equal(result.term, null);
+  assert.deepEqual(result.rotation, []);
+  assert.deepEqual(result.decrees, [{ name: "DecreeA", weight: 1, disabled: false, inRotation: false, active: false, elected: false }]);
+  const none = await landsraadDecrees(landsraadHistoryDb({ tables: { landsraad_decrees: false } }));
+  assert.equal(none.capabilities.landsraad, false);
+  assert.match(none.reason, /dune\.landsraad_decrees/);
+});
+
 test("landsraad goal and reward mutations validate and target explicit rows", async () => {
   const calls = [];
   const db = {
@@ -1563,6 +1714,9 @@ test("player vitals reports health, hydration, and spice addiction with derived 
       }
       if (text.includes("gas_attributes->'DuneHydrationAttributeSet'")) {
         assert.deepEqual(values, [91]);
+        // No properties column on this build: the stack count is selected as a typed null and never reads properties.
+        assert.match(text, /null::text as frostbite_stacks/);
+        assert.doesNotMatch(text, /m_PersistedFrostbiteStackCount/);
         return { rows: [{ hydration: "83.958465", spice_addiction_level: "8.2" }] };
       }
       if (text.includes("from dune.specialization_tracks where player_id")) {
@@ -1581,6 +1735,7 @@ test("player vitals reports health, hydration, and spice addiction with derived 
   assert.equal(result.maxHydration, 100);
   assert.equal(result.spiceAddictionLevel, 8.2);
   assert.equal(result.maxSpiceAddictionLevel, 10);
+  assert.equal(result.frostbiteStacks, null);
 });
 
 function heatColdDb(gasRow) {
@@ -1596,6 +1751,7 @@ function heatColdDb(gasRow) {
         assert.match(text, /'BP_DunePlayerCharacter_C'->>'m_bHeatstroke'/);
         assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelCurrent'/);
         assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelMax'/);
+        assert.match(text, /'ColdnessLevelActorComponent'->>'m_PersistedFrostbiteStackCount'\)\s+as frostbite_stacks\b/);
         return { rows: [gasRow] };
       }
       return { rows: [] };
@@ -1614,6 +1770,48 @@ test("player vitals reports Sunstroke and Frostbite from the saved attributes", 
   assert.equal(result.frostbiteStage, 2);
   assert.equal(result.frostbiteStageName, "Deep Cold");
   assert.deepEqual(result.frostbiteThresholds, [0.33, 0.7]);
+  assert.equal(result.frostbiteStacks, null);
+});
+
+test("player vitals reports the persisted Frostbite stack count as a number or null", async () => {
+  // pg returns ->> text, so a saved JSON number arrives as the strings "0" and "3".
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "3" }), "91")).frostbiteStacks, 3);
+  assert.strictEqual((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "0" }), "91")).frostbiteStacks, 0);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: 0 }), "91")).frostbiteStacks, 0);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: " 4 " }), "91")).frostbiteStacks, 4);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: null }), "91")).frostbiteStacks, null);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "None" }), "91")).frostbiteStacks, null);
+  // Blank, negative and fractional values are unknown, not a stack count.
+  for (const bad of ["", "  ", "-1", "2.5", -2, 0.5, "0x10", "0b11", "1e3", "99999999999999999999", "None", true]) {
+    assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: bad }), "91")).frostbiteStacks, null, JSON.stringify(bad));
+  }
+});
+
+test("player vitals accepts nine digits of Frostbite stack count and rejects ten", async () => {
+  assert.strictEqual((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "999999999" }), "91")).frostbiteStacks, 999999999);
+  assert.strictEqual((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "1000000000" }), "91")).frostbiteStacks, null);
+});
+
+test("player vitals returns the Frostbite stack count while the cold bar is null", async () => {
+  const result = await playerVitals(heatColdDb({ hydration: "50", cold_level: null, cold_level_max: null, frostbite_stacks: "3" }), "91");
+  assert.strictEqual(result.frostbiteStacks, 3);
+  assert.equal(result.coldLevel, null);
+  assert.equal(result.maxColdLevel, null);
+  assert.equal(result.frostbiteStage, null);
+  assert.equal(result.frostbiteStageName, null);
+});
+
+test("player vitals derives the Frostbite stage from the cold bar, not from the stack count", async () => {
+  const without = await playerVitals(heatColdDb({ cold_level: "75", cold_level_max: "100", frostbite_stacks: null }), "91");
+  const withStacks = await playerVitals(heatColdDb({ cold_level: "75", cold_level_max: "100", frostbite_stacks: "3" }), "91");
+  assert.strictEqual(without.frostbiteStage, 2);
+  assert.strictEqual(withStacks.frostbiteStage, 2);
+  assert.strictEqual(withStacks.frostbiteStageName, "Deep Cold");
+  assert.strictEqual(withStacks.frostbiteStacks, 3);
+  // A low bar stays stage 0 even with stacks saved.
+  const low = await playerVitals(heatColdDb({ cold_level: "10", cold_level_max: "100", frostbite_stacks: "3" }), "91");
+  assert.strictEqual(low.frostbiteStage, 0);
+  assert.strictEqual(low.frostbiteStacks, 3);
 });
 
 test("player vitals keeps the cold fields null when the save holds none, and flags an assumed maximum", async () => {
@@ -2641,6 +2839,79 @@ test("listVehicles filters a player's owned and shared vehicles and labels acces
   assert.deepEqual(mainQuery.values.slice(0, 2), [77, 88]);
   assert.match(mainQuery.text, /vc\.owner_account_id=\$1 or viewer\.rank is not null/);
   assert.match(mainQuery.text, /par\.player_id=\$2/);
+});
+
+function storedVehiclesDb(calls) {
+  return {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("information_schema.columns")) {
+        const columns = {
+          actors: ["id", "state", "partition_id", "map", "transform", "owner_account_id"],
+          player_state: ["id", "account_id", "character_name"],
+          recovered_vehicles: ["vehicle_id", "time_stored", "reason", "character_id"],
+          backup_vehicles: ["vehicle_id", "character_id"]
+        }[values[1]] || [];
+        return { rows: columns.map((column_name) => ({ column_name })) };
+      }
+      if (text.includes("coalesce(ps.player_controller_id")) return { rows: [{ actor_id: 42, account_id: 77, controller_id: 88, player_state_id: 99, online_status: "Offline" }] };
+      if (text.includes("total_vehicles")) return { rows: [{ total_vehicles: 2 }] };
+      if (text.includes("module_durability")) return { rows: [
+        { id: "7001", name: "Stored Buggy", type: "Buggy", owner: "Duncan_Idaho", relationship: "Owner", condition_percent: null, current_fuel: null, max_fuel: null, fuel_percent: null,
+          map: "HaggaBasin", partition_id: null, lifecycle_state: "VehicleRecovery", stored_at: "2026-12-01T10:00:00Z", stored_reason: "Abandoned",
+          x: null, y: null, z: null, total_count: 2, modules: [], shared_with: [] },
+        { id: "7002", name: "Backed-up Sandbike", type: "Sandbike", owner: "Duncan_Idaho", relationship: "Owner", condition_percent: null, current_fuel: null, max_fuel: null, fuel_percent: null,
+          map: "HaggaBasin", partition_id: null, lifecycle_state: "VehicleBackup", stored_at: null, stored_reason: null,
+          x: null, y: null, z: null, total_count: 2, modules: [], shared_with: [] }
+      ] };
+      return { rows: [] };
+    }
+  };
+}
+
+test("listVehicles for one player also matches vehicles stored for that character (recovery and backup)", async () => {
+  const calls = [];
+  const result = await listVehicles(storedVehiclesDb(calls), { playerId: "42", pageSize: 200 });
+  const mainQuery = calls.find((call) => call.text.includes("module_durability"));
+  // account, controller, then the character's player_state id for the stored tables
+  assert.deepEqual(mainQuery.values.slice(0, 3), [77, 88, 99]);
+  for (const table of ["recovered_vehicles", "backup_vehicles"]) {
+    assert.match(mainQuery.text, new RegExp(`exists \\(select 1 from dune\\.${table} sv where sv\\.vehicle_id=vc\\.id and sv\\.character_id=\\$3\\)`));
+  }
+  // both the all-access filter and the Owner label take the stored match
+  assert.match(mainQuery.text, /viewer\.rank is not null or exists \(select 1 from dune\.recovered_vehicles/);
+  assert.match(mainQuery.text, /viewer\.rank=1 or exists \(select 1 from dune\.recovered_vehicles/);
+  // the stored states and the stored time come back on the rows
+  assert.deepEqual(result.rows.map((row) => row.lifecycle_state), ["VehicleRecovery", "VehicleBackup"]);
+  assert.equal(result.rows[0].stored_at, "2026-12-01T10:00:00Z");
+  assert.equal(result.rows[1].stored_at, null);
+});
+
+test("listVehicles keeps the co-owner filter free of the stored match", async () => {
+  const calls = [];
+  await listVehicles(storedVehiclesDb(calls), { playerId: "42", pageSize: 200, access: "coowner" });
+  const mainQuery = calls.find((call) => call.text.includes("module_durability"));
+  // the co-owner filter itself stays rank 2 only; the stored match is only in the Owner label
+  assert.match(mainQuery.text, /\(vc\.owner_account_id is distinct from \$1 and viewer\.rank=2\)/);
+  assert.doesNotMatch(mainQuery.text, /viewer\.rank=2 or exists/);
+});
+
+test("listVehicles without the stored tables or a player_state id adds no stored match", async () => {
+  const calls = [];
+  const db = {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("coalesce(ps.player_controller_id")) return { rows: [{ actor_id: 42, account_id: 77, controller_id: 88, player_state_id: 99, online_status: "Offline" }] };
+      if (text.includes("total_vehicles")) return { rows: [{ total_vehicles: 0 }] };
+      return { rows: [] };
+    }
+  };
+  await listVehicles(db, { playerId: "42" });
+  const mainQuery = calls.find((call) => call.text.includes("module_durability"));
+  assert.doesNotMatch(mainQuery.text, /sv\.character_id=\$3/);
+  assert.deepEqual(mainQuery.values.slice(0, 2), [77, 88]);
 });
 
 test("listVehicles resolves positional locomotion module names from the catalog", async () => {
@@ -8282,6 +8553,29 @@ test("research listing flags the entries of the Water Discipline tab, marks game
   assert.equal(result.rows.length, 6);
 });
 
+test("research listing names the cards from the catalog's release names, and keeps the key's own name for a key the catalog lacks", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    researchListRows: researchListFixture([
+      ["BLD_AmmoContainer_Patent", "NotPurchased", true],
+      ["RCP_ExplorationSuit_Choam_06_Top_Recipe", "NotPurchased", true],
+      ["DA_GRP_ExplorationSuit_Choam_06", "NotPurchased", true],
+      ["RCP_NotInTheCatalogAtAll_Recipe", "NotPurchased", true]
+    ]),
+    craftingListRows: []
+  });
+  const result = await playerResearchItems(db, 123);
+  const names = Object.fromEntries(result.rows.map((row) => [row.itemKey, row.displayName]));
+  assert.equal(names.BLD_AmmoContainer_Patent, "Ammunition Chest");
+  assert.equal(names.RCP_ExplorationSuit_Choam_06_Top_Recipe, "Insulated Stillsuit Garment");
+  assert.equal(names.DA_GRP_ExplorationSuit_Choam_06, "Insulated Stillsuit");
+  assert.equal(names.RCP_NotInTheCatalogAtAll_Recipe, "Not In The Catalog At All");
+  // The tab's own entries are named the same way, listed for this character or not.
+  const tabNames = Object.fromEntries(result.tabEntries.map((entry) => [entry.itemKey, entry.displayName]));
+  assert.equal(tabNames.RCP_ExplorationSuit_Choam_06_Gloves_Recipe, "Insulated Stillsuit Gloves");
+  assert.equal(tabNames.DA_GRP_Insulated_Combat_Choam_Heavy06, "Water Shipper Heavy");
+});
+
 test("research unlock refuses an entry the game keeps locked and writes nothing", async () => {
   const calls = [];
   const lockedName = "BLD_AmmoContainer_Patent";
@@ -8588,7 +8882,8 @@ test("research group unlock leaves a piece the game keeps locked out, counts it,
     items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [top, "NotPurchased"], [boots, "ManuallyLocked"], [gloves, "NotPurchased"], [mask, "NotPurchased"]])
   });
   const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
-  assert.deepEqual(result.skippedLocked, [boots]);
+  assert.deepEqual(result.skippedLocked, [{ key: boots, name: researchDisplayName(boots) }]);
+  assert.ok(result.skippedLocked[0].name, "the piece is named");
   assert.deepEqual(result.unlocked, [top, gloves, mask]);
   assert.equal(result.leftOut, 1);
   assert.equal(result.groupMarked, false);
@@ -8602,7 +8897,7 @@ test("research group unlock leaves out a piece locked for this character", async
     items: researchStoredFixture([[EXPLORATION_GROUP, "NotPurchased"], [EXPLORATION_PIECES[0], "ManuallyLocked"], ...EXPLORATION_PIECES.slice(1).map((key) => [key, "NotPurchased"])])
   });
   const result = await unlockResearchGroup(db, 123, { groupKey: EXPLORATION_GROUP });
-  assert.deepEqual(result.skippedLocked, [EXPLORATION_PIECES[0]]);
+  assert.deepEqual(result.skippedLocked.map((entry) => entry.key), [EXPLORATION_PIECES[0]]);
   assert.equal(result.unlocked.length, 3);
   assert.equal(result.groupMarked, false);
 });
@@ -8983,6 +9278,27 @@ test("journey listing shows the 1.6.0 nodes from the shipped tag map with their 
   assert.equal(story.get("DA_MQ_TheGreatConventionPt3")?.tags, 2);
   assert.equal(story.get("DA_MQ_TheGreatConventionPt3.DangerousAllies.SpeakWithStabanTuek.TravelToBase")?.tags, 4);
   assert.equal(contract.get("DA_LDR_Combat_ClearTheRun.Neutralize the first camp")?.tags, 1);
+});
+
+test("journey listing shows the game's contract titles and keeps the derived name where the game has none", async () => {
+  const shipped = JSON.parse(readFileSync(new URL("../../../runtime/data/journey-tags.json", import.meta.url), "utf8"));
+  const result = await playerJourney(fakeMutationDb([]), 123, shipped);
+  const contract = new Map(result.rows.contract.map((row) => [row.id, row]));
+  assert.equal(contract.get("DA_CT_PolarCap_CairnHouse_1")?.name, "My Missing Mentor");
+  assert.equal(contract.get("DA_CT_PolarCap_CairnHouse_1")?.rawName, "PolarCap_CairnHouse_1");
+  assert.equal(contract.get("DA_CT_PolarCap_Chingo1_BareShelves")?.name, "Bare Shelves");
+  assert.equal(contract.get("DA_CT_PolarCap_Esope_1_PriceOfFreedom")?.name, "Off With Their Helms");
+  assert.equal(contract.get("DA_CT_PolarCap_RamiAtonement")?.name, "Polar Cap Rami Atonement");
+  assert.equal(contract.get("DA_CT_Harko_Intrigue_03")?.name, "Harko Intrigue 03");
+  const catalogIds = new Set(Object.values(shipped.contract_aliases));
+  const derived = result.rows.contract.filter((row) => catalogIds.has(row.id) && !shipped.contract_titles[row.id]);
+  assert.equal(derived.length, 12);
+  // A catalog without titles lists the same contracts under their derived names.
+  const { contract_titles: omitted, ...withoutTitles } = shipped;
+  const plain = await playerJourney(fakeMutationDb([]), 123, withoutTitles);
+  assert.deepEqual(plain.rows.contract.map((row) => row.id), result.rows.contract.map((row) => row.id));
+  assert.equal(plain.rows.contract.find((row) => row.id === "DA_CT_PolarCap_CairnHouse_1")?.name, "Polar Cap Cairn House 1");
+  assert.equal(omitted && Object.keys(omitted).length, 304);
 });
 
 test("faction quest journey nodes stay under story instead of contracts", async () => {
@@ -11456,5 +11772,106 @@ test("listBases access=coowner excludes a player who also holds rank 1 on the ba
   for (const sql of [await run("all"), await run(undefined)]) {
     assert.doesNotMatch(sql, /viewer_par\.rank = [12]/);
     assert.doesNotMatch(sql, /owner_par/);
+  }
+});
+
+// Solari balances are PostgreSQL bigint (player_virtual_currency_balances.balance,
+// adjust_player_virtual_currency_balance). Game 1.6.0 fixed the Solari exploit at 2^31
+// and vendors now handle balances above 2^32, so none of these paths may squeeze a
+// balance through a 32-bit integer. Values are 2^31, 2^32 and a larger round figure.
+const SOLARI_ABOVE_INT32 = 2147483648;
+const SOLARI_ABOVE_UINT32 = 4294967296;
+const SOLARI_FIVE_BILLION = 5000000000;
+
+test("currency give sends Solari amounts above 2^31 and 2^32 to the game function unchanged", async () => {
+  for (const amount of [SOLARI_ABOVE_INT32, SOLARI_ABOVE_UINT32, SOLARI_FIVE_BILLION, 1000000000000, -SOLARI_FIVE_BILLION]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, { balanceRows: [{ currency_id: 0, balance: String(Math.abs(amount)) }] });
+    const result = await addCurrency(db, 123, { currencyId: 0, amount });
+    const adjust = calls.find((call) => call.text.includes("adjust_player_virtual_currency_balance") && call.text.includes("$3::bigint"));
+    assert.ok(adjust, `amount ${amount} reaches the bigint adjustment`);
+    assert.deepEqual(adjust.values, [55, "Solaris", amount]);
+    // pg sends a JS number as its decimal text; it must not use an exponent at these sizes.
+    assert.equal(String(adjust.values[2]), String(amount));
+    assert.equal(result.amount, amount);
+  }
+});
+
+test("currency give returns the new balance without squeezing it through a 32-bit or Number conversion", async () => {
+  const calls = [];
+  const balance = "9223372036854775807";
+  const db = fakeMutationDb(calls, { balanceRows: [{ currency_id: 0, balance }] });
+  const result = await addCurrency(db, 123, { currencyId: 0, amount: SOLARI_FIVE_BILLION });
+  assert.equal(result.balance.balance, balance);
+});
+
+test("currency give still refuses an amount beyond the console limit", async () => {
+  const db = fakeMutationDb([], { balanceRows: [] });
+  await assert.rejects(() => addCurrency(db, 123, { currencyId: 0, amount: 1000000000001 }), /Invalid currency amount/);
+});
+
+test("player currency reports Solari balances above 2^32 exactly, as the database's decimal text", async () => {
+  const balances = [String(SOLARI_ABOVE_INT32), String(SOLARI_ABOVE_UINT32), String(SOLARI_FIVE_BILLION), "9223372036854775807"];
+  for (const balance of balances) {
+    const db = {
+      query: async (text, values = []) => {
+        if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+        if (text.includes("to_regprocedure")) return { rows: [{ exists: String(values[0]).includes("dune.virtualwallettype") }] };
+        if (text.includes("from dune.player_virtual_currency_balances")) return { rows: [{ currency_key: "Solaris", balance }] };
+        return { rows: [] };
+      }
+    };
+    const result = await playerCurrency(db, "91");
+    assert.deepEqual(result.rows[0], { currency_id: 0, balance, label: "Solari Credit" });
+  }
+});
+
+test("manual balance edit computes the Solari delta in BigInt across 2^31 and 2^32", async () => {
+  const cases = [
+    { from: "5000", to: String(SOLARI_ABOVE_INT32), delta: "2147478648" },
+    { from: String(SOLARI_ABOVE_UINT32), to: "9000000000000", delta: "8995705032704" },
+    { from: String(SOLARI_FIVE_BILLION), to: "100", delta: "-4999999900" },
+    { from: "9007199254740993", to: "9007199254740995", delta: "2" }
+  ];
+  for (const { from, to, delta } of cases) {
+    const calls = [];
+    const db = {
+      query: async (text, values = []) => {
+        calls.push({ text, values });
+        if (text.includes("information_schema.columns")) {
+          return { rows: [{ name: "player_controller_id" }, { name: "currency_id" }, { name: "balance" }] };
+        }
+        if (text.includes("select player_controller_id, currency_id, balance")) {
+          return { rows: [{ player_controller_id: "719", currency_id: "0", balance: from }] };
+        }
+        return { fields: [], rows: [], rowCount: 1, command: "SELECT" };
+      }
+    };
+    await updateTableRow(db, "dune", "player_virtual_currency_balances", "(1,1)", { player_controller_id: "719", currency_id: "0", balance: to });
+    const adjustCall = calls.find((call) => String(call.text).includes("adjust_player_virtual_currency_balance"));
+    assert.ok(adjustCall, `${from} to ${to}`);
+    assert.deepEqual(adjustCall.values, [719, 0, delta]);
+  }
+});
+
+test("player summary reports a Solari balance above 2^32", async () => {
+  const platformId = "12345678901234567";
+  const accountHash = createHash("sha256").update(platformId).digest("hex");
+  for (const balance of [String(SOLARI_ABOVE_INT32), String(SOLARI_ABOVE_UINT32), String(SOLARI_FIVE_BILLION)]) {
+    const db = {
+      query: async (text, values = []) => {
+        if (text.includes("from dune.accounts ac")) {
+          return { rows: [{ account_id: "44", platform_id: platformId, character_name: "Test Player", controller_id: "55", actor_id: "123", online_status: "Offline", last_seen: "2026-07-26", home_sietch_dimension_index: "1", home_sietch_partition_id: "2", home_sietch_label: "Alraab", player_map: "Survival_1", player_partition_id: "1", player_x: "1", player_y: "2", player_z: "3" }] };
+        }
+        if (text.includes("to_regclass")) return { rows: [{ exists: String(values[0]) === "dune.player_virtual_currency_balances" }] };
+        if (text.includes("to_regprocedure")) return { rows: [{ exists: String(values[0]).includes("dune.virtualwallettype") }] };
+        if (text.includes("from dune.player_virtual_currency_balances")) return { rows: [{ currency_key: "Solaris", balance }] };
+        return { rows: [] };
+      }
+    };
+    const result = await playerPortalSnapshots(db, [accountHash]);
+    assert.equal(result[0].found, true);
+    assert.equal(result[0].data.wallet.solaris, Number(balance));
+    assert.ok(result[0].data.wallet.solaris > 2147483647);
   }
 });

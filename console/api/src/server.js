@@ -32,7 +32,7 @@ import { duneDbDomains } from "./duneDb/domains.js";
 import { API_ROUTE_DOMAINS, createExactRouteIndex } from "./http/routeTable.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
 import { redact } from "./redact.js";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { buildingUnlockStatusOf, customizationGrantGroups, customizationGrantStatus, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, streamRequestToFile } from "./httpSafety.js";
@@ -83,6 +83,7 @@ import { applySavedLandsraadMilestonePreset, createLandsraadMilestoneReconciler,
 import { exportBlueprint, importBlueprint, listBlueprints, deleteBlueprint } from "./blueprints.js";
 import { BaseBackupError, baseBackupHttpError, checkBaseBackupDeletable, deleteBaseBackup, exportBaseBackup, exportLiveBase, importBaseBackup, listBaseBackups, updateBaseBackup } from "./baseBackups.js";
 import { loadJourneyTagsData } from "./services/journeyTags.js";
+import { journeyCatalogUnverifiedBuild } from "./duneDb/journeyProgress.js";
 import { readSteamBuildId } from "./services/steamBuild.js";
 import { getCommunityBlueprint, getCommunityBlueprintPreview, listCommunityBlueprints } from "./services/blueprintCatalog.js";
 import { createZipArchive } from "./services/zipArchive.js";
@@ -91,6 +92,7 @@ import { grantAddonItem } from "./addonItemGrants.js";
 import { deleteAddonData, listAddonData, readAddonData, writeAddonData } from "./addonDataStore.js";
 import { createAddonDeliveryService, deferAddonDelivery } from "./addonDeliveries.js";
 import { EDA_EXCHANGE_BOT_ADDON_ID, ADDON_SCHEDULER_PERMISSION, createAddonJobScheduler, probeBuybackEligibility, refreshBuybackLog, readBuybackLog, clearBuybackLog, readBuybackSchedule, saveBuybackSchedule, readSeedSchedule, saveSeedSchedule } from "./addonJobs.js";
+import { createCommunityStats } from "./services/communityStats.js";
 import { createPublicDirectoryReporter, normalizeDiscordInvite, readDirectorySettings, readGameBuild } from "./services/publicDirectory.js";
 import { choamTerminalOverview, installChoamTerminals, removeChoamTerminals, setChoamTerminalPosition, clearChoamTerminalPosition, derivePlacementFromPlayer, evaluateCaptureFreshness } from "./services/choamTerminals.js";
 import { exchangeStats, listExchangeItems, listExchangeListings, readExchangeConfig, saveExchangeConfig } from "./services/exchange.js";
@@ -287,6 +289,7 @@ const addonDeliveryService = createAddonDeliveryService(config, {
   deliver: (payload, context) => deliverAddonPayload(payload, context)
 });
 const publicDirectory = createPublicDirectoryReporter(config, { getDb: () => db });
+const communityStats = createCommunityStats();
 let carePackageAutoRunning = false;
 let carePackageAutoLastRun = 0;
 let carePackageAutoNextAllowedRun = 0;
@@ -568,11 +571,8 @@ function scheduleBootAutoStart() {
   }, 5000).unref?.();
 }
 
-// Dedicated server Steam build paired with the card export's Windows build
-// 26983797. The two Steam apps have different build IDs for server image 2194562.
 async function unverifiedJourneyBuild() {
-  const build = await readSteamBuildId({ repoRoot: config.repoRoot });
-  return build && build !== "27044536" ? build : null;
+  return journeyCatalogUnverifiedBuild(await readSteamBuildId({ repoRoot: config.repoRoot }));
 }
 
 async function editPlayerJourney(playerId, body, edit) {
@@ -824,6 +824,7 @@ async function handleApi(req, res) {
   if (path === "/api/setup/init" && req.method === "POST") return task(req, res, "setup", "init", {});
   if (path === "/api/setup/tasks") return json(res, 200, { tasks: tasks.list().map(publicTask) });
   if (path === "/api/public-directory/status") return json(res, 200, publicDirectory.publicState());
+  if (path === "/api/setup/community-stats") return json(res, 200, await communityStats.get());
   if (path.startsWith("/api/setup/tasks/")) return taskRoute(req, res, path);
 
   if (path === "/api/server/status") return serverStatusRoute(res, url);
@@ -1237,6 +1238,8 @@ async function handleApi(req, res) {
   if (path === "/api/admin/player-announcements") return playerAnnouncementsRoute(req, res);
   if (path === "/api/admin/map-chat-schedules") return scheduledMapMessagesRoute(req, res);
   if (path === "/api/admin/landsraad") return landsraadRoute(req, res, "overview");
+  if (path === "/api/admin/landsraad/terms") return landsraadRoute(req, res, "terms", url);
+  if (path === "/api/admin/landsraad/decrees") return landsraadRoute(req, res, "decrees");
   if (path === "/api/admin/landsraad/task-goal") return landsraadRoute(req, res, "task-goal");
   if (path === "/api/admin/landsraad/term-task-goals") return landsraadRoute(req, res, "term-task-goals");
   if (path === "/api/admin/landsraad/milestone-preset") return landsraadRoute(req, res, "milestone-preset");
@@ -1355,6 +1358,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/factions$/)) return dbPlayerRoute(res, path, (database, playerId) => duneDb.playerFactions(database, playerId, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/intel$/)) return dbPlayerRoute(res, path, duneDb.playerIntel);
   if (path.match(/^\/api\/players\/[^/]+\/specs$/)) return dbPlayerRoute(res, path, duneDb.playerSpecs);
+  if (path.match(/^\/api\/players\/[^/]+\/landsraad$/) && req.method === "GET") return dbPlayerRoute(res, path, duneDb.playerLandsraad);
   if (path.match(/^\/api\/players\/[^/]+\/position$/)) return dbPlayerRoute(res, path, duneDb.playerPosition);
   if (path.match(/^\/api\/players\/[^/]+\/progression$/)) return dbPlayerRoute(res, path, duneDb.playerProgression);
   if (path.match(/^\/api\/players\/[^/]+\/vitals$/)) return dbPlayerRoute(res, path, duneDb.playerVitals);
@@ -1405,7 +1409,7 @@ async function handleApi(req, res) {
   if (path === "/api/map/storage") return dbJson(res, () => duneDb.liveMapStorage(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/services") return dbJson(res, () => duneDb.liveMapServices(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/spice") return dbJson(res, () => liveMapSpice(db, config, url.searchParams.get("map") || "", { partitionId: url.searchParams.get("partitionId") || "" }));
-  if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || ""));
+  if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || "", { repoRoot: config.repoRoot }));
   if (path === "/api/map/overlays") return dbJson(res, () => duneDb.liveMapMarkers(db, url.searchParams.get("map") || ""));
   if (path === "/api/maps/mode" && req.method === "POST") return confirmedTask(req, res, "maps", "mapsSetMode", {}, "SET MAP MODE");
   if (path === "/api/maps/settings" && req.method === "POST") return mapSettingsRoute(req, res);
@@ -1948,7 +1952,7 @@ async function liveMapMarkersRoute(res, url) {
     const [markers, spice, poi] = await Promise.all([
       duneDb.liveMapMarkers(db, activeMap),
       liveMapSpice(db, config, activeMap, { partitionId, includeStaticPool: includeStatic, resolveCycle: async () => cycle }).catch(() => ({ capabilities: { ...(includeStatic ? { spice: false } : {}), spice_active: false, flour_sand: false }, rows: [] })),
-      includeStatic ? liveMapPoi(db, activeMap).catch(() => ({ capabilities: {}, rows: [] })) : Promise.resolve({ capabilities: {}, rows: [] })
+      includeStatic ? liveMapPoi(db, activeMap, { repoRoot: config.repoRoot }).catch(() => ({ capabilities: {}, rows: [] })) : Promise.resolve({ capabilities: {}, rows: [] })
     ]);
     return {
       ...markers,
@@ -1956,6 +1960,7 @@ async function liveMapMarkersRoute(res, url) {
       capabilities: { ...markers.capabilities, ...spice.capabilities, ...poi.capabilities },
       knownSubtypes: poi.knownSubtypes || {},
       subtypeLabels: poi.subtypeLabels || {},
+      poiYields: poi.poiYields || {},
       overlays: { ...markers.overlays, spice: spice.reason || "" },
       rows: [...markers.rows, ...spice.rows, ...poi.rows],
       // Every server container reports the identical farm-wide seed and
@@ -1996,6 +2001,8 @@ async function liveMapTeleportPlayerRoute(req, res) {
   if (body.online === true) {
     try {
       const resolved = await duneDb.teleportPlayer(db, playerId, { mode: "coordinates", ...payload });
+      const outside = duneDb.liveMapTeleportBoundsError(resolved.map, payload.x, payload.y);
+      if (outside) return json(res, 400, { error: outside });
       const runtime = await duneDb.liveMapPartitionRuntimeState(db, resolved.partitionId);
       if (runtime.known && (!runtime.exists || !runtime.ready)) {
         return json(res, 409, { error: "The destination partition is offline. Start it through normal in-game travel before teleporting a player there." });
@@ -2011,6 +2018,9 @@ async function liveMapTeleportPlayerRoute(req, res) {
     }
   }
   try {
+    const partition = ((await duneDb.liveMapPartitions(db)).rows || []).find((row) => Number(row.partition_id) === payload.partitionId);
+    const outside = partition && duneDb.liveMapTeleportBoundsError(partition.map, payload.x, payload.y);
+    if (outside) return json(res, 400, { error: outside });
     if (!applyMutationRateLimit(req, res, "live-map.teleport.offline")) return;
     const result = await duneDb.teleportOfflinePlayerToCoords(db, playerId, payload);
     audit(config, req, "live-map.teleport.offline", { playerId, supported: result.supported, x: payload.x, y: payload.y, z: payload.z, partitionId: payload.partitionId });
@@ -3842,8 +3852,10 @@ async function playerAnnouncementsRoute(req, res) {
   }
 }
 
-async function landsraadRoute(req, res, action) {
+async function landsraadRoute(req, res, action, url = null) {
   if (req.method === "GET" && action === "overview") return dbJson(res, () => duneDb.landsraadOverview(db));
+  if (req.method === "GET" && action === "terms") return dbJson(res, () => duneDb.landsraadTerms(db, { limit: url?.searchParams.get("limit") || undefined }));
+  if (req.method === "GET" && action === "decrees") return dbJson(res, () => duneDb.landsraadDecrees(db));
   if (req.method === "GET" && action === "milestone-preset") return json(res, 200, { preset: readLandsraadMilestonePreset(config) });
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
   const body = await readJson(req);
@@ -4483,10 +4495,10 @@ async function deliverAddonPayload(payload, { addonId, requestId } = {}) {
     if (!isBuildingUnlockItem(resolved)) throw new Error("The requested reward is not a verified Building Sets unlock.");
     if (target.actorId) {
       // The game's lock on the matching research entry holds for this delivery too (see duneDb/researchLock.js).
-      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.catalogId || resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) throw new Error("This game database cannot verify building-set ownership.");
-      const status = buildingUnlockStatus(resolved.itemId, { ...state, supported: true });
+      const status = buildingUnlockStatusOf(resolved, { ...state, supported: true });
       if (status === "Owned" || status === "Pending") return { ok: true, type: payload.type, itemId: resolved.itemId, status, alreadyGranted: true };
     }
     const result = await grantPlayerItem(payload.playerId, { itemId: resolved.itemId, quantity: 1 }, target);
@@ -6385,7 +6397,7 @@ function buildingUnlocksRoute(res, path) {
       capabilities: state.capabilities,
       rows: listBuildingUnlockItems(config.repoRoot).map((item) => ({
         ...item,
-        status: buildingUnlockStatus(item.itemId, { ...state, supported })
+        status: buildingUnlockStatusOf(item, { ...state, supported })
       }))
     };
   });
@@ -6405,12 +6417,12 @@ async function buildingUnlockGrantRoute(req, res, path) {
 
     if (target.actorId) {
       // The game's lock on the matching research entry holds for this grant too (see duneDb/researchLock.js).
-      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.catalogId || resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) {
         throw new Error("This game database cannot verify building-set ownership, so the grant was not attempted.");
       }
-      const status = buildingUnlockStatus(resolved.itemId, {
+      const status = buildingUnlockStatusOf(resolved, {
         ...state,
         supported: true
       });

@@ -76,6 +76,7 @@ export const ROUTE_ACTIONS = {
   "POST /api/setup/save-token":                "setup:write",
   "POST /api/setup/init":                      "setup:write",
   "GET /api/public-directory/status":          "setup:read",
+  "GET /api/setup/community-stats":            "setup:read",
 
   // --- Server ---
   "GET /api/server/status":                    "server:read",
@@ -341,6 +342,8 @@ export const ROUTE_ACTIONS = {
 
   // --- Landsraad ---
   "GET /api/admin/landsraad":                  "landsraad:read",
+  "GET /api/admin/landsraad/terms":            "landsraad:read",
+  "GET /api/admin/landsraad/decrees":          "landsraad:read",
   "POST /api/admin/landsraad":                 "landsraad:write",
   "POST /api/admin/landsraad/task-goal":       "landsraad:write",
   "POST /api/admin/landsraad/term-task-goals": "landsraad:write",
