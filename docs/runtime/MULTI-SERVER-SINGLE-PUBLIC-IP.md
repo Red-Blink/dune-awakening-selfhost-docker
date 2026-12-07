@@ -88,7 +88,7 @@ The earlier mixed-offset example using `7877` and `7988` is therefore **obsolete
 
 Why this stricter policy is used:
 
-- both Player/Game and IGW ranges may be forwarded through the same public IPv4;
+- every VM's Player/Game range is forwarded through the same public IPv4, and IGW ranges (internal map-to-map traffic, never forwarded) must still not collide with any of them;
 - NAT rules remain deterministic and easy to audit;
 - packet captures are immediately attributable to a single VM/service;
 - monitoring and runbooks do not need protocol-specific exceptions to identify ownership;
@@ -311,7 +311,7 @@ The runtime's NAT/public-host logic preserves the local bind address while adver
 
 # Public NAT / Port-Forwarding Plan
 
-The examples below forward Player/Game and IGW because this SOP assumes both are externally forwarded in the target design.
+The examples below forward Player/Game, RMQ Game, RMQ Game HTTP and, optionally, Admin Web. They match the `apply` helper's output. IGW is internal map-to-map traffic and is **not** port-forwarded; the helper prints it only as an informational "do NOT forward" line.
 
 Use **1:1 port translation** whenever possible.
 
@@ -333,7 +333,6 @@ because advertised/runtime port values and troubleshooting remain simpler when e
 
 ```text
 UDP 7777-7810   -> 192.168.68.127:7777-7810   Player/Game
-UDP 7888-7921   -> 192.168.68.127:7888-7921   IGW
 TCP 31982       -> 192.168.68.127:31982       RMQ Game
 TCP 31983       -> 192.168.68.127:31983       RMQ Game HTTP
 TCP 8088        -> 192.168.68.127:8088        Admin Web, if intentionally exposed
@@ -343,7 +342,6 @@ TCP 8088        -> 192.168.68.127:8088        Admin Web, if intentionally expose
 
 ```text
 UDP 8777-8810   -> 192.168.68.128:8777-8810   Player/Game
-UDP 8888-8921   -> 192.168.68.128:8888-8921   IGW
 TCP 32982       -> 192.168.68.128:32982       RMQ Game
 TCP 32983       -> 192.168.68.128:32983       RMQ Game HTTP
 TCP 9088        -> 192.168.68.128:9088        Admin Web, if intentionally exposed
@@ -353,7 +351,6 @@ TCP 9088        -> 192.168.68.128:9088        Admin Web, if intentionally expose
 
 ```text
 UDP 9777-9810   -> 192.168.68.129:9777-9810   Player/Game
-UDP 9888-9921   -> 192.168.68.129:9888-9921   IGW
 TCP 33982       -> 192.168.68.129:33982       RMQ Game
 TCP 33983       -> 192.168.68.129:33983       RMQ Game HTTP
 TCP 10088       -> 192.168.68.129:10088       Admin Web, if intentionally exposed
@@ -420,8 +417,9 @@ It currently derives:
 - UserEngine `Port` / `IGWPort` defaults from `runtime/scripts/usersettings.py`;
 - game/IGW pool maximum offsets from `runtime/scripts/spawn-server.sh`;
 - Admin Web default from `.env.example`;
-- optional Prometheus default from `docker-compose.metrics.yml`;
-- RabbitMQ local-management host default from `runtime/scripts/start-rabbitmq.sh`.
+- optional Prometheus default from `docker-compose.metrics.yml`.
+
+The RabbitMQ local-management host default (`RMQ_GAME_LOCAL_HTTP_PORT`) is one of the `runtime/scripts/lib/ports.sh` service defaults.
 
 If one of those patterns can no longer be found, the helper exits with an error. Treat that as a required code-review point after an upstream change.
 
@@ -529,7 +527,7 @@ and compares every interval against every other interval **within this one `plan
 
 Protocol is deliberately ignored for collision purposes.
 
-> **This tool cannot detect a real collision against a machine it isn't currently generating a profile for.** `plan --instances 3`'s "Global collision validation: PASS" only means VM1/VM2/VM3's own generated ports don't collide with each other in that one run -- it says nothing about whether instance 2 is already in use on some other, already-configured VM you didn't include in this invocation. `verify` has the same limitation in the other direction: it only checks the *local* machine's own `.env`/UserEngine values against what instance N *should* look like; it has no visibility into any other machine's configuration either. There is currently no mechanism in this tool that can see across separate VMs -- if you have already used a given instance number elsewhere, re-running `plan`/`apply`/`verify` for that same number will not warn you. Keep your own authoritative record (e.g. a simple spreadsheet or this document's own allocation table, filled in per VM as you provision it) of which instance number is assigned to which VM.
+> **This tool cannot detect a real collision against a machine it isn't currently generating a profile for.** `plan --instances 3`'s "VALIDATION: all generated managed host ports are globally non-overlapping." line (and the "Global collision validation: PASS" line from `apply --dry-run`/`verify`) only means VM1/VM2/VM3's own generated ports don't collide with each other in that one run -- it says nothing about whether instance 2 is already in use on some other, already-configured VM you didn't include in this invocation. `verify` has the same limitation in the other direction: it only checks the *local* machine's own `.env`/UserEngine values against what instance N *should* look like; it has no visibility into any other machine's configuration either. There is currently no mechanism in this tool that can see across separate VMs -- if you have already used a given instance number elsewhere, re-running `plan`/`apply`/`verify` for that same number will not warn you. Keep your own authoritative record (e.g. a simple spreadsheet or this document's own allocation table, filled in per VM as you provision it) of which instance number is assigned to which VM.
 
 ---
 
@@ -545,7 +543,7 @@ docker ps --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
 
 The helper refuses to apply while Dune game/database containers are running unless `--allow-running` is supplied. The console, orchestrator, and public-probe containers are excluded from this check -- but for a different reason for each. The orchestrator has no host-facing listener this tool rewrites. The public probe's dedicated UDP `32000-32015` range is fixed and is not rewritten by the profile tool, so leaving it running is safe during profile generation. **The console is different: it runs with `network_mode: host` and does listen directly on `ADMIN_BIND_PORT`/`ADMIN_WEB_PORT`, a port this tool's `apply` step does rewrite in `.env`.** It's excluded from the running-container check purely because you are almost always using the console itself to reach this tool in the first place, and `apply` only writes files -- it never touches already-running containers -- so leaving the console running during `apply` is safe in the sense that nothing crashes or corrupts. It is **not** safe in the sense of "already using the new port": the running console process keeps listening on its old `ADMIN_BIND_PORT` until it is explicitly restarted, exactly like every other Dune service this tool reconfigures. Restart the console (along with the rest of the stack) after `apply`, per the final step of this phase, before assuming the new Admin Web port is live.
 
-> **In practice, `--allow-running` is required for this documented flow to work at all, not an edge case.** `docker ps` shown above will still list the console container itself after a normal `dune stop` (it's management tooling, not part of "the stack" this phase means) -- since you are almost always using the console (or a shell on the same host it's running on) to reach this tool in the first place, plan on passing `--allow-running` every time you follow this phase, immediately after stopping the game/database containers, not only when you hit the refusal message.
+> **You do not need `--allow-running` just because the console is still up.** `docker ps` still lists the console (and the orchestrator and public probe) after a normal `dune stop`, but those containers are not counted. Once the game/database containers are stopped, `apply` runs without the flag. Optional stacks that `dune stop` leaves running (metrics, `dune-tls-front`, `dune-docker-socket-proxy`, `dune-realtime-agent`) are counted, so stop those too or pass `--allow-running`.
 
 Treat `--allow-running` as a staging-only override for the *game/database* containers specifically. A restart is still required for running processes to adopt the new listeners.
 
@@ -609,8 +607,9 @@ The helper:
 10. writes authoritative UserEngine `IGWPort`;
 11. writes authoritative UserEngine `Port`;
 12. materializes current runtime settings;
-13. prints Player/Game, IGW, RMQ Game, RMQ Game HTTP, and optional Admin Web forwarding rules;
-14. does not restart the stack automatically.
+13. if any step from 8 to 12 fails, restores `.env`, `usersettings.json` and `gameplay-profile.ini` from the backup and exits with an error, so no half-applied profile is left behind;
+14. prints Player/Game, RMQ Game, RMQ Game HTTP, and optional Admin Web forwarding rules, plus an informational "do NOT forward" IGW line;
+15. does not restart the stack automatically.
 
 Backups are created under:
 
@@ -622,7 +621,7 @@ runtime/backups/multi-server-config-<UTC timestamp>/
 
 ## Phase 7B — Manual configuration (advanced, not recommended)
 
-Use the automated helper (Phase 7A) unless you have a specific reason to configure a VM by hand. Manual configuration must set every field in the same "Collision-Free Standard Profiles" table above -- the `.env` keys (`SERVER_IP`, `SERVER_IP_MODE`, `SERVER_BIND_IP`, plus the 11 managed port keys from the "Configuration Sources" section) *and* the authoritative UserEngine values, which are separate and easy to forget:
+Use the automated helper (Phase 7A) unless you have a specific reason to configure a VM by hand. Manual configuration must set every field in the same "Collision-Free Standard Profiles" table above -- the `.env` keys (`SERVER_IP`, `SERVER_IP_MODE`, `SERVER_BIND_IP`, plus the 13 managed port keys `apply` writes: the 10 listed in the "Configuration Sources" section, the `ADMIN_WEB_PORT` alias, `CLIENT_PORT_BASE` and `IGW_PORT_BASE`) *and* the authoritative UserEngine values, which are separate and easy to forget:
 
 ```bash
 python3 runtime/scripts/usersettings.py engine-set igw_port <IGW value from the profile table>
@@ -1071,7 +1070,7 @@ Do not mix a restored `.env` with newer UserEngine port values; verify both conf
 | VM2 still listens on `7777` | `.env` changed but authoritative UserEngine `Port` did not | `usersettings.py engine-values`; generated UserEngine files |
 | VM2 still uses IGW `7888` | authoritative `IGWPort` not changed | `engine-values`; generated UserEngine files |
 | VM2 Player/Game traffic arrives at VM1 | incorrect NAT destination | edge NAT rules; `tcpdump` on both VMs |
-| VM2 IGW fails | IGW still forwarded to old or overlapping range | verify `8888-8921`; firewall; packet capture |
+| VM2 IGW fails | IGW still on old or overlapping range | verify `8888-8921`; firewall; packet capture |
 | VM2 RabbitMQ local management still shows `15672` host-side | `RMQ_GAME_LOCAL_HTTP_PORT` missing or old container still running | `.env`; `docker ps`; restart RabbitMQ service |
 | Gateway cannot reach RMQ using public IP | missing hairpin/NAT reflection | `nc` from VM to its public RMQ tuples |
 | VM2 Web Console opens VM1 | wrong Admin Web forward/reverse-proxy target | verify `9088 -> VM2:9088` |
@@ -1203,7 +1202,7 @@ Before publishing or submitting this guide upstream:
 - [ ] No scalar host port is reused by another managed endpoint.
 - [ ] Prometheus is included in the global namespace.
 - [ ] RMQ local-management host port is included in the global namespace.
-- [ ] IGW is included in NAT/forwarding examples.
+- [ ] IGW is excluded from NAT/forwarding examples (internal map-to-map traffic).
 - [ ] `.env` examples match helper output.
 - [ ] UserEngine examples match helper output.
 - [ ] Router/NAT examples match helper output.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { addBaseContainerItem, deleteBaseContainerItem } from "../src/duneDb.js";
+import { addBaseContainerItem, deleteBaseContainerItem, giveItemToBaseContainer, giveItemToStorage, giveMultipleItemsToBaseContainer } from "../src/duneDb.js";
 import { pgConnectionConfig, pgTransactionalDb } from "../test-support/pgIntegrationDb.js";
 import pg from "pg";
 import {
@@ -288,3 +288,33 @@ async function currentDatabase(pool) {
   const { rows } = await pool.query("select current_database() as name");
   return rows[0].name;
 }
+
+// Type-restricted 1.6.0 containers (issue 1418): the building type has to come
+// back through the real ownership query, and a refused item must leave the
+// inventory untouched.
+test("real PostgreSQL: a Mineral Vault refuses an item off its list and takes one on it", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await pool.query("update dune.placeables set building_type = 'C4OreContainer_Placeable' where id = $1", [CHEST]);
+    // Give needs the volume columns this shared fixture's minimal schema omits.
+    await pool.query("alter table dune.items add column if not exists volume_override real");
+    await pool.query("alter table dune.inventories add column if not exists max_item_volume real");
+    const before = await itemsIn(pool, CHEST_INVENTORY);
+
+    const added = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, SCRAP);
+    assert.deepEqual(added.skippedNotAccepted.map((entry) => entry.name), ["Salvaged Metal"]);
+    assert.equal(added.added, undefined);
+    const given = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "SpiceSand", quantity: 5 });
+    assert.deepEqual(given.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
+    const batch = await giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, { items: [{ templateId: "SpiceSand", quantity: 5 }] });
+    assert.deepEqual(batch.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
+    const direct = await giveItemToStorage(db, CHEST, { templateId: "SpiceSand", quantity: 5 });
+    assert.deepEqual(direct.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
+    assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before, "a refused item must write nothing");
+
+    const accepted = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "CopperBar", quantity: 5 });
+    assert.equal(accepted.skippedNotAccepted, undefined);
+    assert.equal(accepted.added.templateId, "CopperBar");
+    assert.equal((await itemsIn(pool, CHEST_INVENTORY)).length, before.length + 1);
+  });
+});

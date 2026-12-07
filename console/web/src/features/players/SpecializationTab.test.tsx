@@ -69,6 +69,28 @@ describe("SpecializationTab", () => {
       });
     });
 
+    it("shows the game's track icon beside each known track and keeps the trophy for an unknown one", async () => {
+      vi.mocked(playersApi.specs).mockResolvedValue({
+        ...mockSpecsResponse,
+        rows: [
+          { track_type: "Combat", xp_amount: 1, level: 1 },
+          { track_type: "Sabotage", xp_amount: 2, level: 2 },
+          { track_type: "Trooper", xp_amount: 3, level: 3 }
+        ]
+      });
+      render(<SpecializationTab {...defaultProps} />);
+      const rowOf = async (name: string) => (await screen.findByText(name)).closest("tr") as HTMLElement;
+
+      const combat = (await rowOf("Combat")).querySelector(".game-picture img") as HTMLImageElement;
+      expect(combat.getAttribute("src")).toBe("/images/specialization/T_UI_IconSpecialization_Path_Combat_D.png");
+      expect(combat.getAttribute("alt")).toBe("");
+      expect((await rowOf("Sabotage")).querySelector(".game-picture img")?.getAttribute("src")).toBe("/images/specialization/T_UI_IconSpecialization_Path_Sabotage_D.png");
+      // A track the game has no icon for keeps the trophy glyph and shows no image.
+      const trooper = await rowOf("Trooper");
+      expect(trooper.querySelector("img")).toBeNull();
+      expect(trooper.querySelector("svg.spec-track-icon")).not.toBeNull();
+    });
+
     it("displays XP values formatted with locale", async () => {
       vi.mocked(playersApi.specs).mockResolvedValue(mockSpecsResponse);
       render(<SpecializationTab {...defaultProps} />);

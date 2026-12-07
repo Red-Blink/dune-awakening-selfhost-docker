@@ -84,7 +84,7 @@ const PAYLOAD: BaseInventory = {
       // in this fixture with volume tracking on, so tests can assert the
       // Volume Used row renders with real numbers as well as being withheld
       // elsewhere (issue #356).
-      placeableId: "40001", name: "Vault", typeName: "Storage Container", group: "storage",
+      placeableId: "40001", name: "Vault", typeName: "Storage Container", buildingType: "storagecontainer_placeable", group: "storage",
       usedSlots: 2, maxSlots: 45, currentVolume: 120, maxVolume: 500, itemCount: 1200,
       items: [
         { templateId: "Stone", name: "Granite Stone", quantity: 1000 },
@@ -95,7 +95,7 @@ const PAYLOAD: BaseInventory = {
       // 0/0 -- a schema without volume tracking (issue #356), or a container
       // whose inventory just has no cap. Row must be withheld, not shown as
       // a misleading 0/0.
-      placeableId: "40002", name: "", typeName: "Small Storage Container", group: "storage",
+      placeableId: "40002", name: "", typeName: "Small Storage Container", buildingType: "spicesilo_placeable", group: "storage",
       usedSlots: 1, maxSlots: 10, currentVolume: 0, maxVolume: 0, itemCount: 40,
       items: [{ templateId: "SpiceSand", name: "Spice Sand", quantity: 40 }]
     },
@@ -411,6 +411,23 @@ describe("BaseInventoryTab", () => {
 
     const silo = cards().find((card) => card.textContent?.includes("Small Storage Container"));
     expect(silo?.textContent).toContain("#40002");
+  });
+
+  it("shows the game picture of each container's building type, and the placeholder without one", async () => {
+    mockInventory();
+    renderTab();
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: "Containers" }));
+
+    const pictureOf = (text: string) => {
+      const card = cards().find((candidate) => candidate.textContent?.includes(text));
+      return card?.querySelector(".game-picture img") as HTMLImageElement | null;
+    };
+    expect(pictureOf("Vault")?.getAttribute("src")).toBe("/images/placeables/T_UI_IconPlacEnvPropChoamStorageContainerMedium02_D.png");
+    expect(pictureOf("Small Storage Container")?.getAttribute("src")).toBe("/images/placeables/T_UI_IconPlacEnvPropNeutCrateSpice01_D.png");
+    // The refinery in the fixture carries no buildingType, as from an API without the field.
+    expect(pictureOf("Small Ore Refinery")?.getAttribute("src")).toBe("/images/items/image-unavailable.png");
+    expect(pictureOf("Vault")?.getAttribute("alt")).toBe("");
   });
 
   it("filters both views by group, restating quantities to the group's share", async () => {
@@ -1623,6 +1640,51 @@ describe("BaseInventoryTab", () => {
 
     await waitFor(() => expect(basesApi.giveContainerItem).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByText(/Only 25 of the requested 50 x AzuriteOre fit/)).toBeTruthy());
+  });
+
+  // Type-restricted 1.6.0 containers (issue 1418): the server writes nothing for
+  // a refused item and names it in skippedNotAccepted; the tab must say so
+  // instead of claiming the item was given.
+  it("names an item a restricted container refused instead of claiming it was given", async () => {
+    mockInventory();
+    vi.mocked(basesApi.giveContainerItem).mockResolvedValue({
+      supported: true,
+      result: { ok: true, requested: 20, given: 0, clamped: false, skippedNotAccepted: [{ templateId: "AzuriteOre", name: "Azurite Ore" }] }
+    } as never);
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await showGiveFill();
+
+    await pickItem("Item to give", "AzuriteOre");
+    fireEvent.change(screen.getByLabelText("Quantity to give"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Give Item" }));
+
+    await waitFor(() => expect(screen.getByText(/does not accept this item, so it was skipped: Azurite Ore\. Nothing was added/)).toBeTruthy());
+    expect(screen.queryByText(/was given to the container/)).toBeNull();
+  });
+
+  it("keeps the add form open and names the item when a restricted container refuses it", async () => {
+    mockInventory();
+    vi.mocked(basesApi.addContainerItem).mockResolvedValue({
+      supported: true,
+      result: {
+        ok: true, inventoryId: "9001", typeName: "Mineral Vault", group: "storage", requested: 25, clamped: false,
+        skippedNotAccepted: [{ templateId: "ScrapMetal", name: "Scrap Metal" }],
+        message: "Scrap Metal was not added.",
+        addSafety: { safe: true, known: true, map: "HaggaBasin", partitionId: 1, reason: "" }
+      }
+    } as never);
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await openAddPanel();
+    await pickCatalogItem();
+    fireEvent.change(screen.getByLabelText(/Quantity to add/i), { target: { value: "25" } });
+    fireEvent.click(screen.getByRole("button", { name: /Add to container/i }));
+
+    await waitFor(() => expect(screen.getByText(/does not accept this item, so it was skipped: Scrap Metal\. Nothing was added/)).toBeTruthy());
+    expect(addPanel()).toBeTruthy();
   });
 
   it("does not give an item when the confirmation is declined", async () => {

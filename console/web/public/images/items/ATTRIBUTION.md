@@ -4,6 +4,10 @@ The Console code is distributed under the repository's MIT license. Third-party
 artwork and the palette-derived tiles listed here retain their respective rights;
 this file does not relicense game artwork.
 
+To check the recorded image sources and hashes during an art refresh, run
+`npm run audit:item-art --prefix console/api` from the repository root.
+New catalog entries can use the usual fallback thumbnail until the next refresh.
+
 ## Game Icons
 
 The 666 game-icon additions in PR #278 were extracted by drkshrk from
@@ -14,7 +18,39 @@ pixels to fit thumbnail frames. Variant matching used the community wiki's
 [Cosmetics catalog](https://awakening.wiki/Cosmetics).
 The 406 icons added for game update 1.6.0, and 51 existing icons whose art changed
 in it, were made the same way by drkshrk from the 1.6.0 public test client.
+The five shared icons in `generic/` (customization variant, customization swatches,
+wrapped package, notebook, NPC hammer) and 14 per-item icons for weapons, vehicle parts
+and one contract were exported from the same game client textures
+(`T_UI_IconTmogItemVariant_D`, `T_UI_IconTmogItemSwatches_D`,
+`T_UI_IconContractWrappedPackage_D`, `T_UI_IconContractGenericNotebook_D`,
+`T_UI_IconWpn2HHammer01_D` and the item icon textures). The Console shows a shared icon
+only for catalog items that have no icon file of their own; the id-to-icon map is
+`runtime/data/item-generic-pictures.json`.
 See the repository [NOTICE](../../../../../NOTICE) for the project disclaimer.
+
+## Art Manifest and Corrections
+
+`art-manifest.json` in this folder records, for every catalog item, the game texture its
+picture comes from, the pixel hash and file hash of the shipped file, and how the match
+was verified (bit for bit, or within a recorded 8-bit encoding difference), or why the
+item has no picture of its own. `console/api/test/itemArtManifest.test.js` fails when a
+picture no longer matches its recorded hash.
+
+456 icons whose pixels differed from the game's texture by more than encoding (most of them
+from the 1.6.0 public test client) were replaced by the same item's texture exported
+unchanged from the installed release client with PakRead, keeping the texture's own size.
+The sources and textures are named per item in `art-manifest.json`.
+
+Seven files were removed because they are not game textures and have no recorded origin:
+four four-color tiles (`StoryContent_ArrakeenServant_Garment_Swatch`, `Sietch_Dyepack`,
+`StoryContent_Ixian_Garment_Swatch`, `MTX_Wiki_Contributor_Swatch`) that are not among the
+generated swatch tiles listed below, and three files that held JPEG data under a .png name
+(`MTX_Fremen_MovieSuit_SetVariant`, `MTX_Bonus_Universal_01_Swatch`, `B1C3_GSuit`). These
+items now show the shared game texture (`T_UI_IconTmogItemSwatches_D` or
+`T_UI_IconTmogItemVariant_D`) through `runtime/data/item-generic-pictures.json`, which maps
+268 items to the five textures in `generic/`. The pictures of the retired items
+`EventChoamCargo` (JPEG data) and `Emote_SillySalute`, which the catalog no longer lists,
+were removed as well. The 112 generated swatch tiles below are unchanged.
 
 ## Generated Swatch Tiles
 

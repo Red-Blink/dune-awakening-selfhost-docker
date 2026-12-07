@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { liveMapPoi, liveMapSubtypeLabel, POI_CATEGORIES } from "../src/services/liveMapPoi.js";
 import { POLAR_SINK_MARKERS } from "../src/services/polarSinkMarkers.js";
 
@@ -123,4 +124,20 @@ test("Polar Sink regions hold the locations they should, and their own labels", 
   assert.equal(regionOf("Bewt Mansion"), "Polar Tundra");
   assert.equal(regionOf("Breakers Yard"), "Shakkad's Concession");
   for (const region of POLAR_SINK_REGIONS) assert.ok(inside(region.label, region.points), region.name);
+});
+
+test("Hagga Basin regions are the game's twelve areas, each holding only its own label", async () => {
+  const { HAGGA_BASIN_REGIONS } = await import("../src/haggaBasinRegions.js");
+  const names = JSON.parse(readFileSync(new URL("../../../runtime/data/hagga-regions.json", import.meta.url), "utf8")).HaggaBasin;
+  const inside = ([px, py], points) => points.reduce((odd, [x1, y1], index) => {
+    const [x2, y2] = points[(index + 1) % points.length];
+    return (y1 > py) !== (y2 > py) && px < (x2 - x1) * (py - y1) / (y2 - y1) + x1 ? !odd : odd;
+  }, false);
+  assert.equal(HAGGA_BASIN_REGIONS.length, 12);
+  for (const region of HAGGA_BASIN_REGIONS) {
+    // Same area ids and names the vehicle region labels use.
+    assert.equal(names[String(region.areaId)], region.name);
+    assert.ok(region.points.length >= 3 && region.points.flat().every((v) => Number.isInteger(v) && v >= -457200 && v <= 355600), region.name);
+    assert.deepEqual(HAGGA_BASIN_REGIONS.filter((other) => inside(region.label, other.points)).map((other) => other.name), [region.name]);
+  }
 });

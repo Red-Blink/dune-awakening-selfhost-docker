@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildCustomizationsAnswer, buildingUnlockStatus, buildingUnlockStatusOf, checkCatalogItemName, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, customizationsListAnswer, foldItemName, grantSkipOptions, hasPlaceholderName, hasRemovedAbility, isEndedEventItem, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, listItemRenames, loadCustomizationUnlocks, planCustomizationGrant, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -61,6 +61,81 @@ test("customization grants use the four curated sets and report pending tokens",
   assert.equal(customizationGrantStatus("B1C3_Atre_Maula_Pistol", { pending: [] }), "Available");
 });
 
+test("a cosmetic is Unlocked only when the library holds every id it unlocks, and an unknown item never is", () => {
+  const unlocks = new Map([["a_set_variant", ["a_helmet", "a_top"]], ["empty_item", []]]);
+  const status = (itemId, ids, extra = {}) => customizationGrantStatus(itemId, { library: ids ? new Set(ids) : null, unlocks, ...extra });
+  assert.equal(status("A_Set_Variant", ["a_helmet", "a_top", "other"]), "Unlocked");
+  assert.equal(status("A_Set_Variant", ["a_helmet"]), "Available");  // one of two ids is not enough
+  assert.equal(status("A_Set_Variant", [], { pending: ["A_Set_Variant"] }), "Pending");
+  assert.equal(status("A_Set_Variant", null), "Available");  // no library: cannot tell, never Unlocked
+  assert.equal(status("Unknown_Item", ["a_helmet", "a_top"]), "Available");
+  assert.equal(status("Empty_Item", ["a_helmet"]), "Available");  // an item that unlocks nothing is not Unlocked by an unrelated library
+  assert.equal(customizationGrantStatus("A_Set_Variant", { pending: [] }), "Available");  // callers that pass no library are unchanged
+});
+
+test("the shipped mapping file holds ids only and lists every listed cosmetic set it can", () => {
+  const unlocks = loadCustomizationUnlocks(REAL_REPO_ROOT);
+  assert.ok(unlocks.size > 400);
+  for (const [item, ids] of unlocks) {
+    assert.match(item, /^[a-z0-9_.-]{1,200}$/);
+    assert.ok(ids.length > 0 && ids.every((id) => /^[a-z0-9_. -]{1,200}$/.test(id)), item);  // one real id has a space (Watershippers Global)
+  }
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(loadCustomizationUnlocks(resolve(REAL_REPO_ROOT, "no-such-folder")).size, 0);  // a missing file means nothing is shown as unlocked
+  } finally {
+    console.warn = originalWarn;
+  }
+  const listed = listCustomizationGrantItems(REAL_REPO_ROOT).filter((item) => !item.directUnlock);
+  const known = listed.filter((item) => unlocks.has(item.itemId.toLowerCase()));
+  assert.equal(known.length, listed.length, `${known.length} of ${listed.length} listed cosmetics are in the mapping`);
+});
+
+test("Unlocked beats Pending, the library match ignores case, and a non-Set library never throws", () => {
+  const unlocks = new Map([["a_set_variant", ["a_helmet"]]]);
+  const library = customizationLibrarySet(["A_Helmet", "", null]);
+  assert.deepEqual([...library], ["a_helmet"]);
+  assert.equal(customizationGrantStatus("A_Set_Variant", { pending: ["A_Set_Variant"], library, unlocks }), "Unlocked");
+  assert.equal(customizationGrantStatus("A_Set_Variant", { pending: [], library: ["a_helmet"], unlocks }), "Available");  // an array is not a library
+  assert.equal(customizationGrantStatus("A_Set_Variant", { pending: [], library, unlocks: { get: () => ["a_helmet"] } }), "Available");
+  assert.equal(customizationLibrarySet(null), null);
+  assert.equal(customizationLibrarySet(undefined), null);
+  assert.equal(customizationLibrarySet("a_helmet"), null);
+  assert.equal(customizationLibrarySet([]).size, 0);
+});
+
+test("the mapping loader survives a missing, malformed or odd file and picks up a rewrite", () => {
+  const root = mkdtempSync(join(tmpdir(), "unlocks-"));
+  const file = join(root, "runtime/data/customization-unlocks.json");
+  const logged = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => logged.push(args.join(" "));
+  try {
+    mkdirSync(join(root, "runtime/data"), { recursive: true });
+    assert.equal(loadCustomizationUnlocks(root).size, 0);  // missing
+    assert.equal(loadCustomizationUnlocks(root).size, 0);
+    assert.equal(logged.length, 1, "a missing file is reported once, not on every request");
+    assert.match(logged[0], /customization-unlocks\.json is missing or cannot be read \(ENOENT\)/);
+    writeFileSync(file, "{ not json");
+    assert.equal(loadCustomizationUnlocks(root).size, 0);
+    assert.equal(loadCustomizationUnlocks(root).size, 0);
+    assert.equal(logged.length, 2, "a bad file is reported once, not on every request");
+    assert.match(logged[1], /customization-unlocks\.json is unreadable \(not valid JSON\)/);
+    assert.doesNotMatch(logged[1], /not json/, "no piece of the file is logged");
+    writeFileSync(file, JSON.stringify(["a", "b"]));
+    assert.equal(loadCustomizationUnlocks(root).size, 0);  // not an object
+    writeFileSync(file, JSON.stringify({ Good_Item: ["Id_One", " ", "", null, "ID_Two"], Bad_Item: "oops", Empty_Item: [], Other: { x: 1 } }));
+    const unlocks = loadCustomizationUnlocks(root);
+    assert.deepEqual([...unlocks], [["good_item", ["id_one", "id_two"]]]);  // one bad entry does not empty the rest
+    writeFileSync(file, JSON.stringify({ Fresh_Item: ["Fresh_Id"] }));  // a rewrite of the same size or newer is read again
+    assert.deepEqual([...loadCustomizationUnlocks(root).keys()], ["fresh_item"]);
+  } finally {
+    console.warn = originalWarn;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("Halloween cosmetics are direct unlocks and never appear as inventory templates", () => {
   const event = listCustomizationGrantItems(REAL_REPO_ROOT).filter((item) => item.groupId === "halloween-2026");
   assert.deepEqual(event.map((item) => item.itemId).sort(), [
@@ -102,6 +177,140 @@ test("real catalog uses the corrected Dune Man Set 2 patent ID", () => {
   }
   assert.equal(unlocks.some((item) => item.itemId === "MTX_Neut_DesertMechanicSet_02_Patent"), false);
   assert.equal(unlocks.find((item) => item.itemId === "MTX_Atre_BreakfastRoomSet_Patent")?.entitlementControlled, true);
+});
+
+// The game spells this set two ways: DT_BuildableUnlockableSetsData (the unlock data)
+// has MTX_Neut_DesertMechanicSet02_Patent, and the item tables (DT_BaseItems_BuildingSets
+// and CDT_BaseItems, build 1.6.0.0) have MTX_Neut_DesertMechanicSet_02_Patent, the only
+// one that is an item. The catalog row keeps the unlock key as its id (the unlock list,
+// the ownership status and the research lock use it) and carries the item id as grantId.
+const DESERT_MECHANIC_SET_02_UNLOCK_ID = "MTX_Neut_DesertMechanicSet02_Patent";
+const DESERT_MECHANIC_SET_02_ITEM = "MTX_Neut_DesertMechanicSet_02_Patent";
+
+test("Desert Mechanic Set 02 is given by the item id the game has, whichever spelling is sent", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const rows = items.filter((item) => item.id === DESERT_MECHANIC_SET_02_UNLOCK_ID || item.grantId === DESERT_MECHANIC_SET_02_ITEM);
+  assert.equal(rows.length, 1, "one catalog row, not two");
+  assert.equal(rows[0].grantId, DESERT_MECHANIC_SET_02_ITEM);
+  assert.equal(items.some((item) => item.id === DESERT_MECHANIC_SET_02_ITEM), false, "the item spelling is an alias, not a second row");
+
+  const lookups = [
+    { itemId: DESERT_MECHANIC_SET_02_UNLOCK_ID },
+    { itemId: DESERT_MECHANIC_SET_02_ITEM },
+    { itemName: "Desert Mechanic Set 02" }
+  ];
+  for (const query of lookups) {
+    const resolved = resolveCatalogItem(REAL_REPO_ROOT, query);
+    assert.equal(resolved.itemId, DESERT_MECHANIC_SET_02_ITEM, JSON.stringify(query));
+    assert.equal(resolved.id, DESERT_MECHANIC_SET_02_ITEM);
+    assert.equal(resolved.catalogId, DESERT_MECHANIC_SET_02_UNLOCK_ID);
+    assert.equal(resolved.name, "Desert Mechanic Set 02");
+    assert.equal(resolved.category, "buildings");
+    assert.equal(resolved.requiredDlc, "Lost Harvest");
+    assert.equal(resolved.image, `/images/items/${DESERT_MECHANIC_SET_02_UNLOCK_ID}.png`, "the picture is filed under the catalog id");
+  }
+  // A row without a grantId is given by its own id and carries no catalogId.
+  const plain = resolveCatalogItem(REAL_REPO_ROOT, { itemId: "MTX_Neut_DesertMechanicSet_Patent" });
+  assert.equal(plain.itemId, "MTX_Neut_DesertMechanicSet_Patent");
+  assert.equal(plain.catalogId, undefined);
+  assert.equal(plain.grantId, undefined);
+});
+
+test("the building unlock list keeps the unlock data key, and the unlock status sees a pending token under either spelling", () => {
+  const unlocks = listBuildingUnlockItems(REAL_REPO_ROOT);
+  const row = unlocks.find((item) => item.itemId === DESERT_MECHANIC_SET_02_UNLOCK_ID);
+  assert.ok(row, "listed under the unlock data key");
+  assert.equal(row.grantId, DESERT_MECHANIC_SET_02_ITEM);
+  assert.equal(row.catalogId, undefined);
+  assert.equal(unlocks.some((item) => item.itemId === DESERT_MECHANIC_SET_02_ITEM), false);
+
+  // The player's inventory holds the delivered token under the item id; the learned-set list holds the unlock key.
+  assert.equal(buildingUnlockStatusOf(row, { pending: [DESERT_MECHANIC_SET_02_ITEM] }), "Pending");
+  assert.equal(buildingUnlockStatusOf(row, { owned: ["MTX_Neut_DesertMechanicSet02"] }), "Owned");
+  assert.equal(buildingUnlockStatusOf(row, { owned: [], pending: [] }), "Available");
+  // The same row as resolveCatalogItem returns it for a grant gives the same answers.
+  const resolved = resolveCatalogItem(REAL_REPO_ROOT, { itemId: DESERT_MECHANIC_SET_02_UNLOCK_ID });
+  assert.equal(buildingUnlockStatusOf(resolved, { pending: [DESERT_MECHANIC_SET_02_ITEM] }), "Pending");
+  assert.equal(buildingUnlockStatusOf(resolved, { owned: [DESERT_MECHANIC_SET_02_UNLOCK_ID] }), "Owned");
+  // Without the grantId the pending token under the item id is not recognised: this is what the alias fixes.
+  assert.equal(buildingUnlockStatus(DESERT_MECHANIC_SET_02_UNLOCK_ID, { pending: [DESERT_MECHANIC_SET_02_ITEM] }), "Available");
+  // A row with no grantId behaves as before.
+  assert.equal(buildingUnlockStatusOf({ itemId: "BasicLighting_Patent" }, { owned: ["BasicLighting"] }), "Owned");
+});
+
+test("a grantId never takes over another row's own id", () => {
+  const root = fixtureRepo();
+  const file = join(root, "runtime/data/admin-items.json");
+  const rows = JSON.parse(readFileSync(file, "utf8"));
+  rows.push({ id: "Widget_Typo", name: "Widget", category: "buildings", source: "BuildingSets", grantId: "Widget_Real" });
+  rows.push({ id: "Widget_Real", name: "Other Widget", category: "placeables", source: "Items" });
+  rows.push({ id: "Gadget_Typo", name: "Gadget", category: "placeables", source: "Items", grantId: "Bad Id" });
+  rows.push({ id: "Bolt_Typo", name: "Bolt", category: "resources", source: "Resources", group: "component", volume: 2.5, stackSize: 50, grantId: "Bolt_Real" });
+  writeFileSync(file, JSON.stringify(rows));
+  // Volume, stack size and the fill check follow the id the item is given by.
+  assert.equal(resolveItemVolume(root, "Bolt_Real"), 2.5);
+  assert.equal(resolveItemStackSize(root, "Bolt_Real"), 50);
+  assert.equal(resolveFillableCatalogItem(root, { itemName: "Bolt" }).itemId, "Bolt_Real");
+  // The row whose own id is "Widget_Real" wins the lookup, and "Widget" is still given by its grantId.
+  assert.equal(resolveCatalogItem(root, { itemId: "Widget_Real" }).name, "Other Widget");
+  assert.equal(resolveCatalogItem(root, { itemId: "Widget_Real" }).catalogId, undefined);
+  assert.equal(resolveCatalogItem(root, { itemName: "Widget" }).itemId, "Widget_Real");
+  assert.equal(resolveCatalogItem(root, { itemName: "Widget" }).catalogId, "Widget_Typo");
+  // A grantId that is not a valid id is refused rather than sent to the game.
+  assert.throws(() => resolveCatalogItem(root, { itemName: "Gadget" }), /Invalid resolved item id/);
+});
+
+test("the command line resolver gives Desert Mechanic Set 02 by the item id the game has, like the console", (t) => {
+  const python = spawnSync("python3", ["-c", "import sys; print(sys.version_info[0])"], { encoding: "utf8" });
+  if (python.status !== 0) {
+    t.skip("python3 is not available");
+    return;
+  }
+  const script = readFileSync(join(REAL_REPO_ROOT, "runtime/scripts/admin-tools.sh"), "utf8");
+  const start = script.indexOf("resolve_item() {");
+  const open = script.indexOf("<<'PY'\n", start);
+  const close = script.indexOf("\nPY\n", open);
+  assert.ok(start > 0 && open > start && close > open, "could not find the resolve_item python block");
+  const dir = mkdtempSync(join(tmpdir(), "resolve-item-grant-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeFileSync(join(dir, "resolve_item.py"), script.slice(open + "<<'PY'\n".length, close + 1));
+  writeFileSync(join(dir, "queries.json"), JSON.stringify([
+    ["id", DESERT_MECHANIC_SET_02_UNLOCK_ID], ["id", DESERT_MECHANIC_SET_02_ITEM], ["name", "Desert Mechanic Set 02"],
+    ["id", "MTX_Neut_DesertMechanicSet_Patent"], ["id", "No_Such_Id"]
+  ]));
+  writeFileSync(join(dir, "harness.py"), [
+    "import contextlib, io, json, sys",
+    "script, items, queries = sys.argv[1:4]",
+    "code_text = open(script, encoding='utf-8').read()",
+    "result = []",
+    "for mode, value in json.load(open(queries, encoding='utf-8')):",
+    "    sys.argv = ['-', items, mode, value]",
+    "    out = io.StringIO()",
+    "    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):",
+    "        try:",
+    "            exec(compile(code_text, 'resolve_item', 'exec'), {'__name__': '__main__'})",
+    "        except SystemExit:",
+    "            pass",
+    "    result.append(json.loads(out.getvalue()))",
+    "print(json.dumps(result))"
+  ].join("\n"));
+  const run = spawnSync("python3", ["-I", join(dir, "harness.py"), join(dir, "resolve_item.py"), join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), join(dir, "queries.json")], {
+    encoding: "utf8", env: { ...process.env, PYTHONUTF8: "1" }
+  });
+  assert.equal(run.status, 0, run.stderr);
+  const shell = JSON.parse(run.stdout).map((row) => row.id);
+  assert.deepEqual(shell, [
+    DESERT_MECHANIC_SET_02_ITEM, DESERT_MECHANIC_SET_02_ITEM, DESERT_MECHANIC_SET_02_ITEM,
+    "MTX_Neut_DesertMechanicSet_Patent", "No_Such_Id"
+  ]);
+  const api = [
+    resolveCatalogItem(REAL_REPO_ROOT, { itemId: DESERT_MECHANIC_SET_02_UNLOCK_ID }).itemId,
+    resolveCatalogItem(REAL_REPO_ROOT, { itemId: DESERT_MECHANIC_SET_02_ITEM }).itemId,
+    resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Desert Mechanic Set 02" }).itemId,
+    resolveCatalogItem(REAL_REPO_ROOT, { itemId: "MTX_Neut_DesertMechanicSet_Patent" }).itemId,
+    resolveCatalogItem(REAL_REPO_ROOT, { itemId: "No_Such_Id" }).itemId
+  ];
+  assert.deepEqual(shell, api);
 });
 
 test("real catalog exposes only verified Filmic Archive grant tokens through their correct flows", () => {
@@ -329,6 +538,129 @@ test("item image ids cannot escape the images directory", () => {
   // The ordinary path is untouched.
   writeFileSync(join(root, "console/web/public/images/items/PlantFiber.png"), "");
   assert.equal(itemImagePath(root, "PlantFiber"), "/images/items/PlantFiber.png");
+});
+
+// An item without a picture of its own falls back to the game's shared texture
+// for its kind (runtime/data/item-generic-pictures.json), and only then to the
+// unavailable image. The map holds texture names, never paths.
+test("items without their own picture fall back to the shared game texture", () => {
+  const root = fixtureRepo();
+  const items = join(root, "console/web/public/images/items");
+  mkdirSync(join(items, "generic"), { recursive: true });
+  writeFileSync(join(root, "runtime/data/item-generic-pictures.json"), JSON.stringify({
+    items: {
+      B1C3_Atre_Maula_Pistol: "T_UI_IconTmogItemVariant_D",
+      B1C3_Hark_Maula_Pistol: "T_UI_IconTmogItemVariant_D",
+      MTX_B1C3_Smuggler_Kindjal_Variant: "T_UI_IconTmogItemSwatches_D",
+      // Mapped, but the texture file is not shipped: unavailable, not a dead link.
+      Unrelated_Swatch: "T_UI_IconNotShipped_D",
+      // Texture names are plain names: anything with structure is ignored.
+      PlantFiber: "../../../secret",
+      CupOfWater: "generic/T_UI_IconTmogItemVariant_D",
+      SteelBar: 42
+    }
+  }));
+  writeFileSync(join(items, "generic/T_UI_IconTmogItemVariant_D.png"), "");
+  writeFileSync(join(items, "generic/T_UI_IconTmogItemSwatches_D.png"), "");
+  writeFileSync(join(items, "B1C3_Hark_Maula_Pistol.png"), "");
+  writeFileSync(join(root, "secret.png"), "");
+
+  const unavailable = "/images/items/image-unavailable.png";
+  assert.equal(itemImagePath(root, "B1C3_Atre_Maula_Pistol"), "/images/items/generic/T_UI_IconTmogItemVariant_D.png");
+  assert.equal(itemImagePath(root, "MTX_B1C3_Smuggler_Kindjal_Variant"), "/images/items/generic/T_UI_IconTmogItemSwatches_D.png");
+  // The item's own picture always wins over the shared one.
+  assert.equal(itemImagePath(root, "B1C3_Hark_Maula_Pistol"), "/images/items/B1C3_Hark_Maula_Pistol.png");
+  assert.equal(itemImagePath(root, "Unrelated_Swatch"), unavailable);
+  for (const id of ["PlantFiber", "CupOfWater", "SteelBar", "NotInTheMap"]) assert.equal(itemImagePath(root, id), unavailable, id);
+  // The same answer reaches the catalog rows every screen is built from.
+  assert.equal(resolveCatalogItem(root, { itemId: "B1C3_Atre_Maula_Pistol" }).image, "/images/items/generic/T_UI_IconTmogItemVariant_D.png");
+  assert.equal(listCustomizationGrantItems(root).find((row) => row.itemId === "B1C3_Atre_Maula_Pistol")?.image, "/images/items/generic/T_UI_IconTmogItemVariant_D.png");
+});
+
+test("the shared-picture fallback does not weaken the item id rules", () => {
+  const root = fixtureRepo();
+  const items = join(root, "console/web/public/images/items");
+  mkdirSync(join(items, "generic"), { recursive: true });
+  const traversal = ["../../../../../secret", "..\\..\\..\\..\\..\\secret", "images/items/../../secret", "..", ".", "", "a/b"];
+  const map = { items: Object.fromEntries(traversal.map((id) => [id, "T_UI_IconTmogItemVariant_D"])) };
+  writeFileSync(join(root, "runtime/data/item-generic-pictures.json"), JSON.stringify(map));
+  writeFileSync(join(items, "generic/T_UI_IconTmogItemVariant_D.png"), "");
+  writeFileSync(join(root, "secret.png"), "");
+  for (const id of traversal) {
+    assert.equal(itemImagePath(root, id), "/images/items/image-unavailable.png", `id ${JSON.stringify(id)} must not resolve`);
+  }
+  // A missing, empty or malformed map is no fallback, not an error.
+  for (const body of [null, "", "not json", "[]", '{"items":null}', '{"items":["x"]}']) {
+    const bare = fixtureRepo();
+    mkdirSync(join(bare, "console/web/public/images/items/generic"), { recursive: true });
+    writeFileSync(join(bare, "console/web/public/images/items/generic/T_UI_IconTmogItemVariant_D.png"), "");
+    if (body !== null) writeFileSync(join(bare, "runtime/data/item-generic-pictures.json"), body);
+    assert.equal(itemImagePath(bare, "B1C3_Atre_Maula_Pistol"), "/images/items/image-unavailable.png", String(body));
+  }
+});
+
+// Items the game ships no usable icon for. Each id is listed with the reason,
+// and an id leaves the list the day it gets a picture: the test below fails on
+// an id that is listed but already resolves, so the list cannot go stale.
+const NO_PICTURE_ITEMS = {
+  "Building set: the game's only icon is the shared water cistern texture, shown for 196 unrelated items": [
+    "MTX_Neut_Miniature_FremenTroops_Patent", "MTX_LandingPadSet_Patent", "MTX_Atre_Movie_Window_Patent",
+    "MTX_Atreides_Outpost_Bookshelf_Patent", "MTX_Atreides_Outpost_FloorLight_Movie_Patent",
+    "MTX_Atreides_Outpost_DoorFrame_Patent", "Developer_Storage_Container_Patent", "MTX_MaasKharet_Glowglobe_Patent",
+    "MTX_TheGluttonRedLight_Glowglobe_Patent", "MTX_WaterFatManorProjection_Patent", "MTX_ArakeenAlleyway_Carpet_Patent",
+    "MTX_RevMotherFloatingChair_Patent", "MTX_MinotaurMaskWall_Patent", "MTX_DualBladesDeco_Patent",
+    "MTX_DestroyedZanovar_Hologram_Patent", "MTX_BeastRabbanProjection_Patent", "MTX_DukeLetoProjection_Patent",
+    "MTX_PhaedraPortrait_Patent", "MTX_WormMouthWall_Patent", "Console_Placeable_Playstation_Patent",
+    "Console_Placeable_Xbox_Patent", "MTX_Dancer_Projections_pack_Patent", "MTX_Leto_Ceiling_Light_Patent",
+    "MTX_Observer_Building_Set_Extension_Patent", "MTX_Roof_Spire_Pack_1_Patent", "MTX_Roof_Spire_Pack_2_Patent",
+    "MTX_WaterCrisis_Pauls_Throne_Patent", "MTX_Reception_Light_&_Carpet_pack_Patent"
+  ],
+  "The game row names no icon texture": [
+    "T1_UtilityClothing_LeakyStillsuit_Schematic", "T6SchematicFragmentQL2_Schematic", "T6SchematicFragmentQL3_Schematic",
+    "T6SchematicFragmentQL4_Schematic", "T6SchematicFragmentQL5_Schematic", "SardaukarBlade", "Sardaukar_Dagger_CR",
+    "Ghola_NPC_Knife_01", "Ghola_NPC_Knife_02", "Ghola_NPC_Knife_03", "LasFlare"
+  ],
+  "The game's only icon is its work-in-progress badge (T_UI_WIPBadge_D)": ["Emote_Curtsy", "Emote_SocialChat"],
+  "The game's only icon is its generic placeholder (T_UI_PlaceholderIcon_D)": ["ChromiumBuggy_Schematic", "ChromiumSandbike_Schematics"]
+};
+
+test("every catalog item shows a picture or is on the explicit no-picture list", () => {
+  const catalog = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const publicDir = join(REAL_REPO_ROOT, "console/web/public");
+  const noPicture = new Map(Object.entries(NO_PICTURE_ITEMS).flatMap(([reason, ids]) => ids.map((id) => [id, reason])));
+  const ids = new Set(catalog.map((item) => String(item.id)));
+  const unavailable = "/images/items/image-unavailable.png";
+
+  const missing = [];
+  const staleListed = [];
+  for (const id of ids) {
+    const image = itemImagePath(REAL_REPO_ROOT, id);
+    if (image === unavailable) {
+      if (!noPicture.has(id)) missing.push(id);
+      continue;
+    }
+    assert.ok(existsSync(join(publicDir, image)), `${id} resolves to ${image}, which is not in console/web/public`);
+    if (noPicture.has(id)) staleListed.push(id);
+  }
+  assert.deepEqual(missing, [], "catalog items with no picture and no reason on the no-picture list");
+  assert.deepEqual(staleListed, [], "items on the no-picture list that now have a picture: remove them from the list");
+  for (const id of noPicture.keys()) assert.ok(ids.has(id), `${id} is on the no-picture list but not in the catalog`);
+});
+
+test("the shared-picture map only names catalog items and shipped game textures", () => {
+  const map = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/item-generic-pictures.json"), "utf8"));
+  const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => String(item.id)));
+  const generic = join(REAL_REPO_ROOT, "console/web/public/images/items/generic");
+  const items = join(REAL_REPO_ROOT, "console/web/public/images/items");
+  for (const texture of new Set(Object.values(map.items))) {
+    assert.match(texture, /^[A-Za-z0-9_]+$/);
+    assert.ok(existsSync(join(generic, `${texture}.png`)), `${texture}.png is not shipped`);
+  }
+  for (const id of Object.keys(map.items)) {
+    assert.ok(ids.has(id), `${id} is in the shared-picture map but not in the catalog`);
+    // A map entry for an item that has its own picture does nothing: keep the file honest.
+    assert.ok(!existsSync(join(items, `${id}.png`)), `${id} has its own picture, remove it from the shared-picture map`);
+  }
 });
 
 test("ranked physical schematics are distinguished from Grade 0 live grants", () => {
@@ -813,6 +1145,16 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
     if (rows.length > 1 || single++ % 40 === 0) typed.push(rows[0].name);
   }
   typed.push("No Such Item Name", "T6_Augment_Acuracy1");
+  // Every name with an apostrophe, typed again with the other kind of apostrophe
+  // (the game writes U+2019, a keyboard types a straight one). Both resolvers must
+  // find the same row for both spellings.
+  const flipped = new Map();
+  for (const item of items) {
+    const swapped = item.name.includes("’") ? item.name.replaceAll("’", "'") : item.name.includes("'") ? item.name.replaceAll("'", "’") : "";
+    if (swapped && swapped !== item.name && !rowsByName.has(swapped.toLowerCase())) flipped.set(swapped, item.name);
+  }
+  assert.ok(flipped.size >= 150, `expected the catalog to carry many names with an apostrophe, found ${flipped.size}`);
+  typed.push(...flipped.keys(), ...flipped.values());
 
   const dir = mkdtempSync(join(tmpdir(), "resolve-item-"));
   writeFileSync(join(dir, "resolve_item.py"), source);
@@ -841,6 +1183,8 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
   const cli = JSON.parse(run.stdout);
 
   let ambiguous = 0;
+  const apiResult = new Map();
+  const shellResult = new Map();
   for (const name of typed) {
     let api;
     try {
@@ -848,6 +1192,7 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
     } catch (error) {
       api = /Ambiguous item name/.test(error.message) ? "AMBIGUOUS" : "NOT_FOUND";
     }
+    apiResult.set(name, api);
     const row = cli[name];
     let shell;
     if (row.status === 0) shell = JSON.parse(row.out).id;
@@ -858,9 +1203,16 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
       // The command line lists the candidate ids, as the console error does.
       assert.match(row.err, /id: /, name);
     }
+    shellResult.set(name, shell);
     assert.equal(shell, api, `"${name}": command line says ${shell}, console says ${api}`);
   }
   assert.ok(ambiguous >= 2, "expected the names carried by two different items to stay ambiguous");
+  // The other apostrophe finds exactly what the catalog's own spelling finds, in both resolvers.
+  for (const [swapped, original] of flipped) {
+    assert.notEqual(apiResult.get(original), "NOT_FOUND", original);
+    assert.equal(apiResult.get(swapped), apiResult.get(original), `console: "${swapped}" vs "${original}"`);
+    assert.equal(shellResult.get(swapped), shellResult.get(original), `command line: "${swapped}" vs "${original}"`);
+  }
 });
 
 // The 1.6.0 release build renamed these catalog rows (public-test name on the
@@ -990,6 +1342,79 @@ test("names whose owner changed with the renames, and the two names that now bel
   assert.deepEqual(idsNamed("Jail Building Kit").sort(), ["MTX_Jail_Building_Set_Patent", "MTX_Neut_JailSet_Patent"]);
 });
 
+test("the Insulated Carrier Ornithopter Mk6 hull is named Main Hull, as in game build 1.6.0.1", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const nameOf = (id) => items.find((item) => item.id === id)?.name;
+  assert.equal(nameOf("OrnithopterTransportHullFront_Insulated_6"), "Insulated Carrier Ornithopter Main Hull Mk6");
+  assert.equal(nameOf("OrnithopterTransportHullFront_Insulated_6_Schematic"), "Insulated Carrier Ornithopter Main Hull Mk6 Schematic");
+  for (const file of ["runtime/data/admin-items.json", "runtime/data/market-seed-plan.json"]) {
+    assert.equal(readFileSync(join(REAL_REPO_ROOT, file), "utf8").includes("Insulated Carrier Ornithopter Side Hull"), false, file);
+  }
+});
+
+test("name lookup ignores which apostrophe is typed", () => {
+  // The catalog spells these with U+2019; a keyboard types a straight apostrophe.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Smuggler's Stillsuit Boots" }).itemId, "MTX_Stillsuit_Smuggler_Boots");
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Smuggler’s Stillsuit Boots" }).itemId, "MTX_Stillsuit_Smuggler_Boots");
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Hannivar's Insulated Stillsuit Mask" }).itemId, "ExplorationSuit_Choam_06_Unique_Mask");
+  // And the other way round: this name is stored with a straight apostrophe.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "’Thopter Pilot Swatch" }).itemId, "MTX_G-suit_Ornithopter_Swatch");
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "‘Thopter Pilot Swatch" }).itemId, "MTX_G-suit_Ornithopter_Swatch");
+  // Two items carry this name, so it stays ambiguous whichever apostrophe is typed.
+  assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Castra’s Armor" }), /Ambiguous item name: Castra’s Armor/);
+  // Case is still ignored, and the apostrophe change does not make other names match.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "SMUGGLER'S STILLSUIT BOOTS" }).itemId, "MTX_Stillsuit_Smuggler_Boots");
+  assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Smugglers Stillsuit Boots" }), /No item found/);
+  assert.equal(foldItemName("A‘B’C‛DʼE′F"), "a'b'c'd'e'f");
+});
+
+test("item-renames.json lists every renamed name that stopped resolving, and matches the catalog", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const renames = listItemRenames(REAL_REPO_ROOT);
+  assert.equal(renames.length, 40);
+  const names = new Map();
+  for (const item of items) if (!names.has(item.id)) names.set(item.id, item.name);
+  for (const row of renames) {
+    assert.equal(names.get(row.id), row.newName, `${row.id}: the list must carry the name the catalog has now`);
+    assert.equal(RELEASE_NAMES.get(row.id), row.newName, `${row.id} is one of the 50 pinned renames`);
+    assert.notEqual(row.oldName.toLowerCase(), row.newName.toLowerCase());
+  }
+  // Every pinned rename is listed unless only its letter case changed (those names still resolve).
+  const listed = new Set(renames.map((row) => row.id));
+  const caseOnly = [...RELEASE_NAMES.keys()].filter((id) => !listed.has(id));
+  assert.deepEqual(caseOnly.sort(), [
+    "T6_Augment_Ch5_LMG1", "T6_Augment_Ch5_LMG1_Schematic", "T6_Augment_Lmg1", "T6_Augment_Lmg1_Schematic",
+    "T6_Augment_Lmg4", "T6_Augment_Lmg4_Schematic", "T6_Augment_Lmg5", "T6_Augment_Lmg5_Schematic",
+    "T6_Augment_Lmg6", "T6_Augment_Lmg6_Schematic"
+  ]);
+  // Every old name that no catalog row carries any more is explained by an entry.
+  const oldNames = new Set(renames.map((row) => row.oldName.toLowerCase()));
+  for (const oldName of OLD_NAMES_GONE) assert.equal(oldNames.has(oldName.toLowerCase()), true, `${oldName} has no entry in item-renames.json`);
+});
+
+test("checkCatalogItemName names the new item for a renamed name, and flags a name that moved to another item", () => {
+  const renamed = checkCatalogItemName(REAL_REPO_ROOT, "Jail Building Set");
+  assert.equal(renamed.ok, false);
+  assert.match(renamed.error, /"Jail Building Set" was renamed by the game and no longer resolves\. It is now "Jail Building Kit" \(MTX_Neut_JailSet_Patent\)/);
+  // Two ids share the old name "JABAL Spitdart Ranger" (the augment and its schematic); case is ignored.
+  const twoIds = checkCatalogItemName(REAL_REPO_ROOT, "jabal spitdart ranger");
+  assert.equal(twoIds.ok, false);
+  assert.match(twoIds.error, /"JABAL Spitdart Focuser" \(T6_Augment_Ch5_Spitdart1\), "JABAL Spitdart Focuser" \(T6_Augment_Ch5_Spitdart1_Schematic\)/);
+  // The schematic kept the name "Clapper Mk2": it still resolves, but not to the item the name used to mean.
+  const moved = checkCatalogItemName(REAL_REPO_ROOT, "Clapper Mk2");
+  assert.equal(moved.ok, true);
+  assert.match(moved.warning, /"Clapper Mk2" was the old name of "Wormsong Echo" \(UniqueThumper_02\).*now resolves to Clapper Mk2 \(UniqueThumper_02_Schematic\)/);
+  // "Caladan Stormcoat" was the whole set; it is now the Top piece.
+  assert.match(checkCatalogItemName(REAL_REPO_ROOT, "Caladan Stormcoat").warning, /"Caladan Stormcoat Ensemble" \(MTX_Atre_CaladanTrenchcoat_SetVariant\).*MTX_Atre_CaladanTrenchcoat_SetVariant_Top/);
+  // A current name, and a name nobody ever had.
+  assert.deepEqual(checkCatalogItemName(REAL_REPO_ROOT, "Wormsong Echo"), { ok: true });
+  assert.deepEqual(checkCatalogItemName(REAL_REPO_ROOT, "No Such Item Name"), { ok: false, error: "No item found for: No Such Item Name" });
+  // A repository without the list still reports plain lookups.
+  const bare = fixtureRepo();
+  assert.deepEqual(listItemRenames(bare), []);
+  assert.deepEqual(checkCatalogItemName(bare, "Plant Fiber"), { ok: true });
+});
+
 test("retired items are not offered by search or name lookup, and no bundled data file lists them", () => {
   assert.deepEqual(listCatalogItems(REAL_REPO_ROOT, { q: "EventChoamCargo" }), []);
   assert.deepEqual(listCatalogItems(REAL_REPO_ROOT, { q: "Emote_SillySalute" }), []);
@@ -1030,4 +1455,228 @@ test("Heartbeat of War stays grantable and reports the missing ability on Blood 
 
   const rows = listCatalogItems(root, { limit: 10000 });
   assert.deepEqual(rows.filter((row) => row.abilityRemoved).map((row) => row.id), ["Emote_Chestpump"]);
+});
+
+test("a group grant skips a pending or Unlocked cosmetic, a single grant still delivers an Unlocked one", () => {
+  const unlocks = new Map([["a_set_variant", ["a_helmet", "a_top"]], ["b_set_variant", ["b_helmet"]]]);
+  const state = { pending: ["B_Set_Variant"], library: customizationLibrarySet(["A_HELMET", "a_Top"]), unlocks };  // mixed case, as the database holds it
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", state), "Unlocked");
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", state, { single: true }), null);  // unlocked only: delivered when named on its own
+  assert.equal(customizationGrantSkipStatus("B_Set_Variant", state), "Pending");
+  assert.equal(customizationGrantSkipStatus("B_Set_Variant", state, { single: true }), "Pending");
+  assert.equal(customizationGrantSkipStatus("C_Unknown", state), null);
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", { ...state, library: null }), null);  // no library: cannot tell, deliver
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", { pending: [], library: customizationLibrarySet(["a_helmet"]), unlocks }), null);  // partial set
+});
+
+test("a cosmetic with a pending token is always skipped, even when every id is already in the library", () => {
+  const unlocks = new Map([["a_set_variant", ["a_helmet", "a_top"]]]);
+  const both = { pending: ["a_set_variant"], library: customizationLibrarySet(["a_helmet", "a_top"]), unlocks };
+  assert.equal(customizationGrantStatus("A_Set_Variant", both), "Unlocked");  // the display keeps Unlocked ahead of Pending
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", both, { single: true }), "Pending");  // but no second token is queued
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", both), "Pending");
+  const unlockedOnly = { ...both, pending: [] };
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", unlockedOnly, { single: true }), null);
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", unlockedOnly), "Unlocked");
+  assert.equal(customizationGrantSkipStatus("A_Set_Variant", {}), null);  // a state with nothing in it never throws
+});
+
+test("the grant route treats a request that names an itemId as a single grant", () => {
+  assert.deepEqual(grantSkipOptions({ itemId: "A_Set_Variant", confirmation: "GRANT CUSTOMIZATIONS" }), { single: true });
+  assert.deepEqual(grantSkipOptions({ groupId: "atreides" }), { single: false });
+  assert.deepEqual(grantSkipOptions({ groupId: "all" }), { single: false });
+  assert.deepEqual(grantSkipOptions({}), { single: false });
+  assert.deepEqual(grantSkipOptions(undefined), { single: false });
+});
+
+// The grant route runs planCustomizationGrant before it delivers anything and does what each step says, so these tests are the
+// route's grant wiring: which items are skipped, unlocked directly or delivered, with the state the route builds from the database.
+function planRoot(map) {
+  const root = mkdtempSync(join(tmpdir(), "plan-"));
+  mkdirSync(join(root, "runtime/data"), { recursive: true });
+  writeFileSync(join(root, "runtime/data/customization-unlocks.json"), JSON.stringify(map));
+  return root;
+}
+
+test("the grant plan skips a waiting token in a group and a single grant, and Unlocked only in a group grant", () => {
+  const root = planRoot({ A_Set_Variant: ["A_Helmet", "A_Top"], B_Set_Variant: ["B_Helmet"], C_Set_Variant: ["C_Helmet"] });
+  try {
+    const grantState = { capabilities: { customizationPending: true }, pending: ["b_set_variant", "C_Set_Variant"], library: ["a_helmet", "A_TOP", "C_Helmet"] };
+    const pick = (itemId) => ({ itemId, name: `Name ${itemId}`, groupId: "g" });
+    const selected = ["A_Set_Variant", "B_Set_Variant", "C_Set_Variant", "D_Unknown"].map(pick);
+    const actionsOf = (plan) => plan.steps.map((step) => `${step.item.itemId}:${step.action}${step.result ? `:${step.result.status}` : ""}`);
+
+    const group = planCustomizationGrant(selected, grantState, { groupId: "all" }, root);
+    assert.deepEqual(actionsOf(group), ["A_Set_Variant:skip:Unlocked", "B_Set_Variant:skip:Pending", "C_Set_Variant:skip:Pending", "D_Unknown:deliver"]);  // library and unlocks are in the state: C is Unlocked and Pending, the waiting token wins
+    assert.deepEqual(group.steps[0].result, { itemId: "A_Set_Variant", name: "Name A_Set_Variant", groupId: "g", ok: true, status: "Unlocked", skipped: true });
+    assert.deepEqual(group.steps[1].result, { itemId: "B_Set_Variant", name: "Name B_Set_Variant", groupId: "g", ok: true, status: "Pending", skipped: true });
+    assert.equal(group.state.library instanceof Set, true);
+    assert.equal(group.state.unlocks instanceof Map, true);
+    assert.equal(customizationGrantStatus("A_Set_Variant", group.state), "Unlocked");  // the state handed back is the one the route reports a failed unlock against
+
+    const single = planCustomizationGrant(selected.slice(0, 1), grantState, { itemId: "A_Set_Variant" }, root);
+    assert.deepEqual(actionsOf(single), ["A_Set_Variant:deliver"]);  // a single grant still delivers an Unlocked item
+    const singlePending = planCustomizationGrant(selected.slice(1, 2), grantState, { itemId: "B_Set_Variant" }, root);
+    assert.deepEqual(actionsOf(singlePending), ["B_Set_Variant:skip:Pending"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the grant plan unlocks event cosmetics directly and uses an empty state when the target has no actor", () => {
+  const root = planRoot({ A_Set_Variant: ["A_Helmet"] });
+  try {
+    const event = listCustomizationGrantItems(REAL_REPO_ROOT).find((item) => item.directUnlock);
+    assert.ok(event, "the catalog lists an event cosmetic");
+    const token = { itemId: "A_Set_Variant", name: "A", groupId: "g" };
+    const noActor = planCustomizationGrant([event, token], null, { groupId: "all" }, root);
+    assert.deepEqual(noActor.steps.map((step) => step.action), ["unlock", "deliver"]);  // no pending, no library: nothing is skipped
+    assert.deepEqual(noActor.state.pending, []);
+    assert.equal(noActor.state.library, null);
+    assert.equal(noActor.state.capabilities.customizationPending, false);
+    const withLibrary = planCustomizationGrant([event, token], { pending: [], library: ["A_Helmet"] }, { groupId: "all" }, root);
+    assert.deepEqual(withLibrary.steps.map((step) => step.action), ["unlock", "skip"]);  // an event cosmetic is never skipped by the token rules
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the list answer is built from the character state the route reads", async () => {
+  const target = listCustomizationGrantItems(REAL_REPO_ROOT).find((item) => !item.directUnlock);
+  const ids = loadCustomizationUnlocks(REAL_REPO_ROOT).get(target.itemId.toLowerCase());
+  const capabilities = { customizationOwnership: false, customizationPending: true };
+  let reads = 0;
+  const answer = await customizationsListAnswer(async () => { reads += 1; return { capabilities, pending: [], library: ids }; }, REAL_REPO_ROOT);
+  assert.equal(reads, 1);
+  assert.equal(answer.libraryAvailable, true);
+  assert.equal(answer.libraryCount, new Set(ids).size);
+  assert.deepEqual(answer.capabilities, capabilities);
+  assert.equal(answer.rows.find((row) => row.itemId === target.itemId).status, "Unlocked");
+  await assert.rejects(customizationsListAnswer(async () => { throw new Error("no database"); }, REAL_REPO_ROOT), /no database/);  // the route turns this into its 400
+});
+
+test("a read error on the mapping file is not cached under an unchanged file, a malformed file is", () => {
+  const root = planRoot({ Good_Item: ["Good_Id"] });
+  const logged = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => logged.push(args.join(" "));
+  const failing = (code) => () => { throw Object.assign(new Error("secret file text /private/path"), { code }); };
+  try {
+    assert.equal(loadCustomizationUnlocks(root, { readFile: failing("EBUSY") }).size, 0);
+    assert.equal(loadCustomizationUnlocks(root, { readFile: failing("EBUSY") }).size, 0);
+    assert.equal(logged.length, 1, "the same read error is reported once");
+    assert.match(logged[0], /read error \(EBUSY\)/);
+    assert.doesNotMatch(logged[0], /secret|private/, "only the error code is logged");
+    assert.deepEqual([...loadCustomizationUnlocks(root).keys()], ["good_item"]);  // same file, same stamp: read again, not served from the cache
+    assert.equal(loadCustomizationUnlocks(root, { readFile: failing("EMFILE") }).size, 1);  // a good read is cached: a later failure is not even attempted
+    assert.equal(logged.length, 1);
+  } finally {
+    console.warn = originalWarn;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a read error is logged once per error code, and again after a good read, a missing file or a different code", () => {
+  const root = planRoot({ Good_Item: ["Good_Id"] });
+  const file = join(root, "runtime/data/customization-unlocks.json");
+  const logged = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => logged.push(args.join(" "));
+  const failing = (code) => () => { throw Object.assign(new Error("x"), { code }); };
+  const reads = (code) => loadCustomizationUnlocks(root, { readFile: failing(code) });
+  try {
+    reads("EBUSY"); reads("EBUSY");
+    assert.equal(logged.length, 1, "the same code on the same file is logged once");
+    reads("EMFILE");
+    assert.equal(logged.length, 2, "a different code is logged");
+    reads("EMFILE");
+    assert.equal(logged.length, 2);
+    // a good read after a failure, then a failure on a changed file: reported again
+    assert.equal(loadCustomizationUnlocks(root).size, 1);
+    writeFileSync(file, JSON.stringify({ Other_Item: ["Other_Id"], Third_Item: ["Third_Id"] }));
+    reads("EMFILE");
+    assert.equal(logged.length, 3, "a failure after a recovery is logged again");
+    assert.match(logged[2], /read error \(EMFILE\)/);
+    // the file disappears (reported once as missing) and comes back unreadable: reported again
+    rmSync(file);
+    assert.equal(loadCustomizationUnlocks(root).size, 0);
+    assert.equal(logged.length, 4, "a missing file is reported");
+    assert.match(logged[3], /missing or cannot be read/);
+    writeFileSync(file, JSON.stringify({ Fourth_Item: ["Fourth_Id"] }));
+    reads("EMFILE");
+    assert.equal(logged.length, 5, "the same code after a missing spell is logged again");
+  } finally {
+    console.warn = originalWarn;
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the customizations answer says whether the character has a library, how many ids it holds, and which rows are Unlocked", () => {
+  const real = listCustomizationGrantItems(REAL_REPO_ROOT).filter((item) => !item.directUnlock);
+  const target = real[0];
+  const ids = loadCustomizationUnlocks(REAL_REPO_ROOT).get(target.itemId.toLowerCase());
+  const capabilities = { customizationOwnership: false, customizationPending: true };
+  const statusOf = (answer, itemId) => answer.rows.find((row) => row.itemId === itemId).status;
+
+  const none = buildCustomizationsAnswer({ capabilities, pending: [], library: null }, REAL_REPO_ROOT);
+  assert.equal(none.libraryAvailable, false);
+  assert.equal(none.libraryCount, 0);
+  assert.equal(none.rows.some((row) => row.status === "Unlocked"), false);
+
+  const empty = buildCustomizationsAnswer({ capabilities, pending: [], library: [] }, REAL_REPO_ROOT);
+  assert.equal(empty.libraryAvailable, true);
+  assert.equal(empty.libraryCount, 0);
+  assert.equal(empty.rows.some((row) => row.status === "Unlocked"), false);
+
+  const full = buildCustomizationsAnswer({ capabilities, pending: [], library: [...ids, ids[0].toUpperCase(), ""] }, REAL_REPO_ROOT);
+  assert.equal(full.libraryAvailable, true);
+  assert.equal(full.libraryCount, new Set(ids).size);  // distinct, lower-cased
+  assert.equal(statusOf(full, target.itemId), "Unlocked");
+  assert.deepEqual(full.capabilities, capabilities);
+  assert.equal(full.groups.length, customizationGrantGroups(REAL_REPO_ROOT).length);
+  assert.equal(full.rows.length, listCustomizationGrantItems(REAL_REPO_ROOT).length);
+
+  const pendingToo = buildCustomizationsAnswer({ capabilities, pending: [target.itemId], library: ids }, REAL_REPO_ROOT);
+  assert.equal(statusOf(pendingToo, target.itemId), "Unlocked");
+  const pendingOnly = buildCustomizationsAnswer({ capabilities, pending: [target.itemId], library: [] }, REAL_REPO_ROOT);
+  assert.equal(statusOf(pendingOnly, target.itemId), "Pending");
+});
+
+test("no shipped cosmetic reads Unlocked for a character whose library is empty", () => {
+  const unlocks = loadCustomizationUnlocks(REAL_REPO_ROOT);
+  const empty = customizationLibrarySet([]);
+  for (const item of listCustomizationGrantItems(REAL_REPO_ROOT).filter((entry) => !entry.directUnlock)) {
+    assert.notEqual(customizationGrantStatus(item.itemId, { library: empty, unlocks }), "Unlocked", item.itemId);
+  }
+});
+
+test("Blood Marks, the ended Scourge currency, are hidden on Blood and Ice but still grantable by id", (t) => {
+  const root = fixtureRepo();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  writeFileSync(join(root, "runtime/data/admin-items.json"), readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json")));
+  const generated = join(root, "runtime/generated");
+  mkdirSync(generated);
+  const tags = join(generated, "image-tags.env");
+  const listed = () => listCatalogItems(root, { q: "Blood Marks" }).map((row) => row.id);
+
+  assert.deepEqual(listed(), ["HalloweenCoin"], "unknown build");
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2181988-0-shipping\n");
+  assert.deepEqual(listed(), ["HalloweenCoin"], "pre-Blood and Ice build");
+  assert.equal(resolveCatalogItem(root, { itemName: "Blood Marks" }).id, "HalloweenCoin");
+
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2194562-0-shipping\n");
+  assert.equal(isEndedEventItem({ id: "HalloweenCoin" }, root), true);
+  assert.equal(isEndedEventItem({ itemId: "HalloweenCoin" }, root), true);
+  assert.equal(isEndedEventItem({ id: "Halloween_Consumable" }, root), false);
+  assert.equal(isEndedEventItem({ id: "toString" }, root), false);
+  assert.equal(isEndedEventItem({}, root), false);
+  assert.deepEqual(listed(), []);
+  assert.deepEqual(listCatalogItems(root, { q: "HalloweenCoin" }), []);
+  assert.throws(() => resolveCatalogItem(root, { itemName: "Blood Marks" }), /No item found/);
+  assert.ok(!listCatalogItems(root, { limit: 10000 }).some((row) => row.id === "HalloweenCoin"));
+  // A grant by exact id keeps working, with the curated stack size.
+  assert.equal(resolveCatalogItem(root, { itemId: "HalloweenCoin" }).name, "Blood Marks");
+  assert.equal(resolveItemStackSize(root, "HalloweenCoin"), 50000);
+  // Only that one row goes: the neighbouring event item is still offered.
+  assert.deepEqual(listCatalogItems(root, { q: "Halloween_Consumable" }).map((row) => row.id), ["Halloween_Consumable"]);
 });

@@ -103,7 +103,7 @@ describe("CharacterAdminUI research tab", () => {
     vi.mocked(playersApi.craftingRecipes).mockResolvedValue({ rows: [], capabilities: {} } as unknown as Awaited<ReturnType<typeof playersApi.craftingRecipes>>);
     vi.mocked(playersApi.researchItems).mockResolvedValue({ rows, tabInfo, tabEntries, capabilities: { researchItems: true } });
     vi.mocked(playersApi.unlockResearchItem).mockResolvedValue({ supported: true, result: {} });
-    vi.mocked(playersApi.unlockResearchGroup).mockResolvedValue({ supported: true, result: { changed: true, unlocked: [maskName, glovesName], repaired: [], skippedLocked: ["RCP_ExplorationSuit_Choam_06_Boots_Recipe"], skippedMissing: [], leftOut: 1, groupMarked: false } });
+    vi.mocked(playersApi.unlockResearchGroup).mockResolvedValue({ supported: true, result: { changed: true, unlocked: [maskName, glovesName], repaired: [], skippedLocked: [{ key: "RCP_ExplorationSuit_Choam_06_Boots_Recipe", name: "Stillsuit Boots" }], skippedMissing: [], leftOut: 1, groupMarked: false } });
   });
 
   it("puts the Water Discipline tab between Vehicles and Augmentations, next to the main category of the same name", async () => {
@@ -111,9 +111,10 @@ describe("CharacterAdminUI research tab", () => {
     const order = Array.from(document.querySelectorAll(".playerAdmin_iconRailButton")).map((button) => button.getAttribute("data-category"));
     expect(order).toEqual(["all_categories", "water_discipline", "combat", "construction", "exploration", "vehicles", "tab_water_discipline", "augmentations", "uniques"]);
     const tab = screen.getByTitle(TAB_TITLE);
-    expect(tab.textContent).toBe("Water Discipline");
-    expect(tab.querySelector("img")).toBeNull();
-    expect(screen.getByTitle(CATEGORY_TITLE).querySelector("img")).not.toBeNull();
+    // The tab has the game's picture of its own (not the category's), the category keeps its own picture.
+    expect(tab.querySelector("img")?.getAttribute("src")).toBe("/assets/dune/water_discipline_tab_icon.png");
+    expect(tab.querySelector(".playerAdmin_iconRailText")).toBeNull();
+    expect(screen.getByTitle(CATEGORY_TITLE).querySelector("img")?.getAttribute("src")).toBe("/assets/dune/water_discipline_icon.png");
     // Nothing on the rail is called Polar.
     const rail = document.querySelector(".playerAdmin_iconRail") as HTMLElement;
     expect(rail.textContent).not.toMatch(/polar/i);
@@ -218,6 +219,7 @@ describe("CharacterAdminUI research tab", () => {
     const card = cardOf("Insulated Stillsuit");
     expect(await within(card).findByText("Researched 2 pieces.")).toBeInTheDocument();
     expect(within(card).getByText("1 piece was left out: the game keeps it locked, or it is not in the game data yet.")).toBeInTheDocument();
+    expect(within(card).getByText("Locked by the game: Stillsuit Boots.")).toBeInTheDocument();
     expect(within(card).getByText("The player will see it on next login.")).toBeInTheDocument();
   });
 
@@ -255,7 +257,7 @@ describe("CharacterAdminUI research tab", () => {
     fireEvent.click(button);
     await within(cardOf("Insulated Stillsuit")).findByText("Researched 2 pieces.");
     await waitFor(() => expect(document.activeElement).toBe(cardOf("Insulated Stillsuit")));
-    expect(live.textContent).toBe("Researched 2 pieces. 1 piece was left out: the game keeps it locked, or it is not in the game data yet. The player will see it on next login.");
+    expect(live.textContent).toBe("Researched 2 pieces. 1 piece was left out: the game keeps it locked, or it is not in the game data yet. Locked by the game: Stillsuit Boots. The player will see it on next login.");
   });
 
   it("reports a refused group as one failure with nothing changed, and announces it", async () => {

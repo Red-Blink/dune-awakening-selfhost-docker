@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { liveMapConfigPayload } from "../src/duneDb.js";
 import {
   buildHeartbeatPayload,
   collectPlayerPortalContext,
@@ -114,6 +115,36 @@ test("player portal map snapshots contain world layers but no private actors", a
   assert.equal(result.cycles.DeepDesert.coriolisSeed, "7");
   assert.deepEqual(result.knownSubtypes.ore, ["JasmiumOre", "StravidiumOre", "TitaniumOre"]);
   assert.equal(result.subtypeLabels.ore.TitaniumOre, "Titanium");
+});
+
+test("player portal map snapshots keep the Hagga Basin picture and rect the portal was built against", async () => {
+  const result = await playerPortalMapSnapshot({}, {}, {
+    fetchPoi: async () => ({ capabilities: {}, rows: [] }),
+    fetchSpice: async () => ({ capabilities: {}, rows: [] }),
+    fetchPartitions: async () => ({ rows: [] })
+  });
+
+  assert.deepEqual(result.maps.HaggaBasin, {
+    key: "HaggaBasin",
+    label: "Hagga Basin",
+    actorMap: "HaggaBasin",
+    image: "/images/maps/hagga-basin.png",
+    width: 4096,
+    height: 4096,
+    minX: -456752.21,
+    maxX: 354547.46,
+    minY: -450630.14,
+    maxY: 353821.95,
+    flipY: false,
+    defaultPartitionId: 1
+  });
+  // The Console's own config is the new one, and is not altered by the above.
+  const config = liveMapConfigPayload("HaggaBasin").map;
+  assert.equal(config.image, "/images/maps/hagga-basin.webp");
+  assert.deepEqual([config.minX, config.maxX, config.minY, config.maxY], [-469392, 367792, -469392, 367792]);
+  // The region outlines too: the portal's old picture has them painted in.
+  assert.equal(config.regions.length, 12);
+  assert.deepEqual(result.maps.DeepDesert, liveMapConfigPayload("DeepDesert").map);
 });
 
 test("player portal map snapshots exclude owner-disabled world layers before upload", async () => {

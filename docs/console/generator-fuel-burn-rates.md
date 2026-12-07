@@ -57,7 +57,7 @@ are `SolidFuelStats.BurnTime` in `DT_ItemTableSolidFuel` from the 1.6.0 public
 test client. That table gives exactly the measured duration for every other
 fuel and filter above, but re-measure both once a 1.6.0 server runs.
 
-This re-run confirms all four normal `FUEL_BURN_SECONDS` values against the live
+This re-run confirms the four generator and turbine `FUEL_BURN_SECONDS` values against the live
 server, including spice: a `SpiceGenerator_Placeable` burning `SpicedFuelCell`
 was observed at 5400s, matching the constant that was previously an
 unverified inheritance rather than a direct measurement. Its building type

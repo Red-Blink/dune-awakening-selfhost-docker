@@ -671,6 +671,7 @@ local_state_paths() {
 runtime/generated/battlegroup.env
 runtime/generated/experimental-tanks.json
 runtime/generated/db-backup.env
+runtime/generated/docker-cleanup-schedule.json
 runtime/generated/director-character-transfer.ini
 runtime/generated/director-capacity.ini
 runtime/generated/director-deepdesert-dual.ini
@@ -787,6 +788,8 @@ backup_current_stack() {
   self_update_running backup 40 "Backing up the current console files."
   mkdir -p "$backup_dir"
 
+  # Archive installs remove the files listed here. Keep host-local state,
+  # including the scheduled backup passphrase, out of the archive and in place.
   tar -czf "$backup_dir/project-files.tgz" \
     --exclude='./.git' \
     --exclude='./.env' \
@@ -796,6 +799,7 @@ backup_current_stack() {
     --exclude='*.pyo' \
     --exclude='./runtime/generated' \
     --exclude='./runtime/secrets' \
+    --exclude='./runtime/system-backup' \
     --exclude='./runtime/backups' \
     --exclude='./runtime/addons' \
     --exclude='./runtime/game' \
@@ -1062,6 +1066,7 @@ restore_local_state_after_install() {
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/director-deepdesert-dual.ini
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/ip-change-restart.env
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/landsraad-milestones.json
+  restore_local_state_file_if_needed "$backup_dir" runtime/generated/docker-cleanup-schedule.json
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/map-runtime-modes.json
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/memory-balancer.json
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/message-of-the-day.json
@@ -1338,6 +1343,7 @@ restore_local_state_ownership() {
     runtime/generated/db-backup.env \
     runtime/generated/system-backup-auto.env \
     runtime/generated/system-backup-auto-last.env \
+    runtime/generated/docker-cleanup-schedule.json \
     runtime/generated/director-character-transfer.ini \
     runtime/generated/director-capacity.ini \
     runtime/generated/director-deepdesert-dual.ini \

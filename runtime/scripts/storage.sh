@@ -271,12 +271,21 @@ cleanup_storage() {
   fi
 }
 
+cleanup_automatic() {
+  local lifecycle_lock="${DUNE_BATTLEGROUP_LIFECYCLE_LOCK_FILE:-runtime/generated/battlegroup-lifecycle.lock}"
+  mkdir -p "$(dirname "$lifecycle_lock")" runtime/generated
+  flock -n -E 75 -o "$lifecycle_lock" \
+    flock -s -n -E 75 -o runtime/generated/self-update.lock \
+    "$0" cleanup --unused-images --build-cache
+}
+
 require_docker
 cmd="${1:-status}"
 case "$cmd" in
   status) storage_status ;;
   diagnostics) storage_diagnostics ;;
   cleanup) cleanup_storage "$@" ;;
+  cleanup-automatic) cleanup_automatic ;;
   help|--help|-h) usage ;;
   *) echo "Unknown storage command: $cmd" >&2; usage; exit 2 ;;
 esac
