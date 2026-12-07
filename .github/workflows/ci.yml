@@ -322,8 +322,20 @@ jobs:
       # or a package too old to carry the flags the code passes it reaches
       # production unverified. That is how the console shipped with gnupg
       # 2.2.40 while db.sh required 2.3 for --aead-algo: every check was green.
-      - name: Build the console image
-        run: docker build -f console/api/Dockerfile -t dune-console:ci .
+      - name: Build the Console image with restricted checkout permissions
+        run: |
+          chmod 0700 console/api/entrypoint.sh console/api/src/services
+          chmod 0600 console/api/src/server.js console/api/package.json console/web/public/images/maps/hagga-basin.webp
+          docker build -f console/api/Dockerfile -t dune-console:ci .
+      - name: Check packaged files as a non-root host user
+        run: |
+          docker run --rm --network none --user 5678:5678 --entrypoint sh dune-console:ci -ec '
+            test -r /usr/local/bin/entrypoint.sh
+            test -x /usr/local/bin/entrypoint.sh
+            node --check /app/src/server.js
+            inaccessible="$(find /app ! -readable -print -quit)"
+            test -z "$inaccessible" || { printf "Unreadable file: %s\n" "$inaccessible"; exit 1; }
+          '
       - name: Check the packaged translation catalog
         run: bash tests/console-i18n-image-test.sh dune-console:ci
       - name: Build the encrypted front door image (go vet and its tests run in the build)
