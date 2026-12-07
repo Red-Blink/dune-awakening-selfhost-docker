@@ -184,6 +184,8 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
   if (!claim) return <div className="bases-tab-body land-claim-editor"><p role="alert" className="error-text">{status || "Land Claim Editor is unavailable."}</p><button className="secondary-action" onClick={() => void load()}><RefreshCw size={15} />Retry</button></div>;
 
   const maxVertical = Math.max(claim.verticalLevel, claim.maxVerticalLevel);
+  const horizontalExpansionUnavailable = claim.maxSegments === 0;
+  const horizontalSegments = claim.maxSegments ? `${claim.segmentCount} / ${claim.maxSegments}` : claim.segmentCount;
   const aboveMapLimit = claim.verticalLevel > claim.maxVerticalLevel
     || (claim.maxSegments != null && claim.segmentCount > claim.maxSegments);
   return (
@@ -191,7 +193,7 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
       <div className="land-claim-summary">
         <div><span>Totem ID</span><strong>{claim.totemId}</strong></div>
         <div><span>Original Yaw</span><strong>{formatYaw(claim.yaw)}</strong></div>
-        <div><span>Horizontal Segments</span><strong>{claim.maxSegments == null ? claim.segmentCount : `${claim.segmentCount} / ${claim.maxSegments}`}</strong></div>
+        <div><span>Horizontal Segments</span><strong>{horizontalSegments}</strong></div>
         <div><span>Vertical Level</span><strong>{claim.verticalLevel} / {claim.maxVerticalLevel}</strong></div>
       </div>
 
@@ -200,7 +202,7 @@ export function BaseLandClaimTab({ baseId, baseName, confirmAction, onError }: P
 
       <div className="land-claim-workspace">
         <section className="land-claim-grid-card" aria-label="Horizontal land claim grid">
-          <div className="land-claim-section-heading"><div><h3>Horizontal Claim</h3><p>Click a dotted cell to add it. New cells must remain connected edge-to-edge.</p></div><button className="secondary-action" onClick={() => void load()} disabled={saving || loading} aria-label={loading ? "Reloading land claim" : "Reload"}><RefreshCw size={15} className={loading ? "land-claim-reload-icon" : undefined} />Reload</button></div>
+          <div className="land-claim-section-heading"><div><h3>Horizontal Claim</h3><p>{horizontalExpansionUnavailable ? "Horizontal expansion is unavailable on this map." : "Click a dotted cell to add it. New cells must remain connected edge-to-edge."}</p></div><button className="secondary-action" onClick={() => void load()} disabled={saving || loading} aria-label={loading ? "Reloading land claim" : "Reload"}><RefreshCw size={15} className={loading ? "land-claim-reload-icon" : undefined} />Reload</button></div>
           <div className="land-claim-grid-wrap">
             <div className="land-claim-north-indicator" role="img" aria-label="World North, fixed at the top">
               <span className="land-claim-north-arrow" aria-hidden="true"><ArrowUp size={22} strokeWidth={2.5} /></span>

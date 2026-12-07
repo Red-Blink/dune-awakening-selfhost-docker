@@ -6210,11 +6210,10 @@ const BASE_NAME_SQL = `case
 end`;
 
 const LAND_CLAIM_MAX_VERTICAL_LEVEL = 5;
-// Funcom's per-map overrides (DefaultGame.ini m_MaxLandclaimVerticalLevelsPerMap and
-// m_MaxLandclaimSegmentsPerMap, new in game 1.6.0). Every other map keeps the editor's
-// global vertical cap and has no segment cap. Keys are lower case map names.
+// Funcom's Polar Sink overrides count the original Sub-Fief as level zero and
+// as the first horizontal segment. The editor's limits count expansions.
 const LAND_CLAIM_MAP_LIMITS = new Map([
-  ["polarcap_1", { maxVerticalLevel: 3, maxSegments: 1 }]
+  ["polarcap_1", { maxVerticalLevel: 2, maxSegments: 0 }]
 ]);
 
 function landClaimLimits(map) {
@@ -6355,6 +6354,9 @@ export async function updateBaseLandClaim(db, baseId, { addSegments = [], vertic
       throw new Error(`The game caps vertical land claim level on ${current.map || "this map"} at ${current.maxVerticalLevel}.`);
     }
     if (additions.length && current.maxSegments !== null && current.segmentCount + additions.length > current.maxSegments) {
+      if (current.maxSegments === 0) {
+        throw new Error(`Horizontal land claim expansion is unavailable on ${current.map || "this map"}.`);
+      }
       throw new Error(`The game caps land claims on ${current.map || "this map"} at ${current.maxSegments} horizontal segment${current.maxSegments === 1 ? "" : "s"}.`);
     }
     if (hasVerticalLevel && normalizedVerticalLevel < current.verticalLevel) {

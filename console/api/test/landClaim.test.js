@@ -105,38 +105,43 @@ test("updateBaseLandClaim refuses a claim that already contains duplicate coordi
   );
 });
 
-test("getBaseLandClaim reports Polar Sink's own limits: 3 vertical levels, 1 horizontal segment", async () => {
+test("getBaseLandClaim reports two vertical expansions and zero horizontal expansions for Polar Sink", async () => {
   const { db } = fixture({ map: "PolarCap_1", segments: [], verticalLevel: 0 });
   const result = await getBaseLandClaim(db, 31573);
-  assert.equal(result.maxVerticalLevel, 3);
-  assert.equal(result.maxSegments, 1);
+  assert.equal(result.maxVerticalLevel, 2);
+  assert.equal(result.maxSegments, 0);
 });
 
 test("updateBaseLandClaim refuses a Polar Sink vertical level above the map's cap and writes nothing", async () => {
   const { db, calls } = fixture({ map: "PolarCap_1", segments: [], verticalLevel: 0 });
   await assert.rejects(
-    () => updateBaseLandClaim(db, 31573, { addSegments: [], verticalLevel: 4 }),
-    /PolarCap_1 at 3/
+    () => updateBaseLandClaim(db, 31573, { verticalLevel: 3 }),
+    /PolarCap_1 at 2/
   );
   assert.equal(calls.some((call) => call.text.includes("update dune.totems")), false);
-  const allowed = await updateBaseLandClaim(db, 31573, { addSegments: [], verticalLevel: 3 });
-  assert.equal(allowed.verticalLevel, 3);
+  const allowed = await updateBaseLandClaim(db, 31573, { verticalLevel: 2 });
+  assert.equal(allowed.verticalLevel, 2);
 });
 
-test("updateBaseLandClaim refuses more horizontal segments than a Polar Sink base may hold", async () => {
+test("updateBaseLandClaim rejects the first Polar Sink horizontal expansion without saving the requested vertical expansion", async () => {
   const { db, calls } = fixture({ map: "PolarCap_1", segments: [], verticalLevel: 0 });
   await assert.rejects(
-    () => updateBaseLandClaim(db, 31573, { addSegments: [{ x: 1, y: 0 }, { x: 2, y: 0 }] }),
-    /at 1 horizontal segment\./
+    () => updateBaseLandClaim(db, 31573, { addSegments: [{ x: 1, y: 0 }], verticalLevel: 2 }),
+    /Horizontal land claim expansion is unavailable on PolarCap_1/
   );
   assert.equal(calls.some((call) => call.text.includes("insert into dune.landclaim_segments")), false);
-  const full = fixture({ map: "PolarCap_1", segments: [{ x: 1, y: 0, row_count: 1 }], verticalLevel: 0 });
+  assert.equal(calls.some((call) => call.text.includes("update dune.totems")), false);
+});
+
+test("updateBaseLandClaim preserves existing Polar Sink horizontal extensions during a vertical edit", async () => {
+  const { db } = fixture({ map: "PolarCap_1", segments: [{ x: 1, y: 0, row_count: 1 }], verticalLevel: 0 });
   await assert.rejects(
-    () => updateBaseLandClaim(full.db, 31573, { addSegments: [{ x: 2, y: 0 }] }),
-    /at 1 horizontal segment\./
+    () => updateBaseLandClaim(db, 31573, { addSegments: [{ x: 2, y: 0 }] }),
+    /Horizontal land claim expansion is unavailable on PolarCap_1/
   );
-  const ok = await updateBaseLandClaim(db, 31573, { addSegments: [{ x: 1, y: 0 }] });
-  assert.equal(ok.added, 1);
+  const result = await updateBaseLandClaim(db, 31573, { verticalLevel: 2 });
+  assert.equal(result.segmentCount, 1);
+  assert.equal(result.verticalLevel, 2);
 });
 
 test("updateBaseLandClaim leaves other maps on the global vertical cap with no segment cap", async () => {
