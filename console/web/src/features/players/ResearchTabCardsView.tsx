@@ -1,5 +1,6 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { researchCardSections, type ResearchCard } from "./researchTabCards";
+import { researchPictureFor } from "./researchTabPictures";
 
 // A tab of the Research screen (Water Discipline) as sections of cards with "learned / total" counts. A card is Purchased, Not
 // purchased (a click unlocks it, and the card says so), Needs repair (purchased but missing its recipe or building; a click
@@ -29,6 +30,16 @@ function SectionCount({ learned, total }: { learned: number; total: number }) {
       <span className="sr-only">{`${count} of ${total} purchased`}</span>
     </span>
   );
+}
+
+// The game's picture of a card. The box has a fixed size, so the grid does not shift when the picture loads; a card without a
+// picture, or whose picture fails to load, keeps an empty box (no broken-image icon). The card's text already names the entry,
+// so the picture is decoration for a screen reader.
+function ResearchCardPicture({ pictureKey }: { pictureKey: string }) {
+  const src = researchPictureFor(pictureKey);
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return <span className="playerAdmin_researchCardPic playerAdmin_researchCardPic--none" aria-hidden="true" data-research-picture="none" />;
+  return <img className="playerAdmin_researchCardPic" src={src} alt="" width={44} height={44} loading="lazy" decoding="async" data-research-picture="game" onError={() => setFailed(true)} />;
 }
 
 export function ResearchTabCardsView({
@@ -78,9 +89,12 @@ export function ResearchTabCardsView({
                 const busy = busyKey === `research:${card.key}`;
                 const inner = (
                   <>
-                    <span className="playerAdmin_researchCardName">{card.name}</span>
-                    <span className="playerAdmin_researchCardState">{busy ? (card.kind === "fix" ? "Repairing..." : "Researching...") : card.label}</span>
-                    {card.detail ? <span className="playerAdmin_researchCardMore">{card.detail}</span> : null}
+                    <ResearchCardPicture pictureKey={card.key} />
+                    <span className="playerAdmin_researchCardText">
+                      <span className="playerAdmin_researchCardName">{card.name}</span>
+                      <span className="playerAdmin_researchCardState">{busy ? (card.kind === "fix" ? "Repairing..." : "Researching...") : card.label}</span>
+                      {card.detail ? <span className="playerAdmin_researchCardMore">{card.detail}</span> : null}
+                    </span>
                   </>
                 );
                 const className = `playerAdmin_researchCard playerAdmin_researchCard--${card.kind}${card.partial ? " playerAdmin_researchCard--partial" : ""}`;

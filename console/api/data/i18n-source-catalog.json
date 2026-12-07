@@ -4715,7 +4715,7 @@
     "{count0} of {count1} purchased": [
       {
         "file": "console/web/src/features/players/ResearchTabCardsView.tsx",
-        "line": 29,
+        "line": 30,
         "nearby": [
           "No card matches the filter.",
           "No research cards found."
@@ -12072,7 +12072,7 @@
     "Category selector": [
       {
         "file": "console/web/src/features/players/PlayerCategoryIconRail.tsx",
-        "line": 78,
+        "line": 86,
         "nearby": [
           "Mentat",
           "Planetologist"
@@ -33828,7 +33828,7 @@
     "No card matches the filter.": [
       {
         "file": "console/web/src/features/players/ResearchTabCardsView.tsx",
-        "line": 69,
+        "line": 80,
         "nearby": [
           "{count0} of {count1} purchased",
           "No research cards found.",
@@ -34831,7 +34831,7 @@
     "No research cards found.": [
       {
         "file": "console/web/src/features/players/ResearchTabCardsView.tsx",
-        "line": 69,
+        "line": 80,
         "nearby": [
           "{count0} of {count1} purchased",
           "No card matches the filter.",
@@ -43171,7 +43171,7 @@
       },
       {
         "file": "console/web/src/features/players/ResearchTabCardsView.tsx",
-        "line": 82,
+        "line": 95,
         "nearby": [
           "No card matches the filter.",
           "No research cards found.",
@@ -43577,7 +43577,7 @@
       },
       {
         "file": "console/web/src/features/players/ResearchTabCardsView.tsx",
-        "line": 82,
+        "line": 95,
         "nearby": [
           "No research cards found.",
           "Repairing..."
