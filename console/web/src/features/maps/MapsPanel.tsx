@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Download, Grid2X2, Info, List, Lock, Map as MapIcon, MapPin, MemoryStick, RotateCcw, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
@@ -26,6 +26,9 @@ import {
 import { friendlyMapName, hasFriendlyMapName } from "./mapNames";
 import { DEFAULT_OPEN_MAP_GROUPS, MAP_GROUPS, MAP_MODE_OPTIONS, countMapModes, groupMapRows, isCoreMapId, liveMemoryTotals, mapMatchesModeFilter, mapMatchesQuery, mapModeEditable, mapModeLabel, mapModeOption, mapModeTone, mapModeValue, memoryTone, type MapGroupKey, type MapModeFilter, type MapModeTone, type MapModeValue } from "./mapOverview";
 import { invalidateInstanceNames } from "./instanceNames";
+import { settingSliderRange, sliderFraction, sliderPosition, sliderValueText } from "./settingSlider";
+import { formatSecondsDuration, isSecondsField } from "./settingDuration";
+import { COMBAT_SETTING_IDS, fieldCategory, groupFieldsByTopic, modifierTopicFor, type ModifierTopicId } from "./modifierTopics";
 // Re-exported so existing importers (and MapsPanel.sietchNames.test.ts) keep working.
 export { parseSietchRows, type SietchRow } from "./sietchRows";
 import {
@@ -772,6 +775,10 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [spiceFieldDraft, setSpiceFieldDraft] = useState<Record<string, string>>({});
   const [serverRegion, setServerRegion] = useState("");
   const [gameValuesTargetKey, setGameValuesTargetKey] = useState("");
+  // Which "Applies To" target engineValues / serverCustomValues belong to, like
+  // gameValuesTargetKey: Save stays off until they match the current target.
+  const [engineValuesTargetKey, setEngineValuesTargetKey] = useState("");
+  const [serverCustomValuesTargetKey, setServerCustomValuesTargetKey] = useState("");
   const [spiceFieldValuesTargetKey, setSpiceFieldValuesTargetKey] = useState("");
   // /code-review high finding (2026-09-24): spiceFieldValuesTargetKey alone
   // only detects staleness against the *current* target -- it doesn't stop a
@@ -781,6 +788,34 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   // "for a real target" and neither is cancelled. A sequence ref closes this:
   // a response is only ever applied if no newer request has been issued since.
   const spiceFieldRequestSeqRef = useRef(0);
+  const modifierTargetSeqRef = useRef(0);
+  // Bumped by Discard Changes. A save that sees it change while it runs
+  // reloads plainly: the operator dropped every edit, including ones made
+  // during the save, so none of them may come back with the reload.
+  const modifierDiscardSeqRef = useRef(0);
+  // Files whose save (task and reload) is running. Their Save button and
+  // Discard Changes stay disabled meanwhile; the ref also stops a second click
+  // that lands before the disabled state has rendered.
+  const [savingModifierSources, setSavingModifierSources] = useState<string[]>([]);
+  const savingModifierSourcesRef = useRef(new Set<string>());
+  // The latest render's modifier target and unsaved-edit state. A maps task
+  // can run for minutes, so the refresh at its end reads this ref instead of
+  // the values captured when the task was queued.
+  const modifierReloadStateRef = useRef<{ engineDirty: boolean; gameDirty: boolean; engineMap: string; enginePartitionId?: string; gameMap: string; gamePartitionId?: string }>({ engineDirty: false, gameDirty: false, engineMap: "", gameMap: "" });
+  // The topic list sticks just below the sticky "Applies To" bar, whose height
+  // changes with the width (label and select wrap), so it is measured.
+  const modifierScopeObserverRef = useRef<ResizeObserver | null>(null);
+  const modifierScopeBarRef = useCallback((node: HTMLDivElement | null) => {
+    modifierScopeObserverRef.current?.disconnect();
+    modifierScopeObserverRef.current = null;
+    const editor = node?.closest<HTMLElement>(".modifier-editor");
+    if (!node || !editor) return;
+    const update = () => editor.style.setProperty("--modifier-scope-height", `${node.offsetHeight}px`);
+    update();
+    if (typeof ResizeObserver === "undefined") return;
+    modifierScopeObserverRef.current = new ResizeObserver(update);
+    modifierScopeObserverRef.current.observe(node);
+  }, []);
   const [rawEngine, setRawEngine] = useState("");
   const [rawGame, setRawGame] = useState("");
   const [rawEngineOriginal, setRawEngineOriginal] = useState("");
@@ -817,19 +852,19 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [mapSort, setMapSort] = useState<MapSortState>({ column: null, direction: "asc" });
   const [engineMapName, setEngineMapName] = useState("__global__");
   const [enginePartitionId, setEnginePartitionId] = useState("");
-  const [userGameMapName, setUserGameMapName] = useState("");
+  // UserEngine, UserGame, Custom Settings and Spice Field settings share one
+  // "Applies To" target, Global until another one is picked.
+  const [userGameMapName, setUserGameMapName] = useState("__global__");
   const [userGamePartitionId, setUserGamePartitionId] = useState("");
-  const [selectedGameCategory, setSelectedGameCategory] = useState("");
-  const [selectedServerCustomCategory, setSelectedServerCustomCategory] = useState("");
-  const [selectedEngineCategory, setSelectedEngineCategory] = useState("");
+  const [modifierTopic, setModifierTopic] = useState<ModifierTopicId | "all">("all");
+  const [modifierQuickFilter, setModifierQuickFilter] = useState<"all" | "changed" | "client">("all");
   const [modifierFilter, setModifierFilter] = useState("");
   const [modifierViewMode, setModifierViewMode] = useState<"grid" | "list">("grid");
-  const [settingsTab, setSettingsTab] = useState<"engine" | "game" | "serverCustom" | "spicefields" | "choam">("engine");
+  const [settingsTab, setSettingsTab] = useState<"modifiers" | "spicefields" | "choam">("modifiers");
   const [activeSpicefields, setActiveSpicefields] = useState<ActiveSpicefieldRow[]>([]);
   const [spicefieldsLoaded, setSpicefieldsLoaded] = useState(false);
   const [spicefieldResult, setSpicefieldResult] = useState<HomeTaskResult | null>(null);
   const [spicefieldFilter, setSpicefieldFilter] = useState("");
-  const [spicefieldSettingsFilter, setSpicefieldSettingsFilter] = useState("");
   const [choamOverview, setChoamOverview] = useState<ChoamTerminalOverview | null>(null);
   const [choamSavingKey, setChoamSavingKey] = useState("");
   const [choamResult, setChoamResult] = useState<HomeTaskResult | null>(null);
@@ -939,6 +974,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const resultScope = options.resultScope || "maps";
     const resultTarget = options.resultTarget || "";
     const context = { runningTitle, successTitle, resultScope, resultTarget, startupTargets: options.startupTargets };
+    // Taken before the task runs: a target picked while it runs has loaded
+    // its own values already, and the refresh below must not replace them.
+    const modifierSeqAtStart = modifierTargetSeqRef.current;
     const started: HomeTaskResult = { status: "running", title: runningTitle };
     setMapsResultScope(resultScope);
     setMapsResultTarget(resultTarget);
@@ -994,8 +1032,17 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     persistMapsTask(result.startupTargets?.length ? { ...context, result } : null);
     await loadMaps();
     if (next.status === "succeeded") applyOptimisticMemoryUpdates(options.memoryUpdates);
-    await loadUserEngine();
-    if (userGameMapName) await loadSelectedSettings(userGameMapName, userGamePartitionId);
+    // Refresh the modifier values a task may have changed, for the target
+    // the task ran under and only for sources without unsaved edits: the save
+    // functions reload their own source, and other drafts must survive. Both
+    // are read from the latest render (modifierReloadStateRef), not from the
+    // render that queued the task, and edits made while the refresh is in
+    // flight still win over its response.
+    const isCurrent = () => modifierSeqAtStart === modifierTargetSeqRef.current;
+    if (!isCurrent()) return;
+    const latest = modifierReloadStateRef.current;
+    if (!latest.engineDirty) await loadSelectedEngineSettings(latest.engineMap, latest.enginePartitionId, () => isCurrent() && !modifierReloadStateRef.current.engineDirty);
+    if (!latest.gameDirty && latest.gameMap) await loadSelectedSettings(latest.gameMap, latest.gamePartitionId, () => isCurrent() && !modifierReloadStateRef.current.gameDirty);
   }
   async function runTaskSequenceAndRefresh(actions: MapsTaskAction[], runningTitle = "Applying Map Changes", successTitle = "Map Changes Applied", options: MapsTaskSequenceOptions = {}) {
     if (!actions.length) return;
@@ -1120,18 +1167,20 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const next = await mapsApi.userSettingsSchema();
     setSchema(next);
   }
-  function applyUserEngineValues(stdout: string) {
+  function applyUserEngineValues(stdout: string, draftAtSave?: Record<string, string>) {
     const parsed = parseUserSettingsMap(stdout || "");
     setEngineValues(parsed);
-    setEngineDraft(parsed);
+    setEngineDraft((current) => keepEditsMadeDuringSave(parsed, current, draftAtSave));
   }
   async function loadUserEngineValues() {
     const values = await mapsApi.userEngine();
     applyUserEngineValues(values.stdout || "");
+    setEngineValuesTargetKey(settingsTargetKey("__global__", ""));
   }
+  // The raw Advanced editor's UserEngine.ini text only. The form's values
+  // follow the "Applies To" target (loadSelectedEngineSettings).
   async function loadUserEngine() {
-    const [values, raw] = await Promise.all([mapsApi.userEngine(), mapsApi.rawUserSettings("engine")]);
-    applyUserEngineValues(values.stdout || "");
+    const raw = await mapsApi.rawUserSettings("engine");
     setRawEngine(raw.content || "");
     setRawEngineOriginal(raw.content || "");
   }
@@ -1149,25 +1198,45 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     // The raw Advanced editor is loaded only when it is opened. Making it part
     // of this gate would add another command before the normal modifier cards
     // can be used.
+    // Global UserGame and Custom Settings values load alongside but do not hold
+    // the editor back: a failure there is reported, and the other sources stay
+    // usable.
+    const report = (error: unknown) => onError(error instanceof Error ? error.message : String(error));
+    const seq = modifierTargetSeqRef.current;
+    const isCurrent = () => seq === modifierTargetSeqRef.current;
+    const globalValueLoads = [loadSelectedSettings("__global__", undefined, isCurrent), loadSelectedServerCustomSettings("__global__", undefined, isCurrent)].map((load) => load.catch(report));
     await Promise.all([loadSchema(), loadUserEngineValues(), loadServerRegion(), loadSpiceFieldSettings()]);
     setModifierSettingsLoaded(true);
+    await Promise.all(globalValueLoads);
   }
-  async function loadSelectedEngineSettings(mapName: string, partitionId?: string) {
+  // isCurrent: false once another "Applies To" target has been picked since
+  // this request started, so a late response cannot overwrite the newer
+  // target's values.
+  // draftAtSave: given by a save's reload, so edits made while it ran survive.
+  async function loadSelectedEngineSettings(mapName: string, partitionId?: string, isCurrent: () => boolean = () => true, draftAtSave?: Record<string, string>) {
     if (mapName === "__global__") {
-      await loadUserEngine();
+      const [values, raw] = await Promise.all([mapsApi.userEngine(), mapsApi.rawUserSettings("engine")]);
+      if (!isCurrent()) return;
+      applyUserEngineValues(values.stdout || "", draftAtSave);
+      setEngineValuesTargetKey(settingsTargetKey("__global__", ""));
+      setRawEngine(raw.content || "");
+      setRawEngineOriginal(raw.content || "");
       return;
     }
     const scope = partitionId ? "partitionEngine" : "mapEngine";
     const values = await mapsApi.userSettingsValues(scope, mapName, partitionId);
+    if (!isCurrent()) return;
     const parsed = parseUserSettingsMap(values.stdout || "");
     setEngineValues(parsed);
-    setEngineDraft(parsed);
+    setEngineDraft((current) => keepEditsMadeDuringSave(parsed, current, draftAtSave));
+    setEngineValuesTargetKey(settingsTargetKey(mapName, partitionId || ""));
   }
-  async function loadSelectedSettings(mapName: string, partitionId?: string) {
+  async function loadSelectedSettings(mapName: string, partitionId?: string, isCurrent: () => boolean = () => true, draftAtSave?: Record<string, string>) {
     const [values, raw] = await Promise.all([mapsApi.userGame(mapName, partitionId), mapsApi.rawUserSettings("game", mapName, partitionId)]);
+    if (!isCurrent()) return;
     const parsed = parseUserSettingsMap(values.stdout || "");
     setGameValues(parsed);
-    setGameDraft(parsed);
+    setGameDraft((current) => keepEditsMadeDuringSave(parsed, current, draftAtSave));
     // userGameName/effectiveUserGamePartitionId flip synchronously on target
     // selection, one render before this resolves -- this key lets derived
     // state tell "gameValues is still the previous (or empty) target's" apart
@@ -1178,20 +1247,20 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     setRawGame(raw.content || "");
     setRawGameOriginal(raw.content || "");
   }
-  async function loadSelectedServerCustomSettings(mapName: string, partitionId?: string) {
+  async function loadSelectedServerCustomSettings(mapName: string, partitionId?: string, isCurrent: () => boolean = () => true, draftAtSave?: Record<string, string>) {
     const scope = mapName === "__global__" ? "serverCustomGlobal" : partitionId ? "serverCustomPartition" : "serverCustomMap";
     const values = await mapsApi.userSettingsValues(scope, mapName === "__global__" ? "Survival_1" : mapName, partitionId);
+    if (!isCurrent()) return;
     const parsed = parseUserSettingsMap(values.stdout || "");
     setServerCustomValues(parsed);
-    setServerCustomDraft(parsed);
+    setServerCustomDraft((current) => keepEditsMadeDuringSave(parsed, current, draftAtSave));
+    setServerCustomValuesTargetKey(settingsTargetKey(mapName, mapName === "__global__" ? "" : partitionId || ""));
   }
   // Spice Field settings are UserGame.ini fields (MAP_FIELDS, category "Spice
-  // Fields"), shown in the settings section of the Spice Fields tab. They
-  // follow the same shared Target selector as the rest of the UserGame/
-  // Custom Settings tabs (see selectUserGameTarget) -- Global when no Target
-  // is chosen, matching PR #228's original always-visible UX, or that
-  // Target's own Map/Partition scope once one is picked.
-  async function loadSpiceFieldSettings(mapName?: string, partitionId?: string) {
+  // Fields"), shown under "Resources, Spice & Loot" in the Modifiers editor.
+  // They follow the shared "Applies To" target (see selectModifierTarget):
+  // Global, or that target's own map/partition scope once one is picked.
+  async function loadSpiceFieldSettings(mapName?: string, partitionId?: string, draftAtSave?: Record<string, string>) {
     const target = mapName || "__global__";
     const seq = ++spiceFieldRequestSeqRef.current;
     const values = await mapsApi.userGame(target, target === "__global__" ? undefined : partitionId);
@@ -1201,7 +1270,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     if (seq !== spiceFieldRequestSeqRef.current) return;
     const parsed = parseUserSettingsMap(values.stdout || "");
     setSpiceFieldValues(parsed);
-    setSpiceFieldDraft(parsed);
+    setSpiceFieldDraft((current) => keepEditsMadeDuringSave(parsed, current, draftAtSave));
     // Same staleness guard as loadSelectedSettings' gameValuesTargetKey: an
     // in-flight fetch for a target the operator has since navigated away from
     // must not be trusted just because it happened to resolve. Comparing this
@@ -1733,9 +1802,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const selectedName = String(selectedMap?.map || "");
   const userGameMap = mapRows.find((row) => String(row.map) === userGameMapName) || null;
   const userGameName = String(userGameMap?.map || userGameMapName || "");
-  const isSurvival = selectedName === "Survival_1";
   const isDeepDesert = /^DeepDesert_/i.test(selectedName);
-  const isDeepDesertRuntime = /^(DeepDesert_|Overmap$)/i.test(selectedName);
   const isUserGameSurvival = userGameName === "Survival_1";
   const isUserGameDeepDesert = /^DeepDesert_/i.test(userGameName);
   const isUserGameDeepDesertRuntime = /^(DeepDesert_|Overmap$)/i.test(userGameName);
@@ -1886,10 +1953,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       setDeepDesertThirdRoleDraft(deepDesertThirdRole);
     }
   }, [deepDesertInstanceCount, deepDesertLayoutConfiguring, deepDesertThirdRole]);
-  const partitionOptions = isSurvival ? survivalSietchRows : [];
   const userGamePartitionOptions = isUserGameSurvival ? sietchRows.filter((row) => row.partitionId) : [];
   const userGameTargets = buildUserGameTargets(mapRows, serverPartitionRows, survivalSietchRows, deepDesertPartitionRows);
-  const effectivePartitionId = isSurvival ? (selectedPartitionId || partitionOptions[0]?.partitionId || "1") : isDeepDesertRuntime ? "2" : selectedPartitionId;
   const effectiveUserGamePartitionId = isUserGameSurvival
     ? (userGamePartitionId || userGamePartitionOptions[0]?.partitionId || "1")
     : isUserGameDeepDesert
@@ -1899,7 +1964,6 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const userGameTargetKey = userGameName ? settingsTargetKey(userGameName, isUserGameGlobal ? "" : effectiveUserGamePartitionId) : "";
   const isEngineGlobal = engineMapName === "__global__";
   const engineTargetKey = settingsTargetKey(engineMapName, isEngineGlobal ? "" : enginePartitionId);
-  const gameFields = schema ? (effectivePartitionId ? schema.partition : schema.game).filter((field) => field.id !== "partition_pve_enabled" || effectivePartitionId) : [];
   // Spice Fields (category "Spice Fields") are deliberately excluded here --
   // they have their own dedicated, always-visible global section in the Spice
   // Fields tab (see spiceFieldSettings below), backed by its own
@@ -1924,15 +1988,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const coriolisDay = useCoriolisMatchRegion(CORIOLIS_CYCLE_START_DAY_FIELD_ID, CORIOLIS_REGION_DAYS, schema, gameValues, gameDraft, setGameDraft, gameValuesReady, serverRegion, userGameTargetKey);
   const coriolisHourMatchRegionAvailable = coriolisHour.regionValue !== undefined && userGameFields.some((field) => field.id === CORIOLIS_CYCLE_START_HOUR_FIELD_ID);
   const coriolisDayMatchRegionAvailable = coriolisDay.regionValue !== undefined && userGameFields.some((field) => field.id === CORIOLIS_CYCLE_START_DAY_FIELD_ID);
-  const gameGroups = groupSettingsFields(userGameFields, true, modifiedSettingsFields(userGameFields, gameValues, gameDraft));
-  const activeGameCategory = gameGroups.some(([category]) => category === selectedGameCategory) ? selectedGameCategory : gameGroups[0]?.[0] || "";
-  const activeGameFields = activeGameCategory === "All" ? userGameFields : gameGroups.find(([category]) => category === activeGameCategory)?.[1] || [];
-  const filteredGameFields = filterSettingsFields(activeGameFields, modifierFilter);
   const serverCustomFields = schema?.serverCustom || [];
-  const serverCustomGroups = groupSettingsFields(serverCustomFields, true, modifiedSettingsFields(serverCustomFields, serverCustomValues, serverCustomDraft));
-  const activeServerCustomCategory = serverCustomGroups.some(([category]) => category === selectedServerCustomCategory) ? selectedServerCustomCategory : serverCustomGroups[0]?.[0] || "";
-  const activeServerCustomFields = activeServerCustomCategory === "All" ? serverCustomFields : serverCustomGroups.find(([category]) => category === activeServerCustomCategory)?.[1] || [];
-  const filteredServerCustomFields = filterSettingsFields(activeServerCustomFields, modifierFilter);
   // Reads schema.partition when a partition is selected, matching
   // userGameFields' own scope switch just above -- the two schema arrays
   // happen to carry identical Spice Fields specs today (verified against
@@ -1941,7 +1997,6 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   // diverges partition-scoped bounds/defaults from the global ones, instead
   // of silently reading the wrong schema.
   const spiceFieldSettings = (schema ? (!isUserGameGlobal && effectiveUserGamePartitionId ? schema.partition : schema.game) : []).filter((field) => field.category === "Spice Fields");
-  const filteredSpiceFieldSettings = filterSettingsFields(spiceFieldSettings, spicefieldSettingsFilter);
   // Dirty-detection deliberately does NOT use spiceFieldSettings above
   // (test-found bug, 2026-09-24): spiceFieldValues/spiceFieldDraft can belong
   // to a *different*, stale target than the one spiceFieldSettings is now
@@ -1988,26 +2043,97 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       ? schema?.partitionEngine || []
       : schema?.mapEngine || [];
   const engineFields = engineSchemaFields.filter((field) => !["server_display_name", "server_login_password", "port", "igw_port"].includes(field.id));
-  const engineGroups = groupSettingsFields(engineFields, true, modifiedSettingsFields(engineFields, engineValues, engineDraft));
-  const activeEngineCategory = engineGroups.some(([category]) => category === selectedEngineCategory) ? selectedEngineCategory : engineGroups[0]?.[0] || "";
-  const activeEngineFields = activeEngineCategory === "All" ? engineFields : engineGroups.find(([category]) => category === activeEngineCategory)?.[1] || [];
-  const filteredEngineFields = filterSettingsFields(activeEngineFields, modifierFilter);
   const engineDirty = changedKeys(engineValues, engineDraft, engineFields);
+  const engineValuesReady = engineValuesTargetKey === engineTargetKey;
   const gameDirty = changedKeys(gameValues, gameDraft, userGameFields);
+  modifierReloadStateRef.current = {
+    engineDirty: engineDirty.length > 0,
+    gameDirty: gameDirty.length > 0,
+    engineMap: engineMapName,
+    enginePartitionId: isEngineGlobal ? undefined : enginePartitionId || undefined,
+    gameMap: userGameName,
+    gamePartitionId: isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined
+  };
   const invalidGameDirty = gameDirty.filter((fieldId) => {
     const field = userGameFields.find((candidate) => candidate.id === fieldId);
     return Boolean(field && !settingValueIsValid(field, gameDraft[fieldId] ?? field.default ?? ""));
   });
   const serverCustomDirty = changedKeys(serverCustomValues, serverCustomDraft, serverCustomFields);
+  const serverCustomValuesReady = Boolean(userGameName) && serverCustomValuesTargetKey === userGameTargetKey;
   const invalidServerCustomDirty = serverCustomDirty.filter((fieldId) => {
     const field = serverCustomFields.find((candidate) => candidate.id === fieldId);
     return Boolean(field && !settingValueIsValid(field, serverCustomDraft[fieldId] ?? field.default ?? ""));
   });
+  // The Modifiers editor shows UserEngine, UserGame, Custom Settings and the
+  // Spice Field settings as one list grouped by topic. Each source keeps its
+  // own draft, validation and save, because each is written to its own file.
+  const modifierTargetKey = userGameTargetKey || engineTargetKey;
+  const modifierTargetLabel = userGameTargets.find((target) => target.key === modifierTargetKey)?.label || "Global";
+  const overrideField = serverCustomFields.find((field) => field.id === "override_fiefdom_map_limits");
+  const showSubFiefLimit = normalizeBooleanText(serverCustomDraft.override_fiefdom_map_limits ?? overrideField?.default ?? "False") === "True";
+  const visibleCustomFields = showSubFiefLimit ? serverCustomFields : serverCustomFields.filter((field) => field.id !== "fiefdom_limit");
+  const modifierSources: ModifierSourceState[] = [
+    { source: "engine", label: "UserEngine", file: "UserEngine.ini", fields: engineFields, draft: engineDraft, setDraft: setEngineDraft, dirty: engineDirty, invalid: [] },
+    { source: "game", label: "UserGame", file: "UserGame.ini", fields: userGameFields, draft: gameDraft, setDraft: setGameDraft, dirty: gameDirty, invalid: invalidGameDirty },
+    { source: "serverCustom", label: "Custom Settings", file: "ServerCustomSettings.ini", fields: visibleCustomFields, draft: serverCustomDraft, setDraft: setServerCustomDraft, dirty: serverCustomDirty, invalid: invalidServerCustomDirty },
+    // Overmap hosts no spice fields, so their settings are left out there.
+    { source: "spice", label: "Spice Fields", file: "UserGame.ini", fields: isUserGameOvermap ? [] : spiceFieldSettings, draft: spiceFieldDraft, setDraft: setSpiceFieldDraft, dirty: spiceFieldsDirty, invalid: invalidSpiceFieldsDirty }
+  ];
+  // Field ids are unique across the four sources (the schema keeps them apart
+  // and Spice Fields are excluded from userGameFields above); if one ever
+  // repeats, the first source keeps it rather than showing two controls that
+  // write to one value.
+  const modifierSourceById = new globalThis.Map<string, ModifierSourceState>();
+  for (const source of modifierSources) for (const field of source.fields) if (!modifierSourceById.has(field.id)) modifierSourceById.set(field.id, source);
+  const modifierEntries = modifierSources.flatMap((source) => source.fields.filter((field) => modifierSourceById.get(field.id) === source).map((field) => ({ field, source: source.source })));
+  const modifierValues: Record<string, string> = Object.fromEntries(modifierEntries.map(({ field }) => [field.id, modifierSourceById.get(field.id)?.draft[field.id] ?? field.default ?? ""]));
+  const modifierChanged = (field: UserSettingField) => isModifiedFromDefault(field, modifierValues[field.id] ?? "");
+  const modifierSearchMatches = new Set(filterSettingsFields(modifierEntries.map((entry) => entry.field), modifierFilter).map((field) => field.id));
+  const modifierTopicSummaries = groupFieldsByTopic(modifierEntries).map((group) => ({ ...group, changed: group.entries.filter(({ field }) => modifierChanged(field)).length }));
+  // A topic the current target has no fields in falls back to all topics.
+  const activeModifierTopic = modifierTopicSummaries.some((group) => group.topic === modifierTopic) ? modifierTopic : "all";
+  const visibleModifierEntries = modifierEntries.filter(({ field }) =>
+    (activeModifierTopic === "all" || modifierTopicFor(field) === activeModifierTopic)
+    && modifierSearchMatches.has(field.id)
+    && (modifierQuickFilter !== "changed" || modifierChanged(field))
+    && (modifierQuickFilter !== "client" || Boolean(field.clientFile)));
+  const visibleModifierGroups = groupFieldsByTopic(visibleModifierEntries);
+  // Custom Settings are spread over several topics; their file note shows once,
+  // on the first visible group that holds one.
+  const customSettingsNoteTopic = visibleModifierGroups.find((group) => group.entries.some((entry) => entry.source === "serverCustom"))?.topic;
+  const dirtyModifierSources = modifierSources.filter((source) => source.dirty.length > 0);
+  const modifierDirtyCount = dirtyModifierSources.reduce((total, source) => total + source.dirty.length, 0);
+  function changeModifier(fieldId: string, value: string) {
+    modifierSourceById.get(fieldId)?.setDraft((current) => ({ ...current, [fieldId]: value }));
+  }
+  async function saveModifierSource(source: string, save: () => Promise<void>) {
+    if (savingModifierSourcesRef.current.has(source)) return;
+    savingModifierSourcesRef.current.add(source);
+    setSavingModifierSources([...savingModifierSourcesRef.current]);
+    try {
+      await save();
+    } finally {
+      savingModifierSourcesRef.current.delete(source);
+      setSavingModifierSources([...savingModifierSourcesRef.current]);
+    }
+  }
+  function discardModifierDrafts() {
+    modifierDiscardSeqRef.current += 1;
+    setEngineDraft(engineValues);
+    setGameDraft(gameValues);
+    setServerCustomDraft(serverCustomValues);
+    setSpiceFieldDraft(spiceFieldValues);
+  }
+  function clearModifierFilters() {
+    setModifierFilter("");
+    setModifierQuickFilter("all");
+    setModifierTopic("all");
+  }
   // The download buttons report how many settings each client ini actually carries.
   // Count the generated file rather than the drafts: downloads reflect saved state
   // and include only non-default values explicitly classified as client-required.
   useEffect(() => {
-    if (!modifiersOpen || (settingsTab !== "engine" && settingsTab !== "game")) return undefined;
+    if (!modifiersOpen || settingsTab !== "modifiers") return undefined;
     let cancelled = false;
     const engineMap = isEngineGlobal ? undefined : engineMapName;
     const enginePartition = isEngineGlobal ? undefined : enginePartitionId || undefined;
@@ -2025,11 +2151,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const primarySietchDirty = Boolean(primarySurvivalSietch && primarySietchDraft && (primarySietchDraft.displayName !== primarySurvivalSietch.displayName || sietchPasswordDraftChanged(primarySurvivalSietch, primarySietchDraft, Boolean(sietchPasswordTouched[primarySurvivalSietch.partitionId]))));
   const rawEngineDirty = normalizeRawIniContent(rawEngine) !== normalizeRawIniContent(rawEngineOriginal);
   const rawGameDirty = normalizeRawIniContent(rawGame) !== normalizeRawIniContent(rawGameOriginal);
+  // Form edits are listed in the editor's own save bar; this covers the raw
+  // Advanced editor.
   const modifierDirtySummary = [
-    engineDirty.length ? `${engineDirty.length} UserEngine value${engineDirty.length === 1 ? "" : "s"}` : "",
-    gameDirty.length ? `${gameDirty.length} UserGame value${gameDirty.length === 1 ? "" : "s"}` : "",
-    serverCustomDirty.length ? `${serverCustomDirty.length} Custom Settings value${serverCustomDirty.length === 1 ? "" : "s"}` : "",
-    spiceFieldsDirty.length ? `${spiceFieldsDirty.length} Spice Field setting${spiceFieldsDirty.length === 1 ? "" : "s"}` : "",
     rawEngineDirty ? "UserEngine.ini" : "",
     rawGameDirty ? "UserGame.ini" : ""
   ].filter(Boolean).join(", ");
@@ -2053,13 +2177,11 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const defaultPartition = name === "Survival_1" || name === "PolarCap_1" || /^DeepDesert_/i.test(name) ? "" : /^Overmap$/i.test(name) ? "2" : rowPartition;
     clearMapActionResultForTarget(mapResultTarget(name, defaultPartition));
     setSelectedPartitionId(defaultPartition);
-    setSelectedGameCategory("");
     setMemory(memoryInputValue(String(row.memory || "")));
     if (name === "PolarCap_1") {
       setPolarWorldDraft(null);
       setPolarCombatDraft({});
     }
-    void loadSelectedSettings(name, defaultPartition || undefined).catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
   function selectMapPartition(map: string, row: Record<string, unknown>) {
     const partitionId = String(row.partitionId || "").trim();
@@ -2072,9 +2194,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     clearMapActionResultForTarget(mapResultTarget(map, partitionId));
     setSelectedMapName(map);
     setSelectedPartitionId(partitionId);
-    setSelectedGameCategory("");
     setMemory(memoryInputValue(partitionMemoryValue(memoryText, partitionId, String(parent?.memory || ""), map)));
-    void loadSelectedSettings(map, partitionId).catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
   function selectSietch(row: SietchRow) {
     if (selectedMapName === "Survival_1" && selectedPartitionId === row.partitionId) {
@@ -2086,65 +2206,50 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     clearMapActionResultForTarget(mapResultTarget("Survival_1", row.partitionId));
     setSelectedMapName("Survival_1");
     setSelectedPartitionId(row.partitionId);
-    setSelectedGameCategory("");
     setMemory(memoryInputValue(partitionMemoryValue(memoryText, row.partitionId, String(parent?.memory || ""))));
-    void loadSelectedSettings("Survival_1", row.partitionId).catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
   function selectPartition(next: string) {
     setSelectedPartitionId(next);
-    setSelectedGameCategory("");
-    if (selectedMapName) void loadSelectedSettings(selectedMapName, next || undefined).catch((error) => onError(error instanceof Error ? error.message : String(error)));
   }
-  function selectUserGameTarget(next: string) {
-    // A Target change invalidates every request issued for the previous
-    // Target, even when an unsaved draft deliberately prevents us from
-    // starting a replacement load below. Otherwise that older response can
-    // still resolve afterward and overwrite the draft we are preserving.
-    spiceFieldRequestSeqRef.current += 1;
-    const target = userGameTargets.find((item) => item.key === next);
-    if (!target) {
-      setUserGameMapName("");
-      setUserGamePartitionId("");
-      setSelectedGameCategory("");
-      setGameValues({});
-      setGameDraft({});
-      setServerCustomValues({});
-      setServerCustomDraft({});
-      // Deselecting reverts Spice Fields to Global too, matching §8.2 of
-      // docs/design/spice-fields-per-map-scoping-l1-design-2026-09-21.md --
-      // unless there's an unsaved Spice Fields draft, in which case this is
-      // reached from the *other* tab this selector lives on, and clobbering
-      // it silently (the operator isn't even looking at the Spice Fields tab
-      // right now) is the exact cross-tab data-loss hazard this guard exists
-      // for. spiceFieldValuesReady naturally goes false until the operator
-      // either discards (see the Discard Changes button, which re-syncs) or
-      // saves, so nothing can write this stale draft to the wrong scope.
-      if (!spiceFieldsDirty.length) void loadSpiceFieldSettings().catch((error) => onError(error instanceof Error ? error.message : String(error)));
-      return;
-    }
-    setUserGameMapName(target.map);
-    setUserGamePartitionId(target.partitionId);
-    setSelectedGameCategory("");
-    setSelectedServerCustomCategory("");
-    const loader = settingsTab === "serverCustom" ? loadSelectedServerCustomSettings : loadSelectedSettings;
-    void loader(target.map, target.partitionId || undefined).catch((error) => onError(error instanceof Error ? error.message : String(error)));
-    // Spice Fields reloads for whichever target this shared selector just
-    // picked, independent of settingsTab -- this selector lives on the
-    // UserGame and Custom Settings tabs, but the settings it scopes render on
-    // the separate Spice Fields tab, so keeping it in sync here (not gated
-    // on the active tab) means it's already correct the moment an operator
-    // navigates there. Skipped when there's an unsaved Spice Fields draft --
-    // see the matching comment in the deselect branch above; the operator may
-    // not even be on that tab to notice their edits vanish.
-    if (!spiceFieldsDirty.length) void loadSpiceFieldSettings(target.map, target.partitionId || undefined).catch((error) => onError(error instanceof Error ? error.message : String(error)));
-  }
-  function selectEngineTarget(next: string) {
+  // One "Applies To" target for UserEngine, UserGame, Custom Settings and the
+  // Spice Field settings. Switching asks first when any of them has unsaved
+  // edits: they belong to the previous target, and keeping them would let a
+  // Save write them to the newly picked one.
+  async function selectModifierTarget(next: string) {
+    if (next === modifierTargetKey) return;
     const target = userGameTargets.find((item) => item.key === next);
     if (!target) return;
+    const pending = engineDirty.length + gameDirty.length + serverCustomDirty.length + spiceFieldsDirty.length;
+    if (pending) {
+      const confirmed = await confirmAction(`${pending} unsaved modifier change${pending === 1 ? "" : "s"} for ${modifierTargetLabel} will be discarded.`, {
+        title: "Discard Unsaved Changes?",
+        confirmLabel: "Discard And Switch",
+        cancelLabel: "Keep Editing",
+        danger: true
+      });
+      if (!confirmed) return;
+    }
+    // A target change invalidates every Spice Field request issued for the
+    // previous target, so an older response cannot overwrite the new one.
+    spiceFieldRequestSeqRef.current += 1;
+    const seq = ++modifierTargetSeqRef.current;
+    const isCurrent = () => seq === modifierTargetSeqRef.current;
+    const partitionId = target.partitionId || undefined;
+    const report = (error: unknown) => onError(error instanceof Error ? error.message : String(error));
+    // Drop the previous target's values and drafts now, so a load that fails
+    // leaves a clean, not-ready source instead of edits that would save here.
+    for (const [setValues, setDraft] of [[setEngineValues, setEngineDraft], [setGameValues, setGameDraft], [setServerCustomValues, setServerCustomDraft], [setSpiceFieldValues, setSpiceFieldDraft]] as const) {
+      setValues({});
+      setDraft({});
+    }
     setEngineMapName(target.map);
     setEnginePartitionId(target.partitionId);
-    setSelectedEngineCategory("");
-    void loadSelectedEngineSettings(target.map, target.partitionId || undefined).catch((error) => onError(error instanceof Error ? error.message : String(error)));
+    setUserGameMapName(target.map);
+    setUserGamePartitionId(target.partitionId);
+    void loadSelectedEngineSettings(target.map, partitionId, isCurrent).catch(report);
+    void loadSelectedSettings(target.map, partitionId, isCurrent).catch(report);
+    void loadSelectedServerCustomSettings(target.map, partitionId, isCurrent).catch(report);
+    void loadSpiceFieldSettings(target.map, partitionId).catch(report);
   }
   async function refreshDeferredRestartPending() {
     try {
@@ -2177,6 +2282,13 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   async function saveEngine() {
     const isGlobal = engineMapName === "__global__";
     const scope = isGlobal ? "engine" : enginePartitionId ? "partitionEngine" : "mapEngine";
+    if (!engineValuesReady) return;
+    // The reload after the save is for this target only: one picked while the
+    // save runs has loaded its own values already.
+    const targetSeq = modifierTargetSeqRef.current;
+    const discardSeq = modifierDiscardSeqRef.current;
+    const editsSince = (draft: Record<string, string>) => discardSeq === modifierDiscardSeqRef.current ? draft : undefined;
+    const isCurrent = () => targetSeq === modifierTargetSeqRef.current;
     const choice = await confirmSettingsRestart("UserEngine", settingsRestartTarget(scope, engineMapName, enginePartitionId));
     if (choice === "cancel") return;
     await runTaskAndRefresh(
@@ -2192,7 +2304,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "UserEngine Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope) : undefined, restartAcceptedMessage: "Changes saved successfully. The maps are restarting and should be back up soon." }
     );
-    await loadSelectedEngineSettings(engineMapName, enginePartitionId || undefined);
+    if (isCurrent()) await loadSelectedEngineSettings(engineMapName, enginePartitionId || undefined, isCurrent, editsSince(engineDraft));
     await refreshDeferredRestartPending();
   }
   async function saveSelectedMapSettings(row: Record<string, unknown>) {
@@ -2674,10 +2786,14 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     });
   }
   async function saveGame() {
-    if (!userGameName || invalidGameDirty.length) return;
+    if (!userGameName || invalidGameDirty.length || !gameValuesReady) return;
     const scope = isUserGameGlobal ? "global" : effectiveUserGamePartitionId ? "partition" : "map";
     const map = isUserGameGlobal ? "Survival_1" : userGameName;
     const partitionId = isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined;
+    const targetSeq = modifierTargetSeqRef.current;
+    const discardSeq = modifierDiscardSeqRef.current;
+    const editsSince = (draft: Record<string, string>) => discardSeq === modifierDiscardSeqRef.current ? draft : undefined;
+    const isCurrent = () => targetSeq === modifierTargetSeqRef.current;
     const choice = await confirmSettingsRestart("UserGame", settingsRestartTarget(scope, map, partitionId));
     if (choice === "cancel") return;
     await runTaskAndRefresh(
@@ -2686,14 +2802,18 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "UserGame Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope, map, partitionId) : undefined, restartAcceptedMessage: "Changes saved successfully. The maps are restarting and should be back up soon." }
     );
-    await loadSelectedSettings(userGameName, partitionId);
+    if (isCurrent()) await loadSelectedSettings(userGameName, partitionId, isCurrent, editsSince(gameDraft));
     await refreshDeferredRestartPending();
   }
   async function saveServerCustom() {
-    if (!userGameName || invalidServerCustomDirty.length) return;
+    if (!userGameName || invalidServerCustomDirty.length || !serverCustomValuesReady) return;
     const scope = isUserGameGlobal ? "serverCustomGlobal" : effectiveUserGamePartitionId ? "serverCustomPartition" : "serverCustomMap";
     const map = isUserGameGlobal ? "Survival_1" : userGameName;
     const partitionId = isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined;
+    const targetSeq = modifierTargetSeqRef.current;
+    const discardSeq = modifierDiscardSeqRef.current;
+    const editsSince = (draft: Record<string, string>) => discardSeq === modifierDiscardSeqRef.current ? draft : undefined;
+    const isCurrent = () => targetSeq === modifierTargetSeqRef.current;
     const choice = await confirmSettingsRestart("ServerSettings", settingsRestartTarget(scope, map, partitionId));
     if (choice === "cancel") return;
     await runTaskAndRefresh(
@@ -2702,7 +2822,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "Custom Settings Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope, map, partitionId) : undefined, restartAcceptedMessage: "Changes saved successfully. The affected maps are restarting and should be back up soon." }
     );
-    await loadSelectedServerCustomSettings(userGameName, partitionId);
+    if (isCurrent()) await loadSelectedServerCustomSettings(userGameName, partitionId, isCurrent, editsSince(serverCustomDraft));
     await refreshDeferredRestartPending();
   }
   async function saveSpiceFields() {
@@ -2715,6 +2835,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const scope = spiceIsGlobal ? "global" : effectiveUserGamePartitionId ? "partition" : "map";
     const map = spiceIsGlobal ? "Survival_1" : userGameName;
     const partitionId = spiceIsGlobal ? undefined : effectiveUserGamePartitionId || undefined;
+    const targetSeq = modifierTargetSeqRef.current;
+    const discardSeq = modifierDiscardSeqRef.current;
+    const editsSince = (draft: Record<string, string>) => discardSeq === modifierDiscardSeqRef.current ? draft : undefined;
     const choice = await confirmSettingsRestart("UserGame", settingsRestartTarget(scope, map, partitionId));
     if (choice === "cancel") return;
     await runTaskAndRefresh(
@@ -2723,7 +2846,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       "Spice Fields Saved",
       { resultScope: "modifiers", startupTargets: choice === "immediate" ? modifierStartupTargets(scope, map, partitionId) : undefined, restartAcceptedMessage: "Changes saved successfully. The maps are restarting and should be back up soon." }
     );
-    await loadSpiceFieldSettings(spiceIsGlobal ? undefined : userGameName, partitionId);
+    // A target picked meanwhile has started its own Spice Field load, which
+    // also drops any request issued before it.
+    if (targetSeq === modifierTargetSeqRef.current) await loadSpiceFieldSettings(spiceIsGlobal ? undefined : userGameName, partitionId, editsSince(spiceFieldDraft));
     await refreshDeferredRestartPending();
   }
   async function saveRaw(kind: "engine" | "game") {
@@ -2868,6 +2993,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     if (!modifierSettingsLoaded) return;
     if (advancedOpen) {
       setAdvancedOpen(false);
+      setModifiersOpen(true);
       return;
     }
     await loadUserEngine();
@@ -3280,99 +3406,86 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     </div>}
     <div className={`playerAdmin_toggle maps-modifiers-toggle ${modifiersOpen && modifiersAvailable ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" disabled={!modifiersAvailable} title={modifiersAvailable ? undefined : "Modifier settings are loading independently of live map status."} aria-label={modifiersOpen && modifiersAvailable ? "Collapse Interactive Modifiers" : "Expand Interactive Modifiers"} onClick={toggleModifiers}>{modifiersOpen && modifiersAvailable ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Interactive Modifiers</span></button>
-      {modifiersOpen && modifiersAvailable && <div className="playerAdmin_toggleBody">
+    {modifiersOpen && modifiersAvailable && <section className="modifier-editor playerAdmin_toggleBody" aria-label="Gameplay modifiers">
       <div className="settings-tabs-row">
-        <div className="settings-tabs" role="tablist" aria-label="Interactive modifier editor">
-          <button className={settingsTab === "engine" ? "active" : ""} role="tab" aria-selected={settingsTab === "engine"} onClick={() => setSettingsTab("engine")}>UserEngine</button>
-          <button className={settingsTab === "game" ? "active" : ""} role="tab" aria-selected={settingsTab === "game"} onClick={() => setSettingsTab("game")}>UserGame</button>
-          <button className={settingsTab === "serverCustom" ? "active" : ""} role="tab" aria-selected={settingsTab === "serverCustom"} onClick={() => { setSettingsTab("serverCustom"); if (userGameName) void loadSelectedServerCustomSettings(userGameName, isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined).catch(() => undefined); }}>Custom Settings</button>
-          <button className={settingsTab === "spicefields" ? "active" : ""} role="tab" aria-selected={settingsTab === "spicefields"} onClick={() => { setSettingsTab("spicefields"); void loadSpicefields().catch(() => undefined); }}>Spice Fields</button>
+        <div className="settings-tabs" role="tablist" aria-label="Modifier editor">
+          <button className={settingsTab === "modifiers" ? "active" : ""} role="tab" aria-selected={settingsTab === "modifiers"} onClick={() => setSettingsTab("modifiers")}>Gameplay Modifiers</button>
+          <button className={settingsTab === "spicefields" ? "active" : ""} role="tab" aria-selected={settingsTab === "spicefields"} onClick={() => { setSettingsTab("spicefields"); void loadSpicefields().catch(() => undefined); }}>Active Spice Fields</button>
           <button className={settingsTab === "choam" ? "active" : ""} role="tab" aria-selected={settingsTab === "choam"} onClick={() => { setSettingsTab("choam"); void loadChoamTerminals().catch(() => undefined); }}>CHOAM Terminals</button>
         </div>
-        {(settingsTab === "engine" || settingsTab === "game") && <div className="settings-download-buttons">
+        {settingsTab === "modifiers" && <div className="settings-download-buttons">
           <InfoTooltip id="client-ini-download-help" label="About Client Configuration Downloads">Some modifiers must match on the server and each player&apos;s client. Save changes first, then close Dune: Awakening and back up the existing files. Merge the generated Game.ini and Engine.ini sections into their matching files under Saved/Config/Windows. Only non-default settings known to require client configuration are included.</InfoTooltip>
-          <button className="settings-download-button" type="button" title={!isEngineGlobal ? "Download client Engine.ini for the selected UserEngine target" : "Download client Engine.ini for global UserEngine values"} onClick={() => run(downloadClientEngineIni)}><Download size={16} /> Engine.ini{clientIniCounts.engine === null ? "" : ` (${clientIniCounts.engine})`}</button>
-          <button className="settings-download-button" type="button" title={userGameName && !isUserGameGlobal ? "Download client Game.ini for the selected UserGame target" : "Download client Game.ini for global UserGame values"} onClick={() => run(downloadClientGameIni)}><Download size={16} /> Game.ini{clientIniCounts.game === null ? "" : ` (${clientIniCounts.game})`}</button>
+          <button className="settings-download-button" type="button" title={!isEngineGlobal ? "Download client Engine.ini for the selected target" : "Download client Engine.ini for global values"} onClick={() => run(downloadClientEngineIni)}><Download size={16} /> Engine.ini{clientIniCounts.engine === null ? "" : ` (${clientIniCounts.engine})`}</button>
+          <button className="settings-download-button" type="button" title={!isUserGameGlobal ? "Download client Game.ini for the selected target" : "Download client Game.ini for global values"} onClick={() => run(downloadClientGameIni)}><Download size={16} /> Game.ini{clientIniCounts.game === null ? "" : ` (${clientIniCounts.game})`}</button>
         </div>}
       </div>
-      {settingsTab === "engine" ? <>
-        <div className="settings-selector-row">
-          <label className="compact-select">Target<select value={engineTargetKey} onChange={(event) => selectEngineTarget(event.target.value)}>{userGameTargets.map((target) => <option key={target.key} value={target.key}>{target.label}</option>)}</select></label>
-          <label className="compact-select">Modifier Category<select disabled={!engineGroups.length} value={activeEngineCategory} onChange={(event) => setSelectedEngineCategory(event.target.value)}>{engineGroups.length ? engineGroups.map(([category, fields]) => <option key={category} value={category}>{category} ({fields.length})</option>) : <option value="">--</option>}</select></label>
+      {settingsTab === "modifiers" ? <>
+        <div className="modifier-scope-bar" ref={modifierScopeBarRef}>
+          <label className="compact-select modifier-scope-select">Applies To<select value={modifierTargetKey} onChange={(event) => run(() => selectModifierTarget(event.target.value))}>{userGameTargets.map((target) => <option key={target.key} value={target.key}>{target.label}</option>)}</select></label>
+          <p className="modifier-scope-hint">{isUserGameGlobal ? "Server-wide values for every map and partition." : `Values for ${modifierTargetLabel} only.`}</p>
           <div className="modifier-search-tools">
-            <input className="modifier-filter-input" aria-label="Filter Modifiers" value={modifierFilter} onChange={(event) => setModifierFilter(event.target.value)} placeholder="Filter modifiers" />
+            <input className="modifier-filter-input" type="search" aria-label="Search Modifiers" value={modifierFilter} onChange={(event) => setModifierFilter(event.target.value)} placeholder="Search all modifiers" />
             <div className="catalog-view-toggle" aria-label="Modifier view">
               <button type="button" className={modifierViewMode === "grid" ? "active" : ""} title="Grid view" aria-label="Grid view" aria-pressed={modifierViewMode === "grid"} onClick={() => setModifierViewMode("grid")}><Grid2X2 size={17} /></button>
               <button type="button" className={modifierViewMode === "list" ? "active" : ""} title="List view" aria-label="List view" aria-pressed={modifierViewMode === "list"} onClick={() => setModifierViewMode("list")}><List size={18} /></button>
             </div>
           </div>
         </div>
-        <SettingsCardGrid fields={filteredEngineFields} values={engineDraft} onChange={(id, value) => setEngineDraft({ ...engineDraft, [id]: value })} viewMode={modifierViewMode} emptyMessage={modifierEmptyMessage(!!schema, engineFields.length, modifierFilter, activeEngineCategory)} />
-        <div className="action-row"><button disabled={!engineDirty.length} onClick={() => run(saveEngine)}>Save</button><button disabled={!engineDirty.length} onClick={() => setEngineDraft(engineValues)}>Discard Changes</button><button className="settings-reset-all-button" disabled={!engineFields.length} title="Set every UserEngine setting on this tab back to its default value" onClick={() => run(() => resetAllToDefaults("engine"))}>Restore Defaults</button></div>
-      </> : settingsTab === "game" ? <>
-        <div className="settings-selector-row">
-          <label className="compact-select">Target<select value={userGameTargetKey} onChange={(event) => selectUserGameTarget(event.target.value)}><option value="">Select Map Or Partition</option>{userGameTargets.map((target) => <option key={target.key} value={target.key}>{target.label}</option>)}</select></label>
-          <label className="compact-select">Modifier Category<select disabled={!userGameName} value={activeGameCategory} onChange={(event) => setSelectedGameCategory(event.target.value)}>{gameGroups.map(([category, fields]) => <option key={category} value={category}>{category} ({fields.length})</option>)}</select></label>
-          <div className="modifier-search-tools">
-            <input className="modifier-filter-input" disabled={!userGameName} aria-label="Filter Modifiers" value={modifierFilter} onChange={(event) => setModifierFilter(event.target.value)} placeholder="Filter modifiers" />
-            <div className="catalog-view-toggle" aria-label="Modifier view">
-              <button type="button" className={modifierViewMode === "grid" ? "active" : ""} title="Grid view" aria-label="Grid view" aria-pressed={modifierViewMode === "grid"} onClick={() => setModifierViewMode("grid")}><Grid2X2 size={17} /></button>
-              <button type="button" className={modifierViewMode === "list" ? "active" : ""} title="List view" aria-label="List view" aria-pressed={modifierViewMode === "list"} onClick={() => setModifierViewMode("list")}><List size={18} /></button>
+        <div className="modifier-layout">
+          <nav className="modifier-topics" aria-label="Modifier topics">
+            <button type="button" className={activeModifierTopic === "all" ? "active" : ""} aria-pressed={activeModifierTopic === "all"} onClick={() => setModifierTopic("all")}><span>All Modifiers</span><span className="modifier-topic-count">{modifierEntries.length}</span></button>
+            {modifierTopicSummaries.map((group) => <button type="button" key={group.topic} className={activeModifierTopic === group.topic ? "active" : ""} aria-pressed={activeModifierTopic === group.topic} onClick={() => setModifierTopic(group.topic)}>
+              <span>{group.label}</span>
+              {group.changed > 0 && <span className="modifier-topic-changed" title={`${group.changed} changed from default`} aria-label={`${group.changed} changed from default`} />}
+              <span className="modifier-topic-count">{group.entries.length}</span>
+            </button>)}
+          </nav>
+          <div className="modifier-topic-content">
+            <div className="modifier-quick-filters" role="group" aria-label="Modifier filter">
+              {([["all", "All"], ["changed", "Changed From Default"], ["client", "Needs Client Config"]] as const).map(([value, label]) => <button type="button" key={value} className={modifierQuickFilter === value ? "active" : ""} aria-pressed={modifierQuickFilter === value} onClick={() => setModifierQuickFilter(value)}>{label}</button>)}
+            </div>
+            {isUserGameOvermap && (activeModifierTopic === "all" || activeModifierTopic === "resources") && <p className="muted modifier-note"><Info size={14} aria-hidden="true" /> Overmap doesn&apos;t host spice fields, so Spice Field settings are not shown for this target.</p>}
+            {(!engineValuesReady || !gameValuesReady || !serverCustomValuesReady || (!isUserGameOvermap && !spiceFieldValuesReady)) && <p className="muted modifier-note">Loading modifier values for {modifierTargetLabel}. Saving is available once they have loaded.</p>}
+            {!schema ? <div className="empty">Settings schema is loading.</div>
+              : !modifierEntries.length ? <div className="empty">No modifiers available for this target.</div>
+              : !visibleModifierEntries.length ? <div className="empty">{modifierQuickFilter === "changed" && !modifierFilter.trim() ? "Every setting here is at its default value." : modifierQuickFilter === "client" && !modifierFilter.trim() ? "No setting here needs client configuration." : "No modifiers match your search."} <button type="button" className="secondary" onClick={clearModifierFilters}>Show All Modifiers</button></div>
+              : visibleModifierGroups.map((group) => <section className="modifier-topic-group" key={group.topic} aria-labelledby={`modifier-topic-${group.topic}`}>
+                <header>
+                  <h3 id={`modifier-topic-${group.topic}`}>{group.label}</h3>
+                  <span className="muted">{group.entries.length} setting{group.entries.length === 1 ? "" : "s"}</span>
+                  <span className="modifier-topic-sources" title="Files these settings are saved to">{[...new Set(group.entries.map((entry) => modifierSourceById.get(entry.field.id)?.file))].join(" · ")}</span>
+                </header>
+                {group.topic === customSettingsNoteTopic && <p className="muted modifier-note"><Info size={14} aria-hidden="true" /> Custom Settings are official Patch 1.5 settings stored in <code>Saved/Config/LinuxServer/ServerCustomSettings.ini</code>. Dune Docker keeps <code>DifficultyLevel=Custom</code> and preserves unmanaged file values.</p>}
+                {group.entries.some((entry) => entry.source === "spice") && <p className="muted modifier-note"><Info size={14} aria-hidden="true" /> Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; the Spice Field settings here are the supported controls that remain.</p>}
+                {group.topic === "combat" && group.entries.some(({ field }) => COMBAT_SETTING_IDS.includes(field.id)) && <CombatSettingsNotice row={selectedCombatSettings} hasUnsavedChanges={gameDirty.length > 0 || serverCustomDirty.length > 0} />}
+                <SettingsCardGrid fields={group.entries.map((entry) => entry.field)} values={modifierValues} onChange={changeModifier} viewMode={modifierViewMode} matchRegionControls={[
+                  { fieldId: CORIOLIS_CYCLE_START_HOUR_FIELD_ID, enabled: coriolisHour.matchesRegion, available: coriolisHourMatchRegionAvailable, regionLabel: serverRegion, regionValueLabel: coriolisHourRegionValueLabel(coriolisHour.regionValue), onToggle: coriolisHour.setManualOverride },
+                  { fieldId: CORIOLIS_CYCLE_START_DAY_FIELD_ID, enabled: coriolisDay.matchesRegion, available: coriolisDayMatchRegionAvailable, regionLabel: serverRegion, regionValueLabel: coriolisDayRegionValueLabel(coriolisDay.regionValue), onToggle: coriolisDay.setManualOverride }
+                ]} />
+              </section>)}
+            {dirtyModifierSources.length > 0 && <div className="modifier-save-bar" role="region" aria-label="Unsaved modifier changes">
+              <p><strong>{modifierDirtyCount} unsaved change{modifierDirtyCount === 1 ? "" : "s"}</strong> <span className="muted">for {modifierTargetLabel}: {dirtyModifierSources.map((source) => `${source.label} (${source.dirty.length})`).join(", ")}</span></p>
+              {dirtyModifierSources.some((source) => source.invalid.length > 0) && <p className="error">Enter a supported value within the displayed range before saving.</p>}
+              <div className="action-row">
+                {engineDirty.length > 0 && <button disabled={!engineValuesReady || savingModifierSources.includes("engine")} onClick={() => run(() => saveModifierSource("engine", saveEngine))}>Save UserEngine</button>}
+                {gameDirty.length > 0 && <button disabled={invalidGameDirty.length > 0 || !gameValuesReady || savingModifierSources.includes("game")} onClick={() => run(() => saveModifierSource("game", saveGame))}>Save UserGame</button>}
+                {serverCustomDirty.length > 0 && <button disabled={invalidServerCustomDirty.length > 0 || !serverCustomValuesReady || savingModifierSources.includes("serverCustom")} onClick={() => run(() => saveModifierSource("serverCustom", saveServerCustom))}>Save Custom Settings</button>}
+                {spiceFieldsDirty.length > 0 && <button disabled={isUserGameOvermap || invalidSpiceFieldsDirty.length > 0 || !spiceFieldValuesReady || savingModifierSources.includes("spice")} onClick={() => run(() => saveModifierSource("spice", saveSpiceFields))}>Save Spice Fields</button>}
+                <button className="secondary" disabled={savingModifierSources.length > 0} title={savingModifierSources.length > 0 ? "Available once the running save has finished." : undefined} onClick={discardModifierDrafts}>Discard Changes</button>
+              </div>
+            </div>}
+            <div className="modifier-defaults-row">
+              <span className="muted">Restore defaults for {modifierTargetLabel}:</span>
+              <button className="settings-reset-all-button" disabled={!engineFields.length} title="Set every UserEngine setting back to its default value" onClick={() => run(() => resetAllToDefaults("engine"))}>UserEngine</button>
+              <button className="settings-reset-all-button" disabled={!userGameFields.length} title="Set every UserGame setting back to its default value" onClick={() => run(() => resetAllToDefaults("game"))}>UserGame</button>
+              <button className="settings-reset-all-button" disabled={!serverCustomFields.length} title="Set every Custom Setting back to its default value" onClick={() => setServerCustomDraft(Object.fromEntries(serverCustomFields.map((field) => [field.id, field.default ?? ""])))}>Custom Settings</button>
+              <button className="settings-reset-all-button" disabled={isUserGameOvermap || !spiceFieldSettings.length} title="Set every Spice Field setting back to its default value" onClick={() => setSpiceFieldDraft(Object.fromEntries(spiceFieldSettings.map((field) => [field.id, field.default ?? ""])))}>Spice Fields</button>
             </div>
           </div>
         </div>
-        {userGameName && filteredGameFields.some(field => ["partition_pvp_enabled", "partition_pve_enabled", "force_pvp_all_partitions", "legacy_pvp_enabled", "server_pve", "security_zones_enabled"].includes(field.id)) && <CombatSettingsNotice row={selectedCombatSettings} hasUnsavedChanges={gameDirty.length > 0} />}
-        {userGameName && <SettingsCardGrid fields={filteredGameFields} values={gameDraft} onChange={(id, value) => setGameDraft({ ...gameDraft, [id]: value })} viewMode={modifierViewMode} emptyMessage={modifierEmptyMessage(!!schema, userGameFields.length, modifierFilter, activeGameCategory)} matchRegionControls={[
-          { fieldId: CORIOLIS_CYCLE_START_HOUR_FIELD_ID, enabled: coriolisHour.matchesRegion, available: coriolisHourMatchRegionAvailable, regionLabel: serverRegion, regionValueLabel: coriolisHourRegionValueLabel(coriolisHour.regionValue), onToggle: coriolisHour.setManualOverride },
-          { fieldId: CORIOLIS_CYCLE_START_DAY_FIELD_ID, enabled: coriolisDay.matchesRegion, available: coriolisDayMatchRegionAvailable, regionLabel: serverRegion, regionValueLabel: coriolisDayRegionValueLabel(coriolisDay.regionValue), onToggle: coriolisDay.setManualOverride }
-        ]} />}
-        {invalidGameDirty.length > 0 && <p className="error">Enter a supported value within the displayed range before saving.</p>}
-        <div className="action-row"><button disabled={!gameDirty.length || !userGameName || invalidGameDirty.length > 0} onClick={() => run(saveGame)}>Save</button><button disabled={!gameDirty.length} onClick={() => setGameDraft(gameValues)}>Discard Changes</button><button className="settings-reset-all-button" disabled={!userGameName || !userGameFields.length} title="Set every UserGame setting on this tab back to its default value" onClick={() => run(() => resetAllToDefaults("game"))}>Restore Defaults</button></div>
-      </> : settingsTab === "serverCustom" ? <>
-        <div className="settings-selector-row">
-          <label className="compact-select">Target<select value={userGameTargetKey} onChange={(event) => selectUserGameTarget(event.target.value)}><option value="">Select Map Or Partition</option>{userGameTargets.map((target) => <option key={target.key} value={target.key}>{target.label}</option>)}</select></label>
-          <label className="compact-select">Setting Category<select disabled={!userGameName} value={activeServerCustomCategory} onChange={(event) => setSelectedServerCustomCategory(event.target.value)}>{serverCustomGroups.map(([category, fields]) => <option key={category} value={category}>{category} ({fields.length})</option>)}</select></label>
-          <div className="modifier-search-tools">
-            <input className="modifier-filter-input" disabled={!userGameName} aria-label="Filter Custom Settings" value={modifierFilter} onChange={(event) => setModifierFilter(event.target.value)} placeholder="Filter custom settings" />
-            <div className="catalog-view-toggle" aria-label="Custom Settings view">
-              <button type="button" className={modifierViewMode === "grid" ? "active" : ""} title="Grid view" aria-label="Grid view" aria-pressed={modifierViewMode === "grid"} onClick={() => setModifierViewMode("grid")}><Grid2X2 size={17} /></button>
-              <button type="button" className={modifierViewMode === "list" ? "active" : ""} title="List view" aria-label="List view" aria-pressed={modifierViewMode === "list"} onClick={() => setModifierViewMode("list")}><List size={18} /></button>
-            </div>
-          </div>
-        </div>
-        {userGameName && filteredServerCustomFields.some(field => field.id === "pvp_mode") && <CombatSettingsNotice row={selectedCombatSettings} hasUnsavedChanges={serverCustomDirty.length > 0} />}
-        {userGameName && <><p className="muted">Official Patch 1.5 settings stored in <code>Saved/Config/LinuxServer/ServerCustomSettings.ini</code>. Dune Docker keeps <code>DifficultyLevel=Custom</code> and preserves unmanaged file values.</p><SettingsCardGrid fields={filteredServerCustomFields} values={serverCustomDraft} onChange={(id, value) => setServerCustomDraft({ ...serverCustomDraft, [id]: value })} viewMode={modifierViewMode} emptyMessage={modifierEmptyMessage(!!schema, serverCustomFields.length, modifierFilter, activeServerCustomCategory)} /></>}
-        {invalidServerCustomDirty.length > 0 && <p className="error">Enter a supported value within the displayed range before saving.</p>}
-        <div className="action-row"><button disabled={!serverCustomDirty.length || !userGameName || invalidServerCustomDirty.length > 0} onClick={() => run(saveServerCustom)}>Save Custom Settings</button><button disabled={!serverCustomDirty.length} onClick={() => setServerCustomDraft(serverCustomValues)}>Discard Custom Settings Changes</button><button className="settings-reset-all-button" disabled={!userGameName || !serverCustomFields.length} title="Set every Server Setting on this tab back to its default value" onClick={() => setServerCustomDraft(Object.fromEntries(serverCustomFields.map((field) => [field.id, field.default ?? ""]))) }>Restore Custom Settings Defaults</button></div>
       </> : settingsTab === "spicefields" ? <>
         <SpicefieldsEditor rows={filteredActiveSpicefields} allRows={activeSpicefields} loaded={spicefieldsLoaded} filter={spicefieldFilter} result={spicefieldResult} onFilterChange={setSpicefieldFilter} onRefresh={() => run(loadSpicefields)} />
-        <section className="spicefield-settings-section" aria-labelledby="spicefield-settings-title">
-          <div className="spicefield-settings-heading">
-            <h3 id="spicefield-settings-title">Settings</h3>
-            <p className="spicefield-settings-scope"><strong>Editing:</strong> {spiceFieldsTargetLabel} <span className="spicefield-settings-scope-hint">(change Target in the UserGame or Custom Settings tab)</span></p>
-            <p>These settings apply to whichever Target is selected in the UserGame or Custom Settings tab -- server-wide (Global) when nothing is selected, or scoped to that specific map/partition once one is. Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; these are the supported controls that remain.</p>
-          </div>
-          <div className="modifier-search-tools spicefield-settings-tools">
-            <input className="modifier-filter-input" aria-label="Filter Spice Field Settings" value={spicefieldSettingsFilter} onChange={(event) => setSpicefieldSettingsFilter(event.target.value)} placeholder="Filter settings" />
-            <div className="catalog-view-toggle" aria-label="Spice Field Settings view">
-              <button type="button" className={modifierViewMode === "grid" ? "active" : ""} title="Grid view" aria-label="Grid view" aria-pressed={modifierViewMode === "grid"} onClick={() => setModifierViewMode("grid")}><Grid2X2 size={17} /></button>
-              <button type="button" className={modifierViewMode === "list" ? "active" : ""} title="List view" aria-label="List view" aria-pressed={modifierViewMode === "list"} onClick={() => setModifierViewMode("list")}><List size={18} /></button>
-            </div>
-          </div>
-          {isUserGameOvermap
-            ? <div className="empty spicefield-overmap-notice"><Info size={14} aria-hidden="true" /> Overmap doesn&apos;t host spice fields -- select Global, Hagga Basin, or Deep Desert in the UserGame or Custom Settings tab's Target selector to edit these.</div>
-            : <SettingsCardGrid fields={filteredSpiceFieldSettings} values={spiceFieldDraft} onChange={(id, value) => setSpiceFieldDraft({ ...spiceFieldDraft, [id]: value })} viewMode={modifierViewMode} emptyMessage={modifierEmptyMessage(!!schema, spiceFieldSettings.length, spicefieldSettingsFilter, "Settings")} />}
-          {invalidSpiceFieldsDirty.length > 0 && <p className="error">Enter a valid value for every changed setting before saving.</p>}
-          {!isUserGameOvermap && !spiceFieldValuesReady && spiceFieldsDirty.length > 0 && <p className="spicefield-settings-stale-notice">Target changed on another tab while this had unsaved edits, so these weren&apos;t discarded automatically -- they&apos;re still for the previous Target. Save is disabled until you Discard Changes, which also loads the new Target&apos;s Spice Field settings.</p>}
-          {/* Discard Changes deliberately has no isUserGameOvermap check, unlike
-              Save/Restore Defaults (/code-review high finding, 2026-09-24): if
-              Overmap is the current Target but the draft is a stale, dirty
-              leftover from a target picked before switching to Overmap (the
-              reload-skip above only fires while dirty), this is the only way
-              back -- disabling it too would trap the operator with no path to
-              a clean state. */}
-          <div className="action-row"><button disabled={isUserGameOvermap || !spiceFieldsDirty.length || invalidSpiceFieldsDirty.length > 0 || !spiceFieldValuesReady} onClick={() => run(saveSpiceFields)}>Save</button><button disabled={!spiceFieldsDirty.length} onClick={() => { setSpiceFieldDraft(spiceFieldValues); if (!spiceFieldValuesReady) void loadSpiceFieldSettings(isUserGameGlobal ? undefined : userGameName, isUserGameGlobal ? undefined : effectiveUserGamePartitionId || undefined).catch((error) => onError(error instanceof Error ? error.message : String(error))); }}>Discard Changes</button><button className="settings-reset-all-button" disabled={isUserGameOvermap || !spiceFieldSettings.length} title="Set every setting on this tab back to its default value" onClick={() => setSpiceFieldDraft(Object.fromEntries(spiceFieldSettings.map((field) => [field.id, field.default ?? ""])))}>Restore Defaults</button></div>
-        </section>
+        <p className="muted modifier-note"><Info size={14} aria-hidden="true" /> Spice Field settings are under Gameplay Modifiers. <button type="button" className="secondary" onClick={() => { setSettingsTab("modifiers"); setModifierTopic("resources"); }}>Open Resources, Spice &amp; Loot</button></p>
       </> : <>
         <ChoamTerminalsEditor
           overview={choamOverview}
@@ -3383,7 +3496,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
           onSavePosition={(center, position, playerId) => run(() => saveChoamPosition(center, position, playerId))}
           onResetPosition={(center) => run(() => resetChoamPosition(center))}
         />
-      </>}</div>}
+      </>}
+    </section>}
     </div>
     <div className={`playerAdmin_toggle maps-advanced-toggle ${advancedOpen && advancedAvailable ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" disabled={!advancedAvailable} onClick={() => run(toggleAdvanced)}>{advancedOpen && advancedAvailable ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Advanced</span></button>
@@ -3819,6 +3933,17 @@ const CHOAM_CAPTURE_TIMEOUT_SECONDS = 150;
 const CHOAM_HEARTBEAT_SECONDS = 60;
 const CHOAM_CAPTURE_POLL_MS = 3000;
 
+type ModifierSourceState = {
+  source: "engine" | "game" | "serverCustom" | "spice";
+  label: string;
+  file: string;
+  fields: UserSettingField[];
+  draft: Record<string, string>;
+  setDraft: (update: (current: Record<string, string>) => Record<string, string>) => void;
+  dirty: string[];
+  invalid: string[];
+};
+
 type MatchRegionControl = { fieldId: string; enabled: boolean; available: boolean; regionLabel: string; regionValueLabel: string; onToggle: (next: boolean) => void };
 
 function SettingsCardGrid({ fields, values, onChange, viewMode = "grid", emptyMessage = "Select a modifier category.", matchRegionControls }: { fields: UserSettingField[]; values: Record<string, string>; onChange: (id: string, value: string) => void; viewMode?: "grid" | "list"; emptyMessage?: string; matchRegionControls?: MatchRegionControl[] }) {
@@ -3931,13 +4056,24 @@ function SettingSwitch({ inputId, checked, onLabel, offLabel, disabled, onChange
 
 function SettingInput({ field, value, inputId, onChange, disabled }: { field: UserSettingField; value: string; inputId: string; onChange: (value: string) => void; disabled?: boolean }) {
   const booleanValues = booleanSettingValues(field);
+  // Numbers get a slider beside the field; True/False is a switch.
+  const sliderRange = booleanValues ? null : settingSliderRange(field, value);
+  // An empty value (inherit / game default) has no position; the track shows
+  // without a handle until it is moved.
+  const sliderUnset = Boolean(sliderRange) && String(value).trim() === "";
+  // Seconds also read as days / hours / minutes, live while sliding or typing.
+  const duration = isSecondsField(field) ? formatSecondsDuration(value) : "";
   const input = booleanValues
     ? <SettingSwitch inputId={inputId} checked={normalizeBooleanText(value) === "True"} onLabel={booleanValues[0]} offLabel={booleanValues[1]} disabled={disabled}
       onChange={(checked) => onChange(checked ? booleanValues[0] : booleanValues[1])} />
     : field.options?.length
     ? <select id={inputId} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>{field.options.map((option) => <option key={option} value={option}>{option}</option>)}</select>
     : field.type === "integer" || field.type === "number"
-      ? <input id={inputId} type="number" step={field.type === "integer" ? "1" : "any"} min={field.minimum ?? undefined} max={field.maximum ?? undefined} placeholder={field.allowEmpty ? "Use inherited or game defaults" : undefined} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+      ? <div className="setting-number-control">
+        {sliderRange && <input type="range" className={`setting-slider${sliderUnset ? " unset" : ""}`} aria-label={`${friendlySettingLabel(field.id, field.key || field.id, field.label)} slider`} aria-valuetext={sliderUnset ? "Not set" : duration ? `${value} seconds, ${duration}` : undefined} style={{ "--slider-progress": sliderUnset ? 0 : sliderFraction(sliderRange, value) } as CSSProperties} min={sliderRange.origin} max={sliderRange.end} step={sliderRange.step} value={sliderPosition(sliderRange, value)} disabled={disabled} onChange={(event) => onChange(sliderValueText(sliderRange, Number(event.target.value)))} />}
+        <input id={inputId} type="number" title={sliderRange && sliderRange.source !== "allowed" ? "The slider covers common values. You can type a value beyond it." : undefined} step={field.type === "integer" ? "1" : "any"} min={field.minimum ?? undefined} max={field.maximum ?? undefined} placeholder={field.allowEmpty ? "Use inherited or game defaults" : undefined} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+        {duration && <output className="setting-duration" htmlFor={inputId}>= {duration}</output>}
+      </div>
       : String(value).length > 72 || value.includes("(")
         ? <textarea id={inputId} rows={3} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
         : <input id={inputId} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)} />;
@@ -4106,27 +4242,13 @@ function passwordPlaceholder(passwordSet: boolean) {
   return "Empty for none";
 }
 
-function groupSettingsFields(fields: UserSettingField[], includeAll = false, modified?: UserSettingField[]): [string, UserSettingField[]][] {
-  const grouped = new globalThis.Map<string, UserSettingField[]>();
-  for (const field of fields) {
-    const category = fieldCategory(field);
-    grouped.set(category, [...(grouped.get(category) || []), field]);
-  }
-  const groups = [...grouped.entries()];
-  if (!includeAll || !fields.length) return groups;
-  // "Modified" stays in the list at (0) rather than vanishing, so selecting it does
-  // not bounce the admin back to "All" the moment they reset the last override.
-  const leading: [string, UserSettingField[]][] = modified ? [["All", fields], [MODIFIED_CATEGORY, modified]] : [["All", fields]];
-  return [...leading, ...groups];
-}
-
 function filterSettingsFields(fields: UserSettingField[], query: string) {
   const needle = String(query || "").trim().toLowerCase();
   if (!needle) return fields;
   return fields.filter((field) => {
     const label = friendlySettingLabel(field.id, field.key || field.id, field.label);
     const category = fieldCategory(field);
-    const haystack = `${label} ${field.id} ${field.key || ""} ${field.section || ""} ${category}`.toLowerCase();
+    const haystack = `${label} ${field.id} ${field.key || ""} ${field.section || ""} ${category} ${field.description || ""}`.toLowerCase();
     return haystack.includes(needle);
   });
 }
@@ -4147,16 +4269,6 @@ function filterActiveSpicefields(rows: ActiveSpicefieldRow[], query: string) {
   return rows.filter((row) => `${row.map_name} ${friendlyMapName(row.map_name)} ${row.field_type} dimension ${row.dimension_index} ${row.field_id}`.toLowerCase().includes(needle));
 }
 
-function settingsCategory(value: string) {
-  const raw = value.replace(/^\/Script\/DuneSandbox\./, "").replace(/^\/Script\//, "").replace(/^\/DeteriorationSystem\./, "");
-  const cleaned = raw.split(".").pop() || raw;
-  if (cleaned === "ConsoleVariables") return "Global";
-  return titleCaseWords(cleaned.replace(/Subsystem$/, "").replace(/Settings$/, " Settings").replace(/Config$/, " Config").replace(/([a-z])([A-Z])/g, "$1 $2"));
-}
-
-function fieldCategory(field: UserSettingField) {
-  return field.category || settingsCategory(field.section || field.key || field.id);
-}
 
 function friendlySettingLabel(id: string, fallback: string, explicit = "") {
   return String(explicit || "").trim() || titleCaseWords(id.replace(/^partition_/, "").replace(/_/g, " ")) || titleCaseWords(fallback);
@@ -4241,6 +4353,15 @@ export function modifiedSettingsFields(fields: UserSettingField[], saved: Record
     const draftValue = draft[field.id] ?? field.default ?? "";
     return isModifiedFromDefault(field, savedValue) || isModifiedFromDefault(field, draftValue);
   });
+}
+
+// The values a reload after a save brings, with every edit made while the save
+// ran kept: a field whose draft no longer matches what was being saved was
+// changed meanwhile, and the reload must not throw that change away.
+export function keepEditsMadeDuringSave(loaded: Record<string, string>, current: Record<string, string>, draftAtSave?: Record<string, string>) {
+  if (!draftAtSave) return loaded;
+  const editedMeanwhile = Object.entries(current).filter(([fieldId, value]) => value !== (draftAtSave[fieldId] ?? ""));
+  return editedMeanwhile.length ? { ...loaded, ...Object.fromEntries(editedMeanwhile) } : loaded;
 }
 
 export function changedKeys(original: Record<string, string>, draft: Record<string, string>, fields: UserSettingField[]) {

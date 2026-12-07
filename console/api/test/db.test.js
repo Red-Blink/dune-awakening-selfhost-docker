@@ -1563,6 +1563,9 @@ test("player vitals reports health, hydration, and spice addiction with derived 
       }
       if (text.includes("gas_attributes->'DuneHydrationAttributeSet'")) {
         assert.deepEqual(values, [91]);
+        // No properties column on this build: the stack count is selected as a typed null and never reads properties.
+        assert.match(text, /null::text as frostbite_stacks/);
+        assert.doesNotMatch(text, /m_PersistedFrostbiteStackCount/);
         return { rows: [{ hydration: "83.958465", spice_addiction_level: "8.2" }] };
       }
       if (text.includes("from dune.specialization_tracks where player_id")) {
@@ -1581,6 +1584,7 @@ test("player vitals reports health, hydration, and spice addiction with derived 
   assert.equal(result.maxHydration, 100);
   assert.equal(result.spiceAddictionLevel, 8.2);
   assert.equal(result.maxSpiceAddictionLevel, 10);
+  assert.equal(result.frostbiteStacks, null);
 });
 
 function heatColdDb(gasRow) {
@@ -1596,6 +1600,7 @@ function heatColdDb(gasRow) {
         assert.match(text, /'BP_DunePlayerCharacter_C'->>'m_bHeatstroke'/);
         assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelCurrent'/);
         assert.match(text, /'DuneColdnessAttributeSet'->'ColdLevelMax'/);
+        assert.match(text, /'ColdnessLevelActorComponent'->>'m_PersistedFrostbiteStackCount'\)\s+as frostbite_stacks\b/);
         return { rows: [gasRow] };
       }
       return { rows: [] };
@@ -1614,6 +1619,48 @@ test("player vitals reports Sunstroke and Frostbite from the saved attributes", 
   assert.equal(result.frostbiteStage, 2);
   assert.equal(result.frostbiteStageName, "Deep Cold");
   assert.deepEqual(result.frostbiteThresholds, [0.33, 0.7]);
+  assert.equal(result.frostbiteStacks, null);
+});
+
+test("player vitals reports the persisted Frostbite stack count as a number or null", async () => {
+  // pg returns ->> text, so a saved JSON number arrives as the strings "0" and "3".
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "3" }), "91")).frostbiteStacks, 3);
+  assert.strictEqual((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "0" }), "91")).frostbiteStacks, 0);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: 0 }), "91")).frostbiteStacks, 0);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: " 4 " }), "91")).frostbiteStacks, 4);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: null }), "91")).frostbiteStacks, null);
+  assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "None" }), "91")).frostbiteStacks, null);
+  // Blank, negative and fractional values are unknown, not a stack count.
+  for (const bad of ["", "  ", "-1", "2.5", -2, 0.5, "0x10", "0b11", "1e3", "99999999999999999999", "None", true]) {
+    assert.equal((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: bad }), "91")).frostbiteStacks, null, JSON.stringify(bad));
+  }
+});
+
+test("player vitals accepts nine digits of Frostbite stack count and rejects ten", async () => {
+  assert.strictEqual((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "999999999" }), "91")).frostbiteStacks, 999999999);
+  assert.strictEqual((await playerVitals(heatColdDb({ cold_level: "75", frostbite_stacks: "1000000000" }), "91")).frostbiteStacks, null);
+});
+
+test("player vitals returns the Frostbite stack count while the cold bar is null", async () => {
+  const result = await playerVitals(heatColdDb({ hydration: "50", cold_level: null, cold_level_max: null, frostbite_stacks: "3" }), "91");
+  assert.strictEqual(result.frostbiteStacks, 3);
+  assert.equal(result.coldLevel, null);
+  assert.equal(result.maxColdLevel, null);
+  assert.equal(result.frostbiteStage, null);
+  assert.equal(result.frostbiteStageName, null);
+});
+
+test("player vitals derives the Frostbite stage from the cold bar, not from the stack count", async () => {
+  const without = await playerVitals(heatColdDb({ cold_level: "75", cold_level_max: "100", frostbite_stacks: null }), "91");
+  const withStacks = await playerVitals(heatColdDb({ cold_level: "75", cold_level_max: "100", frostbite_stacks: "3" }), "91");
+  assert.strictEqual(without.frostbiteStage, 2);
+  assert.strictEqual(withStacks.frostbiteStage, 2);
+  assert.strictEqual(withStacks.frostbiteStageName, "Deep Cold");
+  assert.strictEqual(withStacks.frostbiteStacks, 3);
+  // A low bar stays stage 0 even with stacks saved.
+  const low = await playerVitals(heatColdDb({ cold_level: "10", cold_level_max: "100", frostbite_stacks: "3" }), "91");
+  assert.strictEqual(low.frostbiteStage, 0);
+  assert.strictEqual(low.frostbiteStacks, 3);
 });
 
 test("player vitals keeps the cold fields null when the save holds none, and flags an assumed maximum", async () => {
@@ -9006,6 +9053,27 @@ test("journey listing shows the 1.6.0 nodes from the shipped tag map with their 
   assert.equal(story.get("DA_MQ_TheGreatConventionPt3")?.tags, 2);
   assert.equal(story.get("DA_MQ_TheGreatConventionPt3.DangerousAllies.SpeakWithStabanTuek.TravelToBase")?.tags, 4);
   assert.equal(contract.get("DA_LDR_Combat_ClearTheRun.Neutralize the first camp")?.tags, 1);
+});
+
+test("journey listing shows the game's contract titles and keeps the derived name where the game has none", async () => {
+  const shipped = JSON.parse(readFileSync(new URL("../../../runtime/data/journey-tags.json", import.meta.url), "utf8"));
+  const result = await playerJourney(fakeMutationDb([]), 123, shipped);
+  const contract = new Map(result.rows.contract.map((row) => [row.id, row]));
+  assert.equal(contract.get("DA_CT_PolarCap_CairnHouse_1")?.name, "My Missing Mentor");
+  assert.equal(contract.get("DA_CT_PolarCap_CairnHouse_1")?.rawName, "PolarCap_CairnHouse_1");
+  assert.equal(contract.get("DA_CT_PolarCap_Chingo1_BareShelves")?.name, "Bare Shelves");
+  assert.equal(contract.get("DA_CT_PolarCap_Esope_1_PriceOfFreedom")?.name, "Off With Their Helms");
+  assert.equal(contract.get("DA_CT_PolarCap_RamiAtonement")?.name, "Polar Cap Rami Atonement");
+  assert.equal(contract.get("DA_CT_Harko_Intrigue_03")?.name, "Harko Intrigue 03");
+  const catalogIds = new Set(Object.values(shipped.contract_aliases));
+  const derived = result.rows.contract.filter((row) => catalogIds.has(row.id) && !shipped.contract_titles[row.id]);
+  assert.equal(derived.length, 12);
+  // A catalog without titles lists the same contracts under their derived names.
+  const { contract_titles: omitted, ...withoutTitles } = shipped;
+  const plain = await playerJourney(fakeMutationDb([]), 123, withoutTitles);
+  assert.deepEqual(plain.rows.contract.map((row) => row.id), result.rows.contract.map((row) => row.id));
+  assert.equal(plain.rows.contract.find((row) => row.id === "DA_CT_PolarCap_CairnHouse_1")?.name, "Polar Cap Cairn House 1");
+  assert.equal(omitted && Object.keys(omitted).length, 304);
 });
 
 test("faction quest journey nodes stay under story instead of contracts", async () => {

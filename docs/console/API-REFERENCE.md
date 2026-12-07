@@ -261,7 +261,7 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | GET | `/api/players/{playerId}/landsraad` | Read-only Landsraad standing of one character for the current term: per house task their contribution, which reward tiers it reached, house rewards still pending for them and whether the one-time house swatch is held. See [Player Landsraad standing](#player-landsraad-standing). Needs only `players:read` (not `landsraad:read`), so a read-only API key with `players:read` can call it, for any character | `playerId` |
 | GET | `/api/players/{playerId}/position` | Get player position on map | `playerId` |
 | GET | `/api/players/{playerId}/progression` | Get level and progression | `playerId` |
-| GET | `/api/players/{playerId}/vitals` | Get health, hydration, addiction, Sunstroke (`heatExhaustion` of `maxHeatExhaustion`, `sunstroke` flag) and Frostbite (`coldLevel` of `maxColdLevel`, `frostbiteStage` 0 to 3 with `frostbiteStageName`, `frostbiteThresholds` 0.33 and 0.7 of the bar). The cold values are `null` when the save holds none (it is not yet confirmed that the game saves the cold bar at all), and then the maximum is `null` too. With a value, `maxColdLevel` is 100 and `maxColdLevelEstimated` is true when the save has no maximum. `frostbiteStage` is derived from the current bar, not read from saved state. Stages 1 and 2 are the game's two debuff tiers; stage 3 (health loss) is taken to start at a full bar (inferred) | `playerId` |
+| GET | `/api/players/{playerId}/vitals` | Get health, hydration, addiction, Sunstroke (`heatExhaustion` of `maxHeatExhaustion`, `sunstroke` flag) and Frostbite (`coldLevel` of `maxColdLevel`, `frostbiteStacks` (the game's persisted Frostbite stack count, see the note below), `frostbiteStage` 0 to 3 with `frostbiteStageName`, `frostbiteThresholds` 0.33 and 0.7 of the bar). The cold values are `null` when the save holds none (it is not yet confirmed that the game saves the cold bar at all), and then the maximum is `null` too. With a value, `maxColdLevel` is 100 and `maxColdLevelEstimated` is true when the save has no maximum. `frostbiteStage` is derived from the current bar, not read from saved state; `frostbiteStacks` is a separate saved counter and is not the source of the stage; it is read independently of the cold fields, so it can be a number while they are `null`. Stages 1 and 2 are the game's two debuff tiers; stage 3 (health loss) is taken to start at a full bar (inferred) | `playerId` |
 | GET | `/api/players/{playerId}/dungeons` | List the dungeon runs the player took part in, from `dune.dungeon_completion` and `dune.dungeon_completion_players` (whose `player_id` is the Player Controller id). Returns `{ totalRuns, truncated, runs: [{ completionId, dungeonId, difficulty, durationMs, playerCount, party: [{ controllerId, actorId, characterName }] }] }`, newest first, at most 500 runs (`truncated` is true when there are more). The game stores no completion time, so order is by `completionId`. `difficulty` is the raw game integer. When either table is missing it returns `{ capabilities: { dungeons: false }, rows: [], reason }` instead. For every run on the server, see [Dungeons](#dungeons) | `playerId` |
 | GET | `/api/players/{playerId}/crafting-recipes` | Get unlocked recipes | `playerId` |
 | GET | `/api/players/{playerId}/research-items` | Get research progress: `rows` (one per research entry the character has), `tabInfo` and `tabEntries` (the Water Discipline tab, see [Research and the Water Discipline tab](#research-and-the-water-discipline-tab)) and `capabilities`. Each row carries `itemKey`, `displayName`, `category`, `productGroup`, `type` (`Recipe`, `Building` or `Group`), `tab`, `stackOf`, `unlockedState`, `unlocked`, `researchPurchased`, `unlockKind`, `unlockId`, `unlockMaterialized`, `needsUnlockRepair`, `locked` (the game keeps the entry locked, on this character or on any other, or through its group) and `actionable` | `playerId` |
@@ -272,6 +272,8 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | GET | `/api/players/{playerId}/teleport-destinations` | Safe teleport destinations for this player: other players and bases in the player's current partition | `playerId` |
 | GET | `/api/players/{playerId}/building-unlocks` | Building Sets catalog with the player's per-set status, plus `capabilities` | `playerId` |
 | GET | `/api/players/{playerId}/character-recovery` | Deleted-character recovery candidates for the account, and whether the player is online | `playerId` |
+
+`frostbiteStacks` in the vitals response is the game's persisted Frostbite stack count, read from the saved key path `ColdnessLevelActorComponent.m_PersistedFrostbiteStackCount`. That key was observed in the saved properties of real player characters on one production deployment (3 of 108 player-character actors, stored as a JSON number, value 0 on all three); a non-zero count has not yet been observed. Only a plain decimal whole number from 0 up to 999,999,999 is read (so `3.0`, a negative number or a longer number is not), and `null` means the save has no value or it could not be parsed, while `0` means a saved zero.
 
 #### Player Landsraad standing
 
@@ -345,6 +347,17 @@ duplicates. Other sets retain their inventory-token delivery and entitlement
 requirements. The response separates `unlocked` from `delivered` and
 `requested`; per-entry `ownershipVerified` applies only to direct event unlocks.
 These customization IDs are excluded from the general inventory catalog.
+
+A catalog row may carry `grantId`, the id the game's item tables use when it
+differs from the row's `id`. The one row that does is Desert Mechanic Set 02:
+its `id` is `MTX_Neut_DesertMechanicSet02_Patent`, the key of the game's building
+unlock data (which is spelled without the underscore before `02`), and its
+`grantId` is `MTX_Neut_DesertMechanicSet_02_Patent`, the only spelling the game has
+as an item. The Building Sets list, the ownership status and the research lock use
+the row `id`; every give, fill, Care Package and `dune admin grant-item` hands the
+game the `grantId`. A request that sends either spelling, or the name, finds the
+same row, so callers and saved Care Packages that used the old id keep working. A
+resolved item then reports `itemId` (what is given) and `catalogId` (the row id).
 
 ### Research and the Water Discipline tab
 
