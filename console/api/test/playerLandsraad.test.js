@@ -43,7 +43,7 @@ function fakeDb({
       if (text.includes("information_schema.columns")) {
         return { rows: (columns[values[1]] || []).map((column_name) => ({ column_name })) };
       }
-      if (failOn && new RegExp(failOn).test(text)) throw new Error(failMessage || "column type mismatch");
+      if (failOn?.test(text)) throw new Error(failMessage || "column type mismatch");
       if (text.includes("from dune.actors a")) {
         // actor id 1001 -> controller 55
         if (!actorFound) return { rows: [] };
@@ -272,18 +272,18 @@ test("player landsraad answers a task with no reward rows and a build without th
 test("player landsraad degrades one section, not the whole answer, when a reward table has an unexpected column type", async (t) => {
   const logged = [];
   t.mock.method(console, "error", (...args) => logged.push(args.join(" ")));
-  const pending = await playerLandsraad(fakeDb({ failOn: "from dune\\.landsraad_house_rewards\\s+where player_id" }), "1001");
+  const pending = await playerLandsraad(fakeDb({ failOn: /from dune\.landsraad_house_rewards\s+where player_id/ }), "1001");
   assert.equal(pending.capabilities.pendingRewards, false);
   assert.deepEqual(pending.tasks[0].pendingRewards, []);
   assert.equal(pending.tasks[0].contribution, 3500.5);
-  const oneTime = await playerLandsraad(fakeDb({ failOn: "from dune\\.landsraad_player_one_time_house_rewards" }), "1001");
+  const oneTime = await playerLandsraad(fakeDb({ failOn: /from dune\.landsraad_player_one_time_house_rewards/ }), "1001");
   assert.equal(oneTime.tasks[0].oneTimeSwatchTermId, null);
   assert.equal(oneTime.tasks[0].contribution, 3500.5);
   // The reward-row source still works, so the swatch is still known for the house that has it; the other house cannot be told.
   assert.equal(oneTime.capabilities.oneTimeRewards, true);
   assert.equal(oneTime.tasks[0].oneTimeSwatchStatus, "pending");
   assert.equal(oneTime.tasks[1].oneTimeSwatchStatus, null);
-  const state = await playerLandsraad(fakeDb({ failOn: "join dune\\.landsraad_one_time_house_rewards" }), "1001");
+  const state = await playerLandsraad(fakeDb({ failOn: /join dune\.landsraad_one_time_house_rewards/ }), "1001");
   assert.equal(state.tasks[0].oneTimeSwatchStatus, "collected");
   assert.equal(state.tasks[0].tiers.length, 3);
   // The definition and the one-time table are readable but the swatch-state read failed: the house with no record cannot be called "none".
@@ -292,7 +292,7 @@ test("player landsraad degrades one section, not the whole answer, when a reward
   assert.equal(state.tasks[1].oneTimeSwatchHeld, null);
   // A failed swatch-state read keeps the swatch definition, so the swatch row is still not listed as a pending reward.
   const swatchRow = { house_name: "DA_HouseAlexin", template_id: "Alexin_Placeables_Swatch", amount: 1, last_updated: "x" };
-  const kept = await playerLandsraad(fakeDb({ failOn: "join dune\.landsraad_one_time_house_rewards", pendingRows: [swatchRow] }), "1001");
+  const kept = await playerLandsraad(fakeDb({ failOn: /join dune\.landsraad_one_time_house_rewards/, pendingRows: [swatchRow] }), "1001");
   assert.deepEqual(kept.tasks[0].pendingRewards, []);
   assert.equal(kept.tasks[0].oneTimeSwatch.templateId, "Alexin_Placeables_Swatch");
   assert.ok(logged.some((line) => /playerLandsraad: swatch state skipped \(column type mismatch\)/.test(line)), "the reason is logged");
@@ -350,7 +350,7 @@ test("player landsraad guards the contribution and tier reads like the other opt
   assert.deepEqual(noColumns.tasks[0].tiers, []);
   assert.equal(noColumns.tasks.length, 2);
 
-  const failing = await playerLandsraad(fakeDb({ failOn: "from dune\\.landsraad_task_player_contributions|from dune\\.landsraad_task_rewards" }), "1001");
+  const failing = await playerLandsraad(fakeDb({ failOn: /from dune\.landsraad_task_player_contributions|from dune\.landsraad_task_rewards/ }), "1001");
   assert.equal(failing.capabilities.playerContributions, false);
   assert.equal(failing.capabilities.rewardTiers, false);
   assert.equal(failing.tasks.length, 2);
@@ -363,7 +363,7 @@ test("player landsraad does not leak the swatch row into pendingRewards when the
   t.mock.method(console, "error", () => {});
   const swatchRow = { house_name: "DA_HouseAlexin", template_id: "Alexin_Placeables_Swatch", amount: 1, last_updated: "x" };
   // The definition and the state read both fail: the swatch template is unknown, so pending rewards are not read at all.
-  const both = await playerLandsraad(fakeDb({ failOn: "landsraad_one_time_house_rewards", pendingRows: [swatchRow] }), "1001");
+  const both = await playerLandsraad(fakeDb({ failOn: /landsraad_one_time_house_rewards/, pendingRows: [swatchRow] }), "1001");
   assert.equal(both.capabilities.pendingRewards, false);
   assert.deepEqual(both.tasks[0].pendingRewards, []);
   assert.equal(both.tasks[0].oneTimeSwatch, null);
@@ -396,7 +396,7 @@ test("player landsraad reports the swatch as unknown, not none, when a source th
   assert.equal(noPlayerColumn.tasks[1].oneTimeSwatchStatus, null);
   assert.equal(noPlayerColumn.tasks[1].oneTimeSwatchHeld, null);
   // Same for a one-time table that fails while the reward-row source is fine and empty.
-  const tableFails = await playerLandsraad(fakeDb({ failOn: "from dune\\.landsraad_player_one_time_house_rewards", swatchStates: [] }), "1001");
+  const tableFails = await playerLandsraad(fakeDb({ failOn: /from dune\.landsraad_player_one_time_house_rewards/, swatchStates: [] }), "1001");
   assert.equal(tableFails.tasks[0].oneTimeSwatchStatus, null);
   assert.equal(tableFails.tasks[1].oneTimeSwatchStatus, null);
 });
@@ -433,7 +433,7 @@ test("player landsraad logs the reason of a skipped section redacted and cut to 
   const logged = [];
   t.mock.method(console, "error", (...args) => logged.push(args.join(" ")));
   const message = `password=hunter2 ${"x".repeat(400)}`;
-  await playerLandsraad(fakeDb({ failOn: "join dune\.landsraad_one_time_house_rewards", failMessage: message }), "1001");
+  await playerLandsraad(fakeDb({ failOn: /join dune\.landsraad_one_time_house_rewards/, failMessage: message }), "1001");
   const line = logged.find((entry) => entry.startsWith("playerLandsraad: swatch state skipped ("));
   assert.ok(line, "the skipped section is logged");
   assert.ok(!line.includes("hunter2"), "the secret is redacted");
