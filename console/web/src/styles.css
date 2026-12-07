@@ -3675,6 +3675,7 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-canvas.is-3d .live-map-marker-layer { overflow: clip; }
 .live-map-toolbar input[type="range"].live-map-tilt-range { width: 110px; }
 .live-map-image { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; user-select: none; pointer-events: none; z-index: 0; }
+.live-map-tile { position: absolute; user-select: none; pointer-events: none; z-index: 0; }
 /* The terrain canvas covers the frame's viewport, not the scaled map: at
    maximum zoom the map is 16384px, beyond MAX_TEXTURE_SIZE on many GPUs. It is
    translated to follow the scrollport on every scroll, so it stays put while
@@ -3694,6 +3695,16 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 /* Sits between the map and the markers. Drawn in map-pixel space via viewBox,
    so one stroke-width follows the zoom instead of needing per-frame maths. */
 .live-map-sector-grid { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; overflow: visible; }
+/* Hazard areas, after the game's map legend. Sizes are set per zoom in LiveMapHazards. */
+.live-map-hazards { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; overflow: hidden; max-width: none; }
+.live-map-hazards .stripe { fill: rgb(226, 58, 42); }
+.live-map-hazards .fill { opacity: .1; fill: rgb(226, 58, 42); }
+.live-map-hazards .stripes { opacity: .75; }
+.live-map-hazards .edge { fill: none; stroke: rgb(226, 58, 42); stroke-linecap: round; opacity: .95; }
+.live-map-hazards .hazard-drumsand .fill { opacity: .35; }
+.live-map-hazards .hazard-radiation-low .fill, .live-map-hazards .hazard-radiation-high .fill { fill: rgb(205, 215, 60); opacity: .28; }
+.live-map-hazards .hazard-radiation-high .fill { opacity: .38; }
+.live-map-hazards .hazard-radiation-low .edge, .live-map-hazards .hazard-radiation-high .edge { stroke: rgb(225, 235, 80); stroke-linecap: butt; }
 /* Region outlines cross both dark tundra and white ice: a light dash over a dark halo reads on each. */
 .live-map-regions { position: absolute; top: 0; left: 0; z-index: 1; pointer-events: none; overflow: hidden; max-width: none; }
 .live-map-regions polygon { fill: none; stroke: rgba(255, 214, 140, .95); stroke-width: 1.5; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
@@ -3857,6 +3868,11 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-legend-dot.marker-scrap { color: #b45309; background: #b45309; }
 .live-map-legend-dot.marker-poi { color: #60a5fa; background: #60a5fa; }
 .live-map-legend-dot.marker-hazard { border: none; box-shadow: none; background: rgba(239, 68, 68, .5); }
+/* On a map that draws hazard areas, each sub-type's swatch is its area's style. */
+.live-map-legend-dot.marker-hazard.hazard-area { box-shadow: none; border: 2px solid rgb(226, 58, 42); background: rgba(226, 58, 42, .1); }
+.live-map-legend-dot.marker-hazard.hazard-area-quicksand { background: repeating-linear-gradient(45deg, rgba(226, 58, 42, .75) 0 2px, rgba(226, 58, 42, .1) 2px 6px); }
+.live-map-legend-dot.marker-hazard.hazard-area-drumsand { border-style: dotted; background: rgba(226, 58, 42, .35); }
+.live-map-legend-dot.marker-hazard.hazard-area-radiation { border: 2px dashed rgb(225, 235, 80); background: rgba(205, 215, 60, .33); }
 .live-map-legend-dot.marker-enemy { color: #f97316; background: #f97316; }
 
 /* Per-item icons for specific ore/scrap/poi marker_types (matched by the
@@ -6648,7 +6664,7 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
   max-height: none;
   flex: 0 0 auto;
 }
-.live-map-image { max-width: none; }
+.live-map-image, .live-map-tile { max-width: none; }
 .live-map-toolbar { min-width: 0; }
 
 .character-transfer-grid {

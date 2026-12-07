@@ -1243,6 +1243,8 @@ async function handleApi(req, res) {
   if (path === "/api/admin/player-announcements") return playerAnnouncementsRoute(req, res);
   if (path === "/api/admin/map-chat-schedules") return scheduledMapMessagesRoute(req, res);
   if (path === "/api/admin/landsraad") return landsraadRoute(req, res, "overview");
+  if (path === "/api/admin/landsraad/terms") return landsraadRoute(req, res, "terms", url);
+  if (path === "/api/admin/landsraad/decrees") return landsraadRoute(req, res, "decrees");
   if (path === "/api/admin/landsraad/task-goal") return landsraadRoute(req, res, "task-goal");
   if (path === "/api/admin/landsraad/term-task-goals") return landsraadRoute(req, res, "term-task-goals");
   if (path === "/api/admin/landsraad/milestone-preset") return landsraadRoute(req, res, "milestone-preset");
@@ -2004,6 +2006,8 @@ async function liveMapTeleportPlayerRoute(req, res) {
   if (body.online === true) {
     try {
       const resolved = await duneDb.teleportPlayer(db, playerId, { mode: "coordinates", ...payload });
+      const outside = duneDb.liveMapTeleportBoundsError(resolved.map, payload.x, payload.y);
+      if (outside) return json(res, 400, { error: outside });
       const runtime = await duneDb.liveMapPartitionRuntimeState(db, resolved.partitionId);
       if (runtime.known && (!runtime.exists || !runtime.ready)) {
         return json(res, 409, { error: "The destination partition is offline. Start it through normal in-game travel before teleporting a player there." });
@@ -2019,6 +2023,9 @@ async function liveMapTeleportPlayerRoute(req, res) {
     }
   }
   try {
+    const partition = ((await duneDb.liveMapPartitions(db)).rows || []).find((row) => Number(row.partition_id) === payload.partitionId);
+    const outside = partition && duneDb.liveMapTeleportBoundsError(partition.map, payload.x, payload.y);
+    if (outside) return json(res, 400, { error: outside });
     if (!applyMutationRateLimit(req, res, "live-map.teleport.offline")) return;
     const result = await duneDb.teleportOfflinePlayerToCoords(db, playerId, payload);
     audit(config, req, "live-map.teleport.offline", { playerId, supported: result.supported, x: payload.x, y: payload.y, z: payload.z, partitionId: payload.partitionId });
@@ -3850,8 +3857,10 @@ async function playerAnnouncementsRoute(req, res) {
   }
 }
 
-async function landsraadRoute(req, res, action) {
+async function landsraadRoute(req, res, action, url = null) {
   if (req.method === "GET" && action === "overview") return dbJson(res, () => duneDb.landsraadOverview(db));
+  if (req.method === "GET" && action === "terms") return dbJson(res, () => duneDb.landsraadTerms(db, { limit: url?.searchParams.get("limit") || undefined }));
+  if (req.method === "GET" && action === "decrees") return dbJson(res, () => duneDb.landsraadDecrees(db));
   if (req.method === "GET" && action === "milestone-preset") return json(res, 200, { preset: readLandsraadMilestonePreset(config) });
   if (req.method !== "POST") return json(res, 405, { error: "Method not allowed" });
   const body = await readJson(req);

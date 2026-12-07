@@ -327,6 +327,25 @@ const PLAYER_PORTAL_MAP_MARKER_TYPES = new Set([
   "poi", "house_representative", "trainer", "fortress", "hazard", "enemy"
 ]);
 
+// The Player Portal's site is outside this repository and may draw its own copy of
+// the Hagga Basin picture this rect was fitted to. The Console's picture and rect
+// have since changed, and the new rect on the old picture would move every marker.
+const PLAYER_PORTAL_HAGGA_MAP = Object.freeze({
+  image: "/images/maps/hagga-basin.png",
+  minX: -456752.21,
+  maxX: 354547.46,
+  minY: -450630.14,
+  maxY: 353821.95
+});
+
+// The old picture has its region lines painted in, so the outlines are left out too,
+// and so is the Console's own teleport limit.
+function playerPortalMaps(maps = {}) {
+  if (!maps.HaggaBasin) return maps;
+  const { regions, teleportBounds, ...hagga } = maps.HaggaBasin;
+  return { ...maps, HaggaBasin: { ...hagga, ...PLAYER_PORTAL_HAGGA_MAP } };
+}
+
 // Server-level world layers for the private Player Portal. Player-specific
 // markers deliberately stay in playerPortalSnapshots, where the authenticated
 // Steam-account hash scopes them to one character. This shared snapshot only
@@ -420,7 +439,7 @@ export async function playerPortalMapSnapshot(config, db, options = {}) {
     : { byPartition: new Map() };
   await combatReady;
   return {
-    maps,
+    maps: playerPortalMaps(maps),
     defaultMap: mapPayload.defaultMap || "HaggaBasin",
     capabilities,
     knownSubtypes,

@@ -3,7 +3,7 @@ import { supportsStoredVehicleDelete } from "../src/duneDb.js";
 import { journeyCards } from "../src/duneDb/journeyProgress.js";
 import { researchDisplayName } from "../src/duneDb/presentation.js";
 import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
-import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
+import { deleteAllVehicleStorageItems, deleteMultipleVehicleStorageItems, deleteVehicleStorageItem, isVehicleStorageModule, listVehicles, playerSpecs, portalVehicleDisplayName, vehicleStorage, vehicleStorageDeleteSafety } from "../src/duneDb.js";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -25,7 +25,7 @@ import {
   supportsGeneratorRefillQueue
 } from "../src/duneDb.js";
 import { BASE_REFILL_BACKED_UP_MESSAGE, deleteBaseCompletely } from "../src/duneDb.js";
-import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, assertResearchUnlockNotGameLocked, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchGroup, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests, listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime, playerProcessedIceTotal, storageBuildingTypeKeys, frostbiteStage, FROSTBITE_THRESHOLDS } from "../src/duneDb.js";
+import { addBaseContainerItem, addCurrency, addFactionReputation, addGuildMember, addIntel, addonLeadershipPlayers, addonOpsHealthFarms, addonOpsHealthPlayers, addonOpsHealthSummary, addonOpsHealthSummaryV2, addonPlayerIdentities, addSpecializationXp, assertResearchUnlockNotGameLocked, applyLandsraadMilestonePreset, augmentInventoryItem, augmentNewestPlayerItem, baseContainerSlots, baseGeneratorFuelLevels, baseGenerators, baseIsBackedUp, changeDunePassword, completeJourneyNode, completeTutorial, dbStatus, dungeonLeaderboard, deleteAllBaseContainerItems, deleteBaseContainerItem, deleteInventoryItem, deleteMultipleBaseContainerItems, demoteGuildMember, disbandGuild, exportBaseAsBlueprint, fillItemToBaseContainer, fillItemToStorage, generatorUptimePolicy, giveItemToBaseContainer, giveItemToPlayer, giveItemToStorage, giveMultipleItemsToBaseContainer, guildMembers, inspectDeletedCharacterRecovery, inspectLandsraadQuestRepairs, landsraadOverview, landsraadTerms, landsraadDecrees, listBases, listDungeonRuns, listGuilds, listPlayers, listRoutines, listSpicefieldTypes, listTables, liveMapPlayers, liveMapServices, playerBuildingUnlockState, playerCraftingRecipes, playerCurrency, playerCustomizationGrantState, playerDungeons, playerFactions, playerIntel, playerInventory, playerInventoryAll, playerJourney, playerPortalSnapshots, playerPosition, playerProfile, playerProgression, playerResearchItems, playerServerMemberships, playerSolarisCoinTotal, playerTeleportDestinations, playerVitals, portalGeneratorFuel, portalVehicles, promoteGuildMember, recoverDeletedCharacter, refillBaseGenerators, removeGuildMember, repairFactionReputation, repairLandsraadQuests, repairVehicleDecay, resetJourneyNode, resetTutorial, resolvePlayerTarget, routineDefinition, runSql, setLandsraadPlayerContribution, setPlayerFaction, supportsGeneratorRefill, tablePreview, teleportOfflinePlayerToCoords, teleportPlayer, unlockCraftingRecipe, unlockResearchGroup, unlockResearchItem, updateInventoryItem, updateLandsraadRewardTier, updateLandsraadTaskGoal, updateLandsraadTermTaskGoals, updateSpicefieldType, updateTableRow, UnsupportedCapabilityError, _resetPlayerTargetCacheForTests, listStorage, liveMapBases, liveMapStorage, liveMapVehicles, portalStorage, trackPlayerPlaytime, playerProcessedIceTotal, storageBuildingTypeKeys, frostbiteStage, FROSTBITE_THRESHOLDS } from "../src/duneDb.js";
 
 beforeEach(() => {
   _resetPlayerTargetCacheForTests();
@@ -1009,6 +1009,156 @@ test("landsraad overview reads current term tasks and rewards", async () => {
   assert.match(taskQuery.text, /order by coalesce\(t\.board_index, 0\), t\.id::text/);
 });
 
+function landsraadHistoryDb({ tables = {}, termColumns, taskColumns, calls = [], terms, houses, totals, decrees, rotation, newest }) {
+  const has = { landsraad_decree_term: true, landsraad_tasks: true, landsraad_decrees: true, factions: true, landsraad_task_faction_contributions: true, landsraad_decree_rotation: true, ...tables };
+  return {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) return { rows: [{ exists: Boolean(has[String(values[0]).replace("dune.", "")]) }] };
+      if (text.includes("information_schema.columns")) {
+        const columns = values[1] === "landsraad_decree_term"
+          ? termColumns || ["term_id", "start_time", "end_time", "test_term", "reigning_faction_id", "active_decree_id", "elected_decree_id", "winning_faction_id"]
+          : taskColumns || ["id", "term_id", "board_index", "house_name", "completed", "winning_faction_id"];
+        return { rows: columns.map((column_name) => ({ column_name })) };
+      }
+      if (text.includes("from dune.landsraad_decree_term t") && text.includes("limit $1")) return { rows: terms };
+      if (text.includes("from dune.landsraad_decree_term t") && text.includes("limit 1")) return { rows: newest };
+      if (text.includes("from dune.landsraad_tasks t")) return { rows: houses };
+      if (text.includes("from dune.landsraad_task_faction_contributions fc")) return { rows: totals };
+      if (text.includes("from dune.landsraad_decrees d")) return { rows: decrees };
+      if (text.includes("from dune.landsraad_decree_rotation")) return { rows: rotation };
+      return { rows: [] };
+    }
+  };
+}
+
+const NO_ID_KEY = /id$/;
+function assertNoIdKeys(value, path = "$") {
+  if (Array.isArray(value)) return value.forEach((item, index) => assertNoIdKeys(item, `${path}[${index}]`));
+  if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      assert.ok(!NO_ID_KEY.test(key.toLowerCase().replace(/[_-]/g, "")), `${path}.${key} would be refused by a consumer that drops id keys`);
+      assertNoIdKeys(item, `${path}.${key}`);
+    }
+  }
+}
+
+test("landsraadTerms lists earlier terms newest first with factions, houses and no id keys", async () => {
+  const calls = [];
+  const db = landsraadHistoryDb({
+    calls,
+    terms: [
+      { term_id: "9", start_time: "100", end_time: "200", test_term: false, reigning_faction: "Atreides", active_decree: "DecreeA", elected_decree: "DecreeB", winning_faction: "" },
+      { term_id: "8", start_time: "10", end_time: "99", test_term: false, reigning_faction: "Harkonnen", active_decree: "", elected_decree: "DecreeC", winning_faction: "Harkonnen" }
+    ],
+    houses: [
+      { term_id: "9", house: "Alexin", completed: true, winning_faction: "Atreides" },
+      { term_id: "9", house: "Mutelli", completed: false, winning_faction: "" },
+      { term_id: "8", house: "Alexin", completed: true, winning_faction: "Harkonnen" },
+      { term_id: "8", house: "Mutelli", completed: true, winning_faction: "Atreides" },
+      { term_id: "8", house: "Vernius", completed: true, winning_faction: "None" }
+    ],
+    totals: [
+      { term_id: "9", faction: "Atreides", progress: 3000000000.5 },
+      { term_id: "8", faction: "Atreides", progress: 10 },
+      { term_id: "8", faction: "Harkonnen", progress: 20 }
+    ]
+  });
+  const result = await landsraadTerms(db, { limit: "2" });
+  assert.equal(result.capabilities.landsraad, true);
+  assert.equal(result.limit, 2);
+  assert.deepEqual(result.terms.map((term) => [term.number, term.current]), [[9, true], [8, false]]);
+  const [newest, earlier] = result.terms;
+  assert.equal(newest.reigningFaction, "Atreides");
+  assert.equal(newest.activeDecree, "DecreeA");
+  assert.equal(newest.houseCount, 2);
+  assert.equal(newest.housesCompleted, 1);
+  // a total above 2^31 survives (float8, not ::int)
+  assert.deepEqual(newest.factions, [{ name: "Atreides", progress: 3000000000.5, housesWon: 1 }]);
+  assert.deepEqual(earlier.factions, [
+    { name: "Atreides", progress: 10, housesWon: 1 },
+    { name: "Harkonnen", progress: 20, housesWon: 1 }
+  ]);
+  // the placeholder faction is not counted as a winner
+  assert.equal(earlier.houses[2].winningFaction, "None");
+  assert.equal(earlier.houses.length, 3);
+  assertNoIdKeys(result);
+  const termQuery = calls.find((call) => call.text.includes("limit $1"));
+  assert.deepEqual(termQuery.values, [2]);
+  const totalsQuery = calls.find((call) => call.text.includes("landsraad_task_faction_contributions fc"));
+  assert.match(totalsQuery.text, /::float8/);
+  assert.doesNotMatch(totalsQuery.text, /::int\b/);
+});
+
+test("landsraadTerms caps the limit and falls back to the default for junk", async () => {
+  for (const [given, expected] of [[undefined, 12], ["abc", 12], [0, 12], [-3, 1], [9999, 50], ["7", 7]]) {
+    const db = landsraadHistoryDb({ terms: [], houses: [], totals: [] });
+    const result = await landsraadTerms(db, { limit: given });
+    assert.equal(result.limit, expected, `limit ${given}`);
+    assert.deepEqual(result.terms, []);
+  }
+});
+
+test("landsraadTerms degrades when optional tables and columns are missing", async () => {
+  const db = landsraadHistoryDb({
+    tables: { landsraad_decrees: false, factions: false, landsraad_task_faction_contributions: false },
+    termColumns: ["term_id"],
+    taskColumns: ["id", "term_id"],
+    terms: [{ term_id: 3, start_time: "", end_time: "", test_term: false, reigning_faction: "", active_decree: "", elected_decree: "", winning_faction: "" }],
+    houses: [{ term_id: 3, house: "", completed: false, winning_faction: "" }]
+  });
+  const result = await landsraadTerms(db);
+  assert.equal(result.capabilities.factionContributions, false);
+  assert.equal(result.terms[0].number, 3);
+  assert.equal(result.terms[0].startTime, null);
+  assert.deepEqual(result.terms[0].factions, []);
+  assert.equal(result.terms[0].houseCount, 1);
+});
+
+test("landsraadTerms reports unsupported without the term and task tables", async () => {
+  const db = landsraadHistoryDb({ tables: { landsraad_tasks: false }, terms: [], houses: [], totals: [] });
+  const result = await landsraadTerms(db);
+  assert.equal(result.capabilities.landsraad, false);
+  assert.match(result.reason, /dune\.landsraad_tasks/);
+});
+
+test("landsraadDecrees returns the pool with disabled, weight, rotation, active and elected flags by name", async () => {
+  const db = landsraadHistoryDb({
+    decrees: [
+      { id: "1", name: "DecreeA", weight: 2, disabled: false },
+      { id: "4", name: "DecreeB", weight: 1.5, disabled: true },
+      { id: "10", name: "DecreeC", weight: 0, disabled: false }
+    ],
+    rotation: [{ decree_id: "1" }, { decree_id: 10 }],
+    newest: [{ term_id: "9", active_id: "4", elected_id: "1" }]
+  });
+  const result = await landsraadDecrees(db);
+  assert.equal(result.term, 9);
+  assert.deepEqual(result.rotation, ["DecreeA", "DecreeC"]);
+  assert.deepEqual(result.decrees, [
+    { name: "DecreeA", weight: 2, disabled: false, inRotation: true, active: false, elected: true },
+    { name: "DecreeB", weight: 1.5, disabled: true, inRotation: false, active: true, elected: false },
+    { name: "DecreeC", weight: 0, disabled: false, inRotation: true, active: false, elected: false }
+  ]);
+  assert.equal(result.capabilities.rotation, true);
+  assertNoIdKeys(result);
+});
+
+test("landsraadDecrees copes with no rotation table, no term table and an unsupported schema", async () => {
+  const noRotation = landsraadHistoryDb({
+    tables: { landsraad_decree_rotation: false, landsraad_decree_term: false },
+    decrees: [{ id: 1, name: "DecreeA", weight: 1, disabled: false }]
+  });
+  const result = await landsraadDecrees(noRotation);
+  assert.equal(result.capabilities.rotation, false);
+  assert.equal(result.term, null);
+  assert.deepEqual(result.rotation, []);
+  assert.deepEqual(result.decrees, [{ name: "DecreeA", weight: 1, disabled: false, inRotation: false, active: false, elected: false }]);
+  const none = await landsraadDecrees(landsraadHistoryDb({ tables: { landsraad_decrees: false } }));
+  assert.equal(none.capabilities.landsraad, false);
+  assert.match(none.reason, /dune\.landsraad_decrees/);
+});
+
 test("landsraad goal and reward mutations validate and target explicit rows", async () => {
   const calls = [];
   const db = {
@@ -1586,6 +1736,82 @@ test("player vitals reports health, hydration, and spice addiction with derived 
   assert.equal(result.spiceAddictionLevel, 8.2);
   assert.equal(result.maxSpiceAddictionLevel, 10);
   assert.equal(result.frostbiteStacks, null);
+});
+
+function specsDb({ keystoneRows, keystonesTablesExist = true, calls = [] }) {
+  return {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) {
+        const table = String(values[0] || "");
+        if (/keystone/.test(table)) return { rows: [{ exists: keystonesTablesExist }] };
+        return { rows: [{ exists: true }] };
+      }
+      if (text.includes("information_schema.columns")) return { rows: [] };
+      if (text.includes("from dune.actors a") && text.includes("left join dune.player_state ps")) {
+        return { rows: [{ actor_id: 91, account_id: 201, controller_id: 301, player_state_id: 1, online_status: "Offline" }] };
+      }
+      if (text.includes("from dune.specialization_tracks")) {
+        return { rows: [{ player_id: 301, track_type: "Combat", xp_amount: 10, level: 4 }] };
+      }
+      if (text.includes("from dune.specialization_keystones_map")) {
+        assert.deepEqual(values, [301]);
+        return { rows: keystoneRows };
+      }
+      return { rows: [] };
+    }
+  };
+}
+
+test("player specs list each track's keystones by name and owned flag, and the counts agree with the list", async () => {
+  const calls = [];
+  const result = await playerSpecs(specsDb({
+    calls,
+    keystoneRows: [
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint1", owned: true },
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint2", owned: false },
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint3", owned: true },
+      { track_type: "Gathering", name: "Gathering_GatheringKeystone_SkillPoint1", owned: false }
+    ]
+  }), "91");
+  const rows = new Map(result.rows.map((row) => [row.track_type, row]));
+  assert.deepEqual(rows.get("Combat").keystones, [
+    { name: "Combat_CombatKeystone_SkillPoint1", owned: true },
+    { name: "Combat_CombatKeystone_SkillPoint2", owned: false },
+    { name: "Combat_CombatKeystone_SkillPoint3", owned: true }
+  ]);
+  assert.equal(rows.get("Combat").keystone_count, 2);
+  assert.equal(rows.get("Combat").keystone_total, 3);
+  assert.equal(rows.get("Combat").has_keystone, false);
+  assert.deepEqual(rows.get("Gathering").keystones, [{ name: "Gathering_GatheringKeystone_SkillPoint1", owned: false }]);
+  assert.equal(rows.get("Gathering").keystone_count, 0);
+  // a track with no keystones in the map answers an empty list, not a missing key
+  assert.deepEqual(rows.get("Sabotage").keystones, []);
+  assert.equal(rows.get("Sabotage").keystone_total, 0);
+  // no database id leaves the keystone entries
+  for (const row of result.rows) for (const keystone of row.keystones) assert.deepEqual(Object.keys(keystone).sort(), ["name", "owned"]);
+  // one read, ids used only inside the query
+  const keystoneCalls = calls.filter((call) => call.text.includes("from dune.specialization_keystones_map"));
+  assert.equal(keystoneCalls.length, 1);
+  assert.doesNotMatch(keystoneCalls[0].text, /\b(m\.id|p\.keystone_id)\s+as\b/);
+});
+
+test("player specs mark a track fully owned when every keystone is owned", async () => {
+  const result = await playerSpecs(specsDb({
+    keystoneRows: [
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint1", owned: true },
+      { track_type: "Combat", name: "Combat_CombatKeystone_SkillPoint2", owned: true }
+    ]
+  }), "91");
+  const combat = result.rows.find((row) => row.track_type === "Combat");
+  assert.equal(combat.has_keystone, true);
+  assert.equal(combat.keystone_count, 2);
+});
+
+test("player specs answer empty keystone lists, and keystones: false, when the keystone tables are missing", async () => {
+  const result = await playerSpecs(specsDb({ keystoneRows: [], keystonesTablesExist: false }), "91");
+  assert.equal(result.capabilities.keystones, false);
+  for (const row of result.rows) assert.deepEqual(row.keystones, []);
 });
 
 function heatColdDb(gasRow) {
@@ -2689,6 +2915,79 @@ test("listVehicles filters a player's owned and shared vehicles and labels acces
   assert.deepEqual(mainQuery.values.slice(0, 2), [77, 88]);
   assert.match(mainQuery.text, /vc\.owner_account_id=\$1 or viewer\.rank is not null/);
   assert.match(mainQuery.text, /par\.player_id=\$2/);
+});
+
+function storedVehiclesDb(calls) {
+  return {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("information_schema.columns")) {
+        const columns = {
+          actors: ["id", "state", "partition_id", "map", "transform", "owner_account_id"],
+          player_state: ["id", "account_id", "character_name"],
+          recovered_vehicles: ["vehicle_id", "time_stored", "reason", "character_id"],
+          backup_vehicles: ["vehicle_id", "character_id"]
+        }[values[1]] || [];
+        return { rows: columns.map((column_name) => ({ column_name })) };
+      }
+      if (text.includes("coalesce(ps.player_controller_id")) return { rows: [{ actor_id: 42, account_id: 77, controller_id: 88, player_state_id: 99, online_status: "Offline" }] };
+      if (text.includes("total_vehicles")) return { rows: [{ total_vehicles: 2 }] };
+      if (text.includes("module_durability")) return { rows: [
+        { id: "7001", name: "Stored Buggy", type: "Buggy", owner: "Duncan_Idaho", relationship: "Owner", condition_percent: null, current_fuel: null, max_fuel: null, fuel_percent: null,
+          map: "HaggaBasin", partition_id: null, lifecycle_state: "VehicleRecovery", stored_at: "2026-12-01T10:00:00Z", stored_reason: "Abandoned",
+          x: null, y: null, z: null, total_count: 2, modules: [], shared_with: [] },
+        { id: "7002", name: "Backed-up Sandbike", type: "Sandbike", owner: "Duncan_Idaho", relationship: "Owner", condition_percent: null, current_fuel: null, max_fuel: null, fuel_percent: null,
+          map: "HaggaBasin", partition_id: null, lifecycle_state: "VehicleBackup", stored_at: null, stored_reason: null,
+          x: null, y: null, z: null, total_count: 2, modules: [], shared_with: [] }
+      ] };
+      return { rows: [] };
+    }
+  };
+}
+
+test("listVehicles for one player also matches vehicles stored for that character (recovery and backup)", async () => {
+  const calls = [];
+  const result = await listVehicles(storedVehiclesDb(calls), { playerId: "42", pageSize: 200 });
+  const mainQuery = calls.find((call) => call.text.includes("module_durability"));
+  // account, controller, then the character's player_state id for the stored tables
+  assert.deepEqual(mainQuery.values.slice(0, 3), [77, 88, 99]);
+  for (const table of ["recovered_vehicles", "backup_vehicles"]) {
+    assert.match(mainQuery.text, new RegExp(`exists \\(select 1 from dune\\.${table} sv where sv\\.vehicle_id=vc\\.id and sv\\.character_id=\\$3\\)`));
+  }
+  // both the all-access filter and the Owner label take the stored match
+  assert.match(mainQuery.text, /viewer\.rank is not null or exists \(select 1 from dune\.recovered_vehicles/);
+  assert.match(mainQuery.text, /viewer\.rank=1 or exists \(select 1 from dune\.recovered_vehicles/);
+  // the stored states and the stored time come back on the rows
+  assert.deepEqual(result.rows.map((row) => row.lifecycle_state), ["VehicleRecovery", "VehicleBackup"]);
+  assert.equal(result.rows[0].stored_at, "2026-12-01T10:00:00Z");
+  assert.equal(result.rows[1].stored_at, null);
+});
+
+test("listVehicles keeps the co-owner filter free of the stored match", async () => {
+  const calls = [];
+  await listVehicles(storedVehiclesDb(calls), { playerId: "42", pageSize: 200, access: "coowner" });
+  const mainQuery = calls.find((call) => call.text.includes("module_durability"));
+  // the co-owner filter itself stays rank 2 only; the stored match is only in the Owner label
+  assert.match(mainQuery.text, /\(vc\.owner_account_id is distinct from \$1 and viewer\.rank=2\)/);
+  assert.doesNotMatch(mainQuery.text, /viewer\.rank=2 or exists/);
+});
+
+test("listVehicles without the stored tables or a player_state id adds no stored match", async () => {
+  const calls = [];
+  const db = {
+    query: async (text, values = []) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("coalesce(ps.player_controller_id")) return { rows: [{ actor_id: 42, account_id: 77, controller_id: 88, player_state_id: 99, online_status: "Offline" }] };
+      if (text.includes("total_vehicles")) return { rows: [{ total_vehicles: 0 }] };
+      return { rows: [] };
+    }
+  };
+  await listVehicles(db, { playerId: "42" });
+  const mainQuery = calls.find((call) => call.text.includes("module_durability"));
+  assert.doesNotMatch(mainQuery.text, /sv\.character_id=\$3/);
+  assert.deepEqual(mainQuery.values.slice(0, 2), [77, 88]);
 });
 
 test("listVehicles resolves positional locomotion module names from the catalog", async () => {
