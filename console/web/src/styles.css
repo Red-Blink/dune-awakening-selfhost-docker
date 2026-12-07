@@ -1924,6 +1924,12 @@ body.debug .technical-details { display: block; }
 .playerAdmin_craftingTable th:nth-child(4), .playerAdmin_craftingTable td:nth-child(4) { width: 80px; }
 .playerAdmin_researchTable th:nth-child(3), .playerAdmin_researchTable td:nth-child(3) { width: 10%; }
 .playerAdmin_researchTable th:nth-child(4), .playerAdmin_researchTable td:nth-child(4) { width: 14%; }
+/* The picture of the item a Research or Crafting row is for, left of its name. The box is a fixed size so rows do not shift while pictures
+   load; the name takes the rest of the cell and wraps (a long key or name never pushes the row wider). */
+.playerAdmin_rowName { display: flex; align-items: center; justify-content: flex-start; gap: 10px; min-width: 0; text-align: left; }
+.playerAdmin_rowPic { flex: none; display: block; width: 40px; height: 40px; object-fit: contain; }
+.playerAdmin_rowPic[data-row-picture="placeholder"] { opacity: .55; }
+.playerAdmin_rowNameText { min-width: 0; overflow-wrap: anywhere; }
 .playerAdmin_schematicTable th.playerAdmin_schematicActionCell,
 .playerAdmin_schematicTable td.playerAdmin_schematicActionCell { width: 150px; }
 .playerAdmin_schematicTable th.playerAdmin_schematicResultCell,
@@ -2026,9 +2032,12 @@ body.debug .technical-details { display: block; }
 .playerAdmin_researchSections { display: flex; flex-direction: column; gap: 18px; margin-top: 14px; }
 .playerAdmin_researchSectionHead { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 0 8px; padding: 0 0 6px; border-bottom: 1px solid var(--border); color: var(--title); font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .playerAdmin_researchSectionCount { flex: none; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
-.playerAdmin_researchGrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.playerAdmin_researchGrid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
 .playerAdmin_researchGrid > li { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.playerAdmin_researchCard { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-width: 0; min-height: 56px; margin: 0; padding: 8px 10px; text-align: left; font: inherit; color: var(--text); background: var(--panel-soft); border: 1px solid var(--border-strong); border-radius: 6px; }
+.playerAdmin_researchCard { display: flex; flex-direction: row; align-items: center; gap: 10px; width: 100%; min-width: 0; min-height: 56px; margin: 0; padding: 8px 10px; text-align: left; font: inherit; color: var(--text); background: var(--panel-soft); border: 1px solid var(--border-strong); border-radius: 6px; }
+.playerAdmin_researchCardText { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.playerAdmin_researchCardPic { flex: none; display: block; width: 44px; height: 44px; object-fit: contain; }
+.playerAdmin_researchCardPic--none { background: color-mix(in srgb, var(--border) 35%, transparent); border-radius: 4px; }
 .playerAdmin_researchCardName { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .playerAdmin_researchCardState, .playerAdmin_researchCardMore { font-size: 12px; color: var(--muted); }
 .playerAdmin_researchCard--ok { border-color: var(--success); background: color-mix(in srgb, var(--success) 12%, var(--panel)); }
@@ -2046,7 +2055,7 @@ button.playerAdmin_researchCard .playerAdmin_researchCardMore { color: var(--tex
 button.playerAdmin_researchCard:hover:not(:disabled) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--panel-soft)); }
 button.playerAdmin_researchCard:disabled { cursor: not-allowed; opacity: .6; }
 .playerAdmin_researchCard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 720px) { .playerAdmin_researchGrid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); } }
+@media (max-width: 720px) { .playerAdmin_researchGrid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
 .playerAdmin_iconRailButton img { display: block; width: 55px; height: 55px; object-fit: contain; transform: rotate(45deg); filter: drop-shadow(0 2px 5px rgba(0, 0, 0, .45)); pointer-events: none; }
 .playerAdmin_iconRailButton[data-category="combat"] img { transform: rotate(135deg); }
 .playerAdmin_iconRailButton.active[data-category="construction"] img { transform: rotate(-45deg); }
@@ -3299,10 +3308,10 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
   .maps-host-memory-protection { width: 100%; }
 }
 .maps-overview-table { table-layout: fixed; width: 100%; min-width: 680px; }
-.maps-overview-table th:nth-child(1), .maps-overview-table td:nth-child(1) { width: 28%; }
-.maps-overview-table th:nth-child(2), .maps-overview-table td:nth-child(2) { width: 16%; }
-.maps-overview-table th:nth-child(3), .maps-overview-table td:nth-child(3) { width: 16%; }
-.maps-overview-table th:nth-child(4), .maps-overview-table td:nth-child(4) { width: 26%; }
+.maps-overview-table th:nth-child(1), .maps-overview-table td:nth-child(1) { width: 26%; }
+.maps-overview-table th:nth-child(2), .maps-overview-table td:nth-child(2) { width: 13%; }
+.maps-overview-table th:nth-child(3), .maps-overview-table td:nth-child(3) { width: 19%; }
+.maps-overview-table th:nth-child(4), .maps-overview-table td:nth-child(4) { width: 28%; }
 .maps-overview-table th:nth-child(5), .maps-overview-table td:nth-child(5) { width: 14%; }
 .maps-overview-table .inline-edit-row td { width: auto; max-width: none; white-space: normal; overflow: visible; text-overflow: clip; }
 .map-runtime-status { display: grid; justify-items: start; gap: 5px; min-width: 0; }
@@ -3868,6 +3877,7 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker.subtype-rhyoliteore, .live-map-legend-dot.subtype-rhyoliteore { background: url("/images/maps/rhyoliteore.webp") center / contain no-repeat; }
 .live-map-marker.subtype-stravidiumore, .live-map-legend-dot.subtype-stravidiumore { background: url("/images/maps/stravidiumore.webp") center / contain no-repeat; }
 .live-map-marker.subtype-titaniumore, .live-map-legend-dot.subtype-titaniumore { background: url("/images/maps/titaniumore.webp") center / contain no-repeat; }
+.live-map-marker.subtype-graniteore, .live-map-legend-dot.subtype-graniteore { background: url("/images/maps/graniteore.webp") center / contain no-repeat; }
 
 /* Pickup markers reuse their material's Ore/Rock icon (no separate Pickup
    art) but render smaller, so a bloom's node vs. its harvested drop stay
@@ -3882,8 +3892,9 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker.subtype-rhyolitepickup, .live-map-legend-dot.subtype-rhyolitepickup { background: url("/images/maps/rhyoliteore.webp") center / contain no-repeat; }
 .live-map-marker.subtype-stravidiumpickup, .live-map-legend-dot.subtype-stravidiumpickup { background: url("/images/maps/stravidiumore.webp") center / contain no-repeat; }
 .live-map-marker.subtype-titaniumpickup, .live-map-legend-dot.subtype-titaniumpickup { background: url("/images/maps/titaniumore.webp") center / contain no-repeat; }
-.live-map-marker.subtype-azuritepickup, .live-map-marker.subtype-basaltpickup, .live-map-marker.subtype-bauxitepickup, .live-map-marker.subtype-dolomitepickup, .live-map-marker.subtype-erythritepickup, .live-map-marker.subtype-jasmiumpickup, .live-map-marker.subtype-magnetitepickup, .live-map-marker.subtype-rhyolitepickup, .live-map-marker.subtype-stravidiumpickup, .live-map-marker.subtype-titaniumpickup { width: 14px; height: 14px; }
-.live-map-marker.subtype-azuritepickup:hover, .live-map-marker.subtype-basaltpickup:hover, .live-map-marker.subtype-bauxitepickup:hover, .live-map-marker.subtype-dolomitepickup:hover, .live-map-marker.subtype-erythritepickup:hover, .live-map-marker.subtype-jasmiumpickup:hover, .live-map-marker.subtype-magnetitepickup:hover, .live-map-marker.subtype-rhyolitepickup:hover, .live-map-marker.subtype-stravidiumpickup:hover, .live-map-marker.subtype-titaniumpickup:hover { width: 18px; height: 18px; }
+.live-map-marker.subtype-granitepickup, .live-map-legend-dot.subtype-granitepickup { background: url("/images/maps/graniteore.webp") center / contain no-repeat; }
+.live-map-marker.subtype-azuritepickup, .live-map-marker.subtype-basaltpickup, .live-map-marker.subtype-bauxitepickup, .live-map-marker.subtype-dolomitepickup, .live-map-marker.subtype-erythritepickup, .live-map-marker.subtype-jasmiumpickup, .live-map-marker.subtype-magnetitepickup, .live-map-marker.subtype-rhyolitepickup, .live-map-marker.subtype-stravidiumpickup, .live-map-marker.subtype-titaniumpickup, .live-map-marker.subtype-granitepickup { width: 14px; height: 14px; }
+.live-map-marker.subtype-azuritepickup:hover, .live-map-marker.subtype-basaltpickup:hover, .live-map-marker.subtype-bauxitepickup:hover, .live-map-marker.subtype-dolomitepickup:hover, .live-map-marker.subtype-erythritepickup:hover, .live-map-marker.subtype-jasmiumpickup:hover, .live-map-marker.subtype-magnetitepickup:hover, .live-map-marker.subtype-rhyolitepickup:hover, .live-map-marker.subtype-stravidiumpickup:hover, .live-map-marker.subtype-titaniumpickup:hover, .live-map-marker.subtype-granitepickup:hover { width: 18px; height: 18px; }
 
 .live-map-marker.subtype-cave, .live-map-legend-dot.subtype-cave { background: url("/images/maps/cave.webp") center / contain no-repeat; }
 /* Polar Sink (1.6.0): game glyphs from DT_PolarCap_FullscreenMapMarkers, composed in the cave/ore styles. */
@@ -3905,16 +3916,35 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker.subtype-tradingpost { width: 32px; height: 32px; }
 .live-map-marker.subtype-tradingpost:hover { width: 40px; height: 40px; }
 .live-map-marker.subtype-taxiservice, .live-map-legend-dot.subtype-taxiservice { background: url("/images/maps/taxiservice.webp") center / contain no-repeat; }
+/* Vendors and landmarks: pictures built from the game's own map textures (see public/images/maps/ATTRIBUTION.md). Vendors use the game's
+   shield frame, landmarks its round frame. The two faction Landsraad vendors share the generic Vendor glyph, as in the game's marker table. */
+.live-map-marker.subtype-vendor, .live-map-legend-dot.subtype-vendor { background: url("/images/maps/vendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-survivalvendor, .live-map-legend-dot.subtype-survivalvendor { background: url("/images/maps/survivalvendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-spicevendor, .live-map-legend-dot.subtype-spicevendor { background: url("/images/maps/spicevendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-vehiclevendor, .live-map-legend-dot.subtype-vehiclevendor { background: url("/images/maps/vehiclevendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-resourcevendor, .live-map-legend-dot.subtype-resourcevendor { background: url("/images/maps/resourcevendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-weaponsvendor, .live-map-legend-dot.subtype-weaponsvendor { background: url("/images/maps/weaponsvendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-structurevendor, .live-map-legend-dot.subtype-structurevendor { background: url("/images/maps/structurevendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-landsraadvendor, .live-map-legend-dot.subtype-landsraadvendor { background: url("/images/maps/Map_NPCLandsraadRepresentative.png") center / contain no-repeat; }
+.live-map-marker.subtype-barkeepvendor, .live-map-legend-dot.subtype-barkeepvendor { background: url("/images/maps/barkeepvendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-atreidesvendor, .live-map-legend-dot.subtype-atreidesvendor { background: url("/images/maps/atreidesvendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-harkonnenvendor, .live-map-legend-dot.subtype-harkonnenvendor { background: url("/images/maps/harkonnenvendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-atreideslandsraadvendor, .live-map-legend-dot.subtype-atreideslandsraadvendor { background: url("/images/maps/vendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-harkonnenlandsraadvendor, .live-map-legend-dot.subtype-harkonnenlandsraadvendor { background: url("/images/maps/vendor.webp") center / contain no-repeat; }
+.live-map-marker.subtype-bank, .live-map-legend-dot.subtype-bank { background: url("/images/maps/bank.webp") center / contain no-repeat; }
+.live-map-marker.subtype-choamexchange, .live-map-legend-dot.subtype-choamexchange { background: url("/images/maps/choamexchange.webp") center / contain no-repeat; }
+.live-map-marker.subtype-imperialconsulate, .live-map-legend-dot.subtype-imperialconsulate { background: url("/images/maps/imperialconsulate.webp") center / contain no-repeat; }
+.live-map-marker.subtype-duncansdojo, .live-map-legend-dot.subtype-duncansdojo { background: url("/images/maps/duncansdojo.webp") center / contain no-repeat; }
 .live-map-marker.subtype-trainerbenegesserit, .live-map-legend-dot.subtype-trainerbenegesserit { background: url("/images/maps/trainerbenegesserit.webp") center / contain no-repeat; }
 .live-map-marker.subtype-trainermentat, .live-map-legend-dot.subtype-trainermentat { background: url("/images/maps/trainermentat.webp") center / contain no-repeat; }
 .live-map-marker.subtype-trainerplanetologist, .live-map-legend-dot.subtype-trainerplanetologist { background: url("/images/maps/trainerplanetologist.webp") center / contain no-repeat; }
 .live-map-marker.subtype-trainerswordmaster, .live-map-legend-dot.subtype-trainerswordmaster { background: url("/images/maps/trainerswordmaster.webp") center / contain no-repeat; }
 .live-map-marker.subtype-trainertrooper, .live-map-legend-dot.subtype-trainertrooper { background: url("/images/maps/trainertrooper.webp") center / contain no-repeat; }
 .live-map-marker.subtype-shipwreck, .live-map-legend-dot.subtype-shipwreck { background: url("/images/maps/shipwreck.webp") center / contain no-repeat; }
-/* House Representative NPCs -- 19 of the 24 real HouseRepresentative*
-   subtypes have supplied art; the other 5 (Alexin, Mutelli, Spinette,
-   Varota, Wallach) fall back to the shared .marker-poi dot until icons are
-   supplied for them too. */
+/* House Representative NPCs -- every HouseRepresentative* subtype has art.
+   Alexin, Mutelli, Ordos, Spinette, Varota and Wallach are built from the
+   game's own house textures in the same banner frame as the rest; Tseida
+   reuses the banner picture that was already shipped for its house. */
 .live-map-marker.subtype-houserepresentativeargosaz, .live-map-legend-dot.subtype-houserepresentativeargosaz { background: url("/images/maps/houserepresentativeargosaz.webp") center / contain no-repeat; }
 .live-map-marker.subtype-houserepresentativedyvetz, .live-map-legend-dot.subtype-houserepresentativedyvetz { background: url("/images/maps/houserepresentativedyvetz.webp") center / contain no-repeat; }
 .live-map-marker.subtype-houserepresentativeecaz, .live-map-legend-dot.subtype-houserepresentativeecaz { background: url("/images/maps/houserepresentativeecaz.webp") center / contain no-repeat; }
@@ -3934,16 +3964,32 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker.subtype-houserepresentativevernius, .live-map-legend-dot.subtype-houserepresentativevernius { background: url("/images/maps/houserepresentativevernius.webp") center / contain no-repeat; }
 .live-map-marker.subtype-houserepresentativewayku, .live-map-legend-dot.subtype-houserepresentativewayku { background: url("/images/maps/houserepresentativewayku.webp") center / contain no-repeat; }
 .live-map-marker.subtype-houserepresentativewydras, .live-map-legend-dot.subtype-houserepresentativewydras { background: url("/images/maps/houserepresentativewydras.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativealexin, .live-map-legend-dot.subtype-houserepresentativealexin { background: url("/images/maps/houserepresentativealexin.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativemutelli, .live-map-legend-dot.subtype-houserepresentativemutelli { background: url("/images/maps/houserepresentativemutelli.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativeordos, .live-map-legend-dot.subtype-houserepresentativeordos { background: url("/images/maps/houserepresentativeordos.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativespinette, .live-map-legend-dot.subtype-houserepresentativespinette { background: url("/images/maps/houserepresentativespinette.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativevarota, .live-map-legend-dot.subtype-houserepresentativevarota { background: url("/images/maps/houserepresentativevarota.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativewallach, .live-map-legend-dot.subtype-houserepresentativewallach { background: url("/images/maps/houserepresentativewallach.webp") center / contain no-repeat; }
+.live-map-marker.subtype-houserepresentativetseida, .live-map-legend-dot.subtype-houserepresentativetseida { background: url("/images/maps/controlpointhousetseida.webp") center / contain no-repeat; }
 
 .live-map-marker.subtype-fuelcellwreckage, .live-map-legend-dot.subtype-fuelcellwreckage { background: url("/images/maps/fuelcellwreckage.webp") center / contain no-repeat; }
 .live-map-marker.subtype-scrapmetalwreckage, .live-map-legend-dot.subtype-scrapmetalwreckage { background: url("/images/maps/scrapmetalwreckage.webp") center / contain no-repeat; }
+.live-map-marker.subtype-scrapelectronicswreckage, .live-map-legend-dot.subtype-scrapelectronicswreckage { background: url("/images/maps/scrapelectronicswreckage.webp") center / contain no-repeat; }
 /* Part markers reuse their matching Wreckage's icon (no separate Part art)
    but render smaller, same Ore/Pickup-style size distinction between a
    wreck and the loose part harvested from it. */
 .live-map-marker.subtype-fuelcellpart, .live-map-legend-dot.subtype-fuelcellpart { background: url("/images/maps/fuelcellwreckage.webp") center / contain no-repeat; }
 .live-map-marker.subtype-scrapmetalpart, .live-map-legend-dot.subtype-scrapmetalpart { background: url("/images/maps/scrapmetalwreckage.webp") center / contain no-repeat; }
-.live-map-marker.subtype-fuelcellpart, .live-map-marker.subtype-scrapmetalpart { width: 14px; height: 14px; }
-.live-map-marker.subtype-fuelcellpart:hover, .live-map-marker.subtype-scrapmetalpart:hover { width: 18px; height: 18px; }
+.live-map-marker.subtype-scrapelectronicspart, .live-map-legend-dot.subtype-scrapelectronicspart { background: url("/images/maps/scrapelectronicswreckage.webp") center / contain no-repeat; }
+.live-map-marker.subtype-fuelcellpart, .live-map-marker.subtype-scrapmetalpart, .live-map-marker.subtype-scrapelectronicspart { width: 14px; height: 14px; }
+.live-map-marker.subtype-fuelcellpart:hover, .live-map-marker.subtype-scrapmetalpart:hover, .live-map-marker.subtype-scrapelectronicspart:hover { width: 18px; height: 18px; }
+/* Lore (a book collectible) and the Hazard zones: game textures too. Hazards are excluded from the icon reset above, so they square their corners here. */
+.live-map-marker.subtype-lore, .live-map-legend-dot.subtype-lore { background: url("/images/maps/lore.webp") center / contain no-repeat; }
+.live-map-marker.subtype-hazard_quicksand, .live-map-legend-dot.subtype-hazard_quicksand { background: url("/images/maps/hazard_quicksand.webp") center / contain no-repeat; border-radius: 0; }
+.live-map-marker.subtype-hazard_drumsand, .live-map-legend-dot.subtype-hazard_drumsand { background: url("/images/maps/hazard_drumsand.webp") center / contain no-repeat; border-radius: 0; }
+.live-map-marker.subtype-hazard_radiation, .live-map-legend-dot.subtype-hazard_radiation { background: url("/images/maps/hazard_radiation.webp") center / contain no-repeat; border-radius: 0; }
+.live-map-marker.subtype-hazard_fire, .live-map-legend-dot.subtype-hazard_fire { background: url("/images/maps/hazard_fire.webp") center / contain no-repeat; border-radius: 0; }
+.live-map-marker.subtype-hazard_poison, .live-map-legend-dot.subtype-hazard_poison { background: url("/images/maps/hazard_poison.webp") center / contain no-repeat; border-radius: 0; }
 .live-map-layer-group-header { margin: 4px 0 -2px; }
 .live-map-layer-group-header-toggle { display: flex; align-items: center; justify-content: flex-start; gap: 6px; flex: 1 1 auto; min-width: 0; background: transparent; border: none; padding: 0; font: inherit; color: var(--muted-warm); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; cursor: pointer; text-align: left; }
 .live-map-layer-group-header-toggle:hover { color: var(--title); }
@@ -4061,6 +4107,11 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-map-marker-overlay-close { width: 22px; height: 22px; flex: 0 0 auto; display: flex; align-items: center; justify-content: center; padding: 0; background: #252017; border: 1px solid var(--border-strong); border-radius: 6px; color: var(--muted-warm); font-size: 14px; line-height: 1; cursor: pointer; }
 .live-map-marker-overlay-close:hover { color: var(--title); border-color: #6a5842; }
 .live-map-marker-overlay-subtitle { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 8px; }
+.live-map-marker-overlay-yields { margin: 0 0 8px; font-size: 12px; }
+.live-map-marker-overlay-yields > span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+.live-map-marker-overlay-yields ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.live-map-marker-overlay-yields li { display: flex; align-items: center; gap: 6px; color: var(--text-strong); }
+.live-map-marker-overlay-yields img { flex: 0 0 auto; object-fit: contain; }
 .live-map-marker-overlay-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; font-size: 12px; margin-bottom: 8px; }
 .live-map-marker-overlay-facts span { color: var(--muted); }
 .live-map-marker-overlay-facts strong { color: var(--text-strong); text-align: right; overflow-wrap: anywhere; }
@@ -9533,4 +9584,195 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   .logs-service-list li { flex: 0 0 auto; }
   .logs-service-list button { width: auto; }
   .logs-service-list button.active { box-shadow: inset 0 -2px 0 var(--accent); }
+}
+
+/* Maps overview: tabs, summary cards, toolbar, grouped table, mode menu,
+   staged mode changes, inline editors, Memory & Startup dialog. */
+.maps-tab-panel, .maps-memory-tab, .maps-modifiers-tab { display: grid; gap: 14px; min-width: 0; }
+.maps-memory-toggles { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.maps-overview-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-soft); color: var(--text); }
+.maps-overview-alert.danger { border-color: var(--danger); color: var(--danger-text); }
+.maps-overview-alert.warning { border-color: var(--warning); }
+.maps-overview-alert > button { margin-left: auto; }
+
+.maps-summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; }
+.maps-summary-card { display: grid; gap: 4px; align-content: start; min-width: 0; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); }
+.maps-summary-label { color: var(--muted); font-size: 12px; }
+.maps-summary-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.maps-summary-value strong { color: var(--text-strong); font-size: 19px; line-height: 1.1; }
+.maps-summary-value span { color: var(--text-faint); font-size: 12px; }
+.maps-summary-note { font-size: 11px; color: var(--text-faint); }
+.maps-summary-note.warning { color: var(--title); }
+.maps-summary-note.danger { color: var(--danger-text); }
+.maps-mini-bar { display: block; height: 6px; min-width: 60px; border-radius: 999px; background: var(--border); overflow: hidden; }
+.maps-summary-card .maps-mini-bar { height: 4px; margin-top: 2px; }
+.maps-mini-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.maps-mini-bar.tone-low > span { background: var(--success); }
+.maps-mini-bar.tone-high > span { background: var(--danger-signal); }
+
+.maps-overview-section > .map-mode-guide { margin-top: 0; }
+.map-mode-guide-card strong { display: inline-flex; align-items: center; gap: 8px; }
+.maps-overview-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: 14px 0 4px; }
+.maps-overview-toolbar h4 { margin: 0 6px 0 0; }
+.maps-mode-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.maps-mode-filters button { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel-soft); color: var(--text-subtle); font-size: 13px; font-weight: 600; }
+.maps-mode-filters button:hover { border-color: var(--border-strong); color: var(--text); }
+.maps-mode-filters button.active { border-color: var(--accent); color: var(--text-strong); background: var(--panel); }
+.maps-mode-filters .maps-running-filter.active { border-color: var(--success); color: var(--success-text); }
+.maps-mode-filter-count { padding: 1px 7px; border-radius: 999px; background: var(--panel-muted); color: var(--text-faint); font-size: 11px; }
+.maps-mode-filters button.active .maps-mode-filter-count { color: var(--title); }
+.maps-mode-filters-divider { width: 1px; align-self: stretch; margin: 4px 2px; background: var(--border); }
+.maps-overview-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.maps-overview-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.maps-memory-button { display: inline-flex; align-items: center; gap: 8px; }
+.maps-search { position: relative; display: inline-flex; align-items: center; }
+.maps-search svg { position: absolute; left: 11px; color: var(--text-faint); pointer-events: none; }
+.maps-search input { width: 240px; max-width: 100%; min-height: 38px; padding-left: 34px; }
+.maps-filter-empty { padding: 24px; text-align: center; }
+
+.map-mode-dot { display: inline-block; flex: 0 0 auto; width: 10px; height: 10px; border-radius: 50%; background: #8a8985; }
+.map-mode-dot.tone-active { background: #4fd18b; box-shadow: 0 0 0 3px rgba(79, 209, 139, .16); }
+.map-mode-dot.tone-dynamic { background: #8a8985; box-shadow: 0 0 0 3px rgba(138, 137, 133, .16); }
+.map-mode-dot.tone-overmap { background: #f0973a; box-shadow: 0 0 0 3px rgba(240, 151, 58, .18); }
+.map-mode-dot.tone-disabled { background: #ec5a4c; box-shadow: 0 0 0 3px rgba(236, 90, 76, .18); }
+
+/* Table: wrapper is a size container so inline editors can fill its visible width. */
+.maps-overview-table-wrap { max-height: none; container-type: inline-size; }
+.map-name-cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.map-name-cell > :last-child { min-width: 0; }
+.map-status-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.map-runtime-status-line { display: inline-flex; align-items: center; gap: 4px; }
+.maps-overview-table tr.map-row-selected > td { background: var(--panel-soft); }
+.maps-overview-table tr.map-row-pending > td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.map-player-count { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--panel-soft); border: 1px solid var(--border); color: var(--text); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.map-player-count svg { color: var(--muted-warm); }
+.map-player-count.empty { color: var(--text-faint); background: transparent; }
+
+/* Group rows use the table columns. */
+.maps-overview-table .maps-group-row > td { width: auto; max-width: none; overflow: visible; padding: 10px; vertical-align: middle; background: var(--panel-muted); }
+.maps-overview-table .maps-group-row > td:first-child { padding: 0; }
+.maps-group-row.toggleable { cursor: pointer; }
+.maps-group-row.toggleable:hover > td { background: var(--panel-soft); }
+.maps-group-toggle { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 8px 14px; width: 100%; padding: 12px 10px; cursor: pointer; }
+.maps-group-toggle:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
+.maps-group-toggle:disabled { cursor: default; opacity: 1; }
+.maps-group-toggle:disabled .maps-group-chevron { opacity: .45; }
+.maps-group-chevron { color: var(--muted-warm); transition: transform .15s ease; }
+.maps-group-toggle[aria-expanded="false"] .maps-group-chevron { transform: rotate(-90deg); }
+.maps-group-heading { display: grid; gap: 2px; min-width: 0; }
+.maps-group-title { display: inline-flex; align-items: center; gap: 8px; color: var(--muted-warm); font-weight: 700; }
+.maps-group-count { padding: 1px 8px; border-radius: 999px; background: var(--panel); color: var(--text-faint); font-size: 11px; font-weight: 600; }
+.maps-group-hint { color: var(--text-faint); font-size: 12px; }
+.maps-group-status { display: inline-flex; align-items: center; gap: 6px 10px; white-space: nowrap; }
+.maps-group-instances { color: var(--text-faint); font-size: 13px; font-variant-numeric: tabular-nums; }
+.maps-group-instances.running { color: var(--success-text); }
+.maps-group-tones { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; color: var(--text-subtle); font-size: 13px; font-variant-numeric: tabular-nums; }
+.maps-group-tones > span { display: inline-flex; align-items: center; gap: 6px; min-width: 2.6em; }
+.maps-group-tones .map-mode-dot { width: 8px; height: 8px; box-shadow: none; }
+.maps-group-memory { display: grid; gap: 6px; width: 100%; white-space: normal; }
+.maps-group-memory .maps-mini-bar { width: 100%; }
+.maps-group-memory-text { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 13px; color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.maps-group-memory-text strong { color: var(--text); }
+.maps-group-memory-idle { color: var(--text-faint); font-size: 13px; }
+
+/* Mode menu and staged mode changes. */
+.map-mode-menu { display: inline-grid; gap: 4px; justify-items: start; max-width: 100%; }
+.map-mode-button { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; max-width: 100%; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel-soft); color: var(--text); font-weight: 600; }
+.map-mode-button:hover:not(:disabled) { border-color: var(--border-strong); }
+.map-mode-button[aria-expanded="true"], .map-mode-menu.pending .map-mode-button { border-color: var(--accent); }
+.map-mode-menu.pending .map-mode-button { background: var(--panel); }
+.map-mode-button .map-mode-dot { width: 8px; height: 8px; box-shadow: none; }
+.map-mode-button-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.map-mode-fixed, .map-mode-follows { display: inline-flex; align-items: center; gap: 6px; color: var(--text-subtle); }
+.map-mode-follows { color: var(--text-faint); font-size: 13px; }
+.map-mode-pending { display: inline-flex; align-items: center; gap: 6px; color: var(--text-faint); font-size: 11px; }
+.map-mode-pending-tag { padding: 1px 6px; border-radius: 6px; background: var(--accent); color: #14110c; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; font-size: 10px; }
+.map-mode-popover { position: fixed; z-index: 1000; width: min(280px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 2px; padding: 6px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); box-shadow: 0 18px 40px rgba(0, 0, 0, .55); }
+.map-mode-popover > button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--text); }
+.map-mode-popover > button:hover, .map-mode-popover > button:focus-visible, .map-mode-popover > button.active { background: var(--panel-soft); }
+.map-mode-popover > button:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: -2px; }
+.map-mode-popover > button .map-mode-dot { box-shadow: none; }
+.map-mode-popover > button > svg { flex: 0 0 auto; color: var(--accent-strong); }
+.map-mode-option-copy { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.map-mode-option-copy strong { font-size: 13px; }
+.map-mode-option-copy span { color: var(--text-subtle); font-size: 12px; line-height: 1.4; white-space: normal; }
+.map-mode-option-saved { padding: 1px 6px; border-radius: 6px; background: var(--panel-muted); color: var(--text-faint); font-size: 10px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
+.map-mode-popover-note { margin: 4px 8px 6px; color: var(--text-faint); font-size: 12px; }
+.maps-mode-changes { position: sticky; bottom: 12px; z-index: 20; display: grid; gap: 10px; margin-top: 12px; padding: 12px 14px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); box-shadow: 0 14px 36px rgba(0, 0, 0, .5); }
+.maps-mode-changes-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.maps-mode-changes-copy { display: grid; gap: 6px; min-width: 0; flex: 1 1 320px; }
+.maps-mode-changes-copy > strong { color: var(--text-strong); }
+.maps-mode-changes-copy ul { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; padding: 0; list-style: none; color: var(--text-subtle); font-size: 13px; }
+.maps-mode-changes-copy li { display: inline-flex; align-items: center; gap: 7px; }
+.maps-mode-changes-copy li .map-mode-dot { width: 8px; height: 8px; box-shadow: none; }
+.maps-mode-changes-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.maps-mode-changes .maps-result-slot { margin: 0; }
+
+/* Inline map editors: one compact layout for maps, Deep Desert partitions and
+   Sietches. The panel sticks to the table's left edge (phones scroll the table
+   sideways) and spans the visible width; fields share the row. */
+.maps-overview-table .inline-edit-row > td { padding: 4px 0 12px; background: var(--panel-muted); }
+.maps-overview-table .inline-edit-panel { position: sticky; left: 10px; box-sizing: border-box; width: calc(100cqw - 20px); max-width: calc(100cqw - 20px); gap: 10px; padding: 10px 12px; border-radius: 10px; }
+.maps-overview-table .inline-edit-panel > .muted { margin: 0; font-size: 12px; }
+/* Editor facts (Last Restart, Password) as one quiet line, not boxed tiles. */
+.maps-overview-table .inline-edit-panel .key-value-grid { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+.maps-overview-table .inline-edit-panel .key-value-item { display: inline-flex; align-items: baseline; gap: 6px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.maps-overview-table .inline-edit-panel .key-value-item span { color: var(--text-faint); font-size: 12px; }
+.maps-overview-table .inline-edit-panel .key-value-item span::after { content: ":"; }
+.maps-overview-table .inline-edit-panel .key-value-item strong { color: var(--text-subtle); font-size: 13px; font-weight: 600; }
+.maps-overview-table .inline-edit-panel .action-line { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; width: 100%; }
+.maps-overview-table .inline-edit-panel .action-line > label,
+.maps-overview-table .inline-edit-panel .action-line > .polar-world-field { flex: 1 1 150px; min-width: 0; max-width: 280px; display: grid; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.maps-overview-table .inline-edit-panel .action-line > label.memory-number-field { flex: 1 1 90px; max-width: 180px; }
+.maps-overview-table .inline-edit-panel .polar-world-field-heading { display: flex; align-items: center; gap: 4px; }
+.maps-overview-table .inline-edit-panel .polar-world-field-heading label { font-size: 12px; }
+.maps-panel .maps-overview-table .inline-edit-panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+.maps-panel .maps-overview-table .inline-edit-panel select { box-sizing: border-box; width: 100%; height: 34px; min-height: 34px; padding: 4px 10px; font-size: 14px; }
+.maps-overview-table .inline-edit-panel .unit-label { flex: 0 0 auto; min-height: 34px; margin-left: -4px; font-size: 13px; }
+.maps-overview-table .inline-edit-panel button { min-height: 34px; padding: 4px 12px; font-size: 13px; }
+.maps-overview-table .inline-edit-panel .action-line > button { flex: 0 0 auto; }
+.maps-overview-table .inline-edit-panel .action-line > button:first-of-type { margin-left: auto; }
+.maps-overview-table .inline-edit-panel .inline-task-result { font-size: 12px; }
+.maps-overview-table .inline-edit-panel .deep-desert-layout-section { margin: 0; padding: 10px 12px; gap: 8px; }
+.maps-overview-table .inline-edit-panel .deep-desert-layout-heading p,
+.maps-overview-table .inline-edit-panel .deep-desert-layout-note { margin: 2px 0 0; font-size: 12px; }
+.maps-overview-table .inline-edit-panel .deep-desert-layout-options button { min-height: 30px; padding: 2px 10px; gap: 6px; }
+.maps-overview-table .inline-edit-panel .deep-desert-layout-options button strong { font-size: 14px; }
+.maps-overview-table .inline-edit-panel .deep-desert-layout-options button span { font-size: 12px; }
+@container (max-width: 620px) {
+  .maps-overview-table .inline-edit-panel .action-line > label,
+  .maps-overview-table .inline-edit-panel .action-line > .polar-world-field { flex: 1 1 calc(50% - 10px); max-width: none; }
+  .maps-overview-table .inline-edit-panel .action-line > label.memory-number-field { flex: 1 1 calc(50% - 40px); max-width: none; }
+  .maps-overview-table .inline-edit-panel .action-line > button { flex: 1 1 calc(50% - 10px); }
+  .maps-overview-table .inline-edit-panel .action-line > button:first-of-type { margin-left: 0; }
+  .maps-overview-table .inline-edit-panel .deep-desert-layout-controls { display: grid; gap: 8px; }
+  .maps-overview-table .inline-edit-panel .deep-desert-layout-options { display: grid; width: 100%; }
+}
+
+/* True/False modifiers as switches. */
+.setting-switch { display: inline-flex; align-items: center; justify-content: flex-start; gap: 10px; box-sizing: border-box; width: 116px; min-width: 116px; min-height: 36px; padding: 4px 12px 4px 6px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--panel-soft); color: var(--text-subtle); font-weight: 700; cursor: pointer; }
+.settings-field .setting-switch, .settings-list-table .setting-switch { justify-self: start; }
+.setting-switch:hover:not(:disabled) { border-color: var(--accent); }
+.setting-switch:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
+.setting-switch:disabled { opacity: .45; cursor: not-allowed; }
+.setting-switch-track { position: relative; width: 40px; height: 22px; flex: 0 0 auto; border-radius: 999px; background: var(--panel-muted); border: 1px solid var(--border-strong); transition: background .15s ease; }
+.setting-switch-thumb { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-faint); transition: transform .15s ease, background .15s ease; }
+.setting-switch.on { border-color: var(--success); color: var(--success-text); }
+.setting-switch.on .setting-switch-track { background: var(--tint-al, rgba(61, 139, 98, .35)); border-color: var(--success); }
+.setting-switch.on .setting-switch-thumb { transform: translateX(18px); background: var(--success-text); }
+.setting-switch-text { text-align: left; font-size: 13px; }
+
+/* Memory & Startup dialog; sits under confirm dialogs. */
+.modal-overlay.maps-settings-overlay { z-index: 900; align-items: start; overflow-y: auto; padding: 6vh 16px 24px; }
+.maps-settings-dialog { width: min(980px, calc(100vw - 32px)); border: 1px solid var(--border-strong); border-radius: 12px; background: var(--panel); box-shadow: 0 24px 60px rgba(0, 0, 0, .6); }
+.maps-settings-dialog:focus { outline: none; }
+.maps-settings-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px 12px 18px; border-bottom: 1px solid var(--border); }
+.maps-settings-dialog-header h3 { margin: 0; font-size: 18px; }
+.maps-settings-dialog-close { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 8px; }
+.maps-settings-dialog-body { padding: 16px 18px 18px; }
+
+@media (max-width: 720px) {
+  .maps-overview-actions { width: 100%; margin-left: 0; }
+  .maps-overview-actions > button { flex: 1 1 auto; }
+  .maps-search, .maps-search input { width: 100%; }
 }

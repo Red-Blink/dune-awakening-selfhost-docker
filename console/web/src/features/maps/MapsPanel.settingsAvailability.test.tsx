@@ -57,7 +57,21 @@ vi.mock("../../lib/usePendingRefills", () => ({
   childAccessPieceCountForPartition: () => 0
 }));
 
+// The Maps page remembers its tab and open groups per viewer; every test
+// starts on the Overview tab with all map groups open.
+function resetMapsPageStorage() {
+  localStorage.removeItem("arrakis.mapsTab");
+  sessionStorage.removeItem("arrakis.mapsModeDrafts");
+  localStorage.setItem("arrakis.mapsOpenGroups", JSON.stringify(["core", "worlds", "hubs", "dungeons", "story", "dlc", "ecolab", "overland", "events"]));
+}
+
+async function openModifiersTab() {
+  fireEvent.click(await screen.findByRole("tab", { name: "Modifiers" }));
+  await screen.findByRole("button", { name: "Collapse Interactive Modifiers" });
+}
+
 function renderMapsPanel() {
+  resetMapsPageStorage();
   render(<MapsPanel
     onError={vi.fn()}
     confirmAction={vi.fn().mockResolvedValue(true)}
@@ -83,9 +97,7 @@ describe("MapsPanel modifier availability", () => {
     api.userSettingsSchema.mockResolvedValue({ engine: [], mapEngine: [], partitionEngine: [], game: fields, partition: fields, serverCustom: [] });
     api.userGame.mockResolvedValue({ stdout: "staking_unit_extension_default_times\t1.000000\nstaking_unit_vertical_extension_default_times\t1.000000\n" });
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    await openModifiersTab();
     fireEvent.click(screen.getByRole("tab", { name: "UserGame" }));
     fireEvent.change(screen.getByLabelText("Target"), { target: { value: "__global__::" } });
     const horizontal = await screen.findByLabelText("Horizontal Staking Unit Cooldown (Seconds)");
@@ -113,15 +125,16 @@ describe("MapsPanel modifier availability", () => {
     api.userSettingsValues.mockResolvedValue({ stdout: "pvp_mode\tNoPVP\n" });
     try {
       renderMapsPanel();
-      const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-      await waitFor(() => expect(modifiers).toBeEnabled());
-      fireEvent.click(modifiers);
+      await openModifiersTab();
       fireEvent.click(screen.getByRole("tab", { name: "UserGame" }));
       fireEvent.change(screen.getByLabelText("Target"), { target: { value: "DeepDesert_1::8" } });
       let summary = await screen.findByRole("complementary", { name: "Combat Configuration" });
       expect(await within(summary).findByText("NoPVP")).toBeVisible();
       expect(within(summary).getByText("PvP")).toBeVisible();
-      fireEvent.change(await screen.findByLabelText("Partition PvP Selection"), { target: { value: "False" } });
+      const pvpSwitch = await screen.findByRole("switch", { name: "Partition PvP Selection" });
+      expect(pvpSwitch).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(pvpSwitch);
+      expect(pvpSwitch).toHaveAttribute("aria-checked", "false");
       expect(await within(summary).findByText(/excludes your unsaved edits/)).toBeVisible();
       expect(within(summary).getByText("PvP")).toBeVisible();
       fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
@@ -147,9 +160,9 @@ describe("MapsPanel modifier availability", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
 
     expect(screen.getByText(/completed instance is retired/i)).toBeVisible();
-    expect(screen.getByLabelText("Mode")).toHaveValue("dynamic");
-    expect(screen.queryByRole("option", { name: "Always On" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Overmap Active" })).not.toBeInTheDocument();
+    // The mode is chosen in the table; this map only offers Dynamic and Disabled.
+    fireEvent.click(screen.getByRole("button", { name: /Run mode for Sardaukar Orbital Monitor: Dynamic/ }));
+    expect(within(screen.getByRole("menu")).getAllByRole("menuitemradio").map((item) => item.querySelector("strong")?.textContent)).toEqual(["Dynamic", "Disabled"]);
   });
 
   it("force despawns the whole map instead of only its first partition", async () => {
@@ -194,11 +207,9 @@ describe("MapsPanel modifier availability", () => {
     renderMapsPanel();
 
     expect(await screen.findByText("Loading Maps")).toBeInTheDocument();
-    const modifiers = screen.getByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
     expect(api.rawUserSettings).not.toHaveBeenCalled();
 
-    fireEvent.click(modifiers);
+    await openModifiersTab();
 
     expect(screen.getByRole("tab", { name: "UserEngine" })).toBeVisible();
     expect(screen.getByDisplayValue("2.0")).toBeVisible();
@@ -234,9 +245,7 @@ describe("MapsPanel modifier availability", () => {
     api.userSettingsValues.mockResolvedValue({ stdout: "pvp_mode\tLimited\ngathering_amount\t2.000000\nbuilding_piece_limit_multiplier\t1.000000\nbase_backup_tool_time_restriction\t16.000000\n" });
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    await openModifiersTab();
     fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
     fireEvent.change(screen.getByLabelText("Target"), { target: { value: "Overmap::2" } });
 
@@ -304,9 +313,7 @@ describe("MapsPanel modifier availability", () => {
     });
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    await openModifiersTab();
     fireEvent.click(screen.getByRole("tab", { name: "Custom Settings" }));
 
     // It no longer appears in Custom Settings, where global controls looked
@@ -383,9 +390,7 @@ describe("MapsPanel modifier availability", () => {
     );
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    await openModifiersTab();
 
     // The Target selector lives in the Custom Settings tab; the settings
     // grid it drives now lives in the Spice Fields tab (moved there by
@@ -445,9 +450,7 @@ describe("MapsPanel modifier availability", () => {
     );
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    await openModifiersTab();
 
     fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
     expect(await screen.findByDisplayValue("30.000000")).toBeVisible();
@@ -521,7 +524,6 @@ describe("MapsPanel modifier availability", () => {
     });
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
     // Resolve the initial mount-time Global fetch so the app settles before
     // the test's own two target switches begin -- must happen before
     // waiting for the toggle to become enabled, since that itself depends on
@@ -529,8 +531,7 @@ describe("MapsPanel modifier availability", () => {
     await waitFor(() => expect(pending.has("__global__::")).toBe(true));
     pending.get("__global__::")!.resolve({ stdout: "spice_prime_rate_seconds\t30.000000\n" });
     pending.delete("__global__::");
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    await openModifiersTab();
 
     fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
     expect(await screen.findByDisplayValue("30.000000")).toBeVisible();
@@ -592,12 +593,10 @@ describe("MapsPanel modifier availability", () => {
     });
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
     await waitFor(() => expect(pending.has("__global__::")).toBe(true));
     pending.get("__global__::")!.resolve({ stdout: "spice_prime_rate_seconds\t30.000000\n" });
     pending.delete("__global__::");
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    await openModifiersTab();
 
     fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
     expect(await screen.findByDisplayValue("30.000000")).toBeVisible();
@@ -644,9 +643,7 @@ describe("MapsPanel modifier availability", () => {
     );
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    await openModifiersTab();
     fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
     expect(await screen.findByDisplayValue("5.000000")).toBeVisible();
 
@@ -687,9 +684,7 @@ describe("MapsPanel modifier availability", () => {
     );
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    await openModifiersTab();
     fireEvent.click(screen.getByRole("tab", { name: "Spice Fields" }));
     expect(await screen.findByDisplayValue("5.000000")).toBeVisible();
 
@@ -741,9 +736,7 @@ describe("MapsPanel modifier availability", () => {
     api.userGame.mockResolvedValue({ stdout: "" });
 
     renderMapsPanel();
-    const modifiers = await screen.findByRole("button", { name: "Expand Interactive Modifiers" });
-    await waitFor(() => expect(modifiers).toBeEnabled());
-    fireEvent.click(modifiers);
+    await openModifiersTab();
     fireEvent.click(screen.getByRole("tab", { name: "UserGame" }));
     // Global, not a specific map/partition: userGameFields reads schema.game
     // only at Global scope -- a partition target would read schema.partition
