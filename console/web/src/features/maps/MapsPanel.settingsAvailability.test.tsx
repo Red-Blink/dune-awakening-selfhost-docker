@@ -256,6 +256,44 @@ describe("MapsPanel modifier availability", () => {
     expect(api.status).toHaveBeenCalledTimes(1);
   });
 
+  it("shows Sub-fief Limit only while Override Per-Map Sub-fief Limits is on, and still saves it", async () => {
+    const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
+    api.status.mockResolvedValue({
+      maps: { stdout: JSON.stringify({ maps: [{ map: "Overmap", status: "Ready", mode: "Core Map", partitionId: "2" }] }) },
+      services: { stdout: "" },
+      readiness: { stdout: "" }
+    });
+    const base = { scope: "serverCustom", section: "/Script/DuneSandbox.UserServerCustomSettings", clientFile: "", category: "Building", description: "" };
+    api.userSettingsSchema.mockResolvedValue({
+      engine: [], mapEngine: [], partitionEngine: [], game: [], partition: [],
+      serverCustom: [
+        { ...base, id: "override_fiefdom_map_limits", key: "bOverrideFiefdomMapLimits", label: "Override Per-Map Sub-fief Limits", default: "False", type: "boolean" },
+        { ...base, id: "fiefdom_limit", key: "FiefdomLimit", label: "Sub-fief Limit", default: "3", type: "number", minimum: 1 }
+      ]
+    });
+    api.userSettingsValues.mockResolvedValue({ stdout: "override_fiefdom_map_limits\tFalse\nfiefdom_limit\t3\n" });
+
+    renderMapsPanel();
+    await openModifiersTab();
+
+    const override = await screen.findByLabelText("Override Per-Map Sub-fief Limits");
+    expect(override).toHaveAttribute("aria-checked", "false");
+    expect(screen.queryByLabelText("Sub-fief Limit")).not.toBeInTheDocument();
+
+    fireEvent.click(override);
+    const limit = await screen.findByLabelText("Sub-fief Limit");
+    fireEvent.change(limit, { target: { value: "7" } });
+    fireEvent.click(override);
+    expect(screen.queryByLabelText("Sub-fief Limit")).not.toBeInTheDocument();
+    fireEvent.click(override);
+    expect(await screen.findByLabelText("Sub-fief Limit")).toHaveValue(7);
+    fireEvent.click(screen.getByRole("button", { name: "Save Custom Settings" }));
+    await waitFor(() => expect(api.saveUserSettings).toHaveBeenCalledWith(expect.objectContaining({
+      values: { override_fiefdom_map_limits: "True", fiefdom_limit: "7" }
+    })));
+
+  });
+
   it("edits native ServerCustomSettings values for the selected target", async () => {
     const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
     api.status.mockResolvedValue({
