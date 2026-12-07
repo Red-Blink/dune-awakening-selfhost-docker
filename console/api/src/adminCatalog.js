@@ -127,7 +127,7 @@ export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}
   }
 
   const folded = foldItemName(value);
-  const exactNames = items.filter((item) => foldItemName(item.name) === folded);
+  const exactNames = items.filter((item) => foldItemName(item.name) === folded && !isEndedEventItem(item, repoRoot));
   if (exactNames.length > 0) {
     const winner = pickNameMatch(exactNames, value);
     if (winner) return normalizeItem(winner, repoRoot, { forGrant: true });
@@ -271,6 +271,7 @@ export function listCatalogItems(repoRoot, { q = "", limit = 500 } = {}) {
     // as a grantable utility item in Give Items and Care Packages.
     .filter((item) => !isBuildingUnlockItem(item) || isSharedCatalogBuildingItem(item))
     .filter((item) => !isDirectCustomizationUnlock(item))
+    .filter((item) => !isEndedEventItem(item, repoRoot))
     .filter((item) => {
       if (!term) return true;
       return String(item.id || "").toLowerCase().includes(term) ||
@@ -573,6 +574,18 @@ const BLOOD_AND_ICE_REMOVED_ABILITIES = new Set(["Emote_Chestpump"]);
 export function hasRemovedAbility(item = {}, repoRoot = "") {
   const id = String(item.itemId || item.id || "").trim();
   return BLOOD_AND_ICE_REMOVED_ABILITIES.has(id) && Boolean(repoRoot) && supportsBloodAndIce(repoRoot);
+}
+
+// Blood Marks were the currency of the ended Scourge event. Blood and Ice
+// (1.6.0) deletes every existing stack (DA-29127) and hides the currency in the
+// wallet, so a new grant could never be spent or even seen. The row stays in
+// the catalog for older builds and for a grant by exact id, but a Blood and Ice
+// install no longer offers it in search or finds it by name.
+const BLOOD_AND_ICE_ENDED_EVENT_ITEMS = new Set(["HalloweenCoin"]);
+
+export function isEndedEventItem(item = {}, repoRoot = "") {
+  const id = String(item.itemId || item.id || "").trim();
+  return BLOOD_AND_ICE_ENDED_EVENT_ITEMS.has(id) && Boolean(repoRoot) && supportsBloodAndIce(repoRoot);
 }
 
 // forGrant is set by the resolvers that pick the item a player is given. For a row
