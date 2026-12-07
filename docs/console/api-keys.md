@@ -7,7 +7,7 @@ Grafana panel, a Discord bot, a community stats site, a monitoring script. Manag
 **API Keys** section at the bottom of the Settings page.
 
 Before this existed, the only credential was the admin login password, which mints an
-owner-tier browser session with full access to all 23 IAM namespaces. Handing that to an
+owner-tier browser session with full access to all 24 IAM namespaces. Handing that to an
 integration also hands it the ability to restart the server, mutate the database, and change
 the password. An API key is scoped to exactly what you grant it, and nothing else.
 
@@ -88,7 +88,7 @@ individually; the namespace denial is checked before the scope lookup.
 In the Settings UI, each namespace gains a fourth **Custom** segment that opens a checklist of
 that namespace's actions. Switching to Custom seeds the list from whatever the namespace already
 grants, so moving Read+write to Custom starts with everything ticked and you remove what you don't
-want. A namespace with only one action (`logs`) offers no Custom segment, for the same reason one
+want. A namespace with only one grantable action (`logs`, `realtime`, `addons`) offers no Custom segment, for the same reason one
 with no write actions offers no Read+write: it would be another name for Read.
 
 A Custom row with nothing ticked grants nothing and does not count towards the "grant at least one
@@ -339,5 +339,6 @@ than on an address; only the recorded last-used IP is affected.
   deliberately never written: it is half of the `asc_session` cookie value.
 - Create, update and revoke are written to the audit log
   (`runtime/generated/web-admin-audit.jsonl`) as `settings.api-key-create`,
-  `settings.api-key-update` and `settings.api-key-revoke`, recording the key id, name and
-  scopes. Key material is never logged.
+  `settings.api-key-update` and `settings.api-key-revoke`. Create records the key id, name and
+  scopes; update records those plus `enabled`; revoke records only the id and name. Key
+  material is never logged.

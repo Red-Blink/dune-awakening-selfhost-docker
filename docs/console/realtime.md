@@ -78,8 +78,9 @@ Realtime Data is its own namespace, `realtime`, with a single action
   not.
 
 The stream re-checks its key every 10 seconds: disabling, expiring or revoking
-the key, or removing its Realtime Data (or Players) scope, ends the stream (or
-stops the player positions) without waiting for a reconnect. At most four
+the key, or removing its Realtime Data scope, ends the stream without waiting
+for a reconnect. Removing its Players scope also ends the stream; the client
+must reconnect, and the new stream then omits player positions. At most four
 streams per key and 16 in total are open at once.
 
 ## Routes

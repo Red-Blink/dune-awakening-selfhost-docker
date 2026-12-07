@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildCustomizationsAnswer, buildingUnlockStatus, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, customizationsListAnswer, grantSkipOptions, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, loadCustomizationUnlocks, hasPlaceholderName, hasRemovedAbility, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildCustomizationsAnswer, buildingUnlockStatus, checkCatalogItemName, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, customizationsListAnswer, foldItemName, grantSkipOptions, hasPlaceholderName, hasRemovedAbility, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, listItemRenames, loadCustomizationUnlocks, planCustomizationGrant, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -404,6 +404,129 @@ test("item image ids cannot escape the images directory", () => {
   // The ordinary path is untouched.
   writeFileSync(join(root, "console/web/public/images/items/PlantFiber.png"), "");
   assert.equal(itemImagePath(root, "PlantFiber"), "/images/items/PlantFiber.png");
+});
+
+// An item without a picture of its own falls back to the game's shared texture
+// for its kind (runtime/data/item-generic-pictures.json), and only then to the
+// unavailable image. The map holds texture names, never paths.
+test("items without their own picture fall back to the shared game texture", () => {
+  const root = fixtureRepo();
+  const items = join(root, "console/web/public/images/items");
+  mkdirSync(join(items, "generic"), { recursive: true });
+  writeFileSync(join(root, "runtime/data/item-generic-pictures.json"), JSON.stringify({
+    items: {
+      B1C3_Atre_Maula_Pistol: "T_UI_IconTmogItemVariant_D",
+      B1C3_Hark_Maula_Pistol: "T_UI_IconTmogItemVariant_D",
+      MTX_B1C3_Smuggler_Kindjal_Variant: "T_UI_IconTmogItemSwatches_D",
+      // Mapped, but the texture file is not shipped: unavailable, not a dead link.
+      Unrelated_Swatch: "T_UI_IconNotShipped_D",
+      // Texture names are plain names: anything with structure is ignored.
+      PlantFiber: "../../../secret",
+      CupOfWater: "generic/T_UI_IconTmogItemVariant_D",
+      SteelBar: 42
+    }
+  }));
+  writeFileSync(join(items, "generic/T_UI_IconTmogItemVariant_D.png"), "");
+  writeFileSync(join(items, "generic/T_UI_IconTmogItemSwatches_D.png"), "");
+  writeFileSync(join(items, "B1C3_Hark_Maula_Pistol.png"), "");
+  writeFileSync(join(root, "secret.png"), "");
+
+  const unavailable = "/images/items/image-unavailable.png";
+  assert.equal(itemImagePath(root, "B1C3_Atre_Maula_Pistol"), "/images/items/generic/T_UI_IconTmogItemVariant_D.png");
+  assert.equal(itemImagePath(root, "MTX_B1C3_Smuggler_Kindjal_Variant"), "/images/items/generic/T_UI_IconTmogItemSwatches_D.png");
+  // The item's own picture always wins over the shared one.
+  assert.equal(itemImagePath(root, "B1C3_Hark_Maula_Pistol"), "/images/items/B1C3_Hark_Maula_Pistol.png");
+  assert.equal(itemImagePath(root, "Unrelated_Swatch"), unavailable);
+  for (const id of ["PlantFiber", "CupOfWater", "SteelBar", "NotInTheMap"]) assert.equal(itemImagePath(root, id), unavailable, id);
+  // The same answer reaches the catalog rows every screen is built from.
+  assert.equal(resolveCatalogItem(root, { itemId: "B1C3_Atre_Maula_Pistol" }).image, "/images/items/generic/T_UI_IconTmogItemVariant_D.png");
+  assert.equal(listCustomizationGrantItems(root).find((row) => row.itemId === "B1C3_Atre_Maula_Pistol")?.image, "/images/items/generic/T_UI_IconTmogItemVariant_D.png");
+});
+
+test("the shared-picture fallback does not weaken the item id rules", () => {
+  const root = fixtureRepo();
+  const items = join(root, "console/web/public/images/items");
+  mkdirSync(join(items, "generic"), { recursive: true });
+  const traversal = ["../../../../../secret", "..\\..\\..\\..\\..\\secret", "images/items/../../secret", "..", ".", "", "a/b"];
+  const map = { items: Object.fromEntries(traversal.map((id) => [id, "T_UI_IconTmogItemVariant_D"])) };
+  writeFileSync(join(root, "runtime/data/item-generic-pictures.json"), JSON.stringify(map));
+  writeFileSync(join(items, "generic/T_UI_IconTmogItemVariant_D.png"), "");
+  writeFileSync(join(root, "secret.png"), "");
+  for (const id of traversal) {
+    assert.equal(itemImagePath(root, id), "/images/items/image-unavailable.png", `id ${JSON.stringify(id)} must not resolve`);
+  }
+  // A missing, empty or malformed map is no fallback, not an error.
+  for (const body of [null, "", "not json", "[]", '{"items":null}', '{"items":["x"]}']) {
+    const bare = fixtureRepo();
+    mkdirSync(join(bare, "console/web/public/images/items/generic"), { recursive: true });
+    writeFileSync(join(bare, "console/web/public/images/items/generic/T_UI_IconTmogItemVariant_D.png"), "");
+    if (body !== null) writeFileSync(join(bare, "runtime/data/item-generic-pictures.json"), body);
+    assert.equal(itemImagePath(bare, "B1C3_Atre_Maula_Pistol"), "/images/items/image-unavailable.png", String(body));
+  }
+});
+
+// Items the game ships no usable icon for. Each id is listed with the reason,
+// and an id leaves the list the day it gets a picture: the test below fails on
+// an id that is listed but already resolves, so the list cannot go stale.
+const NO_PICTURE_ITEMS = {
+  "Building set: the game's only icon is the shared water cistern texture, shown for 196 unrelated items": [
+    "MTX_Neut_Miniature_FremenTroops_Patent", "MTX_LandingPadSet_Patent", "MTX_Atre_Movie_Window_Patent",
+    "MTX_Atreides_Outpost_Bookshelf_Patent", "MTX_Atreides_Outpost_FloorLight_Movie_Patent",
+    "MTX_Atreides_Outpost_DoorFrame_Patent", "Developer_Storage_Container_Patent", "MTX_MaasKharet_Glowglobe_Patent",
+    "MTX_TheGluttonRedLight_Glowglobe_Patent", "MTX_WaterFatManorProjection_Patent", "MTX_ArakeenAlleyway_Carpet_Patent",
+    "MTX_RevMotherFloatingChair_Patent", "MTX_MinotaurMaskWall_Patent", "MTX_DualBladesDeco_Patent",
+    "MTX_DestroyedZanovar_Hologram_Patent", "MTX_BeastRabbanProjection_Patent", "MTX_DukeLetoProjection_Patent",
+    "MTX_PhaedraPortrait_Patent", "MTX_WormMouthWall_Patent", "Console_Placeable_Playstation_Patent",
+    "Console_Placeable_Xbox_Patent", "MTX_Dancer_Projections_pack_Patent", "MTX_Leto_Ceiling_Light_Patent",
+    "MTX_Observer_Building_Set_Extension_Patent", "MTX_Roof_Spire_Pack_1_Patent", "MTX_Roof_Spire_Pack_2_Patent",
+    "MTX_WaterCrisis_Pauls_Throne_Patent", "MTX_Reception_Light_&_Carpet_pack_Patent"
+  ],
+  "The game row names no icon texture": [
+    "T1_UtilityClothing_LeakyStillsuit_Schematic", "T6SchematicFragmentQL2_Schematic", "T6SchematicFragmentQL3_Schematic",
+    "T6SchematicFragmentQL4_Schematic", "T6SchematicFragmentQL5_Schematic", "SardaukarBlade", "Sardaukar_Dagger_CR",
+    "Ghola_NPC_Knife_01", "Ghola_NPC_Knife_02", "Ghola_NPC_Knife_03", "LasFlare"
+  ],
+  "The game's only icon is its work-in-progress badge (T_UI_WIPBadge_D)": ["Emote_Curtsy", "Emote_SocialChat"],
+  "The game's only icon is its generic placeholder (T_UI_PlaceholderIcon_D)": ["ChromiumBuggy_Schematic", "ChromiumSandbike_Schematics"]
+};
+
+test("every catalog item shows a picture or is on the explicit no-picture list", () => {
+  const catalog = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const publicDir = join(REAL_REPO_ROOT, "console/web/public");
+  const noPicture = new Map(Object.entries(NO_PICTURE_ITEMS).flatMap(([reason, ids]) => ids.map((id) => [id, reason])));
+  const ids = new Set(catalog.map((item) => String(item.id)));
+  const unavailable = "/images/items/image-unavailable.png";
+
+  const missing = [];
+  const staleListed = [];
+  for (const id of ids) {
+    const image = itemImagePath(REAL_REPO_ROOT, id);
+    if (image === unavailable) {
+      if (!noPicture.has(id)) missing.push(id);
+      continue;
+    }
+    assert.ok(existsSync(join(publicDir, image)), `${id} resolves to ${image}, which is not in console/web/public`);
+    if (noPicture.has(id)) staleListed.push(id);
+  }
+  assert.deepEqual(missing, [], "catalog items with no picture and no reason on the no-picture list");
+  assert.deepEqual(staleListed, [], "items on the no-picture list that now have a picture: remove them from the list");
+  for (const id of noPicture.keys()) assert.ok(ids.has(id), `${id} is on the no-picture list but not in the catalog`);
+});
+
+test("the shared-picture map only names catalog items and shipped game textures", () => {
+  const map = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/item-generic-pictures.json"), "utf8"));
+  const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => String(item.id)));
+  const generic = join(REAL_REPO_ROOT, "console/web/public/images/items/generic");
+  const items = join(REAL_REPO_ROOT, "console/web/public/images/items");
+  for (const texture of new Set(Object.values(map.items))) {
+    assert.match(texture, /^[A-Za-z0-9_]+$/);
+    assert.ok(existsSync(join(generic, `${texture}.png`)), `${texture}.png is not shipped`);
+  }
+  for (const id of Object.keys(map.items)) {
+    assert.ok(ids.has(id), `${id} is in the shared-picture map but not in the catalog`);
+    // A map entry for an item that has its own picture does nothing: keep the file honest.
+    assert.ok(!existsSync(join(items, `${id}.png`)), `${id} has its own picture, remove it from the shared-picture map`);
+  }
 });
 
 test("ranked physical schematics are distinguished from Grade 0 live grants", () => {
@@ -888,6 +1011,16 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
     if (rows.length > 1 || single++ % 40 === 0) typed.push(rows[0].name);
   }
   typed.push("No Such Item Name", "T6_Augment_Acuracy1");
+  // Every name with an apostrophe, typed again with the other kind of apostrophe
+  // (the game writes U+2019, a keyboard types a straight one). Both resolvers must
+  // find the same row for both spellings.
+  const flipped = new Map();
+  for (const item of items) {
+    const swapped = item.name.includes("’") ? item.name.replaceAll("’", "'") : item.name.includes("'") ? item.name.replaceAll("'", "’") : "";
+    if (swapped && swapped !== item.name && !rowsByName.has(swapped.toLowerCase())) flipped.set(swapped, item.name);
+  }
+  assert.ok(flipped.size >= 150, `expected the catalog to carry many names with an apostrophe, found ${flipped.size}`);
+  typed.push(...flipped.keys(), ...flipped.values());
 
   const dir = mkdtempSync(join(tmpdir(), "resolve-item-"));
   writeFileSync(join(dir, "resolve_item.py"), source);
@@ -916,6 +1049,8 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
   const cli = JSON.parse(run.stdout);
 
   let ambiguous = 0;
+  const apiResult = new Map();
+  const shellResult = new Map();
   for (const name of typed) {
     let api;
     try {
@@ -923,6 +1058,7 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
     } catch (error) {
       api = /Ambiguous item name/.test(error.message) ? "AMBIGUOUS" : "NOT_FOUND";
     }
+    apiResult.set(name, api);
     const row = cli[name];
     let shell;
     if (row.status === 0) shell = JSON.parse(row.out).id;
@@ -933,9 +1069,16 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
       // The command line lists the candidate ids, as the console error does.
       assert.match(row.err, /id: /, name);
     }
+    shellResult.set(name, shell);
     assert.equal(shell, api, `"${name}": command line says ${shell}, console says ${api}`);
   }
   assert.ok(ambiguous >= 2, "expected the names carried by two different items to stay ambiguous");
+  // The other apostrophe finds exactly what the catalog's own spelling finds, in both resolvers.
+  for (const [swapped, original] of flipped) {
+    assert.notEqual(apiResult.get(original), "NOT_FOUND", original);
+    assert.equal(apiResult.get(swapped), apiResult.get(original), `console: "${swapped}" vs "${original}"`);
+    assert.equal(shellResult.get(swapped), shellResult.get(original), `command line: "${swapped}" vs "${original}"`);
+  }
 });
 
 // The 1.6.0 release build renamed these catalog rows (public-test name on the
@@ -1063,6 +1206,79 @@ test("names whose owner changed with the renames, and the two names that now bel
   // Two different items now carry these names; a name lookup cannot choose between them.
   assert.deepEqual(idsNamed("Castra's Armor").sort(), ["Polarcap_Legendary_Heavy", "ThePit_Cosmetic_Armor_Light"]);
   assert.deepEqual(idsNamed("Jail Building Kit").sort(), ["MTX_Jail_Building_Set_Patent", "MTX_Neut_JailSet_Patent"]);
+});
+
+test("the Insulated Carrier Ornithopter Mk6 hull is named Main Hull, as in game build 1.6.0.1", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const nameOf = (id) => items.find((item) => item.id === id)?.name;
+  assert.equal(nameOf("OrnithopterTransportHullFront_Insulated_6"), "Insulated Carrier Ornithopter Main Hull Mk6");
+  assert.equal(nameOf("OrnithopterTransportHullFront_Insulated_6_Schematic"), "Insulated Carrier Ornithopter Main Hull Mk6 Schematic");
+  for (const file of ["runtime/data/admin-items.json", "runtime/data/market-seed-plan.json"]) {
+    assert.equal(readFileSync(join(REAL_REPO_ROOT, file), "utf8").includes("Insulated Carrier Ornithopter Side Hull"), false, file);
+  }
+});
+
+test("name lookup ignores which apostrophe is typed", () => {
+  // The catalog spells these with U+2019; a keyboard types a straight apostrophe.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Smuggler's Stillsuit Boots" }).itemId, "MTX_Stillsuit_Smuggler_Boots");
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Smuggler’s Stillsuit Boots" }).itemId, "MTX_Stillsuit_Smuggler_Boots");
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Hannivar's Insulated Stillsuit Mask" }).itemId, "ExplorationSuit_Choam_06_Unique_Mask");
+  // And the other way round: this name is stored with a straight apostrophe.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "’Thopter Pilot Swatch" }).itemId, "MTX_G-suit_Ornithopter_Swatch");
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "‘Thopter Pilot Swatch" }).itemId, "MTX_G-suit_Ornithopter_Swatch");
+  // Two items carry this name, so it stays ambiguous whichever apostrophe is typed.
+  assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Castra’s Armor" }), /Ambiguous item name: Castra’s Armor/);
+  // Case is still ignored, and the apostrophe change does not make other names match.
+  assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemName: "SMUGGLER'S STILLSUIT BOOTS" }).itemId, "MTX_Stillsuit_Smuggler_Boots");
+  assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: "Smugglers Stillsuit Boots" }), /No item found/);
+  assert.equal(foldItemName("A‘B’C‛DʼE′F"), "a'b'c'd'e'f");
+});
+
+test("item-renames.json lists every renamed name that stopped resolving, and matches the catalog", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const renames = listItemRenames(REAL_REPO_ROOT);
+  assert.equal(renames.length, 40);
+  const names = new Map();
+  for (const item of items) if (!names.has(item.id)) names.set(item.id, item.name);
+  for (const row of renames) {
+    assert.equal(names.get(row.id), row.newName, `${row.id}: the list must carry the name the catalog has now`);
+    assert.equal(RELEASE_NAMES.get(row.id), row.newName, `${row.id} is one of the 50 pinned renames`);
+    assert.notEqual(row.oldName.toLowerCase(), row.newName.toLowerCase());
+  }
+  // Every pinned rename is listed unless only its letter case changed (those names still resolve).
+  const listed = new Set(renames.map((row) => row.id));
+  const caseOnly = [...RELEASE_NAMES.keys()].filter((id) => !listed.has(id));
+  assert.deepEqual(caseOnly.sort(), [
+    "T6_Augment_Ch5_LMG1", "T6_Augment_Ch5_LMG1_Schematic", "T6_Augment_Lmg1", "T6_Augment_Lmg1_Schematic",
+    "T6_Augment_Lmg4", "T6_Augment_Lmg4_Schematic", "T6_Augment_Lmg5", "T6_Augment_Lmg5_Schematic",
+    "T6_Augment_Lmg6", "T6_Augment_Lmg6_Schematic"
+  ]);
+  // Every old name that no catalog row carries any more is explained by an entry.
+  const oldNames = new Set(renames.map((row) => row.oldName.toLowerCase()));
+  for (const oldName of OLD_NAMES_GONE) assert.equal(oldNames.has(oldName.toLowerCase()), true, `${oldName} has no entry in item-renames.json`);
+});
+
+test("checkCatalogItemName names the new item for a renamed name, and flags a name that moved to another item", () => {
+  const renamed = checkCatalogItemName(REAL_REPO_ROOT, "Jail Building Set");
+  assert.equal(renamed.ok, false);
+  assert.match(renamed.error, /"Jail Building Set" was renamed by the game and no longer resolves\. It is now "Jail Building Kit" \(MTX_Neut_JailSet_Patent\)/);
+  // Two ids share the old name "JABAL Spitdart Ranger" (the augment and its schematic); case is ignored.
+  const twoIds = checkCatalogItemName(REAL_REPO_ROOT, "jabal spitdart ranger");
+  assert.equal(twoIds.ok, false);
+  assert.match(twoIds.error, /"JABAL Spitdart Focuser" \(T6_Augment_Ch5_Spitdart1\), "JABAL Spitdart Focuser" \(T6_Augment_Ch5_Spitdart1_Schematic\)/);
+  // The schematic kept the name "Clapper Mk2": it still resolves, but not to the item the name used to mean.
+  const moved = checkCatalogItemName(REAL_REPO_ROOT, "Clapper Mk2");
+  assert.equal(moved.ok, true);
+  assert.match(moved.warning, /"Clapper Mk2" was the old name of "Wormsong Echo" \(UniqueThumper_02\).*now resolves to Clapper Mk2 \(UniqueThumper_02_Schematic\)/);
+  // "Caladan Stormcoat" was the whole set; it is now the Top piece.
+  assert.match(checkCatalogItemName(REAL_REPO_ROOT, "Caladan Stormcoat").warning, /"Caladan Stormcoat Ensemble" \(MTX_Atre_CaladanTrenchcoat_SetVariant\).*MTX_Atre_CaladanTrenchcoat_SetVariant_Top/);
+  // A current name, and a name nobody ever had.
+  assert.deepEqual(checkCatalogItemName(REAL_REPO_ROOT, "Wormsong Echo"), { ok: true });
+  assert.deepEqual(checkCatalogItemName(REAL_REPO_ROOT, "No Such Item Name"), { ok: false, error: "No item found for: No Such Item Name" });
+  // A repository without the list still reports plain lookups.
+  const bare = fixtureRepo();
+  assert.deepEqual(listItemRenames(bare), []);
+  assert.deepEqual(checkCatalogItemName(bare, "Plant Fiber"), { ok: true });
 });
 
 test("retired items are not offered by search or name lookup, and no bundled data file lists them", () => {
