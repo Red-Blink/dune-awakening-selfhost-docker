@@ -81,7 +81,9 @@ nothing has loaded it. `label` is set automatically by the
 ## 2. The catalog
 
 38 partitions on the verified build. This list drifts with every game update
-(and with DLC), so treat it as a snapshot, not a contract — regenerate it with
+(and with DLC; newer builds also have the Polar Sink dynamic world
+`PolarCap_1`, see `runtime/scripts/lib/polar-worlds.sh`), so treat it as a
+snapshot, not a contract — regenerate it with
 `runtime/scripts/extract-partition-catalog.sh` (writes
 `runtime/generated/partition-catalog.json`), or directly:
 

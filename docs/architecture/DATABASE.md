@@ -207,8 +207,11 @@ Four schemas may be present:
   `pg_trgm` (trigram text search) and `pgcrypto` ([§4](#4-the-encryption-layer)).
 - **`console_market_history`** — console-owned exchange history
   ([§9](#9-project-authored-objects)).
-- **`dune_runtime`** — project-owned compatibility state, created only when a
-  relevant patch needs it ([§9](#the-dune_runtime-compatibility-schema)).
+- **`dune_console_combat`** — console-owned combat history
+  ([§9](#the-dune_console_combat-schema)).
+
+A `dune_runtime` schema may also exist on some installations, but no runtime
+code in this repository creates it ([§9](#the-dune_runtime-compatibility-schema)).
 
 ---
 
@@ -422,6 +425,7 @@ a fault**.
 | `dune.admin_choam_terminals` | `ensureTrackingTable()` in `services/choamTerminals.js` |
 | `dune.admin_choam_terminal_positions` | `ensurePositionTable()` in `services/choamTerminals.js` |
 | `dune.player_death_log` (+2 indexes) | `ensureTableSQL()` in `deathPoller.js` |
+| `dune.console_blueprint_pitch_first` | `ensurePlaceableRotationTable()` in `blueprints.js` |
 | `dune.network_address_config` | `runtime/scripts/network-addresses.sh` |
 
 `runtime/scripts/network-addresses.sh` also creates the
@@ -458,10 +462,19 @@ See [exchange.md](../console/exchange.md) for the feature itself.
 
 ### The `dune_runtime` compatibility schema
 
-The SQL patches may create `dune_runtime` for project-owned compatibility
-state. The current patches create `dune_runtime.compatibility_migrations` and
-can update an already-installed `guard_recovered_vehicle_restore()` function.
-These objects are not part of Funcom's shipped schema.
+No runtime code in this repository creates the `dune_runtime` schema (only
+test fixtures do).
+`runtime/sql/patch-vehicle-recovery-guard-schema.sql` only redefines
+`dune_runtime.guard_recovered_vehicle_restore()` when that function already
+exists (raising an error, with no change made, if its
+`dune_runtime.vehicle_recovery_guard` table is missing), and otherwise does
+nothing.
+
+### The `dune_console_combat` schema
+
+`console/api/src/services/combatHistory.js` creates the console-owned
+`dune_console_combat` schema with `if not exists`, holding the
+`combat_events` and `combat_recorder_state` tables.
 
 ---
 
