@@ -94,7 +94,7 @@ test("the refusal says what is locked and carries a machine-readable code", () =
 // database, so this pins the wiring: in both, the lock check comes before the ownership read and before the grant.
 test("both building-set grants (the building-unlocks route and the reward delivery) run the lock check before granting", () => {
   const source = readFileSync(new URL("../src/server.js", import.meta.url), "utf8");
-  const check = "duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId)";
+  const check = "duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.catalogId || resolved.itemId)";
   assert.equal(source.split(check).length - 1, 2);
   for (const start of ['if (payload.type === "building-unlock") {', "async function buildingUnlockGrantRoute("]) {
     const from = source.indexOf(start);

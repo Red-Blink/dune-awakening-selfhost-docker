@@ -346,6 +346,17 @@ requirements. The response separates `unlocked` from `delivered` and
 `requested`; per-entry `ownershipVerified` applies only to direct event unlocks.
 These customization IDs are excluded from the general inventory catalog.
 
+A catalog row may carry `grantId`, the id the game's item tables use when it
+differs from the row's `id`. The one row that does is Desert Mechanic Set 02:
+its `id` is `MTX_Neut_DesertMechanicSet02_Patent`, the key of the game's building
+unlock data (which is spelled without the underscore before `02`), and its
+`grantId` is `MTX_Neut_DesertMechanicSet_02_Patent`, the only spelling the game has
+as an item. The Building Sets list, the ownership status and the research lock use
+the row `id`; every give, fill, Care Package and `dune admin grant-item` hands the
+game the `grantId`. A request that sends either spelling, or the name, finds the
+same row, so callers and saved Care Packages that used the old id keep working. A
+resolved item then reports `itemId` (what is given) and `catalogId` (the row id).
+
 ### Research and the Water Discipline tab
 
 The game's Research screen has a tab named Water Discipline (game 1.6.0). The research listing describes it so a client keeps no copy:

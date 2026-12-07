@@ -7881,7 +7881,8 @@ export function adminItemMetadata() {
       resolve(process.cwd(), "../../runtime/data/admin-items.json")
     ].find((candidate) => existsSync(candidate)) || resolve(process.cwd(), "runtime/data/admin-items.json");
     const items = JSON.parse(readFileSync(path, "utf8"));
-    for (const item of Array.isArray(items) ? items : []) {
+    const rows = Array.isArray(items) ? items : [];
+    for (const item of rows) {
       const id = String(item.id || "").trim();
       if (!id) continue;
       metadata.set(id, {
@@ -7897,6 +7898,14 @@ export function adminItemMetadata() {
           ? item.stackSize
           : null
       });
+    }
+    // A row's grantId is the id the item carries in a player's inventory when it
+    // differs from the catalog id, so an item given by its grantId shows with the
+    // same name and stack data. A row's own id is never taken over by an alias.
+    for (const item of rows) {
+      const grantId = String(item.grantId || "").trim();
+      const id = String(item.id || "").trim();
+      if (grantId && id && !metadata.has(grantId)) metadata.set(grantId, metadata.get(id));
     }
   } catch (error) {
     // Inventory display still works without the optional local catalog

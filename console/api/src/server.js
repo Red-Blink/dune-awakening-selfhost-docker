@@ -32,7 +32,7 @@ import { duneDbDomains } from "./duneDb/domains.js";
 import { API_ROUTE_DOMAINS, createExactRouteIndex } from "./http/routeTable.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
 import { redact } from "./redact.js";
-import { buildingUnlockStatus, customizationGrantGroups, customizationGrantStatus, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { buildingUnlockStatusOf, customizationGrantGroups, customizationGrantStatus, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, streamRequestToFile } from "./httpSafety.js";
@@ -4483,10 +4483,10 @@ async function deliverAddonPayload(payload, { addonId, requestId } = {}) {
     if (!isBuildingUnlockItem(resolved)) throw new Error("The requested reward is not a verified Building Sets unlock.");
     if (target.actorId) {
       // The game's lock on the matching research entry holds for this delivery too (see duneDb/researchLock.js).
-      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.catalogId || resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) throw new Error("This game database cannot verify building-set ownership.");
-      const status = buildingUnlockStatus(resolved.itemId, { ...state, supported: true });
+      const status = buildingUnlockStatusOf(resolved, { ...state, supported: true });
       if (status === "Owned" || status === "Pending") return { ok: true, type: payload.type, itemId: resolved.itemId, status, alreadyGranted: true };
     }
     const result = await grantPlayerItem(payload.playerId, { itemId: resolved.itemId, quantity: 1 }, target);
@@ -6385,7 +6385,7 @@ function buildingUnlocksRoute(res, path) {
       capabilities: state.capabilities,
       rows: listBuildingUnlockItems(config.repoRoot).map((item) => ({
         ...item,
-        status: buildingUnlockStatus(item.itemId, { ...state, supported })
+        status: buildingUnlockStatusOf(item, { ...state, supported })
       }))
     };
   });
@@ -6405,12 +6405,12 @@ async function buildingUnlockGrantRoute(req, res, path) {
 
     if (target.actorId) {
       // The game's lock on the matching research entry holds for this grant too (see duneDb/researchLock.js).
-      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.itemId);
+      await duneDb.assertResearchUnlockNotGameLocked(db, target.actorId, resolved.catalogId || resolved.itemId);
       const state = await duneDb.playerBuildingUnlockState(db, target.actorId);
       if (!state.capabilities?.buildingUnlockOwnership) {
         throw new Error("This game database cannot verify building-set ownership, so the grant was not attempted.");
       }
-      const status = buildingUnlockStatus(resolved.itemId, {
+      const status = buildingUnlockStatusOf(resolved, {
         ...state,
         supported: true
       });
