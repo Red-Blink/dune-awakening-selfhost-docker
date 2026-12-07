@@ -219,6 +219,8 @@ test("player portal calculates normal and spice generator fuel with their game d
   assert.deepEqual(result.get("133"), {
     fuelCells: 51,
     generatorCount: 2,
+    fuelCapacity: 998,
+    fuelCapacityComplete: true,
     windtrapCount: 0,
     runtimeSeconds: 10800,
     unstockedCount: 0,
@@ -234,7 +236,8 @@ test("player portal calculates normal and spice generator fuel with their game d
         fuelCells: 49,
         generatorCount: 1,
         runtimeSeconds: 176400,
-        unstockedCount: 0
+        unstockedCount: 0,
+        fuelCapacity: 499
       },
       {
         type: "spice",
@@ -243,7 +246,8 @@ test("player portal calculates normal and spice generator fuel with their game d
         fuelCells: 2,
         generatorCount: 1,
         runtimeSeconds: 10800,
-        unstockedCount: 0
+        unstockedCount: 0,
+        fuelCapacity: 499
       }
     ]
   });
@@ -2917,6 +2921,36 @@ test("listVehicles filters a player's owned and shared vehicles and labels acces
   assert.match(mainQuery.text, /par\.player_id=\$2/);
 });
 
+test("portalGeneratorFuel reports fuel capacity per type and per base, counting only what the totals count", async () => {
+  const db = {
+    query: async (text) => {
+      if (text.includes("from generator_runtime group by")) return { rows: [
+        { base_id: "1006", generator_type: "fuel", generator_count: 2, fuel_cells: 45, runtime_seconds: 7200, unstocked_count: 0 },
+        { base_id: "1006", generator_type: "spice", generator_count: 1, fuel_cells: 100, runtime_seconds: 9000, unstocked_count: 0 },
+        { base_id: "1006", generator_type: "windTurbineOmni", generator_count: 3, fuel_cells: 10, runtime_seconds: 500, unstocked_count: 1 },
+        { base_id: "1006", generator_type: "windtrap", generator_count: 2, fuel_cells: 4, runtime_seconds: 800, unstocked_count: 0 },
+        { base_id: "1007", generator_type: "isotope", generator_count: 1, fuel_cells: 20, runtime_seconds: 100, unstocked_count: 0 },
+        { base_id: "1007", generator_type: "fuel", generator_count: 1, fuel_cells: 5, runtime_seconds: 60, unstocked_count: 0 }
+      ] };
+      return { rows: [] };
+    }
+  };
+  const byBase = await portalGeneratorFuel(db, ["1006", "1007"]);
+  const full = byBase.get("1006");
+  // fuel 2 x 499 + spice 1 x 499 + omni turbines 3 x 499; windtraps are not power and stay out
+  assert.equal(full.fuelCapacity, 2 * 499 + 499 + 3 * 499);
+  assert.equal(full.fuelCapacityComplete, true);
+  assert.equal(full.fuelCells, 45 + 100 + 10);
+  const perType = new Map(full.generators.map((generator) => [generator.type, generator]));
+  assert.equal(perType.get("fuel").fuelCapacity, 998);
+  assert.equal(perType.get("windtrap").fuelCapacity, 2 * 5);
+  // an uncapped type (isotope) has no capacity and makes the base sum a floor
+  const partial = byBase.get("1007");
+  assert.equal(partial.generators.find((generator) => generator.type === "isotope").fuelCapacity, null);
+  assert.equal(partial.fuelCapacity, 499);
+  assert.equal(partial.fuelCapacityComplete, false);
+});
+
 function storedVehiclesDb(calls) {
   return {
     query: async (text, values = []) => {
@@ -4032,7 +4066,7 @@ test("list bases returns rows with piece and placeable counts and a total count"
   assert.deepEqual(result.rows, [
     // partitionMap/dimensionIndex are empty here because this fake db reports
     // no dune.world_partition -- the guarded branch, not a missing value.
-    { base_id: "1006", name: "Sietch One", base_type: "Sub-Fief", owner_name: "Leader One", map: "TheDeepDesert", partition_id: 8, partitionMap: "", dimensionIndex: 0, x: 100, y: 200, z: 30, piece_count: 589, placeable_count: 126, shared_with: [{ name: "Ally Two", rank: 2, label: "Co-Owner" }], generatorDataAvailable: true, generatorCount: 0, windtrapCount: 0, fuelCells: 0, generatorRuntimeSeconds: 0, generatorUptimeMultiplier: 1, generatorUptimeEventLabel: "", generatorUptimeEventEndsAt: "", generatorUnstockedCount: 0, generatorAllUnstocked: false, generators: [] }
+    { base_id: "1006", name: "Sietch One", base_type: "Sub-Fief", owner_name: "Leader One", map: "TheDeepDesert", partition_id: 8, partitionMap: "", dimensionIndex: 0, x: 100, y: 200, z: 30, piece_count: 589, placeable_count: 126, shared_with: [{ name: "Ally Two", rank: 2, label: "Co-Owner" }], generatorDataAvailable: true, generatorCount: 0, windtrapCount: 0, fuelCells: 0, generatorFuelCapacity: 0, generatorFuelCapacityComplete: true, generatorRuntimeSeconds: 0, generatorUptimeMultiplier: 1, generatorUptimeEventLabel: "", generatorUptimeEventEndsAt: "", generatorUnstockedCount: 0, generatorAllUnstocked: false, generators: [] }
   ]);
 });
 
@@ -4315,8 +4349,10 @@ test("list bases enriches rows with generator fuel and runtime data", async () =
   assert.equal(result.rows[0].generatorUnstockedCount, 0);
   assert.equal(result.rows[0].generatorAllUnstocked, false);
   assert.deepEqual(result.rows[0].generators, [
-    { type: "fuel", name: "Fuel-Powered Generator", fuelName: "Fuel Cell", fuelCells: 10, generatorCount: 2, runtimeSeconds: 36000, unstockedCount: 0 }
+    { type: "fuel", name: "Fuel-Powered Generator", fuelName: "Fuel Cell", fuelCells: 10, generatorCount: 2, runtimeSeconds: 36000, unstockedCount: 0, fuelCapacity: 998 }
   ]);
+  assert.equal(result.rows[0].generatorFuelCapacity, 998);
+  assert.equal(result.rows[0].generatorFuelCapacityComplete, true);
 });
 
 test("list bases still returns rows when the generator query fails", async () => {

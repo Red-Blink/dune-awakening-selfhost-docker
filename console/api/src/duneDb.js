@@ -6648,6 +6648,8 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
         generatorCount: fuelByBase.get(String(row.base_id))?.generatorCount || 0,
         windtrapCount: fuelByBase.get(String(row.base_id))?.windtrapCount || 0,
         fuelCells: fuelByBase.get(String(row.base_id))?.fuelCells || 0,
+        generatorFuelCapacity: fuelByBase.get(String(row.base_id))?.fuelCapacity || 0,
+        generatorFuelCapacityComplete: fuelByBase.get(String(row.base_id))?.fuelCapacityComplete ?? true,
         generatorRuntimeSeconds: fuelByBase.get(String(row.base_id))?.runtimeSeconds || 0,
         generatorUptimeMultiplier: fuelByBase.get(String(row.base_id))?.uptimeMultiplier || 1,
         generatorUptimeEventLabel: fuelByBase.get(String(row.base_id))?.uptimeEventLabel || "",
@@ -10652,6 +10654,15 @@ function refillCaps(repoRoot) {
   return caps;
 }
 
+// The shipped full-load fuel cap of a generator type, or null when none is shipped
+// (so a refill cannot write it and a capacity cannot be claimed). Operator overrides
+// in runtime/data/generator-refill-caps.json are a refill setting, not the device's
+// capacity, and are not applied here.
+function generatorTypeFuelCap(type) {
+  const cap = GENERATOR_TYPES[type]?.refill?.totalCap;
+  return Number.isFinite(cap) && cap > 0 ? cap : null;
+}
+
 export async function portalGeneratorFuel(db, baseIds, { now = new Date() } = {}) {
   if (!baseIds.length) return new Map();
   const uptimePolicy = generatorUptimePolicy(now);
@@ -10755,11 +10766,17 @@ export async function portalGeneratorFuel(db, baseIds, { now = new Date() } = {}
       fuelCells: Number(row.fuel_cells) || 0,
       generatorCount: Number(row.generator_count) || 0,
       runtimeSeconds: typeRuntimeSeconds || 0,
-      unstockedCount: Number(row.unstocked_count) || 0
+      unstockedCount: Number(row.unstocked_count) || 0,
+      // How much the devices of this type could hold: the shipped full-load cap
+      // (what a refill writes) times the device count. null when the type has no
+      // shipped cap (isotope generator: not yet confirmed on a 1.6.0 server).
+      fuelCapacity: generatorTypeFuelCap(type) === null ? null : generatorTypeFuelCap(type) * (Number(row.generator_count) || 0)
     };
     const current = byBase.get(baseId) || {
       fuelCells: 0,
       generatorCount: 0,
+      fuelCapacity: 0,
+      fuelCapacityComplete: true,
       windtrapCount: 0,
       runtimeSeconds: null,
       unstockedCount: 0,
@@ -10780,6 +10797,8 @@ export async function portalGeneratorFuel(db, baseIds, { now = new Date() } = {}
     }
     current.fuelCells += detail.fuelCells;
     current.generatorCount += detail.generatorCount;
+    if (detail.fuelCapacity === null) current.fuelCapacityComplete = false;
+    else current.fuelCapacity += detail.fuelCapacity;
     current.unstockedCount += detail.unstockedCount;
     if (typeRuntimeSeconds != null) {
       current.runtimeSeconds = current.runtimeSeconds == null

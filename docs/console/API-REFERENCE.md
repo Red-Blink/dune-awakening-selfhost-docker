@@ -546,6 +546,8 @@ two permission mutation routes reject it with **400** rather than letting the
 write fail `permission_actor_rank`'s foreign key — see
 [base-permissions.md](base-permissions.md).
 
+Each `GET /api/bases` row carries generator fuel held (`fuelCells`), its capacity (`generatorFuelCapacity`: device count times the shipped full-load cap, 499 for fuel and spice generators and wind turbines; `generatorFuelCapacityComplete` is `false` when a counted type has no shipped cap, such as the isotope generator, so the sum is a floor) and the lowest queued runtime (`generatorRuntimeSeconds`; days left is that over 86400). Each `generators[]` entry has its own `fuelCapacity` (`null` without a shipped cap). Windtraps and the cooling system are listed but left out of the base sums.
+
 Each `GET /api/bases` row carries `partitionMap` and `dimensionIndex` alongside
 `map` and `partition_id`. `map` is the game's own name (`HaggaBasin`) and cannot
 distinguish two instances of one map; `partitionMap` is the name the rest of the
