@@ -111,9 +111,10 @@ describe("CharacterAdminUI research tab", () => {
     const order = Array.from(document.querySelectorAll(".playerAdmin_iconRailButton")).map((button) => button.getAttribute("data-category"));
     expect(order).toEqual(["all_categories", "water_discipline", "combat", "construction", "exploration", "vehicles", "tab_water_discipline", "augmentations", "uniques"]);
     const tab = screen.getByTitle(TAB_TITLE);
-    expect(tab.textContent).toBe("Water Discipline");
-    expect(tab.querySelector("img")).toBeNull();
-    expect(screen.getByTitle(CATEGORY_TITLE).querySelector("img")).not.toBeNull();
+    // The tab has the game's picture of its own (not the category's), the category keeps its own picture.
+    expect(tab.querySelector("img")?.getAttribute("src")).toBe("/assets/dune/water_discipline_tab_icon.png");
+    expect(tab.querySelector(".playerAdmin_iconRailText")).toBeNull();
+    expect(screen.getByTitle(CATEGORY_TITLE).querySelector("img")?.getAttribute("src")).toBe("/assets/dune/water_discipline_icon.png");
     // Nothing on the rail is called Polar.
     const rail = document.querySelector(".playerAdmin_iconRail") as HTMLElement;
     expect(rail.textContent).not.toMatch(/polar/i);

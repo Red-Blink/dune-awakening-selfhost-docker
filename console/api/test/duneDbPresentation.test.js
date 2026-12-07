@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { RESEARCH_TAB_NAME, RESEARCH_TAB_SECTIONS, researchStackGroups, researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
 import {
@@ -63,6 +64,68 @@ test("display helpers normalize game identifiers", () => {
   assert.equal(recipeDisplayName("AssaultRifleRecipe"), "Karpov 38");
   assert.equal(researchDisplayName("RCP_SandbikeEnginePatent"), "Sandbike Engine");
   assert.equal(researchDisplayName("RCP_AssaultRifleRecipe"), "Karpov 38");
+});
+
+test("research cards are named from the catalog item the key stands for", () => {
+  const catalog = new Map([
+    ["ExplorationSuit_Choam_06_Top", "Insulated Stillsuit Garment"],
+    ["ExplorationSuit_Choam_06_Boots", "Insulated Stillsuit Boots"],
+    ["ExplorationSuit_Choam_06_Gloves", "Insulated Stillsuit Gloves"],
+    ["ExplorationSuit_Choam_06_Mask", "Insulated Stillsuit Mask"],
+    ["WaterTower_Patent", "Water Tower"],
+    ["AmmoContainer_Patent", "Ammunition Chest"],
+    ["BuggyBoost_7", "Chromium Buggy Booster"],
+    ["BuggyBoost_7_Schematic", "Chromium Buggy Booster Schematic"],
+    ["B1C4_Unique_Consumable_Schematic", "Thermo-cap"]
+  ]);
+  const lookup = (id) => catalog.get(id) || "";
+  // A recipe is named for the item it makes, a patent for its building, and a recipe with only a schematic for the schematic.
+  assert.equal(researchDisplayName("RCP_ExplorationSuit_Choam_06_Top_Recipe", lookup), "Insulated Stillsuit Garment");
+  assert.equal(researchDisplayName("BLD_AmmoContainer_Patent", lookup), "Ammunition Chest");
+  assert.equal(researchDisplayName("RCP_BuggyBoost_7_Recipe", lookup), "Chromium Buggy Booster");
+  assert.equal(researchDisplayName("RCP_B1C4_Unique_Consumable_Recipe", lookup), "Thermo-cap");
+  // A group card has no item of its own: its name is the words its pieces share.
+  assert.equal(researchDisplayName("DA_GRP_ExplorationSuit_Choam_06", lookup), "Insulated Stillsuit");
+  // Without a catalog, and for a key the catalog has no item for, the name built from the key stays.
+  assert.equal(researchDisplayName("RCP_ExplorationSuit_Choam_06_Top_Recipe"), "Exploration Suit Choam 06 Top");
+  assert.equal(researchDisplayName("RCP_ExplorationSuit_Choam_06_Top_Recipe", () => ""), "Exploration Suit Choam 06 Top");
+  assert.equal(researchDisplayName("RCP_SandbikeBoost_7_Recipe", lookup), "Sandbike Boost 7");
+  assert.equal(researchDisplayName("BLD_NoSuchThing_Patent", lookup), "No Such Thing");
+  assert.equal(researchDisplayName("DA_GRP_Insulated_Combat_Choam_Heavy06", lookup), "Insulated Combat Choam Heavy 06");
+  // A group whose pieces share no words, or only one of whose pieces is known, keeps the key's name.
+  assert.equal(researchDisplayName("DA_GRP_ChromiumBuggy", lookup), "Chromium Buggy");
+  assert.equal(researchDisplayName("DA_GRP_ChromiumSandbike", (id) => (id === "SandbikeChassis_7" ? "Chromium Sandbike Chassis" : "")), "Chromium Sandbike");
+  // The explicit alias wins over the catalog.
+  assert.equal(researchDisplayName("RCP_AssaultRifleRecipe", () => "Something Else"), "Karpov 38");
+});
+
+test("research card names skip a catalog name that is unfinished text", () => {
+  const lookup = (id) => ({ Foo_Patent: "PH_Foo NAME", Bar: "BAR_THING_NAME", Baz: "Baz" })[id] || "";
+  assert.equal(researchDisplayName("BLD_Foo_Patent", lookup), "Foo");
+  assert.equal(researchDisplayName("RCP_Bar_Recipe", lookup), "Bar");
+  // A one-word name that equals its id is a real name.
+  assert.equal(researchDisplayName("RCP_Baz_Recipe", lookup), "Baz");
+});
+
+test("every entry of the research tab is named from the real item catalog", () => {
+  const items = JSON.parse(readFileSync(new URL("../../../runtime/data/admin-items.json", import.meta.url), "utf8"));
+  const names = new Map(items.map((item) => [item.id, item.name]));
+  const catalogNames = new Set(names.values());
+  const entries = researchTabEntries((id) => names.get(id) || "");
+  assert.equal(entries.length, 64);
+  for (const entry of entries) {
+    assert.ok(entry.displayName, entry.itemKey);
+    // A card or a piece is named exactly like a catalog item (the group cards are checked by name below).
+    if (entry.type !== "Group") assert.ok(catalogNames.has(entry.displayName), `${entry.itemKey} -> ${entry.displayName}`);
+  }
+  const byKey = new Map(entries.map((entry) => [entry.itemKey, entry.displayName]));
+  assert.equal(byKey.get("RCP_ExplorationSuit_Choam_06_Top_Recipe"), "Insulated Stillsuit Garment");
+  assert.equal(byKey.get("DA_GRP_ExplorationSuit_Choam_06"), "Insulated Stillsuit");
+  assert.equal(byKey.get("DA_GRP_Insulated_Combat_Choam_Heavy06"), "Water Shipper Heavy");
+  assert.equal(byKey.get("DA_GRP_Insulated_Combat_Choam_Light06"), "Water Shipper Scout");
+  assert.equal(byKey.get("DA_GRP_ChromiumBuggy"), "Chromium Buggy");
+  assert.equal(byKey.get("DA_GRP_ChromiumSandbike"), "Chromium Sandbike");
+  assert.equal(byKey.get("RCP_B1C4_Unique_Consumable_Recipe"), "Thermo-cap");
 });
 
 test("journey tree helpers resolve parents, depth, and subtree tags", () => {
@@ -174,6 +237,7 @@ test("schematic catalog helpers map item schematics to crafting recipes", () => 
   ]), [
     {
       recipeId: "HealthPackRecipe",
+      itemId: "HealthPackSchematic",
       displayName: "Healkit",
       category: "Essentials",
       source: "Schematics",
@@ -181,6 +245,7 @@ test("schematic catalog helpers map item schematics to crafting recipes", () => 
     },
     {
       recipeId: "WaterCistern_Patent",
+      itemId: "WaterCistern_Patent",
       displayName: "Water Cistern Patent",
       category: "Water Discipline",
       source: "Building Patents",
