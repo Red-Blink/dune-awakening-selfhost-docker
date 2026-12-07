@@ -4,6 +4,10 @@ The Console code is distributed under the repository's MIT license. Third-party
 artwork and the palette-derived tiles listed here retain their respective rights;
 this file does not relicense game artwork.
 
+To check the recorded image sources and hashes during an art refresh, run
+`npm run audit:item-art --prefix console/api` from the repository root.
+New catalog entries can use the usual fallback thumbnail until the next refresh.
+
 ## Game Icons
 
 The 666 game-icon additions in PR #278 were extracted by drkshrk from
