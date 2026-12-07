@@ -373,6 +373,41 @@ with patch.object(tanks, 'build', return_value={IMAGE!r}), patch.object(tanks, '
             if enabled:
                 self.assertEqual(tanks_rows[0]['templates'], tanks.PRESETS)
 
+    def test_catalog_offers_a_polar_template_only_from_the_build_that_has_it(self):
+        catalog = str(ROOT / 'runtime/data/admin-vehicles.json')
+        polar_vehicles = ['Sandbike', 'Buggy', 'OrnithopterLight', 'OrnithopterMedium', 'OrnithopterTransport']
+
+        def listed(tag):
+            with patch.object(tanks, 'read_state', return_value={'enabled': False}), patch.dict(tanks.os.environ, {'DUNE_WORLD_IMAGE_TAG': tag}), patch.object(sys, 'argv', ['tanks', 'catalog', catalog]), contextlib.redirect_stdout(io.StringIO()) as output:
+                tanks.main()
+            return {row['id']: row['templates'] for row in json.loads(output.getvalue())}
+
+        # Game 1.6.0 (server image 2194562) is the first build with the Polar templates.
+        for tag in ('2194562-0-shipping', '2200000-0-shipping'):
+            rows = listed(tag)
+            for vehicle in polar_vehicles:
+                self.assertIn('T6_Polar', rows[vehicle], f'{vehicle} at {tag}')
+        for tag in ('2181988-0-shipping', '2194561-0-shipping', 'test', ''):
+            rows = listed(tag)
+            for vehicle in polar_vehicles:
+                self.assertNotIn('T6_Polar', rows[vehicle], f'{vehicle} at {tag!r}')
+            # Everything else stays on offer, and a vehicle keeps its other templates.
+            self.assertEqual(rows['Sandbike'], ['T1_ExtraSeat', 'T2_Inventory', 'T3_Boost', 'T4_Scanner', 'T5', 'T6'])
+            self.assertEqual(rows['OrnithopterTransport'], ['T6_Boost'])
+            self.assertIn('Sandcrawler', rows)
+
+    def test_templates_for_build_drops_a_vehicle_with_no_template_left_and_keeps_rows_without_a_floor(self):
+        rows = [
+            {'id': 'OnlyNew', 'templates': ['T9'], 'template_min_build': {'T9': 100}},
+            {'id': 'Plain', 'templates': ['T1']},
+            {'id': 'Mixed', 'templates': ['T1', 'T9'], 'template_min_build': {'T9': 100}},
+        ]
+        self.assertEqual([row['id'] for row in tanks.templates_for_build(rows, '99-0-shipping')], ['Plain', 'Mixed'])
+        self.assertEqual(tanks.templates_for_build(rows, '99-0-shipping')[1]['templates'], ['T1'])
+        self.assertEqual([row['id'] for row in tanks.templates_for_build(rows, '100-0-shipping')], ['OnlyNew', 'Plain', 'Mixed'])
+        self.assertEqual(tanks.build_number('2194562-0-shipping'), 2194562)
+        self.assertEqual(tanks.build_number('2194562-0-shipping-x'), 0)
+
     def test_spawn_guard_checks_ready_partition_running_image_and_scope(self):
         state = {'enabled': True, 'build': TAG, 'imageId': IMAGE}
         with patch.object(tanks, 'read_state', return_value=state), patch.dict(tanks.os.environ, {'DUNE_WORLD_IMAGE_TAG': TAG, 'DUNE_GAME_SERVER_IMAGE': ''}), patch.object(tanks, 'query_tsv', return_value='1'), patch.object(tanks, 'run', return_value=IMAGE + ' true'):

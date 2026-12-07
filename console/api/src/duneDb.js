@@ -8281,7 +8281,7 @@ export async function unlockResearchItem(db, id, { itemKey }) {
 
 // Unlocks the pieces of one group card of the Water Discipline tab in one transaction: either every piece that can be unlocked is
 // written, or (on any error) nothing is. A piece that is already purchased and materialized, locked by the game, or not in the
-// game data is left as it is and counted. When every piece is purchased afterwards the group's own DA_GRP_* node is set to
+// game data is left as it is and counted. A piece the game keeps locked is named in `skippedLocked`, a list of { key, name }. When every piece is purchased afterwards the group's own DA_GRP_* node is set to
 // Purchased, as the journey path does when a group's recipes are all known (see journeyTechGroups).
 export async function unlockResearchGroup(db, id, { groupKey }) {
   await requireCapability(await supportsResearchItems(db), "Research unlocks require dune.actors.properties with TechKnowledgePlayerComponent.");
@@ -8309,7 +8309,7 @@ export async function unlockResearchGroup(db, id, { groupKey }) {
     const outcome = { unlocked: [], repaired: [], alreadyUnlocked: [], skippedLocked: [], skippedMissing: [] };
     let nextItems = items;
     for (const member of members) {
-      if (findResearchLock([member], lockContext)) { outcome.skippedLocked.push(member); continue; }
+      if (findResearchLock([member], lockContext)) { outcome.skippedLocked.push({ key: member, name: researchDisplayName(member) || member }); continue; }
       const unlock = linkedResearchUnlock(member);
       if (!known.has(member) || !unlock.id) { outcome.skippedMissing.push(member); continue; }
       const materialized = unlock.kind === "building"
@@ -8581,7 +8581,9 @@ function portalStorageName(value) {
     .replace(/([a-z\d])([A-Z])/g, "$1 $2").replace(/_/g, " ").trim().slice(0, 120);
 }
 
-export async function portalStorage(db, playerControllerId, ownerName = "") {
+export async function portalStorage(db, playerControllerId, ownerName = "", snapshotBytes = 0) {
+  const storageBytes = snapshotBytes || PORTAL_STORAGE_MAX_BYTES;
+  const rowLimit = snapshotBytes ? Math.ceil(snapshotBytes / 80) : PORTAL_STORAGE_MAX_ROWS;
   const result = await db.query(`
     with owned_claims as (${PORTAL_OWNED_CLAIMS_SQL}), owned_containers as (
       select distinct on (p.id) p.id, p.building_type, pa.actor_name container_name,
@@ -8621,10 +8623,10 @@ export async function portalStorage(db, playerControllerId, ownerName = "") {
     )
     select page.*, page.id::text as container_id, totals.*
     from totals left join page on true
-    order by row_in_container, base_id, id, template_id, quality_level`, [playerControllerId, PORTAL_STORAGE_MAX_ROWS]);
+    order by row_in_container, base_id, id, template_id, quality_level`, [playerControllerId, rowLimit]);
   const containers = new Map();
   const items = [];
-  let remainingBytes = PORTAL_STORAGE_MAX_BYTES;
+  let remainingBytes = storageBytes;
   const totalItemRows = Number(result.rows?.[0]?.total_item_rows) || 0;
   const totalContainers = Number(result.rows?.[0]?.total_containers) || 0;
   const totalQuantity = Number(result.rows?.[0]?.total_quantity) || 0;
@@ -9083,7 +9085,7 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
       db.query(`select id::text,item_id::text,building_blueprint_map from dune.building_blueprints where player_id=$1 order by id`, [controllerId]).catch(() => ({ rows: [] })),
       portalVehicles(db, [actorId, controllerId, Number(identity.account_id)]).catch(() => ({ rows: [] })),
       portalGuild(db, identity).catch(() => null),
-      portalStorage(db, identity.controller_id, identity.character_name).catch(() => ({ containers: [], items: [], available: false })),
+      portalStorage(db, identity.controller_id, identity.character_name, portalContext.snapshotBytes).catch(() => ({ containers: [], items: [], available: false })),
       portalLandsraad(db, controllerId).catch(() => null),
       portalContext.includeProcessedIce ? playerProcessedIceTotal(db, actorId).catch(() => null) : null
     ]);
@@ -9142,8 +9144,8 @@ export async function playerPortalSnapshots(db, requestedAccountHashes, journeyT
           skills: skillModules,
           research: unlockedResearch.map((row) => ({ id: row.itemKey || "", name: row.displayName || row.itemKey || "Research" })),
           schematics: unlockedCrafting.map((row) => ({ id: row.recipeId || "", name: row.displayName || row.recipeId || "Schematic" })),
-          missingResearch: (research.rows || []).filter((row) => !row.unlocked).map((row) => ({ id: row.itemKey || "", name: row.displayName || row.itemKey || "Research" })).slice(0, 500),
-          missingSchematics: (crafting.rows || []).filter((row) => !row.unlocked).map((row) => ({ id: row.recipeId || "", name: row.displayName || row.recipeId || "Schematic" })).slice(0, 500),
+          missingResearch: (research.rows || []).filter((row) => !row.unlocked).map((row) => ({ id: row.itemKey || "", name: row.displayName || row.itemKey || "Research" })).slice(0, portalContext.snapshotBytes ? undefined : 500),
+          missingSchematics: (crafting.rows || []).filter((row) => !row.unlocked).map((row) => ({ id: row.recipeId || "", name: row.displayName || row.recipeId || "Schematic" })).slice(0, portalContext.snapshotBytes ? undefined : 500),
           blueprints: blueprints.rows.map((row) => ({ id: row.id, itemId: row.item_id, map: row.building_blueprint_map || "" }))
         },
         journeys: {

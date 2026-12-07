@@ -1,4 +1,5 @@
 import { hasPlaceholderName } from "../adminCatalog.js";
+import { journeyCards } from "./journeyProgress.js";
 import { RESEARCH_TAB_NAME, researchStackMembers, researchStackOf, researchTabCategory, researchTabInfo, researchTabKeys } from "./researchWaterDisciplineTab.js";
 
 const CUMULATIVE_XP_BY_LEVEL = [
@@ -152,7 +153,10 @@ export function tutorialStatus(value) {
   return "Not Started";
 }
 
-export function tagsForJourneyNodeSubtree(nodeId, journeyTagsData = {}) {
+// The tags of a node and everything under it. The tag map (journey_node_tags) is the source; a node the map has no entry for
+// falls back to the tags on its journey card (`ta`), so a card whose tags were never copied into the map still completes with
+// its own tags. An entry the map does have, even an empty one, is used as it is.
+export function tagsForJourneyNodeSubtree(nodeId, journeyTagsData = {}, cards = journeyCards) {
   const tagMap = journeyTagsData?.journey_node_tags || {};
   const prefix = `${nodeId}.`;
   const seen = new Set();
@@ -169,6 +173,9 @@ export function tagsForJourneyNodeSubtree(nodeId, journeyTagsData = {}) {
   add(tagMap[nodeId]);
   for (const [id, items] of Object.entries(tagMap)) {
     if (String(id).startsWith(prefix)) add(items);
+  }
+  for (const [id, card] of Object.entries(cards || {})) {
+    if ((id === nodeId || id.startsWith(prefix)) && !Object.hasOwn(tagMap, id)) add(card?.ta);
   }
   return tags;
 }

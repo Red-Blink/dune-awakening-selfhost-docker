@@ -174,6 +174,34 @@ test("the subtree tag lookup returns the tags of the newly mapped Landsraad step
   assert.deepEqual(tagsForJourneyNodeSubtree("DA_LDR_Combat_ClearTh", catalog), []);
 });
 
+// One source for a node's tags: the tag map. A node the map has no entry for falls back to the tags on its card, so the two
+// hand-kept places cannot silently disagree for a card whose entry was never copied. The drift tests above read the two files
+// directly, so they still fail when the files differ, whatever the lookup does.
+test("the subtree tag lookup falls back to the card tags for a node the tag map lacks", () => {
+  const node = "DA_MQ_TheGreatConventionPt3.FourtyFears.Awakening.Awaken";
+  assert.deepEqual(cards[node].ta, ["Journey.Chapter4.Progression.Awakened"]);
+  const withoutNode = { ...catalog, journey_node_tags: { ...catalog.journey_node_tags } };
+  delete withoutNode.journey_node_tags[node];
+  assert.deepEqual(tagsForJourneyNodeSubtree(node, withoutNode), cards[node].ta);
+  // The map alone has nothing for it, so the card is where these tags come from.
+  assert.deepEqual(tagsForJourneyNodeSubtree(node, withoutNode, {}), []);
+  // A parent still gets this node's tags from its card and the other branches' from the map.
+  assert.deepEqual(
+    tagsForJourneyNodeSubtree("DA_MQ_TheGreatConventionPt3", withoutNode).sort(),
+    tagsForJourneyNodeSubtree("DA_MQ_TheGreatConventionPt3", catalog).sort()
+  );
+});
+
+test("the subtree tag lookup uses the tag map's entry when it has one, even an empty one, and never doubles a tag", () => {
+  const fakeCards = { "Root.A": { ta: ["Card.Tag"] }, "Root.B": { ta: ["Card.Other"] }, "Root.C": { ta: ["Card.Same"] }, Other: { ta: ["Card.Elsewhere"] } };
+  const data = { journey_node_tags: { "Root.A": ["Map.Tag"], "Root.B": [], "Root.C": ["Card.Same"] } };
+  assert.deepEqual(tagsForJourneyNodeSubtree("Root", data, fakeCards), ["Map.Tag", "Card.Same"]);
+  assert.deepEqual(tagsForJourneyNodeSubtree("Root", { journey_node_tags: {} }, fakeCards), ["Card.Tag", "Card.Other", "Card.Same"]);
+  // A card that only shares a prefix is not under the node.
+  assert.deepEqual(tagsForJourneyNodeSubtree("Roo", { journey_node_tags: {} }, fakeCards), []);
+  assert.deepEqual(tagsForJourneyNodeSubtree("Root.A", { journey_node_tags: {} }, fakeCards), ["Card.Tag"]);
+});
+
 // The game's own contract titles (runtime/data/journey-tags.json contract_titles). The fixture holds rows copied from the
 // 1.6.0 server paks (m_Settings.Title of each ContractDataAsset); the data file must agree with it.
 const titleSample = JSON.parse(readFileSync(
