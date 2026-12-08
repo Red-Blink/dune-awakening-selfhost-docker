@@ -16,6 +16,7 @@ import { inventoryVolumeState, permissionSystemCustodian, quantityThatFitsByVolu
 import { ensureCarePackageServerPersona } from "./carePackage.js";
 import { CARE_PACKAGE_SERVER_PERSONA } from "./systemPersonas.js";
 import { redactDbError } from "./db.js";
+import { clampInt } from "./jsonStore.js";
 
 const { Pool } = pg;
 
@@ -47,7 +48,11 @@ const FOOTPRINT_MARGIN = 1000;
 const DEFAULT_CLAIM_RADIUS = 6500;
 export const PLACEMENT_STEP = 2000;
 export const PLACEMENT_MAX_RINGS = 75;
-const TRANSFER_TIMEOUT_MS = Number(process.env.ADMIN_SERVER_TRANSFER_TIMEOUT_MS || 300000);
+// Statement timeout for a transfer run, 1 s - 1 h. A blank value means unset;
+// clampInt alone would read "" as 0 -> the minimum.
+export function transferTimeoutMs() {
+  return clampInt(process.env.ADMIN_SERVER_TRANSFER_TIMEOUT_MS || undefined, 300000, 1000, 3600000);
+}
 
 // Same shape as BaseBackupError, so the HTTP layer maps both the same way.
 export class ServerTransferError extends BaseBackupError {
@@ -95,8 +100,8 @@ export function openSourceDb(settings, { PoolImpl = Pool } = {}) {
     application_name: "dune-console-server-transfer",
     connectionTimeoutMillis: 5000,
     idleTimeoutMillis: 5000,
-    statement_timeout: TRANSFER_TIMEOUT_MS,
-    query_timeout: TRANSFER_TIMEOUT_MS + 5000,
+    statement_timeout: transferTimeoutMs(),
+    query_timeout: transferTimeoutMs() + 5000,
     options: "-c default_transaction_read_only=on -c search_path=dune,public"
   });
   pool.on?.("error", () => {});
@@ -867,7 +872,7 @@ async function transferBase(tx, planBase, analysisBase, exported, owner, obstacl
     includeActorIds: planBase.placement === "world"
   });
   // The importer lowers statement_timeout for the rest of the transaction.
-  await tx.query(`set local statement_timeout = ${TRANSFER_TIMEOUT_MS}`);
+  await tx.query(`set local statement_timeout = ${transferTimeoutMs()}`);
   const report = {
     totemId: analysisBase.totemId,
     name: analysisBase.name,
@@ -967,7 +972,7 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
       try {
         // The game's transfer functions use unqualified table names.
         await tx.query("set local search_path = dune, public");
-        await tx.query(`set local statement_timeout = ${TRANSFER_TIMEOUT_MS}`);
+        await tx.query(`set local statement_timeout = ${transferTimeoutMs()}`);
         await tx.query("set local lock_timeout = '5s'");
         await lockDestinationCharacters(tx, selectedPlayers, players);
         // FLS id -> this server's character, for base owners and co-owners.
@@ -1025,7 +1030,7 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
         failure = error;
         throw error;
       }
-    }, { queryTimeoutMs: TRANSFER_TIMEOUT_MS + 5000 });
+    }, { queryTimeoutMs: transferTimeoutMs() + 5000 });
   } catch (error) {
     if (failure !== dryRunRollback) throw failure instanceof BaseBackupError ? failure : error;
   }
