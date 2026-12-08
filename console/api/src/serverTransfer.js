@@ -51,7 +51,7 @@ export const PLACEMENT_MAX_RINGS = 75;
 // Statement timeout for a transfer run, 1 s - 1 h. A blank value means unset;
 // clampInt alone would read "" as 0 -> the minimum.
 export function transferTimeoutMs() {
-  return clampInt(process.env.ADMIN_SERVER_TRANSFER_TIMEOUT_MS || undefined, 300000, 1000, 3600000);
+  return clampInt(process.env.ADMIN_SERVER_TRANSFER_TIMEOUT_MS?.trim() || undefined, 300000, 1000, 3600000);
 }
 
 // Same shape as BaseBackupError, so the HTTP layer maps both the same way.
@@ -68,10 +68,10 @@ export class ServerTransferError extends BaseBackupError {
 // Operator defaults (.env ADMIN_TRANSFER_SOURCE_*) over the AMP defaults.
 export function sourceDefaults(env = process.env) {
   const { password, ...defaults } = normalizeSourceSettings({
-    host: env.ADMIN_TRANSFER_SOURCE_HOST || undefined,
-    port: env.ADMIN_TRANSFER_SOURCE_PORT || undefined,
-    database: env.ADMIN_TRANSFER_SOURCE_DATABASE || undefined,
-    user: env.ADMIN_TRANSFER_SOURCE_USER || undefined
+    host: env.ADMIN_TRANSFER_SOURCE_HOST?.trim() || undefined,
+    port: env.ADMIN_TRANSFER_SOURCE_PORT?.trim() || undefined,
+    database: env.ADMIN_TRANSFER_SOURCE_DATABASE?.trim() || undefined,
+    user: env.ADMIN_TRANSFER_SOURCE_USER?.trim() || undefined
   }, DEFAULT_SOURCE);
   return defaults;
 }
