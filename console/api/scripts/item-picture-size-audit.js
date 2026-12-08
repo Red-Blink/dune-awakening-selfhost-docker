@@ -4,10 +4,10 @@ import { closeSync, openSync, readSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Item pictures are the bulk of the Console's static files, so they are kept as 256-colour palette PNGs (the game's
-// icons look the same at thumbnail size; see images/items/ATTRIBUTION.md, "Picture size"). This test fails a new full-colour
-// picture, so a later art refresh cannot quietly bring the size back.
-const ITEMS = fileURLToPath(new URL("../../web/public/images/items", import.meta.url));
+// Run with npm run audit:item-art when reviewing an artwork refresh.
+const REPO_ROOT = process.env.ART_REPO_ROOT || fileURLToPath(new URL("../../..", import.meta.url));
+const PUBLIC = process.env.ART_PUBLIC || join(REPO_ROOT, "console/web/public");
+const ITEMS = join(PUBLIC, "images/items");
 const PALETTE = 3; // PNG colour type 3
 const SMALL_BYTES = 8192; // a picture this small is not worth a palette (the 4-colour swatch tiles are 6 KB)
 const MAX_BYTES = 300_000;
