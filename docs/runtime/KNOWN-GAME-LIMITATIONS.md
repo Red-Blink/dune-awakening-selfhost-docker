@@ -1,5 +1,7 @@
 # Known game limitations
 
+**Status:** Observed — verified against game build 2181988 (November 2026). Re-verify after a game update.
+
 ## Empty buried treasure in Deep Desert
 
 [Issue #241](https://github.com/Red-Blink/dune-awakening-selfhost-docker/issues/241)

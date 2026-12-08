@@ -1,5 +1,7 @@
 # Console themes
 
+**Status:** Current | **Last Updated:** December 2026
+
 The palette button beside the language button opens **Console Theme**.
 The choice applies to this browser and is stored in its local storage
 (`dune-console-theme`). Each operator and device can choose independently.

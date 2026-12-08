@@ -765,6 +765,32 @@ selected item's real `itemId` under the hood regardless. Give and Fill share one
 matching the server's own `resolveFillableCatalogItem()` check, so the picker never even offers an item the
 server would reject.
 
+## Type-restricted containers (game 1.6.0)
+
+Six 1.6.0 storage containers accept only some items in-game: Schematic, Ore, Sand, Components, Medical,
+and Ammo (`<Name>Container_Placeable`; the game's `C4` spelling of the building type is treated as the same
+container). Give, Give Multiple, Fill, and **Add Item to Container** check the item against
+`runtime/data/typed-container-rules.json` before writing, and write nothing for a refused item. The
+standalone Storage tab's Give and Fill run the same check, looking the container's building type up by its
+actor id; a vehicle has no building type and is never restricted.
+
+- **Rules file:** per container, a list of item `ids` and gameplay `tags`; `tagMembers` lists the catalog
+  items (`runtime/data/admin-items.json`) that carry each tag or a child of it. Ids compare
+  case-insensitively. The file is read once and cached for the life of the Console process.
+- **Fails open** where the Console cannot prove the game refuses the item: an unreadable rules file (logged
+  as a warning; every container accepts everything), a tag with no `tagMembers` entry, or an item id outside
+  the catalog on a container that lists a tag.
+- **Response:** a refused item is reported in `skippedNotAccepted: [{ templateId, name, reason }]`, with
+  `ok: true` and nothing changed. A single-item Give/Fill/Add returns `given: 0` (Give/Fill) and a
+  "was not given/filled/added ... Nothing was changed." `message`; Give Multiple skips the refused rows
+  (`notAccepted: true` in `results`) and still gives the rest. The tab names the skipped items in one
+  notice (`console/web/src/features/bases/notAccepted.ts`).
+- Whether the game keeps or removes an item the database already holds in a restricted container is
+  unverified.
+
+Code: `console/api/src/duneDb/typedContainerRules.js` (`containerAcceptsItem`), `notAcceptedEntry()` in
+`console/api/src/duneDb.js`.
+
 ## Why Give/Fill do not require a stopped map
 
 **Neither Give/Fill nor Delete require a stopped map** (see "Deletion, Give, and Fill do not require a

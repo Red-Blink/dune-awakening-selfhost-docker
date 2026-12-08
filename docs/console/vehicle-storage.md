@@ -1,6 +1,6 @@
 # Vehicle Storage Contents
 
-Status: Current.
+**Status:** Current | **Last Updated:** December 2026
 
 Vehicles → Components lists every fitted module, storage modules included. This
 page covers the **View Contents** button on that tab: what it reads, why it
@@ -34,7 +34,8 @@ Two things about this are easy to get wrong.
 **`inventories.vehicle_module_id` and `dune.vehicle_module_inventories` are
 empty.** Both exist in the shipped schema, and both look like the obvious way to
 reach a storage module's contents. In a real production dump
-(`.claude/dune_backup.sql`) they carry **0 of 535** and **0** rows respectively.
+(`.claude/dune_backup.sql`) they carry **0 of 535** and **0** rows respectively,
+and a live server re-checked in December 2026 had **0 of 773** and **0**.
 A query that joins through either returns nothing at all. `duneDb.js`'s
 `fillItemToStorage` already carried a comment saying so, confirmed live on
 2026-07-31 against a spawned Buggy with a genuine `BuggyInventory_5` fitted;
@@ -48,14 +49,16 @@ is removed via `inventories.actor_id → actors.id CASCADE` when `delete_actors`
 runs.
 
 **`inventory_type = 0` is load-bearing.** The same vehicle actor also owns
-inventories with `inventory_type IS NULL` — per-component holds, two or three
-per vehicle in the observed data, carrying no capacity. Dropping the filter
+inventories with `inventory_type IS NULL` — per-component holds, up to three
+per vehicle in the observed data (zero to two on a live server re-checked in
+December 2026), carrying no capacity. Dropping the filter
 picks one of them roughly at random and reports an empty hold.
 
 ## One hold per vehicle
 
 There is exactly one `inventory_type = 0` row per vehicle, and its
-`max_item_count` / `max_item_volume` track the fitted storage module:
+`max_item_count` / `max_item_volume` track the fitted storage module (all rows
+re-checked against a live server in December 2026):
 
 | Fitted module | max_item_count / max_item_volume |
 |---|---|

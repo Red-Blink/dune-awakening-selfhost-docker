@@ -1,5 +1,7 @@
 # Player Portal sync (Console to DuneDocker.app)
 
+**Status:** Current | **Last Updated:** December 2026
+
 When the public server directory is enabled and a player asks the hosted Player
 Portal for their page, the hosted service asks your Console (through the claim
 status it already polls) for that player's snapshot. The Console builds the
@@ -32,14 +34,22 @@ A sample line:
 ## Size ceiling
 
 The hosted portal advertises limits of **2 MiB per player snapshot** and
-**3 MiB per request** through claim status. The Console uses those limits to
-build and batch uploads. The storage query can read more rows, and the missing
-research and schematic lists include all their entries.
+**3 MiB per request** through claim status (`playerPortalLimits`). The Console
+uses advertised limits only when both are whole numbers, the request limit is
+larger than the snapshot limit and at most 4 MiB. With advertised limits the
+storage query reads up to the snapshot limit, and the missing research and
+schematic lists include all their entries. Snapshots are never shortened to fit.
 
-When a complete snapshot cannot fit, the Console reports the size failure.
-The hosted portal keeps the last good snapshot, if available, and tells the
-player that the latest sync was too large. Older directory implementations
-without published limits still use the legacy collection limits.
+When a complete snapshot cannot fit (or its storage list still came back
+truncated), it is withheld and the Console reports `snapshot_too_large` for that
+account. The hosted portal keeps the last good snapshot, if available, and tells
+the player that the latest sync was too large.
+
+Without valid advertised limits (older or private directory services), the
+Console uses the legacy limits: 750 KiB per snapshot, 900 KiB per request,
+storage capped at 2,000 rows / 400 KiB and the missing research and schematic
+lists at 500 entries each. A snapshot above the legacy limit is withheld and
+logged, but no failure is reported for it.
 
 ## Log lines
 
@@ -81,9 +91,10 @@ older or private directory services keep working exactly as before.
 
 ## What is verified and what is not
 
-Measured: the 760,075 and 780,021 byte results above, the 1 MiB request limit
-(HTTP 413 above it), and that a gzip-compressed upload is refused (HTTP 400).
-Not measured: how the hosted page displays a shortened list, whether several
-snapshots in one request are held to the same limit as one, and whether the hosted
-limit is the same for every server. The `discarded` line exists to show the
-second case if it matters.
+Tested (`console/api/test/playerPortalSnapshotCap.test.js`, against a stub
+portal): a snapshot under the limit is sent byte for byte as collected (legacy
+limits), an over-limit account is reported without replacing its stored data
+(advertised 750 KiB snapshot limit), and truncated storage does not replace a
+complete account (advertised 2 MiB / 3 MiB). Not measured against the live hosted service: whether it stores every
+snapshot up to the advertised limits, and whether those limits are the same for
+every server. The `discarded` line exists to show it if it does not.

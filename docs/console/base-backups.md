@@ -133,6 +133,10 @@ once. So the check is repeated on those paths too:
 
 ## Export and import
 
+[Server Transfer Import](server-transfer.md) reuses this exporter and importer to copy bases
+from another server. A base imported there without an owner is held by the reserved
+**Server** system identity (a player controller with no character) until it is reassigned.
+
 The Bases page has a "Bases | Base Backups" toggle; the server-wide Base Backups
 view lists every backup on the server (owner, backup name, map, pieces, placeables,
 stored items) with an Export button per row, and an Import control that picks the
