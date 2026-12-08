@@ -183,7 +183,7 @@ test("every content tag in the bundled plan is a known pack and the base plan st
     packOf.set(row.template_id, row.content);
   }
   const tagged = [...packOf].filter(([, pack]) => pack === "1.6.0").map(([id]) => id);
-  assert.equal(tagged.length, 318);
+  assert.equal(tagged.length, 285);
   const excluded = [...plan.unsafe_template_ids, ...tagged];
   const merged = mergeMarketSeedPlanWithOverrides(loadMarketSeedPlan({ repoRoot }), {}, excluded);
   const sql = buildMarketSeedSql(merged, { exchangeId: "42", priceMultiplier: 5 });

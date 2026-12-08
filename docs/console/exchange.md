@@ -329,6 +329,20 @@ Glacial Ice and Processed Ice: their vendor prices are 1 and 901 but one refines
 into the other 1:1, so buyback would pay for a free loop. Add them under Bot
 Items once their prices are settled.
 
+The bundled plan skips 33 Polar Cap schematics whose native vendor offers use
+Processed Ice or House Scrip exclusively. If you want to offer those
+schematics for Solari, set prices in a custom seed plan and enable the Polar
+Cap content pack.
+
+On game server build 2196818 (1.6.0.1), the Market Bot also keeps buyback below
+the lowest Solari vendor price it has for the item's exact grade. This applies
+to every buyback price basis and leaves seed listing prices as configured. The
+reference covers explicit purchase offers with an available item and a
+specified grade from Steam build 27097626. It records the lowest positive
+base-price × vendor-factor result for each template and grade, rounded down.
+A different game build uses the operator's configured buyback basis until its
+vendor prices have been checked.
+
 ### Bot items (catalog overrides)
 
 The **Bot items** tab, alongside the read-only **Exchange** tab, lets an admin
