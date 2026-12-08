@@ -108,7 +108,7 @@ issue if you get stuck on one of those.
 | Home | Battlegroup Status & Actions, Feature Highlights, Readiness & Health rows, Host Performance | §2.1 below |
 | Server Control | Tabs: Manage (start/stop/restart the Battlegroup and individual services, Redeploy, Server Settings, Change Funcom Token), Health (readiness timeline, port checklist), Doctor Diagnostics (diagnostics, storage cleanup, opt-in weekly Docker cleanup) and Restart History | §2.1 below, [`docs/console/restart-queue.md`](console/restart-queue.md), [`docs/console/docker-storage-cleanup.md`](console/docker-storage-cleanup.md) |
 | Backups | Tabs: Funcom Backups (database), System Backups (encrypted) and Server Transfer Import (players and bases from a CubeCoders AMP server); base backups live in the Bases panel | §4 below, [`docs/console/database-backups.md`](console/database-backups.md), [`docs/console/server-transfer.md`](console/server-transfer.md) |
-| Database | Tabs: Tables (row preview), Access (connection status, database password, SSH tunnel for DBeaver), Column Search and SQL Console | — |
+| Database | Database Status appears above the tabs. Tabs: Tables (row preview), Access (database password and SSH tunnel for DBeaver), Column Search and SQL Console | — |
 | Updates | Game updates, Console (Dune Docker) updates, automatic-update configuration; a **QA Tester Login** button in the page title is for project testers and is not needed for normal operation | §5 below |
 | Logs | Service and container logs | — |
 | Chat | Opt-in Map, Guild and Proximity chat history; private whispers are never collected | [`docs/runtime/CHAT-HISTORY-RESEARCH.md`](runtime/CHAT-HISTORY-RESEARCH.md) |

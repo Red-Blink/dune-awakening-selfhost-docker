@@ -31,10 +31,11 @@ tables and copy them with the game's own transfer functions
 ## Ways to connect to the AMP database
 
 1. **Same host (recommended):** keep the defaults (`127.0.0.1`, `15532`, `dune`, `postgres`,
-   no password). The Console reads other defaults from `ADMIN_TRANSFER_SOURCE_HOST`, `_PORT`,
-   `_DATABASE` and `_USER` in its environment. `docker-compose.web.yml` does not pass these
-   through from `.env`, so they only take effect when added to the console service's
-   `environment:` map (issue #410).
+   no password). Set other defaults in `.env` with `ADMIN_TRANSFER_SOURCE_HOST`,
+   `ADMIN_TRANSFER_SOURCE_PORT`, `ADMIN_TRANSFER_SOURCE_DATABASE` and
+   `ADMIN_TRANSFER_SOURCE_USER`. Blank values use the defaults above. This
+   requires the [Compose fix in #415](https://github.com/Red-Blink/dune-awakening-selfhost-docker/pull/415).
+   In v1.4.75, enter custom values directly in the form.
 2. **AMP on another server (SSH tunnel, built in):** choose *On another server (SSH tunnel)*
    and enter the AMP server's SSH host, port and user, plus either the SSH password or a private key. For each analysis and
    import the console runs `ssh -N -L 127.0.0.1:<free port>:127.0.0.1:<DUNE_PG_PORT>` from its
@@ -127,8 +128,9 @@ they run in a transaction that is **always rolled back**.
   creates a character locks the account and character tables, a merge-only plan locks the
   merged characters' rows. If another operation holds them, the run is refused at once with
   "Character data is busy" (409, `players_busy`).
-- Statements on both databases time out after `ADMIN_SERVER_TRANSFER_TIMEOUT_MS`
-  (default 300000 ms).
+- Statements on both databases default to a 300000 ms timeout. With the
+  Compose fix above, set `ADMIN_SERVER_TRANSFER_TIMEOUT_MS` in `.env` to
+  override it within 1000–3600000 ms.
 - Afterwards, restart the affected map server (for example Survival) and let the players log in.
 
 ## Permissions and API
