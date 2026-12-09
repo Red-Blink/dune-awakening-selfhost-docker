@@ -621,6 +621,17 @@ const NO_PICTURE_ITEMS = {
     "Ghola_NPC_Knife_01", "Ghola_NPC_Knife_02", "Ghola_NPC_Knife_03", "LasFlare"
   ],
   "The game's only icon is its work-in-progress badge (T_UI_WIPBadge_D)": ["Emote_Curtsy", "Emote_SocialChat"],
+  "New in build 1.6.0.1 with an unfinished name: no picture has been added yet": [
+    "B1C4_CryoAmmo", "DLC_B1C2_EF_Heavy_Armor_Set", "DLC_B1C2_EF_Light_Armor_Set", "DLC_B1C2_EF_Swatch", "DLC_B1C2_Fremen_Light_Armor_Set",
+    "DLC_B1C2_Harkonnen_Pilot_Helmet", "DLC_B1C2_MovieProps_Swatch", "DLC_B1C2_Movie_Fremen_Heavy_Set", "Halloween_Week1Funnel",
+    "Insulated_Combat_Choam_Heavy06_Schematic", "Insulated_Combat_Choam_Light06_Schematic", "MTX_Atre_TeaSet_Patent", "MTX_ChoamExtention_Column_Patent",
+    "MTX_ChoamExtention_Floor_01_Patent", "MTX_ChoamExtention_Passageway_01_Patent", "MTX_ChoamExtention_Roof_01_Patent",
+    "MTX_ChoamExtention_WallRoundCorner_Patent", "MTX_ChoamExtention_Wall_01_Patent", "MTX_ChoamExtention_Wall_02_Patent",
+    "MTX_ChoamExtention_Wall_03_Patent", "MTX_EF_Lasgun", "MTX_EF_Sword", "MTX_Fremen_Drillshot", "MTX_Fremen_Rifle_Variant", "MTX_Hoyts_Sword",
+    "MTX_JailBuildingSet_Patent", "MTX_Metal_Freemen_Dual_Daggers", "MTX_MovieTeaser_Patent", "MTX_Movie_Props_Patent", "MTX_Painting_Pack_1_Patent",
+    "MTX_ReverendMotherRoom_Banner_Patent", "MTX_ReverendMotherRoom_Carpet_Patent", "MTX_ReverendMotherRoom_Chair_01_Patent",
+    "MTX_ReverendMotherRoom_Chair_02_Patent", "MTX_ReverendMotherRoom_TableRound_Patent", "MTX_ReverendMotherRoom_Table_Patent"
+  ],
   "The game's only icon is its generic placeholder (T_UI_PlaceholderIcon_D)": ["ChromiumBuggy_Schematic", "ChromiumSandbike_Schematics"]
 };
 
