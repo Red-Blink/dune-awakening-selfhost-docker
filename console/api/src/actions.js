@@ -369,6 +369,7 @@ export const ROUTE_ACTIONS = {
   "POST /api/exchange/market/plans/csv":       "exchange:market-write",
   "POST /api/exchange/market/plans/active":    "exchange:market-write",
   "POST /api/exchange/market/plans/name":      "exchange:market-write",
+  "POST /api/exchange/market/plans/save-as":   "exchange:market-write",
   "GET /api/exchange/market/items":            "exchange:market",
   "GET /api/exchange/market/items/catalog":    "exchange:market",
   "POST /api/exchange/market/items":           "exchange:market-write",

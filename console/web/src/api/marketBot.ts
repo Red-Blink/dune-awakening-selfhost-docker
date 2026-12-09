@@ -203,6 +203,7 @@ export const marketBotApi = {
   saveSettings: (payload: Partial<MarketBotSettings> & { confirmation?: string }) => post<MarketBotSettings>("/api/exchange/market/settings", payload),
   setActivePlan: (payload: { planId: string }) => post<{ activePlanId: string; items: MarketSeedPlanInfo[] }>("/api/exchange/market/plans/active", payload),
   renamePlan: (payload: { planId: string; name: string }) => post<{ activePlanId: string; items: MarketSeedPlanInfo[] }>("/api/exchange/market/plans/name", payload),
+  savePlanAs: (payload: { planId: string; name: string }) => post<MarketSeedPlanImportResult>("/api/exchange/market/plans/save-as", payload),
   downloadPlanCsv: (planId: string) => apiDownload(`/api/exchange/market/plans/csv?planId=${encodeURIComponent(planId)}`),
   uploadPlanCsv: (form: FormData) => api<MarketSeedPlanImportResult>("/api/exchange/market/plans/csv", { method: "POST", body: form })
 };

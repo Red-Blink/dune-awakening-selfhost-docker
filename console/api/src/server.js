@@ -119,10 +119,10 @@ import { createPublicDirectoryReporter, normalizeDiscordInvite, readDirectorySet
 import { choamTerminalOverview, installChoamTerminals, removeChoamTerminals, setChoamTerminalPosition, clearChoamTerminalPosition, derivePlacementFromPlayer, evaluateCaptureFreshness } from "./services/choamTerminals.js";
 import { exchangeStats, listExchangeItems, listExchangeListings, readExchangeConfig, saveExchangeConfig } from "./services/exchange.js";
 import { ensureExchangeHistory, listExchangeTransactions } from "./services/exchangeHistory.js";
-import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
+import { listMarketExchanges, marketBotStatus, saveMarketBuybackSchedule, saveMarketSeedSchedule, decodeSeedPlanCsvUpload, exportMarketSeedPlanCsv, importMarketSeedPlanFromCsv, renameMarketSeedPlan, saveMarketSeedPlanAs, setActiveMarketSeedPlan } from "./services/exchangeMarket.js";
 import { saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
-import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow } from "./services/marketItemOverrides.js";
+import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
 import { autoRefillWaterPublicState, clampAutoRefillWaterNextRun, createAutoRefillWaterScheduler, setBaseAutoRefillWater } from "./services/autoRefillWater.js";
 import { autoRefillSettingsView, saveAutoRefillSettings } from "./services/autoRefillSettings.js";
@@ -2528,6 +2528,7 @@ async function handleApi(req, res) {
   if (path === "/api/exchange/market/plans/csv" && req.method === "POST") return marketSeedPlanCsvUploadRoute(req, res);
   if (path === "/api/exchange/market/plans/active" && req.method === "POST") return marketSeedPlanActiveRoute(req, res);
   if (path === "/api/exchange/market/plans/name" && req.method === "POST") return marketSeedPlanRenameRoute(req, res);
+  if (path === "/api/exchange/market/plans/save-as" && req.method === "POST") return marketSeedPlanSaveAsRoute(req, res);
   if (path === "/api/exchange/market/items" && req.method === "GET") return marketItemsListRoute(res);
   if (path === "/api/exchange/market/items" && req.method === "POST") return marketItemsSaveRoute(req, res);
   if (path === "/api/exchange/market/items/catalog" && req.method === "GET") return marketItemsCatalogRoute(res, url);
@@ -4796,6 +4797,20 @@ async function marketSeedPlanRenameRoute(req, res) {
   }
 }
 
+async function marketSeedPlanSaveAsRoute(req, res) {
+  const body = await readJson(req);
+  if (!applyMutationRateLimit(req, res, "exchange.market.plans.save-as")) return;
+  try {
+    const result = saveMarketSeedPlanAs(config, { planId: body?.planId, name: body?.name });
+    audit(config, req, "exchange.market", { op: "seed-plan-save-as", sourcePlanId: body?.planId, planId: result.id, name: result.name, rows: result.rows, ok: true });
+    return json(res, 200, result);
+  } catch (error) {
+    audit(config, req, "exchange.market", { op: "seed-plan-save-as", ok: false, error: redact(error?.message || "Unexpected error.") });
+    const payload = apiErrorPayload(error, 400);
+    return json(res, payload.status, payload.body);
+  }
+}
+
 // Merged, display-ready view of the bot's item catalog: the bundled plan's
 // rows plus any admin-added newItems, annotated with override/unsafe state.
 // Unlike the seed/buyback merge (which drops unsafe/disabled rows so the bot
@@ -4814,13 +4829,15 @@ function buildBotItemRows(plan, overrides, unsafeIds, metadata) {
       qualityLevel: row.qualityLevel,
       price: o?.price ?? row.price,
       listings: o?.listings ?? row.listings,
-      enabled: o?.enabled !== false,
+      enabled: isRowEnabled(overrideMap, row),
       overridden: Boolean(o),
       isNew: false,
       unsafe: unsafeSet.has(row.templateId)
     };
   });
+  const planKeys = new Set(plan.rows.map((row) => `${row.templateId}\0${row.qualityLevel}`));
   for (const [templateId, item] of Object.entries(overrides.newItems || {})) {
+    if (planKeys.has(newItemKey(templateId, item))) continue;
     rows.push({
       templateId,
       displayName: item.name,

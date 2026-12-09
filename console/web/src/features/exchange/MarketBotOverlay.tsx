@@ -580,6 +580,15 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
     });
   }
 
+  function savePlanAs() {
+    return run("save-plan-as", async () => {
+      const result = await marketBotApi.savePlanAs({ planId: selectedPlanId, name: planNameDraft.trim() });
+      setSelectedPlanId(result.id);
+      setPlanNameDraft(result.name);
+      return `Saved ${result.rows.toLocaleString()} row(s) as "${result.name}". Set it as the active plan to seed from it.`;
+    });
+  }
+
   function downloadPlanCsv() {
     return run("download-csv", async () => {
       const response = await marketBotApi.downloadPlanCsv(selectedPlanId);
@@ -660,7 +669,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
           <div className="market-bot-shell">
             <div className="market-bot-context">
               <div className="market-bot-plan-manager">
-                <SectionTitle title="Seed Plans" id="market-bot-plans-help" help="Named seed plans are CSV-backed lists the Market Bot can stock. The bundled catalog stays read-only. Set one plan as active to use it for reseeds and buyback price caps. Download CSV exports the selected plan; Upload CSV imports a UTF-8 CSV of names and numbers only (no extra columns, SQL, JSON, or formulas)." />
+                <SectionTitle title="Seed Plans" id="market-bot-plans-help" help="Named seed plans are CSV-backed lists the Market Bot can stock. The bundled catalog stays read-only. Set one plan as active to use it for reseeds and buyback price caps. Download CSV exports the selected plan with your Items edits (prices, listings, on/off switches, added items) applied; Upload CSV imports a UTF-8 CSV of names and numbers only (no extra columns, SQL, JSON, or formulas). Save as New Plan stores the selected plan with your Items edits under the name you enter." />
                 <div className="market-bot-grid market-bot-plan-fields">
                   <label className="compact-select">Seed Plan
                     <select aria-label="Seed Plan" value={selectedPlan?.id || ""} onChange={(event) => selectPlan(event.target.value)}>
@@ -676,7 +685,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                       value={planNameDraft}
                       onChange={(event) => setPlanNameDraft(event.target.value)}
                       maxLength={80}
-                      placeholder={selectedIsReadOnly ? "Name for a new imported plan" : "Friendly name"}
+                      placeholder={selectedIsReadOnly ? "Name for a new plan" : "Friendly name"}
                     />
                   </label>
                 </div>
@@ -687,6 +696,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                 <div className="confirm-modal-actions market-bot-actions market-bot-plan-actions">
                   <PermissionGate action="exchange:market-write"><button type="button" onClick={() => void setActivePlan()} disabled={Boolean(busy) || !selectedPlan || selectedIsActive}>{busy === "set-active-plan" ? "Setting…" : "Set as Active Plan"}</button></PermissionGate>
                   <PermissionGate action="exchange:market-write"><button type="button" onClick={() => void savePlanName()} disabled={Boolean(busy) || selectedIsReadOnly || !planNameDraft.trim()}>{busy === "rename-plan" ? "Saving…" : "Save Plan Name"}</button></PermissionGate>
+                  <PermissionGate action="exchange:market-write"><button type="button" onClick={() => void savePlanAs()} disabled={Boolean(busy) || !selectedPlan || !planNameDraft.trim()}>{busy === "save-plan-as" ? "Saving…" : "Save as New Plan"}</button></PermissionGate>
                   <button type="button" onClick={() => void downloadPlanCsv()} disabled={Boolean(busy) || !selectedPlan}>{busy === "download-csv" ? "Downloading…" : "Download CSV"}</button>
                   <label className="button-link">
                     {busy === "upload-csv" ? "Uploading…" : "Upload CSV"}

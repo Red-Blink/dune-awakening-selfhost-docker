@@ -290,6 +290,7 @@ test("named seed-plan CSV import/export and active-plan changes require market w
   assert.equal(actionForRoute("/api/exchange/market/plans/csv", "POST"), "exchange:market-write");
   assert.equal(actionForRoute("/api/exchange/market/plans/active", "POST"), "exchange:market-write");
   assert.equal(actionForRoute("/api/exchange/market/plans/name", "POST"), "exchange:market-write");
+  assert.equal(actionForRoute("/api/exchange/market/plans/save-as", "POST"), "exchange:market-write");
 });
 
 // bases:give-item, bases:fill-item, and bases:bulk-delete-items follow the exact
