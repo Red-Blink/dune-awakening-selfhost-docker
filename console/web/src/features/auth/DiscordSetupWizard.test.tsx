@@ -18,6 +18,14 @@ import { DiscordSetupWizard } from "./DiscordSetupWizard";
 //   - QA MEDIUM: the HTTPS gate line had zero test coverage even in its
 //     original warning-only form.
 vi.mock("../../api/client", async (importOriginal) => ({ ...await importOriginal<typeof import("../../api/client")>(), api: vi.fn(), post: vi.fn() }));
+// The finalize button stays disabled until the identity and guild selection have
+// settled; a click that lands before then is silently ignored, which made these
+// tests depend on how fast the machine was. Wait for it, then click.
+async function clickWhenEnabled(button: HTMLElement) {
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
+
 const mockApi = vi.mocked(api);
 const mockPost = vi.mocked(post);
 
@@ -453,7 +461,7 @@ describe("DiscordSetupWizard: password-awareness checkbox on the map step (#676 
     fireEvent.change(await screen.findByLabelText(/Admin Role ID/i), { target: { value: "333333333333333301" } });
     fireEvent.change(screen.getByLabelText(/Moderator Role ID/i), { target: { value: "333333333333333301" } });
     fireEvent.click(screen.getByLabelText(/I know this console's admin password/i));
-    fireEvent.click(screen.getByRole("button", { name: "Enable Discord Sign In" }));
+    await clickWhenEnabled(screen.getByRole("button", { name: "Enable Discord Sign In" }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Each Discord role can map to only one access level. Admin Role ID and Moderator Role ID both contain 333333333333333301."));
     expect(screen.getByRole("alert").textContent).not.toMatch(/\brole \d+ is mapped/);
     expect(mockPost).not.toHaveBeenCalled();
@@ -465,7 +473,7 @@ describe("DiscordSetupWizard: password-awareness checkbox on the map step (#676 
     render(<DiscordSetupWizard embedded onDone={() => {}} onCancel={() => {}} />);
     fireEvent.change(await screen.findByLabelText(/Admin Role ID/i), { target: { value: "400000000000000002" } });
     fireEvent.click(screen.getByLabelText(/I know this console's admin password/i));
-    fireEvent.click(screen.getByRole("button", { name: "Enable Discord Sign In" }));
+    await clickWhenEnabled(screen.getByRole("button", { name: "Enable Discord Sign In" }));
     expect(await screen.findByRole("link", { name: /Continue With Discord/i })).toBeTruthy();
     expect(screen.queryByLabelText(/Admin Role ID/i)).toBeNull();
     expect(screen.getByRole("alert")).toHaveTextContent("Connect with Discord again.");
@@ -503,7 +511,7 @@ describe("DiscordSetupWizard: the offer-step marker (#676 §7)", () => {
     await screen.findByText("My Server", { exact: false });
     fireEvent.change(await screen.findByLabelText(/admin role/i), { target: { value: "400000000000000002" } });
     fireEvent.click(screen.getByLabelText(/I know this console's admin password/i));
-    fireEvent.click(screen.getByText("Enable Discord Sign In"));
+    await clickWhenEnabled(screen.getByText("Enable Discord Sign In"));
     return screen.findByText("Restart Console");
   }
 
@@ -541,7 +549,7 @@ describe("DiscordSetupWizard: the offer-step marker (#676 §7)", () => {
     await screen.findByText("My Server", { exact: false });
     fireEvent.change(await screen.findByLabelText(/admin role/i), { target: { value: "400000000000000002" } });
     fireEvent.click(screen.getByLabelText(/I know this console's admin password/i));
-    fireEvent.click(screen.getByText("Enable Discord Sign In"));
+    await clickWhenEnabled(screen.getByText("Enable Discord Sign In"));
     fireEvent.click(await screen.findByText("Restart Console"));
 
     expect(window.sessionStorage.getItem("dune-console:discord-oauth-just-configured")).toBeNull();
