@@ -43,7 +43,7 @@ const deny = (...Action) => ({ Effect: "Deny", Action });
 
 // Per variant, for admin, moderator and player.
 const COUNTS = {
-  "saved-defaults": [[121, 93], [17, 17], [13, 13]],
+  "saved-defaults": [[121, 95], [17, 17], [13, 13]],
   "custom-admin": [[13, 9], [4, 4], [1, 1]],
   "wildcard-admin": [[11, 11], [4, 4], [1, 1]],
   "invalid-pattern": [[13, 9], [1, 1], [1, 1]]
