@@ -1,6 +1,6 @@
 # Database Reference
 
-**Status:** Observed — verified against game build 2168446-0-shipping (November 2026). Re-verify after a game update.
+**Status:** Observed — verified against game build 2196818-0-shipping (December 2026). Re-verify after a game update.
 
 The dedicated server keeps all world state in one PostgreSQL 17.4 database,
 `dune`. The console reads and writes the same database. Almost none of that
@@ -10,7 +10,7 @@ image and changes when Funcom ships a build.
 That last point governs how to read this document. It describes *mechanisms*
 that have been stable across builds — how encryption is layered, how
 partitions are created, how the game signals running map servers — and
-deliberately does **not** transcribe the ~490 functions or ~186 tables, which
+deliberately does **not** transcribe the ~500 functions or ~190 tables, which
 drift. For the current inventory, regenerate it ([§10](#10-patches-and-drift)) rather than trusting a
 list written down months ago.
 
@@ -36,8 +36,8 @@ and it is available on any deployment:
 docker exec dune-postgres psql -U dune -d dune -Atc "select name, date from dune.applied_patches order by date desc limit 5"
 ```
 
-Recent rows look like `DA-22428_implement_retroactive_story_completion_rewards`
-with a timestamp. Compare against the vintage in this document's status line
+Rows look like `DA-29165_add_player_map_dimensions` with a timestamp; one
+game update applies a batch of them with timestamps a millisecond apart. Compare against the vintage in this document's status line
 before relying on any specific claim below.
 
 Do **not** use `dune.get_schema_version()` for this. It exists, but returns
@@ -212,32 +212,57 @@ Four schemas may be present:
 
 A `dune_runtime` schema may also exist on some installations, but no runtime
 code in this repository creates it ([§9](#the-dune_runtime-compatibility-schema)).
+The standard `public` schema is also present.
 
 ---
 
 ## 4. The encryption layer
 
-Player-identifying data is encrypted at rest, and the tables you would expect
-to query are **views that decrypt on read**:
+Player-identifying columns are stored as `bytea` in `encrypted_*` tables, and
+the tables you would expect to query are **views that decode on read**:
 
-| What you query | What actually stores it |
+| What you query | What actually stores it | Decoded columns |
+|---|---|---|
+| `dune.accounts` | `dune.encrypted_accounts` | `funcom_id`, `platform_id` |
+| `dune.player_state` | `dune.encrypted_player_state` | `character_name` |
+
+Each view passes the `encrypted_*` column through
+`dune.decrypt_user_data(bytea)`. **`dune.player_state` also filters
+`where character_state = 'Active'`**, so soft-deleted characters are invisible
+through it; query `encrypted_player_state` to see them.
+
+Whether the bytes are actually encrypted depends on a status the game keeps
+in the schema itself (`Disabled`, `Enabled` or `Tainted`, type
+`UserDataEncryptionStatus`). The procedure
+`dune.setup_user_data_encryption(boolean)` reads the key from the
+`funcom.user_data_encryption_key` setting and **redefines the functions**
+`encrypt_user_data`, `decrypt_user_data` and
+`get_stored_user_data_encryption_status`:
+
+| Status | `decrypt_user_data` body |
 |---|---|
-| `dune.accounts` | `dune.encrypted_accounts` |
-| `dune.player_state` | `dune.encrypted_player_state` |
+| `Disabled` | `convert_from(bytes, 'utf8')` — the bytes are plain UTF-8 |
+| `Enabled` | `ext.decrypt(..., key, 'aes')` via `pgcrypto` |
+| `Tainted` (encrypted, key missing or different) | `encode(bytes, 'hex')` |
 
-`dune.accounts` is defined as a projection over `dune.encrypted_accounts` that
-passes `encrypted_funcom_id` through `dune.decrypt_user_data()` to produce the
-`funcom_id` column. The encrypted columns are not readable without it.
+On a live server running build 2196818 (observed 2026-12-08) the status was
+`Disabled`. Read `prosrc` of `dune.get_stored_user_data_encryption_status`
+to see yours; do not call the setup procedure to find out.
 
 Consequences worth knowing before writing a query:
 
-- **You cannot index or efficiently filter on a decrypted column.** A
-  `where funcom_id = $1` scans and decrypts. Filter on `id` or another
-  plaintext column where possible.
+- **Filtering on a decoded column is expensive unless an index matches the
+  expression.** The setup procedure (re)creates one, a trigram GIN index
+  `encrypted_player_state_character_name_gin` on
+  `decrypt_user_data(encrypted_character_name)`. There is none for
+  `funcom_id` or `platform_id` — only btree indexes on the raw
+  `encrypted_*` bytes — so a `where funcom_id = $1` scans and decodes.
+  Filter on `id` or another plaintext column where possible.
 - **Writes must go to the underlying table**, not the view.
-- Encryption is toggled by the procedure
-  `dune.setup_user_data_encryption(boolean)`. Do not call it casually — it
-  rewrites stored data.
+- Do not call `dune.setup_user_data_encryption(boolean)` casually. On a
+  `Disabled` database, enabling it calls
+  `_user_data_encryption_initially_encrypt_existing_data()`; it
+  drops and rebuilds the trigram index; and it commits inside the procedure.
 
 The third view, `dune.active_server_ids`, is unrelated to encryption but easy
 to miss: it reports which map servers are *currently connected* by joining
@@ -254,9 +279,9 @@ not configuration — a configured-but-down map does not appear.
 | Actors & world | `actors`, `actor_audit`, `actor_fgl_entities`, `actor_spawner_actors`, `actor_spawners`, `fgl_entities`, `building_instances`, `placeables`, `totems`, `encounters_static`, `farm_state`, `farm_variables`, `map_areas`, `map_names`, `markers`, `player_markers`, `overmap_players` | [live-map.md](../console/live-map.md) |
 | Buildings & bases | `buildings`, `building_progression`, `building_favorites`, `building_blueprints`, `building_blueprint_instances`, `building_blueprint_pentashields`, `building_blueprint_placeables`, `base_backups`, `base_backup_linked_actors`, `landclaim_segments` | [blueprints.md](../console/blueprints.md), [base-backups.md](../console/base-backups.md), [base-deletion.md](../console/base-deletion.md) |
 | Inventory & items | `inventories`, `items`, `actor_inventories`, `item_operations_staging_table` | [base-inventory.md](../console/base-inventory.md) |
-| Players & accounts | `encrypted_accounts`, `account_removal_log`, `encrypted_player_state`, `character_transfer_imports`, `player_access_codes`, `player_faction`, `player_faction_reputation`, `player_tags`, `player_respawn_locations`, `player_virtual_currency_balances`, `cheater_tracking` | — |
+| Players & accounts | `encrypted_accounts`, `account_removal_log`, `encrypted_player_state`, `character_transfer_imports`, `player_access_codes`, `player_faction`, `player_faction_reputation`, `player_map_dimensions`, `player_tags`, `player_respawn_locations`, `player_virtual_currency_balances`, `cheater_tracking` | — |
 | Guilds & parties | `guilds`, `guild_members`, `guild_invites`, `parties`, `party_members`, `party_invites`, `platform_parties_mapping` | — |
-| Landsraad | `landsraad_decrees`, `landsraad_decree_rotation`, `landsraad_decree_term`, `landsraad_decree_votes`, `landsraad_tasks`, `landsraad_task_progress`, `landsraad_task_progress_guild`, `landsraad_task_progress_player`, `landsraad_task_progress_processed`, `landsraad_task_faction_contributions`, `landsraad_task_guild_contributions`, `landsraad_task_player_contributions`, `landsraad_task_reveal_state`, `landsraad_task_rewards`, `landsraad_house_rewards` | — |
+| Landsraad | `landsraad_decrees`, `landsraad_decree_rotation`, `landsraad_decree_term`, `landsraad_decree_votes`, `landsraad_tasks`, `landsraad_task_progress`, `landsraad_task_progress_guild`, `landsraad_task_progress_player`, `landsraad_task_progress_processed`, `landsraad_task_faction_contributions`, `landsraad_task_guild_contributions`, `landsraad_task_player_contributions`, `landsraad_task_reveal_state`, `landsraad_task_rewards`, `landsraad_house_rewards`, `landsraad_one_time_house_rewards`, `landsraad_player_one_time_house_rewards` | — |
 | Exchange | `dune_exchanges`, `dune_exchange_accesspoints`, `dune_exchange_categories_hash`, `dune_exchange_orders`, `dune_exchange_sell_orders`, `dune_exchange_fulfilled_orders`, `dune_exchange_users` | [exchange.md](../console/exchange.md) |
 | Specializations & skills | `specialization_tracks`, `specialization_keystones_map`, `purchased_specialization_keystones`, `specialization_refund_id` | — |
 | Journey & tutorial | `journey_story_node`, `journey_story_node_cooldown`, `journey_tracked_cards`, `tutorial_per_player`, `tutorials`, `consumed_per_player_lore`, `consumed_temporary_per_player_lore`, `lore_pickups`, `lore_pickups_temporary`, `dialogue_met_npcs`, `dialogue_taken_nodes`, `mnemonic_recall`, `dungeon_completion`, `dungeon_completion_players` | — |
@@ -265,7 +290,26 @@ not configuration — a configured-but-down map does not appear.
 | Permissions | `permission_actor`, `permission_actor_rank` | [base-permissions.md](../console/base-permissions.md), [base-child-permissions.md](../console/base-child-permissions.md) |
 | Travel | `player_travel_state`, `travel_actor_parent`, `travel_return_info` | — |
 | Coriolis & reset seeds | `world_farm_reset_seed`, `world_map_reset_seed`, `world_partition`, `world_partition_reset_seed` | — |
-| Misc/operational | `applied_patches`, `game_events`, `factions`, `network_address_config`, `sinkcharts`, `shiftingsands_data`, `tax_invoice`, `vendor_stock_cycle`, `vendor_stock_state` | — |
+| Event log | `event_log` (partitioned; [§6](#6-partitioning)), `event_log_maintanence` | — |
+| Misc/operational | `applied_patches`, `game_events`, `factions`, `network_address_config` (project-owned, [§9](#9-project-authored-objects)), `sinkcharts`, `shiftingsands_data`, `tax_invoice`, `vendor_stock_cycle`, `vendor_stock_state`, `vendor_quality_roll_cycle`, `vendor_quality_roll_state` | — |
+
+Tables first listed at the 2196818 re-verification:
+
+- `player_map_dimensions` (patch `DA-29165_add_player_map_dimensions`) — the
+  last dimension a character played on each map, keyed
+  `(character_id, map_name_id)`. `character_id` references
+  `encrypted_player_state(id)` `ON UPDATE CASCADE ON DELETE CASCADE`;
+  `map_name_id` references `map_names` `ON DELETE CASCADE`.
+- `landsraad_one_time_house_rewards` (one row per `house_name`: `threshold`,
+  `template_id`, `amount`) and `landsraad_player_one_time_house_rewards`
+  (`player_id`, `house_name`, `template_id`, `term_id`, unique on the first
+  three), from patch `DA-26455_landsraad_one_time_house_rewards`. The player
+  table cascades on delete from both `actors(id)` and
+  `landsraad_decree_term(term_id)`. `GET /api/players/{playerId}/landsraad`
+  probes for both and reports `capabilities.oneTimeRewards: false` where they
+  are absent.
+- `vendor_quality_roll_cycle` (`vendor_id` → `cycle_start_timestamp`) and
+  `vendor_quality_roll_state` (`vendor_id`, `template_id`, `quality_level`).
 
 One warning that belongs here regardless. The shipped schema contains the
 studio's own debugging and migration debris. These are not console tables,
@@ -290,9 +334,19 @@ triggers, and the event log for that partition is created as a side effect:
   which calls the procedure
   `dune.create_event_log_partition_table(table_name text, partition_id bigint)`
 
-The result is the `dune.event_log_p*` family — 60 tables on the verified
-build, which is why a raw table count (186) looks alarming next to the 124
-tables that actually carry distinct meaning.
+`dune.event_log` is a table partitioned `RANGE (partition_id)`; the procedure
+creates `event_log_p<partition_id>` covering exactly that one id, with
+`create table if not exists`. A catch-all `event_log_default` partition also
+exists. On a live server observed 2026-12-08 there were 60 `event_log_p*`
+tables against 41 `world_partition` rows — every current row had its
+partition, and the extra 19 belong to ids no longer in `world_partition`, so
+partitions outlive their rows. That is why a raw table count
+(191 ordinary tables there) looks alarming next to the roughly 130 that carry
+distinct meaning.
+
+The `label` column is filled by the first trigger: when an inserted row has
+no label, it updates the row with
+`dune.determine_partition_label(map, dimension_index, NULL, false)`.
 
 Practical effect: **never `insert into dune.world_partition` by hand.** A row
 there provisions tables.
@@ -321,8 +375,8 @@ If one does, call it.
 
 ### Notify channels
 
-Eight channels exist on the verified build, listed with how many call sites
-each has in the schema:
+Eight `pg_notify` channels exist on the verified build, listed with how many
+call sites each has in the schema:
 
 | Channel | Call sites |
 |---|---|
@@ -334,6 +388,12 @@ each has in the schema:
 | `faction_notify_channel` | 2 |
 | `vehicle_recovery_notify_channel` | 1 |
 | `player_info_notify_channel` | 1 |
+
+Those are `pg_notify()` calls carrying a payload. One more channel is
+signalled with a bare `NOTIFY world_partition_update` (no payload) from
+`load_world_partition`, `unassign_partition` and
+`igwo_notify_world_partition_update` — partition assignment, not world
+state.
 
 **There is no channel for inventory or buildings.** No amount of correct SQL
 will make an inventory change appear in a running client — the player must
@@ -360,17 +420,19 @@ Nine on the verified build — seven shipped by the game, two installed by this
 project. Landsraad accounts for four of the game's, which is why Landsraad
 writes have side effects well beyond the row you touched:
 
-| Trigger | On table | Function |
-|---|---|---|
-| `landsraad_task_faction_contributions_check_task_completion` | `landsraad_task_faction_contributions` | `landsraad_check_task_completion()` |
-| `landsraad_tasks_check_term_won_state` | `landsraad_tasks` | `landsraad_check_term_won()` |
-| `landsraad_tasks_house_rewards_changed` | `landsraad_house_rewards` | `landsraad_notify_house_rewards_changed()` |
-| `landsraad_tasks_process_house_rewards` | `landsraad_task_player_contributions` | `landsraad_process_house_rewards()` |
-| `actor_fgl_entities_cleanup_orphaned_entities` | `actor_fgl_entities` | `cleanup_orphaned_entities()` |
-| `normalize_farm_state_addresses` **(ours)** | `farm_state` | `normalize_farm_state_addresses()` |
-| `partitions_inserted_trigger` | `world_partition` | `determine_partition_label_trigger()` |
-| `trigger_create_event_log_partition` | `world_partition` | `create_event_log_partition()` |
-| `console_market_history_capture` **(ours)** | `dune_exchange_fulfilled_orders` | `console_market_history.capture_fulfilled_order()` |
+All are `FOR EACH ROW`.
+
+| Trigger | On table | Fires | Function |
+|---|---|---|---|
+| `landsraad_task_faction_contributions_check_task_completion` | `landsraad_task_faction_contributions` | after insert or update | `landsraad_check_task_completion()` |
+| `landsraad_tasks_check_term_won_state` | `landsraad_tasks` | after update, when `winning_faction_id` becomes a new non-null value | `landsraad_check_term_won()` |
+| `landsraad_tasks_house_rewards_changed` | `landsraad_house_rewards` | after insert or update | `landsraad_notify_house_rewards_changed()` |
+| `landsraad_tasks_process_house_rewards` | `landsraad_task_player_contributions` | after insert or update | `landsraad_process_house_rewards()` |
+| `actor_fgl_entities_cleanup_orphaned_entities` | `actor_fgl_entities` | after delete — deletes the matching `fgl_entities` row | `cleanup_orphaned_entities()` |
+| `normalize_farm_state_addresses` **(ours)** | `farm_state` | before insert, or update of `game_addr`/`igw_addr` | `normalize_farm_state_addresses()` |
+| `partitions_inserted_trigger` | `world_partition` | after insert | `determine_partition_label_trigger()` |
+| `trigger_create_event_log_partition` | `world_partition` | after insert | `create_event_log_partition()` |
+| `console_market_history_capture` **(ours)** | `dune_exchange_fulfilled_orders` | after insert, or update of `stack_size` | `console_market_history.capture_fulfilled_order()` |
 
 If you are enumerating triggers to reason about shipped game behavior, exclude
 the two marked **ours**; [§9](#9-project-authored-objects) covers them.
@@ -443,7 +505,7 @@ of the *game's* tables:
 | Object | Kind |
 |---|---|
 | `console_market_history` | schema |
-| `console_market_history.transactions` (+4 indexes) | table |
+| `console_market_history.transactions` (+4 indexes besides its primary key) | table |
 | `console_market_history.capture_fulfilled_order()` | function |
 | `console_market_history_capture` on `dune.dune_exchange_fulfilled_orders` | trigger |
 
@@ -468,7 +530,9 @@ test fixtures do).
 `dune_runtime.guard_recovered_vehicle_restore()` when that function already
 exists (raising an error, with no change made, if its
 `dune_runtime.vehicle_recovery_guard` table is missing), and otherwise does
-nothing.
+nothing. On one live server (observed 2026-12-08) the schema existed, owned
+by `postgres` and not readable by the `dune` role, holding only a
+`compatibility_migrations` table and no guard function.
 
 ### The `dune_console_combat` schema
 
@@ -516,6 +580,15 @@ A name in the drift list is **not automatically a bug.** It is one of:
    error string is reported too;
 4. an actual latent bug.
 
-On the verified build the list is ten names, and none are case 4.
+On the verified build (console code at v1.4.76, checked 2026-12-08) the list
+is eleven names, and none are case 4:
 
-Two more names are referenced by `GET /api/players/{playerId}/landsraad`: `landsraad_player_one_time_house_rewards` and `landsraad_one_time_house_rewards`. The route probes for them and reports `capabilities.oneTimeRewards: false` where they are absent. The Landsraad row above and the count of ten unresolved names apply to the verified build 2168446 only; neither was re-checked for these two names, and they are not in that row. Both tables, and the columns the route reads from them and from `landsraad_house_rewards` (`player_id`, `house_name`, `amount`, `template_id`, `last_updated`; `house_name`, `threshold`, `template_id`, `amount`; `player_id`, `house_name`, `term_id`), were seen on one development deployment on 2026-12-04, where all five `capabilities` flags of the route were `true`. That deployment runs a build that is different from, or not recorded as, 2168446, so this shows nothing about whether build 2168446 has them. Re-run `runtime/scripts/schema-report.sh` against the verified build if the Landsraad row or the count of ten has to include them.
+- case 1: `actor_state`, `spicefield_types`, `get_solaris_id` ([§8](#8-capability-probes));
+- case 2: `console_blueprint_pitch_first`, `discord_player_links`,
+  `discord_pending_links`, `player_death_log` — absent on that server because
+  the features that create them had not run there;
+- case 3: `building_blueprint`, `enabled`, `gaming`, `some_type` (an error
+  message, a console-variable name, a URL and a comment).
+
+The two Landsraad one-time-reward tables the Landsraad route reads resolve
+on this build, with the columns the route reads.
