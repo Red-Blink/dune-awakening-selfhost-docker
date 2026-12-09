@@ -2758,8 +2758,8 @@ async function handleApi(req, res) {
     if (body.clientId !== undefined && body.clientId !== "" && !DISCORD_SNOWFLAKE_RE.test(String(body.clientId))) {
       return json(res, 400, { error: "Client ID must be a valid Discord snowflake" });
     }
-    if (body.redirectUri !== undefined && body.redirectUri !== "" && !/^https?:\/\/.+/.test(String(body.redirectUri))) {
-      return json(res, 400, { error: "Redirect URI must be a valid URL" });
+    if (body.redirectUri !== undefined && body.redirectUri !== "" && !isSafeRedirectUri(String(body.redirectUri))) {
+      return json(res, 400, { error: "Redirect URI must be an http or https URL made only of letters, digits and . _ ~ : / ? # @ & = % + -" });
     }
     // Maintainer review finding (upstream PR #215): unlike every other
     // Discord Bot setting in this route group (enable/role-ids/token all

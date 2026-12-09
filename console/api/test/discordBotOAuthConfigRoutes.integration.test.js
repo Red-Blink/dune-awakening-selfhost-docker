@@ -10,7 +10,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -281,6 +281,28 @@ test("POST /api/settings/discord-bot/oauth-config saves the client ID and redire
     const saved = readFileSync(join(tempDir, ".env"), "utf8");
     assert.match(saved, /^DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID=999999999999999999$/m);
     assert.match(saved, /^DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI="https:\/\/console\.example\.com\/callback"$/m);
+  } finally {
+    await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+// .env is sourced by bash, so a redirect URI with command substitution in it
+// must be refused before it is written.
+test("POST /api/settings/discord-bot/oauth-config refuses a redirect URI that would run a command when .env is sourced", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-config-bad-"));
+  const console_ = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+    for (const bad of ["https://x.example/$(touch pwned)", "https://x.example/`id`", "https://x.example/${HOME}", "https://x.example/a b"]) {
+      const res = await api(port, "/api/settings/discord-bot/oauth-config", { method: "POST", cookie: session.cookie, csrf: session.csrf, body: { redirectUri: bad } });
+      assert.equal(res.status, 400, bad);
+    }
+    const envPath = join(tempDir, ".env");
+    const env = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";
+    assert.doesNotMatch(env, /\$\(|`|\$\{|DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI/, "a refused value must never reach .env");
   } finally {
     await stopProcess(console_.child);
     rmSync(tempDir, { recursive: true, force: true });
