@@ -172,6 +172,11 @@
       "newName": "JABAL Spitdart Focuser"
     },
     {
+      "id": "BuggyGenerator_7",
+      "oldName": "Buggy PSU Mk7",
+      "newName": "Chromium Buggy PSU"
+    },
+    {
       "id": "MTX_Fremen_FedaykinArmor_SetVariant",
       "oldName": "Aegis of an Unwalked Path Armor",
       "newName": "Aegis of an Unwalked Path"

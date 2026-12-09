@@ -616,20 +616,11 @@ const NO_PICTURE_ITEMS = {
     "MTX_WaterCrisis_Pauls_Throne_Patent", "MTX_Reception_Light_&_Carpet_pack_Patent"
   ],
   "The game row names no icon texture": [
-    "T1_UtilityClothing_LeakyStillsuit_Schematic", "SardaukarBlade", "Sardaukar_Dagger_CR", "LasFlare"
+    "T1_UtilityClothing_LeakyStillsuit_Schematic", "T6SchematicFragmentQL2_Schematic", "T6SchematicFragmentQL3_Schematic",
+    "T6SchematicFragmentQL4_Schematic", "T6SchematicFragmentQL5_Schematic", "SardaukarBlade", "Sardaukar_Dagger_CR",
+    "Ghola_NPC_Knife_01", "Ghola_NPC_Knife_02", "Ghola_NPC_Knife_03", "LasFlare"
   ],
   "The game's only icon is its work-in-progress badge (T_UI_WIPBadge_D)": ["Emote_Curtsy", "Emote_SocialChat"],
-  "New in build 1.6.0.1 with an unfinished name: no picture has been added yet": [
-    "B1C4_CryoAmmo", "DLC_B1C2_EF_Heavy_Armor_Set", "DLC_B1C2_EF_Light_Armor_Set", "DLC_B1C2_EF_Swatch", "DLC_B1C2_Fremen_Light_Armor_Set",
-    "DLC_B1C2_Harkonnen_Pilot_Helmet", "DLC_B1C2_MovieProps_Swatch", "DLC_B1C2_Movie_Fremen_Heavy_Set", "Halloween_Week1Funnel",
-    "Insulated_Combat_Choam_Heavy06_Schematic", "Insulated_Combat_Choam_Light06_Schematic", "MTX_Atre_TeaSet_Patent", "MTX_ChoamExtention_Column_Patent",
-    "MTX_ChoamExtention_Floor_01_Patent", "MTX_ChoamExtention_Passageway_01_Patent", "MTX_ChoamExtention_Roof_01_Patent",
-    "MTX_ChoamExtention_WallRoundCorner_Patent", "MTX_ChoamExtention_Wall_01_Patent", "MTX_ChoamExtention_Wall_02_Patent",
-    "MTX_ChoamExtention_Wall_03_Patent", "MTX_EF_Lasgun", "MTX_EF_Sword", "MTX_Fremen_Drillshot", "MTX_Fremen_Rifle_Variant", "MTX_Hoyts_Sword",
-    "MTX_JailBuildingSet_Patent", "MTX_Metal_Freemen_Dual_Daggers", "MTX_MovieTeaser_Patent", "MTX_Movie_Props_Patent", "MTX_Painting_Pack_1_Patent",
-    "MTX_ReverendMotherRoom_Banner_Patent", "MTX_ReverendMotherRoom_Carpet_Patent", "MTX_ReverendMotherRoom_Chair_01_Patent",
-    "MTX_ReverendMotherRoom_Chair_02_Patent", "MTX_ReverendMotherRoom_TableRound_Patent", "MTX_ReverendMotherRoom_Table_Patent"
-  ],
   "The game's only icon is its generic placeholder (T_UI_PlaceholderIcon_D)": ["ChromiumBuggy_Schematic", "ChromiumSandbike_Schematics"]
 };
 
@@ -867,14 +858,26 @@ test("bulk-curated catalog carries the verified stack size for a representative 
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SpiceSand"), 2500);
 });
 
+test("1.6.0.1 catalog metadata keeps referenced items and the curated grant ids", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const rows = new Map(items.map((item) => [item.id, item]));
+  const augment = rows.get("T6_Augment_Acuracy1");
+  assert.equal(augment.volume, 0.5);
+  assert.equal(augment.stackSize, 1);
+  assert.equal(rows.get("PCContractLuvennesBody").name, "Luvenne's body");
+  assert.ok(rows.has("B1C6_Unique_LMG1"), "the augment compatibility table still references this weapon");
+  assert.ok(rows.has("SandbikeScanner_Unique_LongRange_02_Schematic"), "the Market Bot still references this schematic");
+  assert.equal(rows.get("MTX_Neut_DesertMechanicSet02_Patent").grantId, "MTX_Neut_DesertMechanicSet_02_Patent");
+  assert.equal(rows.has("Insulated_Combat_Choam_Heavy06_Schematic"), false, "unfinished items stay out of the catalog");
+});
+
 // Coverage sentinel: every raw_resource/refined_resource/component item
 // must carry a curated stackSize. Catches a future catalog edit silently
 // dropping a curated value, or a new item added to these groups without
 // stackSize curation being remembered. (The two items that 404ed against
 // the external source, T4ShieldWallComponent and
 // ExperimentalWindTurbineComponent, were resolved from the game's own item
-// tables; both were later dropped from the catalog on purpose, see the
-// absence test below, so no exception remains.)
+// tables -- see the next test -- so no exception remains.)
 test("every fillable-group item has a curated stackSize", () => {
   const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
   const missing = items
@@ -898,7 +901,7 @@ test("stackable items that had no stackSize carry the game's own limit", () => {
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Ammo"), 1000);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Dew"), 1000);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "WeldingMaterial"), 500);
-  // T4ShieldWallComponent (500) was dropped from the catalog on purpose in build 1.6.0.1.
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "T4ShieldWallComponent"), 500);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "RocketAmmo"), 250);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SpiceAddictionConsumable_01"), 200);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled"), 20);
@@ -907,7 +910,7 @@ test("stackable items that had no stackSize carry the game's own limit", () => {
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SaphoJuice"), 5);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "JourneyElaccaShipment"), 3);
   // game 1.6.0 items, and three healkits the first pass missed
-  // (Polarcap_ColdProtection_Consumable_T2 (20) was dropped from the catalog on purpose in build 1.6.0.1.)
+  assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "Polarcap_ColdProtection_Consumable_T2"), 20);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_2"), 20);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_3"), 20);
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "HealthPack_Channeled_4"), 20);
@@ -948,26 +951,12 @@ test("real catalog carries corrected volumes for previously-placeholder refined/
 // the external source, see #441) still carried the 1.0 placeholder. The game's
 // own item table (StaticData.ItemSize) gives all three 0.1, like the other
 // components. Pinned so reverting the data change fails here, not in game.
-// T4ShieldWallComponent and ExperimentalWindTurbineComponent were dropped from
-// the catalog on purpose in build 1.6.0.1, so only
-// T2MuaddibComponent is still checked; the absence test below covers the other two.
-test("the component that kept the 1.0 placeholder carries the game's 0.1 volume", () => {
-  for (const id of ["T2MuaddibComponent"]) {
+test("the three components that kept the 1.0 placeholder carry the game's 0.1 volume", () => {
+  for (const id of ["T2MuaddibComponent", "T4ShieldWallComponent", "ExperimentalWindTurbineComponent"]) {
     assert.equal(resolveItemVolume(REAL_REPO_ROOT, id), 0.1, id);
     assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: id }).volume, 0.1, id);
     assert.equal(resolveFillableCatalogItem(REAL_REPO_ROOT, { itemId: id }).volume, 0.1, id);
   }
-});
-
-// Dropped from the catalog on purpose in build 1.6.0.1 (operator decision: a
-// superseded twin, or an item whose only consumer is on the game removal
-// list). Pinned so a catalog regeneration cannot bring them back unnoticed.
-test("items dropped from the catalog on purpose in build 1.6.0.1 are absent", () => {
-  const ids = new Set(JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8")).map((item) => item.id));
-  for (const id of ["T4ShieldWallComponent", "ExperimentalWindTurbineComponent", "Polarcap_ColdProtection_Consumable_T2"]) {
-    assert.equal(ids.has(id), false, id);
-  }
-  assert.equal(ids.has("T2MuaddibComponent"), true);
 });
 
 // Coverage sentinel: no raw_resource/refined_resource/component item may
@@ -988,25 +977,33 @@ test("no fillable-group item still carries the 1.0 volume placeholder, except th
 // Every catalog row whose name the matcher calls unfinished. Pinned as a list so
 // a change to the matcher shows exactly which rows moved. Emote_SillySalute
 // (name "XX_Silly Salute") is left out: the game retired it and it leaves the
-// catalog separately. Regenerated for build 1.6.0.1: the rows that left the catalog
-// are gone, and the new ids and the 1.6.0.1 names that are placeholders are in. The
-// second 1.6.0.1 catalog gave 20 more rows real names, so they are out.
+// catalog separately.
 const UNFINISHED_NAME_IDS = [
-  "B1C4_CryoAmmo", "B1C6_Unique_Kindjal1", "ContractRewardItem",
-  "Contract_LandsraadPhaseDancersSolidoDissembler_Schematic", "Contract_LandsraadPowerGenerator_Schematic", "DLC_B1C2_EF_Heavy_Armor_Set",
-  "DLC_B1C2_EF_Light_Armor_Set", "DLC_B1C2_EF_Swatch", "DLC_B1C2_Fremen_Light_Armor_Set",
-  "DLC_B1C2_Harkonnen_Pilot_Helmet", "DLC_B1C2_MovieProps_Swatch", "DLC_B1C2_Movie_Fremen_Heavy_Set",
-  "Halloween_Week1Funnel", "Insulated_Combat_Choam_Heavy06_Schematic", "Insulated_Combat_Choam_Light06_Schematic",
-  "LandsraadTriangulator", "MTX_Atre_BreakfastRoomSet_Patent", "MTX_Atre_TeaSet_Patent",
-  "MTX_Atreides_MovieGlowglobe_Patent", "MTX_ChoamExtention_Column_Patent", "MTX_ChoamExtention_Floor_01_Patent",
-  "MTX_ChoamExtention_Passageway_01_Patent", "MTX_ChoamExtention_Roof_01_Patent", "MTX_ChoamExtention_WallRoundCorner_Patent",
-  "MTX_ChoamExtention_Wall_01_Patent", "MTX_ChoamExtention_Wall_02_Patent", "MTX_ChoamExtention_Wall_03_Patent",
-  "MTX_EF_Lasgun", "MTX_EF_Sword", "MTX_Fremen_Drillshot",
-  "MTX_Fremen_Rifle_Variant", "MTX_Hoyts_Sword", "MTX_JailBuildingSet_Patent",
-  "MTX_Metal_Freemen_Dual_Daggers", "MTX_MovieTeaser_Patent", "MTX_Movie_Props_Patent",
-  "MTX_Painting_Pack_1_Patent", "MTX_ReverendMotherRoom_Banner_Patent", "MTX_ReverendMotherRoom_Carpet_Patent",
-  "MTX_ReverendMotherRoom_Chair_01_Patent", "MTX_ReverendMotherRoom_Chair_02_Patent", "MTX_ReverendMotherRoom_TableRound_Patent",
-  "MTX_ReverendMotherRoom_Table_Patent", "Polarcap_Legendary_Light", "SmugglersReputation"
+  "MTX_Atreides_MovieGlowglobe_Patent", "MTX_Atre_BreakfastRoomSet_Patent", "Combat_Heavy_B1C4_Unique_Top1",
+  "Combat_Light_B1C4_Unique_Top1", "Combat_Light_B1C4_Unique_Helmet1", "ContractItem",
+  "ContractRewardItem", "ContractSeronVarlinGinazWrit", "JourneyElaccaShipmentInfoMap",
+  "LandsraadPoisonResearchData4", "LandsraadDarknessMedicalEquipment2",
+  "LandsraadEnvironmentalControlStimBlueprint", "LandsraadTriangulator", "Polarcap_Legendary_Light",
+  "SmugglersReputation", "HoltzmanShieldActiveDrainNPC", "QualityLevelTest_Schematic",
+  "Contract_LandsraadPowerGenerator_Schematic", "T6SchematicFragmentQL2_Schematic", "T6SchematicFragmentQL3_Schematic",
+  "T6SchematicFragmentQL4_Schematic", "T6SchematicFragmentQL5_Schematic", "Contract_LandsraadPhaseDancersSolidoDissembler_Schematic",
+  "BoostAbility", "BoostOneShotAbility", "MOrnithopterLasgunAbility",
+  "MOrnithopterRocketsAbility", "OrnithopterDashAbility", "OrnithopterHarnessAbility",
+  "OrnithopterLasgunAbility", "OrnithopterRocketsAbility", "OrnithopterScannerDirectionalAbility",
+  "OrnithopterScannerOmniAbility", "OrnithopterTransportBoostAbility", "OrnithopterVultureAbility",
+  "SandbikeScannerDirectionalAbility", "SeekerDashAbility", "ThrusterAbility",
+  "VehicleHarvestingAbility", "Rifle_Long_T3_NPC", "HarkAr1",
+  "AtreSmg1", "ChoamFlameThrower_T4", "Rifle_Long_T4_Explosive_NPC",
+  "Hark_AR_T4_Poison", "HandHeldTorch_Story_TheBloodline_NPC", "RocketLauncher_1",
+  "Sandflies_Flamethrower_NPC", "Fireballer_NPC", "AtreLMGRadiationNPC",
+  "Scattergun_Prototype_RadiationNPC", "UniqueAr_Burst_RadiationNPC", "HarkHeavyPistolNPC",
+  "SmugDmrParaNPC", "ScattergunEliteNPC", "SmugShotEliteNPC",
+  "HarkArEliteNPC", "B1C4_NPCweapon_Cryo_Karpov", "B1C4_NPCweapon_Cryo_Spitdart",
+  "B1C4_NPCweapon_Cryo_MaulaPistol", "B1C4_NPCweapon_Cryo_HeavyPistol", "B1C4_NPCweapon_Cryo_SMG",
+  "B1C4_NPCweapon_Cryo_LMG", "B1C4_NPCweapon_Cryo_Shotgun", "B1C4_NPCweapon_Cryo_Scattergun",
+  "ContractRamiAtonementDetonator", "ContractRamiAtonementExplosives", "ContractRamiAtonementWSComms",
+  "B1C6_Unique_Kindjal1_Schematic", "B1C6_Unique_LMG1_Schematic", "B1C6_Unique_Sword1_Schematic",
+  "B1C6_Unique_Kindjal1", "B1C6_Unique_LMG1", "B1C6_Unique_Sword1"
 ];
 
 test("hasPlaceholderName tells unfinished names from real ones, on a fixed list", () => {
@@ -1279,7 +1276,7 @@ const RELEASE_NAMES = new Map([
   ["T6_Augment_Lmg6_Schematic", "Vulcan GAU-92 Sprayer"],
   ["T6_Augment_Ch5_LMG1_Schematic", "Vulcan GAU-92 Accelerator"],
   ["T6_Augment_Ch5_Spitdart1_Schematic", "JABAL Spitdart Focuser"],
-  // BuggyGenerator_7 (Chromium Buggy PSU) was dropped from the catalog on purpose in build 1.6.0.1 (removed by the game).
+  ["BuggyGenerator_7", "Chromium Buggy PSU"],
   ["MTX_Fremen_FedaykinArmor_SetVariant", "Aegis of an Unwalked Path"],
   ["MTX_Atre_CaladanTrenchcoat_SetVariant", "Caladan Stormcoat Ensemble"],
   ["Halloween2026_PlagueDoctorMask_Hood", "Contagion Cowl"],
@@ -1289,7 +1286,7 @@ const RELEASE_NAMES = new Map([
 
 test("the catalog carries the release names for the renamed items", () => {
   const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
-  assert.equal(RELEASE_NAMES.size, 49);
+  assert.equal(RELEASE_NAMES.size, 50);
   for (const [id, name] of RELEASE_NAMES) {
     const rows = items.filter((item) => item.id === id);
     assert.ok(rows.length >= 1, `${id} is missing from the catalog`);
@@ -1330,14 +1327,14 @@ const OLD_NAMES_GONE = [
   "Caladan Trenchcoat GLoves", "Thorvald LMG", "Richese Maula Pistol",
   "Water Fat Scout Ornithopter Swatch", "Kirab LMG Variant", "Sardaukar Velites Armor",
   "Thopter Pilot Set", "Paragon of the Polar Sink Armor Set", "Slave Warning",
-  "Diamodine blade parts", "Aegis of an Unwalked Path Armor",
+  "Diamodine blade parts", "Buggy PSU Mk7", "Aegis of an Unwalked Path Armor",
   "Plague Doctor Mask (Hood)", "Plague Doctor Mask (No Hood)", "Halloween 2026 Swatch"
 ];
 
 test("the old public-test names are no longer the name of any catalog row", () => {
   const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
   const names = new Set(items.map((item) => item.name.toLowerCase()));
-  assert.equal(OLD_NAMES_GONE.length, 35);
+  assert.equal(OLD_NAMES_GONE.length, 36);
   for (const oldName of OLD_NAMES_GONE) assert.equal(names.has(oldName.toLowerCase()), false, oldName);
   for (const oldName of OLD_NAMES_GONE) assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: oldName }), /No item found/, oldName);
 });
@@ -1387,7 +1384,7 @@ test("name lookup ignores which apostrophe is typed", () => {
 test("item-renames.json lists every renamed name that stopped resolving, and matches the catalog", () => {
   const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
   const renames = listItemRenames(REAL_REPO_ROOT);
-  assert.equal(renames.length, 39);
+  assert.equal(renames.length, 40);
   const names = new Map();
   for (const item of items) if (!names.has(item.id)) names.set(item.id, item.name);
   for (const row of renames) {

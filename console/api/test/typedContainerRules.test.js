@@ -36,7 +36,7 @@ test("the data file matches the allowed-item table of issue 1418", () => {
 // reviewed change. Counts are catalog items carrying the tag or a child tag in
 // the 1.6.0 base item tables.
 const TAG_MEMBER_COUNTS = {
-  "Items.Schematics": 626,
+  "Items.Schematics": 629,
   "Loot.Component": 55,
   "Items.CraftedResources": 77,
   "Items.Consumables.Health": 4,
