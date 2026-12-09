@@ -146,6 +146,7 @@ describe("sidebar version badge", () => {
     vi.stubGlobal("fetch", vi.fn().mockImplementation((path: string) => {
       const url = String(path);
       if (url.includes("/api/auth/state")) return json({ authenticated: true, csrfToken: "t", config: { version: "1.4.44", qaPreviewSha: shortSha } });
+      if (url.includes("/api/auth/me")) return json({ user: { username: "owner", tier: "owner" }, allowedActions: ["*"] });
       if (url.includes("/api/setup/state")) return json({ files: { complete: true }, config: {} });
       if (url.includes("/api/updates/qa/status")) return json({ authenticated: qaAuthenticated, channel: { channel: "qa", label: "QA Pre-Release", shortSha } });
       if (url.includes("/api/updates/qa/build")) return json({ ready: true, shortSha, status: "Checks Passed" });
