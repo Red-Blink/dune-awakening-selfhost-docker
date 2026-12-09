@@ -181,6 +181,33 @@ test("real HTTP: while a database restore is in progress every leaf is 503 with 
   });
 });
 
+test("real HTTP: a database restore invalidates cached base appearances", { timeout: 90000 }, async (t) => {
+  await withConsole(t, {
+    env: { ADMIN_APPEARANCE_BASE_CACHE_MS: "30000", DUNE_SCHEMA_CACHE_TTL_MS: "60000" }
+  }, async ({ call, pool, root }) => {
+    const path = `/api/bases/${BASE_1}/appearance`;
+    const initial = await call("GET", path);
+    assert.equal(initial.status, 200);
+    assert.ok(initial.body.dyed.length > 0);
+
+    const directory = join(root, "runtime/generated");
+    mkdirSync(directory, { recursive: true });
+    const flag = join(directory, "db-restore-maintenance");
+    writeFileSync(flag, "");
+    try {
+      const restoring = await call("GET", path);
+      assert.equal(restoring.status, 503);
+      assert.equal(restoring.headers.get("retry-after"), "10");
+      await pool.query("delete from dune.placeables");
+    } finally {
+      rmSync(flag, { force: true });
+    }
+    const restored = await call("GET", path);
+    assert.equal(restored.status, 200);
+    assert.deepEqual(restored.body.dyed, []);
+  });
+});
+
 test("real HTTP with authentication on: no credentials 401, a key without the scope 403, a read key 200 and no other verb gets through", { timeout: 120000 }, async (t) => {
   const keys = {};
   await withConsole(t, {

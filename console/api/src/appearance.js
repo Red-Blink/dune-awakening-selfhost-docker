@@ -555,10 +555,21 @@ export async function baseAppearance(db, id) {
 // are not cached.
 export function createBaseAppearanceReader({ ttlMs = BASE_CACHE_MS, maxEntries = BASE_CACHE_ENTRIES, now = () => Date.now() } = {}) {
   const entries = new Map();
+  let cachedDb;
+  let cachedGeneration;
   return function readBaseAppearance(db, id) {
     // Validation runs before the cache so a bad id never creates an entry.
     const key = parseEntityId(id, "base id");
-    if (!(ttlMs > 0)) return baseAppearance(db, key);
+    const schemaCache = db.schemaCache;
+    // Sample the restore flag before returning a cached answer. The generation
+    // also changes when a restore task completes or the watcher observes one.
+    const restoring = schemaCache?.refresh();
+    if (db !== cachedDb || schemaCache?.generation !== cachedGeneration) {
+      entries.clear();
+      cachedDb = db;
+      cachedGeneration = schemaCache?.generation;
+    }
+    if (restoring || schemaCache?.enabled === false || !(ttlMs > 0)) return baseAppearance(db, key);
     const current = entries.get(key);
     if (current && current.expires > now()) return current.promise;
     const promise = baseAppearance(db, key);
