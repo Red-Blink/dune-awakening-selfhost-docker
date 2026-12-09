@@ -1,5 +1,7 @@
 # Performance troubleshooting
 
+**Status:** Current | **Last Updated:** December 2026
+
 Record the installed Dune Docker version, native image/build, affected map,
 container start time and a short UTC reproduction window first. Avoid changing
 several settings at once: synchronized pauses and frequent garbage collection
@@ -27,7 +29,7 @@ Long-lived streams are recorded when they finish or disconnect, not per message.
 Timing covers HTTP response completion, not completion of an asynchronous task
 started by that request.
 
-Discord adapter operations and public translation-mesh endpoints now retain
+Discord adapter operations and public translation-mesh endpoints retain
 their exact static route labels, even though they bypass the IAM action catalog.
 Unknown paths still use `/api/*`; dynamic identifiers, query strings and payloads
 are never included. A route label identifies an operation, not a specific caller.

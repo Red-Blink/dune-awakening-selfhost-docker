@@ -17,6 +17,7 @@ import { writeJsonAtomic, clampInt } from "../jsonStore.js";
 import { applyExchangeCategoryToSeedRow } from "./exchangeCategoryMask.js";
 import { validateTemplateId } from "../duneDb/presentation.js";
 import { MARKET_CONTENT_PACKS, marketSupportsBloodAndIce } from "./marketContentPacks.js";
+import { installedWorldBuild } from "./installedGameBuild.js";
 import { readMarketBotSettings } from "./marketBotSettings.js";
 import { listCatalogItems } from "../adminCatalog.js";
 
@@ -119,15 +120,42 @@ export function readUnsafeTemplateIds(repoRoot) {
 
 // templateId -> content pack id, from the shipped plan. Keyed by template so a
 // custom CSV plan, which has no content column, follows the same switch.
-export function readContentByTemplate(repoRoot) {
+export function readContentByTemplate(repoRoot, { bundledOnly = false } = {}) {
   const path = resolveSeedPlanFile(repoRoot);
   if (!path) return new Map();
   try {
-    readSeedPlanCached(path);
-    return seedPlanFileCache.get(path)?.contentByTemplate || new Map();
+    const plan = readSeedPlanCached(path);
+    const content = new Map(seedPlanFileCache.get(path)?.contentByTemplate);
+    if (!bundledOnly) {
+      // An operator can set custom Solari prices for these schematics
+      // while the same Polar Cap content gate still applies.
+      for (const templateId of plan?.vendor_pricing?.polar_cap_scrip_or_ice_templates || []) {
+        content.set(templateId, "1.6.0");
+      }
+    }
+    return content;
   } catch {
     return new Map();
   }
+}
+
+export function readMarketVendorCaps(repoRoot) {
+  const path = resolveSeedPlanFile(repoRoot);
+  if (!path) return new Map();
+  let pricing;
+  try {
+    pricing = readSeedPlanCached(path)?.vendor_pricing;
+  } catch {
+    return new Map();
+  }
+  if (!Number.isSafeInteger(pricing?.world_image_build) ||
+      installedWorldBuild(repoRoot) !== pricing.world_image_build ||
+      !Array.isArray(pricing.solari_prices)) return new Map();
+  return new Map(pricing.solari_prices
+    .filter(([templateId, grade, price]) => typeof templateId === "string" && templateId &&
+      Number.isInteger(grade) && grade >= 0 && grade <= 5 &&
+      Number.isSafeInteger(price) && price >= 1)
+    .map(([templateId, grade, price]) => [`${templateId}\0${grade}`, price - 1]));
 }
 
 // Every template the bot must leave out of reseeds and buyback: the unsafe list
@@ -151,7 +179,7 @@ export function marketContentPackStatus(config) {
   if (!marketSupportsBloodAndIce(config.repoRoot)) return [];
   const enabled = new Set(readMarketBotSettings(config).contentPacks);
   const counts = new Map();
-  for (const pack of readContentByTemplate(config.repoRoot).values()) counts.set(pack, (counts.get(pack) || 0) + 1);
+  for (const pack of readContentByTemplate(config.repoRoot, { bundledOnly: true }).values()) counts.set(pack, (counts.get(pack) || 0) + 1);
   return MARKET_CONTENT_PACKS
     .filter((pack) => counts.has(pack.id))
     .map((pack) => ({ ...pack, items: counts.get(pack.id), enabled: enabled.has(pack.id) }));
@@ -165,7 +193,11 @@ export function readBaseMarketTemplateIds(repoRoot) {
   if (!path) return [];
   try {
     readSeedPlanCached(path);
-    return [...(seedPlanFileCache.get(path)?.baseTemplateIds || [])];
+    const cached = seedPlanFileCache.get(path);
+    return [
+      ...(cached?.baseTemplateIds || []),
+      ...(cached?.plan?.vendor_pricing?.polar_cap_scrip_or_ice_templates || [])
+    ];
   } catch {
     return [];
   }

@@ -9,8 +9,62 @@ import {
   normalizeSourceSettings,
   openSourceDb,
   restoreWorldPermissions,
-  ServerTransferError
+  ServerTransferError,
+  sourceDefaults,
+  transferTimeoutMs
 } from "../src/serverTransfer.js";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+
+test("transfer timeout is clamped and a blank or invalid value uses the default", () => {
+  const saved = process.env.ADMIN_SERVER_TRANSFER_TIMEOUT_MS;
+  try {
+    for (const [value, expected] of [[undefined, 300000], ["", 300000], [" \t ", 300000], ["abc", 300000], ["5", 1000], ["600000", 600000], ["99999999", 3600000]]) {
+      if (value === undefined) delete process.env.ADMIN_SERVER_TRANSFER_TIMEOUT_MS;
+      else process.env.ADMIN_SERVER_TRANSFER_TIMEOUT_MS = value;
+      assert.equal(transferTimeoutMs(), expected, `value ${JSON.stringify(value)}`);
+    }
+  } finally {
+    if (saved === undefined) delete process.env.ADMIN_SERVER_TRANSFER_TIMEOUT_MS;
+    else process.env.ADMIN_SERVER_TRANSFER_TIMEOUT_MS = saved;
+  }
+});
+
+// The console container has no env_file: .env reaches it only through the
+// compose environment map, so each transfer setting must be passed through.
+test("transfer settings are passed through compose and listed in .env.example", () => {
+  const compose = readFileSync(resolve(repoRoot, "docker-compose.web.yml"), "utf8");
+  const envExample = readFileSync(resolve(repoRoot, ".env.example"), "utf8");
+  for (const name of ["ADMIN_TRANSFER_SOURCE_HOST", "ADMIN_TRANSFER_SOURCE_PORT", "ADMIN_TRANSFER_SOURCE_DATABASE", "ADMIN_TRANSFER_SOURCE_USER"]) {
+    assert.match(compose, new RegExp(`^\\s+${name}:\\s+"\\$\\{${name}:-\\}"$`, "m"));
+    assert.match(envExample, new RegExp(`^${name}=$`, "m"));
+  }
+  assert.match(compose, /^\s+ADMIN_SERVER_TRANSFER_TIMEOUT_MS:\s+"\$\{ADMIN_SERVER_TRANSFER_TIMEOUT_MS:-300000\}"$/m);
+  assert.match(envExample, /^ADMIN_SERVER_TRANSFER_TIMEOUT_MS=300000$/m);
+});
+
+test("blank source settings fall back to the AMP defaults", () => {
+  const blank = sourceDefaults({
+    ADMIN_TRANSFER_SOURCE_HOST: " ",
+    ADMIN_TRANSFER_SOURCE_PORT: "\t",
+    ADMIN_TRANSFER_SOURCE_DATABASE: "",
+    ADMIN_TRANSFER_SOURCE_USER: " "
+  });
+  assert.deepEqual(blank, sourceDefaults({}));
+});
+
+test("configured source defaults never contain a password", () => {
+  assert.deepEqual(sourceDefaults({
+    ADMIN_TRANSFER_SOURCE_HOST: "amp.example.test",
+    ADMIN_TRANSFER_SOURCE_PORT: "15466",
+    ADMIN_TRANSFER_SOURCE_DATABASE: "dune_source",
+    ADMIN_TRANSFER_SOURCE_USER: "transfer_user",
+    ADMIN_TRANSFER_SOURCE_PASSWORD: "fixture value"
+  }), { host: "amp.example.test", port: 15466, database: "dune_source", user: "transfer_user" });
+});
 
 test("transfer plans reject duplicate players and bases before any import", () => {
   assert.throws(() => normalizePlan({ players: [

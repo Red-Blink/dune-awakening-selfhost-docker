@@ -3,15 +3,53 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync, renameSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   readMarketItemOverrides,
   saveMarketItemOverrides,
   readUnsafeTemplateIds,
   readBaseMarketTemplateIds,
+  readContentByTemplate,
+  readMarketVendorCaps,
   mergeMarketSeedPlanWithOverrides,
   mergeBuybackSeedPlanWithOverrides,
   listBotItemCatalogPickerItems
 } from "../src/services/marketItemOverrides.js";
+import { loadMarketSeedPlan } from "../src/addonSeedJob.js";
+
+test("bundled plan leaves out vendor-only Polar Cap schematics and preserves their custom-plan content flag", () => {
+  const repoRoot = fileURLToPath(new URL("../../../", import.meta.url));
+  const basePlan = loadMarketSeedPlan({ repoRoot });
+  const { vendor_pricing: pricing } = JSON.parse(readFileSync(join(repoRoot, "runtime/data/market-seed-plan.json"), "utf8"));
+  const contents = readContentByTemplate(repoRoot);
+  const ids = new Set(basePlan.rows.map(row => row.templateId));
+  assert.equal(pricing.polar_cap_scrip_or_ice_templates.length, 33);
+  for (const templateId of pricing.polar_cap_scrip_or_ice_templates) {
+    assert.equal(ids.has(templateId), false, templateId);
+    assert.equal(contents.get(templateId), "1.6.0", templateId);
+  }
+  assert.ok(ids.has("CobaltBar"));
+  assert.ok(ids.has("Silicone"));
+});
+
+test("native vendor prices are read from the bundled plan only for their matching installed game build", () => {
+  withRepo(repo => {
+    const dir = join(repo, "runtime/generated");
+    mkdirSync(dir, { recursive: true });
+    seedPlanFile(repo);
+    const path = join(repo, "runtime/data/market-seed-plan.json");
+    const plan = JSON.parse(readFileSync(path, "utf8"));
+    plan.vendor_pricing = { world_image_build: 2196818, solari_prices: [["Existing1", 2, 20]] };
+    writeFileSync(path, JSON.stringify(plan));
+    assert.equal(readMarketVendorCaps(repo).size, 0);
+    for (const [build, expected] of [[2194562, undefined], [2196818, 19], [2196819, undefined]]) {
+      writeFileSync(join(dir, "image-tags.env"), `DUNE_WORLD_IMAGE_TAG=${build}-0-shipping\n`);
+      const caps = readMarketVendorCaps(repo);
+      assert.equal(caps.get("Existing1\0" + "2"), expected);
+      assert.equal(caps.get("Existing1\0" + "0"), undefined);
+    }
+  });
+});
 
 function withRepo(run) {
   const repo = mkdtempSync(join(tmpdir(), "market-item-overrides-"));

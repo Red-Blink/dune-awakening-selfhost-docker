@@ -41,7 +41,7 @@ import {
   seedSchedulePath,
   createListedMarketUnitPrice
 } from "./addonSeedJob.js";
-import { readMarketItemOverrides, mergeBuybackSeedPlanWithOverrides, readExcludedTemplateIds } from "./services/marketItemOverrides.js";
+import { readMarketItemOverrides, mergeBuybackSeedPlanWithOverrides, readExcludedTemplateIds, readMarketVendorCaps } from "./services/marketItemOverrides.js";
 
 // Applies the same admin-editable per-item overrides (enable/disable, price)
 // used by the reseed job, so a disabled/repriced item's buyback cap agrees
@@ -49,7 +49,10 @@ import { readMarketItemOverrides, mergeBuybackSeedPlanWithOverrides, readExclude
 function loadMergedBuybackSeedPlan(config, addonId) {
   const plan = loadBuybackSeedPlan(config, addonId);
   const overrides = readMarketItemOverrides(config.repoRoot);
-  return mergeBuybackSeedPlanWithOverrides(plan, overrides, readExcludedTemplateIds(config));
+  return {
+    ...mergeBuybackSeedPlanWithOverrides(plan, overrides, readExcludedTemplateIds(config)),
+    vendorCaps: readMarketVendorCaps(config.repoRoot)
+  };
 }
 
 export { CATEGORY_MULTIPLIER_FIELDS, COMMODITY_STACK_CATALOG, COMMODITY_STACK_GROUPS, COMMODITY_STACK_MIN, COMMODITY_STACK_MAX, COMMODITY_STACK_DEFAULT, readSeedSchedule, normalizeSeedSchedule, saveSeedSchedule, normalizeCategoryMultipliers, normalizeCommodityStacks, normalizeScheduleSource, resolveMarketSeedPlanPath, legacySeedSchedulePath, seedSchedulePath, loadMarketSeedPlan, seedRowCategoryMultiplier, seedRowListingCount, createListedMarketUnitPrice, listedMarketUnitPrice, normalizeAugmentPricing, buildMarketUnseedSql, buildBotListingCountSql, executeUnseedRun } from "./addonSeedJob.js";
@@ -254,28 +257,36 @@ const BUYBACK_STACK_SQL = "GREATEST(COALESCE(i.stack_size, 0), COALESCE(s.initia
 
 const BUYBACK_ELIGIBLE_PREDICATE = `o.item_price > 0 AND ${BUYBACK_STACK_SQL} > 0 AND o.item_price <= p.max_unit_price`;
 
+const BUYBACK_ORDERS_BASE_JOIN_SQL = `dune.dune_exchange_orders o
+JOIN dune.dune_exchange_sell_orders s ON s.order_id = o.id
+LEFT JOIN dune.items i ON i.id = o.item_id`;
+
 // Prefer the exact seeded grade. When a template does not seed every grade,
 // use the closest seeded grade below the listing so the cap stays
 // conservative; only listings below every seeded grade fall up to the lowest
 // available row.
-// nosemgrep: utils.custom.sql-injection-template-literal -- BUYBACK_ORDER_GRADE_SQL
-// (both interpolations below) is the fixed constant defined above, not user
-// input; there is nothing here for an attacker to control.
-const BUYBACK_PLAN_LATERAL = `LEFT JOIN LATERAL (
-        SELECT pp.template_id, pp.quality_level, pp.max_unit_price
+function buybackOrdersJoinSql(plan) {
+  const prices = Array.from(plan.vendorCaps || [], ([key, limit]) => {
+    const [templateId, grade] = key.split("\0");
+    return `(${sqlLiteral(templateId)},${Number(grade)},${limit})`;
+  });
+  // Use the listing's actual grade for the vendor ceiling, including when
+  // the market price basis came from a different grade or live listings.
+  const vendorJoin = prices.length ? `LEFT JOIN (VALUES ${prices.join(",")})
+          AS v(template_id, grade, cap)
+          ON v.template_id = o.template_id AND v.grade = ${BUYBACK_ORDER_GRADE_SQL}` : "";
+  const cap = prices.length ? "LEAST(pp.max_unit_price, v.cap)" : "pp.max_unit_price";
+  return `${BUYBACK_ORDERS_BASE_JOIN_SQL}
+LEFT JOIN LATERAL (
+        SELECT pp.template_id, pp.quality_level, ${cap} AS max_unit_price
         FROM market_buy_plan pp
+        ${vendorJoin}
         WHERE pp.template_id = o.template_id
         ORDER BY (pp.quality_level <= ${BUYBACK_ORDER_GRADE_SQL}) DESC,
                  CASE WHEN pp.quality_level <= ${BUYBACK_ORDER_GRADE_SQL} THEN -pp.quality_level ELSE pp.quality_level END
         LIMIT 1
     ) p ON TRUE`;
-
-const BUYBACK_ORDERS_BASE_JOIN_SQL = `dune.dune_exchange_orders o
-JOIN dune.dune_exchange_sell_orders s ON s.order_id = o.id
-LEFT JOIN dune.items i ON i.id = o.item_id`;
-
-const BUYBACK_ORDERS_JOIN_SQL = `${BUYBACK_ORDERS_BASE_JOIN_SQL}
-${BUYBACK_PLAN_LATERAL}`;
+}
 
 const BUYBACK_SWEEP_PLAYER_SQL = "COALESCE(o.is_npc_order, FALSE) = FALSE AND o.owner_id IS DISTINCT FROM v_owner_id";
 
@@ -480,7 +491,7 @@ SELECT
   COUNT(*) FILTER (WHERE p.template_id IS NOT NULL AND o.item_price > 0 AND ${BUYBACK_STACK_SQL} > 0 AND o.item_price > p.max_unit_price)::text AS above_threshold_sell_orders,
   COUNT(*) FILTER (WHERE p.template_id IS NULL)::text AS unknown_template_sell_orders,
   COUNT(*) FILTER (WHERE p.template_id IS NOT NULL AND (COALESCE(o.item_price, 0) <= 0 OR ${BUYBACK_STACK_SQL} <= 0))::text AS invalid_price_or_stack_sell_orders
-FROM ${BUYBACK_ORDERS_JOIN_SQL}
+FROM ${buybackOrdersJoinSql(plan)}
 LEFT JOIN bot b ON TRUE
 WHERE o.exchange_id = ${exchangeId}
   AND ${BUYBACK_PLAYER_SELL_SQL};`;
@@ -502,8 +513,8 @@ function buybackClassifySelectSql() {
 // exchangeId here is always the return value of requireScheduleExchangeId()
 // (see buildBuybackClassifySql, the only caller), never raw user input.
 // nosemgrep: utils.custom.sql-injection-template-literal
-function buybackClassifyFromSql(exchangeId) {
-  return `FROM ${BUYBACK_ORDERS_JOIN_SQL}
+function buybackClassifyFromSql(plan, exchangeId) {
+  return `FROM ${buybackOrdersJoinSql(plan)}
 LEFT JOIN bot b ON TRUE
 WHERE o.exchange_id = ${exchangeId}
   AND ${BUYBACK_PLAYER_SELL_SQL}`;
@@ -519,7 +530,7 @@ export function buildBuybackClassifySql(plan, schedule) {
   const exchangeId = requireScheduleExchangeId(schedule);
   const cap = MAX_BUYBACK_LOG_ENTRIES;
   const selectSql = buybackClassifySelectSql();
-  const fromSql = buybackClassifyFromSql(exchangeId);
+  const fromSql = buybackClassifyFromSql(plan, exchangeId);
   return `WITH ${buybackMarketPlanCteSql(plan, schedule)},
 bot AS (
     SELECT id AS owner_id FROM dune.actors WHERE class = 'Revy' LIMIT 1
@@ -592,6 +603,7 @@ export function buildBuybackSql(plan, schedule) {
   const threshold = schedule.buybackPercent;
   const maxBuys = schedule.maxBuys;
   const planInsert = buybackPlanPopulateSql(plan, schedule);
+  const ordersJoin = buybackOrdersJoinSql(plan);
   // nosemgrep: utils.custom.sql-injection-template-literal -- every
   // o.exchange_id = ${exchangeId} interpolation below reuses this same
   // exchangeId, already validated by requireScheduleExchangeId() above.
@@ -633,7 +645,7 @@ BEGIN
     -- 0x6 (skipped locked) even though they were never locked.
     INSERT INTO market_buy_claim_snapshot (order_id)
     SELECT o.id
-    FROM ${BUYBACK_ORDERS_JOIN_SQL}
+    FROM ${ordersJoin}
     WHERE o.exchange_id = ${exchangeId} AND ${BUYBACK_SWEEP_PLAYER_SQL} AND ${BUYBACK_ELIGIBLE_PREDICATE}
     ORDER BY o.item_price ASC, o.id ASC
     LIMIT ${maxBuys + MAX_BUYBACK_LOG_ENTRIES};
@@ -644,7 +656,7 @@ BEGIN
     FOR rec IN
         SELECT o.id AS order_id, o.exchange_id, o.access_point_id, o.owner_id AS seller_actor_id, o.template_id, o.item_price, o.item_id,
                ${BUYBACK_ORDER_GRADE_SQL} AS quality_level, ${BUYBACK_STACK_SQL} AS actual_stack, p.max_unit_price
-        FROM ${BUYBACK_ORDERS_JOIN_SQL}
+        FROM ${ordersJoin}
         WHERE o.exchange_id = ${exchangeId} AND ${BUYBACK_SWEEP_PLAYER_SQL} AND ${BUYBACK_ELIGIBLE_PREDICATE}
         ORDER BY o.item_price ASC, o.id ASC
         LIMIT ${maxBuys} FOR UPDATE OF o, s SKIP LOCKED
@@ -669,7 +681,7 @@ BEGIN
     -- table. 0x5 vs 0x6 is applied in JS from purchased-before-this-row.
     INSERT INTO market_buy_log (order_id, seller_actor_id, template_id, quality_level, item_price, stack_size, max_unit_price, result_code, result_label, detail)
     SELECT o.id, o.owner_id, COALESCE(o.template_id, ''), ${BUYBACK_ORDER_GRADE_SQL}, COALESCE(o.item_price, 0), ${BUYBACK_STACK_SQL}, p.max_unit_price, 0, 'eligible', ${BUYBACK_RESULT_DETAIL_SQL}
-    FROM ${BUYBACK_ORDERS_JOIN_SQL}
+    FROM ${ordersJoin}
     WHERE o.exchange_id = ${exchangeId}
       AND ${BUYBACK_SWEEP_PLAYER_SQL}
       AND ${BUYBACK_ELIGIBLE_PREDICATE}
@@ -802,7 +814,8 @@ export async function playerPortalMarketSnapshot(config, db) {
     const plan = loadMergedBuybackSeedPlan(config);
     names = seedPlanDisplayNames(plan);
     for (const entry of buybackPlanCeilings(plan, effectiveSchedule)) {
-      ceilingByItem.set(`${entry.templateId}\0${entry.qualityLevel}`, String(entry.maxUnitPrice));
+      const key = `${entry.templateId}\0${entry.qualityLevel}`;
+      ceilingByItem.set(key, String(Math.min(entry.maxUnitPrice, plan.vendorCaps.get(key) ?? Infinity)));
     }
   } catch {
     // Display names and configured ceilings are optional for the anonymous

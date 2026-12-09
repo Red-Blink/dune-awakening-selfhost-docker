@@ -28,13 +28,23 @@ only for catalog items that have no icon file of their own; the id-to-icon map i
 `runtime/data/item-generic-pictures.json`.
 See the repository [NOTICE](../../../../../NOTICE) for the project disclaimer.
 
+## Picture size
+
+The item pictures are shipped as 256-colour palette PNGs, written with Pillow's fast-octree quantizer and no dithering
+(transparency is kept in the palette), which cut the folder from 107.0 MB to 26.7 MB (-75%) with the same pixel dimensions.
+Each changed picture's manifest entry records the new `pixel_sha256` and `file_sha256`, keeps `game_pixel_sha256` (the game
+texture), and states in its `reason` how far the palette copy differs from the game texture (`max_delta` on the raw channels,
+`max_delta_shown` as the picture looks, with the number of pixels). Files of 4 KB or less, the 112 four-colour swatch tiles
+and `PortableLight.png` (its game texture is not among the extracted ones) are unchanged.
+Run `npm run audit:item-art` from `console/api` to check for full-colour pictures over 8 KiB and
+pictures over 300 KB during an artwork refresh. The audit is opt-in.
+
 ## Art Manifest and Corrections
 
 `art-manifest.json` in this folder records, for every catalog item, the game texture its
 picture comes from, the pixel hash and file hash of the shipped file, and how the match
 was verified (bit for bit, or within a recorded 8-bit encoding difference), or why the
-item has no picture of its own. `console/api/test/itemArtManifest.test.js` fails when a
-picture no longer matches its recorded hash.
+item has no picture of its own. The same audit verifies pictures against their recorded hashes.
 
 456 icons whose pixels differed from the game's texture by more than encoding (most of them
 from the 1.6.0 public test client) were replaced by the same item's texture exported

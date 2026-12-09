@@ -1,6 +1,6 @@
 # Server Custom Settings
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 Patch 1.5 moved the official dedicated-server difficulty controls to:
 
@@ -14,10 +14,14 @@ File Browser, set `DifficultyLevel=Custom`, save, and then start the
 Battlegroup. Editing a running server's copy is unsafe because the game can
 overwrite it while shutting down.
 
-The Console's **Maps → Interactive Modifiers → Custom Settings** tab edits these
-keys for Global, a map or a partition (chosen with its Target selector). When it
-writes a map's `ServerCustomSettings.ini` it sets `DifficultyLevel=Custom`
-itself, so the manual steps above apply only to hand edits.
+The Console's **Maps → Modifiers → Interactive Modifiers → Gameplay Modifiers**
+list edits these keys for Global, a map or a partition (chosen with **Applies
+To**). They are mixed in with the UserEngine, UserGame and Spice Field settings
+and grouped by topic, not by file; each topic heading names the files its
+settings are saved to, and unsaved Custom Settings get their own **Save Custom
+Settings** button. When it writes a map's `ServerCustomSettings.ini` it sets
+`DifficultyLevel=Custom` itself, so the manual steps above apply only to hand
+edits.
 
 The Console's **Building Restriction Limits** control remains supported. It
 now materializes the patch-1.5 `bIsBuildingRestrictionsEnabled` key in
