@@ -1,6 +1,6 @@
 # Services Reference
 
-**Status:** Observed — verified against game build 2168446-0-shipping (November 2026). Re-verify after a game update.
+**Status:** Observed — verified against game build 2196818-0-shipping (December 2026). Re-verify after a game update.
 
 A running deployment is a dozen-plus containers. Some are defined by this
 repo; most are the closed-source Funcom server image under different command
@@ -9,8 +9,12 @@ owns — the orchestrator, the console, the metrics stack, the public probe.
 This document covers the rest: the closed-source services, what each is
 responsible for, and the trust boundaries between them.
 
-**Out of scope:** the game servers themselves (Survival, Deep Desert,
-Overmap, sietches) and how they are spawned, despawned and autoscaled. Those
+**Out of scope:** the game servers themselves (Survival sietches, Overmap,
+Deep Desert, Polar Sink, the social hubs, story and dungeon instances) and how
+they are spawned, despawned and autoscaled. Each runs as its own container,
+`dune-server-<map>-<partition>` (lower-cased map name, e.g.
+`dune-server-deepdesert-1-8`, `dune-server-sh-arrakeen-3`), except the two core
+maps, `dune-server-survival-1` and `dune-server-overmap`. Those
 are a moving population, not fixed infrastructure — see the autoscaler
 material in [`SYSTEM-OVERVIEW.md` §1.5](SYSTEM-OVERVIEW.md#15-the-gameplay-containers-raw-docker-run-not-compose). This document is
 about the services that are *always* there and hold the others up.
@@ -35,7 +39,9 @@ observed.
 | `dune-coriolis-coordinator` | this repo (orchestrator image) | [§4](#4-coriolis-coordinator-dune-coriolis-coordinator) below |
 | `dune-autoscaler` | this repo (orchestrator image) | [SYSTEM-OVERVIEW.md §1.5](SYSTEM-OVERVIEW.md#15-the-gameplay-containers-raw-docker-run-not-compose) |
 | `redblink-dune-docker-console` | this repo | [SYSTEM-OVERVIEW.md §1.2](SYSTEM-OVERVIEW.md#12-the-console-redblink-dune-docker-console) |
-| `dune-public-probe` | this repo | [SYSTEM-OVERVIEW.md §1.4](SYSTEM-OVERVIEW.md#14-the-public-probe-opt-in) |
+| `dune-public-probe` | this repo (opt-in) | [SYSTEM-OVERVIEW.md §1.4](SYSTEM-OVERVIEW.md#14-the-public-probe-opt-in) |
+| `dune-prometheus`, `dune-node-exporter`, `dune-cadvisor`, `dune-postgres-exporter` | upstream images (opt-in) | [SYSTEM-OVERVIEW.md §1.3](SYSTEM-OVERVIEW.md#13-the-metrics-stack-opt-in) |
+| `dune-tls-front`, `dune-realtime-agent`, `dune-docker-socket-proxy` | this repo / upstream image (opt-in) | [SYSTEM-OVERVIEW.md §1.4.1](SYSTEM-OVERVIEW.md#141-other-opt-in-compose-files) |
 | `dune-postgres` | Funcom (`igw-postgres`) | [DATABASE.md](DATABASE.md) |
 | `dune-rmq-game`, `dune-rmq-admin` | Funcom (`seabass-server-rabbitmq`) | [§2](#2-the-closed-source-services), [§3](#3-messaging-authorization-topology) |
 | `dune-text-router` | Funcom (`seabass-server-text-router`) | [§2](#2-the-closed-source-services) |
@@ -44,12 +50,25 @@ observed.
 | game servers | Funcom (`seabass-server`) | out of scope |
 
 The Funcom infrastructure services, Postgres included, run on the `dune-net`
-bridge network. The game servers, orchestrator, console, autoscaler, Coriolis
+bridge network and reach each other by container name (`dune-postgres:5432`,
+`dune-rmq-game:5672`, `dune-rmq-admin:5672`, `dune-text-router:5059`). The game
+servers, orchestrator, console, autoscaler, Coriolis
 coordinator, TLS front (`dune-tls-front`) and realtime agent
-(`dune-realtime-agent`) use host networking. The metrics stack and the Docker socket proxy
-use bridge networking with ports published only on host loopback
+(`dune-realtime-agent`) use host networking, so they reach the `dune-net`
+services through the ports those publish on the host — Postgres on
+`127.0.0.1:${POSTGRES_PORT}` (default 15432), the brokers on the ports in [§2](#rabbitmq-split-in-two-dune-rmq-game-dune-rmq-admin),
+the Director on `127.0.0.1:${DIRECTOR_PORT}`. The metrics stack joins `dune-net`
+and publishes only Prometheus, on host loopback; the Docker socket proxy
+publishes only on host loopback
 (`docker-compose.metrics.yml`, `docker-compose.socket-proxy.yml`); the public
 probe uses host networking only with `docker-compose.public-probe-host.yml`.
+
+Docker health checks exist only where this repo defines them: both brokers
+(`rabbitmq-diagnostics -q ping`, every 30s), Postgres (`pg_isready`), the
+orchestrator (`docker info`), the console (`node /app/src/healthcheck.js`) and
+the public probe. TextRouter, the Director, the Gateway, the game servers, the
+autoscaler and the Coriolis coordinator have none, so `docker ps` shows them
+`Up` even when wedged.
 
 ---
 
@@ -57,10 +76,13 @@ probe uses host networking only with `docker-compose.public-probe-host.yml`.
 
 ### TextRouter (`dune-text-router`)
 
-A .NET service on `dune-net`, listening on `:5059`. It is the **authorization
+A .NET service on `dune-net`, listening on `:5059`, which is also published on
+host loopback only (`127.0.0.1:${TEXT_ROUTER_PORT}`, default 5059). It is the **authorization
 authority for the entire messaging layer** — see [§3](#3-messaging-authorization-topology). It also holds battlegroup
 identity (region, language, display name) and its own database connection. It
-is configured with the hostnames of both RabbitMQ brokers.
+is configured with the hostnames of both RabbitMQ brokers, and
+`start-text-router.sh` waits (up to two minutes, then starts anyway) for the
+game broker's TLS listener before launching it.
 
 Because both message brokers delegate every authentication and authorization
 decision to it, **TextRouter is a hard dependency for all messaging.** If it
@@ -74,16 +96,22 @@ A .NET service on `dune-net`, with container port 11717 published only to host
 loopback (`127.0.0.1:${DIRECTOR_PORT}`, default 11717). Its configuration is dominated
 by backend-login settings — server login secrets, username secrets, a
 login-password skew tolerance — so it is the battlegroup's login/session
-coordination point. It is passed the hostnames of both brokers. Loopback-only:
-it is not reachable from outside the host.
+coordination point. It also decides travel and admission: `start-director.sh`
+generates its `director_config.ini` with each map's instancing mode, player
+caps, party rules and queue-failure destination, and every game server is
+started with `-battlegroup-director-url=127.0.0.1:${DIRECTOR_PORT}`. It holds
+its own database connection and is passed the hostnames of both brokers.
+Loopback-only: it is not reachable from outside the host.
 
 ### The Gateway (`dune-server-gateway`)
 
-A Python service (`python -m service`). It holds a direct Postgres connection
-and a Funcom live-services auth token, and is configured with the game
-broker's *published* address and a battlegroup authorization preset. It is the
-edge between connecting clients and the battlegroup's internal services. No
-management port of its own.
+A Python service (`python -m service`) on `dune-net`. It holds a direct
+Postgres connection and a Funcom live-services auth token, and is configured
+with the game broker's *published* address (the server's public IP plus
+`RMQ_GAME_PORT` and `RMQ_GAME_HTTP_PORT`) and a battlegroup authorization
+preset. It is the edge between connecting clients and the battlegroup's
+internal services. It publishes no ports and the image exposes none. It is the
+last Funcom service to start — after the core maps ([§5](#5-startup-order)).
 
 ### RabbitMQ, split in two (`dune-rmq-game`, `dune-rmq-admin`)
 
@@ -92,12 +120,15 @@ redundancy:
 
 | | Listener | Exposure |
 |---|---|---|
-| `dune-rmq-game` | **TLS only** (`listeners.tcp = none`, `listeners.ssl.default`), self-signed cert | AMQPS and management published off-host |
-| `dune-rmq-admin` | plaintext AMQP **and** management HTTP | **loopback only** (both) |
+| `dune-rmq-game` | **TLS only** (`listeners.tcp = none`, `listeners.ssl.default = 5672`), self-signed cert | AMQPS on `${RMQ_GAME_PORT}` (default 31982) and management on `${RMQ_GAME_HTTP_PORT}` (default 31983), both on all interfaces; management also on `127.0.0.1:${RMQ_GAME_LOCAL_HTTP_PORT}` (default 15672) |
+| `dune-rmq-admin` | plaintext AMQP **and** management HTTP | **loopback only**: AMQP on `127.0.0.1:${RMQ_ADMIN_PORT}` (default 32573), management on `127.0.0.1:${RMQ_ADMIN_HTTP_PORT}` (default 32574) |
 
 Game traffic is encrypted and internet-facing; administrative traffic is
-plaintext but never leaves the host. The two are not interchangeable — a
-service is pointed at one or the other deliberately.
+plaintext but never leaves the host. The two are not interchangeable: each
+connection goes to one or the other deliberately. TextRouter, the Director and
+every game server are given both — the game servers reach the game broker
+through its published TLS port (on `127.0.0.1` by default) and the admin
+broker through its loopback port.
 
 The published game-broker management endpoint is expected and documented (see
 [`MULTI-SERVER-SINGLE-PUBLIC-IP.md`](../runtime/MULTI-SERVER-SINGLE-PUBLIC-IP.md));
@@ -181,8 +212,9 @@ resource, topic) is TextRouter's.
 
 ```mermaid
 flowchart TD
-    client["Game client / server"] -->|"AMQPS 5672"| rmqg["dune-rmq-game<br/>(TLS, published)"]
-    admin["Admin-side producers"] -->|"AMQP, loopback"| rmqa["dune-rmq-admin<br/>(plaintext)"]
+    client["Game client / server"] -->|"AMQPS RMQ_GAME_PORT<br/>(default 31982 → 5672)"| rmqg["dune-rmq-game<br/>(TLS, published)"]
+    gs["Game servers"] -->|"AMQP, loopback"| rmqa["dune-rmq-admin<br/>(plaintext)"]
+    admin["Admin-side producers"] -->|"AMQP, loopback"| rmqa
     admin -->|"management HTTP, loopback<br/>(publish / get)"| rmqa
 
     rmqg -.->|"auth_http<br/>user / vhost / resource / topic"| tr["dune-text-router :5059"]
@@ -216,35 +248,55 @@ Two consequences fall out of this design:
 
 ## 4. Coriolis coordinator (`dune-coriolis-coordinator`)
 
-Ours, built from the orchestrator image. It tails the game log for the signal
+Ours, built from the orchestrator image (`dune-orchestrator:dev`, host
+networking, Docker socket mounted). It scans the Docker logs of the Survival_1
+server containers for the signal
 `LogCoriolis: Display: Coriolis Restart Farm` (polling every 2s by default)
 and, on seeing it, drives the Deep Desert reset: it runs
-`restart-game-farm.sh` and `coriolis-data-cleanup.sh`, holding a lock file so
+`coriolis-data-cleanup.sh` and then `restart-game-farm.sh`, holding a lock file so
 two resets cannot overlap. It is the bridge between an in-game reset event and
-the host-side restart it requires.
+the host-side restart it requires. `DUNE_CORIOLIS_COORDINATOR_ENABLED=0`
+disables it.
+
+The game-farm restart replaces the Director, the Gateway and every game server
+but keeps Postgres, both brokers, TextRouter, the console and the orchestrator
+running (`start-all.sh` with `DUNE_START_KEEP_INFRA=1`).
 
 ---
 
 ## 5. Startup order
 
 `runtime/scripts/start-all.sh` is the source of truth, and the real sequence
-is longer than a simple dependency chain — roughly sixteen steps, not the
-handful the dependency order implies. The infrastructure-bringup portion, in
-order:
+is longer than a simple dependency chain — about thirty timed steps, not the
+handful the dependency order implies. In order, grouped:
 
 1. Postgres
 2. schema update (`update-db.sh`)
-3. map-catalog refresh and world-partition reconciliation
+3. map-catalog refresh, world-partition reconciliation, dual Deep Desert
+   repair (when configured)
 4. spice-field overrides, public-IP sync, network-advertisement reconciliation
-5. sietch-state sync, stale-world-server recycling
+5. sietch-state sync, stale-world-server recycling, stopping non-core world
+   servers
 6. RabbitMQ (both brokers)
 7. TextRouter
 8. Director
-9. the always-on world servers (Survival, Overmap) — out of scope here
+9. the core world servers (Survival_1, Overmap) — out of scope here
+10. post-core reconciliation: spice-field reapply and reconciler, Survival
+    sietch reconcile, chat-exchange repair, network-address recheck, the sietch
+    override and Deep Desert warm-up publishers
+11. Gateway
+12. local public-IP loopback optimization, one-shot state publishes
+13. autoscaler, then Coriolis coordinator
+14. deferred dimension reconcile (scheduled in the background)
+
+With `DUNE_START_KEEP_INFRA=1` (the game-farm restart, [§4](#4-coriolis-coordinator-dune-coriolis-coordinator)) steps 1, 2,
+6 and 7 are skipped and the running Postgres, brokers and TextRouter are kept;
+the start refuses to continue if any of them is not running.
 
 The ordering constraint that matters: **RabbitMQ starts before TextRouter,
 but neither can authenticate a client until TextRouter is up** ([§3](#3-messaging-authorization-topology)), and the
-Director starts after both brokers because it connects to them.
+Director starts after both brokers because it connects to them. The Gateway
+starts only after the core maps.
 
 `runtime/scripts/stop-all.sh` tears the stack down; each service also has its
 own `start-*.sh`.
@@ -282,4 +334,7 @@ bound to it (a spawn that did not finish binding), which needs an operator (`doc
 What the player does: the spawn takes about a minute. If the loading screen times out first, wait a minute and log in
 again. The server then exists and the Director routes the login normally. If it never starts, `dune spawn N` starts the
 partition by hand. A refusal that was not seen within 150 seconds (the autoscaler's log follower was down, for example)
-is recovered by the player's next login attempt. Each Deep Desert partition costs 16 GB of memory while it runs.
+is recovered by the player's next login attempt. Each Deep Desert partition runs with a 16 GB memory limit and reservation by default (`default_memory_for_map` in
+`runtime/scripts/runtime-env.sh`, overridable per partition, per map or globally with `dune memory`), and the host-memory
+check (`runtime/scripts/host-memory-safety.sh`) requires that much free, plus its reserve, before starting one. Actual
+use is usually well below the limit.
