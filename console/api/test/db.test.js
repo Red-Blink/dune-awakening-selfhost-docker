@@ -2800,6 +2800,24 @@ test("listPlayers preserves the filtered total when the requested page is empty"
   assert.deepEqual(result.rows, []);
 });
 
+test("listPlayers resolves recipient IDs with an exact, parameterized bigint filter", async () => {
+  const calls = [];
+  const actorIds = ["42", "9007199254740993"];
+  const db = {
+    query: async (text, values) => {
+      calls.push({ text, values });
+      if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
+      if (text.includes("information_schema.columns")) return { rows: [{ column_name: "online_status" }] };
+      return { rows: actorIds.map((actor_id) => ({ actor_id, total_count: 2 })) };
+    }
+  };
+  const result = await listPlayers(db, { actorIds, pageSize: actorIds.length, includeTotals: false });
+  const playerQuery = calls.find(({ text }) => text.includes("from dune.actors"));
+  assert.match(playerQuery.text, /a\.id = any\(\$2::bigint\[\]\)/);
+  assert.deepEqual(playerQuery.values, [[], actorIds, 2, 0]);
+  assert.deepEqual(result.rows.map(({ actor_id }) => actor_id), actorIds);
+});
+
 test("listVehicles returns vehicles with mapped modules and shared_with", async () => {
   const db = {
     query: async (text) => {

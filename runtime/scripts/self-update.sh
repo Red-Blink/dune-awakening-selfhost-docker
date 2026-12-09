@@ -681,6 +681,7 @@ runtime/generated/map-runtime-modes.json
 runtime/generated/memory-balancer.json
 runtime/generated/message-of-the-day.json
 runtime/generated/message-of-the-day-state.json
+runtime/generated/player-login-messages.json
 runtime/generated/player-announcements.json
 runtime/generated/player-announcements-state.json
 runtime/generated/scheduled-map-messages.json
@@ -1071,6 +1072,7 @@ restore_local_state_after_install() {
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/memory-balancer.json
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/message-of-the-day.json
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/message-of-the-day-state.json
+  restore_local_state_file_if_needed "$backup_dir" runtime/generated/player-login-messages.json
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/player-announcements.json
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/player-announcements-state.json
   restore_local_state_file_if_needed "$backup_dir" runtime/generated/scheduled-map-messages.json
@@ -1353,6 +1355,7 @@ restore_local_state_ownership() {
     runtime/generated/memory-balancer.json \
     runtime/generated/message-of-the-day.json \
     runtime/generated/message-of-the-day-state.json \
+    runtime/generated/player-login-messages.json \
     runtime/generated/player-announcements.json \
     runtime/generated/player-announcements-state.json \
     runtime/generated/scheduled-map-messages.json \

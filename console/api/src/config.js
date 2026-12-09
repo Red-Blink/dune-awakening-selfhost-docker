@@ -332,6 +332,7 @@ function repairRootOwnedHostState(repoRoot) {
     resolve(repoRoot, "runtime/generated/memory-balancer.json"),
     resolve(repoRoot, "runtime/generated/message-of-the-day.json"),
     resolve(repoRoot, "runtime/generated/message-of-the-day-state.json"),
+    resolve(repoRoot, "runtime/generated/player-login-messages.json"),
     resolve(repoRoot, "runtime/generated/player-announcements.json"),
     resolve(repoRoot, "runtime/generated/player-announcements-state.json"),
     resolve(repoRoot, "runtime/generated/scheduled-map-messages.json"),

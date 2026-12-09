@@ -24,7 +24,7 @@ export type PlayerListSettings = {
 const PLAYERS_ALL_PAGE_SIZE = 200;
 
 export const playersApi = {
-  list: (params: { q?: string; page?: number; pageSize?: number; status?: "all" | "online" | "offline" | "banned"; sortColumn?: string; sortDirection?: "asc" | "desc"; recentOnly?: boolean } = {}) => {
+  list: (params: { q?: string; page?: number; pageSize?: number; status?: "all" | "online" | "offline" | "banned"; sortColumn?: string; sortDirection?: "asc" | "desc"; recentOnly?: boolean } = {}, options: { signal?: AbortSignal } = {}) => {
     const search = new URLSearchParams();
     if (params.q) search.set("q", params.q);
     if (params.page !== undefined) search.set("page", String(params.page));
@@ -34,7 +34,7 @@ export const playersApi = {
     if (params.sortDirection) search.set("sortDirection", params.sortDirection);
     if (params.recentOnly) search.set("recentOnly", "1");
     const qs = search.toString();
-    return api<PlayersListResult>(`/api/players${qs ? `?${qs}` : ""}`, { cache: "no-store" });
+    return api<PlayersListResult>(`/api/players${qs ? `?${qs}` : ""}`, { cache: "no-store", ...options });
   },
   // Fetches every matching player (not one UI page) for dropdowns/bulk actions/counts —
   // loops the paginated endpoint since the backend caps a single page at 200 rows.
