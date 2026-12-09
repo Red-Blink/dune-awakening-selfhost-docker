@@ -146,6 +146,29 @@ test("self-update status validates and normalizes a durable helper result", () =
   }
 });
 
+test("an interrupted rebuild is recoverable after its helper exits, even after the Console reboots", () => {
+  const root = mkdtempSync(join(tmpdir(), "dune-self-update-interrupted-"));
+  const startedAt = Date.parse("2026-08-24T21:04:18Z");
+  try {
+    const file = initializeSelfUpdateStatus(root, RUN_ID, startedAt);
+    const building = readFileSync(file, "utf8").replace("stage=launching\npercent=1", "stage=building\npercent=83");
+    writeFileSync(file, building);
+    const options = { consoleStartedAt: startedAt + 3600_000, now: startedAt + 3610_000 };
+    assert.equal(readSelfUpdateStatus(root, RUN_ID, { ...options, helperActive: true }).state, "running");
+    const result = readSelfUpdateStatus(root, RUN_ID, { ...options, helperActive: false });
+    assert.equal(result.state, "failed");
+    assert.equal(result.stage, "interrupted");
+    assert.equal(result.percent, 83);
+    assert.match(result.message, /Reinstall Console Files/);
+    assert.match(result.message, /web-self-update\.log/);
+    // If the helper just finished, its recorded result wins over its absence.
+    writeFileSync(file, building.replace("state=running", "state=succeeded"));
+    assert.equal(readSelfUpdateStatus(root, RUN_ID, { ...options, helperActive: false }).state, "succeeded");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("self-update status rejects mismatched or corrupt helper state", () => {
   const root = mkdtempSync(join(tmpdir(), "dune-self-update-status-"));
   const directory = join(root, "runtime", "generated", "self-update-status");

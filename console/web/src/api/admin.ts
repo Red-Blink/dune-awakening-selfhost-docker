@@ -52,6 +52,16 @@ export type MessageOfTheDayStatus = {
   lastScanError: string;
 };
 
+export type PlayerLoginMessage = {
+  id: string;
+  recipientName: string;
+  message: string;
+  status: "pending" | "sending" | "sent" | "failed" | "cancelled";
+  createdAt: string;
+  finishedAt?: string;
+  error?: string;
+};
+
 export type PlayerAnnouncementSettings = {
   joinEnabled: boolean;
   joinMessage: string;
@@ -145,6 +155,9 @@ export const adminApi = {
   messageOfTheDay: () => api<{ settings: MessageOfTheDaySettings; defaults: MessageOfTheDaySettings; status: MessageOfTheDayStatus }>("/api/admin/message-of-the-day"),
   saveMessageOfTheDay: (settings: MessageOfTheDaySettings) => post<{ ok: boolean; settings: MessageOfTheDaySettings; defaults: MessageOfTheDaySettings; status: MessageOfTheDayStatus; delivery: { primedOnlinePlayers: number; note: string } }>("/api/admin/message-of-the-day", { settings }),
   restoreMessageOfTheDay: () => post<{ ok: boolean; settings: MessageOfTheDaySettings; defaults: MessageOfTheDaySettings; status: MessageOfTheDayStatus; delivery: { primedOnlinePlayers: number; note: string } }>("/api/admin/message-of-the-day", { restoreDefaults: true }),
+  playerLoginMessages: () => api<{ messages: PlayerLoginMessage[] }>("/api/admin/player-login-messages", { cache: "no-store" }),
+  queuePlayerLoginMessage: (playerIds: string[], message: string) => post<{ messages: PlayerLoginMessage[] }>("/api/admin/player-login-messages", { action: "queue", playerIds, message }),
+  cancelPlayerLoginMessage: (id: string) => post<{ messages: PlayerLoginMessage[] }>("/api/admin/player-login-messages", { action: "cancel", id }),
   playerAnnouncements: () => api<{ settings: PlayerAnnouncementSettings; defaults: PlayerAnnouncementSettings }>("/api/admin/player-announcements"),
   savePlayerAnnouncements: (settings: PlayerAnnouncementSettings) => post<{ ok: boolean; settings: PlayerAnnouncementSettings; defaults: PlayerAnnouncementSettings }>("/api/admin/player-announcements", { settings }),
   restorePlayerAnnouncements: () => post<{ ok: boolean; settings: PlayerAnnouncementSettings; defaults: PlayerAnnouncementSettings }>("/api/admin/player-announcements", { restoreDefaults: true }),

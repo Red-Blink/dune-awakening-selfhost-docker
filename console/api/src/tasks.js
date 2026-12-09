@@ -52,6 +52,7 @@ export class TaskManager {
     // task does not leave one behind.
     this.successHooks = new Map();
     this.runDockerCommand = options.runDockerCommand || runDockerCommand;
+    this.launchingSelfUpdateHelper = false;
     this.updateCheckCache = options.updateCheckCache || createUpdateCheckCache(config, {
       collect: () => runDune(config, buildDuneArgs("updateCheck"), {
         allowedExitCodes: [0, 100],
@@ -75,6 +76,12 @@ export class TaskManager {
 
   readConsoleUpdateCheck() {
     return this.consoleUpdateCheckCache.read();
+  }
+
+  async isSelfUpdateHelperActive() {
+    if (this.launchingSelfUpdateHelper) return true;
+    const helpers = await listSelfUpdateHelpers(this.config.repoRoot, this.runDockerCommand);
+    return helpers.some(({ state }) => !isStoppedSelfUpdateHelper(state));
   }
 
   list() {
@@ -145,7 +152,13 @@ export class TaskManager {
     this.emit(task, "Task started");
     try {
       if (isSelfUpdateApplyOperation(task.operation)) {
-        await this.runSelfUpdateHelperTask(task, payload);
+        if (this.launchingSelfUpdateHelper) throw selfUpdateBusyError();
+        this.launchingSelfUpdateHelper = true;
+        try {
+          await this.runSelfUpdateHelperTask(task, payload);
+        } finally {
+          this.launchingSelfUpdateHelper = false;
+        }
         return;
       }
 
@@ -522,26 +535,27 @@ function runDockerCommand(args, cwd) {
   });
 }
 
-export async function cleanupStaleSelfUpdateHelpers(cwd, runCommand) {
+async function listSelfUpdateHelpers(cwd, runCommand) {
   const listed = await runCommand(["ps", "-a", "--format", "{{.Names}}\t{{.State}}"], cwd);
-  const helpers = listed.stdout.split(/\r?\n/).map((line) => {
+  return listed.stdout.split(/\r?\n/).map((line) => {
     const [name = "", state = ""] = line.trim().split(/\s+/, 2);
     return { name, state };
   }).filter(({ name }) => /^(?:dune-web-self-update-\d+|dune-console-self-update-\d+|dune-discord-adapter-apply-\d+)$/.test(name));
-  const staleAfterMs = (boundedBuildTimeoutSeconds(process.env.DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS) + 300) * 1000;
-  const now = Date.now();
-  const stale = helpers.filter(({ name, state }) => state !== "running" || selfUpdateHelperAgeMs(name, now) > staleAfterMs);
-  if (stale.length) await runCommand(["rm", "-f", ...stale.map(({ name }) => name)], cwd);
-  const active = helpers.filter((helper) => !stale.includes(helper));
-  if (active.length) throw Object.assign(new Error("Another console update is already running. Wait for it to finish before retrying."), { code: 75 });
 }
 
-export function selfUpdateHelperAgeMs(name, now = Date.now()) {
-  const milliseconds = String(name || "").match(/^(?:dune-web-self-update|dune-discord-adapter-apply)-(\d{13})$/)?.[1];
-  if (milliseconds) return Math.max(0, now - Number(milliseconds));
-  const seconds = String(name || "").match(/^dune-console-self-update-(\d{10})$/)?.[1];
-  if (seconds) return Math.max(0, now - Number(seconds) * 1000);
-  return 0;
+function isStoppedSelfUpdateHelper(state) {
+  return state === "exited" || state === "dead";
+}
+
+function selfUpdateBusyError() {
+  return Object.assign(new Error("Another console update is already running. Wait for it to finish before retrying."), { code: 75 });
+}
+
+export async function cleanupStaleSelfUpdateHelpers(cwd, runCommand) {
+  const helpers = await listSelfUpdateHelpers(cwd, runCommand);
+  // A slow download can outlast the build timeout. Only remove stopped helpers.
+  if (helpers.some(({ state }) => !isStoppedSelfUpdateHelper(state))) throw selfUpdateBusyError();
+  if (helpers.length) await runCommand(["rm", ...helpers.map(({ name }) => name)], cwd);
 }
 
 function boundedBuildTimeoutSeconds(value) {

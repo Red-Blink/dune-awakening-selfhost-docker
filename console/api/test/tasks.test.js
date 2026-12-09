@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { appendFileSync, chmodSync, mkdtempSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildSelfUpdateHelperDockerArgs, cleanupStaleSelfUpdateHelpers, publicTask, restartRunningPolarWorlds, selfUpdateHelperAgeMs, taskWarnings, TaskManager, taskTimeoutMs, taskOperations } from "../src/tasks.js";
+import { buildSelfUpdateHelperDockerArgs, cleanupStaleSelfUpdateHelpers, publicTask, restartRunningPolarWorlds, taskWarnings, TaskManager, taskTimeoutMs, taskOperations } from "../src/tasks.js";
 
 test("Polar Sink rolling restart waits for each world and preserves the write window", async () => {
   assert.deepEqual(taskOperations("mapsRespawn", { target: "PolarCap_1" }), ["mapsRestartPolarWorlds"]);
@@ -331,68 +331,55 @@ test("self-update helper 'Starting' and 'finished' log lines use the same timest
   }
 });
 
-test("self-update helper age recognizes both current and legacy helper names", () => {
-  const now = 2_000_000_000_000;
-  assert.equal(selfUpdateHelperAgeMs("dune-web-self-update-1999999880000", now), 120_000);
-  assert.equal(selfUpdateHelperAgeMs("dune-console-self-update-1999999700", now), 300_000);
-  assert.equal(selfUpdateHelperAgeMs("redblink-dune-docker-console", now), 0);
-});
-
-// Audit finding #5 (MEDIUM): the Discord Bot settings "Enable"/"Save role
-// IDs" flow launches a helper named dune-discord-adapter-apply-<ms>
-// (runDiscordAdapterApplyTask() in this file), which the shared
-// cleanup/mutual-exclusion guard must recognize the same way it already
-// recognizes dune-web-self-update-<ms> -- otherwise stale helpers of this
-// type are never reaped, and the "another operation running" pre-flight
-// check never fires for a genuine race against this helper type.
-test("self-update helper age recognizes the discord-adapter-apply helper name", () => {
-  const now = 2_000_000_000_000;
-  assert.equal(selfUpdateHelperAgeMs("dune-discord-adapter-apply-1999999880000", now), 120_000);
-});
-
-test("self-update helper cleanup removes stale or stopped helpers and blocks a live one", async () => {
+test("self-update helper cleanup removes stopped helpers and protects long-running helpers", async () => {
   const now = Date.now();
-  const stale = `dune-web-self-update-${now - 3_000_000}`;
-  const stopped = `dune-web-self-update-${now - 10_000}`;
-  const active = `dune-web-self-update-${now}`;
+  const stopped = `dune-web-self-update-${now - 3_000_000}`;
+  const active = `dune-console-self-update-${Math.floor(now / 1000) - 3600}`;
   const calls = [];
+  let listed = `dune-server-overmap\trunning\n${stopped}\texited\n`;
   await cleanupStaleSelfUpdateHelpers("/repo", async (args) => {
     calls.push(args);
-    if (args[0] === "ps") return { code: 0, stdout: `${stale}\trunning\n${stopped}\texited\n`, stderr: "" };
+    if (args[0] === "ps") return { code: 0, stdout: listed, stderr: "" };
     return { code: 0, stdout: "", stderr: "" };
   });
-  assert.deepEqual(calls[1], ["rm", "-f", stale, stopped]);
+  assert.deepEqual(calls[1], ["rm", stopped]);
 
-  await assert.rejects(cleanupStaleSelfUpdateHelpers("/repo", async () => ({
-    code: 0,
-    stdout: `${active}\trunning\n`,
-    stderr: ""
-  })), /Another console update is already running/);
+  const inspectHelpers = async (args) => {
+    assert.equal(args[0], "ps");
+    return { stdout: listed };
+  };
+  const manager = new TaskManager({ repoRoot: "/repo" }, { runDockerCommand: inspectHelpers });
+  assert.equal(await manager.isSelfUpdateHelperActive(), false);
+  listed += `${active}\trunning\n`;
+  assert.equal(await manager.isSelfUpdateHelperActive(), true);
+  await assert.rejects(cleanupStaleSelfUpdateHelpers("/repo", inspectHelpers), /Another console update is already running/);
 });
 
 // Audit finding #5 (MEDIUM): the discord-adapter-apply helper family must
-// participate in the exact same stale-reap / mutual-exclusion guard as the
-// web-self-update family -- a `flock`-based backstop elsewhere prevents
-// real corruption, but without this the friendly pre-flight rejection
-// never fires and leaked/hung containers of this type are never cleaned up.
-test("self-update helper cleanup recognizes and manages dune-discord-adapter-apply-* helpers the same way", async () => {
+// participate in the same stopped-helper cleanup and mutual-exclusion guard as
+// the web-self-update family: a stopped one is removed, a running one blocks a
+// concurrent operation and is never removed, however long it has run.
+test("self-update helper cleanup treats dune-discord-adapter-apply-* helpers like the other update helpers", async () => {
   const now = Date.now();
-  const stale = `dune-discord-adapter-apply-${now - 3_000_000}`;
-  const active = `dune-discord-adapter-apply-${now}`;
+  const stopped = `dune-discord-adapter-apply-${now - 3_000_000}`;
+  const active = `dune-discord-adapter-apply-${now - 3_600_000}`;
 
   const calls = [];
   await cleanupStaleSelfUpdateHelpers("/repo", async (args) => {
     calls.push(args);
-    if (args[0] === "ps") return { code: 0, stdout: `${stale}\trunning\n`, stderr: "" };
+    if (args[0] === "ps") return { code: 0, stdout: `${stopped}	exited
+`, stderr: "" };
     return { code: 0, stdout: "", stderr: "" };
   });
-  assert.deepEqual(calls[1], ["rm", "-f", stale], "a stale discord-adapter-apply helper must be reaped just like a stale web-self-update helper");
+  assert.deepEqual(calls[1], ["rm", stopped], "a stopped discord-adapter-apply helper must be removed like a stopped web-self-update helper");
 
-  await assert.rejects(cleanupStaleSelfUpdateHelpers("/repo", async () => ({
-    code: 0,
-    stdout: `${active}\trunning\n`,
-    stderr: ""
-  })), /Another console update is already running/, "an active discord-adapter-apply helper must block a concurrent operation just like an active web-self-update helper");
+  const blockedCalls = [];
+  await assert.rejects(cleanupStaleSelfUpdateHelpers("/repo", async (args) => {
+    blockedCalls.push(args);
+    return { code: 0, stdout: `${active}	running
+`, stderr: "" };
+  }), /Another console update is already running/, "a running discord-adapter-apply helper must block a concurrent operation");
+  assert.equal(blockedCalls.length, 1, "a running helper is never removed, however long it has been running");
 });
 
 test("detached self-update stays running until durable helper status completes it", async () => {
@@ -415,6 +402,7 @@ test("detached self-update stays running until durable helper status completes i
 
   try {
     const created = manager.create("updates", "selfUpdateApply", {});
+    const duplicate = manager.create("updates", "selfUpdateApply", {});
     let current = manager.get(created.id);
     for (let attempt = 0; attempt < 100 && current?.currentStep !== "Update helper running"; attempt += 1) {
       await new Promise((resolveWait) => setTimeout(resolveWait, 5));
@@ -423,6 +411,9 @@ test("detached self-update stays running until durable helper status completes i
     assert.equal(current?.status, "running");
     assert.equal(current?.finishedAt, null);
     assert.match(current?.progressMessage || "", /helper is running/i);
+    assert.equal(manager.get(duplicate.id)?.status, "failed");
+    assert.match(manager.get(duplicate.id)?.errorMessage || "", /Another console update is already running/);
+    assert.equal(calls.length, 2);
     assert.equal(calls[0][0], "ps");
     assert(calls[1].includes(`DUNE_SELF_UPDATE_RUN_ID=${created.id}`));
     assert(calls[1].includes("DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS=1800"));

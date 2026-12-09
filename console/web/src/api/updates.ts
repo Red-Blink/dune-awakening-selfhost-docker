@@ -55,7 +55,6 @@ export const updatesApi = {
   qaLogout: () => post<{ ok: boolean }>("/api/updates/qa/logout"),
   qaBuild: () => api<QaBuild>("/api/updates/qa/build", { cache: "no-store" }),
   applyQa: () => post<{ task: Task }>("/api/updates/qa/apply"),
-  reinstallRelease: () => post<{ task: Task }>("/api/updates/qa/reinstall-release"),
   stackProgress: (runId: string, startedAt?: string | null) => {
     const query = new URLSearchParams({ runId });
     if (startedAt) query.set("startedAt", startedAt);

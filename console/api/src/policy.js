@@ -709,6 +709,7 @@ export const DEFAULT_POLICIES = {
         "admin:broadcast", "admin:broadcast-shutdown", "admin:map-chat",
         "admin:motd:read", "admin:motd:write",
         "admin:announcements:read", "admin:announcements:write",
+        "admin:player-login-messages:read", "admin:player-login-messages:write",
         "admin:history:read", "admin:history:clear",
         "admin:transfer-settings:read", "admin:items:read",
         "admin:vehicles:read", "admin:skills:read",
