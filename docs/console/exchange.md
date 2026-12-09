@@ -143,8 +143,8 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
   Market Bot window has a seed-plan dropdown, a friendly-name field, and **Set
   as Active Plan** to choose which list reseeds and buyback caps use. **Download
   CSV** exports the selected plan with the Items tab's edits applied (prices,
-  listing counts, on/off switches, and added items), so importing the file on
-  another server reproduces what this one seeds. **Upload CSV** imports a file
+  listing counts, on/off switches, and added items). The destination server
+  applies its own schedule and item overrides to the imported plan. **Upload CSV** imports a file
   from the operator's computer as the current seeding list (creates or replaces
   a named custom plan and makes it active). **Save as New Plan** stores the
   selected plan plus the Items edits as a new named plan without making it
@@ -355,9 +355,8 @@ The **Bot items** tab, alongside the read-only **Exchange** tab, lets an admin
 edit the Market Bot's sellable catalog per item, beyond the reseed schedule's
 category-wide multipliers and its ~30-item commodity stack allowlist:
 
-- **Overrides** — enable/disable, reprice, or change the listing count of any
-  bundled seed-plan row. A disabled item is dropped from both reseed and
-  buyback entirely, not just hidden in the UI.
+- **Overrides** — enable, disable, reprice, or change the listing count of a
+  seed-plan row. A disabled grade is excluded from both reseed and buyback.
 - **New items** — add a template not in the bundled plan at all. New items can
   only be picked from `runtime/data/admin-items.json` (the same catalog behind
   Give Items / Care Packages), never typed freely. `buildings`, `contracts`,

@@ -283,7 +283,10 @@ export function exportMarketSeedPlanCsv(config, planId) {
 // Not activated: the bot already seeds this exact content via the overrides.
 export function saveMarketSeedPlanAs(config, { planId, name } = {}) {
   const planName = normalizePlanName(name);
-  if (readPlanIndex(config).plans.some((plan) => plan.name.toLowerCase() === planName.toLowerCase())) {
+  const names = readPlanIndex(config).plans.map(plan => plan.name);
+  const shippedPath = resolveShippedMarketSeedPlanPath(config);
+  if (shippedPath) names.push(summarizeShippedPlan(shippedPath).name);
+  if (names.some(existing => existing.toLowerCase() === planName.toLowerCase())) {
     throw new Error("A seed plan with that name already exists. Choose another name.");
   }
   const source = exportMarketSeedPlanCsv(config, planId);
@@ -344,6 +347,7 @@ function csvSafeDisplayName(name, templateId) {
     const cleaned = String(candidate || "")
       .replace(/[^\p{L}\p{N} .\-'’]/gu, " ")
       .replace(/-{2,}/g, "-")
+      .replace(/'{2,}/g, "'")
       .replace(/\s+/g, " ")
       .trim()
       .slice(0, MAX_DISPLAY_NAME_LENGTH)

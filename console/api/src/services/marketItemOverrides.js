@@ -393,16 +393,25 @@ export function mergeBuybackSeedPlanWithOverrides(plan, overrides, unsafeIds = [
   const overrideMap = overrides?.overrides || {};
   const newItems = overrides?.newItems || {};
   const planKeys = planRowKeys(plan);
+  const disabledGrades = [];
   const rows = (plan.rows || [])
     .filter((row) => !unsafeSet.has(row.templateId))
-    .filter((row) => isRowEnabled(overrideMap, row))
+    .filter((row) => {
+      if (isRowEnabled(overrideMap, row)) return true;
+      disabledGrades.push([row.templateId, row.qualityLevel]);
+      return false;
+    })
     .map(({ enabled: _enabled, ...row }) => {
       const o = getOverrideRow(overrideMap, row.templateId, row.qualityLevel);
       if (!o || o.price === undefined) return row;
       return { ...row, price: o.price };
     });
   for (const [templateId, item] of Object.entries(newItems)) {
-    if (unsafeSet.has(templateId) || item.enabled === false || planKeys.has(newItemKey(templateId, item))) continue;
+    if (unsafeSet.has(templateId) || planKeys.has(newItemKey(templateId, item))) continue;
+    if (item.enabled === false) {
+      disabledGrades.push([templateId, item.qualityLevel]);
+      continue;
+    }
     rows.push({
       templateId,
       displayName: item.name,
@@ -417,7 +426,7 @@ export function mergeBuybackSeedPlanWithOverrides(plan, overrides, unsafeIds = [
       kind: item.kind
     });
   }
-  return { ...plan, rows };
+  return { ...plan, rows, disabledGrades };
 }
 
 // Picker results for the "add item" flow: the admin-items.json catalog minus

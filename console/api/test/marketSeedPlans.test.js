@@ -41,7 +41,7 @@ const EDITOR_STATE = {
     Sword: { 1: { price: 9999, listings: 7 } }
   },
   newItems: {
-    Mural_Memory: { name: "Mural: A Memory of Pain", category: "misc", qualityLevel: 0, kind: "utility", stackSize: 1, price: 500, listings: 1, enabled: true, durabilityMax: 100, durabilityCur: 100 }
+    Mural_Memory: { name: "Mural: The Maker''s Memory", category: "misc", qualityLevel: 0, kind: "utility", stackSize: 1, price: 500, listings: 1, enabled: true, durabilityMax: 100, durabilityCur: 100 }
   }
 };
 
@@ -59,7 +59,7 @@ test("export carries Items editor prices, listings, disabled rows, and added ite
     assert.equal(sword1.listings, "7");
     assert.equal(sword1.enabled, "true");
     assert.equal(sword0.price, "2000");
-    assert.equal(mural.display_name, "Mural A Memory of Pain");
+    assert.equal(mural.display_name, "Mural The Maker's Memory");
     assert.equal(mural.kind, "utility");
     assert.equal(mural.price, "500");
   } finally {
@@ -121,6 +121,7 @@ test("saveMarketSeedPlanAs snapshots a plan with editor edits without activating
     const stored = JSON.parse(readFileSync(join(repoRoot, `runtime/generated/market-bot/plans/${saved.id}.json`), "utf8"));
     assert.equal(stored.rows.find((row) => row.template_id === "Sword" && row.quality_level === 1).price, 9999);
     assert.throws(() => saveMarketSeedPlanAs(config, { planId: BUNDLED_SEED_PLAN_ID, name: "prod prices" }), /already exists/);
+    assert.throws(() => saveMarketSeedPlanAs(config, { planId: BUNDLED_SEED_PLAN_ID, name: "BUNDLED" }), /already exists/);
     assert.throws(() => saveMarketSeedPlanAs(config, { planId: BUNDLED_SEED_PLAN_ID, name: "  " }), /cannot be empty/);
   } finally {
     rmSync(repoRoot, { recursive: true, force: true });
