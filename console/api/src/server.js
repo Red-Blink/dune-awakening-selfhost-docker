@@ -967,10 +967,14 @@ async function handleApi(req, res) {
   if (path === "/api/updates/stack-progress") {
     try {
       const taskStartedAt = url.searchParams.get("startedAt");
-      const progress = readSelfUpdateStatus(config.repoRoot, url.searchParams.get("runId"), {
-        taskStartedAt,
-        consoleStartedAt: CONSOLE_PROCESS_STARTED_AT
-      });
+      const runId = url.searchParams.get("runId");
+      const options = { taskStartedAt, consoleStartedAt: CONSOLE_PROCESS_STARTED_AT };
+      let progress = readSelfUpdateStatus(config.repoRoot, runId, options);
+      if (progress.state === "running" && progress.stage !== "launching" && !(await tasks.isSelfUpdateHelperActive())) {
+        // Read again after checking Docker. The helper may have written its
+        // final status and exited while this request was in progress.
+        progress = readSelfUpdateStatus(config.repoRoot, runId, { ...options, helperActive: false });
+      }
       const taskStartedAtMs = Date.parse(String(taskStartedAt || progress.startedAt || ""));
       return json(res, 200, {
         ...progress,

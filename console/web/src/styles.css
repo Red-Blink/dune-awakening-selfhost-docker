@@ -670,13 +670,14 @@ main { padding: 22px; min-width: 0; }
 .wide { grid-column: 1 / -1; }
 .panel-title, .action-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .updates-page-title { margin-bottom: 16px; }
-.qa-login-actions, .qa-authenticated, .qa-version-value { display: inline-flex; align-items: center; gap: 8px; }
+.console-update-header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.console-update-header-actions a { color: var(--accent-strong); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.console-update-header-actions a:hover { color: var(--title); }
+.qa-login-actions, .qa-authenticated { display: inline-flex; align-items: center; gap: 8px; }
 .qa-authenticated { color: var(--ink-l, #f0c760); font-weight: 700; }
 .qa-auth-role { padding: 3px 7px; border: 1px solid var(--tint-bg, rgba(240, 199, 96, .42)); border-radius: 999px; background: var(--tint-bh, rgba(240, 199, 96, .08)); color: var(--ink-au, #ffe095); font-size: 11px; font-weight: 600; line-height: 1; }
 .qa-login-actions button { display: inline-flex; align-items: center; gap: 7px; }
 .qa-login-button { min-height: 30px; padding: 5px 9px; gap: 6px; border-color: var(--tint-bi, rgba(240, 199, 96, .58)); color: var(--ink-ab, #ffe095); font-size: 12px; line-height: 1.2; }
-.qa-version-value { justify-content: center; }
-.qa-release-reinstall { width: 30px; min-width: 30px; height: 30px; padding: 0; justify-content: center; border-color: var(--tint-bj, rgba(240, 199, 96, .48)); color: var(--ink-l, #f0c760); }
 .qa-build-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 14px; margin: 0; border: 1px solid var(--tint-bk, rgba(240, 199, 96, .22)); border-radius: 8px; background: rgba(240, 199, 96, .055); }
 .qa-build-row > div { display: grid; gap: 3px; min-width: 0; }
 .qa-build-row span, .qa-build-row small { color: var(--muted); overflow-wrap: anywhere; }

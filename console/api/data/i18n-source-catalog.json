@@ -293,6 +293,7 @@
     "Apply Restore",
     "Apply Swap Settings",
     "Apply To Term",
+    "Apply the latest console update now?",
     "Apply to Row",
     "Apply to Selected",
     "Apply update when found",
@@ -789,6 +790,7 @@
     "Console Update Cancelled",
     "Console Update Complete",
     "Console Update Failed",
+    "Console Update Interrupted",
     "Console files were updated. Refresh this page to load the new Web UI. You may need to sign in again.",
     "Console theme",
     "Console update available",
@@ -2405,6 +2407,7 @@
     "Paste your Funcom self-host token here. When you continue, the console saves it securely on this server and keeps it out of logs.",
     "Paste your Funcom self-host token to continue to deployment.",
     "Patch 1.5 removed the old per-map and per-size active-field caps and spawn weights; the Spice Field settings here are the supported controls that remain.",
+    "Patch Notes",
     "Pause",
     "Paused",
     "Paused after",
@@ -2703,8 +2706,10 @@
     "Regis Tanks in the desert",
     "Regis Tanks restore:",
     "Registering Polar Sink Worlds",
+    "Reinstall Console Files",
     "Reinstall Game Files",
     "Reinstall latest public release",
+    "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved.",
     "Relinking restored characters to current Docker player identities.",
     "Reload",
     "Reload specializations",
@@ -8969,19 +8974,19 @@
     "Apply Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 543,
+        "line": 542,
         "nearby": [
+          "View Commit",
           "Refresh Console Check",
-          "View Patch Notes",
-          "Apply Pre-Release",
-          "Collapse Automatic Game Updates"
+          "Reinstall Console Files",
+          "Apply Pre-Release"
         ]
       }
     ],
     "Apply Game Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 524,
+        "line": 518,
         "nearby": [
           "The game files are not installed on this host, so nothing that needs the database or the game images can run. Install them to continue.",
           "Refresh Game Check",
@@ -9029,8 +9034,8 @@
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
         "line": 544,
         "nearby": [
-          "View Patch Notes",
           "Apply Console Update",
+          "Reinstall Console Files",
           "Collapse Automatic Game Updates",
           "Expand Automatic Game Updates"
         ]
@@ -9057,6 +9062,18 @@
           "Applying...",
           "Collapse Always-On Startup",
           "Expand Always-On Startup"
+        ]
+      }
+    ],
+    "Apply the latest console update now?": [
+      {
+        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
+        "line": 174,
+        "nearby": [
+          "Inactive",
+          "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved.",
+          "Public Release",
+          "Auto Updates Save Failed"
         ]
       }
     ],
@@ -9765,9 +9782,9 @@
     "Auto Updates Save Failed": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 276,
+        "line": 273,
         "nearby": [
-          "Inactive",
+          "Apply the latest console update now?",
           "Public Release",
           "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes.",
           "Saving Auto Updates"
@@ -9775,7 +9792,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 308,
+        "line": 305,
         "nearby": [
           "Auto Updates Saved Successfully",
           "Timer Install Failed",
@@ -9784,7 +9801,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 311,
+        "line": 308,
         "nearby": [
           "Timer Install Failed",
           "Console update failed.",
@@ -9795,7 +9812,7 @@
     "Auto Updates Saved Successfully": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 307,
+        "line": 304,
         "nearby": [
           "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes.",
           "Saving Auto Updates",
@@ -10300,7 +10317,7 @@
     "Backing Up Console Files": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 905,
+        "line": 906,
         "nearby": [
           "Preparing Console Update",
           "Downloading Console Release",
@@ -10310,7 +10327,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 993,
+        "line": 994,
         "nearby": [
           "Installing Console Release",
           "Installing the downloaded console release files.",
@@ -10322,7 +10339,7 @@
     "Backing up the current console files before replacing them.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 955,
+        "line": 956,
         "nearby": [
           "Updating Console",
           "Downloading the selected console release.",
@@ -10332,7 +10349,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 993,
+        "line": 994,
         "nearby": [
           "Installing the downloaded console release files.",
           "Backing Up Console Files",
@@ -12322,7 +12339,7 @@
     "Building Web Console": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 908,
+        "line": 909,
         "nearby": [
           "Installing Console Release",
           "Verifying Console Release",
@@ -14161,7 +14178,7 @@
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
         "line": 537,
         "nearby": [
-          "Console Update",
+          "Patch Notes",
           "Latest GitHub Pre-Release",
           "View Commit",
           "Refresh Console Check"
@@ -15431,7 +15448,7 @@
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
         "line": 549,
         "nearby": [
-          "Apply Console Update",
+          "Reinstall Console Files",
           "Apply Pre-Release",
           "Expand Automatic Game Updates",
           "Automatic Game Updates"
@@ -16487,7 +16504,7 @@
     "Console files were updated. Refresh this page to load the new Web UI. You may need to sign in again.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 882,
+        "line": 883,
         "nearby": [
           "Waiting for the update helper to start.",
           "Console Update Complete",
@@ -16564,19 +16581,19 @@
     "Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 535,
+        "line": 530,
         "nearby": [
           "Install Game Files",
           "Reinstall Game Files",
-          "Latest GitHub Pre-Release",
-          "Checking..."
+          "Patch Notes",
+          "Latest GitHub Pre-Release"
         ]
       }
     ],
     "Console Update Already Running": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 910,
+        "line": 911,
         "nearby": [
           "Building Web Console",
           "Restarting Web Console",
@@ -16600,9 +16617,9 @@
     "Console Update Cancelled": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 865,
+        "line": 866,
         "nearby": [
-          "Update Log",
+          "Console Update Interrupted",
           "Console Update Failed",
           "The Console update was cancelled. Review the update log before retrying.",
           "Console Update Complete"
@@ -16612,7 +16629,7 @@
     "Console Update Complete": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 869,
+        "line": 870,
         "nearby": [
           "Console Update Cancelled",
           "The Console update was cancelled. Review the update log before retrying.",
@@ -16622,7 +16639,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 882,
+        "line": 883,
         "nearby": [
           "The update helper finished successfully. Waiting for the updated web console to answer.",
           "Waiting for the update helper to start.",
@@ -16634,21 +16651,22 @@
     "Console update completed successfully.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 466,
+        "line": 463,
         "nearby": [
           "Auto Updates Save Failed",
           "Console update failed.",
-          "Reinstall latest public release"
+          "Updates",
+          "Discord User"
         ]
       }
     ],
     "Console Update Failed": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 862,
+        "line": 863,
         "nearby": [
-          "Dismiss",
           "Update Log",
+          "Console Update Interrupted",
           "Console Update Cancelled",
           "The Console update was cancelled. Review the update log before retrying."
         ]
@@ -16657,11 +16675,23 @@
     "Console update failed.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 412,
+        "line": 409,
         "nearby": [
           "Auto Updates Save Failed",
           "Console update completed successfully.",
-          "Reinstall latest public release"
+          "Updates"
+        ]
+      }
+    ],
+    "Console Update Interrupted": [
+      {
+        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
+        "line": 863,
+        "nearby": [
+          "Dismiss",
+          "Update Log",
+          "Console Update Failed",
+          "Console Update Cancelled"
         ]
       }
     ],
@@ -18681,7 +18711,7 @@
           "Checking",
           "Activating",
           "Inactive",
-          "Public Release"
+          "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved."
         ]
       }
     ],
@@ -20847,9 +20877,9 @@
     "Discord User": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 513,
+        "line": 507,
         "nearby": [
-          "Reinstall latest public release",
+          "Console update completed successfully.",
           "Updates",
           "QA Tester",
           "Logout"
@@ -20935,7 +20965,7 @@
         "nearby": [
           "Retry Console Update",
           "Update Log",
-          "Console Update Failed"
+          "Console Update Interrupted"
         ]
       },
       {
@@ -21373,7 +21403,7 @@
     "Downloading Console Release": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 904,
+        "line": 905,
         "nearby": [
           "Launching Console Update",
           "Preparing Console Update",
@@ -21383,7 +21413,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 997,
+        "line": 998,
         "nearby": [
           "Backing Up Console Files",
           "Backing up the current console files before replacing them.",
@@ -21452,7 +21482,7 @@
     "Downloading the selected console release.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 954,
+        "line": 955,
         "nearby": [
           "Console Update Already Running",
           "Updating Console",
@@ -21462,7 +21492,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 997,
+        "line": 998,
         "nearby": [
           "Backing up the current console files before replacing them.",
           "Downloading Console Release",
@@ -24873,7 +24903,7 @@
     "Finishing Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 981,
+        "line": 982,
         "nearby": [
           "Finishing the console update and recording the backup location.",
           "Preparing the console update.",
@@ -24885,7 +24915,7 @@
     "Finishing the console update and recording the backup location.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 960,
+        "line": 961,
         "nearby": [
           "Rebuilding and restarting the web console container.",
           "The web console container was rebuilt successfully.",
@@ -26036,7 +26066,7 @@
     "Game Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 517,
+        "line": 511,
         "nearby": [
           "Waiting for Discord...",
           "QA Tester Login",
@@ -28701,8 +28731,8 @@
         "nearby": [
           "Activating",
           "Deactivating",
-          "Public Release",
-          "Auto Updates Save Failed"
+          "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved.",
+          "Apply the latest console update now?"
         ]
       },
       {
@@ -28930,7 +28960,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 529,
+        "line": 523,
         "nearby": [
           "Refresh Game Check",
           "Apply Game Update",
@@ -29012,7 +29042,7 @@
     "Installing Console Release": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 906,
+        "line": 907,
         "nearby": [
           "Downloading Console Release",
           "Backing Up Console Files",
@@ -29022,7 +29052,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 989,
+        "line": 990,
         "nearby": [
           "Verifying Console Version",
           "Verifying the installed console version.",
@@ -29070,7 +29100,7 @@
     "Installing the downloaded console release files.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 956,
+        "line": 957,
         "nearby": [
           "Downloading the selected console release.",
           "Backing up the current console files before replacing them.",
@@ -29080,7 +29110,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 989,
+        "line": 990,
         "nearby": [
           "Verifying the installed console version.",
           "Installing Console Release",
@@ -30804,8 +30834,8 @@
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
         "line": 537,
         "nearby": [
-          "Reinstall Game Files",
           "Console Update",
+          "Patch Notes",
           "Checking...",
           "View Commit"
         ]
@@ -30814,7 +30844,7 @@
     "Launching Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 902,
+        "line": 903,
         "nearby": [
           "Console files were updated. Refresh this page to load the new Web UI. You may need to sign in again.",
           "Updating Console",
@@ -32713,7 +32743,7 @@
     "Local tracked changes were detected; the updater will back up the current console files first.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 1000,
+        "line": 1001,
         "nearby": [
           "Downloading the selected console release.",
           "Preparing Console Backup",
@@ -32848,7 +32878,7 @@
     "Logout": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 513,
+        "line": 507,
         "nearby": [
           "Discord User",
           "QA Tester",
@@ -40373,6 +40403,18 @@
         ]
       }
     ],
+    "Patch Notes": [
+      {
+        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
+        "line": 532,
+        "nearby": [
+          "Reinstall Game Files",
+          "Console Update",
+          "Latest GitHub Pre-Release",
+          "Checking..."
+        ]
+      }
+    ],
     "patches).": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
@@ -41874,7 +41916,7 @@
     "Preparing Console Backup": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 1000,
+        "line": 1001,
         "nearby": [
           "Downloading Console Release",
           "Downloading the selected console release.",
@@ -41886,7 +41928,7 @@
     "Preparing Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 903,
+        "line": 904,
         "nearby": [
           "Updating Console",
           "Launching Console Update",
@@ -41966,7 +42008,7 @@
     "Preparing the console update.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 961,
+        "line": 962,
         "nearby": [
           "The web console container was rebuilt successfully.",
           "Finishing the console update and recording the backup location.",
@@ -41976,7 +42018,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 1011,
+        "line": 1012,
         "nearby": [
           "Preparing Console Backup",
           "Local tracked changes were detected; the updater will back up the current console files first.",
@@ -41985,7 +42027,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 1012,
+        "line": 1013,
         "nearby": [
           "Local tracked changes were detected; the updater will back up the current console files first.",
           "Working on the console update."
@@ -42715,10 +42757,10 @@
     "Public Release": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 197,
+        "line": 207,
         "nearby": [
-          "Deactivating",
-          "Inactive",
+          "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved.",
+          "Apply the latest console update now?",
           "Auto Updates Save Failed",
           "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes."
         ]
@@ -42899,7 +42941,7 @@
     "QA Tester": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 513,
+        "line": 507,
         "nearby": [
           "Updates",
           "Discord User",
@@ -42911,7 +42953,7 @@
     "QA Tester Login": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 513,
+        "line": 507,
         "nearby": [
           "Logout",
           "Waiting for Discord...",
@@ -43813,7 +43855,7 @@
     "Rebuilding and restarting the web console container.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 958,
+        "line": 959,
         "nearby": [
           "Installing the downloaded console release files.",
           "Verifying the installed console version.",
@@ -44007,7 +44049,7 @@
     "Recording the previous console backup location.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 981,
+        "line": 982,
         "nearby": [
           "Preparing the console update.",
           "Finishing Console Update",
@@ -44680,15 +44722,15 @@
         "nearby": [
           "Checking...",
           "View Commit",
-          "View Patch Notes",
-          "Apply Console Update"
+          "Apply Console Update",
+          "Reinstall Console Files"
         ]
       }
     ],
     "Refresh Game Check": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 523,
+        "line": 517,
         "nearby": [
           "Game Update",
           "The game files are not installed on this host, so nothing that needs the database or the game images can run. Install them to continue.",
@@ -45068,26 +45110,39 @@
         ]
       }
     ],
+    "Reinstall Console Files": [
+      {
+        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
+        "line": 543,
+        "nearby": [
+          "Refresh Console Check",
+          "Apply Console Update",
+          "Apply Pre-Release",
+          "Collapse Automatic Game Updates"
+        ]
+      }
+    ],
     "Reinstall Game Files": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 529,
+        "line": 523,
         "nearby": [
           "Apply Game Update",
           "Install Game Files",
           "Console Update",
-          "Latest GitHub Pre-Release"
+          "Patch Notes"
         ]
       }
     ],
-    "Reinstall latest public release": [
+    "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 509,
+        "line": 173,
         "nearby": [
-          "Console update failed.",
-          "Console update completed successfully.",
-          "Updates"
+          "Deactivating",
+          "Inactive",
+          "Apply the latest console update now?",
+          "Public Release"
         ]
       }
     ],
@@ -47296,7 +47351,7 @@
     "Restarting Web Console": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 909,
+        "line": 910,
         "nearby": [
           "Verifying Console Release",
           "Building Web Console",
@@ -50040,7 +50095,7 @@
     "Saving Auto Updates": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 282,
+        "line": 279,
         "nearby": [
           "Auto Updates Save Failed",
           "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes.",
@@ -57370,7 +57425,7 @@
     "The Console update was cancelled. Review the update log before retrying.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 865,
+        "line": 866,
         "nearby": [
           "Console Update Failed",
           "Console Update Cancelled",
@@ -57569,7 +57624,7 @@
     "The game files are not installed on this host, so nothing that needs the database or the game images can run. Install them to continue.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 521,
+        "line": 515,
         "nearby": [
           "QA Tester Login",
           "Game Update",
@@ -58323,7 +58378,7 @@
     "The update helper finished successfully. Waiting for the updated web console to answer.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 876,
+        "line": 877,
         "nearby": [
           "Console Update Complete",
           "Waiting for Updated Console",
@@ -58381,7 +58436,7 @@
     "The web console container was rebuilt successfully.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 959,
+        "line": 960,
         "nearby": [
           "Verifying the installed console version.",
           "Rebuilding and restarting the web console container.",
@@ -59284,7 +59339,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 308,
+        "line": 305,
         "nearby": [
           "Saving Auto Updates",
           "Auto Updates Saved Successfully",
@@ -61394,8 +61449,8 @@
         "line": 852,
         "nearby": [
           "Dismiss",
-          "Console Update Failed",
-          "Console Update Cancelled"
+          "Console Update Interrupted",
+          "Console Update Failed"
         ]
       }
     ],
@@ -61523,9 +61578,10 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 513,
+        "line": 507,
         "nearby": [
-          "Reinstall latest public release",
+          "Console update failed.",
+          "Console update completed successfully.",
           "Discord User",
           "QA Tester"
         ]
@@ -61576,7 +61632,7 @@
     "Updating Console": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 886,
+        "line": 887,
         "nearby": [
           "Console Update Complete",
           "Console files were updated. Refresh this page to load the new Web UI. You may need to sign in again.",
@@ -61586,7 +61642,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 912,
+        "line": 913,
         "nearby": [
           "Restarting Web Console",
           "Console Update Already Running",
@@ -62390,7 +62446,7 @@
     "Verifying Console Release": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 907,
+        "line": 908,
         "nearby": [
           "Backing Up Console Files",
           "Installing Console Release",
@@ -62402,7 +62458,7 @@
     "Verifying Console Version": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 985,
+        "line": 986,
         "nearby": [
           "Finishing Console Update",
           "Recording the previous console backup location.",
@@ -62450,7 +62506,7 @@
     "Verifying the installed console version.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 957,
+        "line": 958,
         "nearby": [
           "Backing up the current console files before replacing them.",
           "Installing the downloaded console release files.",
@@ -62460,7 +62516,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 985,
+        "line": 986,
         "nearby": [
           "Recording the previous console backup location.",
           "Verifying Console Version",
@@ -62554,7 +62610,7 @@
           "Latest GitHub Pre-Release",
           "Checking...",
           "Refresh Console Check",
-          "View Patch Notes"
+          "Apply Console Update"
         ]
       }
     ],
@@ -62599,18 +62655,6 @@
           "No description was provided.",
           "No public Blueprints match these filters.",
           "Loading Community Blueprints"
-        ]
-      }
-    ],
-    "View Patch Notes": [
-      {
-        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 542,
-        "nearby": [
-          "View Commit",
-          "Refresh Console Check",
-          "Apply Console Update",
-          "Apply Pre-Release"
         ]
       }
     ],
@@ -62788,7 +62832,7 @@
     "Waiting for Discord...": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 513,
+        "line": 507,
         "nearby": [
           "QA Tester",
           "Logout",
@@ -62863,7 +62907,7 @@
     "Waiting for the update helper to start.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 877,
+        "line": 878,
         "nearby": [
           "Waiting for Updated Console",
           "The update helper finished successfully. Waiting for the updated web console to answer.",
@@ -62875,7 +62919,7 @@
     "Waiting for Updated Console": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 873,
+        "line": 874,
         "nearby": [
           "The Console update was cancelled. Review the update log before retrying.",
           "Console Update Complete",
@@ -62941,7 +62985,7 @@
     "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 276,
+        "line": 273,
         "nearby": [
           "Public Release",
           "Auto Updates Save Failed",
@@ -63551,7 +63595,7 @@
     "Working on the console update.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 1014,
+        "line": 1015,
         "nearby": [
           "Preparing the console update."
         ]
