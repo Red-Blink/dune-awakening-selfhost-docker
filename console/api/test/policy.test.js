@@ -874,8 +874,8 @@ test("observer is no longer a recognized tier -- folded into player, evaluate() 
 // from an uploaded source, so it is owner-only. Nothing else pinned it by name.
 test("backups:import-transfer is a crown jewel that no default tier below owner holds", () => {
   assert.equal(isCrownJewelAction("backups:import-transfer"), true);
-  assert.equal(actionForRoute("POST", "/api/backups/transfer/analyze"), "backups:import-transfer");
-  assert.equal(actionForRoute("POST", "/api/backups/transfer/apply"), "backups:import-transfer");
+  assert.equal(actionForRoute("/api/backups/transfer/analyze", "POST"), "backups:import-transfer");
+  assert.equal(actionForRoute("/api/backups/transfer/apply", "POST"), "backups:import-transfer");
   for (const tier of ["admin", "moderator", "player"]) {
     assert.equal(resolveAllowedActions(tier).includes("backups:import-transfer"), false, `${tier} must not hold backups:import-transfer`);
   }

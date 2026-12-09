@@ -75,13 +75,13 @@ describe("server transfer import gate", () => {
     setConsoleAccess("ready", { username: "admin", displayName: "Admin", tier: "admin" }, ["backups:read", "backups:create"]);
     renderPanel();
     await screen.findByText("System Backups (Encrypted)");
-    expect(screen.queryByText("Server Transfer Import")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Analyze Source Server" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Server Transfer Import", hidden: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Analyze Source Server", hidden: true })).toBeNull();
   });
 
   it("renders the import form for a role that holds backups:import-transfer", async () => {
     setConsoleAccess("ready", { username: "owner", displayName: "Owner", tier: "owner" }, ["backups:read", "backups:import-transfer"]);
     renderPanel();
-    expect(await screen.findByText("Server Transfer Import")).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Server Transfer Import", hidden: true })).toBeTruthy();
   });
 });
