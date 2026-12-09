@@ -31,14 +31,17 @@ import { baseIsBackedUp, columnsFor, resolvePlayerTarget, tableExists } from "./
 // four tokens separated by single spaces are allowed.
 const SAFE_NAME_PATTERN = /^[A-Za-z0-9_.:-]+(?: [A-Za-z0-9_.:-]+){0,3}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// Safe means: only name characters, and nothing shaped like an identifier (a run
-// of 8 or more digits, or a UUID). The same rule runs in SQL and in JS.
+// Keep the SQL and JS checks aligned for content names stored as JSON or text.
 export function isSafeName(value) {
-  return typeof value === "string" && value.length <= 128 && SAFE_NAME_PATTERN.test(value) && !/[0-9]{8,}/.test(value.replace(/ /g, "")) && !UUID_PATTERN.test(value);
+  if (typeof value !== "string" || value.length > 128 || !SAFE_NAME_PATTERN.test(value)) return false;
+  const compact = value.replace(/ /g, "");
+  return !/[0-9]{8,}|^[0-9]+$|^[0-9a-f]{16,}$/i.test(compact) && !UUID_PATTERN.test(compact);
 }
 function safeNameSql(expr) {
-  return `(length(${expr}) <= 128 and ${expr} ~ '^[A-Za-z0-9_.:-]+( [A-Za-z0-9_.:-]+){0,3}$' and replace(${expr}, ' ', '') !~ '[0-9]{8,}'
-     and ${expr} !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')`;
+  const compact = `replace(${expr}, ' ', '')`;
+  return `(length(${expr}) <= 128 and ${expr} ~ '^[A-Za-z0-9_.:-]+( [A-Za-z0-9_.:-]+){0,3}$'
+     and ${compact} !~* '[0-9]{8,}|^[0-9]+$|^[0-9a-f]{16,}$'
+     and ${compact} !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')`;
 }
 
 // ADMIN_APPEARANCE_STATEMENT_TIMEOUT_MS exists so a test can force the timeout
@@ -230,7 +233,7 @@ export async function playerAppearance(db, id) {
   const flagsMissing = await capabilitiesFor(db, [{ table: "actors", columns: ["id", "properties"] }]);
   const wornMissing = await capabilitiesFor(db, [
     { table: "inventories", columns: ["id", "actor_id", "inventory_type"] },
-    { table: "items", columns: ["inventory_id", "template_id", "stats"] }
+    { table: "items", columns: ["id", "inventory_id", "template_id", "stats"] }
   ]);
   const capabilities = {
     helmetShown: flagsMissing.length === 0,
@@ -430,8 +433,7 @@ export async function baseAppearance(db, id) {
   ]);
   if (missing.length) {
     const reason = unsupportedReason(missing);
-    // buildings itself missing: nothing to resolve a base against.
-    if (missing.includes("dune.buildings")) {
+    if (missing.includes("dune.buildings") || missing.includes("dune.buildings.id")) {
       return shapeResponse({ dyed: false, dyes: false }, {}, { dyed: reason, dyes: reason });
     }
     const known = await readSnapshot(db, async (tx) => {

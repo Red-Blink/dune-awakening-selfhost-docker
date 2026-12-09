@@ -87,6 +87,22 @@ test("real PostgreSQL: player appearance reads the other player's own flags and 
   });
 });
 
+test("real PostgreSQL: identifier-shaped template, customization and stored look values stay private", async (t) => {
+  await withDatabase(t, async (db, pool) => {
+    await pool.query(`
+      update dune.items
+      set template_id = '42',
+          stats = '{"FCustomizationStats":[[],{"VariantId":"deadbeefDEADBEEF","SwatchId":"4 2"}]}'::jsonb
+      where template_id = 'Atre_Cape_T4';
+      update dune.recovered_vehicles set customization_id = 'deadbeefDEADBEEF'
+      where vehicle_id = ${STORED_RECOVERED};
+    `);
+    const player = await playerAppearance(db, String(PLAYER_B.pawn));
+    assert.deepEqual(player.worn, [{ slot: "worn", template: null, variant: null, swatch: null }]);
+    assert.equal((await vehicleAppearance(db, String(STORED_RECOVERED))).look, null);
+  });
+});
+
 test("real PostgreSQL: a missing key or a non-boolean flag is null with the capability still true", async (t) => {
   await withDatabase(t, async (db, pool) => {
     await pool.query(`update dune.actors set properties = '{"BP_DunePlayerCharacter_C":{"m_bShowHelmet":"yes"}}'::jsonb where id = ${PLAYER_A.pawn}`);
@@ -348,6 +364,18 @@ test("real PostgreSQL: a schema without placeables.is_hologram turns the base le
     assert.match(body.capabilityReasons.dyed, /is_hologram/);
     await rejectsWith(baseAppearance(db, "424242"), 404, "unknown id still 404");
   }, { prepare: (pool) => pool.query("alter table dune.placeables drop column is_hologram") });
+});
+
+test("real PostgreSQL: missing identity and ordering columns degrade the affected sections", async (t) => {
+  await withDatabase(t, async (db, pool) => {
+    await pool.query("alter table dune.buildings rename column id to legacy_id; alter table dune.items rename column id to legacy_id");
+    const base = await baseAppearance(db, String(BASE_1));
+    assert.deepEqual(base.capabilities, { dyed: false, dyes: false });
+    assert.match(base.capabilityReasons.dyed, /dune\.buildings\.id/);
+    const player = await playerAppearance(db, String(PLAYER_A.pawn));
+    assert.deepEqual(player.capabilities, { helmetShown: true, eyesOfIbadVisible: true, worn: false });
+    assert.match(player.capabilityReasons.worn, /dune\.items\.id/);
+  });
 });
 
 // ---------------------------------------------------------- single flight and cache

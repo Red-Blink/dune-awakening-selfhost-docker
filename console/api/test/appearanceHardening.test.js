@@ -119,8 +119,8 @@ test("the safe-name rule's UUID branch, length limit and token limit each stand 
   const uuid = "a1b2c3d4-e5f6-a7b8-c9d0-e1f2a3b4c5d6";
   assert.equal(isSafeName(uuid), false);
   assert.equal(walkForViolations({ v: uuid }).length, 1, "the walker flags it too");
-  assert.equal(isSafeName("A".repeat(128)), true);
-  assert.equal(isSafeName("A".repeat(129)), false);
+  assert.equal(isSafeName("G".repeat(128)), true);
+  assert.equal(isSafeName("G".repeat(129)), false);
   assert.equal(isSafeName("one two three four"), true);
   assert.equal(isSafeName("one two three four five"), false);
   assert.equal(isSafeName("one  two"), false, "a double space");
