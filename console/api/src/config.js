@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
 import { clampInt } from "./jsonStore.js";
+import { readQaChannel } from "./services/qaUpdates.js";
 
 export const APP_NAME = "Dune Docker Console";
 
@@ -202,9 +203,18 @@ export function loadConfig() {
 
   const adminPasswordFile = resolve(secretsDir, "admin-web-password.txt");
   const adminPasswordEnvManaged = Boolean(process.env.ADMIN_PASSWORD);
+  // The updater changes the marker before it restarts the Console. Keep the
+  // badge for the running build until the new Console process starts.
+  let qaPreviewSha = "";
+  try {
+    qaPreviewSha = readQaChannel(repoRoot).shortSha;
+  } catch (error) {
+    console.warn("Could not read the installed QA channel.", error?.code || "");
+  }
   return {
     appName: APP_NAME,
     version: readConsoleVersion(repoRoot),
+    qaPreviewSha,
     repoRoot,
     duneScript: resolve(repoRoot, "runtime/scripts/dune"),
     host: resolveAdminBindHost(process.env.ADMIN_BIND_HOST),
@@ -346,6 +356,7 @@ function repairRootOwnedHostState(repoRoot) {
     resolve(repoRoot, "runtime/generated/memory-balancer.json"),
     resolve(repoRoot, "runtime/generated/message-of-the-day.json"),
     resolve(repoRoot, "runtime/generated/message-of-the-day-state.json"),
+    resolve(repoRoot, "runtime/generated/player-login-messages.json"),
     resolve(repoRoot, "runtime/generated/player-announcements.json"),
     resolve(repoRoot, "runtime/generated/player-announcements-state.json"),
     resolve(repoRoot, "runtime/generated/scheduled-map-messages.json"),
@@ -482,6 +493,7 @@ export function publicConfig(config) {
   return {
     appName: config.appName,
     version: config.version,
+    qaPreviewSha: config.qaPreviewSha,
     buildId: readConsoleBuildId(config.staticDir, config.version),
     repoRoot: config.repoRoot,
     host: config.host,

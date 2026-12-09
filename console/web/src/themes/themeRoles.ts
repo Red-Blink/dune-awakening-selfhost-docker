@@ -190,7 +190,6 @@ export const ROLE_TOKENS: readonly RoleToken[] = [
   { name: "--tint-bg", kind: "tint", from: "title", to: "warning", mix: 0.25, alpha: .4 },
   { name: "--tint-bh", kind: "tint", from: "title", to: "warning", mix: 0.25, alpha: .1 },
   { name: "--tint-bi", kind: "tint", from: "title", to: "warning", mix: 0.25, alpha: .6 },
-  { name: "--tint-bj", kind: "tint", from: "title", to: "warning", mix: 0.25, alpha: .5 },
   { name: "--tint-bk", kind: "tint", from: "title", to: "warning", mix: 0.25, alpha: .2 },
   { name: "--tint-bl", kind: "tint", from: "bg", to: "danger", mix: 1.0, alpha: .5 },
   { name: "--tint-bm", kind: "tint", from: "bg", to: "danger-strong", mix: 0.75, alpha: .1, host: "danger-text" },

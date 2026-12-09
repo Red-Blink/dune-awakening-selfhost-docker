@@ -114,7 +114,7 @@ namespace" rule, so Create stays disabled until something is selected.
 | `updates` | `updates:check`, `updates:read` | *nothing — write actions are denied to keys* |
 | `carepackage` | `carepackage:read` | `clear-history`, `grant`, `scan`, `write-config` |
 | `addons` | `addons:read` | *nothing — write actions are denied to keys* |
-| `admin` | `admin:announcements:read`, `admin:history:read`, `admin:items:read`, `admin:motd:read`, `admin:skills:read`, `admin:transfer-settings:read`, `admin:vehicles:read` | `announcements:write`, `broadcast`, `broadcast-shutdown`, `history:clear`, `map-chat`, `motd:write`, `transfer-settings:write` |
+| `admin` | `admin:announcements:read`, `admin:history:read`, `admin:items:read`, `admin:motd:read`, `admin:player-login-messages:read`, `admin:skills:read`, `admin:transfer-settings:read`, `admin:vehicles:read` | `announcements:write`, `broadcast`, `broadcast-shutdown`, `history:clear`, `map-chat`, `motd:write`, `player-login-messages:write`, `transfer-settings:write` |
 | `chat` | `chat:read` | `configure` |
 
 Private whispers are never collected and have no history endpoint or permission.
@@ -175,6 +175,8 @@ knobs (refills, permissions), not for that.
 Recovery -- one a player can still get back. A `vehicles: write` key was minted before that
 was possible. The route also requires `vehicles:delete`, so a key needs both: `vehicles:delete`
 (from the write level or named) and `vehicles:stored-delete` named explicitly.
+
+Grant `admin:player-login-messages:read` explicitly to let an integration view pending private messages and their delivery status. Grant `admin:player-login-messages:write` explicitly to let it queue and cancel messages.
 
 The `admin` tier is denied the five `backups` actions above for the same reason — see
 `policy.js`. It keeps the four `bases` actions through `bases:*`.

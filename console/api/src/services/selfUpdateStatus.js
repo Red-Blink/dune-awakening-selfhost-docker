@@ -63,6 +63,15 @@ export function readSelfUpdateStatus(repoRoot, runId, options = {}) {
   const updatedAt = Date.parse(result.updatedAt || result.startedAt || "");
   const consoleStartedAt = Number(options.consoleStartedAt);
   const helperStartedAt = Date.parse(result.startedAt || "");
+  if (result.state === "running" && result.stage !== "launching" && options.helperActive === false) {
+    return {
+      ...result,
+      state: "failed",
+      stage: "interrupted",
+      message: "The update stopped before it finished. Use Reinstall Console Files to try again. The update log is in runtime/generated/web-self-update.log.",
+      finishedAt: new Date(now).toISOString()
+    };
+  }
   if (result.state === "running" && result.stage === "launching" && Number.isFinite(consoleStartedAt) && Number.isFinite(helperStartedAt) && consoleStartedAt > helperStartedAt + 1000) {
     return {
       ...result,
