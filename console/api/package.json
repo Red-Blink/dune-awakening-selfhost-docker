@@ -8,7 +8,7 @@
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
     "test": "node --test",
-    "audit:item-art": "node --test scripts/item-art-audit.js"
+    "audit:item-art": "node --test scripts/item-art-audit.js scripts/item-picture-size-audit.js"
   },
   "engines": {
     "node": ">=18.19.0"

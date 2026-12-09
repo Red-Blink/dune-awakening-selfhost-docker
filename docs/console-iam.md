@@ -1,6 +1,6 @@
 # Console IAM Architecture
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 The Web Console applies an IAM action to every authenticated API route. Public authentication and health routes remain outside this gate, as do the public i18n read routes (`GET /api/i18n/languages` and `/translations`) and the signed peer-mesh i18n routes. Discord adapter routes continue to use their existing bearer-token and Discord capability checks.
 
@@ -172,10 +172,13 @@ Add and remove stay one action deliberately: two directions of the same roster k
 | `addons:remove` | uninstall an installed addon |
 | `addons:toggle` | enable, disable |
 | `addons:bridge` | the manifest-authorized action channel |
+| `addons:testing` | Addon Testing: view its state, enable or disable it, upload, approve, preview, roll back or remove a test build, and its restricted preview bridge |
 
 Bulk export is read-only in effect — it only reads each blueprint and zips the results, and `GET /api/blueprints/{id}/export` is already `blueprints:read`. It is deliberately **not** folded into `blueprints:read`: one call pulls up to 500 blueprints, so granting read access to the list is not consent to bulk extraction. No existing read grant widens.
 
 `addons:bridge` is separate from lifecycle control because the bridge acts with the **installed addon's** approved permissions — so "may enable an addon" must not imply "may run whatever that addon declared". It is owner-only, and the bridge additionally requires the caller to hold the console action matching each add-on permission it uses (`addonBridgeAccess.js`). API keys cannot reach any addon write regardless: `addons` is write-denied for keys, and the bridge refuses key principals outright.
+
+`addons:testing` is not enough on its own: the handler also requires an owner or admin browser session and refuses API keys and `ADMIN_AUTH_DISABLED=1`, so granting it to a moderator policy reaches nothing. Its preview bridge accepts only typed reads and per-build test storage, never jobs, deliveries or SQL.
 
 `players:unclassified` is a fail-closed sentinel, not something to grant. The three `POST`/`DELETE`/`PATCH /api/players/` prefix rules resolve to it so that a route nobody has classified yet cannot fall through to the method-agnostic `players:read` fallback and be authorized by a read-only grant. `actionSplits.test.js` asserts no route in `server.js` actually lands on it (and likewise for `guilds:`, `blueprints:` and `addons:`), so a new route fails CI until it is given a real action.
 
