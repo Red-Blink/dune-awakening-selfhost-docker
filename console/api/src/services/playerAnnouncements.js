@@ -106,7 +106,7 @@ export async function runPlayerAnnouncementScan(config, players, context = {}) {
     if (!previous || !sameSession(previous, player)) {
       // Travelling between maps can start a new login session without the
       // player ever being seen offline, so announce leaving the old map here.
-      if (previous && !sameMapAndDimension(previous, player)) {
+      if (previous?.map && player.map && !sameMapAndDimension(previous, player)) {
         travelledKeys.add(key);
         if (settings.leaveEnabled) events.push({ type: "leave", player: previous, message: renderPlayerMessage(settings.leaveMessage, previous) });
       }

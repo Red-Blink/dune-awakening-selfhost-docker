@@ -230,6 +230,20 @@ test("player announcements announce the travel leave once while the new-session 
   assert.equal(settled.joined, 0);
 });
 
+test("a new session with an unknown source map does not broadcast a leave", async () => {
+  const cfg = config();
+  savePlayerAnnouncements(cfg, { joinEnabled: true, joinMessage: "{playerName} joined", leaveEnabled: true, leaveMessage: "{playerName} left" });
+  const id = "ABCDEF1234567890";
+  const observer = player("Jane", "1234567890ABCDEF");
+  primePlayerAnnouncementOnlineState(cfg, [player("John", id, { map: "", login_session: "2026-06-28T10:00:00Z" }), observer]);
+
+  const result = await runPlayerAnnouncementScan(cfg, [
+    player("John", id, { map: "Overmap", login_session: "2026-06-28T10:05:00Z" }),
+    observer
+  ], { mockMode: true, now: new Date("2026-06-28T10:05:10Z") });
+  assert.deepEqual(result.results.map(({ type, recipients }) => [type, recipients]), [["join", 1]]);
+});
+
 test("player announcements do not announce a leave for a relog on the same map", async () => {
   const cfg = config();
   savePlayerAnnouncements(cfg, { joinEnabled: true, joinMessage: "{playerName} joined", leaveEnabled: true, leaveMessage: "{playerName} left" });
