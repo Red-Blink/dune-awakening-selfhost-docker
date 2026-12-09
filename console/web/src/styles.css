@@ -290,6 +290,12 @@ h1, h2, h3, h4, h5 { color: var(--title); line-height: 1.2; letter-spacing: 0; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.stack-version-button-qa {
+  border-color: rgba(240, 199, 96, .35);
+  background: rgba(240, 199, 96, .14);
+  color: #ffdb95;
+  font-weight: 700;
+}
 .sidebar-nav { display: grid; gap: 18px; }
 .sidebar-nav-group { display: grid; gap: 8px; }
 .sidebar-nav-heading {
@@ -7587,6 +7593,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
     padding: 0;
   }
   .stack-version-button { min-height: 40px; max-width: min(118px, 26vw); }
+  .stack-version-button-qa { max-width: min(118px, 32vw); }
   .sidebar-nav { display: none; margin-top: 12px; padding: 2px 2px 12px; }
   .sidebar-nav.mobile-open {
     display: grid;
