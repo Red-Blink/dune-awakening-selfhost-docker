@@ -100,9 +100,16 @@ export async function runPlayerAnnouncementScan(config, players, context = {}) {
 
   const events = [];
   const deferredJoinKeys = new Set();
+  const travelledKeys = new Set();
   for (const [key, player] of Object.entries(currentOnline)) {
     const previous = previousOnline[key];
     if (!previous || !sameSession(previous, player)) {
+      // Travelling between maps can start a new login session without the
+      // player ever being seen offline, so announce leaving the old map here.
+      if (previous?.map && player.map && !sameMapAndDimension(previous, player)) {
+        travelledKeys.add(key);
+        if (settings.leaveEnabled) events.push({ type: "leave", player: previous, message: renderPlayerMessage(settings.leaveMessage, previous) });
+      }
       if (settings.joinEnabled) {
         if (isSessionMature(player, now)) events.push({ type: "join", player, message: renderPlayerMessage(settings.joinMessage, player) });
         else deferredJoinKeys.add(key);
@@ -154,8 +161,14 @@ export async function runPlayerAnnouncementScan(config, players, context = {}) {
 
   const nextOnline = { ...currentOnline };
   for (const key of deferredJoinKeys) {
-    if (previousOnline[key]) nextOnline[key] = previousOnline[key];
-    else delete nextOnline[key];
+    const previous = previousOnline[key];
+    if (!previous) delete nextOnline[key];
+    // Keep the old session so the join still fires once mature, but record the
+    // new map so the leave announced above is not repeated on the next scan.
+    else if (travelledKeys.has(key)) {
+      const { map, mapName, chatMapName, dimension } = currentOnline[key];
+      nextOnline[key] = { ...previous, map, mapName, chatMapName, dimension };
+    } else nextOnline[key] = previous;
   }
   writeJson(statePath(config), { online: nextOnline }, 0o600);
   return {
