@@ -1507,7 +1507,7 @@ export function ServerPanel(props: {
   const funcomTokenForm = (
     <div className="action-line funcom-token-action-line">
       <label className="funcom-token-field"><SecretInput aria-label="Funcom token" value={funcomToken} onChange={(event) => setFuncomToken(event.target.value)} placeholder="Paste new token" /></label>
-      <PermissionGate action="server:write-credentials"><button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={saveFuncomToken}>Save Token</button></PermissionGate>
+      <PermissionGate allOf={["server:write-credentials","server:write-config"]}><button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={saveFuncomToken}>Save Token</button></PermissionGate>
       {funcomTokenResult && <span className={`inline-task-result result-${funcomTokenResult.status === "succeeded" ? "ok" : funcomTokenResult.status === "failed" ? "fail" : "running"}`}>
         <strong className={funcomTokenResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(funcomTokenResult.title, funcomTokenResult.status === "running")}</strong>
         {funcomTokenResult.message && <span className="inline-task-message">{formatResultMessage(funcomTokenResult.message)}</span>}
@@ -1561,7 +1561,7 @@ export function ServerPanel(props: {
           </div></PermissionGate>}
         </section>
       </LayoutWidget></PermissionGate>}
-      {!combineServerSettings && shows("server.token") && <PermissionGate action="server:write-credentials"><LayoutWidget id="server.token" widgetTitle="Change Funcom Token">
+      {!combineServerSettings && shows("server.token") && <PermissionGate allOf={["server:write-credentials","server:write-config"]}><LayoutWidget id="server.token" widgetTitle="Change Funcom Token">
         <section className="action-section">
           <h4>Change Funcom Token</h4>
           {funcomTokenForm}

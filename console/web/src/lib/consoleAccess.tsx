@@ -45,7 +45,7 @@ export function PermissionFields({ writeAction, children }: { writeAction: strin
 
 export const PAGE_ACTIONS = {
   Home: ["server:read"],
-  "Server Control": ["server:start", "server:stop", "server:restart", "server:restart-service", "server:write-config", "server:write-credentials", "server:network-fix"],
+  "Server Control": ["server:start", "server:stop", "server:restart", "server:restart-service", "server:write-config", "server:write-credentials", "server:network-fix", "server:storage-cleanup", "setup:write"],
   Services: ["server:read"],
   Players: ["players:read"],
   Guilds: ["guilds:read"],

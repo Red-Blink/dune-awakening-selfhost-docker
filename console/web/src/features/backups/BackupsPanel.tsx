@@ -865,7 +865,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
       </div>
       <div className="backups-tab-group" hidden={backupsView !== "transfer"}>
         <ServerTransferGuide />
-        <ServerTransferImport confirmAction={confirmAction} disabled={Boolean(busyAction)} />
+        <PermissionGate action="backups:import-transfer"><ServerTransferImport confirmAction={confirmAction} disabled={Boolean(busyAction)} /></PermissionGate>
       </div>
     </section>
   );

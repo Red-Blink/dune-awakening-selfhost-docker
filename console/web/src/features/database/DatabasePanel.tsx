@@ -622,7 +622,7 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
         <DatabaseSchemaBrowser schema={schema} tables={tables} onCreateQuery={createSqlQuery} />
       </div>}
     </div>
-    <PermissionGate action="database:query" ><div className={`playerAdmin_toggle database-advanced-section ${advancedSqlOpen ? "open" : ""}`}>
+    <PermissionGate anyOf={["database:query","database:export"]}><div className={`playerAdmin_toggle database-advanced-section ${advancedSqlOpen ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" aria-label={advancedSqlOpen ? "Collapse Advanced SQL Console" : "Expand Advanced SQL Console"} onClick={() => setAdvancedSqlOpen(!advancedSqlOpen)}>{advancedSqlOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Advanced SQL Console</span></button>
       {advancedSqlOpen && <div className="playerAdmin_toggleBody">
         <textarea ref={sqlEditorRef} value={sql} onChange={(event) => setSql(event.target.value)} rows={5} />
