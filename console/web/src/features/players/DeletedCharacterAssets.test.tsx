@@ -296,6 +296,8 @@ describe("DeletedCharacterAssets", () => {
     render(<DeletedCharacterAssets />);
 
     await waitFor(() => expect(deletedCharacters).toHaveBeenCalledTimes(1));
+    // The button stays disabled until the first load settles; a click before then is ignored.
+    await waitFor(() => expect(screen.getByText("Refresh")).toBeEnabled());
     fireEvent.click(screen.getByText("Refresh"));
     await waitFor(() => expect(deletedCharacters).toHaveBeenCalledTimes(2));
   });
