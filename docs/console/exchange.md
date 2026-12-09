@@ -142,13 +142,19 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
 - **Named seed plans** let the operator keep more than one seeding list. The
   Market Bot window has a seed-plan dropdown, a friendly-name field, and **Set
   as Active Plan** to choose which list reseeds and buyback caps use. **Download
-  CSV** exports the selected plan; **Upload CSV** imports a file from the
-  operator's computer as the current seeding list (creates or replaces a named
-  custom plan and makes it active). The bundled plan is read-only and is never
-  overwritten; custom plans live in `runtime/generated/market-bot/plans/`. CSV
-  columns are `template_id`, `display_name`, `kind`, `stack_size`, `price`,
-  `category_mask`, `category_depth`, `quality_level`, `special_boost`,
-  `listings`, `durability_cur`, and `durability_max`. Uploads must be UTF-8 CSV
+  CSV** exports the selected plan with the Items tab's edits applied (prices,
+  listing counts, on/off switches, and added items), so importing the file on
+  another server reproduces what this one seeds. **Upload CSV** imports a file
+  from the operator's computer as the current seeding list (creates or replaces
+  a named custom plan and makes it active). **Save as New Plan** stores the
+  selected plan plus the Items edits as a new named plan without making it
+  active. The bundled plan is read-only and is never overwritten; custom plans
+  live in `runtime/generated/market-bot/plans/`. CSV columns are `template_id`,
+  `display_name`, `kind`, `stack_size`, `price`, `category_mask`,
+  `category_depth`, `quality_level`, `special_boost`, `listings`,
+  `durability_cur`, `durability_max`, and `enabled` (`false` keeps the row in the
+  plan but the bot skips it; the Items tab can switch it back on; blank means
+  on). Uploads must be UTF-8 CSV
   with only those columns: extra metadata, SQL/JSON/HTML, spreadsheet formulas,
   and non-numeric cells are rejected. Missing fields are filled from the bundled
   catalog; a `template_id` without a grade expands every bundled grade of that

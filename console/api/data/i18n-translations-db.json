@@ -4244,7 +4244,10 @@
     "Too many preview requests are running.",
     "Unavailable in Preview",
     "Upload ZIP",
-    "Working on your test build…"
+    "Working on your test build…",
+    "Name for a new plan",
+    "Named seed plans are CSV-backed lists the Market Bot can stock. The bundled catalog stays read-only. Set one plan as active to use it for reseeds and buyback price caps. Download CSV exports the selected plan with your Items edits (prices, listings, on/off switches, added items) applied; Upload CSV imports a UTF-8 CSV of names and numbers only (no extra columns, SQL, JSON, or formulas). Save as New Plan stores the selected plan with your Items edits under the name you enter.",
+    "Save as New Plan"
   ],
   "translations": {
     "FR": {

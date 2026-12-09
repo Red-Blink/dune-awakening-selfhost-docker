@@ -322,7 +322,8 @@ export function loadMarketSeedPlan(config, addonId = EDA_EXCHANGE_BOT_ADDON_ID) 
       qualityLevel,
       kind,
       listings,
-      itemStats: itemStatsJson(durCur, durMax, statRolls)
+      itemStats: itemStatsJson(durCur, durMax, statRolls),
+      ...(row?.enabled === false ? { enabled: false } : {})
     };
   });
   validateAugmentSchematicGrades(rows);

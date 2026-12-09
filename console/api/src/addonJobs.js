@@ -239,7 +239,8 @@ export function loadBuybackSeedPlan(config, addonId = EDA_EXCHANGE_BOT_ADDON_ID)
       price,
       qualityLevel: clampInteger(row?.quality_level, 0, 0, 5),
       categoryMask: categorized.category_mask,
-      kind
+      kind,
+      ...(row?.enabled === false ? { enabled: false } : {})
     };
   });
   return { sourceMultiplier, rows };

@@ -98,6 +98,21 @@ export function getOverrideRow(overrideMap, templateId, qualityLevel) {
   return overrideMap?.[templateId]?.[String(qualityLevel)];
 }
 
+// An imported plan can carry enabled:false; an explicit editor override wins.
+export function isRowEnabled(overrideMap, row) {
+  return (getOverrideRow(overrideMap, row.templateId, row.qualityLevel)?.enabled ?? row.enabled) !== false;
+}
+
+function planRowKeys(plan) {
+  return new Set((plan.rows || []).map((row) => `${row.templateId}\0${row.qualityLevel}`));
+}
+
+// A plan built from an export already holds the added items as rows; skip the
+// newItems copy so the same item and grade is never listed twice.
+export function newItemKey(templateId, item) {
+  return `${templateId}\0${Number(item?.qualityLevel) || 0}`;
+}
+
 function resolveSeedPlanFile(repoRoot) {
   const bundled = resolve(repoRoot, "runtime/data/market-seed-plan.json");
   if (existsSync(bundled)) return bundled;
@@ -335,23 +350,24 @@ function newItemStatsJson(durCur, durMax) {
 
 // Applies overrides to the full seed-run row shape from addonSeedJob.js's
 // loadMarketSeedPlan (templateId/stackSize/price/categoryMask/categoryDepth/
-// qualityLevel/kind/listings/itemStats). A disabled row (explicit override or
-// unsafe id) is dropped entirely, matching what the old commodityStacks-only
+// qualityLevel/kind/listings/itemStats). A disabled row (explicit override,
+// enabled:false plan row, or unsafe id) is dropped entirely, matching what the old commodityStacks-only
 // override could never do for anything outside its ~30-item allowlist.
 export function mergeMarketSeedPlanWithOverrides(plan, overrides, unsafeIds = []) {
   const unsafeSet = new Set(unsafeIds);
   const overrideMap = overrides?.overrides || {};
   const newItems = overrides?.newItems || {};
+  const planKeys = planRowKeys(plan);
   const rows = (plan.rows || [])
     .filter((row) => !unsafeSet.has(row.templateId))
-    .filter((row) => getOverrideRow(overrideMap, row.templateId, row.qualityLevel)?.enabled !== false)
-    .map((row) => {
+    .filter((row) => isRowEnabled(overrideMap, row))
+    .map(({ enabled: _enabled, ...row }) => {
       const o = getOverrideRow(overrideMap, row.templateId, row.qualityLevel);
       if (!o) return row;
       return { ...row, price: o.price ?? row.price, listings: o.listings ?? row.listings };
     });
   for (const [templateId, item] of Object.entries(newItems)) {
-    if (unsafeSet.has(templateId) || item.enabled === false) continue;
+    if (unsafeSet.has(templateId) || item.enabled === false || planKeys.has(newItemKey(templateId, item))) continue;
     const categorized = applyExchangeCategoryToSeedRow({
       templateId,
       stackSize: item.stackSize,
@@ -376,16 +392,17 @@ export function mergeBuybackSeedPlanWithOverrides(plan, overrides, unsafeIds = [
   const unsafeSet = new Set(unsafeIds);
   const overrideMap = overrides?.overrides || {};
   const newItems = overrides?.newItems || {};
+  const planKeys = planRowKeys(plan);
   const rows = (plan.rows || [])
     .filter((row) => !unsafeSet.has(row.templateId))
-    .filter((row) => getOverrideRow(overrideMap, row.templateId, row.qualityLevel)?.enabled !== false)
-    .map((row) => {
+    .filter((row) => isRowEnabled(overrideMap, row))
+    .map(({ enabled: _enabled, ...row }) => {
       const o = getOverrideRow(overrideMap, row.templateId, row.qualityLevel);
       if (!o || o.price === undefined) return row;
       return { ...row, price: o.price };
     });
   for (const [templateId, item] of Object.entries(newItems)) {
-    if (unsafeSet.has(templateId) || item.enabled === false) continue;
+    if (unsafeSet.has(templateId) || item.enabled === false || planKeys.has(newItemKey(templateId, item))) continue;
     rows.push({
       templateId,
       displayName: item.name,
