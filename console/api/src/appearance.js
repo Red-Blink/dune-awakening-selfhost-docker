@@ -72,7 +72,7 @@ export class AppearanceError extends Error {
 // Console resolves players, bases and vehicles through helpers that address ids
 // as numbers, and no such row exists in a real database.
 export function parseEntityId(value, label) {
-  const raw = String(value ?? "").trim();
+  const raw = String(value ?? "");
   if (!/^[1-9][0-9]{0,17}$/.test(raw)) throw new AppearanceError(`Invalid ${label}`, 400);
   if (BigInt(raw) > BigInt(Number.MAX_SAFE_INTEGER)) throw new AppearanceError("Not found", 404);
   return raw;
@@ -102,6 +102,59 @@ export function isStatementTimeout(error) {
 
 export function isRestoreInProgress(error) {
   return /Database restore is in progress/i.test(String(error?.message || ""));
+}
+
+// Errors that mean "the database is busy or away, try again" and not "this
+// answer is broken". db.transaction rewraps every error as a plain Error, so the
+// SQLSTATE is lost and the message text is what is left to read.
+const UNAVAILABLE_MESSAGE = /Database restore is in progress|timeout exceeded when trying to connect|Connection terminated|terminating connection|the database system is (starting up|shutting down|in recovery mode)|too many (clients|connections)|ECONNREFUSED|ECONNRESET|ETIMEDOUT|EHOSTUNREACH|ENOTFOUND/i;
+export function isDatabaseUnavailable(error) {
+  return /^(08|57P0[123]|53300)/.test(String(error?.code || "")) || UNAVAILABLE_MESSAGE.test(String(error?.message || ""));
+}
+
+// A small door in front of the leaves. The statement timeout bounds each
+// statement, not a whole answer, and every answer holds one connection of the
+// pool the whole Console shares, so a burst of requests could otherwise take all
+// of them. At most `active` answers run at once, `queued` more wait their turn,
+// and anything beyond that is told to come back (503 + retry-after).
+export class AppearanceBusyError extends AppearanceError {
+  constructor() {
+    super("Too many appearance requests at once. Try again shortly.", 503);
+    this.retryAfter = 2;
+  }
+}
+
+export function createAppearanceGate({ active = 4, queued = 32 } = {}) {
+  let running = 0;
+  const waiting = [];
+  function release() {
+    const next = waiting.shift();
+    if (next) next(); // the slot passes straight to the next waiter
+    else running -= 1;
+  }
+  return async function runGated(fn) {
+    if (running >= active) {
+      if (waiting.length >= queued) throw new AppearanceBusyError();
+      await new Promise((resolve) => waiting.push(resolve));
+    } else {
+      running += 1;
+    }
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  };
+}
+
+// The base answer cache lifetime. 0 turns the cache off. A value that is not a
+// non-negative number falls back to the default instead of silently turning the
+// cache off, and a very large value is held to five minutes.
+export const MAX_BASE_CACHE_MS = 300000;
+export function appearanceCacheMs(value) {
+  const parsed = Number(value);
+  if (value === undefined || value === null || value === "" || !Number.isFinite(parsed) || parsed < 0) return BASE_CACHE_MS;
+  return Math.min(parsed, MAX_BASE_CACHE_MS);
 }
 
 // Builds the text of a jsonb string read that answers null for anything that is
@@ -174,15 +227,6 @@ function shapeResponse(capabilities, sections, reasons) {
 
 export async function playerAppearance(db, id) {
   const raw = parseEntityId(id, "player id");
-  // The existing identity boundary: an actors row alone is not a player. The
-  // uncached resolver, so a just-deleted character is not served for a cache window.
-  let player;
-  try {
-    player = await resolvePlayerTarget(db, raw);
-  } catch (error) {
-    if (error?.statusCode === 404) throw notFound();
-    throw error;
-  }
   const flagsMissing = await capabilitiesFor(db, [{ table: "actors", columns: ["id", "properties"] }]);
   const wornMissing = await capabilitiesFor(db, [
     { table: "inventories", columns: ["id", "actor_id", "inventory_type"] },
@@ -201,12 +245,21 @@ export async function playerAppearance(db, id) {
   if (wornMissing.length) reasons.worn = unsupportedReason(wornMissing);
   const sections = { helmetShown: null, eyesOfIbadVisible: null, worn: [] };
 
-  if (!capabilities.helmetShown && !capabilities.worn) return shapeResponse(capabilities, sections, reasons);
-
   const itemColumns = capabilities.worn ? await columnsFor(db, "items") : new Set();
   const order = itemColumns.has("position_index") ? "i.position_index nulls last, i.id" : "i.id";
 
-  await readSnapshot(db, async (tx) => {
+  const found = await readSnapshot(db, async (tx) => {
+    // The existing identity boundary: an actors row alone is not a player. It is
+    // read inside the snapshot with the data, so existence and values are one view
+    // (a character deleted meanwhile answers 404, never a 200 with nothing in it).
+    // The 404 is caught here because db.transaction rewraps what is thrown through it.
+    let player;
+    try {
+      player = await resolvePlayerTarget(tx, raw);
+    } catch (error) {
+      if (error?.statusCode === 404) return false;
+      throw error;
+    }
     if (capabilities.helmetShown) {
       const pawn = "a.properties -> 'BP_DunePlayerCharacter_C'";
       const result = await tx.query(`
@@ -239,7 +292,9 @@ export async function playerAppearance(db, id) {
         swatch: row.swatch ?? null
       }));
     }
+    return true;
   });
+  if (!found) throw notFound();
   return shapeResponse(capabilities, sections, reasons);
 }
 
@@ -408,8 +463,9 @@ export async function baseAppearance(db, id) {
         from requested_claims rc
         join dune.actor_fgl_entities claim_afe on claim_afe.actor_id = rc.actor_id
       ), base_pieces as materialized (
-        -- the base's own pieces first, so actors are reached by primary key for
-        -- these rows only (never for every placeable on the server)
+        -- the base's own pieces first, then actors for these ids. Whether actors is
+        -- reached by primary key depends on the planner's statistics; the statement
+        -- timeout bounds a bad plan (measured on small data only)
         select p.id, coalesce(p.building_type, '') as building_type
         from base_entities be
         join dune.placeables p on p.owner_entity_id = be.owner_entity_id
@@ -427,21 +483,27 @@ export async function baseAppearance(db, id) {
       ), dyed as (
         select building_type, swatch from dyed_named where swatch is not null
       ), by_type as (
-        select building_type, swatch, count(*)::int as n
+        -- rn is the cut order: biggest groups first, ties by byte order so the
+        -- kept rows do not depend on the database's collation
+        select building_type, swatch, count(*)::int as n,
+               row_number() over (order by count(*) desc, building_type collate "C", swatch collate "C") as rn
         from dyed group by building_type, swatch
-        order by n desc, building_type, swatch
+        order by rn
         limit ${BASE_GROUP_CAP + 1}
       ), by_dye as (
-        select swatch, count(*)::int as n
+        select swatch, count(*)::int as n,
+               row_number() over (order by count(*) desc, swatch collate "C") as rn
         from dyed group by swatch
-        order by n desc, swatch
+        order by rn
         limit ${BASE_DYE_CAP + 1}
       )
-      select 'dyed' as kind, building_type, swatch, n from by_type
-      union all
-      select 'dye', null, swatch, n from by_dye
-      union all
-      select 'link', null, null, (select count(*)::int from requested_claims)`, [raw]);
+      select kind, building_type, swatch, n from (
+        select 'dyed' as kind, 1 as k, rn, building_type, swatch, n from by_type
+        union all
+        select 'dye', 2, rn, null, swatch, n from by_dye
+        union all
+        select 'link', 3, 0::bigint, null, null, (select count(*)::int from requested_claims)
+      ) u order by k, rn`, [raw]);
 
     const groups = new Map();
     const dyeRows = [];
@@ -470,7 +532,7 @@ export async function baseAppearance(db, id) {
 
     const reasons = {};
     if (linkCount === 0) {
-      const reason = "No building piece is linked to this base in the game database.";
+      const reason = "This base has no building link in the game database, so its pieces cannot be found.";
       reasons.dyed = reason;
       reasons.dyes = reason;
     }

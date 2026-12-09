@@ -326,7 +326,7 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | POST | `/api/players/{playerId}/refill-water` | Refill hydration | `amount?` (integer 1-1000000000, default 1000000) |
 | GET | `/api/players/{playerId}/customizations` | Cosmetic catalog and current status. A row is `Unlocked` when the character's customization library holds every id the cosmetic unlocks (unlocked in this character, not an account entitlement); the answer also carries `libraryAvailable` (false when the character has no library or none of its entries can be read) and `libraryCount` (distinct lower-cased ids), and `capabilities.customizationOwnership` stays false (see [customization-unlocks.md](customization-unlocks.md)) | `playerId` |
 | POST | `/api/players/{playerId}/customizations/grant` | Grant a cosmetic or set; a cosmetic with a pending token is always skipped (`status: "Pending"`, `skipped: true`); a group grant also skips a cosmetic the character's library already holds (`status: "Unlocked"`, `skipped: true`); a grant by `itemId` still delivers an Unlocked one that has no pending token (API only: the Customizations tab does not offer it) | `itemId` or `groupId` (`all` grants every group), `confirmation: "GRANT CUSTOMIZATIONS"` |
-| GET | `/api/players/{playerId}/appearance` | Read-only: hood and Eyes of Ibad toggles and the armor variant and dye of each worn and loadout piece. See [Appearance](#appearance-read-only-leaves-for-players-vehicles-and-bases) | `playerId` |
+| GET | `/api/players/{playerId}/appearance` | Read-only: helmet and Eyes of Ibad toggles and the armor variant and dye of each worn and loadout piece. See [Appearance](#appearance-read-only-routes-for-players-vehicles-and-bases) | `playerId` |
 
 Name lookup (`itemName`, here and in the other give-item routes and in
 `runtime/scripts/dune admin grant-item`) matches the catalog display name,
@@ -366,41 +366,111 @@ game the `grantId`. A request that sends either spelling, or the name, finds the
 same row, so callers and saved Care Packages that used the old id keep working. A
 resolved item then reports `itemId` (what is given) and `catalogId` (the row id).
 
-### Appearance (read-only leaves for players, vehicles and bases)
+### Appearance (read-only routes for players, vehicles and bases)
 
-What an entity looks like right now, per entity. Read-only: no write action, no setting, no schema change. Added for third-party tools; the data is in the game database and had no route before.
+What an entity looks like right now, per entity. Read-only: no write action and no schema change. Added for third-party tools; the data is in the game database and had no route before. In this section, "swatch" is the game's name for a dye.
 
 | Entity | Route | Scope | Returns |
 |---|---|---|---|
-| Player | `GET /api/players/{playerId}/appearance` | `players:read` | `helmetShown`, `eyesOfIbadVisible`, `worn[]` of `{ slot, template, variant, swatch }` (`slot` is `worn` or `loadout`; `variant` and `swatch` are `null` when none is applied) |
-| Vehicle | `GET /api/vehicles/{vehicleId}/appearance` | `vehicles:read` | `look` (paint; `null` for "None"), `partDyes[]` of `{ swatch, parts }` (parts per dye; undyed parts are not listed) |
-| Base | `GET /api/bases/{baseId}/appearance` | `bases:read` | `dyed[]` of `{ name, swatch, count }` (dyed building pieces grouped by building and dye), `dyes[]` of `{ swatch, count }` over the whole base, `dyedTruncated`, `dyesTruncated`, `stored` |
+| Player | `GET /api/players/{playerId}/appearance` | `players:read` | `helmetShown`, `eyesOfIbadVisible`, `worn[]` of `{ slot, template, variant, swatch }` |
+| Vehicle | `GET /api/vehicles/{vehicleId}/appearance` | `vehicles:read` | `look` (paint), `partDyes[]` of `{ swatch, parts }` |
+| Base | `GET /api/bases/{baseId}/appearance` | `bases:read` | `dyed[]` of `{ name, swatch, count }`, `dyes[]` of `{ swatch, count }`, `dyedTruncated`, `dyesTruncated`, `stored` |
 
-**Not the same as `customizations`.** `GET /api/players/{playerId}/customizations` (plural) is the grant tool's route: the catalog of cosmetics that can be granted, with a status per item. It answers "what could be granted and what is held". The `appearance` leaves answer "what is applied now". They are separate routes on purpose, so clients and policies cannot mistake one for the other.
+`{playerId}` is the player's numeric character id, the one `GET /api/players` returns as `actor_id`, as on the other player routes. The 16-character hex id is not accepted here (`400`).
 
-**Answer shape (all three).** A resolvable entity always answers `200` with `{ capabilities, capabilityReasons?, ...sections }`. `capabilities.<section>` is a boolean per section: `true` when the tables and columns the section reads exist on this game database. A `false` section is left out of the body entirely (never `null`, never `[]`) and has a reason in `capabilityReasons`. A `true` section may carry a reason when its source is degraded (for example a stored vehicle whose stored record has no look column). `null` means "supported, nothing applied"; an empty array means "supported, nothing to list".
+**Not the same as `customizations`.** `GET /api/players/{playerId}/customizations` (plural) is the grant tool's route: the catalog of cosmetics that can be granted, with a status per item. It answers "what could be granted and what is held". The `appearance` routes answer "what is applied now". They are separate routes on purpose, so clients and policies cannot mistake one for the other.
+
+**Answer shape (all three).** A resolvable entity always answers `200` with `{ capabilities, capabilityReasons?, ...sections }`. `capabilities.<section>` is a boolean per section: `true` when the tables and columns the section reads exist on this game database. A `false` section is left out of the body entirely (never `null`, never `[]`) and has a reason in `capabilityReasons`. A `true` section may carry a reason when its source is degraded (for example a stored vehicle whose stored record has no look column, or a base whose pieces cannot be found). `null` means "supported, nothing applied"; an empty array means "supported, nothing to list". A client can therefore tell "this database cannot say" (flag `false`), "nothing applied" (`null` or `[]`) and "the read failed" (a non-200 answer) apart.
 
 | State | Answer |
 |---|---|
 | Supported, with a value | `200`, the value |
 | Supported, nothing applied | `200`, `null` (or `[]`) |
 | Section not supported by this database | `200`, flag `false`, section omitted, reason given |
-| Unknown id, or an id of another kind (a player id on the vehicle leaf and so on) | `404`, the same body for both |
-| Malformed id | `400` |
-| Database too slow, restoring or down | `503` with `retry-after` |
+| Unknown id, or an id of another kind (a player id on the vehicle route and so on) | `404`, the same body for both |
+| Malformed id (not a plain positive number, or whitespace or a leading zero around it) | `400` |
+| Database too slow, restoring, restarting or out of connections | `503` with `retry-after` (5 seconds after a timeout, 10 when the database is away) |
+| Too many appearance requests at once | `503` with `retry-after: 2` |
 | Any other failure | `500` with a fixed message (never database text, never reported as "unsupported") |
 
-Every response, including errors, carries `cache-control: private, no-store`.
+Error bodies are `{ "error": "<fixed text>" }`. Every answer the route itself produces (200, 400, 404, 500 and 503) carries `cache-control: private, no-store`. Answers produced before the route runs (`401`, `403`, `429`, and the `404` for a method other than `GET`) do not carry it. If both tables a section needs are missing from the database, any well-formed id answers `200` with the flags `false`, so a `200` there does not prove the entity exists.
 
-**Values** are raw game content names (variant, swatch, look, template, dye pack, building type; a building is shown by its raw building type). They are not display names and are not promised stable across game patches; no catalog route ships in this version. A content name is letters, digits and `._:-`, in up to four words separated by single spaces (some dye names are spaced, for example `Watershippers Global`); a value that does not look like one is answered as `null`; the leaves never carry an actor, row, account, controller or permission id, an owner or character name, player-entered text or a coordinate.
+**Fields.**
 
-**Access.** The scope is the only gate: a key holding `players:read`, `vehicles:read` or `bases:read` (at the Read level or listing the action) reads these leaves for every player, vehicle and base on the deployment, as it does the sibling read routes; there is no per-entity ownership rule. Existing keys with those scopes gain the leaves on upgrade. Only `GET` is served: other methods on a leaf path answer `404` and reach no handler. There is no addon-bridge method.
+- `helmetShown` and `eyesOfIbadVisible` are booleans, or `null` when the game has not recorded the flag for this character.
+- `worn[]` lists equipped item templates: `slot` is `worn` (the equipment slots) or `loadout` (the character's loadout inventory); it is the kind of inventory, not a slot name. `template` is the item's content name (`null` if it is not a usable name); `variant` and `swatch` are `null` when nothing is applied or the stored value is not a usable name. Order: worn before loadout, then by position. At most 200 entries; there is no truncation flag because a character cannot wear that many.
+- `look` is the vehicle's paint (`null` for "None" or when none is stored). `partDyes[]` counts parts per dye, biggest first then by name; undyed parts are not listed; at most 100 entries (no truncation flag; a vehicle has far fewer parts).
+- `dyed[]` groups dyed building pieces by building type and dye; `name` is the building type, or the text `Unknown Building` when the type is not a usable name. `dyes[]` counts pieces per dye over the whole base. Both lists are ordered biggest first, then by name in byte order. At most 500 `dyed` groups and 100 `dyes` (`dyedTruncated` and `dyesTruncated` say when a list was cut; `dyes` stays complete when `dyed` is cut). `stored` is `true` when the base has been picked up. Holograms and the base's totem are not counted. `stored`, `dyedTruncated` and `dyesTruncated` are absent when the sections are unsupported.
+- A base whose link to its building pieces cannot be resolved answers empty with a reason; a base that simply has no dyed pieces answers `dyed: []` with no reason.
 
-**Limits.** Every leaf reads in one read-only snapshot with a 5 second statement timeout. The base leaf reads only the pieces of that base (never a scan over all actors), groups in SQL, returns at most 500 `dyed` groups and 100 `dyes` (each with a `truncated` flag; `dyes` stays complete when `dyed` truncates) and answers from a 30 second per-base cache, one query at a time per base. Holograms and the base's totem are not counted. A picked-up base is answered with `stored: true`; a base with no linked pieces answers empty with a reason.
+Examples (values are invented):
 
-**Compatibility rule for clients.** The hosted player portal drops any response key whose lower-cased name, ignoring `_` and `-`, ends in "id". That filter lives outside this repository; the leaves are tested to use no such key, and the test helper (`test-support/appearanceWalker.js`) holds a pinned copy of the predicate.
+```json
+{
+  "capabilities": { "helmetShown": true, "eyesOfIbadVisible": false, "worn": true },
+  "helmetShown": true,
+  "eyesOfIbadVisible": false,
+  "worn": [
+    { "slot": "worn", "template": "Stillsuit_Chest_T2", "variant": "MTX_Atre_CaladanTrenchcoat_Top", "swatch": "StillSCharDyepackWydras" },
+    { "slot": "loadout", "template": "Sword_T3", "variant": null, "swatch": null }
+  ]
+}
+```
 
-**Status of the data.** Hood and Eyes of Ibad flags, worn and loadout variant and dye (the player leaf) were confirmed by before/after tests on a test character. The vehicle look, vehicle part dye and base dye were confirmed the same way: each was changed in game on a development deployment and the leaf showed the change, and the base dye counts matched a direct database count.
+```json
+{
+  "capabilities": { "look": true, "partDyes": true },
+  "look": "MTX_Buggy_Nomad",
+  "partDyes": [{ "swatch": "VehicleDyeSand", "parts": 2 }, { "swatch": "VehicleDyeRed", "parts": 1 }]
+}
+```
+
+```json
+{
+  "capabilities": { "dyed": true, "dyes": true },
+  "dyed": [{ "name": "Fabricator_Placeable", "swatch": "PlaceableDyePackAtreides", "count": 2 }],
+  "dyedTruncated": false,
+  "dyes": [{ "swatch": "PlaceableDyePackAtreides", "count": 2 }],
+  "dyesTruncated": false,
+  "stored": false
+}
+```
+
+A section the database cannot supply (the flag is `false`, the section is left out):
+
+```json
+{
+  "capabilities": { "look": false, "partDyes": true },
+  "capabilityReasons": { "look": "Not available on this game database: missing dune.actors.class" },
+  "partDyes": []
+}
+```
+
+```json
+{ "error": "Not found" }
+```
+
+**Values** are raw game content names (variant, swatch, look, template, building type). They are not display names and are not promised stable across game patches. A content name is letters, digits and `._:-`, in up to four words separated by single spaces (some dye names are spaced, for example `Watershippers Global`); a value that does not look like one is answered as `null` (or as `Unknown Building` for a building type); the routes never carry an actor, row, account, controller or permission id, an owner or character name, player-entered text or a coordinate. `capabilityReasons` names the missing table or column, which tells an operator what the database lacks.
+
+**Access.** The scope is the only gate: a key holding `players:read`, `vehicles:read` or `bases:read` (at the Read level or listing the action), and a Console role that holds those read actions, reads these routes for every player, vehicle and base on the deployment, as it does the sibling read routes; there is no per-entity ownership rule.
+
+**Upgrade note.** Existing keys and roles that already hold those read scopes gain these routes when the Console is updated. Review which third-party keys hold them.
+
+Only `GET` is served. Other methods on these paths reach no handler: they answer `404`, or `403` for a key or session that may not use that method. `HEAD` and `OPTIONS` are not supported and no CORS headers are sent, so a browser on another origin cannot call these routes; use them from a server. There is no addon-bridge method.
+
+**Limits.**
+
+- The data reads of each answer run in one read-only snapshot with a 5 second statement timeout. The limit is per statement and an answer runs several, so a slow database can take longer than 5 seconds overall; the existence and capability checks that come first run as ordinary reads under the Console's normal 15 second query limit.
+- At most 4 appearance answers run at once, 32 more wait for a slot, and further requests are turned away with `503` and `retry-after: 2`, so a burst cannot use up the database connections the rest of the Console shares.
+- The base route reads only the pieces of that base (never a scan over all actors), groups in SQL, and answers from a per-base cache, one query at a time per base. A cached answer can be up to 30 seconds old, including just after a database restore, although the response says `no-store`.
+- Two optional environment variables: `ADMIN_APPEARANCE_BASE_CACHE_MS` (the cache lifetime, default `30000`, `0` turns the cache off, held to at most `300000`; a value that is not a number falls back to the default) and `ADMIN_APPEARANCE_STATEMENT_TIMEOUT_MS` (default `5000`, held between `100` and `30000`; it exists so a test can force a timeout, and a deployment has no reason to set it).
+- Clients should honour `retry-after`, add some random delay before retrying, back off after repeated `503` answers, and keep only a few requests in flight.
+
+**No audit row.** Reads are not written to an audit log per request; for a key, only its last-used time and address are recorded, as on the sibling read routes.
+
+**Compatibility rule for clients.** No response key, in any section, has a lower-cased name (ignoring `_` and `-`) that ends in "id", so a client that drops identifier-looking keys loses nothing. The routes are tested for this (`test-support/appearanceWalker.js` holds the predicate).
+
+**Status of the data.** Helmet and Eyes of Ibad flags, worn and loadout variant and dye (the player route) were confirmed by before/after tests on a test character. The vehicle look, vehicle part dye and base dye were confirmed the same way: each was changed in game on a development deployment and the route showed the change, and the base dye counts matched a direct database count.
 
 ### Research and the Water Discipline tab
 
@@ -543,7 +613,7 @@ Both routes take the same optional filters: `dungeonId` (exact asset id, e.g. `D
 | DELETE | `/api/bases/{baseId}/queued-water-refill` | Cancel a base's queued water refill | `baseId` |
 | GET | `/api/bases/auto-refill-water` | Get per-base water auto-refill enrollment state | None |
 | POST | `/api/bases/{baseId}/auto-refill-water` | Enable/disable water auto-refill for a base | `baseId`, `enabled` |
-| GET | `/api/bases/{baseId}/appearance` | Read-only: the base's dyed building pieces grouped by building and dye, and a count per dye. See [Appearance](#appearance-read-only-leaves-for-players-vehicles-and-bases) | `baseId` |
+| GET | `/api/bases/{baseId}/appearance` | Read-only: the base's dyed building pieces grouped by building and dye, and a count per dye. See [Appearance](#appearance-read-only-routes-for-players-vehicles-and-bases) | `baseId` |
 | GET | `/api/bases/{baseId}/inventory` | Get a base's stored items, rolled up by item template and by container (storage, refining, crafting, other). Merged per template, not per slot | `baseId` |
 | GET | `/api/bases/{baseId}/containers/{placeableId}` | Get one container's inventories and their individual slots (item id, slot number, quantity, quality, durability, applied augments with their own per-augment quality), plus `deleteSafety` and `addSafety`. Answers `found: false` when that container is not at the base | `baseId`, `placeableId` |
 | DELETE | `/api/bases/{baseId}/containers/{placeableId}/items/{itemId}` | Delete an item from a plain Storage container, or part of its stack with `count`. Refused unless the owning map is verifiably and safely stopped; Crafting and Refining contents are read-only. Requires `{ confirmation: "DELETE ITEM" }` | `baseId`, `placeableId`, `itemId`, `count?` |
@@ -686,7 +756,7 @@ tab can offer a retry only where retrying could actually help.
 | PUT | `/api/vehicles/{vehicleId}/permissions` | Replace a vehicle's permission roster | `vehicleId`, `entries[]` (`playerId`, `rank`) |
 | POST | `/api/vehicles/{vehicleId}/system-custodian` | Transfer ownership to the Server or detected GM system custodian while preserving the roster; provisions Server when no custodian exists | `vehicleId` |
 | GET | `/api/vehicles/permission-candidates` | Search players eligible to be added to a vehicle roster | `q?`, `limit?` |
-| GET | `/api/vehicles/{vehicleId}/appearance` | Read-only: the vehicle's look (paint) and a count of parts per dye. See [Appearance](#appearance-read-only-leaves-for-players-vehicles-and-bases) | `vehicleId` |
+| GET | `/api/vehicles/{vehicleId}/appearance` | Read-only: the vehicle's look (paint) and a count of parts per dye. See [Appearance](#appearance-read-only-routes-for-players-vehicles-and-bases) | `vehicleId` |
 | GET | `/api/vehicles/{vehicleId}/storage` | Read a vehicle's cargo hold slot by slot (read-only): capacity, per-slot item, quantity, grade, durability and augments | `vehicleId` |
 | DELETE | `/api/vehicles/{vehicleId}/storage/items/{itemId}` | Delete one stack from a vehicle's cargo hold, or part of it with `count`. Requires `{ confirmation: "DELETE ITEM" }` | `vehicleId`, `itemId`, `count?` |
 | DELETE | `/api/vehicles/{vehicleId}/storage/items` | Delete a chosen set of whole stacks (max 200). Requires `{ confirmation: "DELETE ITEMS" }` | `vehicleId`, `itemIds[]` |

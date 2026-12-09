@@ -62,9 +62,8 @@ test("a safe name is a game content name and nothing that looks like an identifi
   }
 });
 
-test("parseEntityId: a malformed id is 400, an id past the safe-integer range is 404, a plain integer passes", () => {
+test("parseEntityId: a malformed id is 400, an id past the safe-integer range is 404, a plain integer passes, whitespace is not trimmed", () => {
   assert.equal(parseEntityId("12345", "x"), "12345");
-  assert.equal(parseEntityId(" 7 ", "x"), "7");
   for (const bad of ["", "0", "-1", "01", "1.5", "1e3", "abc", "1 2", "../1", "%31", "٣", "123456789012345678901"]) {
     assert.throws(() => parseEntityId(bad, "player id"), (error) => error instanceof AppearanceError && error.statusCode === 400, JSON.stringify(bad));
   }
@@ -113,7 +112,7 @@ test("a real query failure is not reported as unsupported and carries no databas
     assert.ok(!(error instanceof AppearanceError), "a failed query must not become a capability answer or a 4xx");
     return true;
   });
-  await assert.rejects(playerAppearance(db, "5"));
+  await assert.rejects(playerAppearance(db, "5"), (error) => !(error instanceof AppearanceError));
 });
 
 test("timeouts and restores are recognised, ordinary errors are not", () => {
@@ -220,8 +219,13 @@ test("appearanceRoute: fixed messages, private no-store headers, 503 with retry-
   const body = functionBody("appearanceRoute");
   assert.match(code, /const APPEARANCE_HEADERS = \{ "cache-control": "private, no-store" \}/);
   assert.match(body, /json\(res, 200, body, APPEARANCE_HEADERS\)/);
-  assert.match(body, /error instanceof AppearanceError\) return json\(res, error\.statusCode/);
+  assert.match(body, /error instanceof AppearanceError\) \{/);
+  assert.match(body, /json\(res, error\.statusCode, \{ error: error\.message \}, headers\)/);
+  assert.match(body, /"retry-after": String\(error\.retryAfter\)/, "a busy answer carries its retry-after");
   assert.match(body, /json\(res, 503,[^\n]*"retry-after": "5"/);
+  assert.match(body, /isDatabaseUnavailable\(error\)/, "pool exhaustion, a restart or a restore is 503, not 500");
+  assert.match(body, /json\(res, 503,[^\n]*"retry-after": "10"/);
+  assert.match(body, /runAppearanceGated\(\(\) =>/, "every leaf goes through the concurrency gate");
   assert.match(body, /json\(res, 500, \{ error: "The appearance data could not be read\." \}/);
   assert.doesNotMatch(body, /supported: false/, "a failure must never read as 'unsupported'");
   assert.doesNotMatch(body, /dbJson/);
@@ -229,9 +233,9 @@ test("appearanceRoute: fixed messages, private no-store headers, 503 with retry-
   // 400/404 messages written in appearance.js) or a fixed string: the only other
   // use of the error's message is the server log line.
   const uses = body.split("\n").filter((line) => /error\.message|error\?\.message/.test(line));
-  const responseUses = uses.filter((line) => !line.includes("console.error(") && !line.includes("isRestoreInProgress(error)"));
+  const responseUses = uses.filter((line) => !line.includes("console.error(") && !line.includes("isPostgresUnavailableError(error"));
   assert.equal(responseUses.length, 1, responseUses.join("\n"));
-  assert.ok(responseUses[0].includes("error instanceof AppearanceError"));
+  assert.ok(responseUses[0].includes("{ error: error.message }"));
   assert.ok(uses.some((line) => line.includes("console.error(")));
 });
 

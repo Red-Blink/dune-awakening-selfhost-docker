@@ -1,82 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { createServer } from "node:net";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
 import pg from "pg";
-import { pgConnectionConfig, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { createApiKeyStore } from "../src/apiKeys.js";
+import { pgConnectionConfig } from "../test-support/pgIntegrationDb.js";
 import { assertClean } from "../test-support/appearanceWalker.js";
+import { withConsole } from "../test-support/appearanceConsole.js";
 import { BASE_1, BUGGY, PLACEABLE_OF_BASE_2, PLAYER_A, SCHEMA, SEED } from "../test-support/appearanceFixture.js";
 
 // The real server over real HTTP against a real throwaway Postgres: the only
 // way to show what a client actually receives (status, headers, body) and that
 // verbs other than GET reach no handler. ADMIN_AUTH_DISABLED gives an
 // owner-level principal, so a refusal below is the router's, not the policy's.
-
-const API_ROOT = resolve(import.meta.dirname, "..");
-
-function databaseEnv(database) {
-  const cfg = pgConnectionConfig(database);
-  if (cfg.connectionString) {
-    const url = new URL(cfg.connectionString);
-    url.pathname = `/${database}`;
-    return { ADMIN_DATABASE_URL: url.toString() };
-  }
-  return { DUNE_DB_HOST: cfg.host, DUNE_DB_PORT: String(cfg.port), DUNE_DB_NAME: database, DUNE_DB_USER: cfg.user, DUNE_DB_PASSWORD: cfg.password };
-}
-
-async function withConsole(t, { prepare, env = {} } = {}, run) {
-  return withIsolatedDatabase(t, { namePrefix: "dune_appearance_http", unavailableLabel: "the appearance HTTP integration test" }, async (pool, database) => {
-    await pool.query(SCHEMA);
-    await pool.query(SEED);
-    if (prepare) await prepare(pool);
-    const root = mkdtempSync(join(tmpdir(), "dune-appearance-http-"));
-    mkdirSync(join(root, "runtime"), { recursive: true });
-    mkdirSync(join(root, "console/web/dist"), { recursive: true });
-    symlinkSync(resolve(API_ROOT, "../../runtime/data"), join(root, "runtime/data"));
-    writeFileSync(join(root, "VERSION"), "test\n");
-    const probe = createServer();
-    await new Promise((done) => probe.listen(0, "127.0.0.1", done));
-    const { port } = probe.address();
-    await new Promise((done) => probe.close(done));
-    const child = spawn(process.execPath, ["src/server.js"], {
-      cwd: API_ROOT, stdio: ["ignore", "pipe", "pipe"],
-      env: {
-        ...process.env, DUNE_DOCKER_DIR: root, ADMIN_AUTH_DISABLED: "1", ADMIN_BIND_HOST: "127.0.0.1", ADMIN_BIND_PORT: String(port),
-        ADMIN_STATIC_DIR: join(root, "console/web/dist"), ADMIN_APPEARANCE_BASE_CACHE_MS: "0", ...databaseEnv(database), ...env
-      }
-    });
-    let output = "";
-    child.stdout.on("data", (chunk) => { output += chunk; });
-    child.stderr.on("data", (chunk) => { output += chunk; });
-    const exited = once(child, "exit");
-    try {
-      let ready = false;
-      for (let i = 0; i < 100 && !ready && child.exitCode === null; i++) {
-        try { ready = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { /* not listening yet */ }
-        if (!ready) await new Promise((done) => setTimeout(done, 150));
-      }
-      assert.equal(ready, true, output);
-      const call = async (method, path) => {
-        const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers: { "content-type": "application/json" }, body: method === "GET" ? undefined : "{}" });
-        const text = await response.text();
-        let body = null;
-        try { body = JSON.parse(text); } catch { /* not JSON */ }
-        return { status: response.status, headers: response.headers, text, body };
-      };
-      return await run({ call, pool, database, logs: () => output });
-    } finally {
-      child.kill("SIGTERM");
-      const force = setTimeout(() => child.kill("SIGKILL"), 3000);
-      await exited;
-      clearTimeout(force);
-      rmSync(root, { recursive: true, force: true });
-    }
-  });
-}
 
 const LEAVES = [
   { entity: "players", id: PLAYER_A.pawn, label: "player" },
@@ -187,5 +123,88 @@ test("real HTTP: the existing plural customizations route is unchanged next to t
     assert.ok(Array.isArray(plural.body.rows), "the grant catalog still answers");
     assert.equal(plural.body.helmetShown, undefined, "the plural route did not gain appearance fields");
     assert.equal(plural.headers.get("cache-control") === "private, no-store", false, "the plural route's headers did not change");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Added by the independent review of the leaves.
+
+test("real HTTP: a malformed escape, a padded id and an id with a stray character are 400 on every leaf", { timeout: 90000 }, async (t) => {
+  await withConsole(t, {}, async ({ call }) => {
+    for (const leaf of LEAVES) {
+      for (const bad of ["%E0%A4", `%20${leaf.id}`, `${leaf.id}%0A`, `${leaf.id}%20`, `0${leaf.id}`]) {
+        const response = await call("GET", `/api/${leaf.entity}/${bad}/appearance`);
+        assert.equal(response.status, 400, `${leaf.label} ${bad}: ${response.text}`);
+        assert.equal(typeof response.body.error, "string");
+        assert.equal(response.headers.get("cache-control"), "private, no-store");
+      }
+    }
+  });
+});
+
+test("real HTTP: HEAD and every other verb reach no handler: the router's own 404, not the leaf's", { timeout: 90000 }, async (t) => {
+  await withConsole(t, {}, async ({ call }) => {
+    for (const leaf of LEAVES) {
+      const path = `/api/${leaf.entity}/${leaf.id}/appearance`;
+      for (const method of ["POST", "PUT", "PATCH", "DELETE", "HEAD"]) {
+        const response = await call(method, path);
+        assert.equal(response.status, 404, `${method} ${leaf.label}`);
+        // The leaf's own answers all carry private, no-store; the router's fallthrough does not.
+        // So the leaf handler never ran for this verb.
+        assert.notEqual(response.headers.get("cache-control"), "private, no-store", `${method} ${leaf.label} reached the leaf handler`);
+        if (method !== "HEAD") assert.deepEqual(response.body, { error: "Not found" }, `${method} ${leaf.label}`);
+      }
+    }
+  });
+});
+
+test("real HTTP: while a database restore is in progress every leaf is 503 with retry-after 10, then it recovers", { timeout: 90000 }, async (t) => {
+  await withConsole(t, {}, async ({ call, root, logs }) => {
+    const directory = join(root, "runtime/generated");
+    mkdirSync(directory, { recursive: true });
+    const flag = join(directory, "db-restore-maintenance");
+    writeFileSync(flag, "");
+    try {
+      for (const leaf of LEAVES) {
+        const response = await call("GET", `/api/${leaf.entity}/${leaf.id}/appearance`);
+        assert.equal(response.status, 503, `${leaf.label}: ${response.text}\n${logs()}`);
+        assert.equal(response.headers.get("retry-after"), "10", leaf.label);
+        assert.equal(response.headers.get("cache-control"), "private, no-store");
+        assert.deepEqual(response.body, { error: "The database is not available right now. Try again shortly." });
+      }
+    } finally {
+      rmSync(flag, { force: true });
+    }
+    for (const leaf of LEAVES) {
+      assert.equal((await call("GET", `/api/${leaf.entity}/${leaf.id}/appearance`)).status, 200, `${leaf.label} after the restore`);
+    }
+  });
+});
+
+test("real HTTP with authentication on: no credentials 401, a key without the scope 403, a read key 200 and no other verb gets through", { timeout: 120000 }, async (t) => {
+  const keys = {};
+  await withConsole(t, {
+    env: { ADMIN_AUTH_DISABLED: "0", ADMIN_PASSWORD: "Fixture-Appearance-Password-123", ADMIN_ALLOWED_IPS: "", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: "", ADMIN_SECURE_COOKIES: "0" },
+    beforeStart: async ({ root }) => {
+      mkdirSync(join(root, "runtime/secrets"), { recursive: true });
+      const store = createApiKeyStore({ file: join(root, "runtime/secrets/api-keys.json") });
+      keys.read = (await store.create({ name: "read all three", scopes: { players: "read", vehicles: "read", bases: "read" } })).secret;
+      keys.playersOnly = (await store.create({ name: "players only", scopes: { players: "read" } })).secret;
+    }
+  }, async ({ call, logs }) => {
+    const as = (key) => ({ headers: { authorization: `Bearer ${key}` } });
+    for (const leaf of LEAVES) {
+      const path = `/api/${leaf.entity}/${leaf.id}/appearance`;
+      assert.equal((await call("GET", path)).status, 401, `${leaf.label}: no credentials\n${logs()}`);
+      const ok = await call("GET", path, as(keys.read));
+      assert.equal(ok.status, 200, `${leaf.label}: read key\n${ok.text}\n${logs()}`);
+      assertClean(assert, ok.body, `${leaf.label} with a key`);
+      const narrow = await call("GET", path, as(keys.playersOnly));
+      assert.equal(narrow.status, leaf.entity === "players" ? 200 : 403, `${leaf.label}: a players-only key`);
+      for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+        const response = await call(method, path, as(keys.read));
+        assert.ok([403, 404].includes(response.status), `${method} ${leaf.label} with a read key answered ${response.status}`);
+      }
+    }
   });
 });

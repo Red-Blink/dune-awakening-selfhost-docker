@@ -282,7 +282,7 @@ test("real PostgreSQL: a base with no pieces, and a building with a broken link,
     assert.equal(empty.capabilities.dyed, true);
     const broken = await baseAppearance(db, String(BASE_BROKEN));
     assert.deepEqual([broken.dyed, broken.dyes], [[], []]);
-    assert.match(broken.capabilityReasons.dyed, /No building piece is linked/);
+    assert.match(broken.capabilityReasons.dyed, /no building link/i);
   });
 });
 
