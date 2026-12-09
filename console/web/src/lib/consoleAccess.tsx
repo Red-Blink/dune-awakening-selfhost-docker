@@ -53,7 +53,7 @@ export const PAGE_ACTIONS = {
   Vehicles: ["vehicles:read"],
   Exchange: ["exchange:read"],
   Landsraad: ["landsraad:read"],
-  "Admin Tools": ["players:kick-all", "players:give-item", "admin:broadcast", "admin:map-chat", "admin:motd:read", "admin:announcements:read", "admin:transfer-settings:read", "admin:history:read", "server:write-config", "server:write-credentials"],
+  "Admin Tools": ["players:kick-all", "players:give-item", "admin:broadcast", "admin:map-chat", "admin:motd:read", "admin:announcements:read", "admin:player-login-messages:read", "admin:transfer-settings:read", "admin:history:read", "server:write-config", "server:write-credentials"],
   "Live Map": ["maps:read"],
   Maps: ["maps:read"],
   "Care Package": ["carepackage:read"],

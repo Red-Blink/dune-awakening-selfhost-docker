@@ -190,6 +190,8 @@ Recovery -- one a player can still get back. A `vehicles: write` key was minted 
 was possible. The route also requires `vehicles:delete`, so a key needs both: `vehicles:delete`
 (from the write level or named) and `vehicles:stored-delete` named explicitly.
 
+Grant `admin:player-login-messages:read` explicitly to let an integration view pending private messages and their delivery status. Grant `admin:player-login-messages:write` explicitly to let it queue and cancel messages.
+
 The `admin` tier is denied the five `backups` actions above for the same reason — see
 `policy.js`. It keeps the four `bases` actions through `bases:*`.
 

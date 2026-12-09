@@ -1904,7 +1904,7 @@ const INTERNAL_GM_PLAYER_PAWN_ID = FUNCOM_GM_PERSONA.playerPawnId;
 // "Server".
 const SYSTEM_PERSONA_PAWN_IDS = [FUNCOM_GM_PERSONA, CARE_PACKAGE_SERVER_PERSONA, MESSAGE_OF_THE_DAY_PERSONA].map((persona) => persona.playerPawnId);
 
-export async function listPlayers(db, { status = "all", q = "", page = 0, pageSize = 50, sortColumn = "character_name", sortDirection = "asc", includeTotals = true, inactiveWeeks = null, bannedFlsIds = [], onlyPlayerControllerId = null } = {}) {
+export async function listPlayers(db, { status = "all", q = "", page = 0, pageSize = 50, sortColumn = "character_name", sortDirection = "asc", includeTotals = true, inactiveWeeks = null, bannedFlsIds = [], onlyPlayerControllerId = null, actorIds } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "player_state"))) {
     return { ...unsupported("players", ["dune.actors", "dune.player_state"]), totalCount: 0, totalPlayers: 0 };
   }
@@ -2063,6 +2063,10 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
   if (onlyPlayerControllerId !== null && onlyPlayerControllerId !== undefined) {
     values.push(String(onlyPlayerControllerId));
     where += ` and ps.player_controller_id::text = $${values.length}`;
+  }
+  if (actorIds) {
+    values.push(actorIds);
+    where += ` and a.id = any($${values.length}::bigint[])`;
   }
   values.push(safePageSize, offset);
   const limitParamIndex = values.length - 1;

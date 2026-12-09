@@ -617,8 +617,10 @@ export function App() {
   // which is what made every visit to Home flash "Updated 0s ago".
   const [homeSampledAtMs, setHomeSampledAtMs] = useState(0);
   const [stackVersionStatus, setStackVersionStatus] = useState<Record<string, string>>({ status: "Checking", current: "", latest: "" });
-  const [installedVersion, setInstalledVersion] = useState("");
+  const [installedBuild, setInstalledBuild] = useState({ version: "", qaPreviewSha: "" });
+  const { version: installedVersion, qaPreviewSha } = installedBuild;
   const stackBadgeStatus = withInstalledVersion(access.can("updates:self-check") ? stackVersionStatus : { status: "Installed", current: "", latest: "" }, installedVersion);
+  const stackVersionTitle = qaPreviewSha ? `QA Preview · ${qaPreviewSha}` : stackVersionButtonTitle(stackBadgeStatus);
   const stackActionStartedAt = useRef(0);
   const stackActionReadyPolls = useRef(0);
   const stackRestartLifecycle = useRef<RestartLifecycleState>(createRestartLifecycleState());
@@ -736,7 +738,7 @@ export function App() {
   }, [pinnedAddons]);
 
   useEffect(() => {
-    api<{ authenticated: boolean; csrfToken: string | null; scope?: string | null; config?: { discordOAuthConfigured?: boolean; discordSetupPendingRestart?: boolean; ports?: Partial<ServerPorts>; port?: number; version?: string } }>("/api/auth/state").then((state) => {
+    api<{ authenticated: boolean; csrfToken: string | null; scope?: string | null; config?: { discordOAuthConfigured?: boolean; discordSetupPendingRestart?: boolean; ports?: Partial<ServerPorts>; port?: number; version?: string; qaPreviewSha?: string } }>("/api/auth/state").then((state) => {
       // A reload or second tab during two-factor setup: the enrollment-scope
       // session is "authenticated" but can reach nothing except the setup
       // routes, so resume the setup screen instead of rendering a console
@@ -746,7 +748,7 @@ export function App() {
         setSetupMode(state.scope);
         setServerPorts(state.config?.ports);
         setAdminPort(state.config?.port);
-        setInstalledVersion(String(state.config?.version || ""));
+        setInstalledBuild({ version: String(state.config?.version || ""), qaPreviewSha: state.config?.qaPreviewSha || "" });
         return;
       }
       setAuth(state.authenticated);
@@ -755,7 +757,7 @@ export function App() {
       setCsrfToken(state.csrfToken);
       setServerPorts(state.config?.ports);
       setAdminPort(state.config?.port);
-      setInstalledVersion(String(state.config?.version || ""));
+      setInstalledBuild({ version: String(state.config?.version || ""), qaPreviewSha: state.config?.qaPreviewSha || "" });
     }).catch(() => undefined).finally(() => setAuthReady(true));
   }, []);
 
@@ -1532,7 +1534,9 @@ export function App() {
           <button disabled={!allowedTabs.includes("Home")} className="sidebar-home-button" type="button" onClick={() => { setRedeploySetupOpen(false); setActiveCustomPageId(""); setTab("Home"); closeMobileNav(); }} title="Open Home">
             <h1>{brandTitle}</h1>
           </button>
-          <button disabled={!allowedTabs.includes("Updates")} className="stack-version-button" title={stackVersionButtonTitle(stackBadgeStatus)} aria-label={stackVersionButtonTitle(stackBadgeStatus)} onClick={() => { setRedeploySetupOpen(false); setActiveCustomPageId(""); setTab("Updates"); closeMobileNav(); }}>{stackVersionButtonLabel(stackBadgeStatus)}</button>
+          <button disabled={!allowedTabs.includes("Updates")} type="button" className={`stack-version-button${qaPreviewSha ? " stack-version-button-qa" : ""}`} title={stackVersionTitle} aria-label={qaPreviewSha ? `Open Updates Â· ${stackVersionTitle}` : stackVersionTitle} onClick={() => { setRedeploySetupOpen(false); setActiveCustomPageId(""); setTab("Updates"); closeMobileNav(); }}>
+            {qaPreviewSha ? "QA Preview" : stackVersionButtonLabel(stackBadgeStatus)}
+          </button>
           <button
             className="sidebar-menu-toggle"
             type="button"

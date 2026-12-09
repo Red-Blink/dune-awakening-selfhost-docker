@@ -1,9 +1,10 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { formatChatBodyMessage, isValidHexFlsId, isValidWhisperIdentity, listReadyRabbitQueues, publishCarePackageWhisper } from "../rmq.js";
+import { formatChatBodyMessage, listReadyRabbitQueues, publishCarePackageWhisper } from "../rmq.js";
 import { ensureMessageOfTheDayPersona, MESSAGE_OF_THE_DAY_PERSONA } from "../carePackage.js";
 import { redact } from "../redact.js";
 import { renderPlayerMessageTemplate } from "./messageTemplate.js";
+import { CHAT_SESSION_CONTINUATION_GRACE_MS, isChatSessionMature, normalizeChatPlayer, onlineChatPlayers, parseChatSessionTime as parseSessionTime } from "./playerChatSession.js";
 
 const DEFAULT_MESSAGE_OF_THE_DAY = {
   enabled: false,
@@ -14,15 +15,6 @@ const DEFAULT_MESSAGE_OF_THE_DAY = {
 
 const EMPTY_STATUS = { lastAttemptAt: "", lastSent: 0, lastFailed: 0, lastError: "", lastScanAt: "", lastScanError: "" };
 const EMPTY_STATE = { delivered: {}, status: EMPTY_STATUS };
-// player_state.last_login_time is written before the character finishes spawning and
-// before the in-game chat UI is consistently ready. RabbitMQ can accept and consume a
-// whisper during that gap even though the client never renders it, so leave a bounded
-// post-login grace period before recording the session as delivered.
-const MIN_MOTD_SESSION_AGE_MS = 30_000;
-// Map travel briefly removes a player from the online roster and may also
-// replace last_login_time. Treat that as one continuous login unless the
-// player remained absent long enough to be a genuine logout.
-const MOTD_SESSION_CONTINUATION_GRACE_MS = 5 * 60 * 1000;
 const DELIVERED_SESSION_RETENTION_MS = 24 * 60 * 60 * 1000;
 
 export function readMessageOfTheDay(config) {
@@ -50,7 +42,7 @@ export function restoreMessageOfTheDay(config) {
 export function primeMessageOfTheDayOnlineState(config, players, now = new Date()) {
   const current = readState(config);
   const delivered = {};
-  for (const player of (players || []).map(normalizePlayer).filter((entry) => entry.key && entry.characterName)) {
+  for (const player of (players || []).map(normalizeChatPlayer).filter((entry) => entry.key && entry.characterName)) {
     delivered[player.key] = {
       deliveredAt: now.toISOString(),
       characterName: player.characterName,
@@ -70,7 +62,7 @@ export async function runMessageOfTheDayScan(config, players, context = {}) {
   if (!settings.enabled) return { ok: true, skipped: true, reason: "disabled", sent: 0, failed: 0 };
   if (!settings.message.trim()) return { ok: true, skipped: true, reason: "empty", sent: 0, failed: 0 };
 
-  const onlinePlayers = onlinePlayerList(players);
+  const onlinePlayers = onlineChatPlayers(players);
   const now = context.now instanceof Date ? context.now : new Date();
   const state = readState(config);
   const delivered = {};
@@ -83,7 +75,7 @@ export async function runMessageOfTheDayScan(config, players, context = {}) {
     }
   }
 
-  const pendingPlayers = onlinePlayers.filter((player) => !delivered[player.key] && isSessionMature(player, now));
+  const pendingPlayers = onlinePlayers.filter((player) => !delivered[player.key] && isChatSessionMature(player, now));
   if (!pendingPlayers.length) {
     writeJson(statePath(config), { delivered, status: healthyScanStatus(state.status, now) }, 0o600);
     return { ok: true, skipped: false, sent: 0, failed: 0 };
@@ -177,7 +169,7 @@ export function renderMessageOfTheDay(template, playerName) {
 
 export function messageOfTheDayDeliveryPlan(settings, players, state = EMPTY_STATE) {
   const normalizedSettings = normalizeSettings(settings);
-  const onlinePlayers = onlinePlayerList(players);
+  const onlinePlayers = onlineChatPlayers(players);
   const delivered = {};
   for (const [key, entry] of Object.entries(state.delivered || {})) {
     const player = onlinePlayers.find((player) => player.key === key);
@@ -241,39 +233,6 @@ function healthyScanStatus(status, now) {
   });
 }
 
-function normalizePlayer(player = {}) {
-  const rawFlsId = String(player.fls_id || player.flsId || player.recipientFlsId || "").trim();
-  const rawFuncomId = String(player.funcom_id || player.funcomId || player.recipientFuncomId || "").trim();
-  const flsId = isValidHexFlsId(rawFlsId) ? rawFlsId : "";
-  const funcomId = isValidWhisperIdentity(rawFuncomId) ? rawFuncomId : "";
-  const characterName = String(player.character_name || player.characterName || player.recipientCharacterName || "").trim();
-  const key = String(flsId || funcomId || player.action_player_id || player.actor_id || player.player_pawn_id || "").trim();
-  const sessionKey = String(player.login_session || player.loginSession || player.last_login_time || player.lastLoginTime || "").trim();
-  const map = String(player.partition_map || player.partitionMap || player.map || "").trim();
-  const partitionId = String(player.partition_id ?? player.partitionId ?? "").trim();
-  const locationKey = map || partitionId ? `${map}:${partitionId}` : "";
-  const onlineStatus = String(player.online_status || player.onlineStatus || "").trim().toLowerCase();
-  return {
-    key,
-    flsId,
-    funcomId,
-    characterName,
-    online: onlineStatus === "online",
-    sessionKey,
-    locationKey,
-    queue: flsId ? `${flsId}_queue` : ""
-  };
-}
-
-function onlinePlayerList(players = []) {
-  const unique = new Map();
-  for (const player of players.map(normalizePlayer).filter((entry) => entry.key && entry.funcomId && entry.characterName && entry.online)) {
-    const current = unique.get(player.key);
-    if (!current || sessionTime(player.sessionKey) >= sessionTime(current.sessionKey)) unique.set(player.key, player);
-  }
-  return [...unique.values()];
-}
-
 function sameSession(entry = {}, player = {}) {
   const current = String(player.sessionKey || "").trim();
   if (!current) return true;
@@ -284,10 +243,10 @@ function deliveryStillApplies(settings, entry, player, now) {
   if (settings.deliveryMode === "daily") return deliveredWithinDay(entry, now);
   if (settings.deliveryMode === "map" && changedLocation(entry, player)) return false;
   const offlineSince = parseSessionTime(entry.offlineSince);
-  if (offlineSince) return now.getTime() - offlineSince.getTime() < MOTD_SESSION_CONTINUATION_GRACE_MS;
+  if (offlineSince) return now.getTime() - offlineSince.getTime() < CHAT_SESSION_CONTINUATION_GRACE_MS;
   if (sameSession(entry, player)) return true;
   const lastSeenOnlineAt = parseSessionTime(entry.lastSeenOnlineAt);
-  if (lastSeenOnlineAt) return now.getTime() - lastSeenOnlineAt.getTime() < MOTD_SESSION_CONTINUATION_GRACE_MS;
+  if (lastSeenOnlineAt) return now.getTime() - lastSeenOnlineAt.getTime() < CHAT_SESSION_CONTINUATION_GRACE_MS;
   // Legacy state has no presence timestamps. Preserve its delivery once and
   // adopt the current session instead of spamming during an upgrade/map load.
   return true;
@@ -328,29 +287,6 @@ function shouldRetainDeliveredSession(entry = {}, now = new Date()) {
   const lastObservedAt = parseSessionTime(entry.lastSeenOnlineAt) || parseSessionTime(entry.deliveredAt);
   if (!lastObservedAt) return true;
   return now.getTime() - lastObservedAt.getTime() < DELIVERED_SESSION_RETENTION_MS;
-}
-
-function isSessionMature(player = {}, now = new Date()) {
-  const startedAt = parseSessionTime(player.sessionKey);
-  if (!startedAt) return true;
-  return now.getTime() - startedAt.getTime() >= MIN_MOTD_SESSION_AGE_MS;
-}
-
-function parseSessionTime(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return null;
-  const normalized = normalizeSessionTimestamp(raw);
-  const millis = Date.parse(normalized);
-  return Number.isFinite(millis) ? new Date(millis) : null;
-}
-
-function normalizeSessionTimestamp(value) {
-  const withDateSeparator = value.includes(" ") && !value.includes("T") ? value.replace(" ", "T") : value;
-  return withDateSeparator.replace(/([+-]\d{2})$/, "$1:00");
-}
-
-function sessionTime(value) {
-  return parseSessionTime(value)?.getTime() ?? 0;
 }
 
 function normalizeBoolean(value, field) {

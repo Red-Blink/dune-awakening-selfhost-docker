@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App";
 import { getAdminPort, getServerPorts, resetServerPortsForTests, setAdminPort } from "./api/serverPorts";
@@ -105,6 +105,7 @@ describe("sidebar version badge", () => {
 
     const badge = await screen.findByRole("button", { name: "Open Updates" });
     await waitFor(() => expect(badge).toHaveTextContent("v1.4.44"));
+    expect(badge).not.toHaveTextContent("QA Preview");
   });
 
   it("keeps the Updates page result when the sidebar's own check fails afterwards", async () => {
@@ -137,4 +138,33 @@ describe("sidebar version badge", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByRole("button", { name: "Update Available" }).textContent).toBe("v1.4.43 > v1.4.44");
   }, 15000);
+
+  it("identifies an installed QA preview and keeps its badge after QA Tester logout", async () => {
+    const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+    const shortSha = "a1b2c3d4";
+    let qaAuthenticated = true;
+    vi.stubGlobal("fetch", vi.fn().mockImplementation((path: string) => {
+      const url = String(path);
+      if (url.includes("/api/auth/state")) return json({ authenticated: true, csrfToken: "t", config: { version: "1.4.44", qaPreviewSha: shortSha } });
+      if (url.includes("/api/setup/state")) return json({ files: { complete: true }, config: {} });
+      if (url.includes("/api/updates/qa/status")) return json({ authenticated: qaAuthenticated, channel: { channel: "qa", label: "QA Pre-Release", shortSha } });
+      if (url.includes("/api/updates/qa/build")) return json({ ready: true, shortSha, status: "Checks Passed" });
+      if (url.includes("/api/updates/qa/logout")) {
+        qaAuthenticated = false;
+        return json({ ok: true });
+      }
+      return json({ error: "unavailable" }, 500);
+    }));
+
+    render(<App />);
+    const badge = await screen.findByRole("button", { name: `Open Updates · QA Preview · ${shortSha}` });
+    expect(badge).toHaveTextContent(/^QA Preview$/);
+    expect(badge).toHaveAttribute("title", `QA Preview · ${shortSha}`);
+    fireEvent.click(badge);
+    const updates = within((await screen.findByRole("heading", { name: "Updates", level: 2 })).parentElement!);
+    expect(await screen.findByText("v1.4.44", { exact: true })).toBeVisible();
+    fireEvent.click(await updates.findByRole("button", { name: "Logout" }));
+    expect(await updates.findByRole("button", { name: "QA Tester Login" })).toBeVisible();
+    expect(badge).toHaveTextContent("QA Preview");
+  });
 });
