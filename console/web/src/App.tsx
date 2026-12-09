@@ -620,7 +620,7 @@ export function App() {
   const [installedBuild, setInstalledBuild] = useState({ version: "", qaPreviewSha: "" });
   const { version: installedVersion, qaPreviewSha } = installedBuild;
   const stackBadgeStatus = withInstalledVersion(access.can("updates:self-check") ? stackVersionStatus : { status: "Installed", current: "", latest: "" }, installedVersion);
-  const stackVersionTitle = qaPreviewSha ? `QA Preview · ${qaPreviewSha}` : stackVersionButtonTitle(stackBadgeStatus);
+  const stackVersionTitle = qaPreviewSha ? `QA Preview Â· ${qaPreviewSha}` : stackVersionButtonTitle(stackBadgeStatus);
   const stackActionStartedAt = useRef(0);
   const stackActionReadyPolls = useRef(0);
   const stackRestartLifecycle = useRef<RestartLifecycleState>(createRestartLifecycleState());
