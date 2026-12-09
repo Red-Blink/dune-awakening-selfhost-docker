@@ -66,9 +66,10 @@ where other processes on the host could read it from `ps`.
 A passphrase **saved** for [scheduled system backups](#scheduled-system-backups)
 is the one exception to "never stored": it sits in
 `runtime/system-backup/passphrase`, mode `0600` and owned by the console's user,
-because a timer cannot type. It is still never logged, never sent back by any
-route, and never placed inside an archive -- that directory is deliberately
-outside `runtime/secrets/`, which every archive copies. Keeping it on the host
+because a timer cannot type. The Console keeps it out of logs, API responses,
+and encrypted system backups. Starting with v1.4.75, the Console updater
+preserves its directory in place and excludes it from update rollback archives.
+Keeping it on the host
 does not weaken what the encryption is for: anyone who can read that file can
 already read the plaintext `.env` and `runtime/secrets/` beside it. The
 encryption protects an archive **once it leaves the host**, and a copied archive
@@ -154,6 +155,11 @@ archives from the console image and from the host fallback sort in one order.
 size of the stored automatic archives. A failed run's detail is in the journal:
 `journalctl -u dune-awakening-system-backup.service`. Save Settings with the
 schedule off keeps the edited time, interval and Keep for when it is turned on.
+
+**After updating from an older Console.** If **Saved Passphrase** shows
+**Not Saved**, save the original passphrase again. Existing backups still use
+the passphrase they were created with. Rollback archives from older archive or
+QA updates may contain the saved passphrase, so keep them private.
 
 **After moving to a new host.** The saved passphrase is not inside any archive,
 so a restored host has none. A restore also keeps this host's own schedule
@@ -314,7 +320,15 @@ it exists only after SteamCMD has downloaded the game files and their image
 tarballs have been loaded. A host that has never run the game has neither, so
 the restore stops before it changes anything and says so.
 
-Install the game files first. From a shell:
+On a host that has not been set up yet, the first-run setup wizard's **Restore
+a Dune Docker System Backup** path does all of this in order: it uploads the
+archive, installs the game files, runs the restore as a dry run to check the
+passphrase, applies it adopting the archive's Battlegroup ID and audit log,
+starts the Battlegroup and restarts the console. A failed restore can be retried
+from the wizard; the retry starts again from the install. See the
+[operator guide](../operator-guide.md#11-first-run-setup-wizard).
+
+Otherwise, install the game files first. From a shell:
 
 ```bash
 dune update install-assets

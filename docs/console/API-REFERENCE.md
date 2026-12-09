@@ -1,6 +1,6 @@
 # Dune: Awakening Console API Reference
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 Complete reference for all HTTP API endpoints in the Dune Docker Console. All endpoints require authentication unless otherwise noted (the exceptions are listed under [Authentication](#authentication)) — either a browser session (session cookie + CSRF token) or a scoped API key sent as `Authorization: Bearer <key>`. See [api-keys.md](api-keys.md) for how key scopes are granted and what they can never reach. For the database these endpoints read and write — the encryption view layer, the notify channels that decide whether a write reaches a running map server, and the capability probes that make an endpoint report a feature as unsupported rather than fail — see [DATABASE.md](../architecture/DATABASE.md).
 
@@ -59,6 +59,7 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | GET | `/api/setup/tasks` | List background tasks | None |
 | GET | `/api/setup/tasks/{id}` | Get task status | `id` (string) |
 | GET | `/api/setup/tasks/{id}/stream` | Stream task output (SSE) | `id` (string) |
+| GET | `/api/setup/community-stats` | Public numbers from the DuneDocker.app server directory for the setup wizard's welcome step: `{ available, total, counted, online, playersOnline, regions, featured[] (name, region, playersOnline, capacity; top 4 online by players), updatedAt, directoryUrl }`. Fetched server-side (`DUNE_PUBLIC_DIRECTORY_URL`, at most 20 pages of 100), cached 10 minutes; nothing about this host is sent. A failed fetch answers `{ available: false }` (or the last good answer) and is not retried for 2 minutes. Requires `setup:read` | None |
 
 ---
 
@@ -76,8 +77,8 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | POST | `/api/server/network-bind/fix` | Fix network binding issue | None |
 | POST | `/api/server/storage/cleanup-images` | Clean unused Docker images across the host | `confirmation: "CLEAN UNUSED DOCKER IMAGES"` |
 | POST | `/api/server/storage/cleanup-build-cache` | Clean Docker build cache | `confirmation: "CLEAN DOCKER BUILD CACHE"` |
-| GET | `/api/server/storage/cleanup-schedule` | Read automatic Docker cleanup, its next run, and the last result | None |
-| POST | `/api/server/storage/cleanup-schedule` | Enable or disable weekly cleanup of unused images and build cache across the host. Disabled by default. | `enabled` (boolean), `confirmation: "ENABLE AUTOMATIC DOCKER CLEANUP"` when enabling |
+| GET | `/api/server/storage/cleanup-schedule` | Read automatic Docker cleanup: `{ enabled, nextRunAt, lastRunAt, lastStatus (succeeded/failed/null), running, canConfigure }`. `canConfigure` says whether the caller holds `server:storage-cleanup`. While it runs, the two manual cleanup routes above return 409 | None |
+| POST | `/api/server/storage/cleanup-schedule` | Enable or disable weekly cleanup of unused images and build cache across the host. Disabled by default; enabling schedules the first run a week out. Returns the same shape as the GET. 400 for a non-boolean `enabled` or a missing confirmation. Rate-limited and audited | `enabled` (boolean), `confirmation: "ENABLE AUTOMATIC DOCKER CLEANUP"` when enabling |
 | POST | `/api/server/start` | Start server | None |
 | POST | `/api/server/stop` | Stop server | None |
 | POST | `/api/server/restart` | Restart all services | None |
@@ -1017,7 +1018,7 @@ coordinate conversion.
 | GET | `/api/map/capabilities` | Get map feature capabilities | None |
 | GET | `/api/map/markers` | Get map markers & configuration (actors, merged with spice/POI rows; response also includes `coriolisSeed`, `coriolisNextCycleAt`, `coriolisSeedStaleSince`, and `coriolisLayout`) | `map?`, `partitionId?`, `static?` (`0` omits static archive/POI rows for lightweight live refreshes) |
 | GET | `/api/map/spice` | Get spice/flour-sand layers (static pool, active blows, flour sand) for a map/partition | `map?`, `partitionId?` (query params) |
-| GET | `/api/map/poi` | Get registry-driven POI layers (ore, scrap, flora, poi, house_representative, trainer, fortress, hazard, enemy) for a map | `map?` (query param) |
+| GET | `/api/map/poi` | Get registry-driven POI layers (ore, scrap, flora, poi, house_representative, trainer, fortress, hazard, enemy) for a map. A row the game's map tooltip data gives a yield to carries `yieldGroup` (by marker kind; on the Polar Sink, by exact place), and the response carries `poiYields`: `{ <group>: [{ id?, name, image? }] }` for the groups the rows use, from `runtime/data/map-poi-yields.json` (absent when that file is missing). `/api/map/markers` always carries `poiYields` (`{}` with `static=0`) | `map?` (query param) |
 | POST | `/api/map/teleport-player` | Teleport a player to coordinates in the player's current ready partition; this never starts a dynamic map or crosses partitions. A position outside the destination map's `teleportBounds` (else its rect) is refused with 400 | `playerId`, `x`, `y`, `z?` (default 5000), `yaw?` (default 0), `partitionId?` (omitted or 0 = player's current partition), `online?` (`true` = live teleport, otherwise offline path) |
 | GET | `/api/map/partitions` | List live-map partitions, including `alive` and `ready` runtime state for stopped dynamic maps | None |
 | GET | `/api/map/players` | Get player positions | `map?` (query param) |
@@ -1091,7 +1092,7 @@ pre-write backup before the query is rejected.
 | GET | `/api/admin/items/catalog` | Item catalog with search | `q?`, `limit?` |
 | GET | `/api/admin/items/search` | Search items | `q` (query param) |
 | GET | `/api/admin/items` | List items by category | `category?` (query param) |
-| GET | `/api/admin/vehicles/structured` | Get structured vehicle list | None |
+| GET | `/api/admin/vehicles/structured` | Get structured vehicle list; templates newer than the installed game build (`template_min_build`) are left out | None |
 | GET | `/api/admin/vehicles` | List or search vehicles | `q?` (query param) |
 | GET | `/api/admin/skill-modules` | List or search skill modules | `q?` (query param) |
 
@@ -1173,6 +1174,23 @@ Successful and partially delivered grants are preserved as compact eligibility r
 | DELETE | `/api/addons/installed/{id}` | Remove addon | `id` |
 | POST | `/api/addons/installed/{id}/bridge` | Addon bridge API | `id`, `action`, payload varies |
 | GET | `/api/addons/installed/{id}/content/{path}` | Get addon content file | `id`, `path` |
+
+### Addon Testing
+
+Upload an addon ZIP and preview it in a sandboxed frame without installing it. Every route needs `addons:testing` **and** an owner or admin browser session: API keys, other tiers and `ADMIN_AUTH_DISABLED=1` get 403. Mutations are rate-limited, and all but `preview` are audited (`addons.testing`). The GET and the other mutating routes return the testing state `{ enabled, current, previous, maxUploadBytes }`, where each build is `{ buildId, id, name, version, permissions, uploadedAt, sha256, approved, previewPermissions }` or `null`. Build routes return 403 while testing is disabled. Upload, approve, rollback and delete return 409 when `buildId` (or `build`) is not the current build or another ZIP is still being validated; `preview` and the bridge return 404 instead for a build that is not current or not approved.
+
+| Method | Route | Description | Parameters |
+|--------|-------|-------------|------------|
+| GET | `/api/addons/testing` | Read the testing state | None |
+| POST | `/api/addons/testing` | Enable or disable Addon Testing. Disabling revokes approval of both kept builds | `enabled` (boolean) |
+| POST | `/api/addons/testing/build` | Upload a ZIP as the new current build (the old current becomes `previous`; older builds are deleted). Body is the raw ZIP with `content-type: application/zip` (415 otherwise). Limits: `maxUploadBytes` (at most 20 MB; 413), 80 MB expanded, 2000 entries, `addon.json` at the root, an HTML entry, safe unique paths and no links (400) | `build` query param: the current `buildId`, omitted when there is none |
+| POST | `/api/addons/testing/approve` | Approve the current build for preview. `permissions` must equal its `previewPermissions` (400 otherwise) | `buildId`, `permissions[]` |
+| POST | `/api/addons/testing/rollback` | Swap the current and previous builds (404 without a previous build) | `buildId` |
+| POST | `/api/addons/testing/preview` | Open a preview of the approved current build (404 if it is not approved). Returns `{ src }`, a `/addon-test-preview/{ticket}/{entry}` URL valid for 15 minutes, for this session only (opening another replaces it; 429 past 64 open previews) | `buildId` |
+| DELETE | `/api/addons/testing/build` | Remove both kept builds and their test storage | `buildId` |
+| POST | `/api/addons/testing/{buildId}/bridge` | Bridge for the approved current build. Only the typed reads (`leadership.players.list`, `players.summary.list`, `players.identity.list`, `players.progression.get`, the `ops.health.*`, `ops.activity.summary`, `ops.resources.summary`, `ops.combat.deaths` and `ops.economy.summary` reads, `server.hardware.status`, `realtime.health`, `realtime.objects`) and `addon.storage.*` (kept per build, separate from installed addon data) are accepted (403 for other actions); each needs one of the build's manifest permissions among `players:read`, `ops:read`, `server:status`, `realtime:read`, `files:addon-data`. Rate-limited per session; audited as `addons.testing.bridge` | `action`, payload varies |
+
+Preview files are served from `/addon-test-preview/{ticket}/...` (outside `/api/`) with a sandboxed CSP limited to that ticket's paths. A ticket stops working when it expires, the build changes or is unapproved, testing is disabled, or the session that opened it can no longer test addons (404).
 
 ### Player Identity Bridge
 

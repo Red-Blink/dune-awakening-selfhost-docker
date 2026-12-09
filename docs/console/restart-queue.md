@@ -44,8 +44,8 @@ dialog also shows the battlegroup-wide count for context when it differs from th
 
 ## Restart later (deferred settings saves)
 
-The settings-save confirm in **Maps → Interactive Modifiers** and
-**Maps → Advanced** offers a 4th choice alongside Cancel / Restart Immediately
+The settings-save confirm in **Maps → Modifiers** (Interactive Modifiers and
+Advanced) offers a 4th choice alongside Cancel / Restart Immediately
 / Queue Restart: **Restart later**. It's offered regardless of whether the
 queue above is enabled. Choosing it saves the change (`.ini` files are fully
 written to disk immediately, same as any other save) but skips the restart

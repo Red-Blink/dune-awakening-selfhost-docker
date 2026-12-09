@@ -1,6 +1,6 @@
 # Live Map
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 The Live Map panel renders Hagga Basin, The Deep Desert and Polar Sink as pannable,
 zoomable square maps with real-time markers read directly from Postgres --
@@ -206,6 +206,12 @@ substring, because a substring match on `%ore%` false-positived on
 
 Fortress, House Representative and Trainer are top-level categories rather
 than sub-groups of `poi`, so each has its own legend row.
+
+`poi` also matches the exact marker types `ExplorationPointOfInterest` and
+`HeatSource`, labelled **Exploration Point of Interest** and **Heat Source**
+(`POI_DISPLAY_NAMES` in `liveMapPoi.js`), on any map that reports them. On
+Polar Sink a server `HeatSource` row at a shipped heat source's place replaces
+that static entry rather than doubling it.
 
 #### What a point of interest yields (game update 1.6.0)
 
@@ -821,7 +827,8 @@ Feature-level changes to the Live Map, newest first.
 
 | Release | Date | Change |
 |---|---|---|
-| Unreleased | 2026-12 | **Hagga Basin redrawn at 8448 px** (the old picture held 1152 px of detail), with detail tiles loaded as the map is magnified and the map rect corrected to the game's own frame plus 1.5% each side, so markers sit on their landmarks and the edge's rock is not cut off. Zoom limit per map (Hagga Basin 6x); the zoom slider is logarithmic. Region outlines and hazard areas (quicksand, drumsand, radiation) are drawn from the game's data instead of being painted into the picture. `hagga-basin.png` is removed. |
+| v1.4.74 | 2026-12 | The marker overlay lists what a cave, ecolab, shipwreck, trading post or Polar Sink location yields ("Found here"). `ExplorationPointOfInterest` and `HeatSource` markers from the database show under POI's. |
+| v1.4.74 | 2026-12 | **Hagga Basin redrawn at 8448 px** (the old picture held 1152 px of detail), with detail tiles loaded as the map is magnified and the map rect corrected to the game's own frame plus 1.5% each side, so markers sit on their landmarks and the edge's rock is not cut off. Zoom limit per map (Hagga Basin 6x); the zoom slider is logarithmic. Region outlines and hazard areas (quicksand, drumsand, radiation) are drawn from the game's data instead of being painted into the picture. `hagga-basin.png` is removed. |
 | v1.4.47 | 2026-10 | Instances under 8 pixels across draw with a reduced triangle list built at load: 15-45% less frame time on the views that were slowest. |
 | v1.4.47 | 2026-10 | Sand height fields are stored as one shared base plus each layout's differences: terrain assets drop from 16.0 MB to 11.5 MB, and a Coriolis reset re-fetches about 0.24 MB instead of 0.65 MB. |
 | v1.4.47 | 2026-10 | **Sector grid corrected** to the game's measured grid (about 269,650 x 269,217 uu cells). It was 250,000 uu cells, which mislabelled anything more than a fraction of a cell from the centre. **Map rect widened** to that grid, about 90,000 uu further each way, so the whole of every edge sector shows, row A in the south included. The Vehicles page now uses the same grid. |

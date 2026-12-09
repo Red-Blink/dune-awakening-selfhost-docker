@@ -1,6 +1,6 @@
 # Vehicle deletion
 
-**Status:** Current | **Last Updated:** November 2026
+**Status:** Current | **Last Updated:** December 2026
 
 The Vehicles panel can permanently delete a vehicle and everything fitted or
 stored on it. The action lives as a **Delete Vehicle** row action (trash icon)
@@ -96,7 +96,11 @@ so stored vehicles stop counting toward the vehicle limit) and clears
 `dune.recovered_vehicles.character_id` instead, a `player_state.id`;
 `dune.backup_vehicles` records its owner the same way. `listVehicles` falls
 back to both, so a stored vehicle shows the player it is held for rather than
-reading as unowned. `Normal` recoveries can only be restored in-game within the
+reading as unowned. The player-scoped list (a player's Vehicles tab,
+`GET /api/players/{playerId}/vehicles`) also matches both tables against the
+character's `player_state.id`, so the character's own stored vehicles are listed
+there with the relationship Owner (also under the `owner` filter); the match is
+skipped when a table or `player_state.id` is missing. `Normal` recoveries can only be restored in-game within the
 server's restore time limit; `Migrated` and `RecoveredFromLostState` ones (see
 `dune.move_vehicles_in_lost_state_to_recovery`) do not expire. That limit is a
 game-server setting and is not in the database, so the Console reports how long
