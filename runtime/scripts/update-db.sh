@@ -19,6 +19,7 @@ ORPHAN_AUDIT_DIR="runtime/generated/db-orphan-audits"
 ORPHAN_BACKUP_ON_DETECT="${DUNE_DB_BACKUP_ON_ORPHAN_DETECT:-1}"
 PROJECT_DB_ROLE="dune"
 PROJECT_ROLE_WAS_SUPERUSER=""
+UPDATE_CONTAINER_ID=""
 ROLE_ELEVATION_MARKER="${DUNE_DB_UPDATE_ROLE_MARKER:-runtime/generated/db-update-role-elevated}"
 EXTERNAL_TRIGGER_MARKER="${DUNE_DB_UPDATE_EXTERNAL_TRIGGER_MARKER:-runtime/generated/db-update-external-triggers.sql}"
 DB_UPDATE_PG_DUMP_WRAPPER="$(host_path "$PWD/runtime/scripts/db-update-pg-dump")"
@@ -120,10 +121,19 @@ detach_external_triggers() {
         \$block\$;" >/dev/null
 }
 
-restore_project_role_privileges() {
+remove_update_container() {
+  [ -n "$UPDATE_CONTAINER_ID" ] || return 0
+  docker rm -f "$UPDATE_CONTAINER_ID" >/dev/null || return 1
+  UPDATE_CONTAINER_ID=""
+}
+
+restore_update_state() {
   local status=$?
 
   trap - EXIT
+  if ! remove_update_container; then
+    [ "$status" -ne 0 ] || status=1
+  fi
   if ! restore_external_triggers; then
     [ "$status" -ne 0 ] || status=1
   fi
@@ -202,27 +212,13 @@ ensure_postgres_ready
 echo "=== Running Dune DB update/migration ==="
 echo "Image: $IMAGE"
 
-audit_db_orphans
-
-# Console features and community addons can attach triggers to game-owned
-# tables while keeping their functions in separately owned schemas. Funcom's
-# updater copies game tables into an isolated validation database without those
-# external schemas, so preserve and detach every such trigger for the migration.
-# The EXIT trap restores each exact definition on every exit path.
-restore_external_triggers
-detach_external_triggers
-
-# Funcom's updater restores a schema dump as the project role. PostgreSQL checks
-# superuser privileges for CREATE EXTENSION even when IF NOT EXISTS is used, so
-# temporarily elevate that role and always restore its original state.
-trap restore_project_role_privileges EXIT
+trap restore_update_state EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-prepare_project_role_for_update
 
 docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
 
-docker run -d \
+UPDATE_CONTAINER_ID="$(docker create \
   "${DUNE_DOCKER_LOG_ARGS[@]}" \
   --name "$CONTAINER_NAME" \
   --network dune-net \
@@ -249,14 +245,34 @@ python -u /root/PSQL/updatedb.py \
   --ignore-backup-failure \
   --unattended \
   2>&1 | tee /tmp/dune-db-update.log
-'
+')"
 
+# Read the official list from the same container that will run the migration.
+if ! required_patches="$(docker cp -L "$UPDATE_CONTAINER_ID:/root/DuneSandbox/Database/Upgrade/__order.txt" - \
+  | tar -xOf - __order.txt \
+  | awk '{ sub(/\r$/, "") } !/^[[:space:]]*(#|$)/' \
+  | LC_ALL=C sort -u)" || [ -z "$required_patches" ]; then
+  echo "Could not read the required database patches from $IMAGE." >&2
+  exit 1
+fi
+
+audit_db_orphans
+
+# Funcom's validation database lacks schemas owned by the Console and addons.
+# Preserve and detach their triggers before Funcom copies the game tables.
+restore_external_triggers
+detach_external_triggers
+
+# Restore the original role after Funcom finishes replaying the schema, which
+# requires superuser privileges for CREATE EXTENSION.
+prepare_project_role_for_update
+
+docker start "$UPDATE_CONTAINER_ID"
 start_ts="$(date +%s)"
-last_logs=""
 
-db_update_sessions_active() {
+db_update_sessions_quiescent() {
   local count
-  count="$(docker exec dune-postgres psql -U postgres -d postgres -Atc "
+  count="$(docker exec dune-postgres psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -Atc "
     select count(*)
     from pg_stat_activity
     where pid <> pg_backend_pid()
@@ -267,25 +283,36 @@ db_update_sessions_active() {
           'select count(*) from pg_stat_acti'
         ) = false
       )
-      and datname in ('dune', 'postgres')
+      and (datname in ('dune', 'postgres') or left(datname, 5) = 'test_')
       and usename in ('dune', 'postgres')
       and state <> 'idle';
-  " 2>/dev/null | tr -d '[:space:]')"
-  [ "${count:-0}" -gt 0 ]
+  " 2>/dev/null)" || return 1
+  [ "$count" = "0" ]
 }
 
-db_update_schema_looks_valid() {
-  local row
-  row="$(docker exec dune-postgres psql -U dune -d dune -AtF '|' -c "
-    select coalesce(dune.get_schema_version()::text, ''), coalesce((select name from dune.applied_patches order by date desc limit 1), '');
-  " 2>/dev/null | head -n1 | tr -d '\r')"
-  [ -n "$row" ] || return 1
-  local schema_version latest_patch
-  IFS='|' read -r schema_version latest_patch <<< "$row"
-  [ -n "${schema_version:-}" ] && [ -n "${latest_patch:-}" ]
+missing_db_patches() {
+  local applied_patches
+  applied_patches="$(docker exec dune-postgres psql -X -U dune -d dune -v ON_ERROR_STOP=1 -Atc \
+    'SELECT name FROM dune.applied_patches' | LC_ALL=C sort -u)" || return 1
+  LC_ALL=C comm -23 <(printf '%s\n' "$required_patches") <(printf '%s\n' "$applied_patches")
+}
+
+verify_database_patches() {
+  local missing
+  if ! missing="$(missing_db_patches)"; then
+    echo "Could not verify the applied patches in the live Dune database." >&2
+    return 1
+  fi
+  if [ -n "$missing" ]; then
+    echo "The live Dune database is missing required patches for $WORLD_IMAGE_TAG. First missing patches:" >&2
+    printf '%s\n' "$missing" | sed -n '1,10p' >&2
+    return 1
+  fi
 }
 
 finish_database_update() {
+  remove_update_container
+  echo "Verified all required database patches for $WORLD_IMAGE_TAG."
   echo
   echo "=== Apply post-migration database compatibility patches ==="
   runtime/scripts/patch-coriolis-base-backups.sh
@@ -297,23 +324,22 @@ finish_database_update() {
 while true; do
   now_ts="$(date +%s)"
   elapsed="$((now_ts - start_ts))"
-  running="$(docker inspect --format '{{.State.Running}}' "$CONTAINER_NAME" 2>/dev/null || echo false)"
-  exit_code="$(docker inspect --format '{{.State.ExitCode}}' "$CONTAINER_NAME" 2>/dev/null || echo 1)"
+  state="$(docker inspect --format '{{.State.Running}} {{.State.ExitCode}}' "$UPDATE_CONTAINER_ID")"
+  read -r running exit_code <<< "$state"
   # Container stdout is durable after exit; docker exec is not. Reading logs
   # here preserves the actual updater error when the helper exits quickly.
-  last_logs="$(docker logs "$CONTAINER_NAME" 2>/dev/null || true)"
+  last_logs="$(docker logs "$UPDATE_CONTAINER_ID" 2>/dev/null || true)"
 
   if printf '%s\n' "$last_logs" | grep -Eq "$FAILURE_MARKER_REGEX"; then
     echo "$last_logs"
-    docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
     echo "Database update failed."
     exit 1
   fi
 
   if [ "$running" != "true" ]; then
     echo "$last_logs"
-    docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
     if [ "$exit_code" = "0" ]; then
+      verify_database_patches
       finish_database_update
     fi
     echo "Database update exited with status $exit_code."
@@ -322,24 +348,23 @@ while true; do
 
   if printf '%s\n' "$last_logs" | grep -Eq "$SUCCESS_MARKER_REGEX"; then
     echo "$last_logs"
-    echo "Database update completed, stopping stale helper container."
-    docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+    verify_database_patches
     finish_database_update
   fi
 
   if [ "$elapsed" -ge "$QUIESCENT_SUCCESS_AFTER_SECONDS" ] \
-    && ! db_update_sessions_active \
-    && db_update_schema_looks_valid; then
+    && db_update_sessions_quiescent \
+    && missing="$(missing_db_patches 2>/dev/null)" \
+    && [ -z "$missing" ]; then
     echo "$last_logs"
-    echo "Database update helper became quiescent with valid schema state; stopping stale helper container."
-    docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
+    echo "Database update helper is idle and all required patches are present."
     finish_database_update
   fi
 
   if [ "$elapsed" -ge "$TIMEOUT_SECONDS" ]; then
     echo "$last_logs"
-    docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true
-    echo "Database update timed out after ${TIMEOUT_SECONDS}s."
+    echo "Database update timed out after ${TIMEOUT_SECONDS}s." >&2
+    verify_database_patches || true
     exit 1
   fi
 

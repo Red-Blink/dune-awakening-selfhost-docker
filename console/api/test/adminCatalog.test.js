@@ -858,6 +858,19 @@ test("bulk-curated catalog carries the verified stack size for a representative 
   assert.equal(resolveItemStackSize(REAL_REPO_ROOT, "SpiceSand"), 2500);
 });
 
+test("1.6.0.1 catalog metadata keeps referenced items and the curated grant ids", () => {
+  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
+  const rows = new Map(items.map((item) => [item.id, item]));
+  const augment = rows.get("T6_Augment_Acuracy1");
+  assert.equal(augment.volume, 0.5);
+  assert.equal(augment.stackSize, 1);
+  assert.equal(rows.get("PCContractLuvennesBody").name, "Luvenne's body");
+  assert.ok(rows.has("B1C6_Unique_LMG1"), "the augment compatibility table still references this weapon");
+  assert.ok(rows.has("SandbikeScanner_Unique_LongRange_02_Schematic"), "the Market Bot still references this schematic");
+  assert.equal(rows.get("MTX_Neut_DesertMechanicSet02_Patent").grantId, "MTX_Neut_DesertMechanicSet_02_Patent");
+  assert.equal(rows.has("Insulated_Combat_Choam_Heavy06_Schematic"), false, "unfinished items stay out of the catalog");
+});
+
 // Coverage sentinel: every raw_resource/refined_resource/component item
 // must carry a curated stackSize. Catches a future catalog edit silently
 // dropping a curated value, or a new item added to these groups without
@@ -969,7 +982,7 @@ const UNFINISHED_NAME_IDS = [
   "MTX_Atreides_MovieGlowglobe_Patent", "MTX_Atre_BreakfastRoomSet_Patent", "Combat_Heavy_B1C4_Unique_Top1",
   "Combat_Light_B1C4_Unique_Top1", "Combat_Light_B1C4_Unique_Helmet1", "ContractItem",
   "ContractRewardItem", "ContractSeronVarlinGinazWrit", "JourneyElaccaShipmentInfoMap",
-  "LandsraadPoisonResearchData4", "LandsraadDarknessMedicalEquipment2", "PCContractLuvennesBody",
+  "LandsraadPoisonResearchData4", "LandsraadDarknessMedicalEquipment2",
   "LandsraadEnvironmentalControlStimBlueprint", "LandsraadTriangulator", "Polarcap_Legendary_Light",
   "SmugglersReputation", "HoltzmanShieldActiveDrainNPC", "QualityLevelTest_Schematic",
   "Contract_LandsraadPowerGenerator_Schematic", "T6SchematicFragmentQL2_Schematic", "T6SchematicFragmentQL3_Schematic",

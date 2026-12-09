@@ -14,6 +14,7 @@ import {
   listMarketSeedPlans,
   marketSeedPlanSummary,
   renameMarketSeedPlan,
+  saveMarketSeedPlanAs,
   setActiveMarketSeedPlan
 } from "./marketSeedPlans.js";
 import { readMarketBotSettings } from "./marketBotSettings.js";
@@ -26,6 +27,7 @@ export {
   listMarketSeedPlans,
   marketSeedPlanSummary,
   renameMarketSeedPlan,
+  saveMarketSeedPlanAs,
   setActiveMarketSeedPlan
 };
 
