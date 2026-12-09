@@ -184,6 +184,76 @@ test("player announcements publish leave and join events for map changes within 
   assert.deepEqual(mapTravel.results.map((result) => result.type), ["leave", "join"]);
 });
 
+test("player announcements announce leaving the old map when travel starts a new login session", async () => {
+  const cfg = config();
+  savePlayerAnnouncements(cfg, { joinEnabled: true, joinMessage: "{playerName} joined {mapName}", leaveEnabled: true, leaveMessage: "{playerName} left {mapName}" });
+  const kenny = player("Kenny", "1234567890ABCDEF", { map: "HaggaBasin", login_session: "2026-12-09 02:14:20+00" });
+  const keaneId = "ABCDEF1234567890";
+
+  await runPlayerAnnouncementScan(cfg, [
+    player("Keane", keaneId, { map: "HaggaBasin", login_session: "2026-12-09 02:09:22+00" }),
+    kenny
+  ], { mockMode: true, now: new Date("2026-12-09T02:20:00Z") });
+
+  const travel = await runPlayerAnnouncementScan(cfg, [
+    player("Keane", keaneId, { map: "Overland", login_session: "2026-12-09 02:29:00+00" }),
+    kenny
+  ], { mockMode: true, now: new Date("2026-12-09T02:29:10Z") });
+  assert.equal(travel.left, 1);
+  assert.equal(travel.joined, 1);
+  assert.deepEqual(travel.results.map((result) => [result.type, result.recipients]), [["leave", 1], ["join", 1]]);
+});
+
+test("player announcements announce the travel leave once while the new-session join waits", async () => {
+  const cfg = config();
+  savePlayerAnnouncements(cfg, { joinEnabled: true, joinMessage: "{playerName} joined", leaveEnabled: true, leaveMessage: "{playerName} left" });
+  const kenny = player("Kenny", "1234567890ABCDEF", { map: "HaggaBasin", login_session: "2026-12-09 02:14:20+00" });
+  const keaneId = "ABCDEF1234567890";
+
+  await runPlayerAnnouncementScan(cfg, [
+    player("Keane", keaneId, { map: "HaggaBasin", login_session: "2026-12-09 02:09:22+00" }),
+    kenny
+  ], { mockMode: true, now: new Date("2026-12-09T02:20:00Z") });
+
+  const travelled = player("Keane", keaneId, { map: "Overland", login_session: "2026-12-09T02:29:00Z" });
+  const tooEarly = await runPlayerAnnouncementScan(cfg, [travelled, kenny], { mockMode: true, now: new Date("2026-12-09T02:29:02Z") });
+  assert.equal(tooEarly.left, 1);
+  assert.equal(tooEarly.joined, 0);
+  assert.equal(tooEarly.sent, 1);
+
+  const mature = await runPlayerAnnouncementScan(cfg, [travelled, kenny], { mockMode: true, now: new Date("2026-12-09T02:29:12Z") });
+  assert.equal(mature.left, 0);
+  assert.equal(mature.joined, 1);
+
+  const settled = await runPlayerAnnouncementScan(cfg, [travelled, kenny], { mockMode: true, now: new Date("2026-12-09T02:29:22Z") });
+  assert.equal(settled.left, 0);
+  assert.equal(settled.joined, 0);
+});
+
+test("a new session with an unknown source map does not broadcast a leave", async () => {
+  const cfg = config();
+  savePlayerAnnouncements(cfg, { joinEnabled: true, joinMessage: "{playerName} joined", leaveEnabled: true, leaveMessage: "{playerName} left" });
+  const id = "ABCDEF1234567890";
+  const observer = player("Jane", "1234567890ABCDEF");
+  primePlayerAnnouncementOnlineState(cfg, [player("John", id, { map: "", login_session: "2026-06-28T10:00:00Z" }), observer]);
+
+  const result = await runPlayerAnnouncementScan(cfg, [
+    player("John", id, { map: "Overmap", login_session: "2026-06-28T10:05:00Z" }),
+    observer
+  ], { mockMode: true, now: new Date("2026-06-28T10:05:10Z") });
+  assert.deepEqual(result.results.map(({ type, recipients }) => [type, recipients]), [["join", 1]]);
+});
+
+test("player announcements do not announce a leave for a relog on the same map", async () => {
+  const cfg = config();
+  savePlayerAnnouncements(cfg, { joinEnabled: true, joinMessage: "{playerName} joined", leaveEnabled: true, leaveMessage: "{playerName} left" });
+
+  await runPlayerAnnouncementScan(cfg, [player("John", "ABCDEF1234567890", { login_session: "2026-06-28 10:00:00+00" })], { mockMode: true });
+  const relog = await runPlayerAnnouncementScan(cfg, [player("John", "ABCDEF1234567890", { login_session: "2026-06-28 10:05:00+00" })], { mockMode: true });
+  assert.equal(relog.left, 0);
+  assert.equal(relog.joined, 1);
+});
+
 test("player announcements report leave events even when nobody remains online", async () => {
   const cfg = config();
   savePlayerAnnouncements(cfg, { joinEnabled: false, joinMessage: "{playerName} joined", leaveEnabled: true, leaveMessage: "{playerName} left" });
