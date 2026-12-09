@@ -616,9 +616,7 @@ const NO_PICTURE_ITEMS = {
     "MTX_WaterCrisis_Pauls_Throne_Patent", "MTX_Reception_Light_&_Carpet_pack_Patent"
   ],
   "The game row names no icon texture": [
-    "T1_UtilityClothing_LeakyStillsuit_Schematic", "T6SchematicFragmentQL2_Schematic", "T6SchematicFragmentQL3_Schematic",
-    "T6SchematicFragmentQL4_Schematic", "T6SchematicFragmentQL5_Schematic", "SardaukarBlade", "Sardaukar_Dagger_CR",
-    "Ghola_NPC_Knife_01", "Ghola_NPC_Knife_02", "Ghola_NPC_Knife_03", "LasFlare"
+    "T1_UtilityClothing_LeakyStillsuit_Schematic", "SardaukarBlade", "Sardaukar_Dagger_CR", "LasFlare"
   ],
   "The game's only icon is its work-in-progress badge (T_UI_WIPBadge_D)": ["Emote_Curtsy", "Emote_SocialChat"],
   "New in build 1.6.0.1 with an unfinished name: no picture has been added yet": [
