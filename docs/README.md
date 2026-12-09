@@ -42,9 +42,8 @@ repo's code changes.
      next person can re-run it rather than re-derive it. Prefer this over
      `Current` whenever a claim would survive our review unchanged while
      quietly becoming false — that has already happened here.
-     `console/api/test/docsObservedStatus.test.js` fails CI when an Observed
-     doc names a build older than the newest folder under
-     `patches/experimental-tanks/`, so a game update forces the re-check.
+     CI checks that the status records an exact build and date. Update those
+     details when you re-verify the observations on a newer build.
    - A frozen snapshot of a PR, branch, or issue — a test report, a change
      summary, implementation notes — goes in `docs/archive/` with:
      `**Status:** Historical record — describes the state at <PR/branch/issue>. Not maintained.`

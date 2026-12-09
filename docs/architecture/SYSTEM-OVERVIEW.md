@@ -409,7 +409,9 @@ Two separate update paths exist:
 - **Game files** — `dune update` (`runtime/scripts/update.sh`) runs
   `dune preflight` and `dune download` inside the `orchestrator` container
   (`docker compose exec`, starting it if needed), then loads the game's
-  container images with `docker load`. `dune update auto enable` installs the
+  container images with `docker load`. A normal game update runs the matching
+  Funcom database migration and checks the live patch history before starting
+  the updated game servers. `dune update auto enable` installs the
   `dune-awakening-auto-update` systemd timer, writing the units directly or,
   when the host's systemd is not writable, through a privileged helper
   container (console image by default).
