@@ -22,7 +22,7 @@
 //   * ids are bigint text, parameters are bound, JSON paths are literals;
 //   * counts are built in SQL or in a Map, never in an object keyed by
 //     database text.
-import { adminBuildingMetadata, baseIsBackedUp, columnsFor, resolvePlayerTarget, tableExists } from "./duneDb.js";
+import { baseIsBackedUp, columnsFor, resolvePlayerTarget, tableExists } from "./duneDb.js";
 
 // A value that may reach a client: game content names only. Anything else
 // (slashes, a path, an id-shaped run, free text) is answered as "no value". The
@@ -361,8 +361,6 @@ function codePointCompare(a, b) {
 function buildingName(buildingType) {
   const type = String(buildingType || "");
   if (!type) return "Unknown Building";
-  const catalog = adminBuildingMetadata().get(type)?.name;
-  if (catalog) return catalog;
   return isSafeName(type) ? type : "Unknown Building";
 }
 

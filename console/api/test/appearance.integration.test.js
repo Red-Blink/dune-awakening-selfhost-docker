@@ -244,11 +244,11 @@ test("real PostgreSQL: base appearance groups dyed pieces by building and dye, i
     assert.deepEqual(body.capabilities, { dyed: true, dyes: true });
     assert.equal(body.stored, false);
     assert.deepEqual(body.dyed, [
-      { name: "Fabricator", swatch: "PlaceableDyePackHarkonnen", count: 2 },
+      { name: "Fabricator_Placeable", swatch: "PlaceableDyePackHarkonnen", count: 2 },
       { name: "CustomDoor_Placeable", swatch: "PlaceableDyePackAlexin", count: 1 },
-      { name: "Fabricator", swatch: "PlaceableDyePackAtreides", count: 1 },
-      { name: "Small Storage Container", swatch: "PlaceableDyePackHarkonnen", count: 1 },
-      { name: "Small Storage Container", swatch: "Watershippers Global", count: 1 }
+      { name: "Fabricator_Placeable", swatch: "PlaceableDyePackAtreides", count: 1 },
+      { name: "SpiceSilo_Placeable", swatch: "PlaceableDyePackHarkonnen", count: 1 },
+      { name: "SpiceSilo_Placeable", swatch: "Watershippers Global", count: 1 }
     ]);
     assert.deepEqual(body.dyes, [
       { swatch: "PlaceableDyePackHarkonnen", count: 3 },
@@ -270,7 +270,7 @@ test("real PostgreSQL: base appearance groups dyed pieces by building and dye, i
 test("real PostgreSQL: another base's dyed piece appears only on its own base", async (t) => {
   await withDatabase(t, async (db) => {
     const two = await baseAppearance(db, String(BASE_2));
-    assert.deepEqual(two.dyed, [{ name: "Fabricator", swatch: "PlaceableDyePackOtherBase", count: 1 }]);
+    assert.deepEqual(two.dyed, [{ name: "Fabricator_Placeable", swatch: "PlaceableDyePackOtherBase", count: 1 }]);
     assert.deepEqual(two.dyes, [{ swatch: "PlaceableDyePackOtherBase", count: 1 }]);
   });
 });
@@ -290,7 +290,7 @@ test("real PostgreSQL: a picked-up base is answered and flagged", async (t) => {
   await withDatabase(t, async (db) => {
     const body = await baseAppearance(db, String(BASE_STORED));
     assert.equal(body.stored, true);
-    assert.deepEqual(body.dyed, [{ name: "Fabricator", swatch: "PlaceableDyePackAtreides", count: 1 }]);
+    assert.deepEqual(body.dyed, [{ name: "Fabricator_Placeable", swatch: "PlaceableDyePackAtreides", count: 1 }]);
   });
 });
 
