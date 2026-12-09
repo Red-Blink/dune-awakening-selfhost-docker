@@ -92,6 +92,21 @@ export function updateEnvFileValue(repoRoot, key, value) {
   return updateEnvFileValues(repoRoot, { [key]: value });
 }
 
+// .env is sourced by bash (runtime/scripts/dune and the other helpers), and a
+// double-quoted value still expands "$(...)", backticks and "${...}". A redirect
+// URI is written from a settings request, so it must carry only characters that
+// are inert there. This is the allowlist for the characters of a URL a person
+// would legitimately register with Discord; anything else is refused, not escaped.
+const SAFE_REDIRECT_URI_CHARS = /^[A-Za-z0-9._~:/?#@&=%+-]+$/;
+
+export function isSafeRedirectUri(value) {
+  const text = String(value ?? "");
+  if (!text || text.length > 2048 || !SAFE_REDIRECT_URI_CHARS.test(text)) return false;
+  let url;
+  try { url = new URL(text); } catch { return false; }
+  return (url.protocol === "https:" || url.protocol === "http:") && Boolean(url.hostname) && !url.username && !url.password;
+}
+
 export function quoteEnv(value) {
   if (/^[A-Za-z0-9_.:-]+$/.test(value)) return value;
   return JSON.stringify(value);

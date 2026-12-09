@@ -70,7 +70,7 @@ import { createChatHistory } from "./services/chatHistory.js";
 import { loadChatContextNames } from "./services/chatContextNames.js";
 import { mapChatRegionForServerMap } from "./services/mapChatRegions.js";
 import { createCombatAvailability } from "./services/combatAvailability.js";
-import { updateEnvFileValue as updateEnvValue, updateEnvFileValues as updateEnvValues } from "./services/envFile.js";
+import { isSafeRedirectUri, updateEnvFileValue as updateEnvValue, updateEnvFileValues as updateEnvValues } from "./services/envFile.js";
 import { funcomAuthMismatchDetected, matchingFuncomAuthLines, saveFuncomTokenValue as writeFuncomToken, validDockerSince } from "./services/funcomAuth.js";
 import { readCharacterTransferSettingsStatus, saveAndApplyCharacterTransferSettings } from "./services/characterTransferSettings.js";
 import { analyzeServerTransfer, applyServerTransfer, databasesUnavailable, normalizePlan, normalizeSourceSettings, openSourceDb, probeSource as probeTransferSource, probeTarget as probeTransferTarget, sourceDefaults as transferSourceDefaults } from "./serverTransfer.js";
@@ -8781,7 +8781,7 @@ function validateOAuthWriteConfigKey(key, value) {
       }
       break;
     case "DISCORD_OAUTH_REDIRECT_URI":
-      if (!/^https?:\/\/.+/.test(v)) return `${key} must be a valid URL`;
+      if (!isSafeRedirectUri(v)) return `${key} must be an http or https URL made only of letters, digits and . _ ~ : / ? # @ & = % + -`;
       break;
     case "DISCORD_CONSOLE_ADMIN_ROLE_IDS":
     case "DISCORD_CONSOLE_MODERATOR_ROLE_IDS":

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
-import { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -658,6 +658,34 @@ test("writeOAuthConfig persists the trimmed value, not the raw submitted one", a
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
 
+
+// The redirect URI is written to .env, which bash sources. A value with command
+// substitution in it must be refused before it reaches the file.
+test("writeOAuthConfig refuses a redirect URI that would run a command when .env is sourced", async () => {
+  const consolePort = await getFreePort(); const discordPort = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "oauth-write-redirect-"));
+  const console = startConsole(consolePort, discordPort, tempDir, ROLE_ENV);
+  const discordServer = await startFakeDiscord(discordPort);
+  try {
+    await waitForHealth(consolePort);
+    const login = await fetch(`http://127.0.0.1:${consolePort}/api/auth/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password: "correct-password" }) });
+    const { csrfToken } = await login.json();
+    const cookie = `asc_session=${sessionCookieValue(login.headers.getSetCookie(), "asc_session")}`;
+    const post = (payload) => fetch(`http://127.0.0.1:${consolePort}/api/setup/write-oauth-config`, { method: "POST", headers: { "content-type": "application/json", cookie, "x-csrf-token": csrfToken }, body: JSON.stringify(payload) });
+
+    for (const bad of ["https://x.example/$(touch pwned)", "https://x.example/`id`", "https://x.example/${HOME}"]) {
+      const res = await post({ DISCORD_OAUTH_REDIRECT_URI: bad });
+      assert.equal(res.status, 400, bad);
+    }
+    const envPath = join(tempDir, ".env");
+    const afterRefusals = existsSync(envPath) ? readFileSync(envPath, "utf8") : "";
+    assert.doesNotMatch(afterRefusals, /\$\(|`|\$\{/, "a refused value must never reach .env");
+
+    const ok = await post({ DISCORD_OAUTH_REDIRECT_URI: "https://console.example.com/api/auth/discord/callback" });
+    assert.equal(ok.status, 200);
+    assert.match(readFileSync(envPath, "utf8"), /^DISCORD_OAUTH_REDIRECT_URI="?https:\/\/console\.example\.com\/api\/auth\/discord\/callback"?$/m);
+  } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
+});
 
 // ---- owner is the Discord server's owner; the guided setup round-trip ----
 
