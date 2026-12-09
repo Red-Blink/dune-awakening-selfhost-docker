@@ -4,7 +4,7 @@ import * as fsModule from "node:fs";
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { updateEnvFileValue, updateEnvFileValues } from "../src/services/envFile.js";
+import { isSafeRedirectUri, updateEnvFileValue, updateEnvFileValues } from "../src/services/envFile.js";
 
 // Real bug found via live-testing: dune-dev's .env showed a blank line before
 // every Discord OAuth key the guided setup wizard writes, except the first.
@@ -250,4 +250,35 @@ test("updateEnvFileValues: every line of a duplicated key takes the new value", 
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("isSafeRedirectUri accepts ordinary redirect URLs", () => {
+  for (const uri of [
+    "https://console.example.com/api/auth/discord/callback",
+    "http://127.0.0.1:8080/api/auth/discord/callback",
+    "https://example.com/cb?next=%2Fhome&a=1#frag",
+    "https://sub.example.co.uk:8443/a_b-c.d~e/+x"
+  ]) assert.equal(isSafeRedirectUri(uri), true, uri);
+});
+
+test("isSafeRedirectUri refuses anything the shell would act on when .env is sourced", () => {
+  for (const uri of [
+    "https://x.example/$(touch pwned)",
+    "https://x.example/`id`",
+    "https://x.example/${HOME}",
+    "https://x.example/$HOME",
+    'https://x.example/"; id; "',
+    "https://x.example/a b",
+    "https://x.example/a\\b",
+    "https://x.example/a\nb",
+    "https://x.example/a;b",
+    "https://x.example/a|b",
+    "https://x.example/a'b",
+    "javascript:alert(1)",
+    "ftp://x.example/",
+    "https://user:pass@x.example/",
+    "https://",
+    "",
+    `https://x.example/${"a".repeat(2100)}`
+  ]) assert.equal(isSafeRedirectUri(uri), false, JSON.stringify(uri));
 });
