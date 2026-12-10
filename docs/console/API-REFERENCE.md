@@ -49,6 +49,9 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | GET | `/api/auth/me` | The signed-in principal — `user{id,username,tier,guildId}`, `scope`, `allowedActions` (what the policy engine will allow this session) — plus second-factor state (`secondFactorEnrolled`, `secondFactorUnavailable`) | None |
 | POST | `/api/auth/2fa/setup` | Begin TOTP enrollment; returns secret, otpauth URI and QR | None (enrollment-scope session) |
 | POST | `/api/auth/2fa/confirm` | Confirm enrollment; returns the one-time recovery codes | `code` (string) |
+| POST | `/api/auth/2fa/enable` | Owner-initiated start of two-factor setup. Proves the current password, then replaces the session with a short-lived enrollment-scope session (new CSRF token returned as `csrfToken`, `enrollmentRequired: true`) that continues through `/api/auth/2fa/setup` and `/api/auth/2fa/confirm`. 400 when two-factor is unavailable or authentication is disabled; 409 when a second factor is already enabled | `currentPassword` (string). Signed-in session and CSRF token |
+| POST | `/api/auth/2fa/disable` | Turn two-factor off: removes the stored second factor. Every other password session is signed out (`sessionsRevoked` in the response). Returns `{ ok: true, sessionsRevoked }` | `currentPassword`, `totpCode`. Signed-in session and CSRF token |
+| POST | `/api/auth/2fa/cancel` | Abandon an in-progress setup started with `/api/auth/2fa/enable` and return to the signed-in session that started it (new `csrfToken`). 409 if the setup changed in the meantime | None (enrollment-scope session and its CSRF token) |
 | POST | `/api/auth/2fa/recovery-codes/regenerate` | Issue a fresh recovery-code set, invalidating the old one | `currentPassword`, `totpCode` |
 | GET | `/api/auth/discord/start` | Begin Discord sign-in (302 to Discord; sets the PKCE state cookie). With `?setup=1` (owner session required — the admin password comes first) the round-trip is *setup mode*: the callback captures identity + guild list for the wizard and mints no session | `setup` (query, optional) |
 | GET | `/api/auth/discord/callback` | Discord redirects here; resolves the tier — the home server's owner is Owner, else the highest mapped role (or the owner allowlist when bootstrap is on); with a bot handoff configured the handoff is authoritative — applies the Discord-2FA gate, and sets the session cookie. Failures render an HTML page with a link back to sign-in and set no cookie | `code`, `state` (query) |
@@ -1488,11 +1491,11 @@ Poll status with `GET /api/setup/tasks/{id}` or stream with `GET /api/setup/task
 - Write SQL (anything that needs `database:execute`) takes a full-database safety backup (origin `destructive-sql`) before it runs. The query response carries no `backupCreated` field.
 
 ### Authentication
-- `/api/auth/2fa/setup` and `/api/auth/2fa/confirm` are reachable only with the
-  short-lived enrollment-scope session issued by `/api/auth/login` — when a
-  second factor is required but not yet enrolled, or after a recovery-code
-  sign-in (re-setup). Besides those two routes that session can reach only
-  `/api/auth/me` and `/api/auth/logout`.
+- `/api/auth/2fa/setup`, `/api/auth/2fa/confirm` and `/api/auth/2fa/cancel` are
+  reachable only with the short-lived enrollment-scope session issued by
+  `/api/auth/2fa/enable` (owner-initiated setup) or by `/api/auth/login` after a
+  recovery-code sign-in (re-setup). Besides those three routes that session can
+  reach only `/api/auth/me` and `/api/auth/logout`.
 - `/api/auth/discord/start` and `/api/auth/discord/callback` are public (they *create* the session) and sit behind the login rate limiter.
 - All endpoints except `/api/health`, `/api/auth/login`, and `/api/auth/state`
   require either a bearer API key (`Authorization: Bearer …`, no cookie and no

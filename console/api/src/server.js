@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./config.js";
-import { createAuth, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
+import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
 import { createLoginRateLimiter, createMutationRateLimiter, resolveClientIp, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
 import { scopeCatalog } from "./apiKeyScopes.js";
@@ -419,12 +419,17 @@ const oauthStartRateLimiter = createMutationRateLimiter({ maxRequests: OAUTH_STA
 // circuits before the limiter and no authenticated route could previously burn
 // login budget at all.
 //
-// Same thresholds, independent accounting. The trade-off, stated plainly: an
-// attacker now gets a separate allowance here instead of one shared pool. That
-// is the right side to err on, because these routes are reachable only WITH a
-// valid session and CSRF token, while /api/auth/login is reachable by anyone --
-// two very different exposures should not share one lockout.
-const credentialProofRateLimiter = createLoginRateLimiter();
+// Same per-key thresholds, independent accounting. The trade-off, stated
+// plainly: an attacker now gets a separate allowance here instead of one shared
+// pool. That is the right side to err on, because these routes are reachable
+// only WITH a valid session and CSRF token, while /api/auth/login is reachable
+// by anyone -- two very different exposures should not share one lockout.
+//
+// There is deliberately no process-wide failure bucket here: a few addresses
+// posting bad passwords could otherwise trip it and block every fresh-proof
+// action for everyone, including password rotation. The per-address limit is
+// the only cap on this limiter.
+const credentialProofRateLimiter = createLoginRateLimiter({ globalMaxAttempts: Infinity });
 const oauthPendingStates = createPendingStateStore();
 const handoff = createHandoff({
   secret: config.discordBotHandoffSecret,
@@ -9335,7 +9340,7 @@ function requireEnrollmentSession(req, res) {
     json(res, 403, { error: "Sign in to begin two-factor setup." });
     return null;
   }
-  if (!config.authDisabled && req.headers["x-csrf-token"] !== session.csrf) {
+  if (!config.authDisabled && !csrfTokenMatches(req.headers["x-csrf-token"], session.csrf)) {
     json(res, 403, { error: "Your setup session expired. Sign in again to restart two-factor setup." });
     return null;
   }

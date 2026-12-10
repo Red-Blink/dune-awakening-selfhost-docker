@@ -316,3 +316,27 @@ test("login rate limiter with globalMaxAttempts: Infinity never trips a cross-cl
   for (let i = 0; i < 8; i += 1) limiter.recordFailure("victim");
   assert.equal(limiter.check("victim").allowed, false);
 });
+
+test("login rate limiter with an infinite global cap keeps only the per-key limit", () => {
+  let currentTime = 1000;
+  const limiter = createLoginRateLimiter({
+    maxAttempts: 3,
+    globalMaxAttempts: Infinity,
+    windowMs: 60000,
+    blockMs: 5000,
+    now: () => currentTime
+  });
+
+  // Many different addresses failing never blocks a fresh address.
+  for (let i = 0; i < 200; i += 1) {
+    assert.equal(limiter.recordFailure(`client-${i}`).allowed, true);
+  }
+  assert.equal(limiter.check("fresh-client").allowed, true);
+
+  // The per-key limit still applies.
+  limiter.recordFailure("same");
+  limiter.recordFailure("same");
+  assert.equal(limiter.recordFailure("same").allowed, false);
+  assert.equal(limiter.check("same").allowed, false);
+  assert.equal(limiter.check("fresh-client").allowed, true);
+});
