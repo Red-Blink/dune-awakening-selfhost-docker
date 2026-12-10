@@ -1323,7 +1323,7 @@ test("a callback already waiting on Discord cannot issue a session after Disable
 
     // While that callback is still in flight, disable Discord sign-in via a
     // completely separate, already-authenticated owner session -- exactly
-    // Red-Blink's reported sequence ("a callback already waiting on Discord").
+    // The sequence a reviewer reported ("a callback already waiting on Discord").
     await new Promise((r) => setTimeout(r, 100)); // let the callback pass its entry gate and start the (slow) token exchange
     const owner = await passwordOwnerSession(consolePort);
     const disable = await fetch(`http://127.0.0.1:${consolePort}/api/settings/discord-oauth/disable`, {

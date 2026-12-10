@@ -342,7 +342,7 @@ describe("DiscordSetupWizard: change application credentials (§4.2)", () => {
 describe("DiscordSetupWizard: already-active state, no identity for this session (live UAT UX finding, #676 follow-up)", () => {
   beforeEach(() => { vi.clearAllMocks(); stubHttps(true); });
 
-  // Found live on dune-dev: an admin who signed in with the console password
+  // Found in live testing: an admin who signed in with the console password
   // and opens Settings -> Discord OAuth for an install where Discord sign-in
   // is already fully configured and actively used by other people saw "Set up
   // Discord sign-in" / "Continue with Discord" as the primary heading and

@@ -50,8 +50,7 @@ function mockLoad() {
   });
 }
 
-// Regression test for the exact bug Red-Blink reported on upstream PR #202
-// (2026-09-06): when the initial GET /api/settings/iam/policies request
+// Regression test for the exact bug reported on upstream PR #202: when the initial GET /api/settings/iam/policies request
 // fails, the component used to `return` its "Failed to load" error section
 // immediately after the load effect -- BEFORE the several useMemo Hooks
 // declared further down the component body. The very first render (catalog

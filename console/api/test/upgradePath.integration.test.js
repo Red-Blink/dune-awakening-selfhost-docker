@@ -91,8 +91,7 @@ function codeFor(secretBase32, offsetSteps = 0) {
 
 const secondFactorPath = (tempDir) => join(tempDir, "runtime", "generated", "console-second-factor.json");
 
-// TOTP is opt-in (issue #665, RFC §4 revised): live-testing feedback from the
-// upstream maintainer was that forcing enrollment with no opt-out is a real
+// TOTP is opt-in (issue #665, RFC §4 revised): live-testing feedback was that forcing enrollment with no opt-out is a real
 // adoption blocker for a self-hosted admin tool. Flipping CONSOLE_TOTP_ENABLED
 // on an EXISTING single-factor install must not, by itself, change how that
 // operator logs in -- the flag only makes the feature available in Settings.

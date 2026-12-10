@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isSafeRedirectUri, updateEnvFileValue, updateEnvFileValues } from "../src/services/envFile.js";
 
-// Real bug found via live-testing: dune-dev's .env showed a blank line before
+// Real bug found via live-testing: a live install's .env showed a blank line before
 // every Discord OAuth key the guided setup wizard writes, except the first.
 // discordSetupFinalize (server.js) calls updateEnvFileValue once per key in a
 // loop -- each call reads the current file, splits on newline, and appends

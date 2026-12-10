@@ -96,8 +96,7 @@ dune console restart
 available.** It does not turn two-factor on by itself, and your next sign-in
 is unaffected — password sign-in keeps working exactly as before until you
 opt in yourself in Step 3. (This page previously described the flag as
-forcing setup on your very next sign-in; live-testing feedback from the
-upstream maintainer was that forcing every operator into 2FA with no way to
+forcing setup on your very next sign-in; live-testing feedback was that forcing every operator into 2FA with no way to
 decline was the wrong default, so enrollment is now something you start
 yourself, whenever you're ready.)
 

@@ -168,7 +168,7 @@ test("CONCURRENCY: consuming N DISTINCT codes at once still only ever lets exact
   // Renamed and inverted from the pre-atomic-invalidation version (review
   // finding, upstream PR #201, 2026-09-08): it used to be a FEATURE that
   // distinct codes could all be consumed independently. Under atomic
-  // invalidation that is exactly the bug Red-Blink reported -- a sibling
+  // invalidation that is exactly the bug the review reported -- a sibling
   // code must never succeed once the first one has. This proves that holds
   // even under real concurrency, not just sequential calls.
   const { store, dir } = freshStore();

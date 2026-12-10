@@ -696,9 +696,8 @@ const server = createServer(async (req, res) => {
   }
   if (config.allowedIps.length) {
     // Resolved once by clientIpOf(): a signed project-TLS identity wins; otherwise the
-    // CONSOLE_TRUSTED_PROXY_IPS-aware resolution the login limiter uses (/code-review
-    // high finding, 2026-09-24: the raw socket address made ADMIN_ALLOWED_IPS unusable
-    // behind a reverse proxy).
+    // CONSOLE_TRUSTED_PROXY_IPS-aware resolution the login limiter uses (the raw
+    // socket address made ADMIN_ALLOWED_IPS unusable behind a reverse proxy).
     const remoteIp = clientIpOf(req);
     if (!config.allowedIps.includes(remoteIp)) {
       res.writeHead(403, { "content-type": "application/json" });
@@ -1151,9 +1150,7 @@ async function handleApi(req, res) {
       // completes login, exactly like the flag-off path above.
       //
       // This used to mandatorily redirect into enrollment instead (RFC §4):
-      // live-testing feedback from the upstream maintainer (Red-Blink, via
-      // Discord, 2026-09-02 -- "what if I don't want to setup 2FA? Your PRs
-      // are forcing the users to do it") was that a self-hosted admin tool
+      // review feedback was that a self-hosted admin tool
       // forcing MFA with no opt-out is a real adoption blocker. Tracked in
       // issue #665. Enrollment is now exclusively owner-initiated via
       // POST /api/auth/2fa/enable (Settings -> Two-Factor Authentication),
@@ -2075,7 +2072,7 @@ async function handleApi(req, res) {
   // otherwise capture "deleted-characters" as a player id.
   if (path === "/api/players/deleted-characters") return dbJson(res, () => duneDb.listDeletedCharacterAssets(db));
   if (path === "/api/players" || path === "/api/players/online" || path === "/api/players/search" || path === "/api/guilds") {
-    // Own-record scoping for the console's `player` IAM tier (Red-Blink PR
+    // Own-record scoping for the console's `player` IAM tier (upstream PR
     // #202 review): players:read/guilds:read are otherwise tier-wide grants
     // (policy.js's own comment on the `player` tier has said so since it was
     // written) -- an ordinary player must only ever see their own linked
@@ -2662,9 +2659,9 @@ async function addonBridgeRoute(req, res, path) {
     audit(config, req, "addons.bridge", { id, ok: false, reason: "Addon retired; use native Market Bot" });
     return json(res, 410, { error: "EDA Exchange Bot has been retired. Use Exchange > Market Bot in the console." });
   }
-  // Same trusted-proxy resolution as the login limiter (/code-review high
-  // finding, 2026-09-24) -- otherwise every addon-bridge caller behind a
-  // reverse proxy shares one rate-limit bucket keyed to the proxy's own IP.
+  // Same trusted-proxy resolution as the login limiter -- otherwise every
+  // addon-bridge caller behind a reverse proxy shares one rate-limit bucket
+  // keyed to the proxy's own IP.
   const clientIp = remoteIpOf(req);
   const key = `${id}:${clientIp}`;
   const limit = bridgeRateLimiter.check(key);
@@ -5909,7 +5906,7 @@ async function playerIdentityForBan(playerId) {
   return player;
 }
 
-// Own-record scoping for the console's `player` IAM tier (Red-Blink PR #202
+// Own-record scoping for the console's `player` IAM tier (upstream PR #202
 // review). Resolves the Discord user's linked character (via the existing
 // dune.discord_player_links table -- see integrations/discord/linkProvider.js
 // for how a player actually establishes that link, an in-game whisper with a
@@ -5918,7 +5915,7 @@ async function playerIdentityForBan(playerId) {
 async function resolveOwnPlayerScope(discordUserId) {
   const linked = await duneDb.getLinkedPlayer(db, discordUserId);
   if (!linked) return { linked: false, playerControllerId: null, guildId: null };
-  // /code-review high finding (2026-09-24): this was passing the pawn/actor
+  // This used to pass the pawn/actor
   // id (linked.player_pawn_id), but dune.guild_members.player_id is keyed by
   // the player CONTROLLER id, not the pawn/actor id -- confirmed via
   // addFactionReputation's landsraad-contribution join a few hundred lines up
@@ -5933,7 +5930,7 @@ async function resolveOwnPlayerScope(discordUserId) {
 }
 
 // Shown to an unlinked `player`-tier session instead of a bare empty list, so
-// it's obvious why nothing appears and what to do about it (Red-Blink PR #202
+// it's obvious why nothing appears and what to do about it (upstream PR #202
 // review) -- points at the real, already-shipped linking commands rather than
 // inventing a new console-side flow.
 const PLAYER_LINK_INSTRUCTIONS = Object.freeze({
@@ -5945,7 +5942,7 @@ const PLAYER_LINK_INSTRUCTIONS = Object.freeze({
 
 async function playerProfileRoute(req, res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
-  // Own-record scoping (Red-Blink PR #202 review): the list routes above are
+  // Own-record scoping (upstream PR #202 review): the list routes above are
   // scoped, but this by-id detail route previously took no session at all --
   // a `player`-tier caller could read anyone's profile just by knowing their
   // id, bypassing the list scoping entirely. The id here is a character actor
@@ -5965,8 +5962,8 @@ async function playerBanRoute(req, res, path) {
   if (!["GET", "POST", "DELETE"].includes(req.method || "GET")) return json(res, 405, { error: "Method not allowed" });
   if (req.method !== "GET" && !applyMutationRateLimit(req, res, `players.${req.method === "POST" ? "ban" : "unban"}`)) return;
   const playerId = decodeURIComponent(path.split("/")[3]);
-  // /code-review high finding (2026-09-24): unlike the other by-id player
-  // sub-resource routes fixed in this same pass, this one's GET branch had
+  // Unlike the other by-id player
+  // sub-resource routes, this one's GET branch had
   // no own-record check -- POST/DELETE are already blocked for the `player`
   // tier at the policy layer (players:mutate isn't granted), but GET falls
   // under the generic players:read prefix rule, letting any player-tier
@@ -9298,7 +9295,7 @@ function mockCommand(operation) {
 }
 
 // Best-effort client address, IPv4-mapped IPv6 unwrapped. No X-Forwarded-For
-// handling (/code-review high finding, 2026-09-24): a verified project-TLS
+// handling: a verified project-TLS
 // identity or CONSOLE_TRUSTED_PROXY_IPS resolves the caller instead of the proxy. Per-key limits are unaffected: they key
 // on the key id, not on this.
 function remoteIpOf(req) {
@@ -9606,7 +9603,7 @@ async function handleOAuthCallback(req, res) {
   // this second check, a callback that was already in flight when Disable/
   // Forget was requested could still reach here and issue a real owner/admin/
   // moderator/player session AFTER the operator had already been told
-  // Discord sign-in was off -- exactly the sequence Red-Blink reproduced.
+  // Discord sign-in was off -- exactly the sequence a reviewer reproduced.
   // Checked the same way makeSession's public /api/auth/state does (line
   // ~846): the in-process flag, not just the boot-time-stale config value.
   if (config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess) {
