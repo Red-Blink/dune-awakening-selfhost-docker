@@ -550,3 +550,35 @@ test("the Discord session re-check interval cannot be turned off", () => {
     rmSync(repoRoot, { recursive: true, force: true });
   }
 });
+
+test("an ignored Discord session re-check interval is reported once at boot, a valid or unset one is not", () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-"));
+  const saved = { dir: process.env.DUNE_DOCKER_DIR, value: process.env.DISCORD_SESSION_REVALIDATE_SECONDS };
+  const originalWarn = console.warn;
+  process.env.DUNE_DOCKER_DIR = repoRoot;
+  try {
+    const warningsFor = (value) => {
+      if (value === undefined) delete process.env.DISCORD_SESSION_REVALIDATE_SECONDS;
+      else process.env.DISCORD_SESSION_REVALIDATE_SECONDS = value;
+      const lines = [];
+      console.warn = (...args) => { lines.push(args.join(" ")); };
+      try { loadConfig(); } finally { console.warn = originalWarn; }
+      return lines.filter((line) => line.includes("DISCORD_SESSION_REVALIDATE_SECONDS"));
+    };
+    for (const bad of ["0", "-5", "soon"]) {
+      const lines = warningsFor(bad);
+      assert.equal(lines.length, 1, `one warning for ${bad}`);
+      assert.match(lines[0], /was ignored/);
+      assert.match(lines[0], /default of 30 seconds/);
+    }
+    assert.deepEqual(warningsFor(undefined), []);
+    assert.deepEqual(warningsFor(""), []);
+    assert.deepEqual(warningsFor("60"), []);
+    assert.deepEqual(warningsFor("1"), []);
+  } finally {
+    console.warn = originalWarn;
+    if (saved.dir === undefined) delete process.env.DUNE_DOCKER_DIR; else process.env.DUNE_DOCKER_DIR = saved.dir;
+    if (saved.value === undefined) delete process.env.DISCORD_SESSION_REVALIDATE_SECONDS; else process.env.DISCORD_SESSION_REVALIDATE_SECONDS = saved.value;
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});

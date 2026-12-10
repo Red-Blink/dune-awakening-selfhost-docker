@@ -472,7 +472,7 @@ const resolveOAuthTier = createOAuthTierResolver({
   roleTiers: config.discordConsoleRoleTiers,
   requireMfaTiers: config.discordOAuthRequireMfaTiers
 });
-// #1355: live re-validation. A Discord session's tier used to be fixed until it expired; this
+// Live re-validation. A Discord session's tier used to be fixed until it expired; this
 // re-checks each signed-in user's Discord identity and roles every DISCORD_SESSION_REVALIDATE_SECONDS
 // (default 30; 0 is refused and keeps the default) and revokes or demotes at once. Tokens are held in memory only.
 // start() also runs one sweep at boot, so sessions restored from disk (which hold no token) end at once.
@@ -1088,7 +1088,7 @@ async function handleApi(req, res) {
     // sign-in page show "configured -- restart pending" rather than re-offer
     // setup, which is the loop an operator hits between finalize and restart.
     const discordSetupPendingRestart = !config.discordOAuthConfigured && existsSync(resolve(config.generatedDir, "discord-setup-pending-restart"));
-    // Layer 3 audit finding (#676 follow-up): same "live, not baked into
+    // Same "live, not baked into
     // publicConfig" reasoning as discordSetupPendingRestart above --
     // discordOAuthSoftDisabledInProcess takes effect immediately for the
     // acting session's own requests, but without exposing it here, any
@@ -1498,7 +1498,7 @@ async function handleApi(req, res) {
       // a 403 would refuse anyway. Enrollment-scope sessions get nothing, and so
       // does a session whose tier the policy engine does not recognise: evaluate()
       // denies it everything, so reporting owner's actions here (the old
-      // `tier || "owner"`) would show a UI the server then refuses (#1276).
+      // `tier || "owner"`) would show a UI the server then refuses.
       allowedActions: SETUP_SCOPES.has(session.scope) ? [] : resolveAllowedActions(resolveSessionTier(session))
     });
   }
@@ -1519,22 +1519,21 @@ async function handleApi(req, res) {
       if ((ownerSession.tier || "owner") !== "owner" || SETUP_SCOPES.has(ownerSession.scope)) {
         return json(res, 403, { error: "Only the console owner can set up Discord sign-in." });
       }
-      // Layer 3 audit finding (#676 follow-up): this setup-mode branch is a
-      // third real gate point (alongside the plain start and callback routes
-      // below) and was missed when discordOAuthSoftDisabledInProcess was
-      // added -- without it, the embedded wizard's own still-mounted
-      // "active"/"authorize" step link could keep completing real OAuth
-      // round-trips through this exact URL during the disable/forget
-      // restart window, defeating the "immediate, no-window cutoff"
-      // guarantee for this one path specifically.
+      // This setup-mode branch is a third gate point (alongside the plain
+      // start and callback routes below) and must check the in-process
+      // disable flags too -- without it, the embedded wizard's own
+      // still-mounted "active"/"authorize" step link could keep completing
+      // real OAuth round-trips through this exact URL during the
+      // disable/forget restart window, defeating the "immediate, no-window
+      // cutoff" guarantee for this one path specifically.
       const setupApplication = readDiscordSetupApplication();
       if (!setupApplication.ready || config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess || discordOAuthForgottenInProcess) {
         return json(res, 400, { error: "This console has no Discord application yet. Set DISCORD_OAUTH_CLIENT_ID, DISCORD_OAUTH_CLIENT_SECRET and DISCORD_OAUTH_REDIRECT_URI in .env (like a bot's), or enter them on the setup screen." });
       }
       // Setup mode requires an authenticated owner session, but that owner
       // cookie could be stolen/replayed -- it must not get an unrated
-      // exemption the normal login branch below does not have (review
-      // finding: this branch issued pending states with no rate check at all).
+      // exemption the normal login branch below does not have (this branch
+      // used to issue pending states with no rate check at all).
       const setupKey = loginRateLimitKey(req);
       const setupStartRate = oauthStartRateLimiter.check(setupKey);
       if (!setupStartRate.allowed) {
@@ -1562,7 +1561,7 @@ async function handleApi(req, res) {
     // With a configured handoff, the bot is the sole tier source and the role
     // mapping env vars are documented as ignored entirely (.env.example) --
     // stale DISCORD_CONSOLE_*_ROLE_IDS left over from before switching to
-    // handoff mode must not disable a working handoff (review finding).
+    // handoff mode must not disable a working handoff.
     if (!handoff.enabled && roleMappingUnsound()) {
       audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: false, reason: "role_mapping_unsound" });
       return html(res, 403, roleMappingUnsoundPage());
@@ -1655,7 +1654,7 @@ async function handleApi(req, res) {
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
   req.authAction = action;
-  // Second gate for the `player` tier (#1276): deny by default, independent of
+  // Second gate for the `player` tier: deny by default, independent of
   // the stored IAM policy. Everything listed in playerScope.js is scoped to the
   // caller in its own handler; nothing else is reachable.
   if (session.tier === "player" && !playerMayCall(req.method, path)) {
@@ -1939,7 +1938,7 @@ async function handleApi(req, res) {
   // both owner-only) and below the enrollment-scope allowlist guard.
   if (path === "/api/auth/2fa/enable" && req.method === "POST") return totpEnableRoute(req, res);
   if (path === "/api/auth/2fa/disable" && req.method === "POST") return totpDisableRoute(req, res);
-  // #676: settings:disable-discord-oauth / :enable- / :forget-, all under the
+  // settings:disable-discord-oauth / :enable- / :forget-, all under the
   // settings:* CROWN_JEWEL_DENY_ACTIONS wildcard -- owner-only, same as every
   // other route on this list.
   if (path === "/api/settings/discord-oauth/disable" && req.method === "POST") return discordOAuthDisableRoute(req, res);
@@ -2077,8 +2076,8 @@ async function handleApi(req, res) {
   // otherwise capture "deleted-characters" as a player id.
   if (path === "/api/players/deleted-characters") return dbJson(res, () => duneDb.listDeletedCharacterAssets(db));
   if (path === "/api/players" || path === "/api/players/online" || path === "/api/players/search" || path === "/api/guilds") {
-    // Own-record scoping for the console's `player` IAM tier (upstream PR
-    // #202 review): players:read/guilds:read are otherwise tier-wide grants
+    // Own-record scoping for the console's `player` IAM tier:
+    // players:read/guilds:read are otherwise tier-wide grants
     // (policy.js's own comment on the `player` tier has said so since it was
     // written) -- an ordinary player must only ever see their own linked
     // character and their own guild here, never the full server roster.
@@ -2352,7 +2351,7 @@ async function handleApi(req, res) {
     page: 0,
     pageSize: 5000,
     access: effectiveAccess(session, playerAccessParam(url)),
-    // #1343 (Layer 3 review): a player session's result is redacted to
+    // A player session's result is redacted to
     // shared_with: [] below (ownedViewForSession -> redactSharedWith), but
     // the SQL itself still ORDERS by the real shared_count for
     // sortColumn=shared_with -- the row order leaks exactly the ranking the
@@ -4499,11 +4498,10 @@ async function totpDisableRoute(req, res) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return deny(400, { error: "Request body must be a JSON object." }, { reason: "malformed_body" });
   }
-  // #676 §7: the zero-2FA guard. Enforced HERE, at the single point every
+  // The zero-2FA guard. Enforced HERE, at the single point every
   // disable path reaches (the guided offer screen and the always-available
-  // fallback-section form both call this same route) -- a Layer 1 audit
-  // finding on an earlier draft of this feature found that a guard living
-  // only in the guided offer's own UI left this route itself reachable
+  // fallback-section form both call this same route) -- a guard living
+  // only in the guided offer's own UI would leave this route itself reachable
   // directly, bypassing it entirely. Only fires when Discord OAuth is
   // configured but its own MFA requirement doesn't cover this session's
   // tier -- disabling with NO Discord OAuth configured at all is the
@@ -4512,7 +4510,7 @@ async function totpDisableRoute(req, res) {
   // proceeds anyway -- this is a nudge against an accidental zero-factor
   // state, not a hard security boundary (an operator may have a considered
   // reason to run with none).
-  // #578 review finding: every OTHER real gate on Discord OAuth's live state
+  // Every OTHER real gate on Discord OAuth's live state
   // (see /api/auth/state, the start/callback routes) checks
   // discordOAuthSoftDisabledInProcess alongside the boot-time config value --
   // this check used only the stale snapshot. Not a security gap (the
@@ -4549,14 +4547,12 @@ async function totpDisableRoute(req, res) {
   return json(res, 200, { ok: true, sessionsRevoked });
 }
 
-// #676 §6: Tier 1 -> 3 removal (soft-disable / re-enable / forget). This is
+// Tier 1 -> 3 removal (soft-disable / re-enable / forget). This is
 // the SINGLE source of truth for "what fields make up Discord OAuth config"
 // -- every route below derives its field list from this, never a
-// hand-maintained duplicate. A Layer 1 audit finding on an earlier draft of
-// this feature undercounted this list by hand ("seven .env keys") and,
-// separately, omitted the Client Secret entirely (it is not an .env key --
-// see discordOAuthSecretFile below) -- both are now structurally impossible
-// to repeat, since every caller reads the same list.
+// hand-maintained duplicate (a hand-kept list can undercount the .env keys and
+// omit the Client Secret entirely: it is not an .env key -- see
+// discordOAuthSecretFile below). Every caller reads the same list.
 const DISCORD_OAUTH_ENV_FIELDS = [
   "DISCORD_OAUTH_CLIENT_ID",
   "DISCORD_OAUTH_REDIRECT_URI",
@@ -4572,8 +4568,7 @@ function discordOAuthSecretFile() {
   return resolve(config.secretsDir, "discord-oauth-client-secret.txt");
 }
 
-// Layer 2 audit finding (Network/Security Architect/Cloud Security hats,
-// convergent HIGH, #676): config.discordOAuthConfigured/AppConfigured are
+// config.discordOAuthConfigured/AppConfigured are
 // plain properties computed once at process boot from process.env -- writing
 // DISCORD_OAUTH_DISABLED=1 to .env is real, but invisible to THIS running
 // process until it restarts. Restart is triggered by a *separate*,
@@ -4594,7 +4589,7 @@ function discordOAuthSecretFile() {
 // otherwise use the stale boot-time config to grant Discord-authenticated
 // access.
 let discordOAuthSoftDisabledInProcess = false;
-// Layer 3 audit finding (#676 follow-up): distinct from the flag above.
+// Distinct from the flag above.
 // Forget is destructive (deletes the Client Secret file, clears guild/role
 // .env fields) and Enable deliberately requires no fresh credential proof
 // at all (restoring a mere pause can never strand the session -- see
@@ -4633,7 +4628,7 @@ async function discordOAuthDisableRoute(req, res) {
   // permanent-fallback guarantee), so the one real risk here is the ACTING
   // session not actually knowing the password it is about to become solely
   // dependent on. Reusing requireFreshTier3Proof for a different rationale
-  // than its other callers, deliberately -- see #676 §6.3.
+  // than its other callers, deliberately.
   const proof = await requireFreshTier3Proof(req, res, body, {
     auditUrl, action: ACTION, actor, requireEnrolled: false,
   });
@@ -4666,7 +4661,7 @@ async function discordOAuthEnableRoute(req, res) {
     audit(config, auditUrl, ACTION, { ok: false, ...actor, reason: "not_disabled" });
     return json(res, 400, { error: "Discord sign-in is not currently disabled." });
   }
-  // Layer 3 audit finding (#676 follow-up): checked separately from, and
+  // Checked separately from, and
   // before, the flags above -- Forget also sets discordOAuthSoftDisabledInProcess,
   // so without this an Enable call made during Forget's own restart window
   // would silently reverse the wipe with zero credential proof, using
@@ -4677,7 +4672,7 @@ async function discordOAuthEnableRoute(req, res) {
     audit(config, auditUrl, ACTION, { ok: false, ...actor, reason: "forgotten" });
     return json(res, 400, { error: "This Discord sign-in configuration was forgotten and must be set up again -- it cannot simply be re-enabled." });
   }
-  // No fresh proof required (#676 §6.3): re-enabling only restores an
+  // No fresh proof required : re-enabling only restores an
   // existing login option, it can never strand the acting session the way
   // disable/forget can, so the self-lockout rationale above does not apply.
   // Also clears the in-process override immediately, in case a disable is
@@ -4701,8 +4696,8 @@ async function discordOAuthForgetRoute(req, res) {
   if (!config.discordOAuthAppConfigured && !config.discordOAuthDisabled) {
     return deny(400, { error: "Discord sign-in is not currently configured, so there is nothing to forget." }, { reason: "not_configured" });
   }
-  // Same env-managed refusal as saveOAuthClientSecret above (review finding,
-  // upstream PR #202, 2026-09-08): Forget used to delete only the FILE,
+  // Same env-managed refusal as saveOAuthClientSecret above: Forget would
+  // otherwise delete only the FILE,
   // leaving an inline DISCORD_OAUTH_CLIENT_SECRET fully active and Discord
   // sign-in still genuinely configured -- the opposite of what "Forget this
   // configuration entirely" promises. All-or-nothing, matching
@@ -4716,8 +4711,8 @@ async function discordOAuthForgetRoute(req, res) {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return deny(400, { error: "Request body must be a JSON object." }, { reason: "malformed_body" });
   }
-  // At least as strict as disable (#676 §6.3) -- this is strictly MORE
-  // destructive (irreversible for the role/guild mapping, see §6.4 below),
+  // At least as strict as disable -- this is strictly MORE
+  // destructive (irreversible for the role/guild mapping, see the pre-wipe record below),
   // so it gets the identical self-lockout proof, never a lighter one.
   const proof = await requireFreshTier3Proof(req, res, body, {
     auditUrl, action: ACTION, actor, requireEnrolled: false,
@@ -4732,7 +4727,7 @@ async function discordOAuthForgetRoute(req, res) {
   discordOAuthForgottenInProcess = true;
   auth.invalidateDiscordSessions();
   sessionRevalidator.forgetAll();
-  // #676 §6.4: log the pre-wipe NON-secret fields (never the secret itself)
+  // Log the pre-wipe NON-secret fields (never the secret itself)
   // so a mistaken "Forget" has a recoverable record -- the secret is the only
   // piece an operator can always regenerate from Discord's own portal; the
   // guild ID and role mapping are hand-entered decisions with no external
@@ -4748,29 +4743,27 @@ async function discordOAuthForgetRoute(req, res) {
   const clearedFields = Object.fromEntries(DISCORD_OAUTH_ENV_FIELDS.map((key) => [key, ""]));
   clearedFields.DISCORD_OAUTH_DISABLED = "0"; // full forget returns to "never configured," not "configured but disabled"
   await updateEnvFileValues(clearedFields);
-  // #676 §6.1 (DBA CRITICAL): the Client Secret is NOT an .env key -- it is a
+  // The Client Secret is NOT an .env key -- it is a
   // separate file (see discordOAuthSecretFile above). Clearing only the
-  // fields above, as an earlier draft of this feature did, would leave the
+  // fields above would leave the
   // one genuinely sensitive artifact on disk after the operator believes
   // it's gone. Deleted outright, not blanked, since there is no .env key
   // referencing it to blank.
-  // ENOENT only (review finding, upstream PR #202, 2026-09-08): the previous
-  // bare catch swallowed EVERY error, including a real permission or
-  // filesystem failure, as "already absent" -- reporting 200 while the
-  // secret file was still genuinely sitting on disk.
+  // ENOENT only: a bare catch would swallow EVERY error, including a real
+  // permission or filesystem failure, as "already absent" -- reporting 200
+  // while the secret file was still genuinely sitting on disk.
   try {
     unlinkSync(discordOAuthSecretFile());
   } catch (error) {
     if (error.code !== "ENOENT") {
-      // #1337 (Layer 3 review): by this point .env is ALREADY wiped and both
-      // in-process forgotten flags are already set -- this is not a clean
-      // "nothing happened" failure, it's a half-destroyed config. The
-      // `recoverable` pre-wipe values (guildId, role mappings) are the
-      // entire point of #676 §6.4's recoverability guarantee; omitting them
-      // from THIS specific audit entry (as the bare `deny()` call used to)
-      // loses the one record that guarantee exists to produce, exactly when
-      // it's needed most. The error text also now says what's actually
-      // true: it's an unknown, recovered-via-audit-log state, not "was not
+      // By this point .env is ALREADY wiped and both in-process forgotten
+      // flags are already set -- this is not a clean "nothing happened"
+      // failure, it's a half-destroyed config. The `recoverable` pre-wipe
+      // values (guildId, role mappings) are the point of the recoverability
+      // guarantee, so they go in THIS audit entry: it is the one record that
+      // guarantee exists to produce, needed most exactly here. The error text
+      // says what is actually true: an unknown state to recover via the audit
+      // log, not "was not cleared".
       // cleared" (that line was accurate before this fix added the wipe
       // ahead of the unlink; it is not accurate about THIS code today).
       return deny(500, { error: "Failed to delete the stored Discord Client Secret file. The rest of the Discord OAuth configuration was already cleared -- check the console's filesystem permissions, then use Settings -> Discord OAuth to re-enter the guild and role mapping from the audit log if needed." }, { reason: "secret_file_delete_failed", recoverable });
@@ -5052,13 +5045,14 @@ function databaseTableRoute(req, res, path, action, url) {
   return dbJson(res, () => duneDb.tablePreview(db, schema, table, url.searchParams.get("limit") || 50, url.searchParams.get("offset") || 0, parseDatabaseFilterParam(url)));
 }
 
-// Layer 3 audit finding (2026-09-24, CRITICAL): playerProfileRoute below
-// already scopes a `player`-tier session to their own player id, but every
-// by-id *sub-resource* GET route (inventory, vehicles, bases, currency,
-// position, vitals, etc.) dispatched through dbPlayerRoute/dbPlayerUnsupported
-// took no session at all -- any authenticated player-tier caller could read
-// any other player's live GPS position, inventory, currency, and more just by
-// walking sequential ids. playerProfileRoute goes through the same check, so
+// playerProfileRoute below scopes a `player`-tier session to their own player
+// id, and every by-id *sub-resource* GET route (inventory, vehicles, bases,
+// currency, position, vitals, etc.) dispatched through
+// dbPlayerRoute/dbPlayerUnsupported must be scoped the same way: otherwise any
+// authenticated player-tier caller could read any other player's live GPS
+// position, inventory, currency, and more just by walking sequential ids.
+// playerProfileRoute goes through the same check, so the two scoping checks
+// can't drift apart.
 // the two scoping checks can't drift apart.
 async function requireOwnPlayerAccess(req, res, playerId, refusal = "You can only view your own player data.") {
   const session = req.authSession;
@@ -5911,8 +5905,8 @@ async function playerIdentityForBan(playerId) {
   return player;
 }
 
-// Own-record scoping for the console's `player` IAM tier (upstream PR #202
-// review). Resolves the Discord user's linked character (via the existing
+// Own-record scoping for the console's `player` IAM tier.
+// Resolves the Discord user's linked character (via the existing
 // dune.discord_player_links table -- see integrations/discord/linkProvider.js
 // for how a player actually establishes that link, an in-game whisper with a
 // one-time code proving ownership, not something this route invents) and, if
@@ -5935,8 +5929,8 @@ async function resolveOwnPlayerScope(discordUserId) {
 }
 
 // Shown to an unlinked `player`-tier session instead of a bare empty list, so
-// it's obvious why nothing appears and what to do about it (upstream PR #202
-// review) -- points at the real, already-shipped linking commands rather than
+// it's obvious why nothing appears and what to do about it -- points at the
+// real, already-shipped linking commands rather than
 // inventing a new console-side flow.
 const PLAYER_LINK_INSTRUCTIONS = Object.freeze({
   reason: "Your Discord account isn't linked to a player character yet.",
@@ -5947,7 +5941,7 @@ const PLAYER_LINK_INSTRUCTIONS = Object.freeze({
 
 async function playerProfileRoute(req, res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
-  // Own-record scoping (upstream PR #202 review): the list routes above are
+  // Own-record scoping: the list routes above are
   // scoped, but this by-id detail route previously took no session at all --
   // a `player`-tier caller could read anyone's profile just by knowing their
   // id, bypassing the list scoping entirely. The id here is a character actor
@@ -8741,7 +8735,7 @@ async function discordSetupFinalize(req, res, session) {
   const deny = (status, payload, reason) => { audit(config, auditUrl, "setup.discord-finalize", { ok: false, reason }); return json(res, status, payload); };
   const body = await readJson(req);
   if (!body || typeof body !== "object" || Array.isArray(body)) return deny(400, { error: "Request body must be a JSON object." }, "malformed_body");
-  if (!config.authDisabled && req.headers["x-csrf-token"] !== session.csrf) return deny(403, { error: "Your setup session expired. Start Discord setup again." }, "csrf");
+  if (!config.authDisabled && !csrfTokenMatches(req.headers["x-csrf-token"], session.csrf)) return deny(403, { error: "Your setup session expired. Start Discord setup again." }, "csrf");
   const captured = session.pendingDiscordSetup;
   if (!captured) return deny(400, { error: "Continue with Discord first." }, "no_identity");
   if (captured.applicationVersion && captured.applicationVersion !== readDiscordSetupApplication().version) {
@@ -8763,8 +8757,8 @@ async function discordSetupFinalize(req, res, session) {
       error: "Your Discord account does not have two-factor authentication enabled, but you asked to require it for Owner and Admin. Enable 2FA on your Discord account and try again, or clear the two-factor requirement -- otherwise you would lock yourself out of Discord sign-in.",
     }, "operator_mfa_missing");
   }
-  // DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP is deliberately NOT written here (review
-  // finding): this wizard has no field for it, so unconditionally forcing it to
+  // DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP is deliberately NOT written here:
+  // this wizard has no field for it, so unconditionally forcing it to
   // "0" on every run silently clobbered an operator's already-configured
   // bootstrap allowlist (DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP=1 +
   // DISCORD_OAUTH_OWNER_ALLOWLIST, the documented way to grant Owner to a
@@ -8800,8 +8794,8 @@ async function discordSetupFinalize(req, res, session) {
 
 async function saveOAuthClientSecret(req, res) {
   // Env-managed = read-only from Settings, same contract as
-  // adminPasswordEnvManaged (review finding, upstream PR #202, 2026-09-08):
-  // readInlineOrFile() gives DISCORD_OAUTH_CLIENT_SECRET precedence over the
+  // adminPasswordEnvManaged. readInlineOrFile() gives DISCORD_OAUTH_CLIENT_SECRET
+  // precedence over the
   // file this route writes, so writing the file here used to silently do
   // nothing useful -- the inline value stayed authoritative after the next
   // restart, while this route still reported 200. Refuse outright instead of
@@ -8946,8 +8940,8 @@ function readSetupConfigValues() {
   // whitespace-only secret file (a botched write, a stray `touch`) used to
   // still report as "saved" here, so the setup screen and Settings UI both
   // showed the secret as already configured while every real token exchange
-  // silently sent client_secret="" (review finding; mirrors config.js's
-  // discordOAuthConfigured/discordOAuthAppConfigured fix).
+  // silently sent client_secret="" (mirrors config.js's
+  // discordOAuthConfigured/discordOAuthAppConfigured check).
   try {
     if (readFileSync(resolve(config.secretsDir, "discord-oauth-client-secret.txt"), "utf8").trim()) values._discordOAuthSecretSaved = "1";
   } catch { /* file missing or unreadable -- not saved */ }
@@ -9430,14 +9424,14 @@ async function handleOAuthCallback(req, res) {
   const oauthError = url.searchParams.get("error") || "";
   if (oauthError && consumed.ok) {
     if (["login_required", "consent_required", "interaction_required"].includes(oauthError)) {
-      // owner must be threaded through the retry too (review finding): every
+      // owner must be threaded through the retry too: every
       // other issue() call site attributes its state to a client key so a
       // flood can only ever evict its OWN pending states; omitting it here
       // pooled every silent-auth retry -- the common path, since /start
       // always tries prompt=none first -- into a shared, unattributed
       // bucket, defeating that per-owner eviction guarantee for the one
       // call site nearly every real sign-in passes through.
-      // #1336 (Layer 3 review): purpose "setup" must retry against the
+      // Purpose "setup" must retry against the
       // SAME application /start used (readDiscordSetupApplication(), which
       // can be a just-saved-but-not-yet-restarted credential set, not the
       // boot-time config.discordOAuth*), and must re-carry applicationVersion
@@ -9475,7 +9469,7 @@ async function handleOAuthCallback(req, res) {
   // stale-allowlist fail-open this change removes (L2 audit, Architect
   // finding 2 on ). Password sign-in is unaffected.
   //
-  // Both checks are skipped for a setup-purpose callback (review finding):
+  // Both checks are skipped for a setup-purpose callback:
   // the wizard's whole point is to let an owner FIX a misconfigured handoff
   // or an unsound role mapping, and the setup branch below never resolves a
   // tier from either -- it only captures identity for the owner session.
@@ -9485,9 +9479,9 @@ async function handleOAuthCallback(req, res) {
   // before these checks); this makes the callback consistent with it.
   //
   // !consumed.ok is checked FIRST, before the handoff/role-mapping checks
-  // below (review finding): those checks used to run even for a request that
+  // below: those checks would otherwise run even for a request that
   // never started a real OAuth flow at all (no/invalid state, no cookie), so
-  // an anonymous caller received the specific "bot handoff is only partially
+  // an anonymous caller would receive the specific "bot handoff is only partially
   // configured" or "role mapping is unsound" page instead of the generic
   // invalid/expired message -- disclosing this console's misconfiguration
   // state to a caller with no valid pending state to act on.
@@ -9516,7 +9510,7 @@ async function handleOAuthCallback(req, res) {
   // possible tier source, so its being disabled is an early deny. A working
   // handoff's own role mapping (if any legacy env vars remain) is ignored
   // entirely per .env.example, so it must not be gated by this check either
-  // (review finding, mirrors the /start route's identical fix).
+  // (mirrors the /start route).
   if (!isSetupCallback && !handoff.enabled && roleMappingUnsound()) {
     oauthCallbackRateLimiter.recordFailure(rateKey);
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "role_mapping_unsound" });
@@ -9562,10 +9556,10 @@ async function handleOAuthCallback(req, res) {
     };
     const ownerSession = consumed.sessionId ? auth.readSessionById(consumed.sessionId) : null;
     if (!ownerSession) {
-      // #578 review finding: every OTHER failure branch in this function
-      // calls oauthCallbackRateLimiter.recordFailure() -- this one didn't,
-      // so repeated hits of this specific failure mode never counted toward
-      // the same limiter every sibling denial contributes to.
+      // Every OTHER failure branch in this function calls
+      // oauthCallbackRateLimiter.recordFailure(), so this one must too: repeated
+      // hits of this specific failure mode count toward the same limiter every
+      // sibling denial contributes to.
       oauthCallbackRateLimiter.recordFailure(rateKey);
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, purpose: "setup", reason: "owner_session_gone" });
       return html(res, 403, oauthErrorPage("Your console session ended while Discord was authorizing. Sign in with the admin password and start Discord setup again.", "Session Ended"));
@@ -9598,7 +9592,7 @@ async function handleOAuthCallback(req, res) {
     return html(res, 403, oauthErrorPage("Discord sign-in succeeded, but this account is not authorized to sign in to this console. If you believe it should be, contact this server's administrator.", "Not Authorized"));
   }
   // Re-check disable/forget state ONE MORE TIME, immediately before minting a
-  // session (review finding, upstream PR #202, 2026-09-06). The route-dispatch
+  // session. The route-dispatch
   // gate above (`/api/auth/discord/callback`'s entry check) only reflects
   // discordOAuthSoftDisabledInProcess as of the moment THIS request first
   // arrived -- everything between that gate and here (the rate limiter, the
@@ -9608,9 +9602,9 @@ async function handleOAuthCallback(req, res) {
   // this second check, a callback that was already in flight when Disable/
   // Forget was requested could still reach here and issue a real owner/admin/
   // moderator/player session AFTER the operator had already been told
-  // Discord sign-in was off -- exactly the sequence a reviewer reproduced.
-  // Checked the same way makeSession's public /api/auth/state does (line
-  // ~846): the in-process flag, not just the boot-time-stale config value.
+  // Discord sign-in was off -- exactly the race this check closes.
+  // Checked the same way the public /api/auth/state route does: the in-process
+  // flag, not just the boot-time-stale config value.
   if (config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess) {
     oauthCallbackRateLimiter.recordFailure(rateKey);
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, reason: "disabled_in_flight", userId: identity.userId });

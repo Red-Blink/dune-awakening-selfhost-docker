@@ -2,12 +2,12 @@
 
 **Status: Current, with one exception below.** Verified 2026-08-27 by
 upgrading a live install running v1.4.3 in place, with an authenticator
-already enrolled from an earlier build. The #676 correction immediately below
+already enrolled from an earlier build. The correction immediately below
 has NOT itself been verified against a live upgrade the same way — it
 describes the shipped UI structure, but treat it as unverified until someone
 actually walks through it end-to-end and updates this banner.
 
-**Correction (#676, this session):** Settings' authentication area was
+**Correction:** Settings' authentication area was
 restructured. Every specific instruction below that says "open **Settings →
 Two-Factor Authentication**" as a directly-visible control is still accurate
 **only while Discord OAuth is not configured**. Once it is, **Login Password**
@@ -642,8 +642,8 @@ are read again, so a change takes effect at the next sign-in at the latest.
 * The console password sign-in is not affected.
 * The first start after updating signs existing Discord users out once, so they
   pick up the cap.
-* The cap is the longest a removed role could keep working if a live re-check
-  (below) could not reach Discord.
+* The cap is a backstop; live re-checking (below) ends a removed role within
+  about a minute, or within 5 minutes if Discord is unreachable.
 
 **Live re-check.** While someone is signed in, the console also asks Discord
 every 30 seconds whether they still hold a console role. If a role was removed,

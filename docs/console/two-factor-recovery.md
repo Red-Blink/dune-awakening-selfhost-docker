@@ -15,7 +15,7 @@ automatically on your first password login after the flag was set; that is
 no longer true, following live-testing feedback that forcing every operator
 through enrollment with no opt-out was the wrong default.
 
-**Correction (#676):** if Discord OAuth is also configured, that Settings
+**Correction:** if Discord OAuth is also configured, that Settings
 control stays its own separately collapsible **Two-Factor Authentication**
 section (nothing merges it into a wrapping section) but moves further down
 the page, below Discord OAuth — it's still there, just demoted in prominence

@@ -26,9 +26,9 @@ type HostApp = {
   // this, the wizard could not tell "app credentials saved, mapping still in
   // progress" (the real "authorize" step) apart from "fully active, this
   // session just hasn't signed in with Discord yet" -- see the "active" step
-  // below, added after live UAT found the authorize step's "Set up Discord
-  // sign-in" / "Continue with Discord" copy rendering for an already-active
-  // integration (#676 follow-up UX finding).
+  // below, added so the authorize step does not show its "Set up Discord
+  // sign-in" / "Continue with Discord" copy for an already-active
+  // integration.
   mappingConfigured: boolean;
   adminRoleIds: string;
   moderatorRoleIds: string;
@@ -91,14 +91,14 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
   // application's credentials -- normal step derivation below has no other
   // way to reach that form once app.configured is true.
   const [forceReconfigure, setForceReconfigure] = useState(false);
-  // #676 §8: awareness, not a real proof-gate. At first-time setup the acting
+  // Awareness, not a real proof-gate. At first-time setup the acting
   // session is always password-tier (Discord OAuth can't exist yet), so this
   // is trivially satisfiable there -- its job is making sure the human does
   // not walk into "Tier 1 -> 4 blocked, don't know the password" later,
   // unknowingly. Shown on every reconfiguration too (not just first-time),
   // since it costs nothing and is a fine standing reminder either way.
   const [passwordAwarenessAcknowledged, setPasswordAwarenessAcknowledged] = useState(false);
-  // #676 §7: captured ONCE, from the first successful probe only -- whether
+  // Captured ONCE, from the first successful probe only -- whether
   // this was a genuine first-time configuration (unconfigured -> configured)
   // rather than a reconfiguration (e.g. "Change Application Credentials" on
   // an already-fully-configured install). This is the offer step's own
@@ -224,12 +224,11 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
       if (!adminRoleIds.trim()) throw new Error("Map an Admin role, or only you (the server owner) will be able to use the console through Discord.");
       const bad = [adminRoleIds, moderatorRoleIds, playerRoleIds].flatMap((v) => v.split(",").map((x) => x.trim()).filter(Boolean)).filter((x) => !SNOWFLAKE.test(x));
       if (bad.length) throw new Error(`Not a Discord role ID: ${bad.join(", ")}`);
-      // Layer 3 audit finding (#676 follow-up): the old manual Discord OAuth
-      // form (replaced by this wizard, #643) checked this instantly and
-      // locally; the server's own describeRoleTierConflicts (server.js) still
-      // enforces it either way, but without this the operator only finds out
-      // about a duplicate role mapping after a network round-trip instead of
-      // before clicking "Enable Discord Sign In" at all.
+      // The old manual Discord OAuth form (replaced by this wizard) checked this
+      // instantly and locally; the server's own describeRoleTierConflicts
+      // (server.js) still enforces it either way, but without this the operator
+      // only finds out about a duplicate role mapping after a network round-trip
+      // instead of before clicking "Enable Discord Sign In" at all.
       const tierLists: [string, string[]][] = [
         ["Admin", adminRoleIds.split(",").map((x) => x.trim()).filter(Boolean)],
         ["Moderator", moderatorRoleIds.split(",").map((x) => x.trim()).filter(Boolean)],
@@ -448,7 +447,7 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
                   type="button"
                   className="login-primary-button"
                   onClick={() => {
-                    // #676 §7: set ONLY at the moment the restart is actually
+                    // Set ONLY at the moment the restart is actually
                     // invoked (not at finalize() time) -- skipping this
                     // button (e.g. "Back to Settings" instead) must never
                     // set the marker, since the config change it refers to

@@ -132,13 +132,13 @@ async function discordJsonRequest(url, init, { fetchImpl, label }) {
   // discord.com brownout or an operator's egress-drop firewall hangs the whole
   // request for undici's multi-minute default -- a real DoS on the auth path.
   //
-  // #1339 (Layer 3 review): the timer used to be cleared as soon as fetchImpl()
-  // resolved headers, leaving response.json() with no bound at all -- a peer
-  // that sends headers then stalls the body hangs the body read for undici's
-  // default, defeating the bound this function's own comment claims to
-  // provide. The timer -- and the SAME AbortController -- now stays live
-  // across the whole request, fetch AND body read, and is cleared exactly
-  // once in `finally` regardless of which step threw.
+  // The timer -- and the SAME AbortController -- must stay live across the
+  // whole request, fetch AND body read, and be cleared exactly once in
+  // `finally` regardless of which step threw. Clearing it as soon as
+  // fetchImpl() resolved headers would leave response.json() with no bound at
+  // all: a peer that sends headers then stalls the body would hang the body
+  // read for undici's default, defeating the bound this function's own
+  // comment claims to provide.
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DISCORD_HTTP_TIMEOUT_MS);
   try {
@@ -230,7 +230,7 @@ export async function exchangeDiscordAuthCode({
   return token;
 }
 
-// #1340 (Layer 3 review): a single, unpaginated /users/@me/guilds call caps
+// A single, unpaginated /users/@me/guilds call caps
 // out at Discord's own 200-guild default/max `limit`, so a user in more than
 // 200 servers -- including a server owner or the configured home-guild
 // member -- could be missing from the list, silently denying sign-in

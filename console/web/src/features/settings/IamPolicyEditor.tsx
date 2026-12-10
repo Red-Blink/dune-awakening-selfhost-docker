@@ -320,8 +320,7 @@ export function IamPolicyEditor() {
     return result;
   }, [groupedActions, search, category]);
 
-  // Both early returns live here, AFTER every Hook above (review finding,
-  // upstream PR #202, 2026-09-06): this function previously returned the
+  // Both early returns live here, AFTER every Hook above: returning the
   // "Failed to load" error section immediately after the load effect, before
   // the six useMemo calls below it -- fine on the very FIRST render (which
   // always starts with catalog/loadError both false-ish and falls through to
@@ -339,13 +338,13 @@ export function IamPolicyEditor() {
   if (!catalog) return <section className="iam-editor-loading"><p className="loading-dots">Loading policies</p></section>;
 
   // Reads the live jsonText via a functional setJsonText update rather than
-  // the value captured in this closure (review finding): two toggles fired
+  // the value captured in this closure: two toggles fired
   // before React re-renders between them (e.g. a future bulk/"select all"
   // action calling this in a loop) would otherwise both compute `updated`
   // from the same stale text, and the second setJsonText call would silently
   // overwrite the first toggle's change. The branch decision below must read
-  // the same freshly-parsed `stmts`, not the outer `allowedActions` memo
-  // (second review finding, still live after the first fix): that memo is
+  // the same freshly-parsed `stmts`, not the outer `allowedActions` memo:
+  // that memo is
   // only current for the last completed render, so a second toggle in the
   // same tick would branch on stale state and could re-grant an action it
   // just revoked (or vice versa) instead of no-op'ing or reverting.

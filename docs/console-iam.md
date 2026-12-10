@@ -130,7 +130,7 @@ Updates that remove the owner's `settings:write` access are rejected so the loca
 | `players:repair` | gear, faction reputation, landsraad quests, login queue, vehicle decay, refuel, refill water |
 | `players:recover` | character recovery |
 
-**`players:mutate` is no longer in the catalog, but it still means what it meant.** See [Upgrading a policy that names a removed action](#upgrading-a-policy-that-names-a-removed-action) below. `owner` (`*`) still reaches everything. **Fork-specific note:** unlike upstream's default (`admin`: `players:*`, reaching everything), this fork's Tier 1 `admin` is deliberately narrowed to an explicit allow list plus a crown-jewel `Deny` -- see the Tier model below for exactly what `admin`/`moderator`/`player` reach.
+**`players:mutate` is no longer in the catalog, but it still means what it meant.** See [Upgrading a policy that names a removed action](#upgrading-a-policy-that-names-a-removed-action) below. `owner` (`*`) still reaches everything. **Note:** the Tier 1 `admin` policy does not reach everything: it is deliberately narrowed to an explicit allow list plus a crown-jewel `Deny`, rather than a bare `players:*` -- see the Tier model below for exactly what `admin`/`moderator`/`player` reach.
 
 `guilds:mutate` was split for the same reason. `DELETE /api/guilds/{guildId}` is **disband** — it destroys the guild — and it shared one action with promoting a member, so a roster fix and a deletion were the same grant.
 

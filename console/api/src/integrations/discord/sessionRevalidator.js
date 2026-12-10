@@ -1,4 +1,4 @@
-// #1355: live re-validation of Discord-derived console sessions.
+// Live re-validation of Discord-derived console sessions.
 //
 // A session's tier is fixed at sign-in. Without this, removing someone's Discord role (or
 // kicking them from the guild) leaves their console session working until it expires. This
@@ -13,11 +13,14 @@
 // Sessions with no token held (e.g. persisted across a restart) cannot be re-checked, so they
 // are revoked at the first sweep: fail closed. start() runs that first sweep at once, so a
 // restored session does not keep its stored tier for a whole interval after boot.
-// With no interval (re-validation off) no token is kept at all, and a token is dropped as soon
-// as its session ends (sign-out, revoke, Discord sign-in disabled).
+// With no interval (only possible when the revalidator is constructed directly; the console
+// config always supplies one) no token is kept at all. A token is dropped as soon as its session
+// ends through sign-out, revoke, or Discord sign-in being disabled or forgotten; a session that
+// ends any other way (for example it expires) has its token removed by the
+// next sweep.
 export function createSessionRevalidator({
   auth, fetchIdentity, resolveTier, intervalMs, staleGraceMs = 5 * 60 * 1000,
-  now = Date.now, audit = () => {}, setTimer = setInterval, clearTimer = clearInterval
+  now = Date.now, audit = () => {}, log = (line) => console.warn(line), setTimer = setInterval, clearTimer = clearInterval
 }) {
   const tokens = new Map(); // session id -> { accessToken, lastOkAt }
   const enabled = intervalMs > 0;
@@ -93,6 +96,15 @@ export function createSessionRevalidator({
     return "revoked";
   }
 
+  // One line: the operation and the error message only. The message is cut short and
+  // any Discord token held for the session is blanked out, so a secret never reaches the log.
+  const failureText = (error, secret) => {
+    let text = String(error?.message ?? error ?? "unknown error").slice(0, 200);
+    if (secret) text = text.split(secret).join("[redacted]");
+    return text;
+  };
+  const logFailure = (line) => { try { log(line); } catch { /* logging must never break the sweep */ } };
+
   async function sweep() {
     if (running) return;
     running = true;
@@ -100,9 +112,20 @@ export function createSessionRevalidator({
       const live = auth.listSessions().filter((s) => s.userId && !s.scope);
       const liveIds = new Set(live.map((s) => s.id));
       for (const id of tokens.keys()) if (!liveIds.has(id)) tokens.delete(id); // expired/signed out
+      // One bad session never stops the sweep. The first failure of a sweep is logged once
+      // (with how many sessions failed), so a persistent fault is visible without a line per
+      // session per tick.
+      let failures = 0;
+      let first = null;
       for (const entry of live) {
-        try { await checkOne(entry); } catch { /* one bad session never stops the sweep */ }
+        try {
+          await checkOne(entry);
+        } catch (error) {
+          failures += 1;
+          if (!first) first = { id: String(entry.id).slice(0, 8), text: failureText(error, tokens.get(entry.id)?.accessToken) };
+        }
       }
+      if (first) logFailure(`[session-revalidator] re-check failed for session ${first.id}... (${failures} of ${live.length} this sweep): ${first.text}`);
     } finally {
       running = false;
     }
@@ -110,9 +133,10 @@ export function createSessionRevalidator({
 
   function start() {
     if (timer || !enabled) return;
-    timer = setTimer(() => { sweep(); }, intervalMs);
+    const sweepAndLog = () => sweep().catch((error) => logFailure(`[session-revalidator] sweep failed: ${failureText(error)}`));
+    timer = setTimer(() => { sweepAndLog(); }, intervalMs);
     timer.unref?.();
-    sweep().catch(() => {}); // sessions restored from disk hold no token: end them now, not one interval from now
+    sweepAndLog(); // sessions restored from disk hold no token: end them now, not one interval from now
   }
   function stop() { if (timer) { clearTimer(timer); timer = null; } }
 

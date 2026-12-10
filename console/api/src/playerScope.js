@@ -1,4 +1,4 @@
-// Deny-by-default route allowlist for the `player` console tier (#1276).
+// Deny-by-default route allowlist for the `player` console tier.
 //
 // Operator contract: a `player` session sees only its own character, the
 // bases/vehicles/storage it owns (permission rank 1, not co-owner or shared),
@@ -32,8 +32,7 @@ const PLAYER_EXACT_GET_ROUTES = new Set([
   "/api/players/search",
   "/api/guilds",
   // No /api/map/* routes: the player tier has no Live Map (operator decision,
-  // #1276).
-  // Owned assets: the handlers force the caller's own id and rank-1 access,
+  // No /api/map/* routes: the player tier has no Live Map (operator decision).
   // ignore any client-supplied filter and strip other players' names.
   "/api/bases",
   "/api/vehicles",
@@ -85,7 +84,7 @@ export function playerMayCall(method, path) {
 
 // Bases and vehicles list rows carry `shared_with`: the names and ranks of every
 // other player with access. A player may see the assets they own, never who
-// else is on them (#1276).
+// else is on them.
 //
 // The same view also drops what is not the caller's: totalVehicles is a count
 // over every vehicle on the server, and a failed query's `reason` carries raw

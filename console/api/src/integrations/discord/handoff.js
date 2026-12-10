@@ -16,10 +16,9 @@
 // replays within the window.
 
 import { createHmac } from "node:crypto";
-// #1345 (Layer 3 review): this file used to re-implement constantTimeStringEqual
-// verbatim -- oauth.js already exports it, and hostedBotOAuth.js/autoInvite.js
-// already import it from there. Three independently-maintained copies of a
-// security-sensitive comparison is exactly how a future hardening lands in
+// Uses oauth.js's constantTimeStringEqual (hostedBotOAuth.js and autoInvite.js
+// import it from there too) rather than a local copy: independently-maintained
+// copies of a security-sensitive comparison are how a future hardening lands in
 // one and not the others.
 import { constantTimeStringEqual } from "./oauth.js";
 
@@ -122,11 +121,10 @@ function liveHandoff(config) {
       return { tier: "", reason: "invalid_user_id" };
     }
 
-    // #1339 (Layer 3 review): the timer used to be cleared in `finally` as
-    // soon as fetchImpl() resolved HEADERS, leaving response.json() below --
-    // the actual body read -- with no bound. The timer now stays live
-    // (cleared exactly once, in the outer `finally`) across the whole
-    // request, headers AND body.
+    // The timer must stay live across the whole request, headers AND body, and
+    // be cleared exactly once, in the outer `finally`: clearing it as soon as
+    // fetchImpl() resolved HEADERS would leave response.json() below -- the
+    // actual body read -- with no bound.
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), HTTP_TIMEOUT_MS);
     try {

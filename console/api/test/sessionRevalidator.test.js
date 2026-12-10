@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createSessionRevalidator } from "../src/integrations/discord/sessionRevalidator.js";
 
-function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ tier: "admin", source: "roles" }), intervalMs = 30000, setTimer } = {}) {
+function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ tier: "admin", source: "roles" }), intervalMs = 30000, setTimer, log } = {}) {
   let clock = 1_000_000;
   const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: "admin", scope: null }]]);
   const events = [];
@@ -15,6 +15,7 @@ function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ 
   const rev = createSessionRevalidator({
     auth, fetchIdentity: (t) => r.fetchIdentity(t), resolveTier: (i) => r.resolveTier(i), intervalMs,
     ...(setTimer ? { setTimer } : {}),
+    ...(log ? { log } : {}),
     now: () => clock, audit: (e, d) => events.push([e, d.reason || d.to])
   });
   rev.remember("s1", "tok");
@@ -170,4 +171,65 @@ test("a revoked session's token is deleted", async () => {
   r.resolveTier = async () => ({ tier: "", reason: "x" });
   await rev.sweep(); await rev.sweep();
   assert.equal(rev._tokens.size, 0);
+});
+
+const tick = () => new Promise((resolve) => setImmediate(resolve));
+
+test("a failing sweep is logged by start() and by the timer tick, never an unhandled rejection", async () => {
+  const lines = [];
+  let fire;
+  const rev = createSessionRevalidator({
+    auth: { listSessions: () => { throw new Error("listing failed"); }, invalidateSession() {}, setSessionTier() {} },
+    fetchIdentity: async () => ({}), resolveTier: async () => ({}), intervalMs: 1000,
+    setTimer: (fn) => { fire = fn; return { unref() {} }; }, log: (line) => lines.push(line)
+  });
+  const unhandled = [];
+  const onUnhandled = (reason) => unhandled.push(reason);
+  process.on("unhandledRejection", onUnhandled);
+  try {
+    rev.start();
+    await tick();
+    assert.equal(lines.length, 1, "start() logs its first sweep failure");
+    fire();
+    await tick(); await tick();
+    assert.equal(lines.length, 2, "a timer tick logs too");
+    assert.match(lines[1], /^\[session-revalidator\] sweep failed: listing failed$/);
+    assert.deepEqual(unhandled, []);
+  } finally {
+    process.off("unhandledRejection", onUnhandled);
+    rev.stop();
+  }
+});
+
+test("a session whose check throws is logged once per sweep (id prefix and message only, token blanked) and the sweep carries on", async () => {
+  const lines = [];
+  const sessions = new Map([
+    ["abcdefghijkl", { id: "abcdefghijkl", userId: "u1", tier: "admin", scope: null }],
+    ["mnopqrstuvwx", { id: "mnopqrstuvwx", userId: "u2", tier: "admin", scope: null }],
+    ["good-session", { id: "good-session", userId: "u3", tier: "admin", scope: null }]
+  ]);
+  const checked = [];
+  const rev = createSessionRevalidator({
+    auth: {
+      listSessions: () => [...sessions.values()],
+      invalidateSession: (id) => sessions.delete(id),
+      // The only call checkOne does not wrap: a demotion write that blows up.
+      setSessionTier: (id) => { if (id !== "good-session") throw new Error("write failed for SECRET-TOKEN-A"); return true; }
+    },
+    fetchIdentity: async (token) => { checked.push(token); return { userId: "x" }; },
+    resolveTier: async () => ({ tier: "player" }),
+    intervalMs: 1000, log: (line) => lines.push(line), audit: () => {}
+  });
+  rev.remember("abcdefghijkl", "SECRET-TOKEN-A");
+  rev.remember("mnopqrstuvwx", "SECRET-TOKEN-B");
+  rev.remember("good-session", "SECRET-TOKEN-C");
+  await rev.sweep();
+  assert.deepEqual(checked, ["SECRET-TOKEN-A", "SECRET-TOKEN-B", "SECRET-TOKEN-C"], "every session was still checked");
+  assert.equal(lines.length, 1, "one line per sweep, not one per failing session");
+  assert.match(lines[0], /session abcdefgh\.\.\./);
+  assert.match(lines[0], /2 of 3/);
+  assert.match(lines[0], /write failed for \[redacted\]/);
+  assert.doesNotMatch(lines[0], /SECRET-TOKEN|ijkl/);
+  await rev.sweep();
+  assert.equal(lines.length, 2, "the next sweep logs again, once");
 });

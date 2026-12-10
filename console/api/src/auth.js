@@ -45,7 +45,7 @@ export function createAuth(config) {
   const sessions = new Map();
   const now = config.now || (() => Date.now());
 
-  // Finding #1355: a Discord-derived session (userId set) carries a tier that was
+  // A Discord-derived session (userId set) carries a tier that was
   // resolved ONCE at sign-in, and the idle expiry slides on every request, so a
   // role removed or a member who left the guild would keep that tier forever. An
   // ABSOLUTE expiry (never extended by activity) bounds that lag: after it, the
@@ -147,7 +147,7 @@ export function createAuth(config) {
         if (!Number.isFinite(expiresAt) || expiresAt < currentNow) continue;
         if (!entry.mac || !constantTimeStringEqual(sessionMac(entry), entry.mac)) continue;
         // A Discord-derived session written before the absolute cap existed has no
-        // cap to enforce: drop it so the user re-signs in once and gets one (#1355).
+        // cap to enforce: drop it so the user re-signs in once and gets one.
         const absoluteExpiresAt = Number(entry.absoluteExpiresAt);
         if (entry.userId && DISCORD_SESSION_MAX_AGE_MS > 0 && !Number.isFinite(absoluteExpiresAt)) continue;
         if (Number.isFinite(absoluteExpiresAt) && absoluteExpiresAt < currentNow) continue;
@@ -257,7 +257,7 @@ export function createAuth(config) {
     return session;
   }
 
-  // #1355 live re-validation support. Copies only: callers never receive the live object.
+  // Live re-validation support. Copies only: callers never receive the live object.
   function listSessions() {
     const out = [];
     for (const session of sessions.values()) {

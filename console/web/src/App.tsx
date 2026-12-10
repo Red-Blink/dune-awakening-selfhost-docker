@@ -560,7 +560,7 @@ export function App() {
   // the session in a wizard it cannot use and cannot leave.
   const meLoaded = access.phase !== "loading";
   // True when /api/auth/me itself failed (transient network blip, 500) rather
-  // than answered with zero actions (review finding). allowedActions.length is
+  // than answered with zero actions. allowedActions.length is
   // 0 in BOTH cases, so the setup-gate effect below cannot tell "we know this
   // tier can reach nothing" from "we don't know anything" without this flag --
   // conflating them fell through to calling setupApi.state() blindly on a
@@ -569,7 +569,7 @@ export function App() {
   const meFetchFailed = access.phase === "error";
   const userInfo = access.user;
   const allowedTabs = useMemo(() => ALL_TABS.filter(page => tabAllowedForTier(page, userInfo?.tier) && canOpenPage(page, access, discordSignInAvailable)), [access, discordSignInAvailable]);
-  // #676 §7: the guided offer screen. Shown at most once, consumed the
+  // The guided offer screen. Shown at most once, consumed the
   // moment a real Discord login (not password) lands with the marker
   // DiscordSetupWizard's own "done" step set right before its restart --
   // see the /api/auth/me effect below for where this actually fires.
@@ -667,7 +667,7 @@ export function App() {
         if (cancelled) return;
         if (!res.user || !Array.isArray(res.allowedActions) || !res.allowedActions.every(action => typeof action === "string")) throw new Error("Invalid access response.");
         setConsoleAccess("ready", { username: res.user.username, displayName: res.user.displayName || res.user.username, tier: res.user.tier }, res.allowedActions);
-        // #676 §7: consumed at most once, the first time a session lands
+        // Consumed at most once, the first time a session lands
         // here with the marker present. "local-owner" is the server's own
         // literal fallback for a password/TOTP session's empty userId
         // (server.js /api/auth/me route) -- anything else is a real Discord
