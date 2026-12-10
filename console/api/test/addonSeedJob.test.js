@@ -349,9 +349,9 @@ test("bundled plan: the three categories cover exactly the ranked rows", () => {
     }
   }
   assert.equal(counts[2], 1123, "augment items and supported augment schematics");
-  assert.equal(counts[3], 650, "ranked armor including stillsuits and radiation suits");
-  assert.equal(counts[5], 605, "ranked weapons");
-  assert.equal(counts[1], plan.rows.length - 1123 - 650 - 605, "everything else keeps the base multiplier");
+  assert.equal(counts[3], 715, "ranked armor including stillsuits and radiation suits");
+  assert.equal(counts[5], 630, "ranked weapons");
+  assert.equal(counts[1], plan.rows.length - 1123 - 715 - 630, "everything else keeps the base multiplier");
 });
 
 test("bundled plan lists augment schematics only at supported item grades", () => {

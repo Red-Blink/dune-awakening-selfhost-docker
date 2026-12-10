@@ -4,13 +4,15 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { buildMarketSeedSql, executeSeedRun, executeUnseedRun, loadMarketSeedPlan } from "../src/addonSeedJob.js";
-import { loadBuybackSeedPlan, readSeedSchedule } from "../src/addonJobs.js";
+import { loadBuybackSeedPlan, probeBuybackEligibility, readSeedSchedule, saveBuybackSchedule } from "../src/addonJobs.js";
 import {
   marketContentPackStatus,
   mergeBuybackSeedPlanWithOverrides,
   mergeMarketSeedPlanWithOverrides,
   readExcludedTemplateIds,
-  readUnsafeTemplateIds
+  readMarketItemOverrides,
+  readUnsafeTemplateIds,
+  saveMarketItemOverrides
 } from "../src/services/marketItemOverrides.js";
 import { MARKET_CONTENT_PACKS, marketCategoryMaskForBuild } from "../src/services/marketContentPacks.js";
 import { actionForRoute } from "../src/actions.js";
@@ -74,7 +76,7 @@ function runDeps(backups, sqlRow) {
 const fakeDb = { query: async () => ({ rows: [] }), transaction: async (fn) => fn({ query: async () => ({ rows: [] }) }) };
 
 test("safety backups default on when the settings file is missing, corrupt, or not an explicit false", withRepo((config) => {
-  assert.deepEqual(readMarketBotSettings(config), { safetyBackups: true, contentPacks: [] });
+  assert.deepEqual(readMarketBotSettings(config), { safetyBackups: true, contentPacks: [], vendorOnlyBuyback: false });
   writeRawSettings(config, "{not json");
   assert.equal(marketBotSafetyBackupsEnabled(config), true);
   writeRawSettings(config, JSON.stringify({ safetyBackups: "false" }));
@@ -90,9 +92,9 @@ test("disabling safety backups requires the confirmation phrase; re-enabling doe
 
   disableBackups(config);
   assert.equal(marketBotSafetyBackupsEnabled(config), false);
-  assert.deepEqual(JSON.parse(readFileSync(marketBotSettingsPath(config), "utf8")), { safetyBackups: false, contentPacks: [] });
+  assert.deepEqual(JSON.parse(readFileSync(marketBotSettingsPath(config), "utf8")), { safetyBackups: false, contentPacks: [], vendorOnlyBuyback: false });
 
-  assert.deepEqual(saveMarketBotSettings(config, { safetyBackups: true }), { safetyBackups: true, contentPacks: [] });
+  assert.deepEqual(saveMarketBotSettings(config, { safetyBackups: true }), { safetyBackups: true, contentPacks: [], vendorOnlyBuyback: false });
   assert.equal(marketBotSafetyBackupsEnabled(config), true);
 }));
 
@@ -116,9 +118,9 @@ test("content packs default off and fail closed on anything but a known id", wit
 test("saving one setting keeps the other", withRepo((config) => {
   saveMarketBotSettings(config, { contentPacks: ["1.6.0"] });
   disableBackups(config);
-  assert.deepEqual(readMarketBotSettings(config), { safetyBackups: false, contentPacks: ["1.6.0"] });
+  assert.deepEqual(readMarketBotSettings(config), { safetyBackups: false, contentPacks: ["1.6.0"], vendorOnlyBuyback: false });
   saveMarketBotSettings(config, { contentPacks: [] });
-  assert.deepEqual(readMarketBotSettings(config), { safetyBackups: false, contentPacks: [] });
+  assert.deepEqual(readMarketBotSettings(config), { safetyBackups: false, contentPacks: [], vendorOnlyBuyback: false });
 }));
 
 test("reseed and buyback leave out a content pack until it is switched on", withRepo(async (config) => {
@@ -183,7 +185,7 @@ test("every content tag in the bundled plan is a known pack and the base plan st
     packOf.set(row.template_id, row.content);
   }
   const tagged = [...packOf].filter(([, pack]) => pack === "1.6.0").map(([id]) => id);
-  assert.equal(tagged.length, 285);
+  assert.equal(tagged.length, 318);
   const excluded = [...plan.unsafe_template_ids, ...tagged];
   const merged = mergeMarketSeedPlanWithOverrides(loadMarketSeedPlan({ repoRoot }), {}, excluded);
   const sql = buildMarketSeedSql(merged, { exchangeId: "42", priceMultiplier: 5 });
@@ -191,15 +193,57 @@ test("every content tag in the bundled plan is a known pack and the base plan st
   for (const id of tagged) assert.ok(!sql.includes(`'${id}'`), id);
 });
 
+test("vendor-only buyback defaults off and only an explicit true turns it on", withRepo((config) => {
+  for (const raw of ['{"vendorOnlyBuyback":"true"}', '{"vendorOnlyBuyback":1}', "{not json", "{}"]) {
+    writeRawSettings(config, raw);
+    assert.equal(readMarketBotSettings(config).vendorOnlyBuyback, false, raw);
+  }
+  assert.throws(() => saveMarketBotSettings(config, { vendorOnlyBuyback: "yes" }), /vendorOnlyBuyback must be true or false/);
+  assert.equal(saveMarketBotSettings(config, { vendorOnlyBuyback: true }).vendorOnlyBuyback, true);
+  assert.equal(saveMarketBotSettings(config, { contentPacks: ["1.6.0"] }).vendorOnlyBuyback, true, "another save keeps it");
+}));
+
+test("vendor-only schematics start off and buyback skips them until the setting allows it", withRepo(async (config) => {
+  const planPath = join(config.repoRoot, "runtime/data/market-seed-plan.json");
+  writeFileSync(planPath, JSON.stringify({
+    ...SAMPLE_PLAN,
+    rows: [
+      ...SAMPLE_PLAN.rows,
+      { template_id: "VendorSchem", display_name: "Vendor Schematic", kind: "schematic", stack_size: 1, price: 5000, category_mask: 1, category_depth: 1, quality_level: 1, listings: 2, content: "1.6.0", enabled: false }
+    ],
+    vendor_pricing: { polar_cap_scrip_or_ice_templates: ["VendorSchem"] }
+  }));
+  saveMarketBotSettings(config, { contentPacks: ["1.6.0"] });
+  saveBuybackSchedule(config, { exchangeId: "42" });
+  const probes = [];
+  const db = {
+    query: async (sql) => { probes.push(String(sql?.text ?? sql)); return { rows: [{ eligible: "0" }] }; },
+    transaction: async (fn) => fn(db)
+  };
+  const seededIds = () => mergeMarketSeedPlanWithOverrides(loadMarketSeedPlan(config), readMarketItemOverrides(config.repoRoot), readExcludedTemplateIds(config)).rows.map((row) => row.templateId);
+  const probe = async () => { probes.length = 0; await probeBuybackEligibility(config, db, {}); return probes.join("\n"); };
+
+  saveMarketItemOverrides(config.repoRoot, {});
+  assert.ok(!seededIds().includes("VendorSchem"), "the bundled row starts off");
+  assert.doesNotMatch(await probe(), /VendorSchem/);
+
+  saveMarketItemOverrides(config.repoRoot, { overrides: { VendorSchem: { 1: { enabled: true, price: 7000 } } } });
+  assert.ok(seededIds().includes("VendorSchem"), "switching the row on lists it");
+  assert.doesNotMatch(await probe(), /VendorSchem/, "buyback still skips it");
+
+  saveMarketBotSettings(config, { vendorOnlyBuyback: true });
+  assert.match(await probe(), /'VendorSchem'/);
+}));
+
 test("the settings route requires market write permission", () => {
   assert.equal(actionForRoute("/api/exchange/market/settings", "POST"), "exchange:market-write");
 });
 
 test("market bot status reports the safety backup setting", withRepo(async (config) => {
   const db = { query: async () => ({ rows: [{ exists: true }] }) };
-  assert.deepEqual((await marketBotStatus(config, db)).settings, { safetyBackups: true, contentPacks: [] });
+  assert.deepEqual((await marketBotStatus(config, db)).settings, { safetyBackups: true, contentPacks: [], vendorOnlyBuyback: false });
   disableBackups(config);
-  assert.deepEqual((await marketBotStatus(config, db)).settings, { safetyBackups: false, contentPacks: [] });
+  assert.deepEqual((await marketBotStatus(config, db)).settings, { safetyBackups: false, contentPacks: [], vendorOnlyBuyback: false });
 }));
 
 test("reseed backs up by default and skips the backup when disabled", withRepo(async (config) => {

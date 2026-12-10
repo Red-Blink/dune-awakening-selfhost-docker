@@ -16,6 +16,7 @@ export type MarketBotItemRow = {
   isNew: boolean;
   unsafe: boolean;
   content?: string;
+  vendorOnly?: boolean;
 };
 
 export type MarketBotItemsResponse = {
