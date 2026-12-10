@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mapsApi } from "../../api/maps";
 import { MapsPanel } from "./MapsPanel";
@@ -163,5 +163,61 @@ describe("Maps page for a role that can only read maps", () => {
     const api = stubReadOnly();
     renderMapsPanel();
     await waitFor(() => expect(api.sietches).toHaveBeenCalled());
+  });
+});
+
+describe("Map editor controls follow the write grants", () => {
+  function stubMap(map: string, services: string) {
+    const api = stubMapsApi();
+    api.status.mockResolvedValue({
+      maps: { stdout: JSON.stringify({ maps: [{ map, status: "Ready", mode: "Dynamic", memory: "16 GB" }] }) },
+      services: { stdout: services }, readiness: { stdout: "" }
+    });
+    return api;
+  }
+  async function openEditor(rowText: string) {
+    const row = (await screen.findAllByText(rowText)).map((node) => node.closest("tr")).find(Boolean) as HTMLElement;
+    fireEvent.click(await within(row).findByRole("button", { name: "Edit" }));
+    return document.querySelector(".inline-edit-panel") as HTMLElement;
+  }
+
+  it("shows no GB unit beside a memory field the role cannot see", async () => {
+    setConsoleAccess("ready", { username: "viewer", displayName: "Viewer", tier: "moderator" }, ["maps:read"]);
+    stubMap("Survival_1", "1 | Survival_1 | 0 | Hagga Basin | survival-1 | 7781 | 7891 | t | t");
+    renderMapsPanel();
+    const editor = await openEditor("Survival_1");
+    expect(editor).toBeTruthy();
+    expect(editor.querySelector(".memory-number-field")).toBeNull();
+    expect(editor.querySelector(".unit-label")).toBeNull();
+  });
+
+  it("keeps the GB unit with the memory field for a role that can edit it", async () => {
+    setConsoleAccess("ready", { username: "ops", displayName: "Ops", tier: "admin" }, ["maps:read", "maps:write-config"]);
+    stubMap("Survival_1", "1 | Survival_1 | 0 | Hagga Basin | survival-1 | 7781 | 7891 | t | t");
+    renderMapsPanel();
+    const editor = await openEditor("Survival_1");
+    expect(editor.querySelector(".memory-number-field")).toBeTruthy();
+    expect(editor.querySelector(".unit-label")).toHaveTextContent("GB");
+  });
+
+  it("disables the Deep Desert layout choices without deepdesert:write", async () => {
+    setConsoleAccess("ready", { username: "viewer", displayName: "Viewer", tier: "moderator" }, ["maps:read"]);
+    stubMap("DeepDesert_1", "8 | DeepDesert_1 | 0 | DeepDesert_0 | a1 | 7780 | 7890 | t | t");
+    renderMapsPanel();
+    const editor = await openEditor("Deep Desert");
+    const group = within(editor).getByRole("radiogroup", { name: "Deep Desert instances" });
+    const choices = within(group).getAllByRole("radio");
+    expect(choices).toHaveLength(3);
+    for (const choice of choices) expect(choice).toBeDisabled();
+    expect(within(editor).queryByRole("button", { name: "Apply Layout" })).toBeNull();
+  });
+
+  it("lets a role with deepdesert:write pick a Deep Desert layout", async () => {
+    setConsoleAccess("ready", { username: "ops", displayName: "Ops", tier: "admin" }, ["maps:read", "deepdesert:write"]);
+    stubMap("DeepDesert_1", "8 | DeepDesert_1 | 0 | DeepDesert_0 | a1 | 7780 | 7890 | t | t");
+    renderMapsPanel();
+    const editor = await openEditor("Deep Desert");
+    const group = within(editor).getByRole("radiogroup", { name: "Deep Desert instances" });
+    for (const choice of within(group).getAllByRole("radio")) expect(choice).toBeEnabled();
   });
 });
