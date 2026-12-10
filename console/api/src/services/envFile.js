@@ -6,9 +6,10 @@ import { resolve } from "node:path";
 // directory toggle, and -- once shipped -- Settings' Discord OAuth
 // disable/enable/forget) shares this one module. Without serialization, two
 // concurrent requests each do read -> mutate -> write independently; whichever
-// write lands second silently discards the first. A single in-process queue is sufficient: every writer runs in
-// this same Node process, there is no multi-process/multi-host contention to
-// solve, only interleaved requests within one event loop.
+// write lands second silently discards the first. A single in-process queue is
+// sufficient: every writer runs in this same Node process, there is no
+// multi-process/multi-host contention to solve, only interleaved requests
+// within one event loop.
 let writeQueue = Promise.resolve();
 
 function enqueue(fn) {
@@ -37,9 +38,9 @@ export function updateEnvFileValues(repoRoot, entries) {
     // every newly-added key -- and on a sequential per-key loop (e.g. the
     // guided Discord setup wizard writing one field per call), each call saw
     // the previous call's freshly blank-line-prefixed file and repeated the
-    // mistake, producing a blank line before every field but the first. Only trailing blanks are stripped here -- a
-    // deliberate blank line between two existing keys elsewhere in the file is
-    // untouched.
+    // mistake, producing a blank line before every field but the first. Only
+    // trailing blanks are stripped here -- a deliberate blank line between two
+    // existing keys elsewhere in the file is untouched.
     while (current.length && current[current.length - 1] === "") current.pop();
     const updates = new Map(normalizedEntries);
     const present = new Set();
@@ -63,17 +64,21 @@ export function updateEnvFileValues(repoRoot, entries) {
     const tempPath = `${envPath}.${process.pid}.tmp`;
     // An existing file keeps whatever mode and owner the operator gave it (for
     // example a tighter 0600); only a newly created file gets the default mode.
+    // If an existing file cannot be examined, fall back to the tight mode
+    // rather than widening a file that holds secrets.
     let mode = 0o644;
     let owner = null;
     try {
-      if (existsSync(envPath)) {
-        const stat = statSync(envPath);
-        mode = stat.mode & 0o777;
-        owner = { uid: stat.uid, gid: stat.gid };
-      }
-    } catch { /* keep the default */ }
-    writeFileSync(tempPath, `${next.join("\n")}\n`, { mode });
+      const stat = statSync(envPath);
+      mode = stat.mode & 0o777;
+      owner = { uid: stat.uid, gid: stat.gid };
+    } catch (error) {
+      // No file yet means a new file; any other failure means the file exists
+      // but cannot be examined.
+      if (error?.code !== "ENOENT") mode = 0o600;
+    }
     try {
+      writeFileSync(tempPath, `${next.join("\n")}\n`, { mode });
       // The temp file is created with `mode`, but the process umask can mask
       // that at creation time (chmod is not masked), so re-assert it. This is
       // best-effort: a chmod failure on a restrictive filesystem or container
@@ -85,14 +90,26 @@ export function updateEnvFileValues(repoRoot, entries) {
       try { chmodSync(tempPath, mode); } catch { /* best-effort re-assert; the write still completes */ }
       // A console running as root would otherwise turn an operator-owned .env
       // into a root-owned one; give the new file the old file's owner. Also
-      // best-effort (an unprivileged process may not be allowed to).
+      // best-effort (an unprivileged process may not be allowed to); a failure
+      // is logged once, with the error code only.
       if (owner) {
-        try { chownSync(tempPath, owner.uid, owner.gid); } catch { /* keep the process's own owner */ }
+        try {
+          chownSync(tempPath, owner.uid, owner.gid);
+        } catch (error) {
+          console.warn(`.env write: could not copy the file owner (chown, ${error?.code || "unknown error"}); the new file keeps the console's owner.`);
+        }
       }
       renameSync(tempPath, envPath);
     } catch (error) {
-      // Do not leave the temp file (which holds secrets) behind when the rename fails.
-      try { unlinkSync(tempPath); } catch { /* already gone */ }
+      // Do not leave the temp file (which holds secrets) behind when the write
+      // or the rename fails. A failure to remove it is logged, code only.
+      try {
+        unlinkSync(tempPath);
+      } catch (unlinkError) {
+        if (unlinkError?.code !== "ENOENT") {
+          console.warn(`.env write: could not remove the temporary file (unlink, ${unlinkError?.code || "unknown error"}).`);
+        }
+      }
       throw error;
     }
   });

@@ -389,3 +389,133 @@ test("updateEnvFileValues: the new file is given the existing .env's owner, and 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+// A write that fails part-way (a full disk) must not leave the secrets-bearing
+// temp file behind: the write has to sit inside the block that removes it.
+test("updateEnvFileValues: a partial write failure (ENOSPC) removes the temp file and leaves .env untouched", { skip: !posix }, async (t) => {
+  if (typeof t.mock.module !== "function") {
+    t.skip("requires node --experimental-test-module-mocks (Node >=22.3)");
+    return;
+  }
+  const root = mkdtempSync(join(tmpdir(), "envfile-enospc-"));
+  try {
+    const envPath = join(root, ".env");
+    writeFileSync(envPath, "SECRET=original\n");
+    t.mock.module("node:fs", {
+      namedExports: {
+        ...fsModule,
+        writeFileSync: (path, data, options) => {
+          fsModule.writeFileSync(path, "SECRET=par", options);
+          const error = new Error("ENOSPC: no space left on device");
+          error.code = "ENOSPC";
+          throw error;
+        },
+      },
+    });
+    const isolated = await import(`../src/services/envFile.js?enospc-test=${Date.now()}`);
+    await assert.rejects(() => isolated.updateEnvFileValues(root, { SECRET: "new" }), /ENOSPC/);
+    assert.equal(readFileSync(envPath, "utf8"), "SECRET=original\n");
+    assert.deepEqual(readdirSync(root).filter((name) => name.includes(".tmp")), [], "the partial temp file must not be left behind");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("updateEnvFileValues: a failed chown logs one warning with the error code only, and no warning when there is no owner to copy", { skip: !posix }, async (t) => {
+  if (typeof t.mock.module !== "function") {
+    t.skip("requires node --experimental-test-module-mocks (Node >=22.3)");
+    return;
+  }
+  const root = mkdtempSync(join(tmpdir(), "envfile-chown-log-"));
+  try {
+    const envPath = join(root, ".env");
+    const warnings = [];
+    t.mock.method(console, "warn", (...args) => { warnings.push(args.join(" ")); });
+    t.mock.module("node:fs", {
+      namedExports: {
+        ...fsModule,
+        chownSync: () => {
+          const error = new Error("EPERM: operation not permitted, secret-value-in-message");
+          error.code = "EPERM";
+          throw error;
+        },
+      },
+    });
+    const isolated = await import(`../src/services/envFile.js?chown-log-test=${Date.now()}`);
+    await isolated.updateEnvFileValues(root, { FRESH: "1" });
+    assert.deepEqual(warnings, [], "a new file has no owner to copy, so nothing is attempted or logged");
+    writeFileSync(envPath, "A=1\n");
+    await isolated.updateEnvFileValues(root, { B: "2" });
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /chown/);
+    assert.match(warnings[0], /EPERM/);
+    assert.doesNotMatch(warnings[0], /secret-value-in-message/);
+    assert.equal(readFileSync(envPath, "utf8"), "A=1\nB=2\n");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("updateEnvFileValues: an existing .env that cannot be stat'ed is rewritten as 0600, never widened to 0644", { skip: !posix }, async (t) => {
+  if (typeof t.mock.module !== "function") {
+    t.skip("requires node --experimental-test-module-mocks (Node >=22.3)");
+    return;
+  }
+  const root = mkdtempSync(join(tmpdir(), "envfile-stat-fail-"));
+  try {
+    const envPath = join(root, ".env");
+    writeFileSync(envPath, "A=1\n");
+    chmodSync(envPath, 0o600);
+    t.mock.module("node:fs", {
+      namedExports: {
+        ...fsModule,
+        statSync: () => {
+          const error = new Error("EACCES: simulated");
+          error.code = "EACCES";
+          throw error;
+        },
+      },
+    });
+    const isolated = await import(`../src/services/envFile.js?stat-fail-test=${Date.now()}`);
+    await isolated.updateEnvFileValues(root, { B: "2" });
+    assert.equal(fsModule.statSync(envPath).mode & 0o777, 0o600);
+    assert.equal(readFileSync(envPath, "utf8"), "A=1\nB=2\n");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("updateEnvFileValues: a failed cleanup unlink is logged by code; a missing temp file is not", { skip: !posix }, async (t) => {
+  if (typeof t.mock.module !== "function") {
+    t.skip("requires node --experimental-test-module-mocks (Node >=22.3)");
+    return;
+  }
+  const root = mkdtempSync(join(tmpdir(), "envfile-unlink-log-"));
+  try {
+    writeFileSync(join(root, ".env"), "A=1\n");
+    const warnings = [];
+    t.mock.method(console, "warn", (...args) => { warnings.push(args.join(" ")); });
+    let unlinkCode = "EPERM";
+    t.mock.module("node:fs", {
+      namedExports: {
+        ...fsModule,
+        renameSync: () => { throw new Error("EXDEV: simulated rename failure"); },
+        unlinkSync: () => {
+          const error = new Error(`${unlinkCode}: simulated`);
+          error.code = unlinkCode;
+          throw error;
+        },
+      },
+    });
+    const isolated = await import(`../src/services/envFile.js?unlink-log-test=${Date.now()}`);
+    await assert.rejects(() => isolated.updateEnvFileValues(root, { B: "2" }), /EXDEV/);
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /unlink/);
+    assert.match(warnings[0], /EPERM/);
+    unlinkCode = "ENOENT";
+    await assert.rejects(() => isolated.updateEnvFileValues(root, { B: "2" }), /EXDEV/);
+    assert.equal(warnings.length, 1, "ENOENT means the temp file is already gone and is not logged");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
