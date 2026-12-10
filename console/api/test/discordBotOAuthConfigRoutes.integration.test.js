@@ -10,7 +10,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, readFileSync, readdirSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -331,6 +331,67 @@ test("POST /api/settings/discord-bot/oauth-secret says so when the new secret is
     assert.match(readFileSync(join(tempDir, ".env"), "utf8"), /old-secret-copy-in-env/, ".env is untouched");
     assert.match(console_.logs(), /settings\.discord-bot\.oauth-secret failed: /);
     assert.ok(!console_.logs().includes("a-real-looking-client-secret-value"), "the secret is never logged");
+  } finally {
+    await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+// Preloaded into the console: moving a file into place as the client secret
+// file fails, as it would on a full disk.
+const SECRET_FILE_REPLACE_FAILS = `
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const rename = fs.renameSync;
+fs.renameSync = (from, to) => {
+  if (String(to).endsWith("discord-hosted-bot-oauth-client-secret.txt")) throw Object.assign(new Error("no space left on device"), { code: "ENOSPC" });
+  return rename(from, to);
+};
+syncBuiltinESMExports();
+`;
+
+test("POST /api/settings/discord-bot/oauth-secret leaves the old secret file intact and no temp file behind when the write fails", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-secret-keepold-"));
+  const preload = join(tempDir, "secret-file-replace-fails.mjs");
+  writeFileSync(preload, SECRET_FILE_REPLACE_FAILS);
+  mkdirSync(join(tempDir, "runtime", "secrets"), { recursive: true });
+  writeFileSync(join(tempDir, ...SECRET_FILE), "the-previous-client-secret-value\n");
+  const console_ = startConsole(port, tempDir, ["--import", pathToFileURL(preload).href]);
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+    const res = await api(port, "/api/settings/discord-bot/oauth-secret", { method: "POST", cookie: session.cookie, csrf: session.csrf, body: { secret: "a-real-looking-client-secret-value" } });
+    assert.equal(res.status, 500);
+    assert.equal((await res.json()).error, "Failed to save client secret.");
+    assert.equal(readFileSync(join(tempDir, ...SECRET_FILE), "utf8"), "the-previous-client-secret-value\n", "the old secret is still there, whole");
+    assert.deepEqual(readdirSync(join(tempDir, "runtime", "secrets")).filter((name) => name.endsWith(".tmp")), [], "the temp file is removed");
+    assert.ok(!console_.logs().includes("a-real-looking-client-secret-value"), "the secret is never logged");
+  } finally {
+    await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("POST /api/settings/discord-bot/oauth-secret does not claim an old copy overrides it when .env cannot be read", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-secret-envunreadable-"));
+  const console_ = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+    // A directory where .env should be makes reading it throw EISDIR, whatever
+    // user the tests run as.
+    mkdirSync(join(tempDir, ".env"));
+    const res = await api(port, "/api/settings/discord-bot/oauth-secret", { method: "POST", cookie: session.cookie, csrf: session.csrf, body: { secret: "a-real-looking-client-secret-value" } });
+    assert.equal(res.status, 500);
+    const { error } = await res.json();
+    assert.match(error, /saved to its file/);
+    assert.match(error, /\.env could not be read/);
+    assert.doesNotMatch(error, /still overrides it/, "nothing is known about an old copy");
+    assert.equal(readFileSync(join(tempDir, ...SECRET_FILE), "utf8"), "a-real-looking-client-secret-value\n");
+    const rows = auditRows(tempDir).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    assert.equal(rows.find((r) => r.action === "settings.discord-bot.oauth-secret-updated")?.reason, "env_unreadable");
   } finally {
     await stopProcess(console_.child);
     rmSync(tempDir, { recursive: true, force: true });

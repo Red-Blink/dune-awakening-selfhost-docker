@@ -2805,19 +2805,36 @@ async function handleApi(req, res) {
     const dir = config.secretsDir;
     const secretPath = resolve(dir, "discord-hosted-bot-oauth-client-secret.txt");
     let fileWritten = false;
+    let envUnreadable = false;
     try {
       mkdirSync(dir, { recursive: true });
-      writeFileSync(secretPath, `${secret}\n`, { mode: 0o600 });
-      chmodSync(secretPath, 0o600);
+      // Write a temp file next to the target and rename it into place, so a
+      // failure part way through (for example a full disk) leaves the previous
+      // secret file untouched instead of truncated.
+      const tempPath = resolve(dir, `.discord-hosted-bot-oauth-client-secret.${randomUUID()}.tmp`);
+      try {
+        writeFileSync(tempPath, `${secret}\n`, { mode: 0o600, flag: "wx" });
+        chmodSync(tempPath, 0o600);
+        renameSync(tempPath, secretPath);
+      } catch (error) {
+        try { unlinkSync(tempPath); } catch { /* the temp file may not exist */ }
+        throw error;
+      }
       fileWritten = true;
       // A copy of the secret in .env would win over the file at the next start.
-      if (readEnvFileSettings(config.repoRoot).get(HOSTED_BOT_CLIENT_SECRET_KEY)?.value) {
+      envUnreadable = true;
+      const envHasCopy = readEnvFileSettings(config.repoRoot).get(HOSTED_BOT_CLIENT_SECRET_KEY)?.value;
+      envUnreadable = false;
+      if (envHasCopy) {
         await updateEnvFileValues({ [HOSTED_BOT_CLIENT_SECRET_KEY]: "" });
       }
     } catch (error) {
       console.error(`settings.discord-bot.oauth-secret failed: ${redact(error?.message || "Unexpected error.")}`);
       if (fileWritten) {
-        audit(config, req, "settings.discord-bot.oauth-secret-updated", { ok: false, reason: "env_copy_not_cleared" });
+        audit(config, req, "settings.discord-bot.oauth-secret-updated", { ok: false, reason: envUnreadable ? "env_unreadable" : "env_copy_not_cleared" });
+        if (envUnreadable) {
+          return json(res, 500, { error: "The new client secret was saved to its file, but .env could not be read to check for an old copy of the secret. If DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET is set in .env it still overrides the new one: remove or clear it, then restart the console." });
+        }
         return json(res, 500, { error: "The new client secret was saved to its file, but a copy of the old secret in .env could not be cleared and still overrides it. Remove or clear DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET in .env, then restart the console." });
       }
       return json(res, 500, { error: "Failed to save client secret." });
