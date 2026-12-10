@@ -49,7 +49,7 @@ Reverting only `admin-items.json` to an older release is safe only if that catal
 
 ## Updates and local edits
 
-Files in `runtime/data` are managed by the release. A local edit is replaced the next time the stack is updated; the replaced copy is kept only in the self-update backup. Install the catalog and the refining file from the same release. The two changes are meant to ship together; if only one is present the route is either missing (404) or unused.
+Files in `runtime/data` are managed by the release. A local edit is replaced the next time the stack is updated; the replaced copy is kept only in the self-update backup. The refining file has to arrive through a release: an archive-based self-update does not preserve a hand-placed `runtime/data/refining-recipes.json` (it is put in the backup, deleted, and not restored), while a git-based update leaves an untracked copy alone until a release tracks the file. Install the catalog and the refining file from the same release. The two changes are meant to ship together; if only one is present the route is either missing (404) or unused.
 
 ## How the data is refreshed
 
