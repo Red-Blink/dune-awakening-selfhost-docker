@@ -36,7 +36,7 @@ export function createHandoff(config) {
   // not count as an attempt). A half-configured attempt is refused at
   // boot rather than treated as live: under deny-on-empty semantics a
   // live handoff that can never resolve (e.g. missing homeGuildId, see
-  // rfc-console-auth.md §2.1) would deny every Discord login forever,
+  // rfc-console-auth.md) would deny every Discord login forever,
   // indistinguishable from a bot outage.
   if (!secret && !botUrl) {
     return disabledHandoff();
@@ -113,9 +113,9 @@ function liveHandoff(config) {
   const { secret, botUrl, homeGuildId, fetchImpl = globalThis.fetch, now = () => Date.now() } = config;
 
   // Resolves to { tier, reason }. reason is "" on success; on denial it
-  // names the failure mode for the audit log only (rfc-console-auth.md
-  // §2.1) -- callers must never branch authorization on it. Every
-  // denial path returns tier: "" regardless of reason.
+  // names the failure mode for the audit log only -- callers must never
+  // branch authorization on it. Every denial path returns tier: ""
+  // regardless of reason.
   async function resolveTier({ userId, username = "" } = {}) {
     if (typeof userId !== "string" || !USER_SNOWFLAKE_RE.test(userId)) {
       return { tier: "", reason: "invalid_user_id" };
@@ -153,8 +153,8 @@ function liveHandoff(config) {
       }
 
       if (!body || typeof body !== "object") return { tier: "", reason: "malformed_response" };
-      // #1345: use the already-destructured `signature`, not a redundant
-      // re-read of `body.signature` -- same value, one source of truth.
+      // Use the already-destructured `signature`, not a redundant re-read of
+      // `body.signature` -- same value, one source of truth.
       const { signature, ...payload } = body;
 
       const payloadCheck = validatePayload(payload);

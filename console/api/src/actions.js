@@ -540,9 +540,9 @@ export const REGEX_ACTIONS_BY_METHOD = {
   // PUT /api/players/* route with no explicit entry would fall through to the
   // method-agnostic REGEX_ACTIONS "/api/players/" -> players:read fallback and
   // be authorized for every read-holding tier instead of failing closed.
-  // Upstream has no PUT /api/players/* route today and carries no equivalent
-  // entry; kept here as this fork's own defense-in-depth, pointed at the same
-  // players:unclassified sentinel the other three methods use below.
+  // No PUT /api/players/* route exists today; this entry is defense-in-depth,
+  // pointed at the same players:unclassified sentinel the other three methods
+  // use below.
   "PUT /api/players/":     "players:unclassified",
 
   // ---- *:unclassified sentinels ----

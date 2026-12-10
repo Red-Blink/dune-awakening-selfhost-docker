@@ -20,7 +20,7 @@ import { randomBytes, timingSafeEqual, createHash } from "node:crypto";
 export const DISCORD_OAUTH_BASE_URL = "https://discord.com/api/v10";
 export const DISCORD_OAUTH_AUTHORIZE_URL = "https://discord.com/oauth2/authorize";
 // guilds.members.read lets the console read the signed-in member's own roles
-// in the home guild (rfc-console-auth.md §2.1.1). Operators who authorized
+// in the home guild (see rfc-console-auth.md). Operators who authorized
 // under the older "identify guilds" scope are asked by Discord to re-authorize
 // once.
 export const OAUTH_SCOPES = "identify guilds guilds.members.read";
@@ -299,15 +299,13 @@ export async function fetchDiscordIdentity({ accessToken, homeGuildId = "", apiB
       }, { fetchImpl, label: "member" });
       roleIds = Array.isArray(member?.roles) ? member.roles.map((id) => String(id)).filter((id) => /^\d{17,19}$/.test(id)) : [];
     } catch (error) {
-      // #622: this used to re-throw (aborting the WHOLE identity fetch, even
-      // though user/guilds already succeeded) for anything other than a
-      // 403/404 -- a transient 5xx, a timeout, or a malformed response from
-      // Discord's own member endpoint denied sign-in entirely instead of
-      // degrading to "no roles," which still lets bootstrap/allowlist
-      // resolution decide the tier the same way a genuine non-member
-      // (403/404) already does. Every failure shape here is equally
-      // recoverable this way, so catch broadly rather than re-narrowing the
-      // condition.
+      // A failure of Discord's member endpoint must not abort the WHOLE
+      // identity fetch (user/guilds already succeeded): a transient 5xx, a
+      // timeout or a malformed response degrades to "no roles," which still
+      // lets bootstrap/allowlist resolution decide the tier the same way a
+      // genuine non-member (403/404) does. Every failure shape here is
+      // equally recoverable this way, so catch broadly rather than narrowing
+      // the condition.
       if (![403, 404].includes(Number(error?.upstreamStatus))) roleLookupFailed = true; // outage/rate limit, not "not a member"
       console.warn(`Discord member-role lookup failed (${error?.upstreamStatus || "network/response error"}), degrading to no roles for this sign-in: ${error instanceof Error ? error.message : "unknown error"}`);
     }
@@ -321,9 +319,8 @@ export async function fetchDiscordIdentity({ accessToken, homeGuildId = "", apiB
 // installs that have never configured a handoff at all. When the handoff
 // is configured its result is authoritative: an empty result means deny
 // (bot unreachable, or bot said no), never "fall through to the static
-// allowlist" (rfc-console-auth.md §1.1/§2.1 — the previous fallthrough
-// silently restored owner access from a stale allowlist entry whenever
-// the bot had any hiccup).
+// allowlist" (a fallthrough would silently restore owner access from a
+// stale allowlist entry whenever the bot had any hiccup).
 export function resolveBootstrapTier({ userId, guildIds, allowOwnerBootstrap, homeGuildId, ownerAllowlist = [] }) {
   if (!allowOwnerBootstrap) return "";
   if (!homeGuildId) return "";
@@ -340,7 +337,7 @@ export function createOAuthTierResolver({ bootstrap = {}, handoff = null, roleTi
   return async function resolveOAuthTier(identity) {
     const { userId, guildIds, roleIds = [], ownedGuildIds = [], mfaEnabled = false } = identity;
 
-    // A configured handoff stays authoritative (§2.1): the bot is the single
+    // A configured handoff stays authoritative: the bot is the single
     // source of truth for operators who run one, and this resolver must never
     // produce a second, competing answer beside it.
     if (handoff && handoff.enabled) {
@@ -369,14 +366,14 @@ export function createOAuthTierResolver({ bootstrap = {}, handoff = null, roleTi
     // already returns no roles otherwise, but the membership check is repeated
     // here so the decision does not depend on how identity was assembled.
     const inHomeGuild = Boolean(bootstrap.homeGuildId) && guildIds.includes(bootstrap.homeGuildId);
-    // Owner = the Discord server's owner (§2.1.1), derived from Discord itself.
+    // Owner = the Discord server's owner, derived from Discord itself.
     const guildOwnerTier = inHomeGuild && ownedGuildIds.includes(bootstrap.homeGuildId) ? "owner" : "";
     const roleTier = inHomeGuild ? resolveRoleTier(roleIds, roleTiers) : "";
     const tier = higherTier(guildOwnerTier, higherTier(bootstrapTier, roleTier));
     const source = guildOwnerTier ? "guild-owner" : (tier === roleTier && roleTier ? "roles" : "bootstrap");
     if (!tier) return { tier: "", source, reason: "not_authorized" };
 
-    // Discord-account 2FA gate (§2.1.1 item 4): reuses the factor the user
+    // Discord-account 2FA gate: reuses the factor the user
     // already carries for Discord instead of adding an enrollment on top of OAuth.
     const mfaReason = mfaGateReason(tier, mfaEnabled, requireMfaTiers);
     if (mfaReason) return { tier: "", source, reason: mfaReason, deniedTier: tier };

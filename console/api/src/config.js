@@ -252,11 +252,11 @@ export function loadConfig() {
   // adminPasswordEnvManaged's own precedent exactly rather than inventing a
   // second convention.
   const discordOAuthClientSecretEnvManaged = Boolean(process.env.DISCORD_OAUTH_CLIENT_SECRET);
-  // #627 (Requirement 24): DISCORD_BOT_HANDOFF_SECRET has no Settings-UI
-  // rotate/forget route to guard the way the two flags above do -- it is
-  // read-only, `readInlineOrFile()`-sourced config -- so this flag exists
-  // purely to drive the boot-time warning below (env-var secrets are visible
-  // via `ps`/`/proc/<pid>/environ`; `_FILE`/runtime/secrets/ is preferred).
+  // DISCORD_BOT_HANDOFF_SECRET has no Settings-UI rotate/forget route to guard
+  // the way the two flags above do -- it is read-only,
+  // `readInlineOrFile()`-sourced config -- so this flag exists purely to drive
+  // the boot-time warning below (env-var secrets are visible via
+  // `ps`/`/proc/<pid>/environ`; `_FILE`/runtime/secrets/ is preferred).
   const discordBotHandoffSecretEnvManaged = Boolean(process.env.DISCORD_BOT_HANDOFF_SECRET);
   const oauthHomeGuildId = /^\d{17,19}$/.test(process.env.DISCORD_HOME_GUILD_ID || "") ? process.env.DISCORD_HOME_GUILD_ID : "";
   // "Disable Discord sign-in" writes .env, but a container that is only
@@ -264,7 +264,7 @@ export function loadConfig() {
   // source saying "1" keeps sign-in disabled.
   const discordOAuthDisabled = process.env.DISCORD_OAUTH_DISABLED === "1"
     || readEnvFileValue(resolve(repoRoot, ".env"), "DISCORD_OAUTH_DISABLED") === "1";
-  // Console-native role -> tier mapping (rfc-console-auth.md §2.1.1). Each key is
+  // Console-native role -> tier mapping (see rfc-console-auth.md). Each key is
   // a comma-separated list of Discord role IDs; malformed entries are dropped,
   // never fatal. "player" maps to the console's player tier (the companion bot's
   // form calls the same field "Player Role").
@@ -346,7 +346,7 @@ export function loadConfig() {
     adminPasswordEnvManaged,
     discordOAuthClientSecretEnvManaged,
     discordBotHandoffSecretEnvManaged,
-    // ---- Discord OAuth sign-in (Tier 1, rfc-console-auth.md §2.1 / §2.1.1) ----
+    // ---- Discord OAuth sign-in (Tier 1, see rfc-console-auth.md) ----
     // "App configured" = the console can start an OAuth round-trip (setup mode
     // uses this); "configured" additionally has a home guild, i.e. sign-in can
     // actually decide a tier. Checked by the actual trimmed secret VALUE, not
@@ -386,10 +386,10 @@ export function loadConfig() {
     discordOAuthOwnerAllowlist: String(process.env.DISCORD_OAUTH_OWNER_ALLOWLIST || "").split(",").map((item) => item.trim()).filter((item) => /^\d{17,19}$/.test(item)),
     discordHomeGuildId: oauthHomeGuildId,
     discordConsoleRoleTiers,
-    // Separation of duties (rfc-console-auth.md §2.1.1): non-empty means the
+    // Separation of duties (see rfc-console-auth.md): non-empty means the
     // mapping is unsound and Discord sign-in is refused until it is fixed.
     discordConsoleRoleTierConflicts: roleTierConflicts(discordConsoleRoleTiers),
-    // Tiers that require the Discord ACCOUNT to have 2FA enabled (§2.1.1 item 4).
+    // Tiers that require the Discord ACCOUNT to have 2FA enabled.
     // Unset or empty -> owner and admin, once a home guild is configured or the
     // console's authenticator is enabled. "none" turns the gate off; password
     // sign-in is not affected either way.
@@ -397,7 +397,7 @@ export function loadConfig() {
       homeGuildId: oauthHomeGuildId,
       totpEnabled: process.env.CONSOLE_TOTP_ENABLED === "1"
     }),
-    // Optional signed handoff to a companion bot (§2.1). When configured it is
+    // Optional signed handoff to a companion bot. When configured it is
     // the authoritative tier source and the role mapping above is not used.
     discordBotHandoffSecret: readInlineOrFile(process.env.DISCORD_BOT_HANDOFF_SECRET, resolve(secretsDir, "discord-bot-handoff-secret.txt")),
     discordBotHandoffUrl: (process.env.DISCORD_BOT_HANDOFF_URL || "").replace(/\/+$/, ""),

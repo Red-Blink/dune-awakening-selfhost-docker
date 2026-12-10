@@ -102,7 +102,7 @@ export function discordRoleMappingFromEnv(env = process.env) {
     // Renamed DISCORD_OBSERVER_ROLE_IDS -> DISCORD_PLAYER_ROLE_IDS (matching
     // the tier rename below). The old name is still read as a fallback when
     // the new one isn't set, so an operator who already configured it doesn't
-    // silently lose their role mapping on update (Strict Requirement 0). This
+    // silently lose their role mapping on update. This
     // is a genuinely different env var from DISCORD_CONSOLE_PLAYER_ROLE_IDS
     // (the separate, independent console sign-in role mapping -- see the
     // .env.example comment on both) despite the similar name; keep them

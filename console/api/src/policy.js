@@ -663,16 +663,13 @@ const CROWN_JEWEL_DENY_ACTIONS = [
   // stay owner-only even if a lower tier's Allow is later widened.
   "players:unclassified",
   "carepackage:grant", "carepackage:write-config",  // minting in-game value
-  // #710 follow-up: this used to also list the bare "exchange:market" pattern
-  // alongside "exchange:market-write" under one "seeding the market economy"
-  // comment -- but exchange:market is read-only (actions.js: every route it
-  // resolves is a GET, plus one explicitly read-only POST .../buyback/probe;
-  // apiKeyScopes.js's own EXTRA_READ_ACTIONS already documents this and grants
-  // it to a key's exchange:"read" scope). Found when reconciling this list
-  // with apiKeyScopes.js for #710: enforcing the (until-then-latent) crown-jewel
-  // check universally broke exchange:market's own documented, tested,
-  // deliberately-read-reachable design. Only the actual write/economy-seeding
-  // half stays owner-only.
+  // The bare "exchange:market" pattern is deliberately NOT listed: it is
+  // read-only (actions.js: every route it resolves is a GET, plus one
+  // explicitly read-only POST .../buyback/probe; apiKeyScopes.js's own
+  // EXTRA_READ_ACTIONS documents this and grants it to a key's exchange:"read"
+  // scope), and enforcing the crown-jewel check on it would break that
+  // read-reachable design. Only the write/economy-seeding half stays
+  // owner-only.
   "exchange:market-write",
   // #711 follow-up: omitted despite apiKeyScopes.js's parallel KEY_DENIED_ACTIONS
   // already treating backups:restore/import/delete as owner-only-equivalent for
@@ -702,9 +699,9 @@ function crownJewelActionSet() {
 // Exported so any OTHER principal type with its own deny list -- API keys
 // (apiKeyScopes.js's KEY_DENIED_ACTIONS) are the current example -- can be
 // checked against this same authoritative catalog instead of maintaining an
-// independently-drifting copy. #710 found API-key scopes had never been
-// reconciled with this list at all: a key scoped `players: "write"` could
-// reach players:give-item/reset/recover, denied even to a human admin session.
+// independently-drifting copy. Without that, a key scoped `players: "write"`
+// could reach players:give-item/reset/recover, which are denied even to a
+// human admin session.
 export function isCrownJewelAction(action) {
   return crownJewelActionSet().has(action);
 }

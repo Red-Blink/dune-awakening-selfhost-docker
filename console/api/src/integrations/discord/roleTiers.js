@@ -1,4 +1,4 @@
-// Console-native Discord role -> tier resolution (rfc-console-auth.md §2.1.1).
+// Console-native Discord role -> tier resolution (see rfc-console-auth.md).
 //
 // The operator maps guild role IDs to console tiers in Settings (or .env);
 // at sign-in the console reads the member's own roles for the home guild via
@@ -8,7 +8,7 @@
 
 export const TIER_ORDER = ["owner", "admin", "moderator", "player"];
 // Tiers a Discord ROLE may map to. Owner is deliberately absent: it is derived
-// from Discord guild ownership (rfc-console-auth.md §2.1.1), never from a role,
+// from Discord guild ownership (see rfc-console-auth.md), never from a role,
 // so no mapping can ever make an admin an owner.
 export const ROLE_MAPPABLE_TIERS = ["admin", "moderator", "player"];
 const SNOWFLAKE_RE = /^\d{17,19}$/;
