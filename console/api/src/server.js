@@ -3994,18 +3994,22 @@ async function playerLoginMessagesRoute(req, res) {
 
 // Read-only: the shipped refining data (see refiningRecipes.js); 404 when the Console has none. Only GET is served: ROUTE_ACTIONS
 // has a row for GET alone, so the router refuses every other verb before it gets here.
-// A file found wrong is judged once and the same error comes back until it changes, so it is logged once too.
-let lastRefiningError = null;
+// A file found wrong is judged once and the same error comes back until it changes, so it is logged once too. Failures that are
+// not remembered (a read error, a missing catalog) make a new Error on every request, so the log line is deduplicated on its
+// text, not on the Error object, and starts again after a request that worked.
+let lastRefiningMessage = null;
 function refiningRecipesRoute(res) {
   const headers = { "cache-control": "no-store" };
   try {
     const answer = loadRefiningRecipes(config.repoRoot);
+    lastRefiningMessage = null;
     if (!answer) return json(res, 404, { error: "No refining data is installed on this Console." }, headers);
     return json(res, 200, answer, headers);
   } catch (error) {
-    if (error !== lastRefiningError) {
-      lastRefiningError = error;
-      console.warn(`Refining data could not be served: ${redact(error?.message || "Unexpected error.")}`);
+    const message = redact(error?.message || "Unexpected error.");
+    if (message !== lastRefiningMessage) {
+      lastRefiningMessage = message;
+      console.warn(`Refining data could not be served: ${message}`);
     }
     return json(res, 500, { error: "Refining data is unavailable." }, headers);
   }

@@ -52,6 +52,10 @@ ${logs()}`);
     assert.deepEqual(response.body, { error: "Refining data is unavailable." });
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.equal(response.text.includes("NoSuchItemAnywhere"), false, "the client is not told which id failed");
+    await call("GET", "/api/admin/items/refining");
+    await call("GET", "/api/admin/items/refining");
+    const warnings = logs().split("\n").filter((line) => line.includes("Refining data could not be served:"));
+    assert.equal(warnings.length, 1, `three requests, one log line:\n${logs()}`);
   });
 });
 
@@ -77,7 +81,7 @@ test("real HTTP, authentication off: GET answers the recipes sorted by row with 
     });
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
       const refused = await call(method, "/api/admin/items/refining");
-      assert.ok(refused.status >= 400 && refused.status < 500, `${method} answered ${refused.status}`);
+      assert.equal(refused.status, 403, `${method} answered ${refused.status}`);
     }
   });
 });

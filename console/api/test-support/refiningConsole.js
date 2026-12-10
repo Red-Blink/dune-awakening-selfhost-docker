@@ -51,12 +51,12 @@ export async function withConsole(t, { prepare, beforeStart, env = {} } = {}, ru
     try {
       let ready = false;
       for (let i = 0; i < 100 && !ready && child.exitCode === null; i++) {
-        try { ready = (await fetch(`http://127.0.0.1:${port}/api/health`)).ok; } catch { /* not listening yet */ }
+        try { ready = (await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) })).ok; } catch { /* not listening yet */ }
         if (!ready) await new Promise((done) => setTimeout(done, 150));
       }
       assert.equal(ready, true, output);
       const call = async (method, path, { headers = {} } = {}) => {
-        const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers: { "content-type": "application/json", ...headers }, body: method === "GET" || method === "HEAD" || method === "OPTIONS" ? undefined : "{}" });
+        const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, signal: AbortSignal.timeout(30000), headers: { "content-type": "application/json", ...headers }, body: method === "GET" || method === "HEAD" || method === "OPTIONS" ? undefined : "{}" });
         const text = await response.text();
         let body = null;
         try { body = JSON.parse(text); } catch { /* not JSON */ }

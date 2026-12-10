@@ -5,7 +5,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { loadRefiningRecipes, validateRefiningRecipes } from "../src/refiningRecipes.js";
 import { listCatalogItems, resolveCatalogItem } from "../src/adminCatalog.js";
-import { ROUTE_ACTIONS } from "../src/actions.js";
+import { ROUTE_ACTIONS, actionForRoute } from "../src/actions.js";
 
 const KNOWN = new Map([["AzuriteOre", {}], ["CopperBar", {}], ["BauxiteOre", {}], ["AluminiumBar", {}]]);
 
@@ -123,6 +123,12 @@ test("the route is authorized for GET only, under the items read scope", () => {
   for (const method of ["POST", "PUT", "PATCH", "DELETE"]) assert.equal(ROUTE_ACTIONS[`${method} /api/admin/items/refining`], undefined, method);
 });
 
+test("the router itself resolves GET to the items read scope and every other verb to no action, so the gate refuses it", () => {
+  assert.equal(actionForRoute("/api/admin/items/refining", "GET"), "admin:items:read");
+  for (const method of ["POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"]) assert.equal(actionForRoute("/api/admin/items/refining", method), null, method);
+  for (const path of ["/api/admin/items/refining/", "/api/admin/items/Refining", "/api/admin/items/refining%2F"]) assert.equal(actionForRoute(path, "GET"), null, path);
+});
+
 test("catalog rows carry a tier only when it is a whole number from 0 to 6", () => {
   const root = mkdtempSync(join(tmpdir(), "catalog-tier-"));
   mkdirSync(join(root, "runtime/data"), { recursive: true });
@@ -168,10 +174,10 @@ test("a file rejected for an unknown item is read again when the catalog gains t
 test("with the refining file present, a missing or unreadable catalog file is an error, not an empty answer", () => {
   const missing = installRoot({ refining: good() });
   rmSync(join(missing, "runtime/data/admin-items.json"));
-  assert.throws(() => loadRefiningRecipes(missing));
+  assert.throws(() => loadRefiningRecipes(missing), { code: "ENOENT" });
   const broken = installRoot({ refining: good() });
   writeFileSync(join(broken, "runtime/data/admin-items.json"), "{ not json");
-  assert.throws(() => loadRefiningRecipes(broken));
+  assert.throws(() => loadRefiningRecipes(broken), { name: "SyntaxError" });
 });
 
 test("the answer is shared between requests, so it cannot be changed", () => {
@@ -195,8 +201,31 @@ test("a tier also reaches the row that give and fill use, by catalog id and by g
 
 test("a file far larger than the real one is refused without being read, and judged once", () => {
   const root = installRoot({ refining: good() });
-  writeFileSync(join(root, "runtime/data/refining-recipes.json"), JSON.stringify(good()) + " ".repeat(5_100_000));
+  writeFileSync(join(root, "runtime/data/refining-recipes.json"), JSON.stringify(good()) + " ".repeat(1_100_000));
   let first;
   assert.throws(() => loadRefiningRecipes(root), (error) => { first = error; return /too large/.test(error.message); });
   assert.throws(() => loadRefiningRecipes(root), (error) => error === first);
+});
+
+test("the size limit is exact: a file of exactly 1000000 bytes is read, one byte more is refused unread", () => {
+  const root = installRoot({ refining: good() });
+  const text = JSON.stringify(good());
+  const file = join(root, "runtime/data/refining-recipes.json");
+  writeFileSync(file, text + " ".repeat(1_000_000 - text.length));
+  assert.equal(loadRefiningRecipes(root).recipes.length, 1);
+  writeFileSync(file, text + " ".repeat(1_000_001 - text.length));
+  assert.throws(() => loadRefiningRecipes(root), /too large/);
+});
+
+test("a read failure belongs to the machine, not the file: it is not remembered, and the next call tries again", () => {
+  const root = installRoot({ refining: good() });
+  const file = join(root, "runtime/data/refining-recipes.json");
+  rmSync(file);
+  mkdirSync(file); // a directory where the file should be: stat works, the read fails with EISDIR
+  let first;
+  assert.throws(() => loadRefiningRecipes(root), (error) => { first = error; return error.code === "EISDIR"; });
+  assert.throws(() => loadRefiningRecipes(root), (error) => error.code === "EISDIR" && error !== first, "a second, new error, not the remembered one");
+  rmSync(file, { recursive: true });
+  writeFileSync(file, JSON.stringify(good()));
+  assert.equal(loadRefiningRecipes(root).recipes.length, 1, "once the file is right it is served");
 });

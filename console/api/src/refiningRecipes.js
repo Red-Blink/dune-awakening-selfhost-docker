@@ -22,7 +22,7 @@ const ITEM_ID = /^[A-Za-z0-9_./:&-]{1,240}$/;
 const MAX_COUNT = 1_000_000_000;
 const MAX_SECONDS = 1_000_000;
 // The shipped file is about 14 KB; anything near this size is not that file.
-const MAX_FILE_BYTES = 5_000_000n;
+const MAX_FILE_BYTES = 1_000_000n;
 const FILE = "runtime/data/refining-recipes.json";
 const cache = new Map();
 

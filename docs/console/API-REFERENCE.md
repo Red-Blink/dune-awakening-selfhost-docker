@@ -763,8 +763,9 @@ exact catalog category; the response also returns `categories` — the distinct
 categories present in the current owner scope (computed before the category/search
 filters, so the list is stable for populating a dropdown). The response mirrors the
 paginated-list convention (`rows`, `totalCount` filtered, `totalItems` unfiltered).
-Because `display_name`/`category`/`tier` come from the local `admin-items.json`
-catalog rather than the database, search and sort run in the service after
+The exchange `tier` is read from a leading `T6_`-style prefix of the template id (`null` when there is none); it is not
+the game's own tier that `/api/admin/items/catalog` can carry. Because `display_name` and `category` come from the local
+`admin-items.json` catalog rather than the database, search and sort run in the service after
 enrichment (a short-TTL cache of the enriched aggregate keeps interactive paging
 cheap).
 
@@ -1086,13 +1087,48 @@ pre-write backup before the query is rejected.
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/admin/items/catalog` | Item catalog with search. Each row carries `id`, `itemId`, `name`, `category`, `source` and `image`, plus `grantId`, `group`, `volume` and `stackSize` when the catalog has them, and `tier` (a whole number 0 to 6) only when the game tagged the item; a row without a tier has no `tier` key. `limit` is at most 10000 (default 500) | `q?`, `limit?` |
-| GET | `/api/admin/items/refining` | Read-only refining recipes from the shipped game data: `{ source, recipes }`. `source` names the game build. Each recipe uses the game export's own field names: `row`, `stations` (a non-empty list of station names), `craftingTimeSec` (a number, may be fractional), `waterIn` and `waterOut` (whole numbers, 0 or more), `ingredients` and `outcome` (non-empty lists of `{ item, amount }`, `amount` a whole number of at least 1, every `item` an id the catalog file knows, which includes grant-id aliases and rows the catalog list hides, spelled with letters, digits and `_ . / : & -`; counts and water at most 1000000000, `craftingTimeSec` at most 1000000; no repeated station or item inside one recipe). `recipes` is sorted by `row`. Every load is validated, so a file with an unknown item id, a duplicate or a bad number is refused whole (`500` with `{ "error": "Refining data is unavailable." }`; a read failure is not remembered, a file found wrong is judged once until it or the catalog changes). A Console without the data file answers `404` with `{ "error": "No refining data is installed on this Console." }`. Scope `admin:items:read`; answers `no-store`; only `GET` is served | None |
+| GET | `/api/admin/items/catalog` | Item catalog with search. Each row carries `id`, `itemId`, `name`, `category`, `source` and `image`, plus these when the catalog has them: `grantId`, `group`, `volume`, `stackSize`, `placeholderName`, `abilityRemoved`, `directUnlock`, `requiredDlc`, `requiredSteamDlc`, `entitlementControlled`. `tier` is the game's own tier, a whole number 0 to 6, present only when the game tagged the item: a row without a tier has no `tier` key, and 0 is a real tier, so test for the key, not for truthiness. It is not the exchange `tier`, which is read from a `T6_`-style id prefix. `limit` is at most 10000 (default 500) | `q?`, `limit?` |
+| GET | `/api/admin/items/refining` | Read-only refining recipes from the Console's game data: `{ source, recipes }`, `recipes` sorted by `row`. Scope `admin:items:read`, `GET` only, answers `no-store`. `404` when the Console has no refining data, `500` when the data fails its checks. Details under [Refining recipes](#refining-recipes) | None |
 | GET | `/api/admin/items/search` | Search items | `q` (query param) |
 | GET | `/api/admin/items` | List items by category | `category?` (query param) |
 | GET | `/api/admin/vehicles/structured` | Get structured vehicle list; templates newer than the installed game build (`template_min_build`) are left out | None |
 | GET | `/api/admin/vehicles` | List or search vehicles | `q?` (query param) |
 | GET | `/api/admin/skill-modules` | List or search skill modules | `q?` (query param) |
+
+### Refining recipes
+
+`GET /api/admin/items/refining` serves the file `runtime/data/refining-recipes.json` after checking it. The file arrives with the game data of a release; a copy placed by hand is not preserved by an archive-based self-update.
+
+```json
+{
+  "source": "game build 1.6.0.1",
+  "recipes": [
+    {
+      "row": "CopperRecipe",
+      "stations": ["LargeOreRefinery"],
+      "craftingTimeSec": 3,
+      "waterIn": 0,
+      "waterOut": 0,
+      "ingredients": [{ "item": "AzuriteOre", "amount": 2 }],
+      "outcome": [{ "item": "CopperBar", "amount": 1 }]
+    }
+  ]
+}
+```
+
+- `source` names the game build. The field names are the game export's own: `row` is the recipe id (a recipe, not a list of rows as in the catalog routes), `outcome` is a list.
+- `stations` is a non-empty list of station names. `craftingTimeSec` is a number and may be fractional. `waterIn` and `waterOut` are whole numbers, 0 or more. `ingredients` and `outcome` are non-empty lists of `{ item, amount }`, `amount` a whole number of at least 1. No station or item repeats inside one recipe.
+- Every `item` must be an id the catalog file (`admin-items.json`) knows: that includes grant-id aliases and rows the catalog list hides. Ids use letters, digits and `_ . / : & -`. Counts and water are at most 1000000000, `craftingTimeSec` at most 1000000. A file over 1000000 bytes is refused unread.
+- The file is checked on every load. One unknown item id, a duplicate or a bad number refuses the whole file, so a client never sees half a recipe book. Results are cached per file version and catalog version, so the check is not repeated for every request.
+
+| Status | Body | Meaning |
+|--------|------|---------|
+| `200` | `{ source, recipes }` | The data is installed and valid |
+| `404` | `{ "error": "No refining data is installed on this Console." }` | `runtime/data/refining-recipes.json` is absent. Not a fault: this Console has no refining data |
+| `500` | `{ "error": "Refining data is unavailable." }` | The file or the catalog could not be read, or the file failed its checks. The body never says why |
+
+For the reason behind a `500`, read the Console log: one line starting `Refining data could not be served:` names the cause, written once for each distinct cause until a request works again. A read failure (a busy disk) is not remembered and is retried on the next request; a file found wrong is judged once and stays refused until it or the catalog changes.
+
 
 ### History & Settings
 
