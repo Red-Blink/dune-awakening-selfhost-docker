@@ -64,6 +64,8 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | GET | `/api/setup/tasks/{id}/stream` | Stream task output (SSE) | `id` (string) |
 | GET | `/api/setup/community-stats` | Public numbers from the DuneDocker.app server directory for the setup wizard's welcome step: `{ available, total, counted, online, playersOnline, regions, featured[] (name, region, playersOnline, capacity; top 4 online by players), updatedAt, directoryUrl }`. Fetched server-side (`DUNE_PUBLIC_DIRECTORY_URL`, at most 20 pages of 100), cached 10 minutes; nothing about this host is sent. A failed fetch answers `{ available: false }` (or the last good answer) and is not retried for 2 minutes. Requires `setup:read` | None |
 
+An API key refused by its scopes gets `403` with `{"error": "This API key is not permitted to use this endpoint.", "code": "api_key_scope", "action": "<action>"}`. A path with no action gets `403` with `{"error": "This endpoint does not exist or cannot be called with an API key.", "code": "api_key_unknown_route"}`. Refusals and rate-limit responses are audited; see [API Keys: Refused requests](api-keys.md#refused-requests).
+
 ---
 
 ## Server Operations
@@ -333,6 +335,7 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | POST | `/api/players/{playerId}/refill-water` | Refill hydration | `amount?` (integer 1-1000000000, default 1000000) |
 | GET | `/api/players/{playerId}/customizations` | Cosmetic catalog and current status. A row is `Unlocked` when the character's customization library holds every id the cosmetic unlocks (unlocked in this character, not an account entitlement); the answer also carries `libraryAvailable` (false when the character has no library or none of its entries can be read) and `libraryCount` (distinct lower-cased ids), and `capabilities.customizationOwnership` stays false (see [customization-unlocks.md](customization-unlocks.md)) | `playerId` |
 | POST | `/api/players/{playerId}/customizations/grant` | Grant a cosmetic or set; a cosmetic with a pending token is always skipped (`status: "Pending"`, `skipped: true`); a group grant also skips a cosmetic the character's library already holds (`status: "Unlocked"`, `skipped: true`); a grant by `itemId` still delivers an Unlocked one that has no pending token (API only: the Customizations tab does not offer it) | `itemId` or `groupId` (`all` grants every group), `confirmation: "GRANT CUSTOMIZATIONS"` |
+| GET | `/api/players/{playerId}/appearance` | Read-only: helmet and Eyes of Ibad toggles and the armor variant and dye of each worn and loadout piece. See [Appearance](#appearance-read-only-routes-for-players-vehicles-and-bases) | `playerId` |
 
 Name lookup (`itemName`, here and in the other give-item routes and in
 `runtime/scripts/dune admin grant-item`) matches the catalog display name,
@@ -371,6 +374,112 @@ the row `id`; every give, fill, Care Package and `dune admin grant-item` hands t
 game the `grantId`. A request that sends either spelling, or the name, finds the
 same row, so callers and saved Care Packages that used the old id keep working. A
 resolved item then reports `itemId` (what is given) and `catalogId` (the row id).
+
+### Appearance (read-only routes for players, vehicles and bases)
+
+What an entity looks like right now, per entity. Read-only: no write action and no schema change. Added for third-party tools; the data is in the game database and had no route before. In this section, "swatch" is the game's name for a dye.
+
+| Entity | Route | Scope | Returns |
+|---|---|---|---|
+| Player | `GET /api/players/{playerId}/appearance` | `players:read` | `helmetShown`, `eyesOfIbadVisible`, `worn[]` of `{ source, template, variant, swatch }` |
+| Vehicle | `GET /api/vehicles/{vehicleId}/appearance` | `vehicles:read` | `look` (paint), `partDyes[]` of `{ swatch, parts }` |
+| Base | `GET /api/bases/{baseId}/appearance` | `bases:read` | `dyed[]` of `{ name, swatch, count }`, `dyes[]` of `{ swatch, count }`, `dyedTruncated`, `dyesTruncated`, `stored` |
+
+`{playerId}` is the player's numeric character id, the one `GET /api/players` returns as `actor_id`, as on the other player routes. The 16-character hex id is not accepted here (`400`).
+
+**Not the same as `customizations`.** `GET /api/players/{playerId}/customizations` (plural) is the grant tool's route: the catalog of cosmetics that can be granted, with a status per item. It answers "what could be granted and what is held". The `appearance` routes answer "what is applied now". They are separate routes on purpose, so clients and policies cannot mistake one for the other.
+
+**Answer shape (all three).** A resolvable entity always answers `200` with `{ capabilities, capabilityReasons?, ...sections }`. `capabilities.<section>` is a boolean per section: `true` when the tables and columns the section reads exist on this game database. A `false` section is left out of the body entirely (never `null`, never `[]`) and has a reason in `capabilityReasons`. A `true` section may carry a reason when its source is degraded (for example a stored vehicle whose stored record has no look column, or a base whose pieces cannot be found). `null` means "supported, nothing applied"; an empty array means "supported, nothing to list". A client can therefore tell "this database cannot say" (flag `false`), "nothing applied" (`null` or `[]`) and "the read failed" (a non-200 answer) apart.
+
+| State | Answer |
+|---|---|
+| Supported, with a value | `200`, the value |
+| Supported, nothing applied | `200`, `null` (or `[]`) |
+| Section not supported by this database | `200`, flag `false`, section omitted, reason given |
+| Unknown id, or an id of another kind (a player id on the vehicle route and so on) | `404`, the same body for both |
+| Malformed id (not a plain positive number, or whitespace or a leading zero around it) | `400` |
+| Database too slow, restoring, restarting or out of connections | `503` with `retry-after` (5 seconds after a timeout, 10 when the database is away) |
+| Too many appearance requests at once | `503` with `retry-after: 2` |
+| Any other failure | `500` with a fixed message (never database text, never reported as "unsupported") |
+
+Error bodies are `{ "error": "<fixed text>" }`. Every answer the route itself produces (200, 400, 404, 500 and 503) carries `cache-control: private, no-store`. Answers produced before the route runs (`401`, `403`, `429`, and the `404` for a method other than `GET`) do not carry it. If both tables a section needs are missing from the database, any well-formed id answers `200` with the flags `false`, so a `200` there does not prove the entity exists.
+
+**Fields.**
+
+- `helmetShown` and `eyesOfIbadVisible` are booleans, or `null` when the game has not recorded the flag for this character.
+- `worn[]` lists the equipped items and the loadout items of the character: `source` is `worn` (the equipped-items inventory) or `loadout` (the character's loadout inventory); it says which inventory the item came from, and the data carries no equipment slot name, so a client that needs one maps it from `template`. `template` is the item's content name (`null` if it is not a usable name); `variant` and `swatch` are `null` when nothing is applied or the stored value is not a usable name. Order: worn before loadout, then by position. At most 200 entries; there is no truncation flag because a character cannot wear that many.
+- `look` is the vehicle's paint (`null` for "None" or when none is stored). `partDyes[]` counts parts per dye, biggest first then by name; undyed parts are not listed; at most 100 entries (no truncation flag; a vehicle has far fewer parts).
+- `dyed[]` groups dyed placeables by building type and dye. `name` is the building type, with `Unknown Building` as the fallback. `dyes[]` counts placeables per dye over the whole base. Both lists are ordered biggest first, then by name in byte order. The limits are 500 `dyed` groups and 100 `dyes`. The corresponding truncation flags indicate when those limits are reached. `dyes` counts include placeables from groups omitted from `dyed`. `stored` is `true` when the base has been picked up. Counts exclude holograms and the base's totem. `stored`, `dyedTruncated` and `dyesTruncated` are absent when the sections are unsupported.
+- A base with an unresolved link to its placeables returns empty lists and a reason. A linked base with zero dyed placeables returns `dyed: []`.
+
+Examples (the values are illustrative; they are item and dye names of the kind the game uses):
+
+```json
+{
+  "capabilities": { "helmetShown": true, "eyesOfIbadVisible": false, "worn": true },
+  "helmetShown": true,
+  "eyesOfIbadVisible": false,
+  "worn": [
+    { "source": "worn", "template": "Stillsuit_Chest_T2", "variant": "MTX_Atre_CaladanTrenchcoat_Top", "swatch": "StillSCharDyepackWydras" },
+    { "source": "loadout", "template": "Sword_T3", "variant": null, "swatch": null }
+  ]
+}
+```
+
+```json
+{
+  "capabilities": { "look": true, "partDyes": true },
+  "look": "MTX_Buggy_Nomad",
+  "partDyes": [{ "swatch": "VehicleDyeSand", "parts": 2 }, { "swatch": "VehicleDyeRed", "parts": 1 }]
+}
+```
+
+```json
+{
+  "capabilities": { "dyed": true, "dyes": true },
+  "dyed": [{ "name": "Fabricator_Placeable", "swatch": "PlaceableDyePackAtreides", "count": 2 }],
+  "dyedTruncated": false,
+  "dyes": [{ "swatch": "PlaceableDyePackAtreides", "count": 2 }],
+  "dyesTruncated": false,
+  "stored": false
+}
+```
+
+A section the database cannot supply (the flag is `false`, the section is left out):
+
+```json
+{
+  "capabilities": { "look": false, "partDyes": true },
+  "capabilityReasons": { "look": "Not available on this game database: missing dune.actors.class" },
+  "partDyes": []
+}
+```
+
+```json
+{ "error": "Not found" }
+```
+
+**Values** are raw game content names (variant, swatch, look, template, building type). They are not display names and are not promised stable across game patches. A content name is letters, digits and `._:-`, in up to four words separated by single spaces (some dye names are spaced, for example `Watershippers Global`); a value that does not look like one is answered as `null` (or as `Unknown Building` for a building type); the routes never carry an actor, row, account, controller or permission id, an owner or character name, player-entered text or a coordinate. `capabilityReasons` names the missing table or column, which tells an operator what the database lacks.
+
+**Access.** The scope is the only gate: a key holding `players:read`, `vehicles:read` or `bases:read` (at the Read level or listing the action), and a Console role that holds those read actions, reads these routes for every player, vehicle and base on the deployment, as it does the sibling read routes; there is no per-entity ownership rule.
+
+**Upgrade note.** Existing keys and roles that already hold those read scopes gain these routes when the Console is updated. Review which third-party keys hold them.
+
+Only `GET` is served. Other methods on these paths reach no handler: they answer `404`, or `403` for a key or session that may not use that method. `HEAD` and `OPTIONS` are not supported and no CORS headers are sent, so a browser on another origin cannot call these routes; use them from a server. There is no addon-bridge method.
+
+**Limits.**
+
+- The data reads of each answer run in one read-only snapshot with a 5 second statement timeout. The limit is per statement and an answer runs several, so a slow database can take longer than 5 seconds overall; the existence and capability checks that come first run as ordinary reads under the Console's normal 15 second query limit.
+- At most 4 appearance answers run at once, 32 more wait for a slot for up to 10 seconds, and further requests (and any that wait longer) are turned away with `503` and `retry-after: 2`, so a burst cannot use up the database connections the rest of the Console shares. A malformed id is answered `400` without taking a place in this queue, and a base answer that is cached or already being read does not take one either.
+- The base route filters placeables to the requested base before reading their actor appearances. It groups them in SQL and can return a cached answer up to 30 seconds old by default. Cached answers are cleared during a database restore and when the Console reconnects to the database. HTTP responses use `no-store`.
+- Two optional environment variables: `ADMIN_APPEARANCE_BASE_CACHE_MS` (the cache lifetime, default `30000`, `0` turns the cache off, held to at most `300000`; a value that is not a number falls back to the default; the cache is also off while `DUNE_SCHEMA_CACHE_TTL_MS` is `0`) and `ADMIN_APPEARANCE_STATEMENT_TIMEOUT_MS` (default `5000`, held between `100` and `30000`; it exists so a test can force a timeout, and a deployment has no reason to set it).
+- Clients should honour `retry-after`, add some random delay before retrying, back off after repeated `503` answers, and keep only a few requests in flight.
+
+**No audit row.** Reads are not written to an audit log per request; for a key, only its last-used time and address are recorded, as on the sibling read routes.
+
+**Compatibility rule for clients.** No response key, in any section, has a lower-cased name (ignoring `_` and `-`) that ends in "id", so a client that drops identifier-looking keys loses nothing. The routes are tested for this (`test-support/appearanceWalker.js` holds the predicate).
+
+**Status of the data.** Read live on a development deployment: every character, vehicle and base answered, and the base dye counts matched a direct database count. Confirmed by changing the value in game and reading it again: a character's armor variant and dye, a vehicle's look and part dyes, and a base's dye. The helmet and Eyes of Ibad flags were read but not change-tested, and the records of a stored (recovered or backed-up) vehicle were not seen live, so for a stored vehicle the route falls back to the world copy's look when the stored record cannot be read.
 
 ### Research and the Water Discipline tab
 
@@ -513,6 +622,7 @@ Both routes take the same optional filters: `dungeonId` (exact asset id, e.g. `D
 | DELETE | `/api/bases/{baseId}/queued-water-refill` | Cancel a base's queued water refill | `baseId` |
 | GET | `/api/bases/auto-refill-water` | Get per-base water auto-refill enrollment state | None |
 | POST | `/api/bases/{baseId}/auto-refill-water` | Enable/disable water auto-refill for a base | `baseId`, `enabled` |
+| GET | `/api/bases/{baseId}/appearance` | Groups the base's dyed placeables by building type and dye and returns a count per dye. See [Appearance](#appearance-read-only-routes-for-players-vehicles-and-bases) | `baseId` |
 | GET | `/api/bases/{baseId}/inventory` | Get a base's stored items, rolled up by item template and by container (storage, refining, crafting, other). Merged per template, not per slot | `baseId` |
 | GET | `/api/bases/{baseId}/containers/{placeableId}` | Get one container's inventories and their individual slots (item id, slot number, quantity, quality, durability, applied augments with their own per-augment quality), plus `deleteSafety` and `addSafety`. Answers `found: false` when that container is not at the base | `baseId`, `placeableId` |
 | DELETE | `/api/bases/{baseId}/containers/{placeableId}/items/{itemId}` | Delete an item from a plain Storage container, or part of its stack with `count`. Refused unless the owning map is verifiably and safely stopped; Crafting and Refining contents are read-only. Requires `{ confirmation: "DELETE ITEM" }` | `baseId`, `placeableId`, `itemId`, `count?` |
@@ -655,6 +765,7 @@ tab can offer a retry only where retrying could actually help.
 | PUT | `/api/vehicles/{vehicleId}/permissions` | Replace a vehicle's permission roster | `vehicleId`, `entries[]` (`playerId`, `rank`) |
 | POST | `/api/vehicles/{vehicleId}/system-custodian` | Transfer ownership to the Server or detected GM system custodian while preserving the roster; provisions Server when no custodian exists | `vehicleId` |
 | GET | `/api/vehicles/permission-candidates` | Search players eligible to be added to a vehicle roster | `q?`, `limit?` |
+| GET | `/api/vehicles/{vehicleId}/appearance` | Read-only: the vehicle's look (paint) and a count of parts per dye. See [Appearance](#appearance-read-only-routes-for-players-vehicles-and-bases) | `vehicleId` |
 | GET | `/api/vehicles/{vehicleId}/storage` | Read a vehicle's cargo hold slot by slot (read-only): capacity, per-slot item, quantity, grade, durability and augments | `vehicleId` |
 | DELETE | `/api/vehicles/{vehicleId}/storage/items/{itemId}` | Delete one stack from a vehicle's cargo hold, or part of it with `count`. Requires `{ confirmation: "DELETE ITEM" }` | `vehicleId`, `itemId`, `count?` |
 | DELETE | `/api/vehicles/{vehicleId}/storage/items` | Delete a chosen set of whole stacks (max 200). Requires `{ confirmation: "DELETE ITEMS" }` | `vehicleId`, `itemIds[]` |
@@ -770,8 +881,9 @@ exact catalog category; the response also returns `categories` — the distinct
 categories present in the current owner scope (computed before the category/search
 filters, so the list is stable for populating a dropdown). The response mirrors the
 paginated-list convention (`rows`, `totalCount` filtered, `totalItems` unfiltered).
-Because `display_name`/`category`/`tier` come from the local `admin-items.json`
-catalog rather than the database, search and sort run in the service after
+The exchange `tier` is read from a leading `T6_`-style prefix of the template id (`null` when there is none); it is not
+the game's own tier that `/api/admin/items/catalog` can carry. Because `display_name` and `category` come from the local
+`admin-items.json` catalog rather than the database, search and sort run in the service after
 enrichment (a short-TTL cache of the enriched aggregate keeps interactive paging
 cheap).
 
@@ -809,13 +921,13 @@ blacklist behaves.
 | POST | `/api/exchange/market/buyback/run` | Run a buyback sweep now with the saved schedule (probe → backup → sweep) | None |
 | POST | `/api/exchange/market/seed/run` | Run a market reseed now with the saved schedule (backup → clear bot listings → seed) | None |
 | POST | `/api/exchange/market/seed/clear` | Remove the bot's NPC listings from one exchange without reseeding (probe → backup → clear; no backup when the bot has none). Player listings and pending seller payments are never touched. Requires `exchange:market-write`. Rate-limited. | body: `exchangeId?` (defaults to the saved seed schedule's exchange) |
-| POST | `/api/exchange/market/settings` | Save bot-wide Market Bot settings. `safetyBackups: false` skips the pre-write backup for buyback, reseed, and clear runs (scheduled and manual) and requires `confirmation: "DISABLE MARKET BOT BACKUPS"`; re-enabling needs no phrase. `contentPacks` lists the optional content packs to include (default none). Current settings are returned as `settings` by `GET /api/exchange/market`, which also lists the packs as `contentPacks` (`id`, `label`, `items`, `enabled`). Requires `exchange:market-write`. Audited, rate-limited. | body: `safetyBackups?` (boolean; omitted keeps the current value), `contentPacks?` (array of known pack ids, currently `1.6.0`; replaces the list, omitted keeps it), `confirmation?` (`DISABLE MARKET BOT BACKUPS`, required only when turning backups off) |
+| POST | `/api/exchange/market/settings` | Save bot-wide Market Bot settings. `safetyBackups: false` skips the pre-write backup for buyback, reseed, and clear runs (scheduled and manual) and requires `confirmation: "DISABLE MARKET BOT BACKUPS"`; re-enabling needs no phrase. `contentPacks` lists the optional content packs to include (default none). `vendorOnlyBuyback: true` lets buyback take vendor-only Polar Cap schematics whose rows are switched on (default off). Current settings are returned as `settings` by `GET /api/exchange/market`, which also lists the packs as `contentPacks` (`id`, `label`, `items`, `enabled`). Requires `exchange:market-write`. Audited, rate-limited. | body: `safetyBackups?` (boolean; omitted keeps the current value), `contentPacks?` (array of known pack ids, currently `1.6.0`; replaces the list, omitted keeps it), `vendorOnlyBuyback?` (boolean; omitted keeps the current value), `confirmation?` (`DISABLE MARKET BOT BACKUPS`, required only when turning backups off) |
 | GET | `/api/exchange/market/plans/csv` | Download the selected (or active) seed plan as CSV, with the Items editor's price/listings/enabled edits and added items applied (`enabled` column) | query: `planId?` |
 | POST | `/api/exchange/market/plans/csv` | Upload a UTF-8 CSV as the current seeding list: creates or replaces a named custom plan and makes it active. Only the documented seed-plan columns (names and numbers) are accepted; extra columns, SQL/JSON/HTML, formulas, and non-numeric cells are rejected. The bundled plan is never overwritten. Requires `exchange:market-write`. Rate-limited. | multipart: `file` (`.csv`), `name?` (friendly name; required when creating a plan), `planId?` (existing custom plan to replace) |
 | POST | `/api/exchange/market/plans/active` | Set the active seed plan used by reseed and buyback | body: `planId` (`bundled` or a custom plan id) |
 | POST | `/api/exchange/market/plans/name` | Rename a custom seed plan | body: `planId`, `name` |
 | POST | `/api/exchange/market/plans/save-as` | Save a plan (including `bundled`) plus the Items editor's edits as a new named custom plan. Does not change the active plan. Rejects a name already in use. Requires `exchange:market-write`. Rate-limited. | body: `planId`, `name` |
-| GET | `/api/exchange/market/items` | Merged, display-ready bot item catalog (bundled plan rows + admin-added new items), annotated with `overridden`/`isNew`/`unsafe`/`content` per row, plus `contentPacks` | None |
+| GET | `/api/exchange/market/items` | Merged, display-ready bot item catalog (bundled plan rows + admin-added new items), annotated with `overridden`/`isNew`/`unsafe`/`content`/`vendorOnly` per row, plus `contentPacks` | None |
 | GET | `/api/exchange/market/items/catalog` | Item picker for "add item": `admin-items.json` filtered to allowed categories and unsafe-id-free | query: `q?`, `category?` |
 | POST | `/api/exchange/market/items` | Save per-item overrides/new items/removals in one batch (audited, rate-limited). Requires `exchange:market-write`. | body: `overrides?` (object of templateId → qualityLevel `0`-`5` → `{enabled?, price? (1-999999999), listings? (integer 1-99)}`; an empty patch removes the override), `newItems?` (object of templateId → `{name?, price (1-999999999), listings (integer 1-99), enabled?, qualityLevel? (0-5), stackSize?}`; ids already in the bundled plan are rejected), `removedNewItems?` (array of templateId) |
 
@@ -1093,12 +1205,59 @@ pre-write backup before the query is rejected.
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/admin/items/catalog` | Item catalog with search | `q?`, `limit?` |
+| GET | `/api/admin/items/catalog` | Item catalog with search. Each row carries `id`, `itemId`, `name`, `category`, `source` and `image`, plus these when the catalog has them: `grantId`, `group`, `volume`, `stackSize`, `placeholderName`, `abilityRemoved`, `directUnlock`, `requiredDlc`, `requiredSteamDlc`, `entitlementControlled`. `tier` is the game's own tier, a whole number 0 to 6, present only when the game tagged the item: a row without a tier has no `tier` key, and 0 is a real tier, so test for the key, not for truthiness. The same optional `tier` can appear on any route that returns catalog rows. It is not the exchange `tier`, which is read from a `T6_`-style id prefix. `limit` is at most 10000 (default 500) | `q?`, `limit?` |
+| GET | `/api/admin/items/refining` | Read-only refining recipes from the Console's game data: `{ source, recipes }`, `recipes` sorted by `row`. Scope `admin:items:read`, `GET` only, answers `no-store`. `404` when the Console has no refining data, `500` when the data fails its checks. Details under [Refining recipes](#refining-recipes) | None |
 | GET | `/api/admin/items/search` | Search items | `q` (query param) |
 | GET | `/api/admin/items` | List items by category | `category?` (query param) |
 | GET | `/api/admin/vehicles/structured` | Get structured vehicle list; templates newer than the installed game build (`template_min_build`) are left out | None |
 | GET | `/api/admin/vehicles` | List or search vehicles | `q?` (query param) |
 | GET | `/api/admin/skill-modules` | List or search skill modules | `q?` (query param) |
+
+### Refining recipes
+
+`GET /api/admin/items/refining` serves the game's refining recipes from `runtime/data/refining-recipes.json`, after checking the file. The file ships in `runtime/data` with the release, so a local edit or a copy placed by hand is replaced on update. A Console without the file answers `404`. Only `GET` is served, under the scope `admin:items:read`; the answer is never cached (`cache-control: no-store`).
+
+```json
+{
+  "source": "1.6.0.1",
+  "recipes": [
+    {
+      "row": "AluminiumBarRecipe",
+      "stations": ["MediumOreRefinery"],
+      "craftingTimeSec": 30,
+      "waterIn": 150,
+      "waterOut": 0,
+      "ingredients": [{ "item": "BauxiteOre", "amount": 7 }],
+      "outcome": [{ "item": "AluminiumBar", "amount": 1 }]
+    },
+    {
+      "row": "AluminiumBar_FastRefinery_Recipe",
+      "stations": ["FastRefinery"],
+      "craftingTimeSec": 10,
+      "waterIn": 300,
+      "waterOut": 0,
+      "ingredients": [{ "item": "BauxiteOre", "amount": 6 }],
+      "outcome": [{ "item": "AluminiumBar", "amount": 1 }]
+    }
+  ]
+}
+```
+
+- `source` names the game build the data came from. `recipes` is never empty and is sorted by `row` in byte order. The field names are the game export's own: `row` is the id of one recipe, and `outcome` is a list.
+- `stations` is a non-empty list of the game's internal station names, not catalog ids. The current data uses ten: `FastRefinery`, `SmallOreRefinery`, `MediumOreRefinery`, `LargeOreRefinery`, `SmallChemicalRefinery`, `MediumChemicalRefinery`, `SpiceRefinery`, `MediumSpiceRefinery`, `LargeSpiceRefinery` and `IceRefinery`. A later game build may add more, so do not treat the list as closed.
+- `craftingTimeSec` is the time of one run in seconds, a number that may be fractional (for example 7.5). `waterIn` and `waterOut` are whole numbers, 0 or more. They are the game's own water amounts, on the same scale as the game's base storage water capacities; the data names no unit and the Console does not convert it. Amounts are per one run of the recipe, like the ingredient amounts beside them. `waterOut` is the water the recipe returns: the ice refinery's water recipe returns water and has no item output, so a recipe with an empty `outcome` has a `waterOut` above 0.
+- `ingredients` is a non-empty list of `{ item, amount }` and so is `outcome`, `amount` a whole number of at least 1 for one run. The one exception: `outcome` is an empty list for a recipe that returns water and no item, which is only allowed when `waterOut` is above 0. No station or item repeats inside one recipe.
+- Every `item` is an id the catalog file (`admin-items.json`) knows. To show names and pictures, join `item` to `GET /api/admin/items/catalog?limit=10000` by `id`; a few accepted ids (grant-id aliases, rows the catalog list hides) are not in that list, so a client should cope with a missing match. Ids use letters, digits and `_ . / : & -`. Counts and water are at most 1000000000, `craftingTimeSec` at most 1000000. A file over 1000000 bytes, or one that is not a regular file, is refused unread.
+- The set can be smaller than the game's: the data leaves out any recipe that names an item the catalog does not have.
+- The file is checked on every load, and one unknown item id, a duplicate or a bad number refuses the whole file, so a client never sees half a recipe book. The result is kept per file version and catalog version, so the check is not repeated for every request.
+
+| Status | Body | Meaning and remedy |
+|--------|------|--------------------|
+| `200` | `{ source, recipes }` | The data is installed and valid |
+| `404` | `{ "error": "No refining data is installed on this Console." }` | The file is absent. Not a fault: this install has no refining data. Update the Console to a release that ships the file; there is nothing to configure |
+| `500` | `{ "error": "Refining data is unavailable." }` | The file or the catalog could not be read, or the file failed its checks. The body never says why. Read the Console log (below); updating the Console to the release's own files clears it at the next request |
+
+For the reason behind a `500`, read the Console log: one line starting `Refining data could not be served:` names the cause, written once while the cause stays the same, until a request works again. A read failure (a busy disk) is not remembered and is retried on the next request; a file found wrong is judged once and stays refused until it or the catalog changes.
 
 ### History & Settings
 
@@ -1325,10 +1484,10 @@ Named, revocable bearer credentials for calling this API from outside the browse
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/settings/api-keys` | List API keys, without any secret or hash | None |
+| GET | `/api/settings/api-keys` | List API keys, without any secret or hash. Each key carries `lastDeniedAt` and `lastDeniedAction` (both null when unset) | None |
 | GET | `/api/settings/api-keys/catalog` | List the namespaces a key can be scoped to, and whether each supports writes | None |
 | POST | `/api/settings/api-keys` | Create a key. Returns the full key once, in `secret` | `name`, `scopes?` (map of namespace to `"read"` \| `"write"`, or to an array of explicit action names; only the array form can grant actions a level never covers, such as `backups:download-system`), `expiresAt?` (ISO date or null), `rateLimitPerMinute?` (1-10000, default 60) |
-| PUT | `/api/settings/api-keys/{id}` | Update a key. `scopes` replaces wholesale | `id`, `name?`, `scopes?`, `enabled?`, `expiresAt?`, `rateLimitPerMinute?` |
+| PUT | `/api/settings/api-keys/{id}` | Update a key. `scopes` replaces wholesale. The response carries `lastDeniedAt` and `lastDeniedAction` (both null when unset) | `id`, `name?`, `scopes?`, `enabled?`, `expiresAt?`, `rateLimitPerMinute?`, `clearLastDenied?` (`true` dismisses the recorded refusal; any other value is a 400) |
 | DELETE | `/api/settings/api-keys/{id}` | Revoke a key permanently | `id` |
 
 These five routes map to `settings:read` and `settings:write`, and the `settings` namespace is permanently denied to API keys — so a key can never list, create, or revoke keys, including itself. Key management is a browser-session operation only.

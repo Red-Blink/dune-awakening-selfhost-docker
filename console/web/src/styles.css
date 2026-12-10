@@ -8014,6 +8014,20 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .table-wrap.api-keys-table-wrap { max-height: none; margin: 0; min-width: 0; }
 .api-keys-table td[data-column="scopes"] { min-width: 180px; white-space: normal; line-height: 1.5; }
 .api-keys-table td[data-column="name"] { font-weight: 700; }
+/* The refusal row under a key. Two classes, so the shared .expanded-row-cell
+   panel padding and background do not win. */
+.api-keys-table .expanded-row-cell { padding: 0 8px 8px; background: transparent; white-space: normal; }
+.api-key-denial {
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px;
+  border: 1px solid var(--tint-bl, rgba(167, 73, 73, .5)); border-radius: 6px;
+  background: var(--tint-w, rgba(167, 73, 73, .12));
+}
+.api-key-denial > svg { flex: none; color: var(--danger-signal); }
+.api-key-denial-text { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.5; }
+.api-key-denial-text strong { color: var(--danger-text); }
+.api-key-denial-time { color: var(--muted); }
+.api-key-denial-hint { display: block; color: var(--text-subtle); font-size: 12px; }
+.api-key-denial > button { flex: none; }
 .api-key-scope-summary { overflow-wrap: anywhere; }
 .api-key-state-button { display: inline-flex; align-items: center; gap: 9px; min-height: 40px; max-width: 100%; padding: 6px 10px; white-space: normal; text-align: left; }
 .api-key-state-button > svg { flex: 0 0 auto; }

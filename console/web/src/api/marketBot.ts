@@ -77,6 +77,7 @@ export type MarketBotStatus = {
 export type MarketBotSettings = {
   safetyBackups: boolean;
   contentPacks?: string[];
+  vendorOnlyBuyback?: boolean;
 };
 
 // Optional content in the bundled plan, left out until switched on.

@@ -333,6 +333,7 @@ export const ROUTE_ACTIONS = {
 
   // --- Admin Tools ---
   "GET /api/admin/items/catalog":              "admin:items:read",
+  "GET /api/admin/items/refining":             "admin:items:read",
   "GET /api/admin/items/search":               "admin:items:read",
   "GET /api/admin/items":                      "admin:items:read",
   "GET /api/admin/vehicles/structured":        "admin:vehicles:read",

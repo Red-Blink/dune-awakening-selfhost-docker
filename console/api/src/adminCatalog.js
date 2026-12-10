@@ -259,6 +259,17 @@ function isValidStackSize(value) {
   return typeof value === "number" && Number.isInteger(value) && value > 0;
 }
 
+// The catalog's item ids (a Map keyed by id, including grant ids). READ-ONLY: this is the cache's own map, so a caller
+// must never set or delete on it. The same object comes back until admin-items.json changes, so a caller can tell a
+// changed catalog by identity.
+export function catalogItemIds(repoRoot) {
+  return loadAdminItemsCatalog(repoRoot).byId;
+}
+
+function isValidTier(value) {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 6;
+}
+
 export function listCatalogItems(repoRoot, { q = "", limit = 500 } = {}) {
   const { items } = loadAdminItemsCatalog(repoRoot);
   const term = String(q || "").trim().toLowerCase();
@@ -615,6 +626,9 @@ function normalizeItem(item, repoRoot = "", { forGrant = false } = {}) {
   if (isDirectCustomizationUnlock(item)) result.directUnlock = true;
   if (item.volume !== undefined && item.volume !== null) result.volume = Number(item.volume);
   if (isValidStackSize(item.stackSize)) result.stackSize = item.stackSize;
+  // The game's own tier of the item, 0 to 6. Passed through only when the catalog row carries a whole number
+  // in that range; a row the game never tagged has no tier, and one is never invented.
+  if (isValidTier(item.tier)) result.tier = item.tier;
   const knownRequirement = KNOWN_DLC_REQUIREMENTS.find((entry) => entry.matches(catalogId));
   const requiredDlc = item.requiredDlc || knownRequirement?.name;
   const requiredSteamDlc = item.requiredSteamDlc || knownRequirement?.steamAppId;

@@ -4344,7 +4344,17 @@
     "Your existing recovery codes stop working the moment new ones are issued.",
     "Your login password",
     "Your login password (to disable)",
-    "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows."
+    "Your previous authenticator and recovery codes no longer work. Scan the new code below with your authenticator app, then enter the 6-digit code it shows.",
+    "The game's vendor sells this only for Processed Ice or House Scrip. It starts off; switch it on to list it for Solari. Buyback skips it unless Market Bot settings allow it.",
+    "Vendor-Only",
+    "Allow Buyback",
+    "Allow Vendor-Only Buyback",
+    "Buy Back Vendor-Only Schematics",
+    "Buyback includes vendor-only schematics you switch on.",
+    "Buyback skips vendor-only schematics.",
+    "Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default.",
+    "Last refused request",
+    "The key did not have this permission when the request arrived."
   ],
   "translations": {
     "FR": {

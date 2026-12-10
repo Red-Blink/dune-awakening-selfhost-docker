@@ -202,6 +202,21 @@ export function marketContentPackStatus(config) {
     .map((pack) => ({ ...pack, items: counts.get(pack.id), enabled: enabled.has(pack.id) }));
 }
 
+// Polar Cap schematics whose native vendor takes only Processed Ice or House
+// Scrip. Their bundled rows start switched off; buyback leaves them out unless
+// the operator also allows it, since players could otherwise turn Scrip or Ice
+// into Solari. Keyed by template so custom plans and added items follow suit.
+export function readVendorOnlyTemplateIds(repoRoot) {
+  const path = resolveSeedPlanFile(repoRoot);
+  if (!path) return [];
+  try {
+    const list = readSeedPlanCached(path)?.vendor_pricing?.polar_cap_scrip_or_ice_templates;
+    return Array.isArray(list) ? list.map(String) : [];
+  } catch {
+    return [];
+  }
+}
+
 // New items are additions to the bundled plan, not another way to edit an
 // existing row. Keep this check on the server: the picker is only a convenience
 // and API clients can submit save payloads directly.

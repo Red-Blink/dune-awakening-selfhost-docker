@@ -25,7 +25,7 @@ import { writeJsonAtomic } from "./jsonStore.js";
 import { audit } from "./audit.js";
 import { redact } from "./redact.js";
 import { applyExchangeCategoryToSeedRow } from "./services/exchangeCategoryMask.js";
-import { marketBotSafetyBackupsEnabled, SAFETY_BACKUP_SKIPPED_NOTE } from "./services/marketBotSettings.js";
+import { marketBotSafetyBackupsEnabled, readMarketBotSettings, SAFETY_BACKUP_SKIPPED_NOTE } from "./services/marketBotSettings.js";
 import {
   readSeedSchedule,
   saveSeedSchedule,
@@ -41,7 +41,7 @@ import {
   seedSchedulePath,
   createListedMarketUnitPrice
 } from "./addonSeedJob.js";
-import { readMarketItemOverrides, mergeBuybackSeedPlanWithOverrides, readExcludedTemplateIds, readMarketVendorCaps } from "./services/marketItemOverrides.js";
+import { readMarketItemOverrides, mergeBuybackSeedPlanWithOverrides, readExcludedTemplateIds, readMarketVendorCaps, readVendorOnlyTemplateIds } from "./services/marketItemOverrides.js";
 
 // Applies the same admin-editable per-item overrides (enable/disable, price)
 // used by the reseed job, so a disabled/repriced item's buyback cap agrees
@@ -49,8 +49,10 @@ import { readMarketItemOverrides, mergeBuybackSeedPlanWithOverrides, readExclude
 function loadMergedBuybackSeedPlan(config, addonId) {
   const plan = loadBuybackSeedPlan(config, addonId);
   const overrides = readMarketItemOverrides(config.repoRoot);
+  const excluded = readExcludedTemplateIds(config);
+  if (!readMarketBotSettings(config).vendorOnlyBuyback) excluded.push(...readVendorOnlyTemplateIds(config.repoRoot));
   return {
-    ...mergeBuybackSeedPlanWithOverrides(plan, overrides, readExcludedTemplateIds(config)),
+    ...mergeBuybackSeedPlanWithOverrides(plan, overrides, excluded),
     vendorCaps: readMarketVendorCaps(config.repoRoot)
   };
 }
