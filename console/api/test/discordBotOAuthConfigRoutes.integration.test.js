@@ -26,7 +26,7 @@ function getFreePort() {
   });
 }
 
-function startConsole(port, tempDir, nodeArgs = []) {
+function startConsole(port, tempDir, nodeArgs = [], extraEnv = {}) {
   const child = spawn(process.execPath, [...nodeArgs, "server.js"], {
     cwd: apiRoot,
     env: {
@@ -34,7 +34,8 @@ function startConsole(port, tempDir, nodeArgs = []) {
       DUNE_DOCKER_DIR: tempDir,
       ADMIN_BIND_PORT: String(port),
       ADMIN_PASSWORD,
-      ADMIN_SECURE_COOKIES: "0"
+      ADMIN_SECURE_COOKIES: "0",
+      ...extraEnv
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
@@ -258,19 +259,33 @@ test("POST /api/settings/discord-bot/oauth-secret measures the secret after trim
   }
 });
 
+// Preloaded into the console: once the file named by FAIL_SECRETS_MKDIR_FLAG
+// exists, creating the secrets directory fails.
+const SECRETS_MKDIR_FAILS = `
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const mkdir = fs.mkdirSync;
+fs.mkdirSync = (path, options) => {
+  if (String(path).endsWith("secrets") && fs.existsSync(process.env.FAIL_SECRETS_MKDIR_FLAG)) {
+    throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+  }
+  return mkdir(path, options);
+};
+syncBuiltinESMExports();
+`;
+
 test("POST /api/settings/discord-bot/oauth-secret logs a failed save (the secrets directory cannot be created) without the secret and answers with the generic message", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-secret-mkdirfail-"));
-  const console_ = startConsole(port, tempDir);
+  const preload = join(tempDir, "secrets-mkdir-fails.mjs");
+  const flag = join(tempDir, "fail-secrets-mkdir");
+  writeFileSync(preload, SECRETS_MKDIR_FAILS);
+  const console_ = startConsole(port, tempDir, ["--import", pathToFileURL(preload).href], { FAIL_SECRETS_MKDIR_FLAG: flag });
   const secret = "a-secret-that-must-never-be-logged";
   try {
     await waitForHealth(port);
     const session = await login(port, ADMIN_PASSWORD);
-    // Once the console is up, put a file where its secrets directory is so that
-    // creating the directory fails.
-    const secretsDir = join(tempDir, "runtime", "secrets");
-    renameSync(secretsDir, `${secretsDir}.moved`);
-    writeFileSync(secretsDir, "not a directory");
+    writeFileSync(flag, "");
     const res = await api(port, "/api/settings/discord-bot/oauth-secret", { method: "POST", cookie: session.cookie, csrf: session.csrf, body: { secret } });
     assert.equal(res.status, 500);
     assert.equal((await res.json()).error, "Failed to save client secret.");
