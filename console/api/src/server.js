@@ -8,7 +8,7 @@ import { spawn } from "node:child_process";
 import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./config.js";
-import { createAuth, setSessionCookie, clearSessionCookie, json, withSecurityHeaders } from "./auth.js";
+import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders } from "./auth.js";
 import { createLoginRateLimiter, createMutationRateLimiter, resolveClientIp, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
 import { scopeCatalog } from "./apiKeyScopes.js";
@@ -8355,7 +8355,7 @@ function requireEnrollmentSession(req, res) {
     json(res, 403, { error: "Sign in to begin two-factor setup." });
     return null;
   }
-  if (!config.authDisabled && req.headers["x-csrf-token"] !== session.csrf) {
+  if (!config.authDisabled && !csrfTokenMatches(req.headers["x-csrf-token"], session.csrf)) {
     json(res, 403, { error: "Your setup session expired. Sign in again to restart two-factor setup." });
     return null;
   }

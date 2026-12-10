@@ -17,6 +17,15 @@ export const SECURITY_HEADERS = {
   "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 };
 
+// Constant-time comparison for the CSRF token header against the session token.
+// Returns false for anything that is not a string or whose length differs.
+export function csrfTokenMatches(provided, expected) {
+  if (typeof provided !== "string" || typeof expected !== "string") return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export function withSecurityHeaders(headers = {}) {
   return { ...SECURITY_HEADERS, ...headers };
 }
@@ -333,7 +342,7 @@ export function createAuth(config) {
     }
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method || "")) {
       const csrf = req.headers["x-csrf-token"];
-      if (!config.authDisabled && csrf !== session.csrf) {
+      if (!config.authDisabled && !csrfTokenMatches(csrf, session.csrf)) {
         json(res, 403, { error: "Your browser login session expired. Refresh the page, then sign in again." });
         return null;
       }
