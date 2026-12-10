@@ -4728,7 +4728,8 @@
     "Your browser blocked the popup.",
     "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored.",
     "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.",
-    "Roles saved."
+    "Roles saved.",
+    "The hosted bot service is not configured on this console."
   ],
   "translations": {
     "FR": {
