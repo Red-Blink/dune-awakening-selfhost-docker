@@ -148,7 +148,7 @@ import { readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
 import { validateDiscordRoleIds, readDiscordBotSettingsState, applyDiscordBotEnableRequest, discordAdminRoleIdsChanged, updateDiscordBotRoleIds, regenerateDiscordBotToken, persistHostedBotConnectedGuild, disableDiscordBotAdapter, setDeploymentChoice, revertHostedBotSetup, markHostedBotTokenShared, confirmHostedBotConnection, revokeUnconfirmedHostedBotToken, reloadDiscordBotSettings } from "./integrations/discord/adapterSettings.js";
-import { HOSTED_BOT_CLIENT_SECRET_KEY, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
+import { HOSTED_BOT_CLIENT_SECRET_KEY, hostedBotClientSecretMigrated, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 
 const config = loadConfig();
 const consoleInstanceId = randomUUID();
@@ -2832,6 +2832,12 @@ async function handleApi(req, res) {
     const secret = body.secret;
     if (!secret || String(secret).length < 20) {
       return json(res, 400, { error: "Client secret must be at least 20 characters." });
+    }
+    // After the encrypted-store migration only the encrypted copy is read, so a
+    // plaintext write would answer 200, be forgotten at the next restart and
+    // leave a readable copy on disk. Say so instead.
+    if (hostedBotClientSecretMigrated(config.repoRoot)) {
+      return json(res, 409, { error: "This client secret is stored encrypted, so it cannot be replaced here. Put the new value in runtime/secrets/discord-hosted-bot-oauth-client-secret.txt, run `dune secrets migrate discord-hosted-bot-oauth-client-secret`, then `dune secrets cleanup-legacy discord-hosted-bot-oauth-client-secret`." });
     }
     const dir = config.secretsDir;
     mkdirSync(dir, { recursive: true });

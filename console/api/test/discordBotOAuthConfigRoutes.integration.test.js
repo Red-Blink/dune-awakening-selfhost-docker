@@ -232,6 +232,30 @@ test("POST /api/settings/discord-bot/oauth-secret rejects a secret shorter than 
   }
 });
 
+test("POST /api/settings/discord-bot/oauth-secret refuses once the secret is in the encrypted store and writes no plaintext", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-secret-migrated-"));
+  mkdirSync(join(tempDir, "runtime", "secrets"), { recursive: true });
+  writeFileSync(join(tempDir, "runtime", "secrets", "discord-hosted-bot-oauth-client-secret.enc"), "ciphertext");
+  const console_ = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+    const res = await api(port, "/api/settings/discord-bot/oauth-secret", {
+      method: "POST",
+      cookie: session.cookie,
+      csrf: session.csrf,
+      body: { secret: "a-real-looking-client-secret-value" }
+    });
+    assert.equal(res.status, 409);
+    assert.match((await res.json()).error, /dune secrets migrate/);
+    assert.equal(existsSync(join(tempDir, "runtime", "secrets", "discord-hosted-bot-oauth-client-secret.txt")), false);
+  } finally {
+    await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
 test("both new routes reject an unauthenticated request", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-config-unauth-"));

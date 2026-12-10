@@ -98,6 +98,12 @@ function hasMigrationArtifacts(repoRoot, name) {
   });
 }
 
+// True once the hosted bot client secret lives in the encrypted store. From then
+// on the plaintext file is ignored, so writing a new value to it would be lost.
+export function hostedBotClientSecretMigrated(repoRoot) {
+  return hasMigrationArtifacts(repoRoot, HOSTED_BOT_CLIENT_SECRET_NAME);
+}
+
 function readSavedClientSecret(repoRoot) {
   if (hasMigrationArtifacts(repoRoot, HOSTED_BOT_CLIENT_SECRET_NAME)) return "";
   try {
