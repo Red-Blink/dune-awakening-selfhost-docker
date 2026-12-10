@@ -31,8 +31,8 @@ const PLAYER_EXACT_GET_ROUTES = new Set([
   "/api/players/online",
   "/api/players/search",
   "/api/guilds",
-  // No /api/map/* routes: the player tier has no Live Map (operator decision,
   // No /api/map/* routes: the player tier has no Live Map (operator decision).
+  // Owned assets: the handlers force the caller's own id and rank-1 access,
   // ignore any client-supplied filter and strip other players' names.
   "/api/bases",
   "/api/vehicles",
