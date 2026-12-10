@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { loadRefiningRecipes, validateRefiningRecipes } from "../src/refiningRecipes.js";
-import { listCatalogItems } from "../src/adminCatalog.js";
+import { listCatalogItems, resolveCatalogItem } from "../src/adminCatalog.js";
 import { ROUTE_ACTIONS } from "../src/actions.js";
 
 const KNOWN = new Map([["AzuriteOre", {}], ["CopperBar", {}], ["BauxiteOre", {}], ["AluminiumBar", {}]]);
@@ -99,7 +99,12 @@ test("the validator accepts a good file and refuses each way it can be wrong", (
     ["None as an item", (f) => { f.recipes[0].outcome[0].item = "None"; }, /is not an item in the catalog/],
     ["fractional amount", (f) => { f.recipes[0].ingredients[0].amount = 1.5; }, /amount must be a whole number/],
     ["zero amount", (f) => { f.recipes[0].outcome[0].amount = 0; }, /amount must be a whole number/],
-    ["string amount", (f) => { f.recipes[0].outcome[0].amount = "1"; }, /amount must be a whole number/]
+    ["string amount", (f) => { f.recipes[0].outcome[0].amount = "1"; }, /amount must be a whole number/],
+    ["absurd amount", (f) => { f.recipes[0].outcome[0].amount = 1e21; }, /amount must be a whole number/],
+    ["absurd waterIn", (f) => { f.recipes[0].waterIn = 1e21; }, /waterIn/],
+    ["absurd crafting time", (f) => { f.recipes[0].craftingTimeSec = 1e21; }, /craftingTimeSec/],
+    ["negative zero time", (f) => { f.recipes[0].craftingTimeSec = -0; }, /craftingTimeSec/],
+    ["negative zero waterOut", (f) => { f.recipes[0].waterOut = -0; }, /waterOut/]
   ];
   for (const [label, edit, pattern] of cases) {
     const file = label === "not an object" ? edit() : mutate(edit);
@@ -134,4 +139,56 @@ test("catalog rows carry a tier only when it is a whole number from 0 to 6", () 
     assert.equal("tier" in byId.get(id), false, `${id} must have no tier key`);
   }
   assert.equal(byId.get("Tier3").volume, 1, "volume still passes through");
+});
+
+test("an item id the catalog knows only as a grant-id alias, or only as a row the list hides, is accepted", () => {
+  const root = installRoot({ refining: { source: "x", recipes: [{ ...recipe(), ingredients: [{ item: "GrantAliasSpelling", amount: 1 }], outcome: [{ item: "Hidden_Set_Patent", amount: 1 }] }] } });
+  writeFileSync(join(root, "runtime/data/admin-items.json"), JSON.stringify([
+    { id: "RowSpelling", grantId: "GrantAliasSpelling", name: "Alias", category: "resources", source: "Resources" },
+    { id: "Hidden_Set_Patent", name: "Hidden", category: "buildings", source: "BuildingSets" }
+  ]));
+  assert.equal(listCatalogItems(root, { limit: 100 }).some((row) => row.id === "Hidden_Set_Patent"), false, "the list route hides this row");
+  assert.equal(loadRefiningRecipes(root).recipes.length, 1);
+});
+
+test("an item id with a dot or an ampersand is accepted when the catalog has it, and still refused when it does not", () => {
+  const known = new Map([["MTX_Leto_Flag_w._Flagpole_Patent", {}], ["MTX_Leto_Chair_&_Desk_pack_Patent", {}], ["CopperBar", {}]]);
+  const file = { source: "x", recipes: [{ ...recipe(), ingredients: [{ item: "MTX_Leto_Flag_w._Flagpole_Patent", amount: 1 }], outcome: [{ item: "MTX_Leto_Chair_&_Desk_pack_Patent", amount: 1 }] }] };
+  assert.equal(validateRefiningRecipes(file, known).recipes.length, 1);
+  assert.throws(() => validateRefiningRecipes(file, new Map([["CopperBar", {}]])), /is not an item in the catalog/);
+});
+
+test("a file rejected for an unknown item is read again when the catalog gains that item", () => {
+  const root = installRoot({ catalogIds: ["AzuriteOre"], refining: good() });
+  assert.throws(() => loadRefiningRecipes(root), /CopperBar is not an item in the catalog/);
+  writeFileSync(join(root, "runtime/data/admin-items.json"), JSON.stringify(["AzuriteOre", "CopperBar"].map((id) => ({ id, name: id, category: "resources", source: "Resources" }))));
+  assert.equal(loadRefiningRecipes(root).recipes.length, 1);
+});
+
+test("with the refining file present, a missing or unreadable catalog file is an error, not an empty answer", () => {
+  const missing = installRoot({ refining: good() });
+  rmSync(join(missing, "runtime/data/admin-items.json"));
+  assert.throws(() => loadRefiningRecipes(missing));
+  const broken = installRoot({ refining: good() });
+  writeFileSync(join(broken, "runtime/data/admin-items.json"), "{ not json");
+  assert.throws(() => loadRefiningRecipes(broken));
+});
+
+test("the answer is shared between requests, so it cannot be changed", () => {
+  const answer = loadRefiningRecipes(installRoot({ refining: good() }));
+  assert.equal(Object.isFrozen(answer), true);
+  assert.equal(Object.isFrozen(answer.recipes[0].ingredients[0]), true);
+  assert.throws(() => { "use strict"; answer.recipes[0].waterIn = 5; }, TypeError);
+});
+
+test("a tier also reaches the row that give and fill use, by catalog id and by grant id", () => {
+  const root = mkdtempSync(join(tmpdir(), "catalog-tier-grant-"));
+  mkdirSync(join(root, "runtime/data"), { recursive: true });
+  writeFileSync(join(root, "runtime/data/admin-items.json"), JSON.stringify([
+    { id: "TieredRow", grantId: "TieredGrant", name: "Tiered", category: "resources", source: "Resources", volume: 1, tier: 4 },
+    { id: "PlainRow", name: "Plain", category: "resources", source: "Resources", volume: 1 }
+  ]));
+  assert.equal(resolveCatalogItem(root, { itemId: "TieredRow" }).tier, 4);
+  assert.equal(resolveCatalogItem(root, { itemId: "TieredGrant" }).tier, 4);
+  assert.equal("tier" in resolveCatalogItem(root, { itemId: "PlainRow" }), false);
 });

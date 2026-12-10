@@ -55,6 +55,17 @@ ${logs()}`);
   });
 });
 
+test("real HTTP, the refining file is there but the catalog file is missing or unreadable: GET answers the fixed 500 and nothing from the error", { timeout: 90000 }, async (t) => {
+  for (const [label, prepare] of [["missing", (data) => rmSync(join(data, "admin-items.json"))], ["unreadable", (data) => writeFileSync(join(data, "admin-items.json"), "{ not json")]]) {
+    await withConsole(t, { beforeStart: (context) => { withRefiningFile(context); prepare(join(context.root, "runtime/data")); } }, async ({ call, logs }) => {
+      const response = await call("GET", "/api/admin/items/refining");
+      assert.equal(response.status, 500, `${label}: ${response.text}\n${logs()}`);
+      assert.deepEqual(response.body, { error: "Refining data is unavailable." }, label);
+      assert.equal(response.headers.get("cache-control"), "no-store", label);
+    });
+  }
+});
+
 test("real HTTP, authentication off: GET answers the recipes sorted by row with the export's field names", { timeout: 90000 }, async (t) => {
   await withConsole(t, { beforeStart: withRefiningFile }, async ({ call, logs }) => {
     const response = await call("GET", "/api/admin/items/refining");
@@ -92,7 +103,7 @@ test("real HTTP with authentication on: no credentials 401, a key without the it
     assert.equal((await call("GET", path, as(keys.playersOnly))).status, 403);
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
       const refused = await call(method, path, as(keys.read));
-      assert.ok([403, 404, 405].includes(refused.status), `${method} with a read key answered ${refused.status}`);
+      assert.equal(refused.status, 403, `${method} with a read key answered ${refused.status}`);
     }
   });
 });

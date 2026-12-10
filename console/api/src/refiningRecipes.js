@@ -15,6 +15,12 @@ import { catalogItemIds } from "./adminCatalog.js";
 // not an error: the file arrives from the game-data release, separately from this code.
 
 const ID = /^[A-Za-z0-9_-]{1,240}$/;
+// An item id is checked against the catalog file as well, so it may use the same characters the catalog does
+// (a few catalog ids carry "." or "&"); rows and stations keep the stricter name set.
+const ITEM_ID = /^[A-Za-z0-9_./:&-]{1,240}$/;
+// Counts and times far beyond anything the game has are refused rather than served.
+const MAX_COUNT = 1_000_000_000;
+const MAX_SECONDS = 1_000_000;
 const FILE = "runtime/data/refining-recipes.json";
 const cache = new Map();
 
@@ -37,15 +43,33 @@ function isId(value) {
   return typeof value === "string" && ID.test(value);
 }
 
+function isItemId(value) {
+  return typeof value === "string" && ITEM_ID.test(value);
+}
+
+// A whole number from min to MAX_COUNT; negative zero is not a count.
 function isCount(value, min) {
-  return typeof value === "number" && Number.isInteger(value) && value >= min;
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= MAX_COUNT && !Object.is(value, -0);
+}
+
+function isSeconds(value) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= MAX_SECONDS && !Object.is(value, -0);
+}
+
+// The answer is shared by every request until the file changes, so it is frozen.
+function deepFreeze(value) {
+  if (value && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const inner of Object.values(value)) deepFreeze(inner);
+  }
+  return value;
 }
 
 function itemList(value, where, known) {
   if (!Array.isArray(value) || !value.length) fail(`${where} must be a non-empty list`);
   const items = value.map((entry, index) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) fail(`${where}[${index}] must be an object`);
-    if (!isId(entry.item)) fail(`${where}[${index}].item is invalid`);
+    if (!isItemId(entry.item)) fail(`${where}[${index}].item is invalid`);
     if (!known.has(entry.item)) fail(`${where}[${index}].item ${entry.item} is not an item in the catalog`);
     if (!isCount(entry.amount, 1)) fail(`${where}[${index}].amount must be a whole number of at least 1`);
     return { item: entry.item, amount: entry.amount };
@@ -69,7 +93,7 @@ export function validateRefiningRecipes(file, knownIds) {
     seen.add(row.row);
     if (!Array.isArray(row.stations) || !row.stations.length || row.stations.some((station) => !isId(station))) fail(`${where}.stations must be a non-empty list of station names`);
     noDuplicates(row.stations, `${where}.stations`);
-    if (typeof row.craftingTimeSec !== "number" || !Number.isFinite(row.craftingTimeSec) || row.craftingTimeSec < 0) fail(`${where}.craftingTimeSec must be a number of 0 or more`);
+    if (!isSeconds(row.craftingTimeSec)) fail(`${where}.craftingTimeSec must be a number of 0 or more`);
     if (!isCount(row.waterIn, 0)) fail(`${where}.waterIn must be a whole number of 0 or more`);
     if (!isCount(row.waterOut, 0)) fail(`${where}.waterOut must be a whole number of 0 or more`);
     return {
@@ -102,8 +126,17 @@ export function loadRefiningRecipes(repoRoot) {
   // The catalog object is replaced when admin-items.json changes, so a new catalog re-checks the ids.
   if (cached && cached.stamp === stamp && cached.catalog === catalog && cached.answer) return cached.answer;
   if (cached && cached.stamp === stamp && cached.catalog === catalog) throw cached.error;
+  // A read failure (too many open files, a busy disk) is the machine's, not the file's, so it is not remembered:
+  // the next request tries again. Only a file that was read and found wrong is remembered.
+  let text;
   try {
-    const answer = validateRefiningRecipes(JSON.parse(readFileSync(file, "utf8")), catalog);
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    if (error?.code === "ENOENT") return null;
+    throw error;
+  }
+  try {
+    const answer = deepFreeze(validateRefiningRecipes(JSON.parse(text), catalog));
     remember(file, { stamp, catalog, answer });
     return answer;
   } catch (error) {

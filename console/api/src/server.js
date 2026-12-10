@@ -4001,7 +4001,7 @@ function refiningRecipesRoute(res) {
     if (!answer) return json(res, 404, { error: "No refining data is installed on this Console." }, headers);
     return json(res, 200, answer, headers);
   } catch (error) {
-    console.warn("Refining data could not be served.", error?.message || "");
+    console.warn(`Refining data could not be served: ${redact(error?.message || "Unexpected error.")}`);
     return json(res, 500, { error: "Refining data is unavailable." }, headers);
   }
 }
