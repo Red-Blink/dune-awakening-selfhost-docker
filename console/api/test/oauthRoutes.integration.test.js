@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createServer, request as httpRequest } from "node:http";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } from "node:fs";
@@ -775,6 +775,42 @@ test("guided setup: an owner's setup-mode round-trip captures identity + guilds,
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
 
+
+// node:http rather than fetch(): the Sec-Fetch-Site header must arrive exactly as written here.
+function getWithHeaders(port, path, headers) {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest({ host: "127.0.0.1", port, path, headers }, (res) => {
+      res.resume();
+      res.on("end", () => resolve({ status: res.statusCode, setCookie: res.headers["set-cookie"] || [], headers: res.headers }));
+    });
+    request.on("error", reject);
+    request.end();
+  });
+}
+
+test("guided setup: the setup-mode start refuses a navigation another site started, and auth and setup responses are never cached", async () => {
+  const consolePort = await getFreePort(); const discordPort = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "oauth-setup-fetchsite-"));
+  const console = startConsole(consolePort, discordPort, tempDir, { DISCORD_HOME_GUILD_ID: "", DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP: "0", DISCORD_OAUTH_OWNER_ALLOWLIST: "" });
+  const discordServer = await startFakeDiscord(discordPort);
+  try {
+    await waitForHealth(consolePort);
+    const owner = await passwordOwnerSession(consolePort);
+    const start = (site) => getWithHeaders(consolePort, "/api/auth/discord/start?setup=1", { cookie: owner.cookie, ...(site ? { "sec-fetch-site": site } : {}) });
+    for (const site of ["cross-site", "same-site"]) {
+      const refused = await start(site);
+      assert.equal(refused.status, 403, `a ${site} navigation must be refused`);
+      assert.equal(sessionCookieValue(refused.setCookie, "__Secure-discord_oauth_state"), null, "no sign-in may be started");
+    }
+    for (const site of ["same-origin", "none", ""]) {
+      assert.equal((await start(site)).status, 302, `a navigation with Sec-Fetch-Site "${site}" must be served`);
+    }
+    for (const path of ["/api/auth/state", "/api/auth/me", "/api/setup/state"]) {
+      const res = await getWithHeaders(consolePort, path, { cookie: owner.cookie });
+      assert.equal(res.headers["cache-control"], "no-store", `${path} must not be cached`);
+    }
+  } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
+});
 
 test("guided setup: anonymous cannot start; the owner round-trip mints no session; finalize needs no password but requires an owned server", async () => {
   const consolePort = await getFreePort(); const discordPort = await getFreePort();

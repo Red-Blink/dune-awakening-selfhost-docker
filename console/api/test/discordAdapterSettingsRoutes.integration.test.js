@@ -162,6 +162,7 @@ test("an authenticated owner session can read, enable, update role IDs, and rege
     // (the console UI) can reveal the token before deciding when to
     // actually trigger the restart via the separate POST .../restart route.
     assert.equal(enable.status, 200, "a successful enable persists config and mints a token, without restarting yet");
+    assert.equal(enable.headers.get("cache-control"), "no-store", "a response carrying a one-time token must not be cached");
     const enableBody = await enable.json();
     assert.equal(enableBody.task, undefined, "enable no longer queues the restart task itself -- see POST .../restart");
     assert.ok(enableBody.token, "a genuine first enable must return the freshly minted token");
@@ -198,6 +199,7 @@ test("an authenticated owner session can read, enable, update role IDs, and rege
       body: {}
     });
     assert.equal(regen.status, 200);
+    assert.equal(regen.headers.get("cache-control"), "no-store", "a response carrying a one-time token must not be cached");
     const regenBody = await regen.json();
     assert.ok(regenBody.token, "regenerate-token must return the freshly minted token");
     assert.notEqual(regenBody.token, firstToken, "regeneration must mint a genuinely new token, not echo the old one");

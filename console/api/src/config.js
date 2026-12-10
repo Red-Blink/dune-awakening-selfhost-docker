@@ -407,17 +407,12 @@ export function loadConfig() {
     discordHostedBotOAuthClientId: process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID || "",
     discordHostedBotOAuthClientSecret: readInlineOrFile(process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-hosted-bot-oauth-client-secret.txt")),
     discordHostedBotOAuthRedirectUri: process.env.DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI || "",
-    // The hosted mentat bot's console-registration endpoint. Overridable
-    // ONLY so an integration test can point this at a local fake listener
-    // instead of the real host -- found necessary during this task's own
-    // fix round 1 (Important #5): mentat-backend.darkdante.org is a real,
-    // live, internal-only production hostname that IS reachable from this
-    // dev/CI environment (confirmed directly with curl), so a test that
-    // needs to prove "no outbound call was made" cannot safely assert that
-    // against the real hardcoded URL -- an accidental regression could
-    // otherwise send a real POST to the live hosted-bot service. No
-    // operator ever needs to set this in a real deployment; it is not
-    // documented in .env.example for that reason.
+    // The hosted mentat bot's console-registration endpoint (the default
+    // hosted endpoint). Overridable so an integration test can point this at a
+    // local fake listener, which lets a test prove that no outbound call was
+    // made without risking a real request to the hosted service. An operator
+    // does not need to set this in a normal deployment, so it is not
+    // documented in .env.example.
     mentatBackendRegisterUrl: process.env.MENTAT_BACKEND_REGISTER_URL || "https://mentat-backend.darkdante.org/api/consoles/register",
     // mentat#343+/dune-awakening-selfhost-docker#832 Phase 6: the
     // fully-automated auto-invite flow's own two endpoints, deliberately

@@ -595,7 +595,8 @@ export function reloadDiscordBotSettings(config) {
 // route -- audit finding #1 (CRITICAL). A bare POST to /enable used to
 // call enableDiscordBotAdapter() unconditionally, which always mints a
 // fresh token, regardless of whether the adapter was already enabled.
-// /enable is gated by updates:apply (admin-reachable), while token
+// /enable is gated by updates:apply (owner-only in the shipped policy,
+// though an operator could widen it), while token
 // regeneration is deliberately scoped to the owner-only
 // settings:discord-bot-regenerate-token action specifically because
 // rotation is disruptive/irreversible -- an admin re-POSTing /enable
@@ -632,7 +633,7 @@ async function applyEnableRequestNow(config, roleIdsByTier, options) {
 // ever wrote it), so an admin-tier console operator could not
 // previously grant Discord-bot-admin capability to an arbitrary Discord
 // role. A request that only touches player/moderator role IDs (this
-// returns false) remains admin-reachable as before.
+// returns false) is not subject to that extra check.
 export function discordAdminRoleIdsChanged(currentAdminRoleIds, requestedAdminRoleIds) {
   const current = new Set((currentAdminRoleIds || []).map(String));
   const requested = new Set((requestedAdminRoleIds || []).map(String));

@@ -411,7 +411,21 @@ export function clearSessionCookie(res, config = {}) {
   res.setHeader("Set-Cookie", `asc_session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${secure}`);
 }
 
+// Responses under these prefixes carry sign-in, identity and setup state, so a
+// shared or browser cache must never keep them. A handler that sets its own
+// Cache-Control keeps it.
+const NO_STORE_PATH_PREFIXES = ["/api/auth/", "/api/setup/"];
+
+function defaultNoStoreHeaders(res, headers) {
+  if (Object.keys(headers).some((name) => name.toLowerCase() === "cache-control")) return headers;
+  const rawUrl = String(res?.req?.url || "");
+  const pathname = rawUrl.split("?")[0];
+  if (!NO_STORE_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))) return headers;
+  return { "cache-control": "no-store", ...headers };
+}
+
 export function json(res, status, body, headers = {}) {
+  headers = defaultNoStoreHeaders(res, headers);
   const payload = serializeJsonResponse(bodyForViewer(res?.req?.authSession, status, body));
   const acceptEncoding = String(res?.req?.headers?.["accept-encoding"] || "").toLowerCase();
   const rawBuffer = acceptEncoding ? Buffer.from(payload, "utf8") : null;

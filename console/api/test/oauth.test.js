@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, resolveBootstrapTier, parseDiscordAllowlist, buildAuthorizeUrl, oauthError, createOAuthTierResolver, oauthStateCookie, clearOAuthStateCookie, oauthCallbackFailure } from "../src/integrations/discord/oauth.js";
+import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, resolveBootstrapTier, parseDiscordAllowlist, buildAuthorizeUrl, oauthError, createOAuthTierResolver, oauthStateCookie, clearOAuthStateCookie, oauthCallbackFailure, setupIdentityExpired, SETUP_IDENTITY_MAX_AGE_MS } from "../src/integrations/discord/oauth.js";
 import { requiredMfaTiers } from "../src/integrations/discord/roleTiers.js";
 
 function jsonResponse(payload, status = 200) {
@@ -487,4 +487,15 @@ test("mfa gate default: owner and admin once a home guild or the console authent
   assert.deepEqual(requiredMfaTiers("none", { ...home, totpEnabled: true }), []);
   assert.deepEqual(requiredMfaTiers(" None ", home), []);
   assert.deepEqual(requiredMfaTiers("moderator", home), ["moderator"], "a listed value is taken as written");
+});
+
+test("setup identity expires ten minutes after capture and a missing timestamp counts as expired", () => {
+  const capturedAt = 5_000_000;
+  assert.equal(SETUP_IDENTITY_MAX_AGE_MS, 10 * 60 * 1000);
+  assert.equal(setupIdentityExpired({ capturedAt }, capturedAt + 1000), false);
+  assert.equal(setupIdentityExpired({ capturedAt }, capturedAt + SETUP_IDENTITY_MAX_AGE_MS), false);
+  assert.equal(setupIdentityExpired({ capturedAt }, capturedAt + SETUP_IDENTITY_MAX_AGE_MS + 1), true);
+  assert.equal(setupIdentityExpired({}, capturedAt), true);
+  assert.equal(setupIdentityExpired(null, capturedAt), true);
+  assert.equal(setupIdentityExpired({ capturedAt }, capturedAt - 1), true, "a capture dated in the future is not trusted");
 });

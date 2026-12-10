@@ -31,6 +31,14 @@ export const MAX_PENDING_STATES = 256;
 // is evicted -- never anyone else's -- so a /discord/start loop from one
 // address cannot push another user's in-flight sign-in out of the table.
 export const MAX_PENDING_PER_OWNER = 16;
+// How long the identity captured by the setup round-trip stays usable before
+// the owner must authorize with Discord again.
+export const SETUP_IDENTITY_MAX_AGE_MS = 10 * 60 * 1000;
+
+export function setupIdentityExpired(captured, timestamp = Date.now()) {
+  const capturedAt = Number(captured?.capturedAt);
+  return !Number.isFinite(capturedAt) || timestamp - capturedAt > SETUP_IDENTITY_MAX_AGE_MS || timestamp < capturedAt;
+}
 
 export function oauthError(code, message, statusCode = 400) {
   const error = new Error(message);

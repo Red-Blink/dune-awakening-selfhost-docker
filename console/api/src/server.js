@@ -34,7 +34,7 @@ import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js
 import { createSecondFactorStore } from "./auth/secondFactorStore.js";
 import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
 import { createSessionRevalidator } from "./integrations/discord/sessionRevalidator.js";
-import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
+import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, constantTimeStringEqual, oauthCallbackFailure, setupIdentityExpired } from "./integrations/discord/oauth.js";
 import { createHandoff } from "./integrations/discord/handoff.js";
 import { roleTiersConfigured, roleTierConflicts, describeRoleTierConflicts, parseRoleIdList } from "./integrations/discord/roleTiers.js";
 import { redact } from "./redact.js";
@@ -432,7 +432,7 @@ const oauthStartRateLimiter = createMutationRateLimiter({ maxRequests: OAUTH_STA
 // two very different exposures should not share one lockout.
 const credentialProofRateLimiter = createLoginRateLimiter();
 const oauthPendingStates = createPendingStateStore();
-const hostedBotPendingRegistrations = createPendingRegistrationStore();
+const hostedBotPendingRegistrations = createPendingRegistrationStore({ sweepIntervalMs: 60_000 });
 // A second, independent createPendingStateStore() instance -- the SAME
 // shape console-login's own `oauthPendingStates` uses (state + PKCE
 // verifier/challenge, TTL, capacity cap, single-use consume), but scoped
@@ -1552,6 +1552,12 @@ async function handleApi(req, res) {
       if ((ownerSession.tier || "owner") !== "owner" || SETUP_SCOPES.has(ownerSession.scope)) {
         return json(res, 403, { error: "Only the console owner can set up Discord sign-in." });
       }
+      // Same guard as the hosted-bot start route: this GET is exempt from the
+      // CSRF token, so a navigation started by another site is refused.
+      if (isCrossSiteNavigation(req)) {
+        audit(config, sanitizedUrl(req, "/api/auth/discord/start"), "auth.oauth.start", { ok: false, purpose: "setup", reason: "cross_site_navigation" });
+        return html(res, 403, oauthErrorPage("Start this connection from the console's Settings page."));
+      }
       // Layer 3 audit finding (#676 follow-up): this setup-mode branch is a
       // third real gate point (alongside the plain start and callback routes
       // below) and was missed when discordOAuthSoftDisabledInProcess was
@@ -1718,8 +1724,8 @@ async function handleApi(req, res) {
   if (path === "/api/setup/discord-restart" && req.method === "POST") {
     // Reuses the same self-recreate the web-port change uses (a detached helper
     // container rebuilds and brings this one back), so an operator can finish
-    // Discord setup without touching the host. Owner-only via the setup:write
-    // gate above.
+    // Discord setup without touching the host. Owner-only: actions.js maps
+    // this route to settings:write, which only the owner tier holds.
     audit(config, sanitizedUrl(req, "/api/setup/discord-restart"), "setup.discord-restart", { ok: true, ...({ tier: session.tier || "owner" }) });
     scheduleConsoleRestart(config.port);
     return json(res, 202, { ok: true, instanceId: consoleInstanceId, message: "Rebuilding the Console. This page will reconnect when the new Console is ready." });
@@ -2655,9 +2661,10 @@ async function handleApi(req, res) {
     // .env before this feature -- no route ever wrote it. Per policy.js,
     // Discord's "admin" bot-command tier grants nearly every
     // non-self-scoped capability, so a request that actually changes
-    // which roles map to it requires owner, even though this route is
-    // otherwise admin-reachable via updates:apply. Player/moderator
-    // role-ID changes are unaffected.
+    // which roles map to it requires owner. The route's own action,
+    // updates:apply, is owner-only in the shipped policy; this check stays as
+    // a second gate in case an operator widens that policy.
+    // Player/moderator role-ID changes are unaffected.
     if (discordAdminRoleIdsChanged(currentState.roleIds.admin, admin.roleIds) && session.tier !== "owner") {
       audit(config, req, "settings.discord-bot.enable", { ok: false, reason: "admin_role_change_requires_owner" });
       return json(res, 403, { error: "Changing admin-tier Discord role mappings requires owner access." });
@@ -2666,7 +2673,7 @@ async function handleApi(req, res) {
     // Audit finding #1 (CRITICAL): applyDiscordBotEnableRequest() only
     // mints a fresh token on a genuine first enable -- once the adapter
     // is already enabled, a repeat POST here behaves exactly like
-    // /role-ids (token-safe, idempotent), so an admin (updates:apply)
+    // /role-ids (token-safe, idempotent), so a caller holding updates:apply
     // can never silently re-mint the live token, which the owner-only
     // settings:discord-bot-regenerate-token action exists to reserve.
     const result = await applyDiscordBotEnableRequest(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice });
@@ -2687,7 +2694,8 @@ async function handleApi(req, res) {
       auditHostedBotTokenReplaced(req, "left_hosted_bot");
       responseBody.tokenReplaced = true;
     }
-    return json(res, 200, responseBody);
+    // The body may carry a one-time token: never let a cache keep it.
+    return json(res, 200, responseBody, { "cache-control": "no-store" });
   }
   // Maintainer review finding (upstream PR #215): this route used to queue
   // a container recreate (discordAdapterApply) -- but /enable and
@@ -2745,7 +2753,7 @@ async function handleApi(req, res) {
   if (path === "/api/settings/discord-bot/regenerate-token" && req.method === "POST") {
     const { token } = await regenerateDiscordBotToken(config);
     audit(config, req, "settings.discord-bot.token-regenerated", {});
-    return json(res, 200, { ok: true, token });
+    return json(res, 200, { ok: true, token }, { "cache-control": "no-store" });
   }
   // Real UAT finding (2026-09-09, "I see no path to remove the bot"): this
   // feature previously had Enable/Save Role IDs/Regenerate Token but no way
@@ -2882,8 +2890,7 @@ async function handleApi(req, res) {
     // without the header (an older browser, or plain http) is still served;
     // the route stays owner-only, the pending-state store is capacity-capped
     // and TTL-bound, and Discord ownership is re-checked downstream.
-    const fetchSite = String(req.headers["sec-fetch-site"] || "");
-    if (fetchSite === "cross-site" || fetchSite === "same-site") {
+    if (isCrossSiteNavigation(req)) {
       audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/start"), "hosted-bot.oauth.start", { ok: false, reason: "cross_site_navigation" });
       return html(res, 403, oauthErrorPage("Start this connection from the console's Settings page."));
     }
@@ -3002,7 +3009,7 @@ async function handleApi(req, res) {
     }
     res.setHeader("Set-Cookie", [hostedBotRegistrationHandleCookie(pending.handle, config.secureCookies), clearHostedBotOAuthStateCookie()]);
     audit(config, sanitizedUrl(req, "/api/integrations/discord/hosted-bot/oauth/callback"), "hosted-bot.oauth.callback", { ok: true, ownedGuildCount: owned.guilds.length });
-    return html(res, 200, hostedBotOAuthReturnPage(owned.guilds), inlineScriptHeaders(HOSTED_BOT_OAUTH_RETURN_SCRIPT));
+    return html(res, 200, hostedBotOAuthReturnPage(owned.guilds), { ...inlineScriptHeaders(HOSTED_BOT_OAUTH_RETURN_SCRIPT), "cache-control": "no-store" });
   }
 
   if (path === "/api/integrations/discord/hosted-bot/register" && req.method === "POST") {
@@ -9570,6 +9577,14 @@ function publicDirectorySettings() {
   };
 }
 
+// True when the browser labels this request as started by another site.
+// Sec-Fetch-Site is set by the browser and cannot be forged by a page. A request
+// without the header (an older browser, or plain http) is not refused here.
+function isCrossSiteNavigation(req) {
+  const fetchSite = String(req.headers["sec-fetch-site"] || "");
+  return fetchSite === "cross-site" || fetchSite === "same-site";
+}
+
 // Completes the guided Discord setup from an OWNER session. No password here:
 // authorization is the owner session itself (which was created by entering the
 // password to START setup), plus the requirement that the captured Discord
@@ -9584,6 +9599,12 @@ async function discordSetupFinalize(req, res, session) {
   if (!config.authDisabled && req.headers["x-csrf-token"] !== session.csrf) return deny(403, { error: "Your setup session expired. Start Discord setup again." }, "csrf");
   const captured = session.pendingDiscordSetup;
   if (!captured) return deny(400, { error: "Continue with Discord first." }, "no_identity");
+  // The captured identity is only good for a short window after Discord
+  // authorized it; an old capture left in a long-lived owner session is refused.
+  if (setupIdentityExpired(captured)) {
+    delete session.pendingDiscordSetup;
+    return deny(400, { error: "Your Discord sign-in is too old to use. Connect with Discord again, then save within 10 minutes.", requiresAuthorization: true }, "identity_expired");
+  }
   if (captured.applicationVersion && captured.applicationVersion !== readDiscordSetupApplication().version) {
     delete session.pendingDiscordSetup;
     return deny(409, { error: "The application settings changed. Connect with Discord again before saving access roles.", requiresAuthorization: true }, "application_changed");
@@ -10462,6 +10483,13 @@ async function handleOAuthCallback(req, res) {
       oauthCallbackRateLimiter.recordFailure(rateKey);
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, purpose: "setup", reason: "owner_session_gone" });
       return html(res, 403, oauthErrorPage("Your console session ended while Discord was authorizing. Sign in with the admin password and start Discord setup again.", "Session Ended"));
+    }
+    // The session that started the round-trip must still be an owner session:
+    // its tier could have changed since /start, and only an owner may receive this.
+    if ((ownerSession.tier || "owner") !== "owner" || SETUP_SCOPES.has(ownerSession.scope)) {
+      oauthCallbackRateLimiter.recordFailure(rateKey);
+      audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: false, purpose: "setup", reason: "owner_session_not_owner" });
+      return html(res, 403, oauthErrorPage("Only the console owner can set up Discord sign-in. Sign in as the owner and start Discord setup again.", "Not Allowed"));
     }
     ownerSession.pendingDiscordSetup = captured; // readSessionById returns the live object, so this sticks
     audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, purpose: "setup", userId: identity.userId, guilds: identity.guilds.length });

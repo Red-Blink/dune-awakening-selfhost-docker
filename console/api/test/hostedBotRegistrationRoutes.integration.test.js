@@ -708,6 +708,7 @@ async function completeHostedBotOAuth(consolePort, session) {
   assert.equal(callback.status, 200, "the OAuth round trip itself must succeed before a /register test can proceed");
   const handleCookie = cookieFrom(callback.headers.getSetCookie() || [], "hosted_bot_registration_handle");
   assert.ok(handleCookie, "callback must set a real registration-handle cookie");
+  assert.equal(callback.headers.get("cache-control"), "no-store", "the owned-guilds page must never be cached");
   assertInlineScriptPermitted(callback, await callback.text());
   return handleCookie;
 }
