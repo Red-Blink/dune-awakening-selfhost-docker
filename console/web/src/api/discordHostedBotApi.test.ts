@@ -1,8 +1,8 @@
-// Final integration review (CRITICAL): the OAuth callback page's own
-// `window.location.replace("/")` redirect is a full document navigation --
-// the SPA loads into a brand-new `window`, so a value stashed on the OLD
-// window (the previous, now-fixed `window.__hostedBotOwnedGuilds__`
-// mechanism) is already gone before this SPA's reader ever runs. This test
+// The OAuth callback page's own `window.location.replace("/")` redirect is
+// a full document navigation -- the SPA loads into a brand-new `window`, so
+// a value stashed on the OLD window (e.g. a plain
+// `window.__hostedBotOwnedGuilds__` property) is already gone before this
+// SPA's reader ever runs. This test
 // crosses that actual navigation boundary rather than assuming it: it (a)
 // calls the REAL server-side hostedBotOAuthReturnPage() to get the exact
 // HTML the callback route sends the browser, (b) extracts and executes the
@@ -13,7 +13,7 @@
 // the correct list. Because (b) and (c) never share a `window` object, this
 // can only pass if the mechanism the script writes to in (b) is something
 // that outlives a `window` -- i.e. sessionStorage, keyed by origin -- not a
-// plain property on a `window` instance. Reverting the fix back to a plain
+// plain property on a `window` instance. Reverting to a plain
 // `window.__hostedBotOwnedGuilds__` property would make this test fail:
 // step (b)'s fake `window` object would receive the property, step (c)'s
 // readOwnedGuilds() would look at the REAL global `window`/sessionStorage
@@ -85,7 +85,7 @@ describe("hostedBotOAuthReturnPage -> discordHostedBotApi.readOwnedGuilds crosse
     expect(discordHostedBotApi.readOwnedGuilds()).toEqual([]);
   });
 
-  it("regression guard: a value left on a plain window property (the old, broken mechanism) is never read", () => {
+  it("regression guard: a value left on a plain window property (a mechanism that cannot survive navigation) is never read", () => {
     (window as unknown as { __hostedBotOwnedGuilds__?: unknown }).__hostedBotOwnedGuilds__ = [
       { id: "999999999999999999", name: "Should Not Be Read", owner: true }
     ];

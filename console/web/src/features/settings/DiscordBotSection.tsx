@@ -17,16 +17,14 @@ function BotHostingOptions({ selected, onSelect, disabled = false }: { selected:
 
 const CHOICE_KEY = "arrakis.discordAdapterChoice";
 
-// Round 4 (dune-awakening-selfhost-docker#876, design doc §13, issue #880):
-// the confirmation-status poll needs its own persisted state. without
-// this, collapsing the
-// settings accordion (a genuine unmount, per SettingsPanel.tsx's
-// `{discordBotOpen && <DiscordBotSection />}`) or a page reload during the
-// up-to-~20-minute owner-confirmation wait would silently revert to
-// "idle," inviting a duplicate registration attempt for a request that may
-// still resolve server-side. Stores BOTH confirmationId and the poll's own
-// deadline together (as one JSON blob) since they're only ever meaningful
-// as a pair.
+// The confirmation-status poll needs its own persisted state. Without
+// this, collapsing the settings accordion (a genuine unmount, per
+// SettingsPanel.tsx's `{discordBotOpen && <DiscordBotSection />}`) or a page
+// reload during the up-to-~20-minute owner-confirmation wait would silently
+// revert to "idle," inviting a duplicate registration attempt for a request
+// that may still resolve server-side. Stores BOTH confirmationId and the
+// poll's own deadline together (as one JSON blob) since they're only ever
+// meaningful as a pair.
 const CONFIRMATION_POLL_KEY = "arrakis.discordAutoInviteConfirmationPoll";
 
 function persistConfirmationPoll(value: { confirmationId: string; deadline: number } | null) {
@@ -54,30 +52,28 @@ function loadConfirmationPoll(): { confirmationId: string; deadline: number } | 
 
 // Total wall-clock budget for the confirmation-status poll: mentat's own
 // pendingOwnerConfirmations window (15 minutes) plus its 5-minute
-// post-resolution grace window (mentat#356). see design doc §13.3.
+// post-resolution grace window (mentat#356).
 const CONFIRMATION_POLL_INTERVAL_MS = 10 * 1000;
 const CONFIRMATION_POLL_BUDGET_MS = 20 * 60 * 1000;
-// Usability finding: nothing in this wizard ever told the
-// operator that inviting the hosted bot (Sahir Venn) to their own Discord
-// server is a separate, required, external step. "Connect to hosted
-// bot" below only verifies guild ownership and registers with mentat, it
-// can never add the bot to a guild itself (Discord's OAuth `bot` scope
-// consent is the only mechanism that does that, and it's a completely
-// different flow from the `identify guilds` scope this component's own
-// OAuth round trip uses). This is the exact same invite link mentat-link's
-// own marketing/docs site already uses. same client ID, same scope,
-// same fixed permissions=128. so an operator who already knows to visit
-// mentat-link doesn't get a different link/flow than one who never leaves
-// the console.
+// The wizard must tell the operator that inviting the hosted bot
+// (Sahir Venn) to their own Discord server is a separate, required, external
+// step. "Connect to hosted bot" below only verifies guild ownership and
+// registers with mentat, it can never add the bot to a guild itself
+// (Discord's OAuth `bot` scope consent is the only mechanism that does
+// that, and it's a completely different flow from the `identify guilds`
+// scope this component's own OAuth round trip uses). This is the exact same
+// invite link mentat-link's own marketing/docs site already uses: same
+// client ID, same scope, same fixed permissions=128, so an operator who
+// already knows to visit mentat-link doesn't get a different link/flow than
+// one who never leaves the console.
 //
-// Real correctness bug (dune-awakening-selfhost-docker#903): this used to
-// be a bare hardcoded string. The backend's own client_id
-// (config.autoInviteDiscordClientId, what the NEW auto-invite flow's OAuth
-// screen actually authorizes against) is now env-overridable. a self-
-// hoster who overrides it would otherwise have this OLD/Advanced flow's
-// button silently keep inviting Sahir Venn regardless, a real, confusing
-// mismatch between the two flows' bots. Built from the fetched settings
-// state's own autoInviteDiscordClientId instead. There is no built-in
+// The invite link is built from the fetched settings state's own
+// autoInviteDiscordClientId rather than a hardcoded string: the backend's
+// client_id (config.autoInviteDiscordClientId, what the auto-invite flow's
+// OAuth screen actually authorizes against) is env-overridable, and a
+// self-hoster who overrides it would otherwise have this Advanced (manual
+// registration) flow's button silently keep inviting Sahir Venn regardless,
+// a confusing mismatch between the two flows' bots. There is no built-in
 // default: until that fetch resolves, or while the hosted bot service is not
 // configured on the console, the button has nothing to open.
 function buildMentatBotInviteUrl(clientId: string): string {
@@ -87,13 +83,13 @@ function buildMentatBotInviteUrl(clientId: string): string {
 const DISCORD_POPUP_WIDTH = 500;
 const DISCORD_POPUP_HEIGHT = 800;
 
-// Usability finding: with no left/top given, browsers place a
-// new popup wherever they see fit (often flush to a screen corner, not
-// relative to the browser window the operator is actually looking at) --
-// centers it within the CURRENT browser window instead (screenX/screenY +
-// outerWidth/outerHeight, not the whole monitor, so it lands where the
-// operator's eyes already are on a multi-monitor setup too). Shared by
-// both window.open() call sites below rather than duplicated.
+// With no left/top given, browsers place a new popup wherever they see fit
+// (often flush to a screen corner, not relative to the browser window the
+// operator is actually looking at), so this centers it within the CURRENT
+// browser window instead (screenX/screenY + outerWidth/outerHeight, not the
+// whole monitor, so it lands where the operator's eyes already are on a
+// multi-monitor setup too). Shared by both window.open() call sites below
+// rather than duplicated.
 function centeredPopupFeatures(width: number, height: number): string {
   const left = window.screenX + Math.max(0, (window.outerWidth - width) / 2);
   const top = window.screenY + Math.max(0, (window.outerHeight - height) / 2);
@@ -120,14 +116,13 @@ const AUTO_INVITE_CHANNEL = "hosted-bot-auto-invite";
 type Choice = "hosted" | "self-hosted" | null;
 type Phase = "loading" | "disabled" | "enabled" | "failed";
 // The first-time setup wizard's own step, independent of Phase above.
-// Only meaningful while phase === "disabled". once genuinely enabled,
+// Only meaningful while phase === "disabled". Once genuinely enabled,
 // the operator is in the ongoing-management view (existing Save Role
 // IDs / Regenerate Token / hosted-connect UI below), not the wizard.
-// Real UAT feedback (2026-09-09): the previous single flat form asked
-// for Role IDs before any bot was even configured, with no guidance on
-// what either choice meant until well after clicking Enable. this
-// wizard exists specifically to sequence those concerns instead of
-// showing everything at once with no context.
+// The wizard sequences those concerns instead of showing everything at
+// once: a single flat form would ask for Role IDs before any bot was even
+// configured, with no guidance on what either choice means until well
+// after clicking Enable.
 type WizardStep = 1 | 2 | 3;
 
 // Small localStorage read/write pair (typeof-window guard, try/catch
@@ -163,28 +158,23 @@ function DiscordBotSectionContent() {
     catch { return null; }
   });
   const [state, setState] = useState<DiscordBotSettingsState | null>(null);
-  // Maintainer review finding (upstream PR #215): enable/role-ids/disable
-  // no longer queue a container-recreate task. they apply immediately,
-  // so there is no in-flight task to seed/resume across a reload anymore.
-  // phase now only ever needs "loading" as its initial value; refresh()
+  // enable/role-ids/disable do not queue a container-recreate task: they
+  // apply immediately, so there is no in-flight task to seed/resume across a
+  // reload. phase only needs "loading" as its initial value; refresh()
   // (below) sets it to "enabled"/"disabled" once the real state is known.
   const [phase, setPhase] = useState<Phase>("loading");
-  // Seeded synchronously from localStorage. otherwise the hosted/self-hosted token-destination instructions
-  // (gated on `choice`) would vanish on every visit after the very first
-  // Enable, since the backend's getState() never returns this (finding #1,
-  // Layer 3 review).
+  // Seeded synchronously from localStorage. Otherwise the hosted/self-hosted
+  // token-destination instructions (gated on `choice`) would vanish on every
+  // visit after the very first Enable, since the backend's getState() never
+  // returns this.
   const [choice, setChoice] = useState<Choice>(() => loadPersistedChoice());
-  // Usability finding: an earlier version of this component
-  // auto-skipped straight to step 2 whenever a choice was already
-  // persisted from an earlier visit, on the theory that reloading
-  // mid-setup shouldn't force re-picking hosted/self-hosted. In practice
-  // this was actively confusing. the operator never saw step 1 at all
-  // and had no idea which choice, or why, had already been made for
-  // them. The wizard now ALWAYS starts at step 1 on every fresh mount,
-  // with no silent skip for any reason. choice/role-ID VALUES are
-  // still preserved across a reload (see loadPersistedChoice() above and
-  // preserveInputs in refresh() below), only the wizard's own on-screen
-  // step position is not.
+  // The wizard never auto-skips to step 2 because a choice was persisted
+  // from an earlier visit: that would be confusing, since the operator
+  // would never see step 1 and would have no idea which choice, or why, had
+  // already been made for them. choice/role-ID VALUES are still preserved
+  // across a reload (see loadPersistedChoice() above and preserveInputs in
+  // refresh() below); the wizard's on-screen step position is restored only
+  // from the in-progress setup draft above.
   const [wizardStep, setWizardStep] = useState<WizardStep>(() => setupDraft && [1, 2, 3].includes(setupDraft.step) ? setupDraft.step : 1);
   const [playerRoleIds, setPlayerRoleIds] = useState("");
   const [moderatorRoleIds, setModeratorRoleIds] = useState("");
@@ -214,44 +204,42 @@ function DiscordBotSectionContent() {
   // Shown after Save Roles succeeds; cleared as soon as a role field is edited.
   const [rolesSaved, setRolesSaved] = useState(false);
   const [confirmRequest, setConfirmRequest] = useState<ConfirmDialogRequest | null>(null);
-  // Transient, in-memory only. never persisted to localStorage or logged
-  // (Requirement 24). Holds the plaintext token exactly once, immediately
-  // after Enable/Regenerate, since the backend never returns it again on
-  // a later GET (Design §3.1's "masked, with reveal/copy" requirement).
+  // Transient, in-memory only. Never persisted to localStorage or logged.
+  // Holds the plaintext token exactly once, immediately after
+  // Enable/Regenerate, since the backend never returns it again on a later
+  // GET.
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
   const [tokenCopyResult, setTokenCopyResult] = useState("");
   // Set when the server reports that it replaced the token the hosted bot
   // service had been given, so the operator knows why their bot needs a new one.
   const [sharedTokenReplaced, setSharedTokenReplaced] = useState(false);
-  // Shared "any action in flight" guard (finding #5, Layer 3 review) --
+  // Shared "any action in flight" guard --
   // Enable/Save Roles/Regenerate Token never render at the same time as
   // each other except Save Roles and Regenerate Token, which is fine to
   // share since both mutate the same adapter config and shouldn't overlap
   // anyway.
   const [submitting, setSubmitting] = useState(false);
-  // Task 8 (hosted-bot console-initiated OAuth registration): seeded once,
-  // synchronously, from sessionStorage. the OAuth callback redirect back
-  // to this page is expected to have stashed the operator's owned-guild
-  // list there before this component mounts (see hostedBotOAuth.js's
-  // hostedBotOAuthReturnPage(), and discordHostedBotApi.readOwnedGuilds(),
-  // renamed from readOwnedGuildsFromWindow. final integration review,
-  // CRITICAL. since a plain `window` property never actually survives the
-  // callback page's own full-document `window.location.replace("/")`
-  // navigation into this SPA's brand-new window; sessionStorage is scoped
-  // to the origin, not to a `window` instance, so it does).
+  // Seeded once, synchronously, from sessionStorage. The OAuth callback
+  // redirect back to this page is expected to have stashed the operator's
+  // owned-guild list there before this component mounts (see
+  // hostedBotOAuth.js's hostedBotOAuthReturnPage(), and
+  // discordHostedBotApi.readOwnedGuilds(); sessionStorage is used because a
+  // plain `window` property never survives the callback page's own
+  // full-document `window.location.replace("/")` navigation into this SPA's
+  // brand-new window, while sessionStorage is scoped to the origin, not to
+  // a `window` instance).
   // readOwnedGuilds() deletes the sessionStorage key as it reads it, which
   // makes the useState initializer below impure. React.StrictMode
   // (main.tsx) deliberately double-invokes an impure lazy-initializer
-  // function to surface exactly this hazard. Verified directly (fix-round-1
-  // review, when this still read from `window`): a naive
-  // `useState(() => readOwnedGuildsFromWindow())` genuinely calls the reader
-  // TWICE per mount under StrictMode. in the installed React 19 build the
-  // DOM still happened to render the real guild list either way (which
-  // call's result React keeps turned out to be an unspecified
-  // implementation detail this component must not rely on), but the
-  // destructive read/delete itself still fired twice, which is the real
-  // defect: a second, silent, no-op read of a resource that's supposed to
-  // be consumed exactly once. Cache the outcome of the *first* call in a
+  // function to surface exactly this hazard: a naive
+  // `useState(() => discordHostedBotApi.readOwnedGuilds())` genuinely calls
+  // the reader TWICE per mount under StrictMode. In the installed React 19
+  // build the DOM still happened to render the real guild list either way
+  // (which call's result React keeps is an unspecified implementation
+  // detail this component must not rely on), but the destructive
+  // read/delete itself would fire twice, which is the real defect: a
+  // second, silent, no-op read of a resource that's supposed to be consumed
+  // exactly once. Cache the outcome of the *first* call in a
   // ref (created once; empirically confirmed to keep its mutated value
   // across both StrictMode invocations of this fiber's render) so the
   // underlying read only ever happens once, and every invocation of the
@@ -273,81 +261,73 @@ function DiscordBotSectionContent() {
   });
   const [pickedGuild, setPickedGuild] = useState<OwnedDiscordGuild | null>(null);
   const [connectedGuildName, setConnectedGuildName] = useState<string | null>(null);
-  // GitHub automated review finding (round 4, #891): the OLD flow's own
-  // invite-acknowledgement checkbox below is gated on connectedGuildName
-  // alone, on the assumption (stated in that checkbox's own comment) that
-  // only the OLD flow's handleRegisterGuild() ever sets it. The new
-  // auto-invite poll effect's confirmed branch also sets connectedGuildName
-  // (so the "already connected" banner above renders correctly even while
-  // "Advanced" stays open and wizardStep never advances). without this
-  // flag that broke the checkbox's own invariant, showing the OLD flow's
-  // "confirm you've invited the bot" checkbox/copy for a connection that
-  // was never a manual invite.
+  // The manual registration flow's own invite-acknowledgement checkbox
+  // below is gated on connectedGuildName alone, on the assumption (stated
+  // in that checkbox's own comment) that only the manual flow's
+  // handleRegisterGuild() ever sets it. The auto-invite poll effect's
+  // confirmed branch also sets connectedGuildName (so the "already
+  // connected" banner above renders correctly even while "Advanced" stays
+  // open and wizardStep never advances). Without this flag that would break
+  // the checkbox's own invariant, showing the manual flow's "confirm you've
+  // invited the bot" checkbox/copy for a connection that was never a manual
+  // invite.
   const [connectedViaAutoInvite, setConnectedViaAutoInvite] = useState(false);
   // Set once the operator returns from the "Add to Discord" popup (see
   // openBotInviteWindow above). purely a UI acknowledgement so the operator gets some
   // feedback that they're back, since there's no reliable cross-origin
   // way to confirm the invite actually succeeded from here.
   const [botInviteWindowClosed, setBotInviteWindowClosed] = useState(false);
-  // Independent UI/UX review (HIGH H1): "Add to Discord" (invites the bot)
-  // and "Authorize" (verifies guild ownership + registers) are
-  // fully independent. an operator can skip the invite entirely, still
-  // successfully register a guild, and finish the whole wizard with a
-  // registered-but-never-invited, non-functional bot integration, with
-  // nothing anywhere telling them. This can't be verified for real from
-  // here (no reliable cross-origin signal that the invite popup actually
-  // completed, see openBotInviteWindow's own comment). an explicit
-  // acknowledgement is the honest, lightweight mitigation: it doesn't
-  // guarantee correctness, but it forces the operator to consciously
-  // confirm the step rather than silently skip past it.
+  // "Add to Discord" (invites the bot) and "Authorize" (verifies guild
+  // ownership + registers) are fully independent. An operator can skip the
+  // invite entirely, still successfully register a guild, and finish the
+  // whole wizard with a registered-but-never-invited, non-functional bot
+  // integration, with nothing anywhere telling them. This can't be
+  // verified for real from here (no reliable cross-origin signal that the
+  // invite popup actually completed, see openBotInviteWindow's own
+  // comment). An explicit acknowledgement is the honest, lightweight
+  // mitigation: it doesn't guarantee correctness, but it forces the
+  // operator to consciously confirm the step rather than silently skip
+  // past it.
   const [botInviteAcknowledged, setBotInviteAcknowledged] = useState(false);
-  // Usability finding: "Authorize" needs its own,
-  // independent Discord Application. deliberately separate from Settings
-  // -> Discord OAuth's console-sign-in credentials ("we have OAuth without
-  // bot and bot without OAuth"). oauthClientId/oauthRedirectUri are
-  // pre-filled from refresh()'s fetched state (non-secret, safe to show
-  // back); oauthSecret is always blank. the server never returns it.
+  // "Authorize" needs its own, independent Discord Application, deliberately
+  // separate from Settings -> Discord OAuth's console-sign-in credentials
+  // (OAuth sign-in and the bot are independent capabilities).
+  // oauthClientId/oauthRedirectUri are pre-filled from refresh()'s fetched
+  // state (non-secret, safe to show back); oauthSecret is always blank
+  // because the server never returns it.
   const [oauthClientId, setOAuthClientId] = useState("");
   const [oauthRedirectUri, setOAuthRedirectUri] = useState("");
   const [oauthSecret, setOAuthSecret] = useState("");
   const [oauthConfigured, setOAuthConfigured] = useState(false);
   const [oauthSaving, setOAuthSaving] = useState(false);
   const [oauthSaveResult, setOAuthSaveResult] = useState("");
-  // Usability finding: 3-step wizard redesign. "Add bot to
-  // Discord" is now step 1, ahead of role config and the restart, but
-  // registering a guild with mentat requires the console's own adapter
-  // token to already exist (tokenConfigured). Picking "Hosted bot" now
-  // silently mints that token in the background (enable() already does
-  // this without restarting, unchanged from the earlier fix). this
-  // just gates step 1's Discord-connection UI behind that finishing,
-  // instead of asking the operator to click a separate "Enable" first.
+  // "Add bot to Discord" is step 1, ahead of role config and the restart,
+  // but registering a guild with mentat requires the console's own adapter
+  // token to already exist (tokenConfigured). Picking "Hosted bot" silently
+  // mints that token in the background (enable() does this without
+  // restarting). This just gates step 1's Discord-connection UI behind that
+  // finishing, instead of asking the operator to click a separate "Enable"
+  // first.
   const [silentEnabling, setSilentEnabling] = useState(false);
-  // Phase 6 (dune-awakening-selfhost-docker#832/#865): the fully-automated
-  // auto-invite flow, shipped ALONGSIDE renderHostedBotConnection() below
-  // (unchanged, not modified), per the design doc's §9 Option B rollout --
-  // the old independent-Discord-Application flow is only removed once this
-  // new flow is confirmed working end-to-end (a later, separate change),
-  // not in this one.
+  // The fully-automated auto-invite flow, shipped ALONGSIDE
+  // renderHostedBotConnection() below (the manual registration flow with its
+  // own independent Discord Application).
   //
   // "idle": nothing started yet, or the operator abandoned a popup mid-flow
-  //   (design doc §6. "no error, not a dead end", so this state is also
-  //   what an abandoned attempt resets back to, not "failed").
+  //   (normal abandonment is "no error, not a dead end", so this state is
+  //   also what an abandoned attempt resets back to, not "failed").
   // "awaiting-popup": popup open, no outcome yet.
-  // "waiting-for-owner": the popup reported ok:true and self-closed. this
+  // "waiting-for-owner": the popup reported ok:true and self-closed. This
   //   means "staged, verified owner notified," NOT "connected" (mentat's
-  //   own signedRedirect fires at staging time, not at Confirm time. see
-  //   mentat/src/setupServer.js's own documented reinterpretation of the
-  //   design doc's sequence diagram). Core has no live signal for when/if
-  //   the owner actually confirms. that mechanism is explicitly deferred
-  //   (server.js's own /auto-invite/complete comment). so this state is
-  //   terminal from this component's own point of view until the operator
-  //   reloads or starts over.
+  //   own signedRedirect fires at staging time, not at Confirm time; see
+  //   mentat/src/setupServer.js). The confirmation-status poll below is
+  //   what learns whether/when the owner actually confirms.
   // "failed": the popup reported ok:false, with a reason code to explain.
-  // Round 4 (issue #880): seeded from the persisted confirmation-status
-  // poll --
-  // without this, autoInviteStatus always starts "idle" on a fresh mount
-  // regardless of a still-valid, in-progress poll in localStorage, so a
-  // reload or accordion collapse/reopen would never resume polling at all.
+  //
+  // Seeded from the persisted confirmation-status poll: without this,
+  // autoInviteStatus always starts "idle" on a fresh mount regardless of a
+  // still-valid, in-progress poll in localStorage, so a reload or accordion
+  // collapse/reopen would never resume polling at all.
   const [autoInviteStatus, setAutoInviteStatus] = useState<"idle" | "awaiting-popup" | "waiting-for-owner" | "failed">(() => {
     const persisted = loadConfirmationPoll();
     return persisted && persisted.deadline > Date.now() ? "waiting-for-owner" : "idle";
@@ -356,41 +336,37 @@ function DiscordBotSectionContent() {
   const [autoInviteFailureReason, setAutoInviteFailureReason] = useState("");
   const [autoInvitePopupBlockedUrl, setAutoInvitePopupBlockedUrl] = useState<string | null>(null);
   const autoInvitePopupRef = useRef<Window | null>(null);
-  // Round 4 (dune-awakening-selfhost-docker#876, design doc §13, issue
-  // #888): the confirmation-status poll auto-advances the wizard on
-  // success. this ref lets that logic check whether the operator has the
-  // "Manual Connection" disclosure open
-  // before yanking them to step 2 out from under it.
+  // The confirmation-status poll auto-advances the wizard on success. This
+  // ref lets that logic check whether the operator has the "Manual
+  // Connection" disclosure open before yanking them to step 2 out from
+  // under it.
   const advancedDetailsRef = useRef<HTMLDetailsElement | null>(null);
-  // The confirmation-status poll's own elapsed-time-aware wait copy (issue
-  // #888). ticks once per poll interval while a poll is active.
+  // The confirmation-status poll's own elapsed-time-aware wait copy. Ticks
+  // once per poll interval while a poll is active.
   const [confirmationPollElapsedMs, setConfirmationPollElapsedMs] = useState(0);
   // The poll's own terminal outcome, distinct from autoInviteStatus's
-  // "waiting-for-owner" (which only ever meant "request sent," never
-  // "confirmed"). drives the wizard auto-advance and status-specific
-  // copy (issue #888).
+  // "waiting-for-owner" (which only ever means "request sent," never
+  // "confirmed"). Drives the wizard auto-advance and status-specific copy.
   const [confirmationPollOutcome, setConfirmationPollOutcome] = useState<"" | "denied" | "owner_changed" | "timed_out" | "gave_up">("");
-  // Automated review finding (PR #868): a real backend request can still
-  // be outstanding on mentat's side even after the operator clicks "Start
-  // over" (which only resets the VISIBLE autoInviteStatus back to "idle"
-  // client-side. there is no cancel endpoint to actually tell mentat to
-  // discard the staged pendingOwnerConfirmation). Gating the guard below
-  // purely on autoInviteStatus meant "Start Again" silently re-armed
-  // Regenerate Token/Disable/Save Roles while mentat could still
-  // complete registration later using a now-stale adapter token. the
-  // exact desync this guard exists to prevent. autoInviteBlockUntil is a
-  // separate timestamp, set only when a request is genuinely staged
-  // (never cleared by "Start Again"), that self-expires after mentat's own
-  // pendingOwnerConfirmations TTL (15 minutes, design doc §4.5). past
-  // that point mentat has itself discarded the pending record on timeout
-  // (§4.2 Path F), so continuing to block is no longer protecting
-  // anything real.
+  // A real backend request can still be outstanding on mentat's side even
+  // after the operator clicks "Start over" (which only resets the VISIBLE
+  // autoInviteStatus back to "idle" client-side; there is no cancel
+  // endpoint to actually tell mentat to discard the staged
+  // pendingOwnerConfirmation). Gating the guard below purely on
+  // autoInviteStatus would let "Start Again" silently re-arm Regenerate
+  // Token/Disable/Save Roles while mentat could still complete registration
+  // later using a now-stale adapter token -- the exact desync this guard
+  // exists to prevent. autoInviteBlockUntil is a separate timestamp, set
+  // only when a request is genuinely staged (never cleared by "Start
+  // Again"), that self-expires after mentat's own pendingOwnerConfirmations
+  // TTL (15 minutes). Past that point mentat has itself discarded the
+  // pending record on timeout, so continuing to block is no longer
+  // protecting anything real.
   const AUTO_INVITE_BLOCK_MS = 15 * 60 * 1000;
-  // Seeded from the same persisted poll as autoInviteStatus above (issue
-  // #880/#881). without this, a remount that resumes "waiting-for-owner"
-  // would leave Regenerate Token/Disable/Save Roles briefly unguarded
-  // until the first poll tick (up to CONFIRMATION_POLL_INTERVAL_MS later)
-  // re-derives the real deadline.
+  // Seeded from the same persisted poll as autoInviteStatus above. Without
+  // this, a remount that resumes "waiting-for-owner" would leave Regenerate
+  // Token/Disable/Save Roles briefly unguarded until the first poll tick (up
+  // to CONFIRMATION_POLL_INTERVAL_MS later) re-derives the real deadline.
   const [autoInviteBlockUntil, setAutoInviteBlockUntil] = useState<number | null>(() => {
     const persisted = loadConfirmationPoll();
     return persisted && persisted.deadline > Date.now() ? persisted.deadline : null;
@@ -402,19 +378,17 @@ function DiscordBotSectionContent() {
     const timer = window.setTimeout(() => setAutoInviteBlockUntil(null), remaining);
     return () => window.clearTimeout(timer);
   }, [autoInviteBlockUntil]);
-  // Layer 2 audit finding (HIGH, PR #868): a request is genuinely in
-  // flight. either the popup is open, or mentat has staged the
-  // registration and is waiting on the owner's Discord confirmation --
-  // for as long as this is true. The adapter token this component just
-  // sent to mentat as part of that request must not be invalidated (by
-  // Regenerate Token or Disable) while it's still relying on that exact
-  // token/liveness. mentat's own pending records hold a COPY of the
-  // token captured at staging time, so regenerating it afterward silently
-  // desyncs mentat's copy from Core's real, live value. Also applied to
-  // the OLD, advanced flow's own Connect/Register buttons below (a narrow,
-  // audit-required exception to renderHostedBotConnection() otherwise
-  // being left unchanged). running both flows concurrently for the same
-  // guild is never a safe combination.
+  // True while a request is genuinely in flight: either the popup is open,
+  // or mentat has staged the registration and is waiting on the owner's
+  // Discord confirmation. The adapter token this component just sent to
+  // mentat as part of that request must not be invalidated (by Regenerate
+  // Token or Disable) while it's still relying on that exact token/liveness.
+  // mentat's own pending records hold a COPY of the token captured at
+  // staging time, so regenerating it afterward silently desyncs mentat's
+  // copy from Core's real, live value. Also applied to the Advanced
+  // (manual registration) flow's own Connect/Register buttons below:
+  // running both flows concurrently for the same guild is never a safe
+  // combination.
   const autoInvitePending = autoInviteStatus === "awaiting-popup" || autoInviteBlockUntil !== null;
 
   // Listens for the outcome autoInviteCompletePage() (autoInvite.js, Core's
@@ -433,17 +407,16 @@ function DiscordBotSectionContent() {
         setAutoInviteBlockUntil(Date.now() + AUTO_INVITE_BLOCK_MS);
         setConfirmationPollOutcome("");
         setConfirmationPollElapsedMs(0);
-        // Round 4 (issue #879, hop 3 of 3): confirmationId arrives here in
-        // the popup's own broadcast. the popup itself is gone
-        // ~1.2s after loading, so this is the only place the console can
-        // ever pick it up. Without it, there is nothing to poll with.
-        // Layer 2 audit finding: always clear any STALE prior poll entry
-        // first, unconditionally. without this, a genuine new attempt
-        // whose payload is somehow missing confirmationId (version skew
-        // between Core and mentat-link) would silently resume polling an
-        // OLD, unrelated confirmationId left over from an earlier attempt,
-        // instead of either polling nothing or clearly having nothing to
-        // poll with.
+        // confirmationId arrives here in the popup's own broadcast. The
+        // popup itself is gone ~1.2s after loading, so this is the only
+        // place the console can ever pick it up. Without it, there is
+        // nothing to poll with.
+        // Always clear any STALE prior poll entry first, unconditionally.
+        // Without this, a genuine new attempt whose payload is somehow
+        // missing confirmationId (version skew between Core and
+        // mentat-link) would silently resume polling an OLD, unrelated
+        // confirmationId left over from an earlier attempt, instead of
+        // either polling nothing or clearly having nothing to poll with.
         persistConfirmationPoll(null);
         const confirmationId = String(data.result.confirmationId || "");
         if (confirmationId) {
@@ -458,7 +431,7 @@ function DiscordBotSectionContent() {
   }, []);
 
   // Detects the operator closing the popup themselves before any outcome
-  // ever arrives (design doc §6: "normal abandonment, not a failure") --
+  // ever arrives (normal abandonment, not a failure) --
   // the channel listener above can't distinguish "still working" from
   // "gave up," so this is the only signal for that case.
   useEffect(() => {
@@ -472,17 +445,13 @@ function DiscordBotSectionContent() {
     return () => window.clearInterval(timer);
   }, [autoInviteStatus]);
 
-  // Round 4 (dune-awakening-selfhost-docker#876, design doc §13): the
-  // completion-signal poll itself. Before this existed, "waiting-for-owner"
-  // was a genuine dead end. Core had no way to ever learn whether/when
-  // the Discord owner confirmed. Every requirement here mirrors the
-  // settings-apply poll a few hundred lines below (issues #872/#874's own
-  // bounded-poll fix), per issue #884's explicit instruction not to
-  // reintroduce that bug class in a new location:
-  //  - persisted state (confirmationId + deadline) survives reload/unmount
-  //    (issue #880), read fresh on every mount rather than assumed absent.
+  // The completion-signal poll itself. Without it, "waiting-for-owner"
+  // would be a dead end: Core would have no way to learn whether/when the
+  // Discord owner confirmed. The poll is built to stay bounded and safe:
+  //  - persisted state (confirmationId + deadline) survives reload/unmount,
+  //    read fresh on every mount rather than assumed absent.
   //  - `stopped`/`inFlight` guards prevent overlapping ticks if a call
-  //    takes longer than the interval (issue #884).
+  //    takes longer than the interval.
   //  - bounded to CONFIRMATION_POLL_BUDGET_MS, never polls forever.
   useEffect(() => {
     if (autoInviteStatus !== "waiting-for-owner") return undefined;
@@ -491,13 +460,12 @@ function DiscordBotSectionContent() {
     const { confirmationId, deadline } = persisted;
     let stopped = false;
     let inFlight = false;
-    // GitHub automated review finding (round 4, #891): deriving startedAt
-    // from Date.now() here reset the elapsed-time display to 0 on every
-    // remount (e.g. collapsing/reopening the "Advanced" accordion) --
-    // exactly the reload/remount scenario issue #880's persisted-poll fix
-    // above was meant to survive. `deadline` is persisted alongside
-    // confirmationId (loadConfirmationPoll(), read fresh every mount) and
-    // was always set to the real start time plus the fixed
+    // Deriving startedAt from Date.now() here would reset the elapsed-time
+    // display to 0 on every remount (e.g. collapsing/reopening the
+    // "Advanced" accordion) -- exactly the reload/remount scenario the
+    // persisted poll above is meant to survive. `deadline` is persisted
+    // alongside confirmationId (loadConfirmationPoll(), read fresh every
+    // mount) and is always set to the real start time plus the fixed
     // CONFIRMATION_POLL_BUDGET_MS, so it can be inverted back to the real
     // start time instead of assuming "now" is when polling began.
     const startedAt = deadline - CONFIRMATION_POLL_BUDGET_MS;
@@ -516,8 +484,8 @@ function DiscordBotSectionContent() {
           setAutoInviteBlockUntil(null);
           setConnectedGuildName(result.guildName || "");
           setConnectedViaAutoInvite(true);
-          // UI/UX finding (issue #888): don't yank the operator away from
-          // the "Advanced" fallback form if they have it open.
+          // Don't yank the operator away from the "Advanced" fallback form
+          // if they have it open.
           if (wizardStep === 1 && !advancedDetailsRef.current?.open) {
             setWizardStep(2);
           }
@@ -533,14 +501,14 @@ function DiscordBotSectionContent() {
         }
         // "pending" or "not_found" (the latter only past mentat's own
         // retention window, indistinguishable from "expired" by design) --
-        // keep polling until the budget below is exhausted. Issue #881:
-        // re-derive autoInviteBlockUntil FROM this poll's own real deadline
-        // on every still-pending tick, rather than leaving it as an
-        // independent, decoupled 15-minute clock. the poll's own budget
-        // (up to ~20 minutes) is authoritative for as long as polling is
-        // genuinely still active, closing the 0-5 minute window where the
-        // old fixed timer could re-enable Regenerate Token/Disable/Save
-        // Role IDs while a confirmation might still resolve.
+        // keep polling until the budget below is exhausted. Re-derive
+        // autoInviteBlockUntil FROM this poll's own real deadline on every
+        // still-pending tick, rather than leaving it as an independent,
+        // decoupled 15-minute clock. The poll's own budget (up to ~20
+        // minutes) is authoritative for as long as polling is genuinely
+        // still active, closing the 0-5 minute window where a fixed timer
+        // could re-enable Regenerate Token/Disable/Save Role IDs while a
+        // confirmation might still resolve.
         setAutoInviteBlockUntil(deadline);
       } catch {
         // Transient network/mentat-link hiccup. keep polling, matching
@@ -575,22 +543,20 @@ function DiscordBotSectionContent() {
     setSubmitting(true);
     setError("");
     setAutoInvitePopupBlockedUrl(null);
-    // Layer 2 audit finding (MEDIUM, PR #868): clear any previous
-    // failed-attempt state before a retry. otherwise a first attempt
-    // that failed, followed by a second attempt whose popup gets
-    // blocked, would render both the old failure message AND the new
+    // Clear any previous failed-attempt state before a retry. Otherwise a
+    // first attempt that failed, followed by a second attempt whose popup
+    // gets blocked, would render both the old failure message AND the new
     // popup-blocked message at once, contradicting each other.
     setAutoInviteStatus("idle");
     setAutoInviteFailureReason("");
-    // Automated review finding (PR #868): window.open() must be called
-    // SYNCHRONOUSLY inside this click handler, before any await. once a
-    // promise is awaited first, the call loses the click's own "transient
-    // activation" and browsers treat it as programmatic, not user-
-    // initiated (Safari always blocks it this way; Chrome/Firefox once the
-    // network round trip exceeds a few seconds). Opening a blank popup
-    // now and setting its location once startAutoInvite() resolves
-    // preserves activation, unlike the old (buggy) ordering that opened
-    // the popup only after the await.
+    // window.open() must be called SYNCHRONOUSLY inside this click handler,
+    // before any await. Once a promise is awaited first, the call loses the
+    // click's own "transient activation" and browsers treat it as
+    // programmatic, not user-initiated (Safari always blocks it this way;
+    // Chrome/Firefox once the network round trip exceeds a few seconds).
+    // Opening a blank popup now and setting its location once
+    // startAutoInvite() resolves preserves activation, unlike opening the
+    // popup only after the await.
     const popup = window.open("", "_blank", centeredPopupFeatures(DISCORD_POPUP_WIDTH, DISCORD_POPUP_HEIGHT));
     // The popup leaves for other sites, which must not be able to reach back
     // into this tab. Passing noopener to window.open() would return no handle
@@ -599,9 +565,9 @@ function DiscordBotSectionContent() {
     try {
       const { authorizeUrl } = await discordHostedBotApi.startAutoInvite(window.location.origin);
       if (!popup || popup.closed) {
-        // Popup blocked. same failure mode openBotInviteWindow() already
-        // handles for the old flow (design doc §6); a plain link the
-        // operator can click through manually is the fallback here too.
+        // Popup blocked. Same failure mode openBotInviteWindow() already
+        // handles for the manual flow; a plain link the operator can click
+        // through manually is the fallback here too.
         setAutoInvitePopupBlockedUrl(authorizeUrl);
         return;
       }
@@ -621,20 +587,19 @@ function DiscordBotSectionContent() {
     persistChoice(value);
   }
 
-  // Layer 3 audit finding (HIGH): the "enabled" management view's own
-  // choice toggle (below) used to call plain updateChoice(), which only
-  // ever touches local state/localStorage. never the server. But the
-  // "Authorize" UI (the auto-invite flow and the Advanced
-  // manual-connect disclosure) renders based on that same local `choice`
-  // value, appearing immediately on click, well before deploymentChoice is
-  // actually persisted server-side (only "Save Roles" does that, via
-  // handleUpdateRoleIds). An operator who clicked "Authorize"
-  // in that window hit a real 403 from /oauth/start's server-side
-  // deploymentChoice gate (server.js), which reads the real, saved value,
-  // not what the button just showed. Mirrors chooseAndAdvance()'s own
-  // already-established, already-audited pattern (used by the wizard's
-  // step-1 picker). persist immediately, so the UI is never ahead of
-  // what the server will actually accept.
+  // The "enabled" management view's own choice toggle (below) must not call
+  // plain updateChoice(), which only touches local state/localStorage,
+  // never the server. The "Authorize" UI (the auto-invite flow and the
+  // Advanced manual-connect disclosure) renders based on that same local
+  // `choice` value, appearing immediately on click, well before
+  // deploymentChoice is actually persisted server-side (only "Save Roles"
+  // does that, via handleUpdateRoleIds). An operator who clicked
+  // "Authorize" in that window would hit a real 403 from /oauth/start's
+  // server-side deploymentChoice gate (server.js), which reads the real,
+  // saved value, not what the button just showed. Mirrors
+  // chooseAndAdvance()'s own pattern (used by the wizard's step-1 picker):
+  // persist immediately, so the UI is never ahead of what the server will
+  // actually accept.
   function noteSharedTokenReplaced(result: { tokenReplaced?: boolean } | undefined) {
     if (!result?.tokenReplaced) return;
     setSharedTokenReplaced(true);
@@ -654,20 +619,17 @@ function DiscordBotSectionContent() {
   }
 
   // Picking a choice on the wizard's first step records it and, for
-  // self-hosted, advances straight to role config. unchanged. The choice
-  // buttons in the ongoing-management view (phase === "enabled") use plain
+  // self-hosted, advances straight to role config. The choice buttons in
+  // the ongoing-management view (phase === "enabled") use plain
   // updateChoice() instead, since that view isn't part of the step-1..3
   // wizard at all.
   //
-  // Usability finding: "Hosted bot" now STAYS on step 1 --
-  // step 1's own content switches from the picker to "Add bot to Discord"
-  // (see the render below), matching the operator's own requested step
-  // order (add bot -> configure roles -> restart) instead of the previous
-  // order (choice -> roles -> enable, with the Discord connection buried
-  // in the post-enable management view). Persists deploymentChoice
+  // "Hosted bot" STAYS on step 1: step 1's own content switches from the
+  // picker to "Add bot to Discord" (see the render below), giving the step
+  // order add bot -> configure roles -> restart. Persists deploymentChoice
   // server-side immediately (the hosted-bot OAuth routes' gate needs it)
   // and silently mints the adapter token in the background (Register
-  // needs tokenConfigured. see enable()'s own comment for why this
+  // needs tokenConfigured; see enable()'s own comment for why this
   // doesn't trigger a restart) so every button in step 1's Discord-connect
   // flow is immediately usable, with no separate "Enable" click first.
   async function chooseAndAdvance(value: Choice) {
@@ -680,27 +642,27 @@ function DiscordBotSectionContent() {
       noteSharedTokenReplaced(await discordAdapterSettingsApi.setChoice(value === "hosted" ? "hosted" : "self-hosted"));
       if (value === "hosted" && !state?.tokenConfigured) {
         setSilentEnabling(true);
-        // Independent UI/UX review (CRITICAL C2): this used to also call
-        // setRevealedToken(), surfacing the full "copy this now, it will
-        // never be shown again" one-time-secret banner the instant the
-        // operator clicked a picker button. alarming and unexplained,
-        // with none of the self-hosted path's own handoff panel telling
-        // them why. The hosted path never needs the operator to manually
-        // handle this token at all (mentat's own registration call
-        // forwards it server-side). deliberately discarded here rather
-        // than revealed, unlike every other mint in this file.
+        // Deliberately does NOT call setRevealedToken(): that would surface
+        // the full "copy this now, it will never be shown again"
+        // one-time-secret banner the instant the operator clicked a picker
+        // button, alarming and unexplained, with none of the self-hosted
+        // path's own handoff panel telling them why. The hosted path never
+        // needs the operator to manually handle this token at all (mentat's
+        // own registration call forwards it server-side), so it is
+        // discarded here rather than revealed, unlike every other mint in
+        // this file.
         await discordAdapterSettingsApi.enable({
           playerRoleIds: "",
           moderatorRoleIds: "",
           adminRoleIds: "",
           deploymentChoice: "hosted"
         });
-        // Deliberately NOT calling refresh() here. the server genuinely
+        // Deliberately NOT calling refresh() here. The server genuinely
         // does report enabled: true now, and refresh() unconditionally
         // sets phase to match (see its own comment below), which would
         // drop straight to the post-setup management view before the
         // operator has even seen step 1's "Add bot to Discord" content.
-        // Patch just the one field this step actually needs. the rest
+        // Patch just the one field this step actually needs. The rest
         // of the wizard's state (oauthConfigured, connectedGuildName,
         // ownedGuilds) already came from the real mount-time refresh()
         // and this silent enable doesn't touch any of it.
@@ -716,103 +678,93 @@ function DiscordBotSectionContent() {
   async function refresh(options?: { preserveInputs?: boolean }) {
     const nextState = await discordAdapterSettingsApi.getState();
     setState(nextState);
-    // The backend's persisted deploymentChoice (Task 2) is now authoritative
-    // once available. but only overwrite the localStorage-seeded choice
-    // when the backend actually has a value; a null/undefined response
-    // (nothing ever persisted server-side yet) must not clobber a value an
-    // operator already set before this change shipped, or one already
-    // selected in this session that hasn't been submitted yet.
+    // The backend's persisted deploymentChoice is authoritative once
+    // available, but only overwrite the localStorage-seeded choice when the
+    // backend actually has a value; a null/undefined response (nothing ever
+    // persisted server-side yet) must not clobber a value an operator
+    // already set, or one already selected in this session that hasn't been
+    // submitted yet.
     if (nextState.deploymentChoice) setChoice(nextState.deploymentChoice);
-    // Final integration review (Important #5): the persisted hosted-bot
-    // connection (adapterSettings.js's persistHostedBotConnectedGuild(),
-    // written by the /register route on a successful mentat response) is
-    // now the source of truth for "Connected to hosted bot for {name}"
-    // across a page reload. previously this was pure in-memory React
-    // state, so a reload silently showed "Authorize" again as
-    // if the registration had never happened.
+    // The persisted hosted-bot connection (adapterSettings.js's
+    // persistHostedBotConnectedGuild(), written by the /register route on a
+    // successful mentat response) is the source of truth for "Connected to
+    // hosted bot for {name}" across a page reload; without it a reload
+    // would silently show "Authorize" again as if the registration had
+    // never happened.
     //
-    // Fix round 2 (Priority 2): unlike deploymentChoice/role IDs above,
-    // this is unconditionally synced from the server on every refresh(),
-    // not just set-when-truthy. handleRegisterGuild() sets it directly and
-    // never goes through refresh() itself, so there's no "unsubmitted local
-    // draft" here to protect the way there is for a text input or an
-    // as-yet-unsaved choice toggle. the server's value (persisted-or-
-    // cleared) is always authoritative wherever refresh() IS called. This
-    // matters concretely for handleRegenerate()'s own refresh() call: the
-    // backend now clears the persisted connection when the token is
-    // regenerated (adapterSettings.js's clearHostedBotConnectedGuild()),
-    // and without syncing the "now empty" case here too, this component
-    // would keep showing "Connected to hosted bot for {name}" using a
-    // stale local value forever, with the Connect button permanently
-    // hidden behind it.
+    // Unlike deploymentChoice/role IDs above, this is unconditionally synced
+    // from the server on every refresh(), not just set-when-truthy.
+    // handleRegisterGuild() sets it directly and never goes through
+    // refresh() itself, so there's no "unsubmitted local draft" here to
+    // protect the way there is for a text input or an as-yet-unsaved choice
+    // toggle. The server's value (persisted-or-cleared) is always
+    // authoritative wherever refresh() IS called. This matters concretely
+    // for handleRegenerate()'s own refresh() call: the backend clears the
+    // persisted connection when the token is regenerated (adapterSettings.js's
+    // clearHostedBotConnectedGuild()), and without syncing the "now empty"
+    // case here too, this component would keep showing "Connected to hosted
+    // bot for {name}" using a stale local value forever, with the Connect
+    // button permanently hidden behind it.
     setConnectedGuildName(nextState.hostedBotConnectedGuildName || null);
     // On a failed-attempt Retry, don't clobber role IDs the operator already
-    // typed with the (still-disabled) server's stale values (finding #4,
-    // Layer 3 review). only a genuine fresh mount-time load, or a refresh
-    // after a confirmed success, should repopulate these fields.
+    // typed with the (still-disabled) server's stale values. Only a genuine
+    // fresh mount-time load, or a refresh after a confirmed success, should
+    // repopulate these fields.
     if (!options?.preserveInputs) {
       const draft = !nextState.enabled && setupDraft?.choice === nextState.deploymentChoice ? setupDraft : null;
       setPlayerRoleIds(draft?.player ?? nextState.roleIds.player.join(", "));
       setModeratorRoleIds(draft?.moderator ?? nextState.roleIds.moderator.join(", "));
       setAdminRoleIds(draft?.admin ?? nextState.roleIds.admin.join(", "));
-      // Usability finding: same reasoning as role IDs above --
-      // don't clobber an in-progress edit of the hosted-bot connection's
-      // own OAuth config on an unrelated refresh(). The client secret
-      // itself is never returned by the server, so there's nothing to
-      // repopulate there regardless.
+      // Same reasoning as role IDs above -- don't clobber an in-progress
+      // edit of the hosted-bot connection's own OAuth config on an
+      // unrelated refresh(). The client secret itself is never returned by
+      // the server, so there's nothing to repopulate there regardless.
       setOAuthClientId(nextState.hostedBotOAuthClientId || "");
-      // Usability finding: "why are we asking for Redirect URI
-      //. we're hosting the bot, we know the redirect URL." The PATH is
-      // fixed by this route's own code; only the domain varies per
-      // self-hosted install, and the browser's current origin already is
-      // that domain in the overwhelming common case. Pre-fill with the
-      // computed value instead of leaving this blank with just a
-      // placeholder hint. still a real, editable field (not hardcoded
-      // outright), since an operator behind a reverse proxy or reachable
-      // at a different public hostname than their browser's current
-      // origin genuinely does need to override it, same as the existing
-      // Settings -> Discord OAuth sign-in redirect URI field already
+      // The redirect URI's PATH is fixed by this route's own code; only the
+      // domain varies per self-hosted install, and the browser's current
+      // origin already is that domain in the overwhelming common case.
+      // Pre-fill with the computed value instead of leaving this blank with
+      // just a placeholder hint. It is still a real, editable field (not
+      // hardcoded outright), since an operator behind a reverse proxy or
+      // reachable at a different public hostname than their browser's
+      // current origin genuinely does need to override it, same as the
+      // existing Settings -> Discord OAuth sign-in redirect URI field
       // requires for the identical reason. Only defaults when nothing is
-      // saved yet (hostedBotOAuthRedirectUri falsy). never overwrites a
+      // saved yet (hostedBotOAuthRedirectUri falsy); never overwrites a
       // real, already-configured value, including one that was
       // deliberately overridden away from this same computed default.
       setOAuthRedirectUri(nextState.hostedBotOAuthRedirectUri || `${window.location.origin}/api/integrations/discord/hosted-bot/oauth/callback`);
     }
     setOAuthConfigured(Boolean(nextState.hostedBotOAuthConfigured));
-    // Never assume "never configured". always reflect real state
-    // (Layer 1 audit finding #7, converged on by 3 independent hats).
+    // Never assume "never configured"; always reflect real state.
     setPhase(nextState.enabled ? "enabled" : "disabled");
-    // Landing back in the Disabled wizard via this refresh(). a genuine
-    // fresh mount, or a Retry after a failed enable. always resets to
-    // wizard step 1. An earlier version of this tried to skip ahead to
-    // step 2 when a choice was already known, on the theory that it saved
-    // a click on Retry. real UAT found that same skip-ahead logic (also
-    // present in the wizardStep useState initializer, see its own comment)
-    // was confusing on a genuine fresh mount, so it's removed everywhere,
-    // not just there, for one consistent, predictable rule: the wizard
-    // always starts at step 1. `choice`/role-ID VALUES are still preserved
-    // (see loadPersistedChoice()/preserveInputs above). an operator who
-    // already picked "hosted" sees it already highlighted the moment they
-    // reach step 1 again, they just aren't skipped past seeing it.
+    // Landing back in the Disabled wizard via this refresh() (a genuine
+    // fresh mount, or a Retry after a failed enable) with nothing persisted
+    // resets to wizard step 1 rather than skipping ahead to step 2 when a
+    // choice is already known, since the skip would be confusing (see the
+    // wizardStep useState initializer's own comment). `choice`/role-ID
+    // VALUES are still preserved (see loadPersistedChoice()/preserveInputs
+    // above): an operator who already picked "hosted" sees it already
+    // highlighted the moment they reach step 1 again, they just aren't
+    // skipped past seeing it.
     if (!nextState.enabled && nextState.deploymentChoice === null) setWizardStep(1);
   }
 
   useEffect(() => {
     refresh().catch(() => {
       setError(LOAD_ERROR);
-      // Without this, phase stays stuck at "loading" forever. there is
+      // Without this, phase stays stuck at "loading" forever: there is
       // no render branch for it and no way forward short of a full page
-      // reload (finding #2, Layer 3 review).
+      // reload.
       setPhase("failed");
     });
   }, []);
 
   async function handleEnable() {
-    // In-flight guard (finding #5, Layer 3 review): a rapid double-click
-    // could otherwise fire two overlapping /enable calls, each independently
-    // minting a token / queuing a task. Guard the whole handler, including
-    // the confirm-dialog wait, not just the API call, so the trigger button
-    // is disabled from the very first click.
+    // In-flight guard: a rapid double-click could otherwise fire two
+    // overlapping /enable calls, each independently minting a token. Guard
+    // the whole handler, including the confirm-dialog wait, not just the API
+    // call, so the trigger button is disabled from the very first click.
     if (submitting) return;
     setSubmitting(true);
     setError("");
@@ -830,10 +782,9 @@ function DiscordBotSectionContent() {
       setConfirmRequest(null);
       if (outcome !== "confirm") return;
 
-      // Maintainer review finding (upstream PR #215): enable() already
-      // mirrors every setting it touches straight into the running
-      // process. there is no separate restart step anymore, so the
-      // change is live the moment this call returns.
+      // enable() already mirrors every setting it touches straight into the
+      // running process. There is no separate restart step, so the change
+      // is live the moment this call returns.
       const enabled = await discordAdapterSettingsApi.enable({
         playerRoleIds,
         moderatorRoleIds,
@@ -860,9 +811,9 @@ function DiscordBotSectionContent() {
   }
 
   // Save Roles, for an already-enabled adapter: a distinct handler and
-  // route from handleEnable/enable() above. see updateDiscordBotRoleIds()
-  // in Task 8 for why sharing the enable path here would be a real bug
-  // (silently rotating the live token on every role-ID edit).
+  // route from handleEnable/enable() above. See updateDiscordBotRoleIds()
+  // for why sharing the enable path here would be a real bug (silently
+  // rotating the live token on every role-ID edit).
   async function handleUpdateRoleIds() {
     if (submitting) return;
     setSubmitting(true);
@@ -882,9 +833,9 @@ function DiscordBotSectionContent() {
       setConfirmRequest(null);
       if (outcome !== "confirm") return;
 
-      // Maintainer review finding (upstream PR #215): role-ID changes
-      // already mirror straight into the running process. no restart
-      // needed, the change is live the moment this call returns.
+      // Role-ID changes already mirror straight into the running process.
+      // No restart is needed; the change is live the moment this call
+      // returns.
       noteSharedTokenReplaced(await discordAdapterSettingsApi.updateRoleIds({
         playerRoleIds,
         moderatorRoleIds,
@@ -901,9 +852,8 @@ function DiscordBotSectionContent() {
     }
   }
 
-  // Usability finding: "I see no path to remove the bot" --
-  // this feature shipped Enable/Save Roles/Regenerate Token but no way
-  // back to "never configured."
+  // Disable is the way back to "never configured" after
+  // Enable/Save Roles/Regenerate Token.
   async function handleDisable() {
     if (submitting) return;
     setSubmitting(true);
@@ -924,15 +874,14 @@ function DiscordBotSectionContent() {
       if (outcome !== "confirm") return;
 
       await discordAdapterSettingsApi.disable();
-      // Usability finding: disable() clears deploymentChoice
-      // server-side, but refresh()'s own sync deliberately never clobbers
-      // this client-side value with a null/empty server response (that
-      // protection exists to avoid wiping an unsaved in-progress choice
-      // elsewhere). without resetting it here too, the next visit to
-      // wizard step 1 would skip straight to "Add bot to Discord" (still
-      // choice === "hosted" locally) instead of genuinely starting over
-      // at the picker, even though the adapter really is back to
-      // never-configured.
+      // disable() clears deploymentChoice server-side, but refresh()'s own
+      // sync deliberately never clobbers this client-side value with a
+      // null/empty server response (that protection exists to avoid wiping
+      // an unsaved in-progress choice elsewhere). Without resetting it here
+      // too, the next visit to wizard step 1 would skip straight to "Add
+      // bot to Discord" (still choice === "hosted" locally) instead of
+      // genuinely starting over at the picker, even though the adapter
+      // really is back to never-configured.
       updateChoice(null);
 
       await refresh();
@@ -943,19 +892,18 @@ function DiscordBotSectionContent() {
     }
   }
 
-  // Usability finding: "we have OAuth without bot and bot
-  // without OAuth". the hosted-bot connection's own, independent Discord
-  // Application config. Maintainer review finding (upstream PR #215): the
-  // oauth-config/oauth-secret routes now mirror straight into the running
+  // The hosted-bot connection's own, independent Discord Application
+  // config (OAuth sign-in and the bot are independent capabilities). The
+  // oauth-config/oauth-secret routes mirror straight into the running
   // process's own config object (see server.js's own comment on those
-  // routes). no restart needed, this takes effect immediately, the same
-  // way Enable/Save Roles/Disable already did.
+  // routes), so no restart is needed: this takes effect immediately, the
+  // same way Enable/Save Roles/Disable do.
   async function handleSaveOAuthConfig() {
     setOAuthSaveResult("");
     setError("");
-    // An empty Client ID or a first-time empty secret used to be saved and
-    // answered "Saved.", which left a connection that could never work. A
-    // secret that is already stored may be left blank to keep it.
+    // An empty Client ID or a first-time empty secret must not be saved and
+    // answered "Saved.", since that leaves a connection that could never
+    // work. A secret that is already stored may be left blank to keep it.
     if (!oauthClientId.trim()) {
       setError("Enter the Client ID before saving the connection.");
       return;
@@ -1022,7 +970,7 @@ function DiscordBotSectionContent() {
   }
 
   // Same in-flight guard and ConfirmDialog promise pattern as
-  // handleEnable/handleUpdateRoleIds/handleRegenerate above. a real
+  // handleEnable/handleUpdateRoleIds/handleRegenerate above. A real
   // confirm-before-navigate step, not an instant redirect, since this
   // hands the operator's Discord authorization off to an external OAuth
   // flow and there's no way back from that click short of the browser's
@@ -1058,20 +1006,19 @@ function DiscordBotSectionContent() {
       await discordHostedBotApi.register(pickedGuild.id, pickedGuild.name, window.location.origin);
       setConnectedGuildName(pickedGuild.name);
       // If a prior auto-invite attempt (possibly for a different guild)
-      // had already confirmed, this manual OLD-flow registration now
-      // supersedes it. restore the invite-acknowledgement checkbox
-      // instead of leaving it hidden for a connection this call never made.
+      // had already confirmed, this manual registration now supersedes it.
+      // Restore the invite-acknowledgement checkbox instead of leaving it
+      // hidden for a connection this call never made.
       setConnectedViaAutoInvite(false);
       setOwnedGuilds(null);
       setPickedGuild(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      // Final integration review (Important #6): on failure (needsReauth,
-      // a 502 from mentat, etc.), clear the picker too. otherwise the
-      // operator is stuck looking at a guild picker with an error message
-      // telling them to "connect again," with no way to actually restart
-      // the flow, since the "Authorize" button only renders
-      // when ownedGuilds is null.
+      // On failure (needsReauth, a 502 from mentat, etc.), clear the picker
+      // too. Otherwise the operator is stuck looking at a guild picker with
+      // an error message telling them to "connect again," with no way to
+      // actually restart the flow, since the "Authorize" button only
+      // renders when ownedGuilds is null.
       setOwnedGuilds(null);
       setPickedGuild(null);
     } finally {
@@ -1079,16 +1026,13 @@ function DiscordBotSectionContent() {
     }
   }
 
-  // Phase 6 (dune-awakening-selfhost-docker#832/#865): the new, primary
-  // hosted-bot connection UI. one button, one Discord consent screen,
-  // covering both bot-install and ownership verification (design doc G1).
+  // The primary hosted-bot connection UI: one button, one Discord consent
+  // screen, covering both bot-install and ownership verification.
   // Shared between wizard step 1 and the enabled-phase management view,
   // same convention as renderHostedBotConnection() below.
   function confirmationPollOutcomeMessage(outcome: "denied" | "owner_changed" | "timed_out" | "gave_up") {
-    // Round 4 (issue #888): distinct copy per terminal status, matching
-    // this design's own established discipline elsewhere (§6's failure-mode
-    // table) of never collapsing meaningfully different outcomes into one
-    // generic message.
+    // Distinct copy per terminal status: never collapse meaningfully
+    // different outcomes into one generic message.
     switch (outcome) {
       case "denied": return "The server owner denied the request on Discord. Click Start Again to try again.";
       case "owner_changed": return "This server's ownership changed on Discord since the request was sent. Click Start Again to try again.";
@@ -1115,9 +1059,9 @@ function DiscordBotSectionContent() {
           </div>
         );
       }
-      // Issue #888: elapsed-time-aware copy so a wait that can genuinely
-      // run up to ~20 minutes doesn't look identical to "silently broken"
-      //. a static, unchanging message was the original finding here.
+      // Elapsed-time-aware copy so a wait that can genuinely run up to ~20
+      // minutes doesn't look identical to "silently broken" (a static,
+      // unchanging message would).
       const elapsedMinutes = Math.floor(confirmationPollElapsedMs / 60000);
       const waitingCopy = elapsedMinutes > 0
         ? `Request sent. Check Discord to confirm the connection. Still waiting (${elapsedMinutes} minute${elapsedMinutes === 1 ? "" : "s"})…`
@@ -1128,22 +1072,20 @@ function DiscordBotSectionContent() {
           {autoInviteReclaimed && (
             <p className="muted">This server was previously connected to a different Console. That connection has been replaced, and role configuration was reset. Please reconfigure roles in the next step.</p>
           )}
-          {/* Layer 2 audit finding (round 4, PR #891): "Start Again" must
-              also clear the persisted confirmation poll (issue found on
-              this PR's own diff). otherwise a later reload/accordion
-              collapse-reopen would silently resurrect "waiting-for-owner"
-              for a request the operator explicitly asked to abandon on
-              screen. autoInviteBlockUntil (the token-safety guard) is
-              deliberately NOT cleared here. that's a different concern,
-              already covered by the note below. */}
+          {/* "Start Again" must also clear the persisted confirmation poll.
+              Otherwise a later reload/accordion collapse-reopen would
+              silently resurrect "waiting-for-owner" for a request the
+              operator explicitly asked to abandon on screen.
+              autoInviteBlockUntil (the token-safety guard) is deliberately
+              NOT cleared here: that's a different concern, already covered
+              by the note below. */}
           <button type="button" onClick={() => { persistConfirmationPoll(null); setAutoInviteStatus("idle"); }}>Start Again</button>
-          {/* Automated review finding, PR #868: "Start Again" only resets
-              this VISIBLE state. there is no way to cancel the request
-              already staged on mentat's side, which can still complete if
-              the owner confirms later. Token/role actions elsewhere on
-              this page stay guarded (autoInviteBlockUntil) regardless of
-              this button, so this note explains why they may still look
-              disabled after clicking it. */}
+          {/* "Start Again" only resets this VISIBLE state. There is no way
+              to cancel the request already staged on mentat's side, which
+              can still complete if the owner confirms later. Token/role
+              actions elsewhere on this page stay guarded
+              (autoInviteBlockUntil) regardless of this button, so this note
+              explains why they may still look disabled after clicking it. */}
           <p className="muted">"Start Again" only resets this screen. The request already sent may still complete if the server owner confirms it later.</p>
         </div>
       );
@@ -1166,31 +1108,27 @@ function DiscordBotSectionContent() {
     );
   }
 
-  // Usability finding: shared between wizard step 1 ("Add bot
+  // The manual registration flow, shared between wizard step 1 ("Add bot
   // to Discord", first-time setup) and the post-setup management view
-  // (phase === "enabled"). operators need to redo this after initial
+  // (phase === "enabled"). Operators need to redo this after initial
   // setup too (re-invite after being kicked, reconnect after
   // Regenerate Token clears the connection, change the Discord
   // Application's credentials). One rendering, two call sites, so they
   // can never drift out of sync with each other.
   //
-  // Phase 6 (#832/#865): kept fully unchanged, own its own. no longer the
-  // default step-1 UI (renderAutoInviteConnection() above is), reachable
-  // instead via an "Advanced: use my own Discord Application" disclosure
-  // (design doc §9 Option B's rollout: not removed yet, no longer the
-  // primary path either). This directly addresses the real UAT complaint
-  // that drove this whole redesign ("showing additional not required
-  // fields and info"). this form no longer renders by default.
+  // It is not the default step-1 UI (renderAutoInviteConnection() above
+  // is); it is reachable instead via an "Advanced: use my own Discord
+  // Application" disclosure, so the form's additional fields are not shown
+  // by default.
   function renderHostedBotConnection() {
     return (
       <div className="bot-manual-connection">
         <fieldset className="settings-hosted-bot-oauth-config">
           <legend>Application Details</legend>
-          {/* Usability finding: "we have OAuth without bot
-              and bot without OAuth". this Discord Application is
-              specific to the hosted-bot connection and deliberately
-              independent of Settings -> Discord OAuth's console-sign-in
-              app. Neither requires the other to be configured. */}
+          {/* This Discord Application is specific to the hosted-bot
+              connection and deliberately independent of Settings ->
+              Discord OAuth's console-sign-in app. Neither requires the
+              other to be configured. */}
           <p className="muted">Use a Discord application for this bot connection. Console sign-in is configured separately.</p>
           <label>Client ID<input disabled={oauthSaving} value={oauthClientId} onChange={(event) => setOAuthClientId(event.target.value)} placeholder="Discord application client ID" /></label>
           <label>Client Secret<SecretInput disabled={oauthSaving} value={oauthSecret} onChange={(event) => setOAuthSecret(event.target.value)} placeholder={oauthConfigured ? "Paste new to replace" : "Discord application client secret"} /></label>
@@ -1236,25 +1174,24 @@ function DiscordBotSectionContent() {
   return (
     <div className="playerAdmin_toggleBody settings-server-bot-body">
       <p className="muted">Manage Discord bot commands, notifications and access to in-game data.</p>
-      {/* Maintainer review finding (upstream PR #215): this error region --
-          including the initial-mount "Could not load Discord Bot settings"
-          failure. had no accessible-alert markup, unlike every sibling
-          error display elsewhere in this codebase (BasePermissionsTab,
-          VehiclePermissionsTab, ServerHostnameSetting, BasesPanel all use
-          role="alert" for their own error text). A screen reader user would
-          never be told this error appeared at all. */}
+      {/* This error region -- including the initial-mount "Could not load
+          Discord Bot settings" failure -- carries accessible-alert markup,
+          like every sibling error display elsewhere in this codebase
+          (BasePermissionsTab, VehiclePermissionsTab, ServerHostnameSetting,
+          BasesPanel all use role="alert" for their own error text).
+          Without it, a screen reader user would never be told this error
+          appeared at all. */}
       {error && <div className="confirm-modal-warning" role="alert" tabIndex={-1} ref={errorAlertRef}>{error}</div>}
       {sharedTokenReplaced && <p className="muted" role="status">The bot token shared with the hosted bot service was replaced. Use Regenerate Token to get a new one for your own bot.</p>}
 
-      {/* Finding 4 (final review): hoisted above the phase-specific
-          branches below so it renders whenever a token was just revealed,
-          regardless of which phase the component is currently in --
-          previously this only rendered inside phase === "enabled", so an
-          Enable that succeeded but then failed its post-recreate health
-          check (phase moves to "failed") left the one-time token
+      {/* Hoisted above the phase-specific branches below so it renders
+          whenever a token was just revealed, regardless of which phase the
+          component is currently in -- if it only rendered inside
+          phase === "enabled", an Enable that succeeded but then failed
+          (phase moves to "failed") would leave the one-time token
           permanently unreachable: Regenerate Token is owner-only, the
-          token is never persisted (deliberate, Requirement 24), and a
-          page reload discards it entirely. */}
+          token is never persisted (deliberate), and a page reload discards
+          it entirely. */}
       {revealedToken && (
         <div className="settings-token-reveal">
           <label>
@@ -1270,26 +1207,21 @@ function DiscordBotSectionContent() {
       {phase === "disabled" && (
         <div className="settings-wizard">
           <ol className="settings-wizard-progress" aria-label="Bot Setup Progress">{["Connect Bot", "Access Roles", "Enable Bot"].map((label, index) => <li key={label} aria-current={wizardStep === index + 1 ? "step" : undefined}><span>{index + 1}</span>{label}</li>)}</ol>
-          {/* Usability finding: landing directly on step 2 (a choice
-              persisted from an earlier visit skips step 1 entirely, see
-              the wizardStep useState initializer) gave no indication
-              anywhere on this page of which choice was actually active --
-              only the Back button on step 3's own "generates a token for
-              your own bot" sentence hinted at it. Shown whenever a choice
-              is active so it's never ambiguous which path is selected --
-              including on step 1 itself once "Hosted bot" is picked
-              (independent UI/UX review, CRITICAL C1): step 1's own content
-              switches away from the picker the instant "Hosted bot" is
-              picked (see below), with no other way back to it otherwise --
-              an operator who picked it by mistake, or just wants to look
-              at the other option, was stuck unless they completed a real
-              Discord OAuth authorization just to escape. "Change" resets
-              `choice` (not just wizardStep, which is already 1 here) so
-              the picker genuinely re-renders regardless of which step
-              this indicator appears on. */}
+          {/* Shown whenever a choice is active so it's never ambiguous which
+              path is selected on any step (a restored setup draft can land
+              directly on step 2, where nothing else on the page says which
+              choice is active) -- including on step 1 itself once "Hosted
+              bot" is picked: step 1's own content switches away from the
+              picker the instant "Hosted bot" is picked (see below), with no
+              other way back to it otherwise. An operator who picked it by
+              mistake, or just wants to look at the other option, would be
+              stuck unless they completed a real Discord OAuth authorization
+              just to escape. "Change" resets `choice` (not just wizardStep,
+              which is already 1 here) so the picker genuinely re-renders
+              regardless of which step this indicator appears on. */}
           {/* Suppressed specifically when the raw picker itself is what's
               on screen (self-hosted's step 1, which already shows both
-              buttons with this one highlighted). redundant there, not
+              buttons with this one highlighted). Redundant there, not
               wrong, but hosted's step 1 has no picker to fall back on
               (see above), which is exactly why this can't stay gated on
               wizardStep > 1 alone. */}
@@ -1300,15 +1232,14 @@ function DiscordBotSectionContent() {
             </p>
           )}
 
-          {/* Usability finding: "wizard steps: 1) add bot to
-              discord, 2) configure roles, 3) restart". step 1's own
-              content now depends on `choice`, not just `wizardStep`:
-              nothing picked yet shows the original picker; "Hosted bot"
-              stays on step 1 and switches to the Discord-connection flow
-              (chooseAndAdvance() above silently mints the adapter token in
-              the background so every button here works immediately);
-              "Self Hosted" has no bot to invite, so it still advances
-              straight to step 2 as before. */}
+          {/* Wizard steps: 1) add bot to Discord, 2) configure roles,
+              3) restart. Step 1's own content depends on `choice`, not just
+              `wizardStep`: nothing picked yet shows the picker; "Hosted
+              bot" stays on step 1 and switches to the Discord-connection
+              flow (chooseAndAdvance() above silently mints the adapter
+              token in the background so every button here works
+              immediately); "Self Hosted" has no bot to invite, so it
+              advances straight to step 2. */}
           {wizardStep === 1 && choice !== "hosted" && (
             <div className="settings-wizard-step">
               <p>Which are you using?</p>
@@ -1323,25 +1254,19 @@ function DiscordBotSectionContent() {
                 <p className="muted">Setting up your console's connection…</p>
               ) : (
                 <>
-                  {/* Phase 6 (#832/#865): the new auto-invite flow covers
-                      bot-install + ownership verification in a single
-                      Discord consent screen. neither button names the
-                      bot up front (Independent UI/UX review, MEDIUM M4),
-                      an operator learns what they're authorizing once
-                      already inside Discord's own consent screen. */}
+                  {/* The auto-invite flow covers bot-install + ownership
+                      verification in a single Discord consent screen. */}
                   <p className="muted">Connect Sahir Venn to a Discord server you own. Discord will ask you to approve the connection.</p>
-                  {/* Layer 2 audit finding (HIGH, PR #868): don't show the
-                      new flow's primary CTA as if nothing is connected when
-                      a guild is already connected (e.g. via the advanced
-                      flow, then "Change" back to step 1). same reasoning
-                      as the enabled-phase management view below. */}
+                  {/* Don't show the auto-invite flow's primary CTA as if
+                      nothing is connected when a guild is already
+                      connected (e.g. via the advanced flow, then "Change"
+                      back to step 1). Same reasoning as the enabled-phase
+                      management view below. */}
                   {connectedGuildName ? <p className="settings-auto-invite-already-connected">This server is already connected: <strong>{connectedGuildName}</strong>.</p> : renderAutoInviteConnection()}
-                  {/* Design doc §9 Option B: the old, independent-Discord-
-                      Application flow is not removed yet. kept reachable
-                      here as an opt-in fallback, no longer the default
-                      (usability finding: it was previously shown
-                      unconditionally, with fields most operators never
-                      needed). */}
+                  {/* The manual registration flow (own independent Discord
+                      Application) stays reachable here as an opt-in
+                      fallback, not the default, since most operators never
+                      need its extra fields. */}
                   {!hostedServiceMissing && (
                   <details className="settings-hosted-bot-advanced" ref={advancedDetailsRef}>
                     <summary>Manual Connection</summary>
@@ -1351,21 +1276,21 @@ function DiscordBotSectionContent() {
                   )}
                 </>
               )}
-              {/* Independent UI/UX review (HIGH H1): "Add to Discord" and
-                  "Authorize"/Register are fully independent --
-                  an operator could register a guild without ever inviting
-                  the bot to it, finish this wizard, and end up with a
-                  registered-but-non-functional integration with no error
-                  anywhere. There's no reliable way to verify the invite
-                  actually completed from here (see openBotInviteWindow's
-                  own comment). this is a lightweight, honest mitigation:
-                  it doesn't guarantee correctness, but it stops Continue
-                  from being reachable without a conscious confirmation.
-                  Only relevant to the OLD, advanced flow above (renders
-                  when connectedGuildName is set, which only that flow's
-                  own handleRegisterGuild() ever sets). the new
-                  auto-invite flow's single consent screen already covers
-                  both actions at once, so it has no separate checkbox. */}
+              {/* "Add to Discord" and "Authorize"/Register are fully
+                  independent -- an operator could register a guild without
+                  ever inviting the bot to it, finish this wizard, and end
+                  up with a registered-but-non-functional integration with
+                  no error anywhere. There's no reliable way to verify the
+                  invite actually completed from here (see
+                  openBotInviteWindow's own comment). This is a
+                  lightweight, honest mitigation: it doesn't guarantee
+                  correctness, but it stops Continue from being reachable
+                  without a conscious confirmation. Only relevant to the
+                  manual (advanced) flow above (renders when
+                  connectedGuildName is set, which only that flow's own
+                  handleRegisterGuild() ever sets). The auto-invite flow's
+                  single consent screen already covers both actions at
+                  once, so it has no separate checkbox. */}
               {connectedGuildName && !connectedViaAutoInvite && (
                 <label className="settings-wizard-invite-ack">
                   <input type="checkbox" checked={botInviteAcknowledged} onChange={(event) => setBotInviteAcknowledged(event.target.checked)} />
@@ -1397,12 +1322,11 @@ function DiscordBotSectionContent() {
           {wizardStep === 3 && choice === "hosted" && (
             <div className="settings-wizard-step">
               <p>Save</p>
-              {/* Independent UI/UX review (LOW L2): nothing on screen told
-                  the operator why this step is worded differently from
-                  the self-hosted path's "Enable Bot"
-                  below. the asymmetry could read as inconsistency
-                  rather than the deliberate difference it is (the adapter
-                  was already silently enabled back in step 1). */}
+              {/* This step is worded differently from the self-hosted
+                  path's "Enable Bot" below; the copy explains why, so the
+                  asymmetry doesn't read as inconsistency rather than the
+                  deliberate difference it is (the adapter was already
+                  silently enabled back in step 1). */}
               <p className="muted">Your bot is connected. Save these role permissions to finish setup.</p>
               <div className="action-row">
               <button onClick={() => setWizardStep(2)}>Back</button>
@@ -1426,33 +1350,33 @@ function DiscordBotSectionContent() {
 
 
       {/* On a failed-attempt Retry (task/enable failure), state is already
-          non-null from an earlier successful load. preserve whatever the
-          operator typed rather than re-fetching stale server values over it
-          (finding #4). On a genuine initial-mount-load failure, state is
-          still null and there's nothing typed yet to preserve, so this
-          Retry does a real fresh load (finding #2). */}
+          non-null from an earlier successful load. Preserve whatever the
+          operator typed rather than re-fetching stale server values over
+          it. On a genuine initial-mount-load failure, state is still null
+          and there's nothing typed yet to preserve, so this Retry does a
+          real fresh load. */}
       {phase === "failed" && <button onClick={() => { void refresh({ preserveInputs: state !== null }); }}>Retry</button>}
 
       {phase === "enabled" && state && (
         <>
           <p><StatusPill value="Enabled" /></p>
-          {/* Final integration review (Important #2): this toggle used to
-              render only in phase === "disabled", so a console that was
-              already enabled before this branch shipped had no UI to ever
-              set deploymentChoice server-side. the client's `choice`
-              state fell back to localStorage (which may be empty), and the
-              server-side /oauth/start, /oauth/callback, and /register gates
-              stayed closed forever unless the operator happened to also
-              touch "Save Roles" with a `choice` already set some other
-              way. Rendering it here too, wired to the same Save Roles
-              submit (handleUpdateRoleIds already sends `deploymentChoice:
+          {/* This toggle renders here as well as in phase === "disabled":
+              if it only rendered in the disabled phase, a console that was
+              already enabled would have no UI to ever set deploymentChoice
+              server-side. The client's `choice` state falls back to
+              localStorage (which may be empty), and the server-side
+              /oauth/start, /oauth/callback, and /register gates would stay
+              closed forever unless the operator happened to also touch
+              "Save Roles" with a `choice` already set some other way.
+              Rendering it here too, wired to the same Save Roles submit
+              (handleUpdateRoleIds already sends `deploymentChoice:
               choice`), lets an already-enabled operator set it
-              retroactively and immediately see "Authorize"
-              appear once it's persisted as "hosted". */}
+              retroactively and immediately see "Authorize" appear once
+              it's persisted as "hosted". */}
           <BotHostingOptions selected={choice} onSelect={value => { void updateChoiceAndPersist(value); }} disabled={submitting || autoInvitePending} />
-          {/* The real, one-time reveal (plaintext value + Copy button) now
+          {/* The real, one-time reveal (plaintext value + Copy button)
               lives in the hoisted block above, so it also survives a
-              transition into phase === "failed" (Finding 4). This masked
+              transition into phase === "failed". This masked
               placeholder only covers the ordinary case: a normal page
               view/reload where nothing was revealed in this browser
               session, but the adapter does have a token configured. */}
@@ -1476,13 +1400,12 @@ function DiscordBotSectionContent() {
           {autoInvitePending && <p className="muted" role="status">Role/token actions are paused while a Discord connection request is in progress.</p>}
           {choice === "hosted" && (
             <>
-              {/* Layer 2 audit finding (HIGH, PR #868): must not show the
-                  new flow's "Connect Bot" as the primary action when
-                  a guild is already connected (via the old, advanced
-                  flow's own handleRegisterGuild()). that previously
-                  rendered an unconditional, misleading CTA suggesting
-                  nothing was connected, with the real "Connected to X"
-                  status hidden behind the collapsed Advanced disclosure. */}
+              {/* Must not show the auto-invite flow's "Connect Bot" as the
+                  primary action when a guild is already connected (via the
+                  manual flow's own handleRegisterGuild()): an
+                  unconditional CTA would be misleading, suggesting nothing
+                  is connected, with the real "Connected to X" status
+                  hidden behind the collapsed Advanced disclosure. */}
               {connectedGuildName ? <p className="settings-auto-invite-already-connected">This server is already connected: <strong>{connectedGuildName}</strong>.</p> : renderAutoInviteConnection()}
               {!hostedServiceMissing && (
               <details className="settings-hosted-bot-advanced">

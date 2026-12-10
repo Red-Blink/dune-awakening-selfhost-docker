@@ -4,13 +4,13 @@ import { api } from "../../api/client";
 import { SettingsPanel } from "./SettingsPanel";
 import { setConsoleAccess } from "../../lib/consoleAccess";
 
-// #643: replaces SettingsPanel's old manual Discord OAuth form with the
-// embedded guided wizard. These tests cover SettingsPanel's OWN wiring to
+// SettingsPanel embeds the guided Discord OAuth wizard in place of a manual
+// OAuth form. These tests cover SettingsPanel's OWN wiring to
 // that component (mount/collapse/re-probe) -- the wizard's internal
 // correctness (steps, saves, restart-and-poll) is already covered by
 // DiscordSetupWizard.test.tsx and deliberately not re-tested here. The real
 // component is replaced with a minimal stub that exposes exactly the props
-// SettingsPanel passes it, per the design's own §4.4 test #2.
+// SettingsPanel passes it.
 const mockOnCancel = vi.fn();
 const mockOnDone = vi.fn();
 let lastEmbeddedProp: boolean | undefined;

@@ -782,7 +782,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [engineValuesTargetKey, setEngineValuesTargetKey] = useState("");
   const [serverCustomValuesTargetKey, setServerCustomValuesTargetKey] = useState("");
   const [spiceFieldValuesTargetKey, setSpiceFieldValuesTargetKey] = useState("");
-  // Review finding: spiceFieldValuesTargetKey alone
+  // spiceFieldValuesTargetKey alone
   // only detects staleness against the *current* target -- it doesn't stop a
   // genuinely out-of-order response (rapid Target A -> B -> C switches, none
   // dirty, so the reload guard never blocks) from overwriting a fresher
