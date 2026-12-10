@@ -21,6 +21,8 @@ const ITEM_ID = /^[A-Za-z0-9_./:&-]{1,240}$/;
 // Counts and times far beyond anything the game has are refused rather than served.
 const MAX_COUNT = 1_000_000_000;
 const MAX_SECONDS = 1_000_000;
+// The shipped file is about 14 KB; anything near this size is not that file.
+const MAX_FILE_BYTES = 5_000_000n;
 const FILE = "runtime/data/refining-recipes.json";
 const cache = new Map();
 
@@ -126,6 +128,11 @@ export function loadRefiningRecipes(repoRoot) {
   // The catalog object is replaced when admin-items.json changes, so a new catalog re-checks the ids.
   if (cached && cached.stamp === stamp && cached.catalog === catalog && cached.answer) return cached.answer;
   if (cached && cached.stamp === stamp && cached.catalog === catalog) throw cached.error;
+  if (stat.size > MAX_FILE_BYTES) {
+    const error = new Error(`${FILE}: the file is too large`);
+    remember(file, { stamp, catalog, error });
+    throw error;
+  }
   // A read failure (too many open files, a busy disk) is the machine's, not the file's, so it is not remembered:
   // the next request tries again. Only a file that was read and found wrong is remembered.
   let text;

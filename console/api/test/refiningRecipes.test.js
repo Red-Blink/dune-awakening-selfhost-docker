@@ -192,3 +192,11 @@ test("a tier also reaches the row that give and fill use, by catalog id and by g
   assert.equal(resolveCatalogItem(root, { itemId: "TieredGrant" }).tier, 4);
   assert.equal("tier" in resolveCatalogItem(root, { itemId: "PlainRow" }), false);
 });
+
+test("a file far larger than the real one is refused without being read, and judged once", () => {
+  const root = installRoot({ refining: good() });
+  writeFileSync(join(root, "runtime/data/refining-recipes.json"), JSON.stringify(good()) + " ".repeat(5_100_000));
+  let first;
+  assert.throws(() => loadRefiningRecipes(root), (error) => { first = error; return /too large/.test(error.message); });
+  assert.throws(() => loadRefiningRecipes(root), (error) => error === first);
+});
