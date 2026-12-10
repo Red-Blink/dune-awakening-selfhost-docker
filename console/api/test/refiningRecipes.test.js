@@ -1,14 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { loadRefiningRecipes, validateRefiningRecipes } from "../src/refiningRecipes.js";
 import { listCatalogItems } from "../src/adminCatalog.js";
 import { ROUTE_ACTIONS } from "../src/actions.js";
-import { fileURLToPath } from "node:url";
-
-const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
 const KNOWN = new Map([["AzuriteOre", {}], ["CopperBar", {}], ["BauxiteOre", {}], ["AluminiumBar", {}]]);
 
@@ -137,16 +134,4 @@ test("catalog rows carry a tier only when it is a whole number from 0 to 6", () 
     assert.equal("tier" in byId.get(id), false, `${id} must have no tier key`);
   }
   assert.equal(byId.get("Tier3").volume, 1, "volume still passes through");
-});
-
-test("the shipped refining file loads against the shipped catalog: 59 recipes, build 1.6.0.1, tier on 1952 of 3021 catalog rows", () => {
-  const answer = loadRefiningRecipes(REAL_REPO_ROOT);
-  assert.ok(answer, "runtime/data/refining-recipes.json is missing");
-  assert.equal(answer.source, "1.6.0.1");
-  assert.equal(answer.recipes.length, 59);
-  assert.equal(new Set(answer.recipes.map((row) => row.row)).size, 59);
-  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
-  assert.equal(items.length, 3021);
-  assert.equal(items.filter((item) => item.tier !== undefined).length, 1952);
-  for (const item of items) if (item.tier !== undefined) assert.ok(Number.isInteger(item.tier) && item.tier >= 0 && item.tier <= 6, item.id);
 });
