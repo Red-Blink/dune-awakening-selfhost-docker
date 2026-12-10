@@ -189,3 +189,27 @@ test("hostedBotOAuthReturnPage embeds the owned-guilds list as JSON the SPA can 
   const scripts = (html) => [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((match) => match[1]);
   assert.deepEqual(scripts(page), scripts(hostedBotOAuthReturnPage([])));
 });
+
+test("pending-registration store drops expired entries on read and on a background sweep", async () => {
+  let clock = 0;
+  const store = createPendingRegistrationStore({ now: () => clock, ttlMs: 10, maxEntries: 5 });
+  const stale = store.issue({ accessToken: "stale", ownedGuildIds: [], userId: "u1" });
+  const other = store.issue({ accessToken: "other", ownedGuildIds: [], userId: "u2" });
+  assert.equal(store.size(), 2);
+  clock = 50;
+  // Reading an unrelated handle also releases the other expired entry.
+  assert.equal(store.consume("unknown-handle", "unknown-handle").ok, false);
+  assert.equal(store.size(), 0);
+  assert.equal(store.consume(stale.handle, stale.handle).ok, false);
+  assert.equal(store.consume(other.handle, other.handle).ok, false);
+  store.close();
+
+  let swept = 0;
+  const sweptStore = createPendingRegistrationStore({ now: () => swept, ttlMs: 10, sweepIntervalMs: 5 });
+  sweptStore.issue({ accessToken: "abandoned", ownedGuildIds: [], userId: "u3" });
+  assert.equal(sweptStore.size(), 1);
+  swept = 100;
+  for (let i = 0; i < 40 && sweptStore.size() > 0; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(sweptStore.size(), 0, "the background sweep must release an abandoned registration");
+  sweptStore.close();
+});

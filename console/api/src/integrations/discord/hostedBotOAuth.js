@@ -103,16 +103,36 @@ export async function fetchOwnedDiscordGuilds({ accessToken, apiBaseUrl = HOSTED
 export function createPendingRegistrationStore({
   now = () => Date.now(),
   ttlMs = HOSTED_BOT_REGISTRATION_TTL_MS,
-  maxEntries = HOSTED_BOT_MAX_PENDING_REGISTRATIONS
+  maxEntries = HOSTED_BOT_MAX_PENDING_REGISTRATIONS,
+  sweepIntervalMs = 0
 } = {}) {
   const pending = new Map();
 
-  function issue({ accessToken, ownedGuildIds, userId }) {
-    const timestamp = now();
-    // Also release the access tokens of expired, abandoned registrations.
+  // Release the access tokens of expired, abandoned registrations.
+  function purgeExpired(timestamp = now()) {
     for (const [key, entry] of pending) {
       if (timestamp - entry.createdAt > ttlMs) pending.delete(key);
     }
+  }
+
+  // Optional background sweep so an abandoned registration does not keep its
+  // Discord token in memory until the next sign-in. The timer is unref'd so it
+  // never keeps the process alive; close() stops it.
+  let sweepTimer = null;
+  if (sweepIntervalMs > 0) {
+    sweepTimer = setInterval(() => purgeExpired(), sweepIntervalMs);
+    sweepTimer.unref?.();
+  }
+
+  function close() {
+    if (sweepTimer) clearInterval(sweepTimer);
+    sweepTimer = null;
+    pending.clear();
+  }
+
+  function issue({ accessToken, ownedGuildIds, userId }) {
+    const timestamp = now();
+    purgeExpired(timestamp);
     if (pending.size >= maxEntries) return null;
     const handle = randomBytes(24).toString("base64url");
     pending.set(handle, { createdAt: timestamp, used: false, accessToken, ownedGuildIds, userId });
@@ -128,6 +148,7 @@ export function createPendingRegistrationStore({
     }
     const entry = pending.get(handle);
     pending.delete(handle);
+    purgeExpired(timestamp);
     if (!entry || entry.used) return { ok: false, reason: "missing_or_reused_handle" };
     if (!constantTimeStringEqual(handle, cookieValue)) return { ok: false, reason: "handle_cookie_mismatch" };
     if (timestamp - entry.createdAt > ttlMs) return { ok: false, reason: "stale_handle" };
@@ -135,7 +156,7 @@ export function createPendingRegistrationStore({
     return { ok: true, entry };
   }
 
-  return { issue, consume, size: () => pending.size };
+  return { issue, consume, purgeExpired, close, size: () => pending.size };
 }
 
 // Deliberately a distinct name/path from oauth.js's own oauthStateCookie
