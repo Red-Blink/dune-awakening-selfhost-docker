@@ -565,8 +565,8 @@ Usage:
   dune db auto status
   dune db auto retention <days>
   dune db auto retention off
-  dune db auto-system enable <HH:MM> [interval-hours] [keep]
-  dune db auto-system disable
+  dune db auto-system enable <HH:MM> [interval-hours] [keep] [include-diagnostic-logs: 0|1]
+  dune db auto-system disable [HH:MM] [interval-hours] [keep] [include-diagnostic-logs: 0|1]
   dune db auto-system status
   dune db auto-system passphrase set|remove
   dune db transfer [--dry-run] [--yes] [--no-backup] <old-fls-id> <new-fls-id>

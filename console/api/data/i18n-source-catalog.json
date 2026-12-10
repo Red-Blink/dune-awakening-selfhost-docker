@@ -309,6 +309,7 @@
     "Approve & Open Preview",
     "Arabic",
     "Archive passphrase",
+    "Archived game and container logs can make backups much larger.",
     "Armenian",
     "Armor",
     "Arrakis Management",
@@ -1669,6 +1670,7 @@
     "In-Game Notice Before (Min)",
     "In-game notice must be between 0 and 60 minutes.",
     "Inactive",
+    "Include Diagnostic Logs",
     "Include Items",
     "Include Optional Content",
     "Include map and service restarts",
@@ -4617,7 +4619,7 @@
     "— restore it afterwards, with its passphrase.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 841,
+        "line": 847,
         "nearby": [
           ". It is",
           "stored, not applied",
@@ -4653,7 +4655,7 @@
     "— the Funcom token, admin console password, RMQ credentials, sietch join password and IAM policies. It is encrypted with the passphrase you set here, and": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 755,
+        "line": 757,
         "nearby": [
           "A system backup bundles the database together with",
           "and every file in",
@@ -4689,7 +4691,7 @@
     ", and this is the only copy of what is inside it.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 783,
         "nearby": [
           "Set a passphrase for the new archive. It is entered twice because a typo produces an archive",
           "nobody can ever decrypt",
@@ -4877,7 +4879,7 @@
     ". It is": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 841,
+        "line": 847,
         "nearby": [
           "Upload the",
           "a download produced, or a bare",
@@ -4961,7 +4963,7 @@
     ". Store the passphrase somewhere durable and separate from the archive.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 755,
+        "line": 757,
         "nearby": [
           "— the Funcom token, admin console password, RMQ credentials, sietch join password and IAM policies. It is encrypted with the passphrase you set here, and",
           "there is no way to recover it without that passphrase",
@@ -5033,7 +5035,7 @@
     ". What is replaced is copied to": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 794,
+        "line": 800,
         "nearby": [
           "and",
           "the entire database",
@@ -6026,7 +6028,7 @@
     "a download produced, or a bare": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 841,
+        "line": 847,
         "nearby": [
           "Import System Backup",
           "Upload the",
@@ -6213,7 +6215,7 @@
     "A snapshot of the game database only — characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 670,
+        "line": 672,
         "nearby": [
           "Backup type",
           "Funcom Backups",
@@ -6225,7 +6227,7 @@
     "A system backup bundles the database together with": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 755,
+        "line": 757,
         "nearby": [
           "Save Settings",
           "System Backups (Encrypted)",
@@ -6850,7 +6852,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 146,
+        "line": 147,
         "nearby": [
           "Server Transfer Import",
           "Unavailable",
@@ -6916,7 +6918,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 147,
+        "line": 148,
         "nearby": [
           "Activating",
           "Deactivating",
@@ -6936,7 +6938,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 183,
+        "line": 185,
         "nearby": [
           "Schedule Not Saved",
           "Unavailable",
@@ -7042,7 +7044,7 @@
     "Adapting imported backup to this Docker battlegroup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 957,
+        "line": 963,
         "nearby": [
           "Relinking restored characters to current Docker player identities.",
           "Changing Docker to use the backup battlegroup ID.",
@@ -7959,7 +7961,7 @@
     "After": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 399,
+        "line": 401,
         "nearby": [
           "Backup",
           "Replaces",
@@ -8747,7 +8749,7 @@
     "and": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 794,
+        "line": 800,
         "nearby": [
           "Restoring",
           "replaces this server's",
@@ -8781,7 +8783,7 @@
     "and every file in": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 755,
+        "line": 757,
         "nearby": [
           "System Backups (Encrypted)",
           "A system backup bundles the database together with",
@@ -9203,7 +9205,7 @@
     "Apply Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 802,
+        "line": 808,
         "nearby": [
           "Cancel",
           "Preview Restore",
@@ -9382,6 +9384,28 @@
           "Passphrase",
           "The passphrase set when this archive was created. There is no way to open it without that passphrase.",
           "At least 12 characters and 5 different characters."
+        ]
+      }
+    ],
+    "Archived game and container logs can make backups much larger.": [
+      {
+        "file": "console/web/src/features/backups/BackupsPanel.tsx",
+        "line": 788,
+        "nearby": [
+          "Passphrase",
+          "Confirm Passphrase",
+          "Include Diagnostic Logs",
+          "Cancel"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
+        "line": 219,
+        "nearby": [
+          "Keep one fewer",
+          "Keep one more",
+          "Include Diagnostic Logs",
+          "Save a passphrase first"
         ]
       }
     ],
@@ -9629,7 +9653,7 @@
     "Attention Required": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 914,
+        "line": 920,
         "nearby": [
           "What went wrong",
           "Technical details",
@@ -10211,7 +10235,7 @@
     "Automatic archives stored: {count0}. The next run removes {count1} and keeps {count2}": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 226,
+        "line": 232,
         "nearby": [
           "Save Settings",
           "Keep must be a whole number from 1 to 365.",
@@ -10223,7 +10247,7 @@
     "Automatic Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1035,
+        "line": 1041,
         "nearby": [
           "Unknown",
           "Market Bot Backup",
@@ -10235,7 +10259,7 @@
     "Automatic Backup Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 238,
+        "line": 244,
         "nearby": [
           "Replacing it does not re-encrypt older archives. They still need the passphrase they were made with.",
           "New Automatic Backup Passphrase",
@@ -10247,7 +10271,7 @@
     "Automatic Backup Settings Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 502,
+        "line": 504,
         "nearby": [
           "Saving Automatic Backup Settings...",
           "Creating Backup...",
@@ -10256,7 +10280,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 507,
+        "line": 509,
         "nearby": [
           "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.",
           "Backup interval must be a whole number from 1 to 168 hours.",
@@ -10267,7 +10291,7 @@
     "Automatic Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 728,
+        "line": 730,
         "nearby": [
           "Metadata File (.yaml)",
           "Import",
@@ -10278,7 +10302,7 @@
     "Automatic backups can't ask for a passphrase, so they use the one saved here. It is stored on this host with owner-only permissions, is never placed inside an archive, and cannot be read back. Only the Owner role can save, replace or remove it.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 235,
+        "line": 241,
         "nearby": [
           "Not Saved",
           "Saved",
@@ -10350,7 +10374,7 @@
     "Automatic System Backups": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 187,
+        "line": 189,
         "nearby": [
           "Active",
           "Inactive",
@@ -10359,7 +10383,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 189,
+        "line": 191,
         "nearby": [
           "Save a passphrase first",
           "ON"
@@ -10367,7 +10391,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 190,
+        "line": 192,
         "nearby": [
           "Save a passphrase first",
           "ON",
@@ -10628,7 +10652,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 397,
+        "line": 399,
         "nearby": [
           "Restore System Backup",
           "Restore",
@@ -10638,7 +10662,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 697,
+        "line": 699,
         "nearby": [
           "Restore Backup",
           "Restore",
@@ -10684,7 +10708,7 @@
     "Backup File (.backup)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 715,
+        "line": 717,
         "nearby": [
           "No database backups have been created yet.",
           "Import Funcom External Backup",
@@ -10708,7 +10732,7 @@
     "Backup Imported Successfully": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 544,
+        "line": 546,
         "nearby": [
           "The metadata file must end with .yaml or .yml.",
           "Importing Backup",
@@ -10720,7 +10744,7 @@
     "Backup interval must be a whole number from 1 to 168 hours.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 507,
+        "line": 509,
         "nearby": [
           "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.",
           "Automatic Backup Settings Failed",
@@ -10732,7 +10756,7 @@
     "Backup List Unavailable": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 562,
+        "line": 564,
         "nearby": [
           "Backup Imported Successfully",
           "Import Failed",
@@ -10834,7 +10858,7 @@
     "Backup Restore Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 924,
+        "line": 930,
         "nearby": [
           "Restore Completed",
           "Database restore finished and the Dune console restart completed.",
@@ -10856,7 +10880,7 @@
     "Backup type": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 662,
+        "line": 664,
         "nearby": [
           "Backup List Unavailable",
           "Backups",
@@ -10920,7 +10944,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 660,
+        "line": 662,
         "nearby": [
           "Import Failed",
           "Backup List Unavailable",
@@ -11620,7 +11644,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 698,
+        "line": 700,
         "nearby": [
           "Restore",
           "Backup",
@@ -12828,17 +12852,17 @@
     "Cancel": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 787,
+        "line": 793,
         "nearby": [
-          "Passphrase",
-          "Confirm Passphrase",
+          "Archived game and container logs can make backups much larger.",
+          "Include Diagnostic Logs",
           "Create the system backup",
           "Create"
         ]
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 800,
+        "line": 806,
         "nearby": [
           "Passphrase",
           "Restore passphrase",
@@ -12848,7 +12872,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 814,
+        "line": 820,
         "nearby": [
           "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
           "Cancel the console restart",
@@ -13150,7 +13174,7 @@
     "Cancel the console restart": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 814,
+        "line": 820,
         "nearby": [
           "Restarting The Console",
           "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
@@ -13735,7 +13759,7 @@
     "Changing Docker to use the backup battlegroup ID.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 956,
+        "line": 962,
         "nearby": [
           "Database restore completed successfully. Restarting Dune services.",
           "Relinking restored characters to current Docker player identities.",
@@ -16467,7 +16491,7 @@
     "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 426,
+        "line": 428,
         "nearby": [
           "After",
           "System Backup Restored",
@@ -16545,7 +16569,7 @@
     "Confirm Automatic Backup Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 239,
+        "line": 245,
         "nearby": [
           "New Automatic Backup Passphrase",
           "Automatic Backup Passphrase",
@@ -16591,12 +16615,12 @@
     "Confirm Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 784,
+        "line": 786,
         "nearby": [
           ", and this is the only copy of what is inside it.",
           "Passphrase",
-          "Cancel",
-          "Create the system backup"
+          "Archived game and container logs can make backups much larger.",
+          "Include Diagnostic Logs"
         ]
       }
     ],
@@ -17894,7 +17918,7 @@
     "Create": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 788,
+        "line": 794,
         "nearby": [
           "Cancel",
           "Create the system backup",
@@ -17952,7 +17976,7 @@
     "Create Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 671,
+        "line": 673,
         "nearby": [
           "A snapshot of the game database only — characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.",
           "Refresh Backups",
@@ -18010,7 +18034,7 @@
     "Create System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 760,
+        "line": 762,
         "nearby": [
           ". Store the passphrase somewhere durable and separate from the archive.",
           "Refresh Backups",
@@ -18020,7 +18044,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 772,
+        "line": 774,
         "nearby": [
           "Delete All",
           "Delete All Backups",
@@ -18032,9 +18056,9 @@
     "Create the system backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 788,
+        "line": 794,
         "nearby": [
-          "Confirm Passphrase",
+          "Include Diagnostic Logs",
           "Cancel",
           "Create",
           "Restore System Backup"
@@ -18089,7 +18113,7 @@
     "Creating a pre-restore safety backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 961,
+        "line": 967,
         "nearby": [
           "Recreating the Dune database before import.",
           "Stopping Dune services before the database restore.",
@@ -18111,7 +18135,7 @@
     "Creating Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 465,
+        "line": 467,
         "nearby": [
           "Deleting Backup...",
           "Saving Automatic Backup Settings...",
@@ -18134,7 +18158,7 @@
     "Creating System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 190,
+        "line": 191,
         "nearby": [
           "Active",
           "Inactive",
@@ -18143,7 +18167,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 221,
+        "line": 222,
         "nearby": [
           "System Backup Failed",
           "The two passphrases do not match.",
@@ -18589,7 +18613,7 @@
     "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 502,
+        "line": 504,
         "nearby": [
           "Creating Backup...",
           "Automatic Backup Settings Failed",
@@ -18862,7 +18886,7 @@
     "Database restore completed successfully. Dune services are restarting.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 935,
+        "line": 941,
         "nearby": [
           "Backup Restore Failed",
           "Restore Successful",
@@ -18872,7 +18896,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 953,
+        "line": 959,
         "nearby": [
           "Restarting Dune Services",
           "Restoring Backup...",
@@ -18894,7 +18918,7 @@
     "Database restore completed successfully. Restarting Dune services.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 954,
+        "line": 960,
         "nearby": [
           "Restoring Backup...",
           "Database restore completed successfully. Dune services are restarting.",
@@ -18928,7 +18952,7 @@
     "Database restore finished and the Dune console restart completed.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 921,
+        "line": 927,
         "nearby": [
           "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.",
           "Restore Completed",
@@ -18998,7 +19022,7 @@
     "Days": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 742,
+        "line": 744,
         "nearby": [
           "Hours",
           "Keep",
@@ -19073,7 +19097,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 146,
+        "line": 147,
         "nearby": [
           "Unavailable",
           "Activating",
@@ -19347,7 +19371,7 @@
     "Delete": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 704,
+        "line": 706,
         "nearby": [
           "Download",
           "Download backup",
@@ -19357,7 +19381,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 763,
+        "line": 765,
         "nearby": [
           "Create System Backup",
           "Delete System Backups",
@@ -19367,7 +19391,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 830,
+        "line": 836,
         "nearby": [
           "Restore",
           "Download archive and metadata (.tar)",
@@ -19376,7 +19400,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 832,
+        "line": 838,
         "nearby": [
           "Delete System Backup",
           "Import System Backup",
@@ -19466,7 +19490,7 @@
     "Delete All": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 767,
+        "line": 769,
         "nearby": [
           "Delete Selected (",
           "Delete All System Backups",
@@ -19515,7 +19539,7 @@
     "Delete All Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 679,
+        "line": 681,
         "nearby": [
           "Create Backup",
           "Delete Selected (",
@@ -19524,7 +19548,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 769,
+        "line": 771,
         "nearby": [
           "Delete All System Backups",
           "Delete All",
@@ -19581,7 +19605,7 @@
     "Delete All System Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 767,
+        "line": 769,
         "nearby": [
           "Delete",
           "Delete Selected (",
@@ -19605,7 +19629,7 @@
     "Delete backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 704,
+        "line": 706,
         "nearby": [
           "Download backup",
           "Delete",
@@ -19798,7 +19822,7 @@
     "Delete Selected (": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 676,
+        "line": 678,
         "nearby": [
           "Refresh Backups",
           "Create Backup",
@@ -19808,7 +19832,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 765,
+        "line": 767,
         "nearby": [
           "Delete System Backups",
           "Delete",
@@ -19908,7 +19932,7 @@
     "Delete System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 832,
+        "line": 838,
         "nearby": [
           "Download archive and metadata (.tar)",
           "Delete",
@@ -19919,7 +19943,7 @@
     "Delete System Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 763,
+        "line": 765,
         "nearby": [
           "Refresh Backups",
           "Create System Backup",
@@ -20063,7 +20087,7 @@
     "Deleting Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 465,
+        "line": 467,
         "nearby": [
           "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.",
           "Restoring Backup...",
@@ -21681,7 +21705,7 @@
     "Download": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 703,
+        "line": 705,
         "nearby": [
           "Backup",
           "Battlegroup",
@@ -21733,7 +21757,7 @@
     "Download archive and metadata (.tar)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 829,
+        "line": 835,
         "nearby": [
           "Select",
           "Restore",
@@ -21745,7 +21769,7 @@
     "Download backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 703,
+        "line": 705,
         "nearby": [
           "Battlegroup",
           "Download",
@@ -25610,7 +25634,7 @@
     "First Backup Time": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 740,
+        "line": 742,
         "nearby": [
           "ON",
           "OFF",
@@ -25620,7 +25644,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 207,
+        "line": 209,
         "nearby": [
           "OFF",
           "Save a passphrase below before turning on automatic system backups.",
@@ -25678,7 +25702,7 @@
     "first.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 794,
+        "line": 800,
         "nearby": [
           "the entire database",
           ". What is replaced is copied to",
@@ -26282,7 +26306,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 669,
+        "line": 671,
         "nearby": [
           "Backups",
           "Backup type",
@@ -26437,7 +26461,7 @@
     "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 915,
+        "line": 921,
         "nearby": [
           "Technical details",
           "Attention Required",
@@ -28489,7 +28513,7 @@
     "Hours": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 741,
+        "line": 743,
         "nearby": [
           "First Backup Time",
           "Repeat Every",
@@ -28499,7 +28523,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 208,
+        "line": 210,
         "nearby": [
           "First Backup Time",
           "Repeat Every",
@@ -28861,7 +28885,7 @@
     "Import": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 718,
+        "line": 720,
         "nearby": [
           "Backup File (.backup)",
           "Metadata File (.yaml)",
@@ -28870,7 +28894,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 845,
+        "line": 851,
         "nearby": [
           "System Backup File (.tar or .tar.gz.enc)",
           "Import system backup",
@@ -28956,7 +28980,7 @@
     "Import Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 295,
+        "line": 297,
         "nearby": [
           "System Backup Failed",
           "Uploading System Backup",
@@ -28965,7 +28989,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 311,
+        "line": 313,
         "nearby": [
           "System Backup Imported",
           "Install Game Files",
@@ -28974,7 +28998,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 520,
+        "line": 522,
         "nearby": [
           "Automatic Backup Settings Failed",
           "Backup interval must be a whole number from 1 to 168 hours.",
@@ -28983,7 +29007,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 524,
+        "line": 526,
         "nearby": [
           "Select a .backup file.",
           "Select the matching .backup.yaml file."
@@ -28991,7 +29015,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 528,
+        "line": 530,
         "nearby": [
           "Select the matching .backup.yaml file.",
           "The backup file must end with .backup."
@@ -28999,7 +29023,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 532,
+        "line": 534,
         "nearby": [
           "The backup file must end with .backup.",
           "The metadata file must end with .yaml or .yml.",
@@ -29008,7 +29032,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 550,
+        "line": 552,
         "nearby": [
           "Importing Backup",
           "Backup Imported Successfully",
@@ -29020,7 +29044,7 @@
     "Import Funcom External Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 713,
+        "line": 715,
         "nearby": [
           "Loading Backups...",
           "No database backups have been created yet.",
@@ -29056,7 +29080,7 @@
     "Import system backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 845,
+        "line": 851,
         "nearby": [
           "— restore it afterwards, with its passphrase.",
           "System Backup File (.tar or .tar.gz.enc)",
@@ -29068,7 +29092,7 @@
     "Import System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 840,
+        "line": 846,
         "nearby": [
           "Delete System Backup",
           "Delete",
@@ -29115,7 +29139,7 @@
     "Imported Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1040,
+        "line": 1046,
         "nearby": [
           "Pre-update Backup",
           "SQL Safety Backup",
@@ -29139,7 +29163,7 @@
     "Importing Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 536,
+        "line": 538,
         "nearby": [
           "Import Failed",
           "The metadata file must end with .yaml or .yml.",
@@ -29321,7 +29345,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 147,
+        "line": 148,
         "nearby": [
           "Deactivating",
           "Active",
@@ -29341,12 +29365,34 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 183,
+        "line": 185,
         "nearby": [
           "Unavailable",
           "Active",
           "Automatic System Backups",
           "Save a passphrase first"
+        ]
+      }
+    ],
+    "Include Diagnostic Logs": [
+      {
+        "file": "console/web/src/features/backups/BackupsPanel.tsx",
+        "line": 790,
+        "nearby": [
+          "Confirm Passphrase",
+          "Archived game and container logs can make backups much larger.",
+          "Cancel",
+          "Create the system backup"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
+        "line": 221,
+        "nearby": [
+          "Keep one more",
+          "Archived game and container logs can make backups much larger.",
+          "Save a passphrase first",
+          "Save Settings"
         ]
       }
     ],
@@ -29554,7 +29600,7 @@
     "Install Game Files": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 351,
+        "line": 353,
         "nearby": [
           "System Backup Imported",
           "Import Failed",
@@ -30690,7 +30736,7 @@
     "Keep": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 742,
+        "line": 744,
         "nearby": [
           "Repeat Every",
           "Hours",
@@ -30784,7 +30830,7 @@
     "Keep must be a whole number from 1 to 365.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 224,
+        "line": 230,
         "nearby": [
           "Save a passphrase first",
           "Save Settings",
@@ -30796,7 +30842,7 @@
     "Keep Newest": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 210,
+        "line": 212,
         "nearby": [
           "Repeat Every",
           "Hours",
@@ -30808,24 +30854,24 @@
     "Keep one fewer": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 212,
+        "line": 214,
         "nearby": [
           "Hours",
           "Keep Newest",
           "Keep one more",
-          "Save a passphrase first"
+          "Archived game and container logs can make backups much larger."
         ]
       }
     ],
     "Keep one more": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 214,
+        "line": 216,
         "nearby": [
           "Keep Newest",
           "Keep one fewer",
-          "Save a passphrase first",
-          "Save Settings"
+          "Archived game and container logs can make backups much larger.",
+          "Include Diagnostic Logs"
         ]
       }
     ],
@@ -32119,7 +32165,7 @@
     "Loading Backups...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 708,
+        "line": 710,
         "nearby": [
           "Delete",
           "Delete backup",
@@ -33741,7 +33787,7 @@
     "Manual Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1041,
+        "line": 1047,
         "nearby": [
           "SQL Safety Backup",
           "Imported Backup",
@@ -34374,7 +34420,7 @@
     "Market Bot Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1034,
+        "line": 1040,
         "nearby": [
           "Unknown",
           "Automatic Backup",
@@ -35149,7 +35195,7 @@
     "Metadata File (.yaml)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 716,
+        "line": 718,
         "nearby": [
           "Import Funcom External Backup",
           "Backup File (.backup)",
@@ -35978,7 +36024,7 @@
     "New Automatic Backup Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 238,
+        "line": 244,
         "nearby": [
           "Automatic backups can't ask for a passphrase, so they use the one saved here. It is stored on this host with owner-only permissions, is never placed inside an archive, and cannot be read back. Only the Owner role can save, replace or remove it.",
           "Replacing it does not re-encrypt older archives. They still need the passphrase they were made with.",
@@ -36753,7 +36799,7 @@
     "No database backups have been created yet.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 708,
+        "line": 710,
         "nearby": [
           "Delete backup",
           "Loading Backups...",
@@ -37849,7 +37895,7 @@
     "No system backups have been created yet.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 818,
+        "line": 824,
         "nearby": [
           "Cancel the console restart",
           "Cancel",
@@ -37966,7 +38012,7 @@
     "nobody can ever decrypt": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 783,
         "nearby": [
           "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.",
           "Set a passphrase for the new archive. It is entered twice because a typo produces an archive",
@@ -38421,7 +38467,7 @@
     "Not Saved": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 232,
+        "line": 238,
         "nearby": [
           "Saved Passphrase",
           "Saved",
@@ -38475,7 +38521,7 @@
     "Nothing changes until you apply.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 794,
+        "line": 800,
         "nearby": [
           ". What is replaced is copied to",
           "first.",
@@ -38843,7 +38889,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 728,
+        "line": 730,
         "nearby": [
           "Automatic Backups",
           "ON",
@@ -39099,7 +39145,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 728,
+        "line": 730,
         "nearby": [
           "Automatic Backups",
           "OFF",
@@ -39314,7 +39360,7 @@
     "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 228,
+        "line": 234,
         "nearby": [
           "Keep must be a whole number from 1 to 365.",
           "Automatic archives stored: {count0}. The next run removes {count1} and keeps {count2}",
@@ -40804,17 +40850,17 @@
     "Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 783,
+        "line": 785,
         "nearby": [
           "nobody can ever decrypt",
           ", and this is the only copy of what is inside it.",
           "Confirm Passphrase",
-          "Cancel"
+          "Archived game and container logs can make backups much larger."
         ]
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 798,
+        "line": 804,
         "nearby": [
           "This archive was encrypted with the saved scheduled-backup passphrase.",
           "Saved",
@@ -40846,7 +40892,7 @@
     "Passphrase Not Removed": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 125,
+        "line": 127,
         "nearby": [
           "Removing Passphrase",
           "Passphrase Removed",
@@ -40858,7 +40904,7 @@
     "Passphrase Not Saved": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 98,
+        "line": 100,
         "nearby": [
           "Saving Passphrase",
           "Passphrase Saved"
@@ -40866,7 +40912,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 108,
+        "line": 110,
         "nearby": [
           "Saving Passphrase",
           "Passphrase Saved",
@@ -40878,7 +40924,7 @@
     "Passphrase Removed": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 122,
+        "line": 124,
         "nearby": [
           "Passphrase Not Saved",
           "Removing Passphrase",
@@ -40890,7 +40936,7 @@
     "Passphrase Saved": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 105,
+        "line": 107,
         "nearby": [
           "Passphrase Not Saved",
           "Saving Passphrase",
@@ -42680,7 +42726,7 @@
     "Pre-update Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1038,
+        "line": 1044,
         "nearby": [
           "Restore Safety Backup",
           "Vehicle Delete Safety Backup",
@@ -42727,7 +42773,7 @@
     "Preparing database restore.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 962,
+        "line": 968,
         "nearby": [
           "Stopping Dune services before the database restore.",
           "Creating a pre-restore safety backup.",
@@ -42985,7 +43031,7 @@
     "Preview Only - Nothing Changed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 373,
+        "line": 375,
         "nearby": [
           "Import Failed",
           "Install Game Files",
@@ -43009,7 +43055,7 @@
     "Preview Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 801,
+        "line": 807,
         "nearby": [
           "Restore passphrase",
           "Cancel",
@@ -45003,7 +45049,7 @@
     "Recreating the Dune database before import.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 959,
+        "line": 965,
         "nearby": [
           "Adapting imported backup to this Docker battlegroup.",
           "Restoring database contents from the selected backup.",
@@ -45524,7 +45570,7 @@
     "Refresh Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 671,
+        "line": 673,
         "nearby": [
           "Funcom Backups",
           "A snapshot of the game database only — characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.",
@@ -45534,7 +45580,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 759,
+        "line": 761,
         "nearby": [
           "there is no way to recover it without that passphrase",
           ". Store the passphrase somewhere durable and separate from the archive.",
@@ -46043,7 +46089,7 @@
     "Relinking restored characters to current Docker player identities.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 955,
+        "line": 961,
         "nearby": [
           "Database restore completed successfully. Dune services are restarting.",
           "Database restore completed successfully. Restarting Dune services.",
@@ -46398,7 +46444,7 @@
     "Remove Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 242,
+        "line": 248,
         "nearby": [
           "Save Passphrase",
           "Turn off automatic system backups first"
@@ -46521,7 +46567,7 @@
     "Removing Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 119,
+        "line": 121,
         "nearby": [
           "Passphrase Saved",
           "Passphrase Not Saved",
@@ -46885,7 +46931,7 @@
     "Repeat Every": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 741,
+        "line": 743,
         "nearby": [
           "OFF",
           "First Backup Time",
@@ -46895,7 +46941,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 208,
+        "line": 210,
         "nearby": [
           "Save a passphrase below before turning on automatic system backups.",
           "First Backup Time",
@@ -46931,7 +46977,7 @@
     "Replace Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 241,
+        "line": 247,
         "nearby": [
           "Automatic Backup Passphrase",
           "Confirm Automatic Backup Passphrase",
@@ -46943,7 +46989,7 @@
     "Replaces": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 398,
+        "line": 400,
         "nearby": [
           "Restore",
           "Backup",
@@ -46967,7 +47013,7 @@
     "replaces this server's": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 794,
+        "line": 800,
         "nearby": [
           "Restore System Backup",
           "Restoring",
@@ -46979,7 +47025,7 @@
     "Replacing it does not re-encrypt older archives. They still need the passphrase they were made with.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 237,
+        "line": 243,
         "nearby": [
           "Saved",
           "Automatic backups can't ask for a passphrase, so they use the one saved here. It is stored on this host with owner-only permissions, is never placed inside an archive, and cannot be read back. Only the Owner role can save, replace or remove it.",
@@ -48130,7 +48176,7 @@
     "Restarting Dune Services": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 947,
+        "line": 953,
         "nearby": [
           "Restore Successful",
           "Database restore completed successfully. Dune services are restarting.",
@@ -48221,7 +48267,7 @@
     "Restarting The Console": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 808,
+        "line": 814,
         "nearby": [
           "Preview Restore",
           "Apply Restore",
@@ -48269,7 +48315,7 @@
     "Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 394,
+        "line": 396,
         "nearby": [
           "The passphrase opened the archive. Review what it would replace below, then apply.",
           "Restore System Backup",
@@ -48279,7 +48325,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 684,
+        "line": 686,
         "nearby": [
           "Select All",
           "Select",
@@ -48289,7 +48335,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 694,
+        "line": 696,
         "nearby": [
           "Restore backup",
           "Restore Backup",
@@ -48299,7 +48345,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 828,
+        "line": 834,
         "nearby": [
           "Select All",
           "Select",
@@ -48375,7 +48421,7 @@
     "Restore backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 684,
+        "line": 686,
         "nearby": [
           "Select",
           "Restore",
@@ -48386,7 +48432,7 @@
     "Restore Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 693,
+        "line": 695,
         "nearby": [
           "Restore",
           "Restore backup",
@@ -48421,7 +48467,7 @@
     "Restore Completed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 921,
+        "line": 927,
         "nearby": [
           "Attention Required",
           "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.",
@@ -48568,7 +48614,7 @@
     "Restore passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 798,
+        "line": 804,
         "nearby": [
           "Saved",
           "Passphrase",
@@ -48603,7 +48649,7 @@
     "Restore Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1036,
+        "line": 1042,
         "nearby": [
           "Market Bot Backup",
           "Automatic Backup",
@@ -48661,7 +48707,7 @@
     "Restore Successful": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 934,
+        "line": 940,
         "nearby": [
           "Database restore finished and the Dune console restart completed.",
           "Backup Restore Failed",
@@ -48673,7 +48719,7 @@
     "Restore System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 393,
+        "line": 395,
         "nearby": [
           "Preview Only - Nothing Changed",
           "The passphrase opened the archive. Review what it would replace below, then apply.",
@@ -48683,7 +48729,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 792,
+        "line": 798,
         "nearby": [
           "Create the system backup",
           "Create",
@@ -48718,7 +48764,7 @@
     "Restoring": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 794,
+        "line": 800,
         "nearby": [
           "Create",
           "Restore System Backup",
@@ -48762,7 +48808,7 @@
     "Restoring Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 465,
+        "line": 467,
         "nearby": [
           "System Backup Restored",
           "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.",
@@ -48772,7 +48818,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 948,
+        "line": 954,
         "nearby": [
           "Database restore completed successfully. Dune services are restarting.",
           "Restarting Dune Services",
@@ -48795,7 +48841,7 @@
     "Restoring database contents from the selected backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 958,
+        "line": 964,
         "nearby": [
           "Changing Docker to use the backup battlegroup ID.",
           "Adapting imported backup to this Docker battlegroup.",
@@ -50203,7 +50249,7 @@
     "Save a passphrase below before turning on automatic system backups.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 205,
+        "line": 207,
         "nearby": [
           "ON",
           "OFF",
@@ -50215,7 +50261,7 @@
     "Save a passphrase first": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 188,
+        "line": 190,
         "nearby": [
           "Inactive",
           "Automatic System Backups"
@@ -50223,10 +50269,10 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 217,
+        "line": 223,
         "nearby": [
-          "Keep one fewer",
-          "Keep one more",
+          "Archived game and container logs can make backups much larger.",
+          "Include Diagnostic Logs",
           "Save Settings",
           "Keep must be a whole number from 1 to 365."
         ]
@@ -50568,7 +50614,7 @@
     "Save Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 241,
+        "line": 247,
         "nearby": [
           "Confirm Automatic Backup Passphrase",
           "Replace Passphrase",
@@ -50694,7 +50740,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 743,
+        "line": 745,
         "nearby": [
           "Keep",
           "Days",
@@ -50714,9 +50760,9 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 217,
+        "line": 223,
         "nearby": [
-          "Keep one more",
+          "Include Diagnostic Logs",
           "Save a passphrase first",
           "Keep must be a whole number from 1 to 365.",
           "Automatic archives stored: {count0}. The next run removes {count1} and keeps {count2}"
@@ -50808,7 +50854,7 @@
     "Saved": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 797,
+        "line": 803,
         "nearby": [
           "Nothing changes until you apply.",
           "This archive was encrypted with the saved scheduled-backup passphrase.",
@@ -50828,7 +50874,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 232,
+        "line": 238,
         "nearby": [
           "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.",
           "Saved Passphrase",
@@ -50837,7 +50883,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 233,
+        "line": 239,
         "nearby": [
           "Not Saved",
           "Automatic backups can't ask for a passphrase, so they use the one saved here. It is stored on this host with owner-only permissions, is never placed inside an archive, and cannot be read back. Only the Owner role can save, replace or remove it.",
@@ -50882,7 +50928,7 @@
     "Saved Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 232,
+        "line": 238,
         "nearby": [
           "Automatic archives stored: {count0}. The next run removes {count1} and keeps {count2}",
           "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.",
@@ -51013,7 +51059,7 @@
     "Saving Automatic Backup Settings...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 465,
+        "line": 467,
         "nearby": [
           "Restoring Backup...",
           "Deleting Backup...",
@@ -51094,7 +51140,7 @@
     "Saving Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 102,
+        "line": 104,
         "nearby": [
           "Passphrase Not Saved",
           "Passphrase Saved"
@@ -51160,7 +51206,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 157,
+        "line": 159,
         "nearby": [
           "Passphrase Not Removed",
           "Schedule Not Saved",
@@ -51552,7 +51598,7 @@
     "Schedule Not Saved": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 153,
+        "line": 155,
         "nearby": [
           "Passphrase Removed",
           "Passphrase Not Removed",
@@ -51562,7 +51608,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 167,
+        "line": 169,
         "nearby": [
           "Turning Off Schedule",
           "Schedule Saved",
@@ -51571,7 +51617,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 170,
+        "line": 172,
         "nearby": [
           "Schedule Saved",
           "Unavailable",
@@ -51647,7 +51693,7 @@
     "Schedule Saved": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 165,
+        "line": 167,
         "nearby": [
           "Saving Schedule",
           "Turning Off Schedule",
@@ -52519,7 +52565,7 @@
     "Select": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 682,
+        "line": 684,
         "nearby": [
           "Select all backups",
           "Select All",
@@ -52529,7 +52575,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 826,
+        "line": 832,
         "nearby": [
           "Select all system backups",
           "Select All",
@@ -52561,7 +52607,7 @@
     "Select a .backup file.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 520,
+        "line": 522,
         "nearby": [
           "Backup interval must be a whole number from 1 to 168 hours.",
           "Import Failed",
@@ -52618,7 +52664,7 @@
     "Select All": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 680,
+        "line": 682,
         "nearby": [
           "Select all backups",
           "Select",
@@ -52627,7 +52673,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 825,
+        "line": 831,
         "nearby": [
           "Select all system backups",
           "Select",
@@ -52648,7 +52694,7 @@
     "Select all backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 680,
+        "line": 682,
         "nearby": [
           "Delete Selected (",
           "Delete All Backups",
@@ -52671,7 +52717,7 @@
     "Select all system backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 825,
+        "line": 831,
         "nearby": [
           "Cancel",
           "No system backups have been created yet.",
@@ -52837,7 +52883,7 @@
     "Select the matching .backup.yaml file.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 524,
+        "line": 526,
         "nearby": [
           "Select a .backup file.",
           "Import Failed",
@@ -53869,7 +53915,7 @@
     "Set a passphrase for the new archive. It is entered twice because a typo produces an archive": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 781,
+        "line": 783,
         "nearby": [
           "Use Saved Passphrase",
           "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.",
@@ -55819,7 +55865,7 @@
     "SQL Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1039,
+        "line": 1045,
         "nearby": [
           "Vehicle Delete Safety Backup",
           "Pre-update Backup",
@@ -56677,7 +56723,7 @@
     "Stopping Dune services before the database restore.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 960,
+        "line": 966,
         "nearby": [
           "Restoring database contents from the selected backup.",
           "Recreating the Dune database before import.",
@@ -56833,7 +56879,7 @@
     "stored, not applied": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 841,
+        "line": 847,
         "nearby": [
           "a download produced, or a bare",
           ". It is",
@@ -57275,7 +57321,7 @@
     "System Backup Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 199,
+        "line": 200,
         "nearby": [
           "Inactive",
           "Creating System Backup",
@@ -57284,7 +57330,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 208,
+        "line": 209,
         "nearby": [
           "Creating System Backup",
           "The passphrase must be at least 12 characters."
@@ -57292,7 +57338,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 213,
+        "line": 214,
         "nearby": [
           "The passphrase must be at least 12 characters.",
           "The passphrase must use at least 5 different characters."
@@ -57300,7 +57346,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 217,
+        "line": 218,
         "nearby": [
           "The passphrase must use at least 5 different characters.",
           "The two passphrases do not match.",
@@ -57309,7 +57355,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 232,
+        "line": 233,
         "nearby": [
           "The two passphrases do not match.",
           "Creating System Backup",
@@ -57321,7 +57367,7 @@
     "System Backup File (.tar or .tar.gz.enc)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 843,
+        "line": 849,
         "nearby": [
           "stored, not applied",
           "— restore it afterwards, with its passphrase.",
@@ -57333,7 +57379,7 @@
     "System Backup Imported": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 306,
+        "line": 308,
         "nearby": [
           "Uploading System Backup",
           "Import Failed",
@@ -57356,7 +57402,7 @@
     "System Backup Restored": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 422,
+        "line": 424,
         "nearby": [
           "Replaces",
           "After",
@@ -57389,7 +57435,7 @@
     "System Backups (Encrypted)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 754,
+        "line": 756,
         "nearby": [
           "Days",
           "Save Settings",
@@ -57601,7 +57647,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 901,
+        "line": 907,
         "nearby": [
           "Import",
           "What went wrong",
@@ -58242,7 +58288,7 @@
     "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 778,
+        "line": 780,
         "nearby": [
           "Create System Backup",
           "Use Saved Passphrase",
@@ -58278,7 +58324,7 @@
     "The backup file must end with .backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 528,
+        "line": 530,
         "nearby": [
           "Select the matching .backup.yaml file.",
           "Import Failed",
@@ -58406,7 +58452,7 @@
     "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 810,
+        "line": 816,
         "nearby": [
           "Apply Restore",
           "Restarting The Console",
@@ -58592,7 +58638,7 @@
     "the entire database": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 794,
+        "line": 800,
         "nearby": [
           "replaces this server's",
           "and",
@@ -58980,7 +59026,7 @@
     "The metadata file must end with .yaml or .yml.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 532,
+        "line": 534,
         "nearby": [
           "The backup file must end with .backup.",
           "Import Failed",
@@ -59002,7 +59048,7 @@
     "The passphrase must be at least 12 characters.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 208,
+        "line": 209,
         "nearby": [
           "System Backup Failed",
           "The passphrase must use at least 5 different characters."
@@ -59012,7 +59058,7 @@
     "The passphrase must use at least 5 different characters.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 213,
+        "line": 214,
         "nearby": [
           "The passphrase must be at least 12 characters.",
           "System Backup Failed",
@@ -59023,7 +59069,7 @@
     "The passphrase opened the archive. Review what it would replace below, then apply.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 374,
+        "line": 376,
         "nearby": [
           "Install Game Files",
           "Preview Only - Nothing Changed",
@@ -59407,7 +59453,7 @@
     "The two passphrases do not match.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 217,
+        "line": 218,
         "nearby": [
           "The passphrase must use at least 5 different characters.",
           "System Backup Failed",
@@ -59523,7 +59569,7 @@
     "there is no way to recover it without that passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 755,
+        "line": 757,
         "nearby": [
           "and every file in",
           "— the Funcom token, admin console password, RMQ credentials, sietch join password and IAM policies. It is encrypted with the passphrase you set here, and",
@@ -59683,7 +59729,7 @@
     "This archive was encrypted with the saved scheduled-backup passphrase.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 796,
+        "line": 802,
         "nearby": [
           "first.",
           "Nothing changes until you apply.",
@@ -61123,7 +61169,7 @@
     "Turn off automatic system backups first": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 242,
+        "line": 248,
         "nearby": [
           "Replace Passphrase",
           "Save Passphrase",
@@ -61154,7 +61200,7 @@
     "Turning Off Schedule": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 157,
+        "line": 159,
         "nearby": [
           "Schedule Not Saved",
           "Saving Schedule",
@@ -61434,7 +61480,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 144,
+        "line": 145,
         "nearby": [
           "System Backups",
           "Server Transfer Import",
@@ -61473,7 +61519,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 183,
+        "line": 185,
         "nearby": [
           "Schedule Not Saved",
           "Active",
@@ -62818,7 +62864,7 @@
     "Upload the": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 841,
+        "line": 847,
         "nearby": [
           "Delete",
           "Import System Backup",
@@ -62842,7 +62888,7 @@
     "Uploading System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 279,
+        "line": 281,
         "nearby": [
           "Creating System Backup",
           "System Backup Failed",
@@ -63006,7 +63052,7 @@
     "Use Saved Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 775,
+        "line": 777,
         "nearby": [
           "Delete All Backups",
           "Create System Backup",
@@ -63330,7 +63376,7 @@
     "Vehicle Delete Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1037,
+        "line": 1043,
         "nearby": [
           "Automatic Backup",
           "Restore Safety Backup",
@@ -64446,7 +64492,7 @@
     "What went wrong": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 901,
+        "line": 907,
         "nearby": [
           "Import system backup",
           "Import",

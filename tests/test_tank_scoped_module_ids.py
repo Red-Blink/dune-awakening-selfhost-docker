@@ -18,7 +18,7 @@ SPEC.loader.exec_module(scoped)
 @unittest.skipUnless(platform.machine() == 'x86_64' and shutil.which('gcc'), 'requires x86-64 assembler')
 class ScopedModuleTests(unittest.TestCase):
     def test_rebased_handlers_match_the_pinned_new_build(self):
-        for build in ('2177228', '2180427', '2181988', '2194562', '2196818'):
+        for build in ('2177228', '2180427', '2181988', '2194562', '2196818', '2201293'):
             with self.subTest(build=build):
                 self.check_rebased_handlers(build)
 
@@ -252,13 +252,19 @@ class Build2194562ScopedModuleTests(UpdatedBuildScopedModuleTests):
 
 
 class Build2196818ScopedModuleTests(UpdatedBuildScopedModuleTests):
+    build = '2196818'
+
     def setUp(self):
         global scoped
         self.previous = scoped
-        spec = importlib.util.spec_from_file_location('scoped_2196818',
-            ROOT / 'patches/experimental-tanks/2196818/source/scoped_module_ids.py')
+        spec = importlib.util.spec_from_file_location(f'scoped_{self.build}',
+            ROOT / 'patches/experimental-tanks' / self.build / 'source/scoped_module_ids.py')
         scoped = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(scoped)
+
+
+class Build2201293ScopedModuleTests(Build2196818ScopedModuleTests):
+    build = '2201293'
 
 
 if __name__ == '__main__':
