@@ -346,6 +346,9 @@ test("an unreadable store refuses saving with a distinct code, and the route ans
     captureWarnings(() => loadPolicies(root));
     const refused = setPolicies(JSON.parse(JSON.stringify(getAllPolicies())), root);
     assert.equal(refused.code, POLICY_STORE_UNREADABLE);
+    rmSync(join(root, "runtime/generated/iam-policies.json"), { recursive: true, force: true });
+    writeFileSync(join(root, "runtime/generated/iam-policies.json"), JSON.stringify(withAdmin([{ Effect: "Allow", Action: ["players:read"] }])));
+    assert.equal(loadPolicies(root).source, "file");
     const invalid = setPolicies({ owner: { tier: "owner", statements: [] }, bogus: 1 }, root);
     assert.equal(invalid.ok, false);
     assert.equal(invalid.code, undefined, "an ordinary validation refusal stays a plain 400");
