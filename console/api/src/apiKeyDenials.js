@@ -12,6 +12,7 @@
 
 import { hostname } from "node:os";
 import { namespaceOf } from "./apiKeyScopes.js";
+import { redact } from "./redact.js";
 
 export const SCOPE_REFUSAL_MESSAGE = "This API key is not permitted to use this endpoint.";
 export const UNKNOWN_ROUTE_MESSAGE = "This endpoint does not exist or cannot be called with an API key.";
@@ -29,10 +30,6 @@ export function processInstance(config, at = Date.now()) {
 // Control characters stripped so neither can forge a second stdout line.
 function printable(value) {
   return String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ");
-}
-
-function pathOf(req) {
-  return printable(String(req?.url || "").split("?")[0]);
 }
 
 function grantedFor(key, action) {
@@ -61,10 +58,10 @@ export function createApiKeyDenialRecorder({
       entry.suppressed += 1;
       return null;
     }
-    if (notes.size > MAX_TRACKED_NOTES) {
-      for (const [noteKey, seen] of notes) {
-        if (at - seen.at >= windowMs) notes.delete(noteKey);
-      }
+    if (entry) {
+      notes.delete(throttleKey);
+    } else if (notes.size >= MAX_TRACKED_NOTES) {
+      notes.delete(notes.keys().next().value);
     }
     notes.set(throttleKey, { at, suppressed: 0 });
     return entry ? entry.suppressed : 0;
@@ -72,6 +69,16 @@ export function createApiKeyDenialRecorder({
 
   function suffix(suppressed) {
     return suppressed ? ` (${suppressed} more suppressed)` : "";
+  }
+
+  function auditDecision(req, key, event, detail) {
+    // Request targets may include user input or credentials, including in
+    // unknown paths. Record the method and the resolved action instead.
+    try {
+      audit(config, { method: req?.method, socket: req?.socket, authSession: { apiKeyId: key.id } }, event, detail);
+    } catch {
+      log("Could not write API key diagnostics to the audit log.");
+    }
   }
 
   // Writes the 403. `action` null means the route has no action at all.
@@ -82,8 +89,7 @@ export function createApiKeyDenialRecorder({
     // left out of Settings and only logged.
     if (!unknown) apiKeys?.recordDenial?.(key.id, action);
 
-    const route = `${req?.method || "GET"} ${pathOf(req)}`;
-    const suppressed = note(`${key.id}|${unknown ? `unknown:${route}` : action}`, now());
+    const suppressed = note(`${key.id}|${unknown ? "unknown-route" : action}`, now());
     if (suppressed !== null) {
       const changedOnDisk = Boolean(apiKeys?.changedOnDisk?.());
       const detail = { keyId: key.id, keyName: key.name, action: action || null };
@@ -92,12 +98,12 @@ export function createApiKeyDenialRecorder({
       detail.suppressed = suppressed;
       if (changedOnDisk) detail.storeChangedOnDisk = true;
       detail.instance = instance;
-      audit(config, req, "auth.api-key-denied", detail);
+      auditDecision(req, key, "auth.api-key-denied", detail);
       const what = unknown ? "an unknown route" : action;
       const hint = changedOnDisk
         ? "; the API key file changed on disk since this console loaded it, restart the console to apply it"
         : "";
-      log(`API key "${printable(key.name)}" (${key.id}) refused ${what} on ${route}${suffix(suppressed)}${hint}`);
+      log(`API key "${redact(printable(key.name))}" (${key.id}) refused ${what}${suffix(suppressed)}${hint}`);
     }
 
     if (unknown) return json(res, 403, { error: UNKNOWN_ROUTE_MESSAGE, code: "api_key_unknown_route" });
@@ -112,9 +118,9 @@ export function createApiKeyDenialRecorder({
     if (rate?.ceiling) detail.ceiling = rate.ceiling;
     detail.suppressed = suppressed;
     detail.instance = instance;
-    audit(config, req, "auth.api-key-rate-limited", detail);
+    auditDecision(req, key, "auth.api-key-rate-limited", detail);
     const which = rate?.ceiling === "global" ? "the shared API key limit" : `its limit of ${key.rateLimitPerMinute}/min`;
-    log(`API key "${printable(key.name)}" (${key.id}) hit ${which} on ${req?.method || "GET"} ${pathOf(req)}${suffix(suppressed)}`);
+    log(`API key "${redact(printable(key.name))}" (${key.id}) hit ${which}${suffix(suppressed)}`);
   }
 
   return { refuse, rateLimited, instance };

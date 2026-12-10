@@ -9,7 +9,7 @@ import {
 
 const INSTANCE = { host: "console-a", pid: 4242, startedAt: "2026-12-10T00:00:00.000Z", version: "v1.4.77" };
 
-function harness({ changedOnDisk = false, windowMs = 60_000 } = {}) {
+function harness({ changedOnDisk = false, windowMs = 60_000, auditUnavailable = false } = {}) {
   let clock = Date.parse("2026-12-10T08:00:00.000Z");
   const rows = [];
   const lines = [];
@@ -20,7 +20,10 @@ function harness({ changedOnDisk = false, windowMs = 60_000 } = {}) {
     changedOnDisk: () => changedOnDisk
   };
   const recorder = createApiKeyDenialRecorder({
-    audit: (config, req, action, detail) => rows.push({ action, detail, req }),
+    audit: (config, req, action, detail) => {
+      if (auditUnavailable) throw new Error("Audit log unavailable");
+      rows.push({ action, detail, req });
+    },
     config: { version: "v1.4.77" },
     apiKeys,
     log: (line) => lines.push(line),
@@ -96,10 +99,20 @@ test("every refusal updates the Settings denial, throttled or not", () => {
   assert.deepEqual(h.denials, Array(3).fill({ id: "a1b2c3d4", action: "bases:export-backup" }));
 });
 
-test("the stdout line names key, action and route without the query string", () => {
+test("diagnostics identify the key and action and omit the raw request target", () => {
   const h = harness();
   h.recorder.refuse(exportReq, {}, h.json, levelKey, "bases:export-backup");
-  assert.deepEqual(h.lines, ['API key "Exporter" (a1b2c3d4) refused bases:export-backup on GET /api/bases/8705/export-backup']);
+  assert.deepEqual(h.lines, ['API key "Exporter" (a1b2c3d4) refused bases:export-backup']);
+  assert.equal(h.rows[0].req.url, undefined);
+  assert.equal(h.rows[0].req.method, "GET");
+  assert.deepEqual(h.rows[0].req.authSession, { apiKeyId: "a1b2c3d4" });
+});
+
+test("an unavailable audit log preserves the scope response", () => {
+  const h = harness({ auditUnavailable: true });
+  h.recorder.refuse(exportReq, {}, h.json, levelKey, "bases:export-backup");
+  assert.equal(h.responses[0].status, 403);
+  assert.match(h.lines[0], /Could not write API key diagnostics/);
 });
 
 test("control characters cannot forge a second stdout line", () => {
@@ -132,10 +145,10 @@ test("an unknown route gets its own body and no Settings denial", () => {
   assert.deepEqual(h.rows[0].detail, {
     keyId: "a1b2c3d4", keyName: "Exporter", action: null, reason: "unknown_route", suppressed: 0, instance: INSTANCE
   });
-  assert.match(h.lines[0], /refused an unknown route on POST \/api\/does-not-exist$/);
+  assert.match(h.lines[0], /refused an unknown route$/);
 
   h.recorder.refuse({ method: "GET", url: "/api/also-missing" }, {}, h.json, levelKey, null);
-  assert.equal(h.rows.length, 2, "a different unknown route is noted separately");
+  assert.equal(h.rows.length, 1, "unknown routes share one throttle per key");
 });
 
 test("a rate-limited key writes one throttled row with the ceiling", () => {
@@ -147,13 +160,13 @@ test("a rate-limited key writes one throttled row with the ceiling", () => {
   assert.deepEqual(h.rows[0].detail, {
     keyId: "e5f6a7b8", keyName: "Lister", limitPerMinute: 2, ceiling: "key", suppressed: 0, instance: INSTANCE
   });
-  assert.deepEqual(h.lines, ['API key "Lister" (e5f6a7b8) hit its limit of 2/min on GET /api/players']);
+  assert.deepEqual(h.lines, ['API key "Lister" (e5f6a7b8) hit its limit of 2/min']);
   assert.deepEqual(h.responses, [], "the caller writes the 429, not the recorder");
 
   h.advance(60_000);
   h.recorder.rateLimited(req, listKey, { allowed: false, ceiling: "global" });
   assert.equal(h.rows[1].detail.suppressed, 2);
-  assert.match(h.lines[1], /hit the shared API key limit on GET \/api\/players \(2 more suppressed\)$/);
+  assert.match(h.lines[1], /hit the shared API key limit \(2 more suppressed\)$/);
 });
 
 test("a rate limit without a ceiling omits the field", () => {
@@ -162,17 +175,15 @@ test("a rate limit without a ceiling omits the field", () => {
   assert.equal("ceiling" in h.rows[0].detail, false);
 });
 
-test("the throttle map is pruned once it grows past its cap", () => {
+test("the throttle evicts old keys when it reaches capacity", () => {
   const h = harness();
-  for (let i = 0; i < 1005; i++) {
+  for (let i = 0; i < 1001; i++) {
     h.recorder.refuse(exportReq, {}, h.json, { ...levelKey, id: `k${i}` }, "bases:export-backup");
   }
-  h.advance(60_000);
-  // Every entry is expired now, so the next note prunes them all and the
-  // re-seen first key reports nothing suppressed.
   h.recorder.refuse(exportReq, {}, h.json, { ...levelKey, id: "k0" }, "bases:export-backup");
+  h.recorder.refuse(exportReq, {}, h.json, { ...levelKey, id: "k1000" }, "bases:export-backup");
   assert.equal(h.rows.at(-1).detail.suppressed, 0);
-  assert.equal(h.rows.length, 1006);
+  assert.equal(h.rows.length, 1002);
 });
 
 test("processInstance identifies this process", () => {

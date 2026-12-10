@@ -371,7 +371,7 @@ names the key's other scopes. A path the console has no action for gets `403` wi
 `{"error": "This endpoint does not exist or cannot be called with an API key.", "code": "api_key_unknown_route"}`.
 Browser sessions see no change.
 
-Each refusal and each rate-limit `429` is written to `runtime/generated/web-admin-audit.jsonl`:
+Refusals and rate-limit `429` responses are recorded in `runtime/generated/web-admin-audit.jsonl`:
 
 - `auth.api-key-denied` records `keyId`, `keyName`, `action` (null for an unknown route) and
   `granted`, the key's level for that action's namespace at the time: a level such as `"write"`,
@@ -379,8 +379,9 @@ Each refusal and each rate-limit `429` is written to `runtime/generated/web-admi
 - `auth.api-key-rate-limited` records `keyId`, `keyName`, `limitPerMinute`, and `ceiling`
   (`"key"` or `"global"`).
 
-Both carry `suppressed` and `instance`. Rows are throttled to one per key and action every 60
-seconds (per key and route for unknown routes; per key for rate limits). The next row's
+Both carry `suppressed` and `instance`. Diagnostic entries omit the raw request target and
+include the HTTP method. Rows are throttled to one per key and action every 60 seconds,
+with separate per-key buckets for unknown routes and rate limits. The next row's
 `suppressed` counts the refusals swallowed in between. Every request still receives its `403`
 or `429`.
 
@@ -403,4 +404,6 @@ or the API apply immediately. A change written to the file any other way (restor
 edit, a second console) is not seen until the console restarts. On a refusal the console checks
 whether the file changed since it loaded or last wrote it. If it did, the audit row carries
 `storeChangedOnDisk: true`, and the stdout line ends with "; the API key file changed on disk
-since this console loaded it, restart the console to apply it".
+since this console loaded it, restart the console to apply it". The running Console
+skips background activity saves for a replaced key file and returns `409` for
+key edits until it is restarted.

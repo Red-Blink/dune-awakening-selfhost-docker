@@ -41,7 +41,7 @@ export const MAX_RATE_LIMIT_PER_MINUTE = 10000;
 // keys misbehaving together, not a second per-key limit.
 export const GLOBAL_RATE_LIMIT_PER_MINUTE = MAX_RATE_LIMIT_PER_MINUTE * 2;
 
-// How long last-used data may sit in memory before reaching disk. Writing on
+// How long last-used and last-denied data may sit in memory before reaching disk. Writing on
 // every request would mean an fsync per API call. The trade-off, stated
 // plainly rather than engineered around: a hard crash loses up to this much
 // last-used history. Nothing else about a key is buffered -- create, update
@@ -252,6 +252,11 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
   }
 
   function persist() {
+    const currentStamp = readStamp();
+    if (currentStamp === undefined) throw new Error("Could not verify the API key file before saving.");
+    if (currentStamp !== diskStamp) {
+      throw Object.assign(new Error("The API key file changed on disk. Restart the Console to load it."), { statusCode: 409 });
+    }
     writeJsonAtomic(file, state, 0o600);
     diskStamp = readStamp();
   }
@@ -259,18 +264,19 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
   function readStamp() {
     if (!file) return null;
     try {
-      const stats = statSync(file);
-      return { mtimeMs: stats.mtimeMs, size: stats.size };
-    } catch {
-      return null;
+      if (!statSync(file).isFile()) return undefined;
+      // Restores and edits can replace the contents without changing the size
+      // or a filesystem timestamp. Compare the bytes the store would replace.
+      return createHash("sha256").update(readFileSync(file)).digest("hex");
+    } catch (error) {
+      return error?.code === "ENOENT" ? null : undefined;
     }
   }
 
   function changedOnDisk() {
     if (!file) return false;
     const current = readStamp();
-    if (!current || !diskStamp) return Boolean(current) !== Boolean(diskStamp);
-    return current.mtimeMs !== diskStamp.mtimeMs || current.size !== diskStamp.size;
+    return current === undefined || current !== diskStamp;
   }
 
   function byId(id) {
@@ -469,7 +475,7 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
     if (flushTimer) return;
     flushTimer = setTimeout(() => {
       flushTimer = null;
-      void flushLastUsed();
+      void flushLastUsed().catch(() => console.warn("Could not save API key activity."));
     }, flushMs);
     if (typeof flushTimer.unref === "function") flushTimer.unref();
   }
@@ -499,6 +505,12 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
         for (const [id, , previous] of applied) {
           const record = byId(id);
           if (record) Object.assign(record, previous);
+        }
+        // Activity belongs to the key file this Console loaded. Never retry
+        // it over a replacement file, even if a key ID matches.
+        if (error?.statusCode === 409) {
+          pendingLastUsed.clear();
+          return false;
         }
         throw error;
       }

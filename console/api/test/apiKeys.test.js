@@ -825,6 +825,28 @@ test("a store loaded from an existing file starts in step with it", async () => 
   });
 });
 
+test("a replacement API key file survives background activity and stale Settings writes", async () => {
+  await withStoreAsync(async (store, file) => {
+    const { key } = await store.create({ name: "Before Restore", scopes: { bases: "read" } });
+    const restored = readFileSync(file, "utf8").replace("Before Restore", "After Restore!");
+    writeFileSync(file, restored);
+
+    store.recordDenial(key.id, "bases:export-backup");
+    store.recordUse(key.id, "192.0.2.1");
+    assert.equal(await store.flushLastUsed(), false);
+    assert.equal(readFileSync(file, "utf8"), restored);
+    assert.equal(store.get(key.id).lastDeniedAction, null);
+    assert.equal(store.changedOnDisk(), true);
+    await assert.rejects(store.update(key.id, { clearLastDenied: true }), { statusCode: 409 });
+    await assert.rejects(store.revoke(key.id), { statusCode: 409 });
+    assert.equal(readFileSync(file, "utf8"), restored);
+
+    const reloaded = createApiKeyStore({ file, flushMs: 50_000 });
+    assert.equal(reloaded.get(key.id).name, "After Restore!");
+    assert.equal((await reloaded.update(key.id, { name: "Renamed After Restore" })).name, "Renamed After Restore");
+  });
+});
+
 test("dismissing a denial clears it without touching the scopes", async () => {
   await withStoreAsync(async (store, file) => {
     const created = await store.create({ name: "Stale", scopes: { bases: ["bases:read", "bases:export-backup"] } });
