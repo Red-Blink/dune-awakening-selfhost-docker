@@ -617,3 +617,41 @@ test("an ignored Discord session re-check interval is reported once at boot, a v
     rmSync(repoRoot, { recursive: true, force: true });
   }
 });
+
+test("an ignored Discord session max-age is reported once at boot with a bounded echo, a valid or unset one is not", () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-"));
+  const saved = { dir: process.env.DUNE_DOCKER_DIR, value: process.env.DISCORD_SESSION_MAX_AGE_MINUTES };
+  const originalWarn = console.warn;
+  process.env.DUNE_DOCKER_DIR = repoRoot;
+  try {
+    const run = (value) => {
+      if (value === undefined) delete process.env.DISCORD_SESSION_MAX_AGE_MINUTES;
+      else process.env.DISCORD_SESSION_MAX_AGE_MINUTES = value;
+      const lines = [];
+      console.warn = (...args) => { lines.push(args.join(" ")); };
+      let config;
+      try { config = loadConfig(); } finally { console.warn = originalWarn; }
+      return { ms: config.discordSessionMaxAgeMs, lines: lines.filter((line) => line.includes("DISCORD_SESSION_MAX_AGE_MINUTES")) };
+    };
+    for (const bad of ["-1", "soon"]) {
+      const { ms, lines } = run(bad);
+      assert.equal(ms, 60 * 60 * 1000, `${bad} falls back to the default`);
+      assert.equal(lines.length, 1, `one warning for ${bad}`);
+      assert.match(lines[0], /was ignored/);
+      assert.match(lines[0], /default of 60 minutes/);
+    }
+    const long = run("x".repeat(200)).lines[0];
+    assert.ok(long.length < 300, "only a bounded slice of the value is echoed");
+    assert.doesNotMatch(long, /x{41}/);
+    assert.deepEqual(run(undefined).lines, []);
+    assert.deepEqual(run("").lines, []);
+    assert.deepEqual(run("0").lines, [], "0 is a valid way to turn the cap off");
+    assert.deepEqual(run("90").lines, []);
+    assert.equal(run("0").ms, 0);
+  } finally {
+    console.warn = originalWarn;
+    if (saved.dir === undefined) delete process.env.DUNE_DOCKER_DIR; else process.env.DUNE_DOCKER_DIR = saved.dir;
+    if (saved.value === undefined) delete process.env.DISCORD_SESSION_MAX_AGE_MINUTES; else process.env.DISCORD_SESSION_MAX_AGE_MINUTES = saved.value;
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});

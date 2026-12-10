@@ -69,7 +69,7 @@ type SettingsPanelProps = {
   // same TotpSetupScreen the old forced-enrollment login flow used -- this
   // panel doesn't own that top-level view state.
   onTotpEnrollmentStarted: () => void;
-  // #643: true exactly once, when this mount follows a reconfiguration
+  // True exactly once, when this mount follows a reconfiguration
   // Discord OAuth round-trip (App's own discordSetupReturnMarker) -- auto-
   // expands the Discord OAuth accordion below. onDiscordSetupAutoOpened must
   // be called once consumed, so App can clear it and a later remount of this
@@ -129,8 +129,8 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
     regeneratedCodesRef.current?.scrollIntoView?.({ block: "start" });
     regeneratedCodesRef.current?.focus({ preventScroll: true });
   }, [regeneratedCodes]);
-  // Discord OAuth (Tier 1) -- #643: the embedded DiscordSetupWizard now owns
-  // all of this, replacing the manual per-field form that used to live here.
+  // Discord OAuth (Tier 1): the embedded DiscordSetupWizard owns all of the
+  // application and role-mapping form state.
   //
   // The accordion defaults OPEN once Discord OAuth is configured
   // (primary) and closed otherwise -- but that default must stay overridable
@@ -138,7 +138,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   // actually toggles it, and the computed value below falls back to the
   // config-driven default whenever no override is set.
   const [discordOAuthOpenOverride, setDiscordOAuthOpenOverride] = useState<boolean | null>(null);
-  // #643: consume the one-shot auto-open prop exactly once on mount -- never
+  // Consume the one-shot auto-open prop exactly once on mount -- never
   // re-checked afterward, so toggling the accordion closed by hand doesn't
   // get silently reopened by a stale prop value from a parent re-render.
   useEffect(() => {
@@ -180,15 +180,12 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   const [publicProfileSaving, setPublicProfileSaving] = useState(false);
   const [publicProfileResult, setPublicProfileResult] = useState<SettingsTaskResult | null>(null);
   const [claimCode, setClaimCode] = useState("");
-  // dune-awakening-selfhost-docker#748+: the ONLY genuinely new state this
-  // wizard needs here -- tier1-upstream's own discordOAuthOpen (computed,
-  // line ~547) and the raw Client ID/Secret/Redirect URI form state
-  // (discordClientId etc.) belong to fork main's OWN separate, pre-existing
-  // "Discord OAuth" console-sign-in section, superseded on tier1-upstream
-  // by the embedded DiscordSetupWizard -- porting them here would both
-  // collide with discordOAuthOpen's real declaration below and add dead
-  // state with no JSX consumer on this branch.
+  // Whether the Discord Bot settings section is expanded.
   const [discordBotOpen, setDiscordBotOpen] = useState(false);
+  // Whether the password sign-in section is expanded. The Discord OAuth
+  // accordion's own open state is computed further down (discordOAuthOpen);
+  // the raw Client ID/Secret/Redirect URI form state lives in the embedded
+  // DiscordSetupWizard, not here.
   const [loginPasswordOpen, setLoginPasswordOpen] = useState(true);
   const [webPortOpen, setWebPortOpen] = useState(true);
   const [webPort, setWebPort] = useState("");
@@ -415,7 +412,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   }
   // Soft-disable. Requires fresh Tier-3 proof (self-lockout guard,
   // not credential integrity -- see server.js's own comment on this route)
-  // and restarts immediately and non-skippably (§6.3): showing "disabled" in
+  // and restarts immediately and non-skippably: showing "disabled" in
   // this UI before the restart actually applies it would be misleading
   // specifically during the scenario (suspected compromise) this exists for.
   async function disableDiscordOAuth() {
@@ -726,9 +723,9 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
       </div>}
   </>;
 
-  // The tri-state Discord OAuth section -- the embedded wizard
-  // (#643) when configured-and-active or never-configured, a compact banner
-  // with Re-enable/Forget when soft-disabled.
+  // The tri-state Discord OAuth section -- the embedded wizard when
+  // configured-and-active or never-configured, a compact banner with
+  // Re-enable/Forget when soft-disabled.
   const discordOAuthSection = discordOAuthDisabled ? <div className="playerAdmin_toggle open settings-discord-disabled-banner">
       <div className="playerAdmin_toggleBody">
         <p className="settings-disabled-heading"><LogIn size={20} aria-hidden="true" /><strong>Discord Sign In</strong><span className="settings-option-status is-off">Disabled</span></p>
@@ -768,13 +765,11 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
         </div>}
       </div>
     </div> : <div className={`playerAdmin_toggle ${discordOAuthOpen ? "open" : ""}`}>
-      {/* #643: replaces the old manual Client ID/Secret/roles form with the
-          same guided wizard the pre-login flow uses -- full replacement, no
-          "keep both forms" fallback (design decision, discord-settings-embed
-          L1 design §6). onDone/onCancel just collapse this accordion; unlike
-          the pre-login flow, reconfiguring from an already-authenticated
-          session never forces a logout (see the wizard's own embedded-mode
-          handling, #643 §4.1). */}
+      {/* The same guided wizard the pre-login flow uses, with no separate
+          manual Client ID/Secret/roles form. onDone/onCancel just collapse
+          this accordion; unlike the pre-login flow, reconfiguring from an
+          already-authenticated session never forces a logout (see the
+          wizard's own embedded-mode handling). */}
       <button className="playerAdmin_toggleHeader" aria-label={discordOAuthOpen ? "Collapse Discord Sign In" : "Expand Discord Sign In"} aria-expanded={discordOAuthOpen} onClick={() => setDiscordOAuthOpenOverride(!discordOAuthOpen)}><LogIn size={20} aria-hidden="true" /><span className="settings-option-copy"><span>Discord Sign In</span><small>Let members use their Discord account to access the Console.</small></span><span className={`settings-option-status ${discordOAuthConfigured ? "is-on" : "is-off"}`}>{discordOAuthConfigured ? "Connected" : "Not Set Up"}</span>{discordOAuthOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>
       {discordOAuthOpen && <div className="playerAdmin_toggleBody settings-discord-wizard-embed">
         <DiscordSetupWizard

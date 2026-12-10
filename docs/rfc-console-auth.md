@@ -1,10 +1,10 @@
 # RFC: Console Layered Authentication — Discord OAuth (Fixed), Optional Passkeys, Hardened Password Fallback
 
 **Date:** 2026-08-17 (revised 2026-08-20)
-**Status:** Historical design reference, accepted via PR #170 (2026-08-18). This development branch includes Tier 1 Discord sign-in and owner-initiated Tier 3 TOTP from PRs #202 and #201, plus the local integration work. Tier 2 passkeys remain unimplemented. The shipped development behavior and recovery procedures are documented in the Console authentication guides; this RFC is not a current implementation specification.
+**Status:** Historical design reference, accepted via PR #170 (2026-08-18). This repository now includes Tier 1 Discord sign-in and owner-initiated Tier 3 TOTP. Tier 2 passkeys remain unimplemented. The shipped development behavior and recovery procedures are documented in the Console authentication guides; this RFC is not a current implementation specification.
 **Audit:** Three Layer 1 Eight-Hat passes (two full, one targeted), upstream identity/recovery-code/upgrade-path corrections at merge review, and a 2026-08-20 four-lens post-merge validation (Technical Writer, Security Architect, UI/UX, GRC); findings summary in §8.
 
-**Dependency note (updated for the split submission):** §2.1 (Tier 1) and part of §2.2 (Tier 2) reference `console/api/src/integrations/discord/oauth.js` and `handoff.js` — the Discord OAuth sign-in + signed-handoff tier-resolution system. That code is submitted alongside this RFC as its own stacked draft PR (base: this Tier 3 PR); §2.3 (Tier 3), the mandatory-TOTP change this RFC section otherwise documents, has no dependency on it and can be reviewed and merged independently. Sequencing is left to the maintainer's judgment.
+**Dependency note:** §2.1 (Tier 1) and part of §2.2 (Tier 2) reference `console/api/src/integrations/discord/oauth.js` and `handoff.js` — the Discord OAuth sign-in + signed-handoff tier-resolution system. §2.3 (Tier 3) has no dependency on it.
 
 ---
 
@@ -42,7 +42,7 @@ Rather than replacing the password path with a single new "primary" mechanism (t
 
 ### 2.1 Tier 1 — Discord OAuth (fixed)
 
-**Depends on the Discord OAuth system submitted in the stacked companion PR** (see the dependency note at the top of this document). No new requirement over what that PR implements. The only change is closing the fail-open bug from §1.1:
+**Depends on the Discord OAuth sign-in system** (see the dependency note at the top of this document). No new requirement over what that system implements. The only change is closing the fail-open bug from §1.1:
 
 ```js
 // Current (condensed for readability -- the real code at oauth.js:166-183

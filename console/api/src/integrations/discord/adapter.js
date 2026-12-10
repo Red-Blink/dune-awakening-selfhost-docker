@@ -99,18 +99,20 @@ export function discordWritesEnabled(config) {
 
 export function discordRoleMappingFromEnv(env = process.env) {
   return {
-    // DISCORD_OBSERVER_ROLE_IDS is the pre-rename name -- read as a
-    // fallback only, so an operator who already set it keeps working
-    // across this update without a manual migration step.
-    // DISCORD_PLAYER_ROLE_IDS takes precedence whenever both are set.
+    // Renamed DISCORD_OBSERVER_ROLE_IDS -> DISCORD_PLAYER_ROLE_IDS (matching the tier
+    // rename below). The old name is read as a fallback only, so an operator who
+    // already set it keeps working across this update without a manual migration
+    // step; DISCORD_PLAYER_ROLE_IDS takes precedence whenever both are set. This is
+    // a genuinely different env var from DISCORD_CONSOLE_PLAYER_ROLE_IDS (the
+    // separate, independent console sign-in role mapping -- see the .env.example
+    // comment on both) despite the similar name; keep them straight when editing
+    // either.
     //
-    // This must distinguish "key present but explicitly empty" from "key
-    // genuinely absent" -- `||` treats an
-    // empty string as falsy, so an operator who clears
-    // DISCORD_PLAYER_ROLE_IDS (writes "") via the new Settings UI to
-    // revoke access would otherwise silently fall through to a stale,
-    // non-empty legacy DISCORD_OBSERVER_ROLE_IDS, believing access was
-    // revoked when it wasn't.
+    // The fallback must tell a key that is present but explicitly empty from one
+    // that is absent: `||` treats an empty string as falsy, so an operator who
+    // clears DISCORD_PLAYER_ROLE_IDS (writes "") in Settings to revoke access would
+    // otherwise fall through to a stale, non-empty legacy DISCORD_OBSERVER_ROLE_IDS
+    // and believe access was revoked when it was not.
     playerRoleIds: csv(env.DISCORD_PLAYER_ROLE_IDS !== undefined ? env.DISCORD_PLAYER_ROLE_IDS : env.DISCORD_OBSERVER_ROLE_IDS),
     moderatorRoleIds: csv(env.DISCORD_MODERATOR_ROLE_IDS),
     adminRoleIds: csv(env.DISCORD_ADMIN_ROLE_IDS),

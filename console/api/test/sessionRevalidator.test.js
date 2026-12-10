@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { createSessionRevalidator } from "../src/integrations/discord/sessionRevalidator.js";
 
-function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ tier: "admin", source: "roles" }), intervalMs = 30000, setTimer, log } = {}) {
+function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ tier: "admin", source: "roles" }), intervalMs = 30000, setTimer, log, staleGraceMs } = {}) {
   let clock = 1_000_000;
   const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: "admin", scope: null }]]);
   const events = [];
@@ -16,6 +17,7 @@ function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ 
     auth, fetchIdentity: (t) => r.fetchIdentity(t), resolveTier: (i) => r.resolveTier(i), intervalMs,
     ...(setTimer ? { setTimer } : {}),
     ...(log ? { log } : {}),
+    ...(staleGraceMs ? { staleGraceMs } : {}),
     now: () => clock, audit: (e, d) => events.push([e, d.reason || d.to])
   });
   rev.remember("s1", "tok");
@@ -201,7 +203,7 @@ test("a failing sweep is logged by start() and by the timer tick, never an unhan
   }
 });
 
-test("a session whose check throws is logged once per sweep (id prefix and message only, token blanked) and the sweep carries on", async () => {
+test("a session whose check throws is logged once per sweep (id hash and message only, token blanked) and the sweep carries on", async () => {
   const lines = [];
   const sessions = new Map([
     ["abcdefghijkl", { id: "abcdefghijkl", userId: "u1", tier: "admin", scope: null }],
@@ -226,10 +228,92 @@ test("a session whose check throws is logged once per sweep (id prefix and messa
   await rev.sweep();
   assert.deepEqual(checked, ["SECRET-TOKEN-A", "SECRET-TOKEN-B", "SECRET-TOKEN-C"], "every session was still checked");
   assert.equal(lines.length, 1, "one line per sweep, not one per failing session");
-  assert.match(lines[0], /session abcdefgh\.\.\./);
+  const hashed = createHash("sha256").update("abcdefghijkl").digest("hex").slice(0, 8);
+  assert.match(lines[0], new RegExp(`session ${hashed} \\(`), "the session is named by a short hash of its id");
+  assert.doesNotMatch(lines[0], /abcdefgh/, "no prefix of the id (the cookie secret) is logged");
   assert.match(lines[0], /2 of 3/);
   assert.match(lines[0], /write failed for \[redacted\]/);
   assert.doesNotMatch(lines[0], /SECRET-TOKEN|ijkl/);
   await rev.sweep();
   assert.equal(lines.length, 2, "the next sweep logs again, once");
+});
+
+// A token that straddles the 200-character cut must not leave a recognisable fragment:
+// the message is redacted first and cut afterwards.
+test("a token straddling character 200 of a failure message is redacted before the cut", async () => {
+  const lines = [];
+  const token = "TOKEN-STRADDLE-0123456789";
+  const rev = createSessionRevalidator({
+    auth: {
+      listSessions: () => [{ id: "s1", userId: "u1", tier: "admin", scope: null }],
+      invalidateSession() {},
+      setSessionTier: () => { throw new Error(`${"x".repeat(190)}${token} tail`); }
+    },
+    fetchIdentity: async () => ({ userId: "u1" }), resolveTier: async () => ({ tier: "player" }),
+    intervalMs: 1000, log: (line) => lines.push(line), audit: () => {}
+  });
+  rev.remember("s1", token);
+  await rev.sweep();
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /\[redacted\]/);
+  assert.doesNotMatch(lines[0], /TOKEN-/, "no part of the token survives the cut");
+});
+
+test("the token is still redacted when the failure happens after revoke() deleted it", async () => {
+  const lines = [];
+  const token = "TOKEN-AFTER-REVOKE-987";
+  const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: "admin", scope: null }]]);
+  const rev = createSessionRevalidator({
+    auth: {
+      listSessions: () => [...sessions.values()],
+      invalidateSession: (id) => sessions.delete(id),
+      setSessionTier() { return true; }
+    },
+    fetchIdentity: async () => ({ userId: "u1" }), resolveTier: async () => ({}),
+    intervalMs: 1000, log: (line) => lines.push(line),
+    audit: (event) => { if (event === "auth.session.revoked") throw new Error(`audit sink failed for ${token}`); }
+  });
+  rev.remember("s1", token);
+  await rev.sweep(); // first denial: kept
+  assert.equal(lines.length, 0);
+  await rev.sweep(); // second denial: revoke() deletes the token, then the audit throws
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /audit sink failed for \[redacted\]/);
+  assert.doesNotMatch(lines[0], /TOKEN-/);
+});
+
+test("a Discord outage is logged with code, upstream status and redacted message, at most once per reason per 10 minutes", async () => {
+  const lines = [];
+  const { rev, sessions, r, advance } = rig({ log: (line) => lines.push(line), staleGraceMs: 60 * 60 * 1000 });
+  r.fetchIdentity = async () => { throw Object.assign(new Error("connect failed with tok"), { code: "ECONNRESET", upstreamStatus: 503 }); };
+  await rev.sweep();
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^\[session-revalidator\] discord_unreachable: code=ECONNRESET upstreamStatus=503: connect failed with \[redacted\]$/);
+  advance(5 * 60 * 1000); await rev.sweep();
+  assert.equal(lines.length, 1, "a repeat inside the window is not logged");
+  advance(5 * 60 * 1000 + 1); await rev.sweep();
+  assert.equal(lines.length, 2, "logged again once the window has passed");
+  assert.ok(sessions.has("s1"), "logging does not change the keep-within-grace behaviour");
+});
+
+test("a resolver error is logged (with no code when it has none) on its own 10-minute clock, and stays transient", async () => {
+  const lines = [];
+  const { rev, sessions, r, advance } = rig({ log: (line) => lines.push(line), staleGraceMs: 60 * 60 * 1000 });
+  r.resolveTier = async () => { throw new Error("handoff blew up"); };
+  await rev.sweep();
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^\[session-revalidator\] resolver_error: code=none: handoff blew up$/);
+  await rev.sweep();
+  assert.equal(lines.length, 1, "rate limited");
+  r.resolveTier = async () => ({ tier: "admin" });
+  r.fetchIdentity = async () => { throw new Error("net"); };
+  await rev.sweep();
+  assert.equal(lines.length, 2, "a different reason has its own clock");
+  assert.match(lines[1], /discord_unreachable: code=none: net$/);
+  advance(10 * 60 * 1000 + 1);
+  r.resolveTier = async () => { throw new Error("again"); };
+  r.fetchIdentity = async () => ({ userId: "u1" });
+  await rev.sweep();
+  assert.equal(lines.length, 3);
+  assert.ok(sessions.has("s1"));
 });

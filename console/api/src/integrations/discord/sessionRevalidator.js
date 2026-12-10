@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 // Live re-validation of Discord-derived console sessions.
 //
 // A session's tier is fixed at sign-in. Without this, removing someone's Discord role (or
@@ -18,6 +20,15 @@
 // ends through sign-out, revoke, or Discord sign-in being disabled or forgotten; a session that
 // ends any other way (for example it expires) has its token removed by the
 // next sweep.
+// A fault with the same reason is logged at most once in this window, so an outage
+// that fails every session on every sweep leaves a few lines, not a flood.
+const FAULT_LOG_INTERVAL_MS = 10 * 60 * 1000;
+const LOG_TEXT_MAX = 200;
+
+// The session id is also the session cookie's secret, so a log line carries a short
+// hash of it: enough to tell sessions apart, useless to anyone who reads the log.
+const sessionLogId = (id) => createHash("sha256").update(String(id)).digest("hex").slice(0, 8);
+
 export function createSessionRevalidator({
   auth, fetchIdentity, resolveTier, intervalMs, staleGraceMs = 5 * 60 * 1000,
   now = Date.now, audit = () => {}, log = (line) => console.warn(line), setTimer = setInterval, clearTimer = clearInterval
@@ -63,12 +74,14 @@ export function createSessionRevalidator({
     } catch (error) {
       // 401/403 can also be an IP ban or a missing scope, so it takes two in a row like any denial.
       if (isRevoked(error)) return strike(entry, held, "token_revoked");
+      logFault("discord_unreachable", error, held.accessToken);
       return transient(entry, held, "discord_unreachable");
     }
     let resolved;
     try {
       resolved = await resolveTier(identity);
-    } catch {
+    } catch (error) {
+      logFault("resolver_error", error, held.accessToken);
       return transient(entry, held, "resolver_error");
     }
     if (!resolved?.tier) {
@@ -96,14 +109,31 @@ export function createSessionRevalidator({
     return "revoked";
   }
 
-  // One line: the operation and the error message only. The message is cut short and
-  // any Discord token held for the session is blanked out, so a secret never reaches the log.
+  // One line: the operation and the error message only. Any Discord token held for the
+  // session is blanked out FIRST and the result is cut short afterwards, so a token that
+  // straddles the cut cannot leave a recognisable fragment in the log.
   const failureText = (error, secret) => {
-    let text = String(error?.message ?? error ?? "unknown error").slice(0, 200);
+    let text = String(error?.message ?? error ?? "unknown error");
     if (secret) text = text.split(secret).join("[redacted]");
-    return text;
+    return text.replace(/\s+/g, " ").slice(0, LOG_TEXT_MAX);
   };
   const logFailure = (line) => { try { log(line); } catch { /* logging must never break the sweep */ } };
+
+  // The two failures that are treated as transient (Discord unreachable, the tier resolver
+  // throwing) would otherwise leave no trace of the real fault. Logged: the reason, the
+  // error code, the upstream HTTP status when there is one, and the redacted, cut-short
+  // message; at most one line per reason in FAULT_LOG_INTERVAL_MS.
+  const lastFaultLogAt = new Map();
+  const logFault = (reason, error, secret) => {
+    const at = now();
+    const last = lastFaultLogAt.get(reason);
+    if (last !== undefined && at - last < FAULT_LOG_INTERVAL_MS) return;
+    lastFaultLogAt.set(reason, at);
+    const code = String(error?.code ?? "none").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 40) || "none";
+    const status = upstream(error);
+    const statusText = Number.isFinite(status) ? ` upstreamStatus=${status}` : "";
+    logFailure(`[session-revalidator] ${reason}: code=${code}${statusText}: ${failureText(error, secret)}`);
+  };
 
   async function sweep() {
     if (running) return;
@@ -118,14 +148,17 @@ export function createSessionRevalidator({
       let failures = 0;
       let first = null;
       for (const entry of live) {
+        // Taken before the check: revoke() deletes the stored token, and the redaction
+        // below must still know it.
+        const token = tokens.get(entry.id)?.accessToken;
         try {
           await checkOne(entry);
         } catch (error) {
           failures += 1;
-          if (!first) first = { id: String(entry.id).slice(0, 8), text: failureText(error, tokens.get(entry.id)?.accessToken) };
+          if (!first) first = { id: sessionLogId(entry.id), text: failureText(error, token) };
         }
       }
-      if (first) logFailure(`[session-revalidator] re-check failed for session ${first.id}... (${failures} of ${live.length} this sweep): ${first.text}`);
+      if (first) logFailure(`[session-revalidator] re-check failed for session ${first.id} (${failures} of ${live.length} this sweep): ${first.text}`);
     } finally {
       running = false;
     }

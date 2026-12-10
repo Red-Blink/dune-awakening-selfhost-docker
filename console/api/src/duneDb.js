@@ -2562,9 +2562,9 @@ const GUILD_SORT_COLUMNS = {
 // belongs to -- used by the console's `player` IAM tier to scope
 // GET /api/guilds and GET /api/guilds/:id/members to the caller's own guild
 // (guild_members.player_id is the player controller id, not the pawn/actor id;
-// see resolveOwnPlayerScope's own comment). A
-// player belongs to at most one guild, matching this game's own design, so
-// `limit 1` is correct here, not a shortcut.
+// see resolveOwnPlayerScope in server.js). A player belongs to at most one
+// guild, matching this game's own design, so `limit 1` is correct here, not a
+// shortcut.
 export async function getPlayerGuildId(db, playerControllerId) {
   const id = Number(playerControllerId);
   if (!Number.isFinite(id) || id <= 0) return null;
