@@ -1778,6 +1778,7 @@
     "Last Seen",
     "Last Used",
     "Last delivery attempt:",
+    "Last refused request",
     "Latest",
     "Latest First",
     "Latest GitHub Pre-Release",
@@ -3601,6 +3602,7 @@
     "The game's vendor sells this only for Processed Ice or House Scrip. It starts off; switch it on to list it for Solari. Buyback skips it unless Market Bot settings allow it.",
     "The group entry is marked purchased.",
     "The installer takes care of the Docker check before you get here. If anything was missing on a supported Linux server, it was installed and started for you so you can continue in the browser.",
+    "The key did not have this permission when the request arrived.",
     "The live admin command failed. Make sure the selected player is online and try again.",
     "The login password is managed by",
     "The map badge shows the saved UserGame selection, not a live combat check. Partition PvP and PvE select the same server instance; they do not control separate north and south zones.",
@@ -6695,7 +6697,7 @@
     "actions selected": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 412,
+        "line": 447,
         "nearby": [
           "Custom",
           "of",
@@ -6815,7 +6817,7 @@
     "Active": [
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 110,
+        "line": 114,
         "nearby": [
           "Expired",
           "Disabled",
@@ -7527,7 +7529,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 142,
+        "line": 146,
         "nearby": [
           "Disabled",
           "Admin",
@@ -7613,7 +7615,7 @@
     "Admin": [
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 141,
+        "line": 145,
         "nearby": [
           "Active",
           "Disabled",
@@ -10756,7 +10758,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 143,
+        "line": 147,
         "nearby": [
           "Admin",
           "Addons",
@@ -11273,7 +11275,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 144,
+        "line": 148,
         "nearby": [
           "Addons",
           "Backups",
@@ -12006,7 +12008,7 @@
     "Blueprints": [
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 145,
+        "line": 149,
         "nearby": [
           "Backups",
           "Bases",
@@ -13152,7 +13154,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 146,
+        "line": 150,
         "nearby": [
           "Bases",
           "Blueprints",
@@ -13896,7 +13898,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 154,
+        "line": 158,
         "nearby": [
           "Maps",
           "Realtime Data",
@@ -14594,7 +14596,7 @@
     "Choose access for each area. Everything starts at None.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 369,
+        "line": 404,
         "nearby": [
           "The maximum request rate for this key.",
           "Permissions",
@@ -14618,7 +14620,7 @@
     "Choose at least one permission to continue.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 435,
+        "line": 470,
         "nearby": [
           "Create Key",
           "Cancel"
@@ -15080,7 +15082,7 @@
     "Clear All": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 370,
+        "line": 405,
         "nearby": [
           "of",
           "selected",
@@ -15148,7 +15150,7 @@
     "Clear Search": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 428,
+        "line": 463,
         "nearby": [
           "actions selected",
           "No permissions match your search.",
@@ -17323,7 +17325,7 @@
       },
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 303,
+        "line": 333,
         "nearby": [
           "Create Key",
           "Copy this key now. It will not be shown again.",
@@ -17365,7 +17367,7 @@
       },
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 303,
+        "line": 333,
         "nearby": [
           "Copy this key now. It will not be shown again.",
           "Copied",
@@ -17435,7 +17437,7 @@
     "Copy this key now. It will not be shown again.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 293,
+        "line": 323,
         "nearby": [
           "Give external tools their own API keys, with only the permissions they need. You can disable or revoke a key at any time.",
           "Create Key",
@@ -17732,7 +17734,7 @@
     "Create a key to connect an external tool.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 313,
+        "line": 343,
         "nearby": [
           "Loading API Keys...",
           "No API keys yet.",
@@ -17744,7 +17746,7 @@
     "Create API Key": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 361,
+        "line": 396,
         "nearby": [
           "No API keys yet. Create one to call this console from outside the browser.",
           "Revoke this key",
@@ -17768,7 +17770,7 @@
     "Create Key": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 282,
+        "line": 312,
         "nearby": [
           "This key has expired. Create a new key to restore access.",
           "Give external tools their own API keys, with only the permissions they need. You can disable or revoke a key at any time.",
@@ -17778,7 +17780,7 @@
       },
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 432,
+        "line": 467,
         "nearby": [
           "Clear Search",
           "Creating...",
@@ -17958,7 +17960,7 @@
     "Creating...": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 432,
+        "line": 467,
         "nearby": [
           "No permissions match your search.",
           "Clear Search",
@@ -18208,7 +18210,7 @@
       },
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 393,
+        "line": 428,
         "nearby": [
           "Read",
           "Read+Write",
@@ -18899,7 +18901,7 @@
     "Deep Desert": [
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 147,
+        "line": 151,
         "nearby": [
           "Blueprints",
           "Care Package",
@@ -20646,7 +20648,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 110,
+        "line": 114,
         "nearby": [
           "Expired",
           "Active",
@@ -21135,6 +21137,16 @@
           "Retry Console Update",
           "Update Log",
           "Console Update Interrupted"
+        ]
+      },
+      {
+        "file": "console/web/src/features/settings/ApiKeysSection.tsx",
+        "line": 232,
+        "nearby": [
+          "Last refused request",
+          "The key did not have this permission when the request arrived.",
+          "Revoke API Key",
+          "Revoke"
         ]
       },
       {
@@ -22168,7 +22180,7 @@
     "e.g. Map Viewer": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 363,
+        "line": 398,
         "nearby": [
           "Name the key, choose its limits, then select its permissions.",
           "Name",
@@ -23560,7 +23572,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 148,
+        "line": 152,
         "nearby": [
           "Care Package",
           "Deep Desert",
@@ -24087,7 +24099,7 @@
     "Expired": [
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 109,
+        "line": 113,
         "nearby": [
           "Active",
           "Disabled"
@@ -24101,13 +24113,13 @@
         "nearby": [
           "Permissions",
           "Last Used",
-          "Revoke API Key",
-          "Revoke"
+          "Last refused request",
+          "The key did not have this permission when the request arrived."
         ]
       },
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 364,
+        "line": 399,
         "nearby": [
           "e.g. Map Viewer",
           "The tool or service that will use this key.",
@@ -26672,7 +26684,7 @@
     "Give external tools their own API keys, with only the permissions they need. You can disable or revoke a key at any time.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 280,
+        "line": 310,
         "nearby": [
           "Revoke",
           "This key has expired. Create a new key to restore access.",
@@ -27580,7 +27592,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 149,
+        "line": 153,
         "nearby": [
           "Deep Desert",
           "Exchange",
@@ -28177,7 +28189,7 @@
     "I've Saved It": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 306,
+        "line": 336,
         "nearby": [
           "Copied",
           "Copy",
@@ -30642,7 +30654,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 150,
+        "line": 154,
         "nearby": [
           "Exchange",
           "Guilds",
@@ -30950,6 +30962,18 @@
         ]
       }
     ],
+    "Last refused request": [
+      {
+        "file": "console/web/src/features/settings/ApiKeysSection.tsx",
+        "line": 226,
+        "nearby": [
+          "Last Used",
+          "Expires",
+          "The key did not have this permission when the request arrived.",
+          "Dismiss"
+        ]
+      }
+    ],
     "Last Result": [
       {
         "file": "console/web/src/features/adminTools/ScheduledMapMessages.tsx",
@@ -30992,7 +31016,7 @@
           "Prefix",
           "Permissions",
           "Expires",
-          "Revoke API Key"
+          "Last refused request"
         ]
       }
     ],
@@ -31658,7 +31682,7 @@
     "Loading API Keys...": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 312,
+        "line": 342,
         "nearby": [
           "Copy",
           "I've Saved It",
@@ -33111,7 +33135,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 151,
+        "line": 155,
         "nearby": [
           "Guilds",
           "Landsraad",
@@ -33787,7 +33811,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 152,
+        "line": 156,
         "nearby": [
           "Landsraad",
           "Logs",
@@ -35148,7 +35172,7 @@
       },
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 363,
+        "line": 398,
         "nearby": [
           "Create API Key",
           "Name the key, choose its limits, then select its permissions.",
@@ -35216,7 +35240,7 @@
     "Name the key, choose its limits, then select its permissions.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 361,
+        "line": 396,
         "nearby": [
           "Revoke this key",
           "Create API Key",
@@ -35868,7 +35892,7 @@
     "No access": [
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 169,
+        "line": 173,
         "nearby": [
           "Updates",
           "Vehicles"
@@ -35936,7 +35960,7 @@
     "No API keys yet.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 313,
+        "line": 343,
         "nearby": [
           "I've Saved It",
           "Loading API Keys...",
@@ -35948,7 +35972,7 @@
     "No API keys yet. Create one to call this console from outside the browser.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 327,
+        "line": 362,
         "nearby": [
           "No API keys yet.",
           "Create a key to connect an external tool.",
@@ -36881,7 +36905,7 @@
     "No permissions match your search.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 428,
+        "line": 463,
         "nearby": [
           "of",
           "actions selected",
@@ -37609,7 +37633,7 @@
       },
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 388,
+        "line": 423,
         "nearby": [
           "Search permissions",
           "Search permissions...",
@@ -39268,7 +39292,7 @@
     "Optional. Leave blank for no expiry.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 364,
+        "line": 399,
         "nearby": [
           "The tool or service that will use this key.",
           "Expires",
@@ -40996,7 +41020,7 @@
       },
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 369,
+        "line": 404,
         "nearby": [
           "Requests per Minute",
           "The maximum request rate for this key.",
@@ -41710,7 +41734,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 155,
+        "line": 159,
         "nearby": [
           "Realtime Data",
           "Chat",
@@ -43896,7 +43920,7 @@
     "Read": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 389,
+        "line": 424,
         "nearby": [
           "Search permissions...",
           "None",
@@ -43944,7 +43968,7 @@
     "Read+Write": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 391,
+        "line": 426,
         "nearby": [
           "None",
           "Read",
@@ -44103,7 +44127,7 @@
     "Realtime Data": [
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 153,
+        "line": 157,
         "nearby": [
           "Logs",
           "Maps",
@@ -46478,7 +46502,7 @@
     "Requests per Minute": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 365,
+        "line": 400,
         "nearby": [
           "Expires",
           "Optional. Leave blank for no expiry.",
@@ -48690,9 +48714,9 @@
     "Revoke": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 211,
+        "line": 241,
         "nearby": [
-          "Expires",
+          "Dismiss",
           "Revoke API Key",
           "This key has expired. Create a new key to restore access.",
           "Give external tools their own API keys, with only the permissions they need. You can disable or revoke a key at any time."
@@ -48702,10 +48726,10 @@
     "Revoke API Key": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 211,
+        "line": 241,
         "nearby": [
-          "Last Used",
-          "Expires",
+          "The key did not have this permission when the request arrived.",
+          "Dismiss",
           "Revoke",
           "This key has expired. Create a new key to restore access."
         ]
@@ -48714,7 +48738,7 @@
     "Revoke this key": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 339,
+        "line": 374,
         "nearby": [
           "Create a key to connect an external tool.",
           "No API keys yet. Create one to call this console from outside the browser.",
@@ -51688,7 +51712,7 @@
     "Search permissions": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 372,
+        "line": 407,
         "nearby": [
           "selected",
           "Clear All",
@@ -51700,7 +51724,7 @@
     "Search permissions...": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 372,
+        "line": 407,
         "nearby": [
           "Clear All",
           "Search permissions",
@@ -52393,7 +52417,7 @@
       },
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 370,
+        "line": 405,
         "nearby": [
           "Choose access for each area. Everything starts at None.",
           "of",
@@ -52653,7 +52677,7 @@
     "Server": [
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 156,
+        "line": 160,
         "nearby": [
           "Chat",
           "Players",
@@ -54390,7 +54414,7 @@
     "Sietches": [
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 157,
+        "line": 161,
         "nearby": [
           "Players",
           "Server",
@@ -56078,7 +56102,7 @@
     "Storage": [
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 158,
+        "line": 162,
         "nearby": [
           "Server",
           "Sietches",
@@ -58196,6 +58220,18 @@
         ]
       }
     ],
+    "The key did not have this permission when the request arrived.": [
+      {
+        "file": "console/web/src/features/settings/ApiKeysSection.tsx",
+        "line": 229,
+        "nearby": [
+          "Expires",
+          "Last refused request",
+          "Dismiss",
+          "Revoke API Key"
+        ]
+      }
+    ],
     "The live admin command failed. Make sure the selected player is online and try again.": [
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
@@ -58325,7 +58361,7 @@
     "The maximum request rate for this key.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 365,
+        "line": 400,
         "nearby": [
           "Optional. Leave blank for no expiry.",
           "Requests per Minute",
@@ -58752,7 +58788,7 @@
     "The tool or service that will use this key.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 363,
+        "line": 398,
         "nearby": [
           "Name",
           "e.g. Map Viewer",
@@ -59383,7 +59419,7 @@
     "This key has expired. Create a new key to restore access.": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
-        "line": 265,
+        "line": 295,
         "nearby": [
           "Revoke API Key",
           "Revoke",
@@ -61933,7 +61969,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 159,
+        "line": 163,
         "nearby": [
           "Sietches",
           "Storage",
@@ -62674,7 +62710,7 @@
       },
       {
         "file": "console/web/src/api/apiKeys.ts",
-        "line": 160,
+        "line": 164,
         "nearby": [
           "Storage",
           "Updates",

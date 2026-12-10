@@ -4296,7 +4296,9 @@
     "Buy Back Vendor-Only Schematics",
     "Buyback includes vendor-only schematics you switch on.",
     "Buyback skips vendor-only schematics.",
-    "Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default."
+    "Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default.",
+    "Last refused request",
+    "The key did not have this permission when the request arrived."
   ],
   "translations": {
     "FR": {

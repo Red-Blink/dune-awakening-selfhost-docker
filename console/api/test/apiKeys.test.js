@@ -704,3 +704,173 @@ test("a rejected update removes a field it added, not just the ones it changed",
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// Awaits the body before removing the directory, unlike withStore.
+async function withStoreAsync(run, options = {}) {
+  const dir = mkdtempSync(join(tmpdir(), "api-keys-denial-"));
+  const file = join(dir, "api-keys.json");
+  try {
+    return await run(createApiKeyStore({ file, flushMs: 50_000, ...options }), file, dir);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("a recorded denial is buffered, flushed and exposed on the public key", async () => {
+  const clock = Date.parse("2026-12-10T08:00:00.000Z");
+  await withStoreAsync(async (store, file) => {
+    const created = await store.create({ name: "Exporter", scopes: { bases: "write" } });
+    assert.equal(created.key.lastDeniedAt, null);
+    assert.equal(created.key.lastDeniedAction, null);
+
+    store.recordDenial(created.key.id, "bases:export-backup");
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).keys[0].lastDeniedAt, null, "written before the flush");
+
+    await store.flushLastUsed();
+    const persisted = JSON.parse(readFileSync(file, "utf8")).keys[0];
+    assert.equal(persisted.lastDeniedAt, new Date(clock).toISOString());
+    assert.equal(persisted.lastDeniedAction, "bases:export-backup");
+    const listed = store.get(created.key.id);
+    assert.equal(listed.lastDeniedAt, new Date(clock).toISOString());
+    assert.equal(listed.lastDeniedAction, "bases:export-backup");
+  }, { now: () => clock });
+});
+
+test("a use and a denial in one flush window both land", async () => {
+  await withStoreAsync(async (store, file) => {
+    const created = await store.create({ name: "Both", scopes: { bases: "read" } });
+    store.recordUse(created.key.id, "10.0.0.5");
+    store.recordDenial(created.key.id, "bases:export-backup");
+    store.recordUse(created.key.id, "10.0.0.6");
+    await store.flushLastUsed();
+    const persisted = JSON.parse(readFileSync(file, "utf8")).keys[0];
+    assert.equal(persisted.lastUsedIp, "10.0.0.6");
+    assert.equal(persisted.lastDeniedAction, "bases:export-backup");
+  });
+});
+
+test("editing a key's scopes clears its last denial, buffered or written", async () => {
+  await withStoreAsync(async (store, file) => {
+    const created = await store.create({ name: "Fixed", scopes: { bases: "read" } });
+    store.recordDenial(created.key.id, "bases:export-backup");
+    await store.flushLastUsed();
+
+    // A second denial still in the buffer when the operator fixes the key.
+    store.recordDenial(created.key.id, "bases:import-backup");
+    store.recordUse(created.key.id, "10.0.0.8");
+    const updated = await store.update(created.key.id, { scopes: { bases: ["bases:read", "bases:export-backup"] } });
+    assert.equal(updated.lastDeniedAt, null);
+    assert.equal(updated.lastDeniedAction, null);
+
+    await store.flushLastUsed();
+    const persisted = JSON.parse(readFileSync(file, "utf8")).keys[0];
+    assert.equal(persisted.lastDeniedAt, null, "a buffered denial came back after the edit");
+    assert.equal(persisted.lastUsedIp, "10.0.0.8", "the buffered use was dropped with the denial");
+  });
+});
+
+test("editing only the name keeps the last denial", async () => {
+  await withStoreAsync(async (store) => {
+    const created = await store.create({ name: "Renamed", scopes: { bases: "read" } });
+    store.recordDenial(created.key.id, "bases:export-backup");
+    await store.flushLastUsed();
+    const updated = await store.update(created.key.id, { name: "Renamed again" });
+    assert.equal(updated.lastDeniedAction, "bases:export-backup");
+  });
+});
+
+test("a failed flush restores the previous denial fields", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "api-keys-denial-flush-"));
+  const file = join(dir, "api-keys.json");
+  try {
+    const store = createApiKeyStore({ file, flushMs: 50_000 });
+    const created = await store.create({ name: "Lost", scopes: { bases: "read" } });
+    store.recordDenial(created.key.id, "bases:export-backup");
+    rmSync(dir, { recursive: true, force: true });
+    writeFileSync(dir, "not a directory");
+
+    await assert.rejects(() => store.flushLastUsed());
+    assert.equal(store.get(created.key.id).lastDeniedAt, null, "memory kept a denial the disk never received");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("changedOnDisk ignores the store's own writes and sees outside ones", async () => {
+  await withStoreAsync(async (store, file) => {
+    assert.equal(store.changedOnDisk(), false, "no file yet");
+    const created = await store.create({ name: "Watched", scopes: { bases: "read" } });
+    assert.equal(store.changedOnDisk(), false, "after create");
+    await store.update(created.key.id, { scopes: { bases: "write" } });
+    assert.equal(store.changedOnDisk(), false, "after update");
+    store.recordUse(created.key.id, "10.0.0.1");
+    await store.flushLastUsed();
+    assert.equal(store.changedOnDisk(), false, "after a flush");
+
+    // A restore or a copy from another install, behind the store's back.
+    const onDisk = JSON.parse(readFileSync(file, "utf8"));
+    onDisk.keys[0].scopes = { bases: ["bases:read", "bases:export-backup"] };
+    writeFileSync(file, JSON.stringify(onDisk, null, 2));
+    assert.equal(store.changedOnDisk(), true);
+  });
+});
+
+test("a store loaded from an existing file starts in step with it", async () => {
+  await withStoreAsync(async (store, file) => {
+    await store.create({ name: "Existing", scopes: { bases: "read" } });
+    const reloaded = createApiKeyStore({ file, flushMs: 50_000 });
+    assert.equal(reloaded.changedOnDisk(), false);
+    rmSync(file);
+    assert.equal(reloaded.changedOnDisk(), true, "a deleted file is a change");
+  });
+});
+
+test("a replacement API key file survives background activity and stale Settings writes", async () => {
+  await withStoreAsync(async (store, file) => {
+    const { key } = await store.create({ name: "Before Restore", scopes: { bases: "read" } });
+    const restored = readFileSync(file, "utf8").replace("Before Restore", "After Restore!");
+    writeFileSync(file, restored);
+
+    store.recordDenial(key.id, "bases:export-backup");
+    store.recordUse(key.id, "192.0.2.1");
+    assert.equal(await store.flushLastUsed(), false);
+    assert.equal(readFileSync(file, "utf8"), restored);
+    assert.equal(store.get(key.id).lastDeniedAction, null);
+    assert.equal(store.changedOnDisk(), true);
+    await assert.rejects(store.update(key.id, { clearLastDenied: true }), { statusCode: 409 });
+    await assert.rejects(store.revoke(key.id), { statusCode: 409 });
+    assert.equal(readFileSync(file, "utf8"), restored);
+
+    const reloaded = createApiKeyStore({ file, flushMs: 50_000 });
+    assert.equal(reloaded.get(key.id).name, "After Restore!");
+    assert.equal((await reloaded.update(key.id, { name: "Renamed After Restore" })).name, "Renamed After Restore");
+  });
+});
+
+test("dismissing a denial clears it without touching the scopes", async () => {
+  await withStoreAsync(async (store, file) => {
+    const created = await store.create({ name: "Stale", scopes: { bases: ["bases:read", "bases:export-backup"] } });
+    store.recordDenial(created.key.id, "bases:export-backup");
+    await store.flushLastUsed();
+    store.recordDenial(created.key.id, "bases:export-backup");
+
+    const updated = await store.update(created.key.id, { clearLastDenied: true });
+    assert.equal(updated.lastDeniedAt, null);
+    assert.deepEqual(updated.scopes, { bases: ["bases:export-backup", "bases:read"] });
+
+    await store.flushLastUsed();
+    assert.equal(JSON.parse(readFileSync(file, "utf8")).keys[0].lastDeniedAt, null, "the buffered denial came back");
+  });
+});
+
+test("clearLastDenied accepts only true", async () => {
+  await withStoreAsync(async (store) => {
+    const created = await store.create({ name: "Strict", scopes: { bases: "read" } });
+    store.recordDenial(created.key.id, "bases:export-backup");
+    await store.flushLastUsed();
+    for (const value of [false, "true", 1, null]) {
+      await assert.rejects(() => store.update(created.key.id, { clearLastDenied: value }), { statusCode: 400 });
+    }
+    assert.equal(store.get(created.key.id).lastDeniedAction, "bases:export-backup");
+  });
+});
