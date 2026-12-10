@@ -40,6 +40,7 @@ export function SystemBackupScheduleCard({ disabled, setBusy, waitForTask, toHou
   const [time, setTime] = useState("04:30");
   const [intervalHours, setIntervalHours] = useState("24");
   const [keep, setKeep] = useState("7");
+  const [includeDiagnosticLogs, setIncludeDiagnosticLogs] = useState(false);
   const [passphrase, setPassphrase] = useState("");
   const [passphraseConfirm, setPassphraseConfirm] = useState("");
   const [passphraseResult, setPassphraseResult] = useState<InlineResult | null>(null);
@@ -57,6 +58,7 @@ export function SystemBackupScheduleCard({ disabled, setBusy, waitForTask, toHou
       onStatus(next);
       if (syncForm) {
         setEnabled(Boolean(next.enabled));
+        setIncludeDiagnosticLogs(next.includeDiagnosticLogs === true);
         if (next.backupTime) setTime(toHourMinuteTime(next.backupTime));
         if (next.intervalHours) setIntervalHours(String(next.intervalHours));
         if (next.keep) setKeep(String(next.keep));
@@ -158,7 +160,7 @@ export function SystemBackupScheduleCard({ disabled, setBusy, waitForTask, toHou
       try {
         const response = await backupsApi.saveSystemAuto(bareDisable
           ? { enabled: false }
-          : { enabled: nextEnabled, time: sanitizedTime, intervalHours: hours, keep: keepCount as number });
+          : { enabled: nextEnabled, time: sanitizedTime, intervalHours: hours, keep: keepCount as number, includeDiagnosticLogs });
         const final = await waitForTask(response.task);
         if (final.status === "succeeded") {
           setEnabled(nextEnabled);
@@ -214,6 +216,10 @@ export function SystemBackupScheduleCard({ disabled, setBusy, waitForTask, toHou
           <button type="button" aria-label="Keep one more" disabled={busy || (keepValue() ?? KEEP_MAX) >= KEEP_MAX} onClick={() => stepKeep(1)}>+</button>
         </span>
       </div>
+      <label className="checkbox-row" title="Archived game and container logs can make backups much larger.">
+        <input type="checkbox" checked={includeDiagnosticLogs} disabled={busy} onChange={(event) => setIncludeDiagnosticLogs(event.target.checked)} />
+        <span>Include Diagnostic Logs</span>
+      </label>
       <button disabled={busy || (!enabled && !saved)} title={!enabled && !saved ? "Save a passphrase first" : undefined} onClick={() => void saveSchedule(enabled)}>Save Settings</button>
       {scheduleResult && <span className={resultClass(scheduleResult)}>
         <strong className={scheduleResult.status === "running" ? "loading-dots" : ""}>{scheduleResult.title}</strong>

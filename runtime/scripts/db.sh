@@ -19,6 +19,7 @@ BATTLEGROUP_RESTORE_FILE="runtime/generated/battlegroup-restore-point.env"
 DB_RESTORE_MAINTENANCE_FILE="${DUNE_DB_RESTORE_MAINTENANCE_FILE:-runtime/generated/db-restore-maintenance}"
 SYSTEM_AUTO_STATE_FILE="runtime/generated/system-backup-auto.env"
 SYSTEM_AUTO_UNIT="dune-awakening-system-backup"
+SYSTEM_BACKUP_DIAGNOSTIC_PATHS=(logs/archive logs/containers)
 # Outside runtime/secrets/ on purpose: backup_system archives that whole tree and
 # restore_system replaces it, so a key kept there would ride inside every archive
 # it encrypts and be overwritten by the next restore.
@@ -71,8 +72,8 @@ Usage:
   dune db auto status
   dune db auto retention <days>
   dune db auto retention off
-  dune db auto-system enable <HH:MM> [interval-hours] [keep]
-  dune db auto-system disable [HH:MM] [interval-hours] [keep]
+  dune db auto-system enable <HH:MM> [interval-hours] [keep] [include-diagnostic-logs: 0|1]
+  dune db auto-system disable [HH:MM] [interval-hours] [keep] [include-diagnostic-logs: 0|1]
   dune db auto-system status
   dune db auto-system run
   dune db auto-system units [HH:MM] [interval-hours]
@@ -106,6 +107,9 @@ DUNE_SYSTEM_BACKUP_PASSPHRASE_FILE to the path of a file holding it. There
 is no way to recover an encrypted system backup without its passphrase --
 store the passphrase somewhere durable and separate from the archive
 itself (a password manager, not the same disk).
+
+Archived game and container logs are skipped by default. To include them
+in a manual backup, set DUNE_SYSTEM_BACKUP_INCLUDE_DIAGNOSTIC_LOGS=1.
 
 The archive is written 600 (owner read/write only) as defense in depth,
 but do not rely on filesystem permissions alone -- treat a copy of this
@@ -1445,6 +1449,9 @@ backup_system() {
     # without also updating restore_system()'s audit-log handling below.
     local -a generated_excludes=()
     mapfile -t generated_excludes < <(system_backup_ephemeral_exclude_patterns)
+    if [ "${DUNE_SYSTEM_BACKUP_INCLUDE_DIAGNOSTIC_LOGS:-0}" != "1" ]; then
+      generated_excludes+=("${SYSTEM_BACKUP_DIAGNOSTIC_PATHS[@]/#/./}")
+    fi
     if ! system_backup_stage_tree runtime/generated "$stage_dir/generated" "${generated_excludes[@]}"; then
       backup_system_cleanup_on_failure
       echo "System backup was not created because runtime/generated/ could not be staged." >&2
@@ -1751,6 +1758,24 @@ validate_system_restore_tree() {
   done < <(find "$tree" -xdev -type l -print0 2>/dev/null)
 }
 
+# Leave omitted diagnostic directories in place. Stopping the game servers
+# during import can write new logs after the safety copy was taken.
+clear_system_restore_generated() {
+  local generated="$1"
+  shift
+  if [ "$#" -eq 0 ] || [ ! -d "$generated/logs" ] || [ -L "$generated/logs" ]; then
+    find "$generated" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +
+    return
+  fi
+  local diagnostic_path
+  local -a exclusions=()
+  for diagnostic_path in "$@"; do
+    exclusions+=(! \( -path "$generated/$diagnostic_path" -type d \))
+  done
+  find "$generated" -mindepth 1 -maxdepth 1 ! -name logs -exec rm -rf -- {} + &&
+    find "$generated/logs" -mindepth 1 -maxdepth 1 "${exclusions[@]}" -exec rm -rf -- {} +
+}
+
 # Restores an encrypted system backup produced by backup_system(): the database
 # dump plus .env, runtime/generated/ and runtime/secrets/.
 #
@@ -1967,12 +1992,31 @@ restore_system() {
   [ -f "$stage_dir/tree/generated/web-admin-audit.jsonl" ] && archive_has_audit_log=1
   [ -f runtime/generated/web-admin-audit.jsonl ] && host_has_audit_log=1
 
+  local diagnostic_path
+  local host_generated="runtime/generated"
+  local archived_generated="$stage_dir/tree/generated"
+  local -a keep_diagnostics=()
+  if [ ! -L "$archived_generated/logs" ] \
+      && { [ ! -e "$archived_generated/logs" ] || [ -d "$archived_generated/logs" ]; }; then
+    for diagnostic_path in "${SYSTEM_BACKUP_DIAGNOSTIC_PATHS[@]}"; do
+      if [ ! -e "$archived_generated/$diagnostic_path" ] && [ ! -L "$archived_generated/$diagnostic_path" ]; then
+        keep_diagnostics+=("$diagnostic_path")
+      fi
+    done
+  fi
+
   echo
   echo "This archive will replace:"
   echo "  .env"
   echo "  runtime/generated/   ($generated_count files)"
   echo "  runtime/secrets/     ($secrets_count files)"
   echo "  the dune database    ($(basename "$dump"))"
+  for diagnostic_path in "${keep_diagnostics[@]}"; do
+    if [ ! -L "$host_generated/logs" ] && [ -d "$host_generated/$diagnostic_path" ] \
+        && [ ! -L "$host_generated/$diagnostic_path" ]; then
+      printf 'Keeping local diagnostic logs in %s/%s/\n' "$host_generated" "$diagnostic_path"
+    fi
+  done
   if [ "$archive_has_audit_log" = "1" ] && [ "$host_has_audit_log" = "1" ]; then
     echo
     echo "This archive and this host each have their own admin audit history."
@@ -2119,9 +2163,9 @@ restore_system() {
   # not contain can retain an old API key, session secret, IAM policy or other
   # machine state while the UI reports that the archive was restored. The
   # complete previous trees are already in safety_dir if the operator needs
-  # them, and the two host-shaped generated files are restored explicitly
-  # below.
-  if ! find runtime/generated -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + \
+  # them. Local diagnostics omitted by the archive stay in place. Host-shaped
+  # generated files are restored explicitly below.
+  if ! clear_system_restore_generated "$host_generated" "${keep_diagnostics[@]}" \
       || ! find runtime/secrets -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +; then
     echo "Could not clear the existing generated state and secrets. Previous state is in: $safety_dir" >&2
     restore_system_cleanup
@@ -4118,6 +4162,7 @@ load_system_auto_state() {
   SYSTEM_AUTO_TIME="04:30"
   SYSTEM_AUTO_INTERVAL_HOURS=24
   SYSTEM_AUTO_KEEP=7
+  SYSTEM_AUTO_INCLUDE_DIAGNOSTIC_LOGS=0
   SYSTEM_AUTO_MODE=""
   SYSTEM_AUTO_ANCHOR_EPOCH=0
   if [ -r "$SYSTEM_AUTO_STATE_FILE" ]; then
@@ -4127,6 +4172,7 @@ load_system_auto_state() {
   validate_backup_time "$SYSTEM_AUTO_TIME" || SYSTEM_AUTO_TIME="04:30"
   validate_interval_hours "$SYSTEM_AUTO_INTERVAL_HOURS" || SYSTEM_AUTO_INTERVAL_HOURS=24
   validate_system_auto_keep "$SYSTEM_AUTO_KEEP" || SYSTEM_AUTO_KEEP=7
+  [[ "$SYSTEM_AUTO_INCLUDE_DIAGNOSTIC_LOGS" =~ ^[01]$ ]] || SYSTEM_AUTO_INCLUDE_DIAGNOSTIC_LOGS=0
   if ! [[ "$SYSTEM_AUTO_ANCHOR_EPOCH" =~ ^[1-9][0-9]{0,10}$ ]]; then
     SYSTEM_AUTO_ANCHOR_EPOCH="$(system_auto_initial_epoch "$SYSTEM_AUTO_TIME")"
   fi
@@ -4198,6 +4244,7 @@ SYSTEM_AUTO_INTERVAL_HOURS=$3
 SYSTEM_AUTO_KEEP=$4
 SYSTEM_AUTO_MODE=$5
 SYSTEM_AUTO_ANCHOR_EPOCH=${6:-$(system_auto_initial_epoch "$2")}
+SYSTEM_AUTO_INCLUDE_DIAGNOSTIC_LOGS=$7
 EOF
   chmod 644 "$tmp_file" 2>/dev/null || true
   mv -f "$tmp_file" "$SYSTEM_AUTO_STATE_FILE"
@@ -4393,10 +4440,11 @@ system_auto_enable() {
   local backup_time="${1:-}"
   local interval_hours="${2:-}"
   local keep="${3:-}"
+  local include_diagnostics="${4:-}"
   local mode anchor
 
   load_system_auto_state
-  [ -n "$backup_time" ] || { echo "Usage: dune db auto-system enable <HH:MM> [interval-hours] [keep]" >&2; exit 2; }
+  [ -n "$backup_time" ] || { echo "Usage: dune db auto-system enable <HH:MM> [interval-hours] [keep] [include-diagnostic-logs: 0|1]" >&2; exit 2; }
   if ! validate_backup_time "$backup_time"; then
     echo "Invalid backup time: $backup_time (use 24-hour HH:MM)" >&2
     exit 1
@@ -4409,6 +4457,11 @@ system_auto_enable() {
   keep="${keep:-$SYSTEM_AUTO_KEEP}"
   if ! validate_system_auto_keep "$keep"; then
     echo "Invalid keep count: $keep (use 1 to 365)" >&2
+    exit 1
+  fi
+  include_diagnostics="${include_diagnostics:-$SYSTEM_AUTO_INCLUDE_DIAGNOSTIC_LOGS}"
+  if ! [[ "$include_diagnostics" =~ ^[01]$ ]]; then
+    echo "Include diagnostic logs must be 0 or 1." >&2
     exit 1
   fi
   if [ ! -f "$SYSTEM_BACKUP_PASSPHRASE_FILE_DEFAULT" ]; then
@@ -4426,9 +4479,9 @@ system_auto_enable() {
   if [ "$SYSTEM_AUTO_ENABLED" != "1" ] || [ "$SYSTEM_AUTO_TIME" != "$backup_time" ] || [ "$SYSTEM_AUTO_INTERVAL_HOURS" != "$interval_hours" ]; then
     anchor="$(system_auto_initial_epoch "$backup_time")"
   fi
-  write_system_auto_state 1 "$backup_time" "$interval_hours" "$keep" "$mode" "$anchor"
+  write_system_auto_state 1 "$backup_time" "$interval_hours" "$keep" "$mode" "$anchor" "$include_diagnostics"
   if ! install_system_auto_units; then
-    write_system_auto_state 0 "$backup_time" "$interval_hours" "$keep" "$mode" "$anchor"
+    write_system_auto_state 0 "$backup_time" "$interval_hours" "$keep" "$mode" "$anchor" "$include_diagnostics"
     echo "Scheduled system backups were not enabled: the systemd timer could not be installed." >&2
     echo "Run this command as root on the host, or from the console with the Docker socket available." >&2
     exit 1
@@ -4441,22 +4494,28 @@ system_auto_enable() {
   echo "Timer: $SYSTEM_AUTO_UNIT.timer"
 }
 
-# Optional time/interval/keep are saved with the schedule off, so the console's
+# Optional policy settings are saved with the schedule off, so the console's
 # Save Settings while disabled keeps what was typed.
 system_auto_disable() {
   local backup_time="${1:-}"
   local interval_hours="${2:-}"
   local keep="${3:-}"
+  local include_diagnostics="${4:-}"
 
   load_system_auto_state
   backup_time="${backup_time:-$SYSTEM_AUTO_TIME}"
   interval_hours="${interval_hours:-$SYSTEM_AUTO_INTERVAL_HOURS}"
   keep="${keep:-$SYSTEM_AUTO_KEEP}"
+  include_diagnostics="${include_diagnostics:-$SYSTEM_AUTO_INCLUDE_DIAGNOSTIC_LOGS}"
   if ! validate_backup_time "$backup_time" || ! validate_interval_hours "$interval_hours" || ! validate_system_auto_keep "$keep"; then
     echo "Invalid schedule: time $backup_time, interval $interval_hours, keep $keep" >&2
     exit 1
   fi
-  write_system_auto_state 0 "$backup_time" "$interval_hours" "$keep" "$SYSTEM_AUTO_MODE"
+  if ! [[ "$include_diagnostics" =~ ^[01]$ ]]; then
+    echo "Include diagnostic logs must be 0 or 1." >&2
+    exit 1
+  fi
+  write_system_auto_state 0 "$backup_time" "$interval_hours" "$keep" "$SYSTEM_AUTO_MODE" "" "$include_diagnostics"
   if ! remove_system_auto_units; then
     echo "Scheduled system backups are disabled, but the timer could not be removed from this context." >&2
     echo "A run that still fires exits without backing up. Remove it as root:" >&2
@@ -4476,6 +4535,7 @@ system_auto_status() {
   echo "Backup time:      $SYSTEM_AUTO_TIME"
   echo "Interval hours:   $SYSTEM_AUTO_INTERVAL_HOURS"
   echo "Keep:             $SYSTEM_AUTO_KEEP"
+  echo "Include diagnostic logs: $SYSTEM_AUTO_INCLUDE_DIAGNOSTIC_LOGS"
   if [ -f "$SYSTEM_BACKUP_PASSPHRASE_FILE_DEFAULT" ]; then
     echo "Passphrase:       saved"
     saved_at="$(saved_system_backup_passphrase_set_at || true)"
@@ -4528,6 +4588,7 @@ system_auto_run() {
     # prune below runs for a scheduled backup.
     SYSTEM_BACKUP_KEEP_DEFAULT=0
     DB_BACKUP_ORIGIN=automatic \
+    DUNE_SYSTEM_BACKUP_INCLUDE_DIAGNOSTIC_LOGS="$SYSTEM_AUTO_INCLUDE_DIAGNOSTIC_LOGS" \
     DUNE_SYSTEM_BACKUP_PASSPHRASE="" \
     DUNE_SYSTEM_BACKUP_PASSPHRASE_FILE="$SYSTEM_BACKUP_PASSPHRASE_FILE_DEFAULT" \
       backup_system "$SYSTEM_BACKUP_DIR_DEFAULT" </dev/null
@@ -4617,8 +4678,8 @@ system_auto_passphrase_remove() {
 handle_system_auto_backup() {
   local sub="${1:-status}"
   case "$sub" in
-    enable|on) system_auto_enable "${2:-}" "${3:-}" "${4:-}" ;;
-    disable|off) system_auto_disable "${2:-}" "${3:-}" "${4:-}" ;;
+    enable|on) system_auto_enable "${2:-}" "${3:-}" "${4:-}" "${5:-}" ;;
+    disable|off) system_auto_disable "${2:-}" "${3:-}" "${4:-}" "${5:-}" ;;
     status) system_auto_status ;;
     run) system_auto_run ;;
     due) system_auto_due ;;
@@ -4701,7 +4762,7 @@ case "$cmd" in
     handle_auto_backup "${2:-status}" "${3:-}" "${4:-}" "${5:-}"
     ;;
   auto-system)
-    handle_system_auto_backup "${2:-status}" "${3:-}" "${4:-}" "${5:-}"
+    handle_system_auto_backup "${2:-status}" "${3:-}" "${4:-}" "${5:-}" "${6:-}"
     ;;
   help|--help|-h)
     usage

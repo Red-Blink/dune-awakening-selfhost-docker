@@ -115,6 +115,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
   const [systemPassphraseConfirm, setSystemPassphraseConfirm] = useState("");
   const [systemSchedule, setSystemSchedule] = useState<SystemAutoStatus>({});
   const [useSavedPassphrase, setUseSavedPassphrase] = useState(true);
+  const [includeDiagnosticLogs, setIncludeDiagnosticLogs] = useState(false);
   const [selectedSystemBackups, setSelectedSystemBackups] = useState<Set<string>>(new Set());
   // The restore passphrase has to survive from preview to apply, so it stays in
   // state between the two calls -- cleared as soon as either finishes, and
@@ -189,7 +190,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
       setBusyAction("createSystem");
       setSystemResult({ status: "running", title: "Creating System Backup" });
       try {
-        const final = await waitForTask((await backupsApi.createSystemWithSavedPassphrase()).task);
+        const final = await waitForTask((await backupsApi.createSystemWithSavedPassphrase(includeDiagnosticLogs)).task);
         setSystemResult(summarizeBackupTask(final, "System Backup Created", "System Backup Failed"));
         if (final.status === "succeeded") {
           setCreateOpen(false);
@@ -220,7 +221,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
     setBusyAction("createSystem");
     setSystemResult({ status: "running", title: "Creating System Backup" });
     try {
-      const response = await backupsApi.createSystem(systemPassphrase);
+      const response = await backupsApi.createSystem(systemPassphrase, includeDiagnosticLogs);
       const final = await waitForTask(response.task);
       setSystemResult(summarizeBackupTask(final, "System Backup Created", "System Backup Failed"));
       if (final.status === "succeeded") {
@@ -248,6 +249,7 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
 
   function openSystemCreate() {
     setCreateOpen(true);
+    setIncludeDiagnosticLogs(false);
     setSystemPassphrase("");
     setSystemPassphraseConfirm("");
     setRestoreTarget(null);
@@ -783,6 +785,10 @@ export function BackupsPanel({ backupRestoreTask, setBackupRestoreTask, onError,
             <label className="wide-field">Passphrase<input type="password" autoComplete="new-password" value={systemPassphrase} onChange={(event) => setSystemPassphrase(event.target.value)} /></label>
             <label className="wide-field">Confirm Passphrase<input type="password" autoComplete="new-password" value={systemPassphraseConfirm} onChange={(event) => setSystemPassphraseConfirm(event.target.value)} /></label>
           </>}
+          <label className="checkbox-row" title="Archived game and container logs can make backups much larger.">
+            <input type="checkbox" checked={includeDiagnosticLogs} disabled={Boolean(busyAction)} onChange={(event) => setIncludeDiagnosticLogs(event.target.checked)} />
+            <span>Include Diagnostic Logs</span>
+          </label>
           <div className="action-row backup-group-actions">
             <button disabled={Boolean(busyAction)} onClick={closeSystemCreate}>Cancel</button>
             <button aria-label="Create the system backup" disabled={Boolean(busyAction) || (!(systemSchedule.passphraseSaved && useSavedPassphrase) && (!systemPassphrase || !systemPassphraseConfirm))} onClick={() => run(createSystemBackup)}>Create</button>

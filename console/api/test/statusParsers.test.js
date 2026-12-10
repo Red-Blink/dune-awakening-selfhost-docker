@@ -529,6 +529,7 @@ test("parseSystemBackupAutoStatus reads the scheduled system backup status", () 
     "Backup time:      04:30",
     "Interval hours:   12",
     "Keep:             9",
+    "Include diagnostic logs: 1",
     "Passphrase:       saved",
     "Passphrase set:   2026-11-09T10:00:00Z",
     "Execution:        image",
@@ -544,6 +545,7 @@ test("parseSystemBackupAutoStatus reads the scheduled system backup status", () 
   assert.equal(status.backupTime, "04:30");
   assert.equal(status.intervalHours, "12");
   assert.equal(status.keep, "9");
+  assert.equal(status.includeDiagnosticLogs, true);
   assert.equal(status.execution, "image");
   assert.equal(status.timer, "enabled");
   assert.equal(status.nextRun, "Tue 2026-11-10 04:30:00 UTC");
@@ -555,6 +557,7 @@ test("parseSystemBackupAutoStatus reads the scheduled system backup status", () 
     stdout: ["Enabled:          false", "Execution:        unknown", "Next run:         -", "Last run:         never", "Last result:      none"].join("\n")
   });
   assert.equal(fresh.enabled, false);
+  assert.equal(fresh.includeDiagnosticLogs, false);
   assert.equal(fresh.execution, "");
   assert.equal(fresh.nextRun, "");
   assert.equal(fresh.lastRunAt, "");

@@ -48,6 +48,14 @@ left out. If `runtime/generated/` is still changing on the last try, that copy
 is used and a note is logged. `runtime/secrets/` still changing, or a JSON file
 still mid-rewrite, fails the backup instead of archiving a partial copy.
 
+System backups skip archived game and container logs by default. Select
+**Include Diagnostic Logs** when creating a backup or saving its schedule to
+include them. The database, settings, credentials and admin audit history
+are still backed up. A restore keeps any local diagnostic log directory the
+archive omits. From the command line, set
+`DUNE_SYSTEM_BACKUP_INCLUDE_DIAGNOSTIC_LOGS=1` for a manual backup, or pass
+`1` after the keep count in `dune db auto-system enable`.
+
 ### The passphrase
 
 The archive is encrypted with AES-256 in AEAD (OCB) mode via gpg — an

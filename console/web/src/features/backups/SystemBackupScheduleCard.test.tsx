@@ -139,7 +139,7 @@ describe("scheduled system backups card", () => {
     await waitFor(() => expect(toggle.disabled).toBe(false));
     fireEvent.change(screen.getByLabelText("Keep Newest"), { target: { value: "5" } });
     fireEvent.click(toggle);
-    await waitFor(() => expect(backupsApi.saveSystemAuto).toHaveBeenCalledWith({ enabled: true, time: "04:30", intervalHours: 24, keep: 5 }));
+    await waitFor(() => expect(backupsApi.saveSystemAuto).toHaveBeenCalledWith({ enabled: true, time: "04:30", intervalHours: 24, keep: 5, includeDiagnosticLogs: false }));
     expect(waitForTask).toHaveBeenCalled();
   });
 
@@ -172,8 +172,12 @@ describe("scheduled system backups card", () => {
     const keep = await screen.findByLabelText("Keep Newest");
     await waitFor(() => expect((screen.getByText("Save Settings") as HTMLButtonElement).disabled).toBe(false));
     fireEvent.change(keep, { target: { value: "3" } });
+    fireEvent.click(screen.getByLabelText("Include Diagnostic Logs"));
+    mockStatus({ passphraseSaved: true, enabled: false, keep: "3", includeDiagnosticLogs: true });
     fireEvent.click(screen.getByText("Save Settings"));
-    await waitFor(() => expect(backupsApi.saveSystemAuto).toHaveBeenCalledWith({ enabled: false, time: "04:30", intervalHours: 24, keep: 3 }));
+    await waitFor(() => expect(backupsApi.saveSystemAuto).toHaveBeenCalledWith({ enabled: false, time: "04:30", intervalHours: 24, keep: 3, includeDiagnosticLogs: true }));
+    expect(await screen.findByText("Schedule Saved")).toBeTruthy();
+    expect(screen.getByLabelText("Include Diagnostic Logs")).toBeChecked();
   });
 
   it("shows the same status grid as the database Automatic Backups section", async () => {
