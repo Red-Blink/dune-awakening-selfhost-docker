@@ -107,8 +107,8 @@ restart_console() {
   dune_persist_compose_project_name "$(pwd -P)" "$MAIN_PROJECT_NAME"
   prepare_docker_socket_gid
   prepare_host_user_ids
-  # dune-awakening-selfhost-docker#901: resolves the hosted-bot
-  # wizard's Discord OAuth client secret on the HOST, before docker
+  # Resolves the hosted-bot wizard's Discord OAuth client secret on the
+  # HOST, before docker
   # compose starts the console -- see console-secrets-env.sh's own
   # comment on export_discord_hosted_bot_oauth_client_secret() for why
   # this can't happen container-side, and why self-update.sh's own

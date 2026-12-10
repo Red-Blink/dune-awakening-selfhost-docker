@@ -243,84 +243,56 @@ export const ROUTE_ACTIONS = {
   // is denied and no API key can reach. The routes below that change this
   // feature's state are owner-only for the same reason.
   "GET /api/settings/discord-bot":              "settings:discord-bot-read",
-  // Usability finding: the 3-step wizard's early choice-persist
-  // -- no restart, so same tier as enable/role-ids (see the correction
-  // above: that tier is owner-only on this branch, not admin-reachable).
+  // The wizard's early choice-persist: no restart, so the same action as
+  // enable/role-ids (owner-only, see the GET route's comment above).
   "POST /api/settings/discord-bot/choice":      "updates:apply",
   "POST /api/settings/discord-bot/enable":      "updates:apply",
   "POST /api/settings/discord-bot/role-ids":    "updates:apply",
   "POST /api/settings/discord-bot/regenerate-token": "settings:discord-bot-regenerate-token",
-  // Usability finding: the explicit restart trigger split out
-  // of /enable and /role-ids above -- same action as both, since it's the
-  // second half of the exact same "apply this pending settings change"
-  // capability those two routes already require.
+  // The explicit apply step split out of /enable and /role-ids: the same
+  // action as both, since it applies the settings change they save.
   "POST /api/settings/discord-bot/restart":     "updates:apply",
-  // Usability finding: a
-  // destructive, hard-to-reverse action (invalidates the live token, wipes
-  // role-ID mappings including admin-tier ones) -- owner-only, same tier
-  // restriction as settings:discord-bot-regenerate-token above, via its own
-  // distinct action name (falls under the settings:* Deny-for-admin
-  // wildcard already in policy.js, same as regenerate-token, with no new
-  // policy.js entry needed).
+  // Destructive and hard to reverse (invalidates the live token, wipes role-ID
+  // mappings including admin-tier ones): owner-only, like
+  // settings:discord-bot-regenerate-token above, through its own action name
+  // (it falls under the settings:* Deny for admin in policy.js, so no new
+  // policy entry is needed).
   "POST /api/settings/discord-bot/disable":     "settings:discord-bot-disable",
-  // Usability finding: the hosted-bot connection's own,
-  // independent Discord Application config -- see server.js's own comment
-  // on these 2 routes for why they're separate from Settings -> Discord
-  // OAuth. Originally mapped to updates:apply, same as enable/role-ids/
-  // restart above (this was "not owner-only: prerequisite setup, not a
-  // destructive/credential-invalidating action" on fork main, at the time
-  // #859 was found) -- but #859 itself is exactly why that no longer
-  // applies: substituting the Discord Application's own credentials IS a
-  // credential-invalidating action once you account for what an attacker
-  // does with it, so it was moved to its own owner-only settings:* action
-  // below rather than staying grouped with enable/role-ids/restart. (On
-  // this tier1-upstream-based branch, enable/role-ids/restart are now
-  // ALSO owner-only via CROWN_JEWEL_DENY_ACTIONS -- see the GET route's
-  // comment above -- so this pair is no longer the odd one out tier-wise
-  // either; #859's fix stands regardless of that separate fact.)
-  // dune-awakening-selfhost-docker#859: these two routes replace the
-  // hosted-bot Discord Application's Client ID/Secret/Redirect URI --
-  // exactly the class of credential-replacement action every OTHER route
-  // in this flow (regenerate-token, disable, /register) already maps to a
-  // dedicated, owner-only settings:* action, per the Deny list below. This
-  // pair was the one place that convention wasn't applied: `updates:apply`
-  // let an admin (not owner) substitute their own Discord Application and
-  // an attacker-controlled redirectUri, then harvest the real owner's
-  // Discord identity/access token the next time the owner completed the
-  // (now-hijacked) OAuth consent flow.
+  // The hosted-bot connection's own, independent Discord Application config;
+  // see server.js's comment on these 2 routes for why it is separate from
+  // Settings -> Discord OAuth. These two routes replace the hosted-bot
+  // Discord Application's Client ID/Secret/Redirect URI, a credential
+  // replacement like regenerate-token, disable and /register, so each has its
+  // own owner-only settings:* action. Under updates:apply an admin could
+  // substitute their own Discord Application and an attacker-controlled
+  // redirectUri, then harvest the owner's Discord identity and access token
+  // the next time the owner completed the hijacked OAuth consent flow.
   "POST /api/settings/discord-bot/oauth-config": "settings:discord-bot-oauth-config",
   "POST /api/settings/discord-bot/oauth-secret": "settings:discord-bot-oauth-secret",
 
   // --- Hosted Bot Registration ---
-  // dune-awakening-selfhost-docker#861: previously updates:read
-  // (admin-reachable). Only the owner can ever complete the downstream
-  // /register call this OAuth round trip exists for -- letting a non-owner
-  // admin start it anyway served no purpose but let them hold a live
-  // Discord access token in the pending-registration store under the
-  // guise of the shared hosted-bot flow. Gated to owner-only, matching
-  // /register itself.
+  // Only the owner can complete the downstream /register call this OAuth
+  // round trip exists for. Letting a non-owner admin start it would only let
+  // them hold a live Discord access token in the pending-registration store,
+  // so it is owner-only, like /register itself.
   "GET /api/integrations/discord/hosted-bot/oauth/start":    "settings:discord-bot-hosted-oauth",
   "GET /api/integrations/discord/hosted-bot/oauth/callback": "settings:discord-bot-hosted-oauth",
-  // register is a new, dedicated, owner-only action -- this route forwards
-  // a live external OAuth credential and the local adapter secret across
-  // an organizational trust boundary, at least as sensitive as this
-  // codebase's own existing settings:discord-bot-regenerate-token
-  // precedent (also owner-only via the same settings:* Deny wildcard).
+  // register has its own owner-only action: this route forwards a live
+  // external OAuth credential and the local adapter secret across an
+  // organizational trust boundary, at least as sensitive as
+  // settings:discord-bot-regenerate-token (also owner-only via the settings:*
+  // Deny wildcard).
   "POST /api/integrations/discord/hosted-bot/register":      "settings:discord-bot-hosted-register",
 
-  // mentat#343+/dune-awakening-selfhost-docker#832 Phase 6: the new,
-  // fully-automated auto-invite flow -- same owner-only trust tier as the
-  // OLD hosted-bot routes immediately above (this flow mints/uses the
-  // same adapter token and forwards it across the same organizational
-  // trust boundary), reusing the existing settings:discord-bot-hosted-oauth
-  // action name since both are steps of conceptually the same "start a
-  // Discord round trip for the hosted bot connection" capability, not a
-  // newly-invented trust tier.
+  // The fully-automated auto-invite flow has the same owner-only trust tier as
+  // the hosted-bot routes above: it mints and uses the same adapter token and
+  // forwards it across the same organizational trust boundary. It reuses
+  // settings:discord-bot-hosted-oauth, since these are steps of the same "start
+  // a Discord round trip for the hosted bot connection" capability.
   "POST /api/integrations/discord/hosted-bot/auto-invite/start":    "settings:discord-bot-hosted-oauth",
   "GET /api/integrations/discord/hosted-bot/auto-invite/complete":  "settings:discord-bot-hosted-oauth",
-  // Round 4 (dune-awakening-selfhost-docker#876, design doc §13): the
-  // completion-signal poll -- same trust tier as the two routes above,
-  // it's a read of this same in-flight connection's own status.
+  // The completion-signal poll: the same trust tier as the two routes above,
+  // since it reads the status of this same in-flight connection.
   "GET /api/integrations/discord/hosted-bot/auto-invite/confirmation-status": "settings:discord-bot-hosted-oauth",
   "POST /api/i18n/translate":                  "settings:write",
   "POST /api/i18n/key":                        "settings:write",

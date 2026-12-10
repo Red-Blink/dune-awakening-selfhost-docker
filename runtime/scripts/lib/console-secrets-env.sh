@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Stage 3 (dune-awakening-selfhost-docker#901) of the age-based secrets
-# library rollout -- a resolver for the hosted-bot wizard's Discord
+# Stage 3 of the age-based secrets library rollout -- a resolver for the hosted-bot wizard's Discord
 # OAuth client secret, sourced only by runtime/scripts/console.sh's
 # own prepare_discord_hosted_bot_oauth_secret(), on the HOST, before
 # `docker compose up` starts the console container.
@@ -91,17 +90,13 @@ resolve_discord_hosted_bot_oauth_client_secret() {
 
 # export_discord_hosted_bot_oauth_client_secret
 #
-# Shared by every place that starts or recreates the console container
-# (dune-awakening-selfhost-docker#901, Layer 2 audit finding on PR
-# #902): console.sh's restart_console() and self-update.sh's
-# prepare_web_console_rebuild_env() -- the latter covers BOTH
-# rebuild_web_console_now() (the real self-update apply flow) and
-# recreate_discord_adapter_env() (Settings -> Discord Bot enable/
-# role-ID changes), since both call it immediately before their own
-# `docker compose ... up --force-recreate`. Originally duplicated
-# inline at each call site; extracted here so there is exactly one
-# place defining "how to resolve and export this secret," not three
-# copies that can silently drift out of sync.
+# Shared by every place that starts or recreates the console container:
+# console.sh's restart_console() and self-update.sh's
+# prepare_web_console_rebuild_env(), which rebuild_web_console_now() (the
+# self-update apply flow) calls immediately before its
+# `docker compose ... up --force-recreate`. Defined once here so there is one
+# place that says how to resolve and export this secret, not copies that can
+# drift out of sync.
 #
 # Only exports when the resolver produces a non-empty value, and never
 # overrides an already-set env var (an operator who set it directly

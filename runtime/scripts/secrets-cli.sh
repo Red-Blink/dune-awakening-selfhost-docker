@@ -5,8 +5,8 @@ cd "$(dirname "$0")/../.."
 
 # dune secrets -- Stage 2 wired the two lowest-blast-radius secrets
 # (server-login-password-secret, username-server-login-secret) to
-# optional age-based at-rest encryption; Stage 3 (dune-awakening-
-# selfhost-docker#901) adds discord-hosted-bot-oauth-client-secret --
+# optional age-based at-rest encryption; Stage 3 adds
+# discord-hosted-bot-oauth-client-secret --
 # the hosted-bot wizard's operator-supplied Discord Application client
 # secret (Advanced fallback, console/web's DiscordBotSection.tsx).
 # Strictly opt-in -- set DUNE_KEK_FILE and DUNE_AGE_IDENTITY_FILE to a
@@ -207,13 +207,10 @@ cmd_verify() {
 }
 
 cmd_migrate() {
-  # Accepts --dry-run in either position (before or after <name>) --
-  # an earlier version required it strictly after the name, matching
-  # the design doc's own usage-string ordering, but that's a
-  # plausible, easy operator mistake (most CLI tools accept flags in
-  # either position) with a confusing "unknown option" error pointing
-  # at the *name* itself if guessed wrong. Collect all positional args
-  # and flags in one pass instead of assuming position.
+  # Accepts --dry-run in either position (before or after <name>): most CLI
+  # tools accept flags in either position, and guessing wrong would give a
+  # confusing "unknown option" error pointing at the *name* itself. Collect all
+  # positional args and flags in one pass instead of assuming position.
   local name="" dry_run=0
   local arg
   for arg in "$@"; do

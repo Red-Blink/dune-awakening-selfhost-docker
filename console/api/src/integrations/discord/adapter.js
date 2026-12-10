@@ -101,11 +101,11 @@ export function discordRoleMappingFromEnv(env = process.env) {
   return {
     // DISCORD_OBSERVER_ROLE_IDS is the pre-rename name -- read as a
     // fallback only, so an operator who already set it keeps working
-    // across this update without a manual migration step (Requirement 0).
+    // across this update without a manual migration step.
     // DISCORD_PLAYER_ROLE_IDS takes precedence whenever both are set.
     //
-    // Audit finding #3 (HIGH): this must distinguish "key present but
-    // explicitly empty" from "key genuinely absent" -- `||` treats an
+    // This must distinguish "key present but explicitly empty" from "key
+    // genuinely absent" -- `||` treats an
     // empty string as falsy, so an operator who clears
     // DISCORD_PLAYER_ROLE_IDS (writes "") via the new Settings UI to
     // revoke access would otherwise silently fall through to a stale,
@@ -120,19 +120,15 @@ export function discordRoleMappingFromEnv(env = process.env) {
 
 export function discordRolePolicyHealth(mapping = discordRoleMappingFromEnv()) {
   return {
-    // dune-awakening-selfhost-docker#872 (automated review finding on
-    // already-merged #748): playerConfigured is a rename of the field
-    // this endpoint used to call observerConfigured. The equivalent
-    // env-var rename (DISCORD_OBSERVER_ROLE_IDS -> DISCORD_PLAYER_ROLE_IDS)
-    // correctly kept a legacy-fallback read, but this JSON field's own
-    // rename shipped with no back-compat alias -- a real, documented
-    // external contract break: docs/integrations/discord-control-bot/
-    // admin-guide.md's own "Expected role policy shape" example and
-    // 403-troubleshooting steps instruct checking
-    // `rolePolicy.observerConfigured` directly, and that repo's own
-    // smoke-runner-style consumers read this exact field. Emit both so
-    // neither an old nor a new consumer silently misreads a
-    // correctly-configured Player role as unconfigured.
+    // playerConfigured is a rename of the field this endpoint used to call
+    // observerConfigured. The env-var rename (DISCORD_OBSERVER_ROLE_IDS ->
+    // DISCORD_PLAYER_ROLE_IDS) keeps a legacy-fallback read, so the JSON field
+    // keeps a back-compat alias too: docs/integrations/discord-control-bot/
+    // admin-guide.md's "Expected role policy shape" example and
+    // 403-troubleshooting steps tell operators to check
+    // `rolePolicy.observerConfigured`, and smoke-runner-style consumers read
+    // that exact field. Emit both so neither an old nor a new consumer
+    // misreads a configured Player role as unconfigured.
     observerConfigured: mapping.playerRoleIds.length > 0,
     playerConfigured: mapping.playerRoleIds.length > 0,
     moderatorConfigured: mapping.moderatorRoleIds.length > 0,

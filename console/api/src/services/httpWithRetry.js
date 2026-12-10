@@ -18,14 +18,14 @@ function failedBeforeSending(error) {
     failure?.syscall === "connect" || failure?.syscall === "getaddrinfo" || failure?.code === "UND_ERR_CONNECT_TIMEOUT");
 }
 
-// #1339 (Layer 3 review): this used to clear the timer as soon as fetchImpl()
-// resolved headers, so a caller reading the body LATER (every real caller
-// does: this function returns the raw response, and all 3 call sites check
-// .ok/.status before conditionally calling .json()) had no timeout bound at
-// all on that read -- the exact gap oauth.js's near-identical helper had.
-// attemptOnce now keeps the timer live and hands back a `release()` the
-// caller must call once it is truly done with the response (reading the
-// body or discarding it unread), not when fetchImpl merely resolves.
+// The timer must not be cleared as soon as fetchImpl() resolves headers: a
+// caller reading the body LATER (every real caller does: this function returns
+// the raw response, and all 3 call sites check .ok/.status before conditionally
+// calling .json()) would have no timeout bound on that read, the gap oauth.js's
+// near-identical helper also avoids. attemptOnce keeps the timer live and
+// hands back a `release()` the caller must call once it is done with the
+// response (reading the body or discarding it unread), not when fetchImpl
+// merely resolves.
 async function attemptOnce(url, init, fetchImpl, timeoutMs) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -48,16 +48,13 @@ async function attemptOnce(url, init, fetchImpl, timeoutMs) {
 // response or a thrown error. Any other method is retried only when the failure
 // shows that nothing was sent: after that, the server may already have acted.
 //
-// Layer 3 audit finding (HIGH): the previous version called the retry
-// attempt for a 5xx response INSIDE the same try block whose catch performs
-// its own separate retry attempt -- so a 5xx response followed by the retry
-// itself throwing (a connection-level failure, not just another 5xx) fell
-// into that catch and made a THIRD real network call, not the single retry
-// this function's own name and comment promise. For a non-idempotent POST
-// (this module's only current caller: hosted-bot guild registration), that
-// risks a duplicate server-side side effect. Restructured so there is
-// exactly one call site for the retry, reached at most once, regardless of
-// whether the first attempt threw or merely returned a retryable 5xx.
+// There is exactly one call site for the retry, reached at most once,
+// whether the first attempt threw or returned a retryable 5xx. Retrying a 5xx
+// inside the same try block whose catch performs its own retry would make a
+// THIRD network call when the retry itself throws (a connection-level
+// failure), not the single retry this function promises, and for a
+// non-idempotent POST (this module's only current caller: hosted-bot guild
+// registration) that risks a duplicate server-side side effect.
 // Returns the raw response, with its OWN abort timer still live. Every
 // caller MUST read the body (or decide not to) and then call
 // `response[RELEASE_TIMEOUT]()` -- see fetchJsonWithTimeoutAndRetry below for
@@ -87,9 +84,9 @@ export async function fetchWithTimeoutAndRetry(url, init = {}, { timeoutMs = DEF
     retry.response[RELEASE_TIMEOUT] = retry.release;
     return retry.response;
   } catch (secondError) {
-    // Minor fix (final integration review): attach the first attempt's
-    // failure as `cause` (when there was one) so a caller/log sees both
-    // failures instead of only the second, identical-looking one.
+    // Attach the first attempt's failure as `cause` (when there was one) so a
+    // caller or log sees both failures instead of only the second,
+    // identical-looking one.
     throw firstError ? new Error(secondError.message, { cause: firstError }) : secondError;
   }
 }

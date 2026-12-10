@@ -11,22 +11,17 @@ export const HOSTED_BOT_DISCORD_API_BASE_URL = "https://discord.com/api/v10";
 export const HOSTED_BOT_REGISTRATION_TTL_MS = 10 * 60 * 1000;
 export const HOSTED_BOT_MAX_PENDING_REGISTRATIONS = 256;
 
-// Layer 3 audit finding (HIGH): this was a bare `await fetchImpl(...)` with
-// no bound at all, unlike oauth.js's near-identical discordJsonRequest()
-// (5s timeout, added specifically because a discord.com brownout or an
-// operator's egress-drop firewall would otherwise hang the request for
-// undici's multi-minute default -- a real DoS on the auth path, per that
-// file's own comment). This flow's /users/@me and /users/@me/guilds calls
-// during the hosted-bot OAuth callback had the identical exposure. Same
-// 5s bound, same AbortController pattern; this file's own simpler
-// Error+code/statusCode convention kept rather than switching to oauth.js's
-// oauthError() helper.
+// Discord calls are bounded like oauth.js's near-identical discordJsonRequest():
+// a discord.com brownout or an operator's egress-drop firewall would otherwise
+// hang the request for undici's multi-minute default, a DoS on the auth path.
+// This flow's /users/@me and /users/@me/guilds calls during the hosted-bot
+// OAuth callback have the same exposure, so they use the same 5s bound and
+// AbortController pattern (with this file's simpler Error+code/statusCode
+// convention rather than oauth.js's oauthError() helper).
 const DISCORD_HTTP_TIMEOUT_MS = 5_000;
-// #1339 (Layer 3 review, same bug as oauth.js's discordJsonRequest): the
-// timer/controller used to be cleared right after fetchImpl() resolved
-// headers, leaving response.json() -- the body read -- with no bound at all.
-// Both stay live across the full request now, cleared once in `finally`
-// after the body read, not before it.
+// The timer and controller stay live across the full request and are cleared
+// once in `finally`, after the body read: clearing them as soon as
+// fetchImpl() resolves headers would leave response.json() unbounded.
 async function discordJsonRequest(url, init, { fetchImpl, label }) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), DISCORD_HTTP_TIMEOUT_MS);
@@ -52,11 +47,11 @@ async function discordJsonRequest(url, init, { fetchImpl, label }) {
 // console-login flow's fetchDiscordIdentity() discards it, since login only
 // ever needs membership, not ownership. Discord's `owner: true` means the
 // literal Discord "Server Owner" for that guild, not merely an admin.
-// #1340 (Layer 3 review, same bug as oauth.js's fetchDiscordIdentity): a
-// single, unpaginated call caps out at Discord's own 200-guild default/max
-// `limit`, so a user who owns a guild past the first 200 would silently be
-// missing from the hosted-bot wizard's own-guild picker. See
-// oauth.js's fetchAllDiscordGuilds for the pagination mechanics.
+// A single, unpaginated call caps out at Discord's own 200-guild default/max
+// `limit`, so a user who owns a guild past the first 200 would be missing from
+// the hosted-bot wizard's own-guild picker (as in oauth.js's
+// fetchDiscordIdentity). See oauth.js's fetchAllDiscordGuilds for the
+// pagination mechanics.
 const DISCORD_GUILDS_PAGE_LIMIT = 200;
 const DISCORD_GUILDS_MAX_PAGES = 50;
 async function fetchAllDiscordGuilds({ apiBaseUrl, accessToken, fetchImpl }) {
@@ -93,8 +88,8 @@ export async function fetchOwnedDiscordGuilds({ accessToken, apiBaseUrl = HOSTED
   return { userId, guilds: ownedGuilds };
 }
 
-// createPendingRegistrationStore: the token-custody fix from the L1 audit's
-// CRITICAL finding. Modeled directly on oauth.js's own createPendingStateStore
+// createPendingRegistrationStore: keeps the live Discord access token out of
+// the browser. Modeled directly on oauth.js's own createPendingStateStore
 // -- same shape (Map, capacity cap, TTL, single-use-on-read), but this store
 // holds a live Discord access token + the caller's owned-guild IDs + userId,
 // not a PKCE verifier. The browser only ever holds the returned `handle`
@@ -164,20 +159,12 @@ export function createPendingRegistrationStore({
 // confusable mid-flight, and this flow's own callback lives at a different
 // path.
 //
-// Layer 3 audit finding (CRITICAL): unlike oauth.js's own oauthStateCookie()
-// (which hardcodes Secure unconditionally, with its own comment explaining
-// why), these two functions used to accept a `secure` parameter and gated
-// the Secure attribute on it -- and docker-compose.web.yml's own default,
-// ADMIN_SECURE_COOKIES:-0, means config.secureCookies (the value every real
-// call site passed in) is false on every fresh install using documented
-// defaults. SameSite=None without Secure is not just weaker; per the Cookie
-// spec (and confirmed in every modern browser) it is REJECTED outright --
-// the cookie is never even stored, so this hosted-bot OAuth flow's state
-// cookie never survives the Discord->console redirect on any default
-// install. Same root-cause class as this org's own documented incident
-// (a SameSite=Lax state cookie silently dropped across a cross-site
-// redirect) -- fixed the same way oauth.js
-// already was: Secure is no longer conditional for a SameSite=None cookie.
+// Like oauth.js's own oauthStateCookie(), these two functions set Secure
+// unconditionally and take no `secure` parameter. docker-compose.web.yml's
+// default, ADMIN_SECURE_COOKIES:-0, makes config.secureCookies false on a
+// default install, and a SameSite=None cookie without Secure is not merely
+// weaker: browsers reject it outright, so the state cookie would never survive
+// the Discord->console redirect.
 export function hostedBotOAuthStateCookie(value) {
   return `hosted_bot_oauth_state=${encodeURIComponent(value)}; HttpOnly; SameSite=None; Path=/api/integrations/discord/hosted-bot/oauth/callback; Max-Age=600; Secure`;
 }
@@ -208,33 +195,26 @@ export function clearHostedBotRegistrationHandleCookie(secure = true) {
 // against a guild name containing `</script>` (Discord guild names are
 // free text, not snowflakes).
 //
-// Final integration review (CRITICAL): this used to stash the list on a
-// plain `window.__hostedBotOwnedGuilds__` property before calling
-// `window.location.replace("/")`. That's a full document navigation -- the
-// SPA loads into a brand-new `window`, so a property set on THIS window is
-// already gone before the SPA's own reader ever runs. `sessionStorage` is
-// the fix: it's keyed by origin, not by `window`, so it survives a
-// same-origin navigation like this one. It still never carries the Discord
-// access token or the registration handle -- only the same safe
-// {id,name,owner} list the old mechanism carried. The list travels in a JSON
-// data block, and the script parses it and re-serializes it with the
-// browser's own JSON.stringify before handing it to sessionStorage.setItem.
-// The script is a constant so that the response can permit exactly it by
-// hash (http/inlineScriptPolicy.js).
+// The list is handed to the SPA through `sessionStorage`, not a property on
+// `window`: `window.location.replace("/")` is a full document navigation, so
+// the SPA loads into a brand-new `window` and a property set on this one would
+// be gone before the SPA reads it, while `sessionStorage` is keyed by origin
+// and survives a same-origin navigation. It never carries the Discord access
+// token or the registration handle, only the safe {id,name,owner} list. The
+// list travels in a JSON data block, and the script parses it and
+// re-serializes it with the browser's own JSON.stringify before handing it to
+// sessionStorage.setItem. The script is a constant so that the response can
+// permit exactly it by hash (http/inlineScriptPolicy.js).
 //
-// Fix round 2 (Priority 3): the sessionStorage.setItem call itself is
-// wrapped in try/catch, matching the guard readOwnedGuilds() (the read
-// side, discordHostedBotApi.ts) already has. In any browser context where
-// storage access throws (blocked/partitioned third-party-ish storage in
-// some private-browsing modes, storage quota, etc.), an unguarded
-// sessionStorage.setItem would throw INSIDE this inline script, which
-// aborts the script before the following window.location.replace("/") --
-// stranding the operator on a blank callback page with no way forward
-// except the <noscript> fallback link (which requires JS to be disabled
-// entirely, not just storage). The navigation must always happen
-// regardless of whether the stash succeeded; readOwnedGuilds() already
-// degrades to [] on a missing/malformed value, so a failed stash here just
-// means an empty guild picker on the other side, not a stranded page.
+// The sessionStorage.setItem call is wrapped in try/catch, matching the guard
+// readOwnedGuilds() (the read side, discordHostedBotApi.ts) has. Where storage
+// access throws (blocked or partitioned storage, private-browsing modes,
+// quota), an unguarded setItem would throw INSIDE this inline script, abort it
+// before window.location.replace("/"), and strand the operator on a blank
+// callback page (the <noscript> fallback link only helps when JS is disabled
+// entirely). The navigation must happen whether or not the stash succeeded;
+// readOwnedGuilds() degrades to [] on a missing or malformed value, so a failed
+// stash just means an empty guild picker on the other side.
 export const HOSTED_BOT_OAUTH_RETURN_SCRIPT = 'try { var data = document.getElementById("hosted-bot-owned-guilds"); sessionStorage.setItem("hostedBotOwnedGuilds", JSON.stringify(JSON.parse(data.textContent))); } catch (e) {} window.location.replace("/");';
 
 export function hostedBotOAuthReturnPage(ownedGuilds) {
