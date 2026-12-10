@@ -41,6 +41,8 @@ function makeKey(overrides: Partial<ApiKey> = {}): ApiKey {
     expiresAt: null,
     lastUsedAt: null,
     lastUsedIp: null,
+    lastDeniedAt: null,
+    lastDeniedAction: null,
     rateLimitPerMinute: 60,
     expired: false,
     ...overrides
@@ -632,4 +634,47 @@ test("Clear All also removes permissions hidden by a search", async () => {
   expect(screen.getByText("0 of 4 selected")).toBeVisible();
   fireEvent.change(screen.getByRole("searchbox", { name: "Search permissions" }), { target: { value: "" } });
   expect(screen.getByLabelText(/None.*no access to players/i)).toBeChecked();
+});
+
+describe("the refusal row", () => {
+const DENIED = { lastDeniedAt: "2026-12-10T08:13:16.000Z", lastDeniedAction: "bases:export-backup" };
+
+test("shows a key's last refused permission in a full-width row under it", async () => {
+  renderSection([makeKey({ id: "a1", name: "Backup job", ...DENIED }), makeKey({ id: "b2", name: "Grafana" })]);
+  const notice = await screen.findByRole("status");
+  expect(within(notice).getByText("bases:export-backup")).toBeVisible();
+  expect(within(notice).getByText("Last refused request")).toBeVisible();
+  expect(within(notice).getByText(new Date(DENIED.lastDeniedAt).toLocaleString())).toBeVisible();
+  // One row, spanning the table, directly after its key's row.
+  const cell = notice.closest("td")!;
+  expect(cell).toHaveAttribute("colspan");
+  const keyRow = cell.closest("tr")!.previousElementSibling as HTMLElement;
+  expect(within(keyRow).getByText("Backup job")).toBeVisible();
+  expect(screen.getAllByRole("status")).toHaveLength(1);
+});
+
+test("shows no refusal row for a key that was never refused", async () => {
+  renderSection([makeKey({ name: "Grafana" })]);
+  await screen.findByText("Grafana");
+  expect(screen.queryByRole("status")).toBeNull();
+  expect(screen.queryByText("Last refused request")).toBeNull();
+});
+
+test("Dismiss sends only clearLastDenied and removes the row", async () => {
+  renderSection([makeKey({ name: "Backup job", ...DENIED })]);
+  mocked.update.mockResolvedValue({ key: makeKey({ name: "Backup job" }) });
+
+  fireEvent.click(await screen.findByRole("button", { name: "Dismiss the refusal for Backup job" }));
+  await waitFor(() => expect(mocked.update).toHaveBeenCalledWith("7f3c1a9b", { clearLastDenied: true }));
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+});
+
+test("a failed Dismiss keeps the row and says why", async () => {
+  renderSection([makeKey({ name: "Backup job", ...DENIED })]);
+  mocked.update.mockRejectedValue(new Error("That API key no longer exists."));
+
+  fireEvent.click(await screen.findByRole("button", { name: "Dismiss the refusal for Backup job" }));
+  expect(await screen.findByText("That API key no longer exists.")).toBeVisible();
+  expect(screen.getByRole("status")).toBeVisible();
+});
 });

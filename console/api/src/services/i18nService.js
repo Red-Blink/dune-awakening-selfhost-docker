@@ -2143,9 +2143,15 @@ export function isPublicOrMeshI18nRoute(path, method = "GET") {
   return false;
 }
 
-function enforceProtectedI18nRouteGate({ req, res, path, config, auth, apiKeys, json }) {
+function enforceProtectedI18nRouteGate({ req, res, path, config, auth, apiKeys, refuseApiKeyScope, json }) {
   const method = req?.method || "GET";
   const action = actionForRoute(path, method) || "settings:write";
+  // server.js passes its refusal recorder so these 403s are audited like the
+  // main gate's; the bare response remains for callers that do not.
+  const refuseKey = (key) => {
+    if (typeof refuseApiKeyScope === "function") refuseApiKeyScope(req, res, json, key, action);
+    else json(res, 403, { error: "This API key is not permitted to use this endpoint." });
+  };
 
   // 1. Check Bearer API key authentication if present
   const authHeader = String(req?.headers?.authorization || "").trim();
@@ -2162,7 +2168,9 @@ function enforceProtectedI18nRouteGate({ req, res, path, config, auth, apiKeys, 
           return null;
         }
         if (typeof apiKeys.allows === "function" && !apiKeys.allows(bearer.key, action)) {
-          json(res, 403, { error: "This API key is not permitted to use this endpoint." });
+          // Set first: the audit row reads the principal from req.authSession.
+          req.authSession = bearer.session;
+          refuseKey(bearer.key);
           return null;
         }
         req.authSession = bearer.session;
@@ -2178,7 +2186,7 @@ function enforceProtectedI18nRouteGate({ req, res, path, config, auth, apiKeys, 
 
   if (req?.authApiKey) {
     if (apiKeys && typeof apiKeys.allows === "function" && !apiKeys.allows(req.authApiKey, action)) {
-      json(res, 403, { error: "This API key is not permitted to use this endpoint." });
+      refuseKey(req.authApiKey);
       return null;
     }
   }
@@ -2259,7 +2267,7 @@ function getCachedSanitizedReviewedMap(db, code) {
   return sanitized;
 }
 
-export async function handleI18nRoute({ req, res, path, url, config, auth, apiKeys, readJson, json, fetchImpl = globalThis.fetch }) {
+export async function handleI18nRoute({ req, res, path, url, config, auth, apiKeys, refuseApiKeyScope, readJson, json, fetchImpl = globalThis.fetch }) {
   try {
     // Public strictly read-only endpoints (never trigger provider work or state changes)
     if (path === "/api/i18n/languages" && req.method === "GET") {
@@ -2318,7 +2326,7 @@ export async function handleI18nRoute({ req, res, path, url, config, auth, apiKe
     }
 
     if (path === '/api/i18n/suggestions' && req.method === 'POST') {
-      const session = enforceProtectedI18nRouteGate({req,res,path,config,auth,apiKeys,json});
+      const session = enforceProtectedI18nRouteGate({ req, res, path, config, auth, apiKeys, refuseApiKeyScope, json });
       if (!session) return;
       const input = (await readJson(req)) || {};
       const langUpper = String(input.lang || '').toUpperCase();
@@ -2341,7 +2349,7 @@ export async function handleI18nRoute({ req, res, path, url, config, auth, apiKe
       (path === "/api/i18n/sync-all" && req.method === "POST") ||
       (path === "/api/i18n/settings" && req.method === "POST")
     ) {
-      const session = enforceProtectedI18nRouteGate({ req, res, path, config, auth, apiKeys, json });
+      const session = enforceProtectedI18nRouteGate({ req, res, path, config, auth, apiKeys, refuseApiKeyScope, json });
       if (!session) return;
 
       if (path === "/api/i18n/translate" && req.method === "POST") {

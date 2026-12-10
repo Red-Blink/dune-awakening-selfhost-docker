@@ -298,6 +298,13 @@ survive restarts until revoked. Revocation therefore deletes from the file, not 
 - **Enable / disable** — a temporary off switch that keeps the key and its scopes. A disabled
   key is refused with `401`.
 - **Revoke** — permanent. Confirmed through a dialog, and audited.
+- **Last refused request** — a key with a recorded refusal shows a full-width row directly under
+  it: the refused action, the time, and "The key did not have this permission when the request
+  arrived.", with a Dismiss button. Every refused request is recorded (refusals are not
+  throttled here), saved with the same buffered write as last-used, so it can lag by up to about
+  a minute. Unknown routes do not create this row. The row clears when the key's scopes are
+  edited through the API, or when Dismiss is pressed. Settings cannot edit an existing key's
+  scopes, so Dismiss is how the warning is cleared there.
 - **Last used** — timestamp and client address, shown in the list so an unused key is obvious
   before you revoke it.
 
@@ -347,5 +354,53 @@ than on an address; only the recorded last-used IP is affected.
 - Create, update and revoke are written to the audit log
   (`runtime/generated/web-admin-audit.jsonl`) as `settings.api-key-create`,
   `settings.api-key-update` and `settings.api-key-revoke`. Create records the key id, name and
-  scopes; update records those plus `enabled`; revoke records only the id and name. Key
-  material is never logged.
+  scopes; update records those plus `enabled`, along with `previousScopes` and `previousEnabled`
+  (the values before the edit), and `clearedLastDenied` (the action that was dismissed) when the
+  update was a Dismiss; revoke records only the id and name. Key material is never logged.
+
+### Refused requests
+
+A key that authenticates but whose scopes do not grant the route's action gets `403`:
+
+```json
+{"error": "This API key is not permitted to use this endpoint.", "code": "api_key_scope", "action": "bases:export-backup"}
+```
+
+`action` names only the action that was refused. Only a key whose secret verified receives this body, and it never
+names the key's other scopes. A path the console has no action for gets `403` with
+`{"error": "This endpoint does not exist or cannot be called with an API key.", "code": "api_key_unknown_route"}`.
+Browser sessions see no change.
+
+Each refusal and each rate-limit `429` is written to `runtime/generated/web-admin-audit.jsonl`:
+
+- `auth.api-key-denied` records `keyId`, `keyName`, `action` (null for an unknown route) and
+  `granted`, the key's level for that action's namespace at the time: a level such as `"write"`,
+  a list of actions, or null. Unknown routes omit `granted` and carry `reason: "unknown_route"`.
+- `auth.api-key-rate-limited` records `keyId`, `keyName`, `limitPerMinute`, and `ceiling`
+  (`"key"` or `"global"`).
+
+Both carry `suppressed` and `instance`. Rows are throttled to one per key and action every 60
+seconds (per key and route for unknown routes; per key for rate limits). The next row's
+`suppressed` counts the refusals swallowed in between. Every request still receives its `403`
+or `429`.
+
+`instance` is `{host, pid, startedAt, version}` of the console process that wrote the row, so
+rows from two consoles sharing `runtime/generated`, or from before and after a restart, can be
+told apart.
+
+The same throttle applies to stdout (`docker logs`):
+
+- `API key "<name>" (<id>) refused <action> on <METHOD> <path>`, with "an unknown route" in
+  place of the action for unknown routes, and ` (N more suppressed)` appended when N > 0.
+- `API key "<name>" (<id>) hit its limit of <N>/min on <METHOD> <path>`, or
+  `... hit the shared API key limit on <METHOD> <path>`.
+
+Paths are logged without the query string. At startup the console also prints
+`Console <version> started; <N> API keys loaded`, so the log shows each restart and how many keys it loaded.
+
+The console reads `runtime/secrets/api-keys.json` only at startup. Changes made through Settings
+or the API apply immediately. A change written to the file any other way (restore, copy, hand
+edit, a second console) is not seen until the console restarts. On a refusal the console checks
+whether the file changed since it loaded or last wrote it. If it did, the audit row carries
+`storeChangedOnDisk: true`, and the stdout line ends with "; the API key file changed on disk
+since this console loaded it, restart the console to apply it".

@@ -4288,7 +4288,9 @@
     "Searching Players…",
     "Send the same private message to each selected player on their next login.",
     "Server Broadcast",
-    "for the character's name."
+    "for the character's name.",
+    "Last refused request",
+    "The key did not have this permission when the request arrived."
   ],
   "translations": {
     "FR": {

@@ -57,6 +57,8 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 | GET | `/api/setup/tasks/{id}/stream` | Stream task output (SSE) | `id` (string) |
 | GET | `/api/setup/community-stats` | Public numbers from the DuneDocker.app server directory for the setup wizard's welcome step: `{ available, total, counted, online, playersOnline, regions, featured[] (name, region, playersOnline, capacity; top 4 online by players), updatedAt, directoryUrl }`. Fetched server-side (`DUNE_PUBLIC_DIRECTORY_URL`, at most 20 pages of 100), cached 10 minutes; nothing about this host is sent. A failed fetch answers `{ available: false }` (or the last good answer) and is not retried for 2 minutes. Requires `setup:read` | None |
 
+An API key refused by its scopes gets `403` with `{"error": "This API key is not permitted to use this endpoint.", "code": "api_key_scope", "action": "<action>"}`. A path with no action gets `403` with `{"error": "This endpoint does not exist or cannot be called with an API key.", "code": "api_key_unknown_route"}`. Refusals and rate-limit responses are audited; see [API Keys: Refused requests](api-keys.md#refused-requests).
+
 ---
 
 ## Server Operations
@@ -1318,10 +1320,10 @@ Named, revocable bearer credentials for calling this API from outside the browse
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/settings/api-keys` | List API keys, without any secret or hash | None |
+| GET | `/api/settings/api-keys` | List API keys, without any secret or hash. Each key carries `lastDeniedAt` and `lastDeniedAction` (both null when unset) | None |
 | GET | `/api/settings/api-keys/catalog` | List the namespaces a key can be scoped to, and whether each supports writes | None |
 | POST | `/api/settings/api-keys` | Create a key. Returns the full key once, in `secret` | `name`, `scopes?` (map of namespace to `"read"` \| `"write"`, or to an array of explicit action names; only the array form can grant actions a level never covers, such as `backups:download-system`), `expiresAt?` (ISO date or null), `rateLimitPerMinute?` (1-10000, default 60) |
-| PUT | `/api/settings/api-keys/{id}` | Update a key. `scopes` replaces wholesale | `id`, `name?`, `scopes?`, `enabled?`, `expiresAt?`, `rateLimitPerMinute?` |
+| PUT | `/api/settings/api-keys/{id}` | Update a key. `scopes` replaces wholesale. The response carries `lastDeniedAt` and `lastDeniedAction` (both null when unset) | `id`, `name?`, `scopes?`, `enabled?`, `expiresAt?`, `rateLimitPerMinute?`, `clearLastDenied?` (`true` dismisses the recorded refusal; any other value is a 400) |
 | DELETE | `/api/settings/api-keys/{id}` | Revoke a key permanently | `id` |
 
 These five routes map to `settings:read` and `settings:write`, and the `settings` namespace is permanently denied to API keys — so a key can never list, create, or revoke keys, including itself. Key management is a browser-session operation only.

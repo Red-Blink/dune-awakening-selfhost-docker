@@ -6,7 +6,7 @@
 // returned exactly once, at creation, and cannot be recovered afterwards.
 
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { existsSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, statSync } from "node:fs";
 import { clampInt, writeJsonAtomic } from "./jsonStore.js";
 import {
   KEY_DENIED_NAMESPACES,
@@ -152,12 +152,20 @@ export function publicKey(record, expired = false) {
     expiresAt: record.expiresAt || null,
     lastUsedAt: record.lastUsedAt || null,
     lastUsedIp: record.lastUsedIp || null,
+    lastDeniedAt: record.lastDeniedAt || null,
+    lastDeniedAction: record.lastDeniedAction || null,
     rateLimitPerMinute: record.rateLimitPerMinute || DEFAULT_RATE_LIMIT_PER_MINUTE
   };
 }
 
 export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST_USED_FLUSH_MS } = {}) {
   let state = load();
+  // What the file looked like when this process last read or wrote it. The
+  // store never re-reads the file, so a change made behind its back (a
+  // restore, a copy, a second console) is invisible until restart; refusals
+  // compare against this to say so.
+  let diskStamp = readStamp();
+  // Buffered last-used and last-denied fields per key id, flushed together.
   const pendingLastUsed = new Map();
   let flushTimer = null;
 
@@ -245,6 +253,24 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
 
   function persist() {
     writeJsonAtomic(file, state, 0o600);
+    diskStamp = readStamp();
+  }
+
+  function readStamp() {
+    if (!file) return null;
+    try {
+      const stats = statSync(file);
+      return { mtimeMs: stats.mtimeMs, size: stats.size };
+    } catch {
+      return null;
+    }
+  }
+
+  function changedOnDisk() {
+    if (!file) return false;
+    const current = readStamp();
+    if (!current || !diskStamp) return Boolean(current) !== Boolean(diskStamp);
+    return current.mtimeMs !== diskStamp.mtimeMs || current.size !== diskStamp.size;
   }
 
   function byId(id) {
@@ -290,6 +316,8 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
         expiresAt: validateExpiry(expiresAt, now()),
         lastUsedAt: null,
         lastUsedIp: null,
+        lastDeniedAt: null,
+        lastDeniedAction: null,
         rateLimitPerMinute: validateRateLimit(rateLimitPerMinute),
         prefix: `${KEY_PREFIX}${id}`,
         hash: hashSecret(secret)
@@ -320,6 +348,17 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
       if (patch.name !== undefined) staged.name = validateName(patch.name);
       // Wholesale replacement, never a merge: omitting a namespace revokes it.
       if (patch.scopes !== undefined) staged.scopes = normalizeScopes(patch.scopes);
+      if (patch.clearLastDenied !== undefined && patch.clearLastDenied !== true) {
+        throw badRequest("clearLastDenied must be true when given.");
+      }
+      // A refusal describes the old grant, so editing the scopes clears the
+      // Settings warning too. Dismiss clears it without an edit: Settings
+      // cannot change an existing key's scopes, and a refusal caused by a
+      // stale console has nothing to fix in the key.
+      if (patch.scopes !== undefined || patch.clearLastDenied === true) {
+        staged.lastDeniedAt = null;
+        staged.lastDeniedAction = null;
+      }
       if (patch.enabled !== undefined) {
         // `=== true` would turn {"enabled":"true"} into DISABLED and report 200.
         if (typeof patch.enabled !== "boolean") throw badRequest("Enabled must be true or false.");
@@ -337,12 +376,21 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
       // The shallow copy restores changed fields but cannot remove one that was
       // absent before, and validRecord only requires id and hash.
       const added = Object.keys(staged).filter((field) => !(field in record));
+      // Drop a buffered denial too, or the next flush would restore the
+      // warning this edit just cleared.
+      const bufferedBefore = pendingLastUsed.get(id);
+      if ("lastDeniedAt" in staged && bufferedBefore) {
+        const { lastDeniedAt, lastDeniedAction, ...rest } = bufferedBefore;
+        if (Object.keys(rest).length) pendingLastUsed.set(id, rest);
+        else pendingLastUsed.delete(id);
+      }
       Object.assign(record, staged);
       try {
         persist();
       } catch (error) {
         Object.assign(record, before);
         for (const field of added) delete record[field];
+        if (bufferedBefore) pendingLastUsed.set(id, bufferedBefore);
         throw error;
       }
       return publicKey(record, isExpired(record));
@@ -406,8 +454,18 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
   }
 
   function recordUse(id, ip) {
+    buffer(id, { lastUsedAt: new Date(now()).toISOString(), lastUsedIp: ip || null });
+  }
+
+  // The most recent scope refusal, shown in Settings until the key's scopes
+  // are edited. Buffered with last-used: same fsync trade-off.
+  function recordDenial(id, action) {
+    buffer(id, { lastDeniedAt: new Date(now()).toISOString(), lastDeniedAction: String(action || "") || null });
+  }
+
+  function buffer(id, fields) {
     if (!byId(id)) return;
-    pendingLastUsed.set(id, { lastUsedAt: new Date(now()).toISOString(), lastUsedIp: ip || null });
+    pendingLastUsed.set(id, { ...pendingLastUsed.get(id), ...fields });
     if (flushTimer) return;
     flushTimer = setTimeout(() => {
       flushTimer = null;
@@ -423,9 +481,9 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
       for (const [id, usage] of pendingLastUsed) {
         const record = byId(id);
         if (!record) continue;
-        applied.push([id, usage, { lastUsedAt: record.lastUsedAt, lastUsedIp: record.lastUsedIp }]);
-        record.lastUsedAt = usage.lastUsedAt;
-        record.lastUsedIp = usage.lastUsedIp;
+        const previous = Object.fromEntries(Object.keys(usage).map((field) => [field, record[field]]));
+        applied.push([id, usage, previous]);
+        Object.assign(record, usage);
       }
       if (!applied.length) {
         pendingLastUsed.clear();
@@ -461,6 +519,8 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
     authenticate,
     allows: keyAllows,
     recordUse,
+    recordDenial,
+    changedOnDisk,
     flushLastUsed,
     scopesGrantAnything
   };

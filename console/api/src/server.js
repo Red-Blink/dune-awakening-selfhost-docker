@@ -11,6 +11,7 @@ import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./confi
 import { createAuth, setSessionCookie, clearSessionCookie, json, withSecurityHeaders } from "./auth.js";
 import { createLoginRateLimiter, createMutationRateLimiter, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
+import { createApiKeyDenialRecorder } from "./apiKeyDenials.js";
 import { scopeCatalog } from "./apiKeyScopes.js";
 import { createBridgeRateLimiter } from "./bridgeRateLimit.js";
 import { createInFlightShare } from "./inFlightShare.js";
@@ -210,6 +211,8 @@ function shouldNoteApiKeyAuthThrottle(failureKey, at = Date.now()) {
   return true;
 }
 const apiKeys = createApiKeyStore({ file: config.apiKeysFile });
+// Every API key refusal (scope, unknown route, rate limit) goes through here.
+const apiKeyDenials = createApiKeyDenialRecorder({ audit, config, apiKeys });
 const realtime = createRealtime();
 const realtimeAgent = createRealtimeAgent({ repoRoot: config.repoRoot, health: () => realtime.health() });
 const encryptedApi = createEncryptedApi({ repoRoot: config.repoRoot });
@@ -417,6 +420,9 @@ const server = createServer(async (req, res) => {
   }
 }).listen(config.port, config.host, () => {
   console.log(`${config.appName} API listening on http://${config.host}:${server.address().port}`);
+  // Its own line: tests and outside scripts parse the URL out of the one above.
+  const keyCount = apiKeys.list().length;
+  console.log(`Console ${config.version} started; ${keyCount} API key${keyCount === 1 ? "" : "s"} loaded`);
   if (config.host === "0.0.0.0") {
     console.warn("Warning: ADMIN_BIND_HOST is 0.0.0.0 — the Web Console is reachable on all network interfaces.");
     console.warn("Set ADMIN_BIND_HOST to a specific LAN IP and/or set ADMIN_ALLOWED_IPS to restrict access.");
@@ -742,7 +748,7 @@ function requireAction(req, res, action) {
     return false;
   }
   if (req.authApiKey && !apiKeys.allows(req.authApiKey, action)) {
-    json(res, 403, { error: "This API key is not permitted to use this endpoint." });
+    apiKeyDenials.refuse(req, res, json, req.authApiKey, action);
     return false;
   }
   return true;
@@ -787,7 +793,7 @@ async function handleApi(req, res) {
     return handleDiscordAdapterRoute({ req, res, path, config, readJson, json, db });
   }
   if (isPublicOrMeshI18nRoute(path, req.method)) {
-    return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, readJson, json });
+    return handleI18nRoute({ req, res, path, url, config, auth, apiKeys, refuseApiKeyScope: apiKeyDenials.refuse, readJson, json });
   }
 
   // Runs BEFORE requireAuth: that couples session lookup with a CSRF check,
@@ -822,6 +828,7 @@ async function handleApi(req, res) {
   if (bearer) {
     const rate = apiKeyRateLimiter.record(bearer.key.id, bearer.key.rateLimitPerMinute);
     if (!rate.allowed) {
+      apiKeyDenials.rateLimited(req, bearer.key, rate);
       return json(res, 429, { error: "This API key has exceeded its request limit. Try again shortly." }, { "retry-after": String(rate.retryAfterSeconds) });
     }
   }
@@ -836,6 +843,9 @@ async function handleApi(req, res) {
   req.authApiKey = bearer?.key || null;
 
   const action = actionForRoute(path, req.method);
+  // A key gets its own answer for a route the console does not know: the
+  // account message below sent key owners looking at the wrong thing.
+  if (bearer && !action) return apiKeyDenials.refuse(req, res, json, bearer.key, null);
   if (!action || !evaluate(session, action)) {
     return json(res, 403, { error: "Your account does not have permission to access this resource." });
   }
@@ -845,7 +855,7 @@ async function handleApi(req, res) {
   // reach the routes below that mint, list or revoke keys.
   if (bearer) {
     if (!apiKeys.allows(bearer.key, action)) {
-      return json(res, 403, { error: "This API key is not permitted to use this endpoint." });
+      return apiKeyDenials.refuse(req, res, json, bearer.key, action);
     }
     apiKeys.recordUse(bearer.key.id, remoteIpOf(req));
   }
@@ -3376,12 +3386,22 @@ async function apiKeyItemRoute(req, res, path) {
   if (req.method === "PUT") {
     const body = await readJson(req);
     const patch = {};
-    for (const field of ["name", "scopes", "enabled", "expiresAt", "rateLimitPerMinute"]) {
+    for (const field of ["name", "scopes", "enabled", "expiresAt", "rateLimitPerMinute", "clearLastDenied"]) {
       if (body[field] !== undefined) patch[field] = body[field];
     }
+    // Read first so the row shows what the edit changed, not only the result.
+    const previous = apiKeys.get(id);
     const updated = await apiKeys.update(id, patch);
     if (!updated) return json(res, 404, { error: "That API key no longer exists." });
-    audit(config, req, "settings.api-key-update", { id: updated.id, name: updated.name, scopes: updated.scopes, enabled: updated.enabled });
+    audit(config, req, "settings.api-key-update", {
+      id: updated.id,
+      name: updated.name,
+      scopes: updated.scopes,
+      enabled: updated.enabled,
+      previousScopes: previous?.scopes ?? null,
+      previousEnabled: previous?.enabled ?? null,
+      ...(patch.clearLastDenied === true ? { clearedLastDenied: previous?.lastDeniedAction ?? null } : {})
+    });
     return json(res, 200, { key: updated });
   }
 
