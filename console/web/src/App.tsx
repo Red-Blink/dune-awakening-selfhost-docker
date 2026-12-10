@@ -543,7 +543,7 @@ export function App() {
     } catch { return null; }
   });
   const [discordSetupRequested] = useState(() => Boolean(discordSetupReturnMarker) || new URLSearchParams(window.location.search).has("discordSetup"));
-  // #643: read once (see discordSetupReturnMarker above), passed to SettingsPanel
+  // Read once (see discordSetupReturnMarker above), passed to SettingsPanel
   // to auto-expand its embedded Discord wizard on mount; SettingsPanel calls
   // onDiscordSetupAutoOpened() once it has, so a later remount (navigate away
   // from Settings and back) never re-triggers the auto-open.
@@ -581,7 +581,7 @@ export function App() {
   // sends the operator to Updates to install them. A nonce rather than a
   // boolean so a second failure re-triggers it after the first was handled.
   const [installGameFilesRequest, setInstallGameFilesRequest] = useState(0);
-  // #643: the one-shot Settings redirect for a reconfiguration Discord round-trip
+  // The one-shot Settings redirect for a reconfiguration Discord round-trip
   // (see discordSetupReturnMarker above) -- must run after useActiveTab so setTab
   // is already defined; deliberately outside any other effect's deps.
   useEffect(() => {
@@ -909,7 +909,7 @@ export function App() {
       // included a code. Throwing unconditionally rendered both through the
       // same shared, red-styled .error paragraph used for genuine failures,
       // which at a glance looked identical to the password having been
-      // rejected (live-testing finding). Only throw for the real failure;
+      // rejected. Only throw for the real failure;
       // the neutral first-time prompt is shown by the login-totp-hint
       // paragraph below instead.
       if (codeAttempted) throw new Error(String(result.error || "That code was not accepted."));

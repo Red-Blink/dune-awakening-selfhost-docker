@@ -35,7 +35,7 @@ type HostApp = {
   playerRoleIds: string;
   requireMfa: boolean;
 };
-// #643: set immediately before navigating to the setup-mode OAuth round-trip
+// Set immediately before navigating to the setup-mode OAuth round-trip
 // when embedded, so App.tsx can tell a RECONFIGURATION return (from an
 // already-authenticated Settings session) apart from the pre-login first-run
 // flow, which lands on the identical "/?discordSetup=done" URL but must keep
@@ -45,13 +45,13 @@ type Props = {
   onDone: () => void;
   onCancel: () => void;
   onConfigureHttps?: () => void;
-  // #643: true when mounted inside Settings (an already-authenticated owner
+  // True when mounted inside Settings (an already-authenticated owner
   // reconfiguring) rather than the standalone pre-login flow. Changes: the
   // OAuth link sets DISCORD_SETUP_RETURN_MARKER first; "done"/restart copy
   // stops claiming the operator is being signed back in (they never left);
   // a "Change Application Credentials" affordance appears once configured,
-  // since this is the only reachable path to rotate the secret once §643 has
-  // replaced SettingsPanel's old always-editable manual form.
+  // since this is the only reachable path to rotate the secret now that
+  // SettingsPanel no longer has an always-editable manual form.
   embedded?: boolean;
 };
 
@@ -72,11 +72,11 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
   const [error, setError] = useState("");
   const [done, setDone] = useState<{ guild: string; owner: string } | null>(null);
   const [restarting, setRestarting] = useState(false);
-  // #641: which path the connect step's guided flow is on. Deliberately NOT
+  // Which path the connect step's guided flow is on. Deliberately NOT
   // derived from server state, unlike everything else in this component --
   // a same-session refresh resets this to "unset", costing one redundant
-  // click (both paths converge on the identical form) -- see the design's
-  // §4.1 note on why this is an accepted, bounded exception.
+  // click (both paths converge on the identical form). That is an accepted,
+  // bounded exception.
   const [appPath, setAppPath] = useState<"unset" | "have-app" | "need-app">("unset");
   const [formClientId, setFormClientId] = useState("");
   const [formClientSecret, setFormClientSecret] = useState("");
@@ -86,7 +86,7 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
   // "restart required" prompt is tracked independently of server state.
   const [appSaved, setAppSaved] = useState(false);
   const [returnedFromDiscord, setReturnedFromDiscord] = useState(false);
-  // #643 §4.2: forces the connect (credential-entry) form back open from the
+  // Forces the connect (credential-entry) form back open from the
   // authorize/map steps, for an operator rotating an already-configured
   // application's credentials -- normal step derivation below has no other
   // way to reach that form once app.configured is true.
@@ -129,11 +129,9 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
         secretSaved: Boolean(c["_discordOAuthSecretSaved"]),
         configured: Boolean(settings.value.config?.discordSetupApplicationReady ?? settings.value.config?.discordOAuthAppConfigured),
         mappingConfigured: Boolean(settings.value.config?.discordOAuthConfigured),
-        // #643 §4.3: pre-fill from whatever the host already has, matching
-        // what SettingsPanel's old manual form did correctly (and this
-        // wizard's own map step did NOT -- reopening it from Settings would
-        // otherwise silently flip "Require Discord 2FA" back on for an
-        // install that has it off, or force re-typing role IDs from memory).
+        // Pre-fill from whatever the host already has, so reopening the map step
+        // from Settings does not silently flip "Require Discord 2FA" back on for
+        // an install that has it off, or force re-typing role IDs from memory.
         adminRoleIds: c["DISCORD_CONSOLE_ADMIN_ROLE_IDS"] || "",
         moderatorRoleIds: c["DISCORD_CONSOLE_MODERATOR_ROLE_IDS"] || "",
         playerRoleIds: c["DISCORD_CONSOLE_PLAYER_ROLE_IDS"] || "",
@@ -162,7 +160,7 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
     if (app?.clientId && !formClientId) setFormClientId(app.clientId);
   }, [app, formClientId]);
 
-  // #643 §4.3: same guard as formClientId above -- pre-fill the map step's
+  // Same guard as formClientId above -- pre-fill the map step's
   // role/MFA fields from already-saved config exactly once, never clobbering
   // input the operator has already started typing.
   const [roleFieldsPrefilled, setRoleFieldsPrefilled] = useState(false);
@@ -175,7 +173,7 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
     setRoleFieldsPrefilled(true);
   }, [app, roleFieldsPrefilled]);
 
-  // #641: soft, non-blocking "welcome back" signal for the "need-app" path --
+  // Soft, non-blocking "welcome back" signal for the "need-app" path --
   // same-origin window focus, not the child tab's .closed (cross-origin means
   // that's the only readable signal from that side, and it only ever says
   // "closed", never "finished"). This is cosmetic only: the form is fully
@@ -188,7 +186,7 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
     return () => window.removeEventListener("focus", onFocus);
   }, [appPath]);
 
-  // #641: the connect step's save -- sends ONLY the two keys this step
+  // The connect step's save -- sends ONLY the two keys this step
   // manages, never as blank strings for any other write-oauth-config field.
   // Sending the rest as "" (rather than omitting them) would recreate the
   // exact bug discordSetupFinalize's own comment already documents fixing
@@ -285,7 +283,7 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
       : "connect";
   const chosen = identity?.guilds.find((g) => g.id === guildId) || null;
 
-  // #643: embedded mode drops the full-page "login-screen" chrome -- this
+  // Embedded mode drops the full-page "login-screen" chrome -- this
   // renders inside Settings' own accordion body now, not as a standalone
   // page, and a second <h1> on top of the accordion's own heading would be
   // an a11y regression (two level-1 headings on the same page).
@@ -340,7 +338,7 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
               type="button"
               className="login-password-toggle"
               onClick={() => {
-                // #643 §4.2: reconfigure mode skips the "have an app / need
+                // Reconfigure mode skips the "have an app / need
                 // one" chooser entirely (a reconfiguring operator obviously
                 // already has one) -- so its own "Back" exits reconfigure
                 // back to authorize/map instead of landing on that chooser.
@@ -359,7 +357,7 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
               className="login-discord-button login-discord-button-secondary"
               href="/api/auth/discord/start?setup=1"
               onClick={() => {
-                // #643 §4.1: same marker as the authorize step's own
+                // Same marker as the authorize step's own
                 // "Continue with Discord" -- this link reaches the identical
                 // OAuth round-trip, just reframed for an operator who wants to
                 // update guild/role mapping rather than finish first-time setup.
@@ -381,7 +379,7 @@ export function DiscordSetupWizard({ onDone, onCancel, onConfigureHttps, embedde
               className="login-discord-button login-discord-button-primary"
               href="/api/auth/discord/start?setup=1"
               onClick={() => {
-                // #643 §4.1: must complete before the browser processes this
+                // Must complete before the browser processes this
                 // navigation -- a synchronous storage write inside a click
                 // handler always does, since the handler runs to completion
                 // first. Absent when !embedded, so the pre-login flow's
