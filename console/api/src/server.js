@@ -355,13 +355,16 @@ async function requireFreshTier3Proof(req, res, body, { auditUrl, action, actor 
 const qaUpdates = createQaUpdates(config, { auth });
 const loginRateLimiter = createLoginRateLimiter();
 // Separate bucket for re-proving the Tier 3 credential from an ALREADY
-// AUTHENTICATED session (password rotation, recovery-code regeneration).
+// AUTHENTICATED session: every requireFreshTier3Proof caller (password
+// rotation, recovery-code regeneration, TOTP enable/disable), plus the 2FA
+// enrollment confirm step, which keys its own per-session bucket here.
 //
 // These used to share the login limiter, which was documented as deliberate but
 // is a real denial-of-service path: the sharing let anyone holding a
 // stolen session cookie exhaust the login bucket -- and, at 32 failures, the
-// process-wide `__global__` bucket that recordSuccess never clears -- locking
-// every operator out of /api/auth/login, the only route back in. It also newly
+// process-wide `__global__` bucket (recordSuccess relieves it by one unit, but
+// not once it has tripped, so a tripped bucket serves its full block) --
+// locking every operator out of /api/auth/login, the only route back in. It also newly
 // exposed ADMIN_PASSWORD-managed installs, where adminPasswordRoute short-
 // circuits before the limiter and no authenticated route could previously burn
 // login budget at all.
