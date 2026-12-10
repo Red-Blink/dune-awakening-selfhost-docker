@@ -12,20 +12,25 @@ export const MARKET_BOT_DISABLE_BACKUPS_PHRASE = "DISABLE MARKET BOT BACKUPS";
 // summary, audit log, and Activity tab.
 export const SAFETY_BACKUP_SKIPPED_NOTE = " Safety backup skipped: disabled in Market Bot settings.";
 
-const DEFAULT_SETTINGS = Object.freeze({ safetyBackups: true, contentPacks: Object.freeze([]) });
+const DEFAULT_SETTINGS = Object.freeze({ safetyBackups: true, contentPacks: Object.freeze([]), vendorOnlyBuyback: false });
 
 export function marketBotSettingsPath(config) {
   return resolve(config.repoRoot, "runtime/generated/market-bot", "settings.json");
 }
 
 // Fails safe: a missing, corrupt, or hand-edited file keeps backups on and
-// content packs off. Only an explicit boolean false turns backups off.
+// content packs and vendor-only buyback off. Only an explicit boolean false
+// turns backups off; only an explicit true turns vendor-only buyback on.
 export function readMarketBotSettings(config) {
   const path = marketBotSettingsPath(config);
   if (!existsSync(path)) return defaultSettings();
   try {
     const parsed = JSON.parse(readFileSync(path, "utf8"));
-    return { safetyBackups: parsed?.safetyBackups !== false, contentPacks: readEnabledContentPacks(parsed?.contentPacks) };
+    return {
+      safetyBackups: parsed?.safetyBackups !== false,
+      contentPacks: readEnabledContentPacks(parsed?.contentPacks),
+      vendorOnlyBuyback: parsed?.vendorOnlyBuyback === true
+    };
   } catch {
     return defaultSettings();
   }
@@ -50,7 +55,9 @@ export function saveMarketBotSettings(config, payload = {}) {
     throw new Error(`Confirmation phrase required: ${MARKET_BOT_DISABLE_BACKUPS_PHRASE}`);
   }
   const contentPacks = payload.contentPacks === undefined ? previous.contentPacks : validateContentPacks(payload.contentPacks);
-  const next = { safetyBackups, contentPacks };
+  const vendorOnlyBuyback = payload.vendorOnlyBuyback === undefined ? previous.vendorOnlyBuyback : payload.vendorOnlyBuyback;
+  if (typeof vendorOnlyBuyback !== "boolean") throw new Error("vendorOnlyBuyback must be true or false.");
+  const next = { safetyBackups, contentPacks, vendorOnlyBuyback };
   writeJsonAtomic(marketBotSettingsPath(config), next);
   return next;
 }
