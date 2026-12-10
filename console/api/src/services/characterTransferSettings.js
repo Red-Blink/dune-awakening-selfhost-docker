@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import { markPublicError } from "../errorDisclosure.js";
 
 export const incomingCharacterTransferPolicies = [
   { value: 0, label: "Accept All Incoming" },
@@ -90,7 +91,7 @@ export async function saveAndApplyCharacterTransferSettings(config, payload, opt
       if (!transferKeys.every((key) => effective[key] === result.settings[key])) throw new Error("Settings differ.");
       return { ...result, applied: true };
     } catch {
-      const error = new Error("Settings were saved, but Director did not confirm live application. No services were restarted. Retry Save when Director is available.");
+      const error = markPublicError(new Error("Settings were saved, but Director did not confirm live application. No services were restarted. Retry Save when Director is available."));
       error.statusCode = 503;
       throw error;
     }

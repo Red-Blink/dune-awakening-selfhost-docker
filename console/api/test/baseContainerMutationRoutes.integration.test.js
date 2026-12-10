@@ -33,11 +33,12 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pgConnectionConfig, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
+import { getFreePort } from "../test-support/consoleHarness.js";
 
 const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO_ROOT = resolve(API_ROOT, "../..");
-const PORT = 21000 + ((process.pid + 2) % 20000);
-const BASE = `http://127.0.0.1:${PORT}`;
+let PORT;
+let BASE;
 
 const CLAIM_ACTOR = 40001;
 const BUILDING_ACTOR = 40002;
@@ -222,6 +223,11 @@ async function withServer(t, fn) {
     await pool.query(SEED);
 
     const repoRoot = makeRepoRoot();
+    // A PID-derived port can collide with a parallel HTTP fixture or an
+    // ephemeral PostgreSQL client connection. Allocate a real free port for
+    // each server instead of failing every case on the same occupied port.
+    PORT = await getFreePort();
+    BASE = `http://127.0.0.1:${PORT}`;
     const { child, ready, getOutput } = startServer(repoRoot, database);
     try {
       await ready;
@@ -360,12 +366,10 @@ test("real HTTP: give-item refuses to reach a refining-group container", async (
       quantity: 20
     });
     assert.equal(status, 400);
-    // CORRECTED 2026-08-19 (code-review follow-up, issue #347): this group
-    // check used to run in baseContainerOwnedStorageId (server.js), which
-    // shared one generic "given or filled into" wording across Give and
-    // Fill. It now runs inside resolveOwnedStorageContainer (duneDb.js),
-    // shared with Delete too, so the wording is action-specific ("given
-    // to" / "filled into" / "deleted from") via its actionLabel parameter.
+    // This group check runs inside resolveOwnedStorageContainer
+    // (duneDb.js), shared by Give, Fill and Delete, so the wording is
+    // action-specific ("given to" / "filled into" / "deleted from") via its
+    // actionLabel parameter.
     assert.match(body?.error || "", /can only be given to Storage containers/);
     assert.equal((await itemsIn(pool, REFINERY * 10)).length, 1, "the refinery's real inventory must be untouched");
   });

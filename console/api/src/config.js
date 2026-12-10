@@ -1,4 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync, chmodSync, statSync, chownSync } from "node:fs";
+import { parseRoleIdList, requiredMfaTiers, roleTierConflicts } from "./integrations/discord/roleTiers.js";
+import { loadSavedDiscordSettings, readEnvFileSettings } from "./integrations/discord/managedEnv.js";
 import { dirname, resolve } from "node:path";
 import { createHash, randomBytes } from "node:crypto";
 import { networkInterfaces } from "node:os";
@@ -39,6 +41,16 @@ export const APP_NAME = "Dune Docker Console";
 // field in this function, which genuinely are env-var-only with no
 // other source of truth -- confirmed those fields have no equivalent
 // in ENGINE_FIELDS/usersettings.json).
+// Reads a secret from an env value when set, else from a 0600 file (empty when neither).
+function readInlineOrFile(inline, file) {
+  if (inline) return String(inline).trim();
+  try {
+    return readFileSync(file, "utf8").trim();
+  } catch {
+    return "";
+  }
+}
+
 export function resolvePorts(env = process.env, repoRoot = process.cwd()) {
   const enginePorts = readEnginePortsFromProfile(repoRoot);
   const legacyEnginePorts = enginePorts.port === null || enginePorts.igwPort === null
@@ -187,6 +199,34 @@ function readEnginePortsFromLegacyUsersettings(repoRoot) {
   };
 }
 
+// Minutes -> ms. Unset = 60 minutes. "0" disables the cap. Anything else invalid
+// falls back to the default; a positive value below 5 is raised to 5 so a typo cannot
+// lock every Discord user out of a console they just signed in to.
+function sessionMaxAgeMs(value) {
+  if (value === undefined || value === null || String(value).trim() === "") return 60 * 60 * 1000;
+  const minutes = Number(value);
+  if (!Number.isFinite(minutes) || minutes < 0) {
+    console.warn(`DISCORD_SESSION_MAX_AGE_MINUTES=${JSON.stringify(String(value).slice(0, 40))} was ignored (it must be a number of minutes, 0 or more); using the default of 60 minutes.`);
+    return 60 * 60 * 1000;
+  }
+  return minutes === 0 ? 0 : Math.max(5, minutes) * 60 * 1000;
+}
+
+// Seconds. Unset = 30. Live re-validation cannot be turned off: "0", a negative number
+// or anything that is not a number keeps the default, because with it off a demoted or removed
+// user would keep their tier for the whole session cap. Positive values are raised to at least 5
+// so a typo cannot hammer Discord's API for every signed-in user.
+function sessionRevalidateMs(value) {
+  const defaultMs = 30 * 1000;
+  if (value === undefined || value === null || String(value).trim() === "") return defaultMs;
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    console.warn(`DISCORD_SESSION_REVALIDATE_SECONDS=${JSON.stringify(String(value).slice(0, 40))} was ignored (it must be a positive number of seconds); using the default of ${defaultMs / 1000} seconds. Live re-checking of Discord sessions cannot be turned off.`);
+    return defaultMs;
+  }
+  return Math.max(5, seconds) * 1000;
+}
+
 function portValue(value, fallback) {
   const parsed = Number(value || fallback);
   return Number.isInteger(parsed) && parsed > 0 && parsed <= 65535 ? parsed : fallback;
@@ -200,9 +240,60 @@ export function loadConfig() {
   mkdirSync(generatedDir, { recursive: true });
   mkdirSync(secretsDir, { recursive: true });
   repairRootOwnedHostState(repoRoot);
+  // Before anything below reads process.env: the container environment can be
+  // older than what Settings -> Discord Bot has saved since.
+  loadSavedDiscordSettings(repoRoot);
 
   const adminPasswordFile = resolve(secretsDir, "admin-web-password.txt");
   const adminPasswordEnvManaged = Boolean(process.env.ADMIN_PASSWORD);
+  // Same "env managed = read-only from Settings" contract as
+  // adminPasswordEnvManaged above: readInlineOrFile() below gives
+  // DISCORD_OAUTH_CLIENT_SECRET precedence over
+  // runtime/secrets/discord-oauth-client-secret.txt, so Settings' rotate/forget
+  // routes touching only the file would report success while the inline value
+  // stayed authoritative after a restart, and Forget would leave it fully live.
+  // Both routes refuse outright when this is true, matching
+  // adminPasswordEnvManaged's own precedent exactly rather than inventing a
+  // second convention.
+  const discordOAuthClientSecretEnvManaged = Boolean(process.env.DISCORD_OAUTH_CLIENT_SECRET);
+  // DISCORD_BOT_HANDOFF_SECRET has no Settings-UI rotate/forget route to guard
+  // the way the two flags above do -- it is read-only,
+  // `readInlineOrFile()`-sourced config -- so this flag exists purely to drive
+  // the boot-time warning below (env-var secrets are visible via
+  // `ps`/`/proc/<pid>/environ`; `_FILE`/runtime/secrets/ is preferred).
+  const discordBotHandoffSecretEnvManaged = Boolean(process.env.DISCORD_BOT_HANDOFF_SECRET);
+  // NOT an EnvManaged flag, deliberately -- reverted after a same-day self
+  // review found it was actively wrong for this specific secret, unlike its
+  // two siblings above. runtime/scripts/lib/console-secrets-env.sh's
+  // export_discord_hosted_bot_oauth_client_secret() re-exports THIS SECRET'S
+  // OWN FILE (the one POST /api/settings/discord-bot/oauth-secret writes) as
+  // this exact env var on every console restart/recreate -- the documented,
+  // sole intended path for this secret, unlike DISCORD_OAUTH_CLIENT_SECRET
+  // which genuinely supports direct .env configuration as a first-class
+  // alternative to the UI. An EnvManaged flag here can't tell "operator set a
+  // real env var" apart from "the shell auto-exported the file I'm trying to
+  // rotate right now" -- it would self-lock the Settings UI's rotate route
+  // permanently 400 after the very first successful UI-driven configuration,
+  // which is worse than the silent-no-op bug it was meant to fix (that bug
+  // requires an operator to bypass the UI and set the env var directly, a
+  // much rarer path for a secret this deployment model doesn't otherwise
+  // support setting that way).
+  const oauthHomeGuildId = /^\d{17,19}$/.test(process.env.DISCORD_HOME_GUILD_ID || "") ? process.env.DISCORD_HOME_GUILD_ID : "";
+  // "Disable Discord sign-in" writes .env, but a container that is only
+  // restarted (not recreated) keeps the environment it was created with. Either
+  // source saying "1" keeps sign-in disabled.
+  const discordOAuthDisabled = process.env.DISCORD_OAUTH_DISABLED === "1"
+    || envFileDisablesDiscordOAuth(repoRoot);
+  // Console-native role -> tier mapping (see rfc-console-auth.md). Each key is
+  // a comma-separated list of Discord role IDs; malformed entries are dropped,
+  // never fatal. "player" maps to the console's player tier (the companion bot's
+  // form calls the same field "Player Role").
+  // No "owner" key: Owner is the Discord server's owner, derived at sign-in.
+  const discordConsoleRoleTiers = {
+    admin: parseRoleIdList(process.env.DISCORD_CONSOLE_ADMIN_ROLE_IDS),
+    moderator: parseRoleIdList(process.env.DISCORD_CONSOLE_MODERATOR_ROLE_IDS),
+    player: parseRoleIdList(process.env.DISCORD_CONSOLE_PLAYER_ROLE_IDS),
+  };
   // The updater changes the marker before it restarts the Console. Keep the
   // badge for the running build until the new Console process starts.
   let qaPreviewSha = "";
@@ -242,7 +333,130 @@ export function loadConfig() {
     sessionSecret: getOrCreateSecret(resolve(secretsDir, "admin-web-session-secret.txt"), 48),
     adminPassword: process.env.ADMIN_PASSWORD || getOrCreateSecret(adminPasswordFile, 18),
     adminPasswordFile,
+    // Tier 3 password + mandatory TOTP (RFC docs/rfc-console-auth.md §2.3/§4).
+    // Off by default (Requirement 0): with the flag unset, password login is
+    // byte-identical to today (single factor), and the Settings UI doesn't
+    // even offer the feature. When set, TOTP is available but opt-in --
+    // enrollment is owner-initiated via POST /api/auth/2fa/enable (Settings ->
+    // Two-Factor Authentication), never forced on login (issue #665).
+    consoleTotpEnabled: process.env.CONSOLE_TOTP_ENABLED === "1",
+    // Real-client-IP rate-limit key. Empty by
+    // default -- every operator who never sets this sees byte-identical
+    // behavior (the raw socket address). Only exact IPs, not CIDRs: an
+    // operator's reverse proxy/tunnel daemon has one fixed address (loopback,
+    // or a docker network gateway/service IP), and getting IP-range matching
+    // wrong is itself a security bug, so this deliberately does not attempt it.
+    trustedProxyIps: String(process.env.CONSOLE_TRUSTED_PROXY_IPS || "")
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean),
+    secondFactorFile: resolve(generatedDir, "console-second-factor.json"),
+    // #690: the STATIC fallback only. The real, live issuer (SERVER_TITLE
+    // when an operator has set one) is computed per-request in the
+    // /api/auth/2fa/setup route handler (server.js) via
+    // readSetupConfigValues(), which reads .env directly -- baking it in
+    // here via process.env silently never worked, since
+    // docker-compose.web.yml's environment: passthrough doesn't (and
+    // shouldn't) carry every operator-set game-server value.
+    totpIssuer: APP_NAME,
+    discordSessionRevalidateMs: sessionRevalidateMs(process.env.DISCORD_SESSION_REVALIDATE_SECONDS),
+    // Absolute cap on a Discord-derived session (roles re-resolved at the next sign-in). 0 = off.
+    discordSessionMaxAgeMs: sessionMaxAgeMs(process.env.DISCORD_SESSION_MAX_AGE_MINUTES),
+    enrollmentSessionTtlMs: 10 * 60 * 1000, // §4: short-lived, non-renewable enrollment session
     adminPasswordEnvManaged,
+    discordOAuthClientSecretEnvManaged,
+    discordBotHandoffSecretEnvManaged,
+    // ---- Discord OAuth sign-in (Tier 1, see rfc-console-auth.md) ----
+    // "App configured" = the console can start an OAuth round-trip (setup mode
+    // uses this); "configured" additionally has a home guild, i.e. sign-in can
+    // actually decide a tier. Checked by the actual trimmed secret VALUE, not
+    // existsSync -- an empty or whitespace-only secret file (a botched write,
+    // a stray `touch`) used to still read as "configured" here while every
+    // real token exchange with Discord sent client_secret="" and silently
+    // failed.
+    //
+    // discordOAuthDisabled: an operator's own explicit soft-disable
+    // (Settings -> Discord OAuth -> Disable), distinct from "never configured."
+    // Gates BOTH booleans below -- gating discordOAuthConfigured alone would leave
+    // discordOAuthAppConfigured (and therefore the OAuth callback route and
+    // the setup-mode start route, which gate on THAT flag, not the other one)
+    // still reachable after "disable," which is not what "disabled" should
+    // mean at the API layer. All Discord OAuth config VALUES are deliberately
+    // preserved on disk when this is set (soft-disable, not a wipe -- see the
+    // disable route below); only reachability is gated here.
+    discordOAuthDisabled,
+    discordOAuthAppConfigured: Boolean(
+      !discordOAuthDisabled &&
+      process.env.DISCORD_OAUTH_CLIENT_ID &&
+      readInlineOrFile(process.env.DISCORD_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-oauth-client-secret.txt")) &&
+      process.env.DISCORD_OAUTH_REDIRECT_URI
+    ),
+    discordOAuthConfigured: Boolean(
+      !discordOAuthDisabled &&
+      process.env.DISCORD_OAUTH_CLIENT_ID &&
+      readInlineOrFile(process.env.DISCORD_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-oauth-client-secret.txt")) &&
+      process.env.DISCORD_OAUTH_REDIRECT_URI &&
+      oauthHomeGuildId
+    ),
+    discordOAuthClientId: process.env.DISCORD_OAUTH_CLIENT_ID || "",
+    discordOAuthClientSecret: readInlineOrFile(process.env.DISCORD_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-oauth-client-secret.txt")),
+    discordOAuthRedirectUri: process.env.DISCORD_OAUTH_REDIRECT_URI || "",
+    // "Connect to hosted bot" does not reuse
+    // discordOAuthClientId/discordOAuthClientSecret above (the
+    // console-sign-in app). Console sign-in and the hosted-bot connection
+    // are unrelated capabilities and must each work without the other
+    // configured at all. These are a fully independent Discord Application's
+    // credentials -- an operator can configure hosted-bot-connect without
+    // ever touching console sign-in, and vice versa. Same
+    // readInlineOrFile()/secrets-file convention as the sign-in secret
+    // above, just its own file so the two secrets are never conflated.
+    discordHostedBotOAuthClientId: process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID || "",
+    discordHostedBotOAuthClientSecret: readInlineOrFile(process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-hosted-bot-oauth-client-secret.txt")),
+    discordHostedBotOAuthRedirectUri: process.env.DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI || "",
+    // The hosted bot service's endpoints. An operator who uses a hosted bot
+    // service sets these five values (the register URL, the auto-invite start
+    // URL, the confirmation-status URL, the Discord redirect URI and the
+    // Discord Application ID); there is no built-in default, so a console
+    // that leaves them empty refuses the hosted-bot routes cleanly (see
+    // hostedServiceConfigured() in integrations/discord/autoInvite.js).
+    // Tests point them at a local fake listener.
+    // Console-registration endpoint (the direct registration call).
+    mentatBackendRegisterUrl: process.env.MENTAT_BACKEND_REGISTER_URL || "",
+    // The auto-invite flow's start endpoint. It is a separate value from the
+    // register URL above because this flow calls the service's proxy, which
+    // attaches its own hop-auth header, so the console never needs to hold the
+    // proxy's shared secret.
+    mentatLinkAutoInviteStartUrl: process.env.MENTAT_LINK_AUTO_INVITE_START_URL || "",
+    // The completion-signal poll target (same proxy and same reasoning as the
+    // start endpoint above).
+    mentatLinkConfirmationStatusUrl: process.env.MENTAT_LINK_CONFIRMATION_STATUS_URL || "",
+    // The redirect_uri embedded in the Discord authorize URL this flow builds
+    // (the hosted service's own callback route).
+    autoInviteDiscordRedirectUri: process.env.AUTO_INVITE_DISCORD_REDIRECT_URI || "",
+    // The Discord Application ID the one-click consent screen
+    // (autoInvite.js's buildAutoInviteAuthorizeUrl()) authorizes against: the
+    // application of the hosted bot the operator chose to use.
+    autoInviteDiscordClientId: process.env.AUTO_INVITE_DISCORD_CLIENT_ID || "",
+    discordOAuthApiBaseUrl: process.env.DISCORD_OAUTH_BASE_URL || "https://discord.com/api/v10",
+    discordOAuthAllowOwnerBootstrap: process.env.DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP === "1",
+    discordOAuthOwnerAllowlist: String(process.env.DISCORD_OAUTH_OWNER_ALLOWLIST || "").split(",").map((item) => item.trim()).filter((item) => /^\d{17,19}$/.test(item)),
+    discordHomeGuildId: oauthHomeGuildId,
+    discordConsoleRoleTiers,
+    // Separation of duties (see rfc-console-auth.md): non-empty means the
+    // mapping is unsound and Discord sign-in is refused until it is fixed.
+    discordConsoleRoleTierConflicts: roleTierConflicts(discordConsoleRoleTiers),
+    // Tiers that require the Discord ACCOUNT to have 2FA enabled.
+    // Unset or empty -> owner and admin, once a home guild is configured or the
+    // console's authenticator is enabled. "none" turns the gate off; password
+    // sign-in is not affected either way.
+    discordOAuthRequireMfaTiers: requiredMfaTiers(process.env.DISCORD_OAUTH_REQUIRE_MFA_TIERS, {
+      homeGuildId: oauthHomeGuildId,
+      totpEnabled: process.env.CONSOLE_TOTP_ENABLED === "1"
+    }),
+    // Optional signed handoff to a companion bot. When configured it is
+    // the authoritative tier source and the role mapping above is not used.
+    discordBotHandoffSecret: readInlineOrFile(process.env.DISCORD_BOT_HANDOFF_SECRET, resolve(secretsDir, "discord-bot-handoff-secret.txt")),
+    discordBotHandoffUrl: (process.env.DISCORD_BOT_HANDOFF_URL || "").replace(/\/+$/, ""),
     generatedDir,
     secretsDir,
     sessionStoreFile: resolve(generatedDir, "sessions.json"),
@@ -390,6 +604,17 @@ function updateEnvFileValue(path, key, value) {
   try { chmodSync(path, 0o644); } catch {}
 }
 
+// The value .env gives `key` (the last line wins, quotes removed), or "".
+// Read the way Compose and the Discord Bot settings read .env, so an "export"
+// prefix, quotes and a trailing comment do not hide the disable.
+function envFileDisablesDiscordOAuth(repoRoot) {
+  try {
+    return readEnvFileSettings(repoRoot).get("DISCORD_OAUTH_DISABLED")?.value === "1";
+  } catch {
+    return false;
+  }
+}
+
 function envLineKey(line) {
   const text = String(line || "").trimStart();
   if (!text || text.startsWith("#")) return "";
@@ -477,9 +702,20 @@ export function publicConfig(config) {
     ports: config.ports,
     authDisabled: config.authDisabled,
     adminPasswordEnvManaged: config.adminPasswordEnvManaged,
+    discordOAuthClientSecretEnvManaged: config.discordOAuthClientSecretEnvManaged,
     secureCookies: config.secureCookies,
     allowHostBootstrap: config.allowHostBootstrap,
     mockMode: config.mockMode,
-    consoleAccessReviewRequired: Boolean(config.consoleAccessReviewRequired)
+    consoleAccessReviewRequired: Boolean(config.consoleAccessReviewRequired),
+    consoleTotpEnabled: config.consoleTotpEnabled,
+    discordOAuthConfigured: config.discordOAuthConfigured,
+    discordOAuthAppConfigured: config.discordOAuthAppConfigured,
+    // Lets the client tell "soft-disabled, previously fully
+    // configured" apart from "never configured" -- without this the wizard's
+    // own step derivation (identical for both, since it only reads the two
+    // booleans above) would jump a re-opened, soft-disabled wizard straight
+    // into re-choosing a guild and re-mapping roles that are already correctly
+    // saved and untouched on disk.
+    discordOAuthDisabled: config.discordOAuthDisabled
   };
 }

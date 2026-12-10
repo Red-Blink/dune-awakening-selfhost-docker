@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DISCORD_ADAPTER_ROUTES, DISCORD_CATALOG_PROTOCOL_VERSION, discordAdapterErrorResponse, discordAdapterHealth, discordAdapterPopulation, discordAdapterReadiness, discordAdapterServices, discordAdapterStatus, discordWritesEnabled } from "../src/integrations/discord/adapter.js";
+import { DISCORD_ADAPTER_ROUTES, DISCORD_CATALOG_PROTOCOL_VERSION, discordAdapterErrorResponse, discordAdapterHealth, discordAdapterPopulation, discordAdapterReadiness, discordAdapterServices, discordAdapterStatus, discordRoleMappingFromEnv, discordRolePolicyHealth, discordWritesEnabled } from "../src/integrations/discord/adapter.js";
 
 const OLD_ENV = { ...process.env };
 
 function resetEnv() {
-  process.env.DISCORD_OBSERVER_ROLE_IDS = "role-observer";
+  delete process.env.DISCORD_OBSERVER_ROLE_IDS;
+  process.env.DISCORD_PLAYER_ROLE_IDS = "role-player";
   process.env.DISCORD_MODERATOR_ROLE_IDS = "role-moderator";
   process.env.DISCORD_ADMIN_ROLE_IDS = "role-admin";
   process.env.DISCORD_OWNER_ROLE_IDS = "role-owner";
@@ -49,13 +50,9 @@ test("reports adapter health with isolated link-state writes", async () => {
   // the full catalog first.
   assert.equal(typeof result.protocolVersion, "number");
   assert.equal(result.protocolVersion, DISCORD_CATALOG_PROTOCOL_VERSION);
-  // Issue #245 fix: LOGS, MAP_STATE, and MAINTENANCE were promoted from
-  // planned -> live (see adapter.js's DISCORD_LIVE_ADAPTER_ROUTES,
-  // "fix(adapter): implement LOGS, MAP_STATE, MAINTENANCE handlers" --
-  // 8 bot slash commands were 404ing before this), but this hardcoded
-  // exact-match expected array was never updated to include them, so
-  // assert.deepEqual failed on the 3 missing entries even though the
-  // real, current behavior is correct and intentional.
+  // LOGS, MAP_STATE, and MAINTENANCE are live routes (see adapter.js's
+  // DISCORD_LIVE_ADAPTER_ROUTES), so this hardcoded exact-match expected
+  // array must list them.
   assert.deepEqual([...result.liveRoutes].sort(), [
     "/api/integrations/discord/announcements",
     "/api/integrations/discord/broadcast",
@@ -93,6 +90,55 @@ test("reports adapter health with isolated link-state writes", async () => {
   assert.ok(!result.plannedRoutes.includes("/api/integrations/discord/logs"));
   assert.ok(!result.plannedRoutes.includes("/api/integrations/discord/ops/activity"));
   assert.ok(result.plannedRoutes.includes("/api/integrations/discord/ops/location"));
+});
+
+// DISCORD_OBSERVER_ROLE_IDS -> DISCORD_PLAYER_ROLE_IDS rename: the new name
+// takes precedence, but the old name still works standalone so an operator
+// who already set it doesn't silently lose their role mapping on update.
+test("discordRoleMappingFromEnv prefers DISCORD_PLAYER_ROLE_IDS but still reads the legacy DISCORD_OBSERVER_ROLE_IDS as a fallback", () => {
+  assert.deepEqual(discordRoleMappingFromEnv({ DISCORD_PLAYER_ROLE_IDS: "role-a,role-b" }).playerRoleIds, ["role-a", "role-b"]);
+  assert.deepEqual(discordRoleMappingFromEnv({ DISCORD_OBSERVER_ROLE_IDS: "role-legacy" }).playerRoleIds, ["role-legacy"]);
+  assert.deepEqual(
+    discordRoleMappingFromEnv({ DISCORD_PLAYER_ROLE_IDS: "role-new", DISCORD_OBSERVER_ROLE_IDS: "role-legacy" }).playerRoleIds,
+    ["role-new"],
+    "the new env var must take precedence when both are set"
+  );
+  assert.deepEqual(discordRoleMappingFromEnv({}).playerRoleIds, []);
+});
+
+// An operator who explicitly clears
+// DISCORD_PLAYER_ROLE_IDS (writes "") via the new Settings UI must see
+// access actually revoked -- not silently fall back to a stale, non-empty
+// legacy DISCORD_OBSERVER_ROLE_IDS just because "" is falsy under `||`.
+test("discordRoleMappingFromEnv does NOT fall back to the legacy var when DISCORD_PLAYER_ROLE_IDS is explicitly set to empty -- clearing role IDs must actually revoke access", () => {
+  process.env.DISCORD_PLAYER_ROLE_IDS = "";
+  process.env.DISCORD_OBSERVER_ROLE_IDS = "111111111111111111";
+  const mapping = discordRoleMappingFromEnv();
+  assert.deepEqual(mapping.playerRoleIds, [], "an explicitly-cleared DISCORD_PLAYER_ROLE_IDS must not fall back to the legacy var");
+  delete process.env.DISCORD_PLAYER_ROLE_IDS;
+  delete process.env.DISCORD_OBSERVER_ROLE_IDS;
+});
+
+// The DISCORD_OBSERVER_ROLE_IDS -> DISCORD_PLAYER_ROLE_IDS env-var rename
+// keeps a legacy-fallback READ, so the equivalent health-endpoint JSON field
+// rename (observerConfigured -> playerConfigured) needs a back-compat alias
+// too -- the documented external contract
+// (docs/integrations/discord-control-bot/admin-guide.md's own "Expected role
+// policy shape" example and 403-troubleshooting steps) instructs checking
+// rolePolicy.observerConfigured directly.
+test("discordRolePolicyHealth emits both observerConfigured (legacy alias) and playerConfigured, matching the env-var's own dual-read convention", () => {
+  const configured = discordRolePolicyHealth({
+    playerRoleIds: ["111111111111111111"],
+    moderatorRoleIds: [],
+    adminRoleIds: [],
+    ownerRoleIds: []
+  });
+  assert.equal(configured.playerConfigured, true);
+  assert.equal(configured.observerConfigured, true, "a documented external consumer reading the pre-rename field name must still see the real, current value");
+
+  const unconfigured = discordRolePolicyHealth({ playerRoleIds: [], moderatorRoleIds: [], adminRoleIds: [], ownerRoleIds: [] });
+  assert.equal(unconfigured.playerConfigured, false);
+  assert.equal(unconfigured.observerConfigured, false);
 });
 
 test("keeps writes disabled by default and accepts explicit opt-in values", () => {
@@ -195,10 +241,10 @@ test("requires admin capability before diagnostic status provider runs", async (
   assert.equal(response.result.ssh_host, undefined);
 });
 
-test("allows observer readiness and services", async () => {
+test("allows player readiness and services", async () => {
   const readiness = await discordAdapterReadiness({
     config,
-    actorPayload: actor(["role-observer"]),
+    actorPayload: actor(["role-player"]),
     readinessProvider: async () => ({ ready: true, overall: "READY", issues: [] })
   });
   assert.equal(readiness.ok, true);
@@ -206,7 +252,7 @@ test("allows observer readiness and services", async () => {
 
   const services = await discordAdapterServices({
     config,
-    actorPayload: actor(["role-observer"]),
+    actorPayload: actor(["role-player"]),
     servicesProvider: async () => ({ overall: "OK", services: [{ name: "Database", status: "up" }], issues: [] })
   });
   assert.equal(services.ok, true);
@@ -328,15 +374,15 @@ test("adapter routes respond through mounted HTTP server path", async () => {
           assert.equal(health.enabled, true);
 
           // Status
-          const status = await (await fetch(`${base}/api/integrations/discord/status`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-observer"]) }) })).json();
+          const status = await (await fetch(`${base}/api/integrations/discord/status`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-player"]) }) })).json();
           assert.equal(status.ok, true);
 
           // Readiness
-          const readiness = await (await fetch(`${base}/api/integrations/discord/readiness`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-observer"]) }) })).json();
+          const readiness = await (await fetch(`${base}/api/integrations/discord/readiness`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-player"]) }) })).json();
           assert.equal(readiness.ok, true);
 
           // Services
-          const services = await (await fetch(`${base}/api/integrations/discord/services`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-observer"]) }) })).json();
+          const services = await (await fetch(`${base}/api/integrations/discord/services`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-player"]) }) })).json();
           assert.equal(services.ok, true);
           assert.ok(Array.isArray(services.result.services));
 
@@ -344,7 +390,7 @@ test("adapter routes respond through mounted HTTP server path", async () => {
           const pop = await (await fetch(`${base}/api/integrations/discord/population`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-moderator"]) }) })).json();
           assert.equal(pop.ok, true);
 
-          const maintenance = await (await fetch(`${base}/api/integrations/discord/maintenance`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-observer"]) }) })).json();
+          const maintenance = await (await fetch(`${base}/api/integrations/discord/maintenance`, { method: "POST", headers: { ...auth, "content-type": "application/json" }, body: JSON.stringify({ actor: actor(["role-player"]) }) })).json();
           assert.equal(maintenance.ok, true);
           assert.match(maintenance.output, /READY/);
 

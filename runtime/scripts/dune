@@ -162,6 +162,17 @@ ensure_docker_access_or_reexec() {
   fi
 }
 
+# Docker fixes a container's environment when it is created, so the Console must
+# be started with the hosted bot client secret already in this shell. A migrated
+# secret that cannot be read stops the command before anything is started.
+export_console_hosted_bot_secret() {
+  if [ -f runtime/scripts/lib/console-secrets-env.sh ]; then
+    # shellcheck disable=SC1091
+    . runtime/scripts/lib/console-secrets-env.sh
+    export_discord_hosted_bot_oauth_client_secret
+  fi
+}
+
 start_compose_service_if_available() {
   local compose_file="$1"
   local service="$2"
@@ -186,6 +197,7 @@ start_compose_service_if_available() {
   case "$env_prefix" in
     web)
       prepare_docker_socket_gid
+      export_console_hosted_bot_secret
       COMPOSE_PROJECT_NAME="${DUNE_WEB_COMPOSE_PROJECT_NAME:-dune-awakening-selfhost-docker}" DUNE_COMPOSE_PROJECT_NAME="$DUNE_COMPOSE_PROJECT_NAME" DUNE_HOST_REPO_ROOT="${DUNE_HOST_REPO_ROOT:-$(pwd -P)}" DUNE_HOST_UID="${DUNE_HOST_UID:-$(id -u)}" DUNE_HOST_GID="${DUNE_HOST_GID:-$(id -g)}" docker compose -f "$compose_file" up -d --build "$service"
       ;;
     *)
@@ -226,6 +238,7 @@ EOF
           print_web_console_url
         else
           echo "Starting Dune Docker Console..."
+          export_console_hosted_bot_secret
           if COMPOSE_PROJECT_NAME="${DUNE_WEB_COMPOSE_PROJECT_NAME:-dune-awakening-selfhost-docker}" DUNE_COMPOSE_PROJECT_NAME="$DUNE_COMPOSE_PROJECT_NAME" DUNE_HOST_REPO_ROOT="${DUNE_HOST_REPO_ROOT:-$(pwd -P)}" DUNE_HOST_UID="${DUNE_HOST_UID:-$(id -u)}" DUNE_HOST_GID="${DUNE_HOST_GID:-$(id -g)}" docker compose -f docker-compose.web.yml up -d --build "$service"; then
             echo "Dune Docker Console is running."
             print_web_console_url
@@ -256,6 +269,12 @@ EOF
 
   start)
     rm -f runtime/generated/manual-stop.env
+    # Read the hosted bot secret before anything is started, so a secret that
+    # cannot be read stops the command with the stack still down. A running
+    # Console keeps the secret it was created with.
+    if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx redblink-dune-docker-console; then
+      export_console_hosted_bot_secret
+    fi
     start_compose_service_if_available docker-compose.yml orchestrator
     start_compose_service_if_available docker-compose.web.yml redblink-dune-docker-console web
     DUNE_IGNORE_MANUAL_STOP=1 runtime/scripts/start-all.sh

@@ -1,0 +1,177 @@
+import { createHash } from "node:crypto";
+
+// Live re-validation of Discord-derived console sessions.
+//
+// A session's tier is fixed at sign-in. Without this, removing someone's Discord role (or
+// kicking them from the guild) leaves their console session working until it expires. This
+// keeps each session's Discord access token in memory only (never persisted, never logged)
+// and re-resolves identity + tier on a short interval:
+//   - tier changed       -> session tier updated in place (a demotion takes effect at once)
+//   - token rejected (401/403/404) or no tier (role removed, left the guild)
+//     -> revoked on the second consecutive sweep (a one-off Discord blip must not sign people out)
+//   - Discord or the handoff unreachable (network, 5xx, handoff "unreachable") -> keep the
+//     session for up to `staleGraceMs`, then revoke. An outage must neither lock everyone out
+//     at once nor let a removed user ride it out indefinitely.
+// Sessions with no token held (e.g. persisted across a restart) cannot be re-checked, so they
+// are revoked at the first sweep: fail closed. start() runs that first sweep at once, so a
+// restored session does not keep its stored tier for a whole interval after boot.
+// With no interval (only possible when the revalidator is constructed directly; the console
+// config always supplies one) no token is kept at all. A token is dropped as soon as its session
+// ends through sign-out, revoke, or Discord sign-in being disabled or forgotten; a session that
+// ends any other way (for example it expires) has its token removed by the
+// next sweep.
+// A fault with the same reason is logged at most once in this window, so an outage
+// that fails every session on every sweep leaves a few lines, not a flood.
+const FAULT_LOG_INTERVAL_MS = 10 * 60 * 1000;
+const LOG_TEXT_MAX = 200;
+
+// The session id is also the session cookie's secret, so a log line carries a short
+// hash of it: enough to tell sessions apart, useless to anyone who reads the log.
+const sessionLogId = (id) => createHash("sha256").update(String(id)).digest("hex").slice(0, 8);
+
+export function createSessionRevalidator({
+  auth, fetchIdentity, resolveTier, intervalMs, staleGraceMs = 5 * 60 * 1000,
+  now = Date.now, audit = () => {}, log = (line) => console.warn(line), setTimer = setInterval, clearTimer = clearInterval
+}) {
+  const tokens = new Map(); // session id -> { accessToken, lastOkAt }
+  const enabled = intervalMs > 0;
+  let timer = null;
+  let running = false;
+
+  const remember = (sessionId, accessToken) => {
+    if (!enabled) return; // nothing would ever use it, so do not keep a live Discord token in memory
+    if (sessionId && accessToken) tokens.set(sessionId, { accessToken, lastOkAt: now() });
+  };
+  const forget = (sessionId) => { tokens.delete(sessionId); };
+  const forgetAll = () => { tokens.clear(); };
+
+  // A session re-issued under a new id keeps its token and its denial history.
+  const transfer = (fromId, toId) => {
+    const held = tokens.get(fromId);
+    if (!held) return;
+    tokens.delete(fromId);
+    tokens.set(toId, held);
+  };
+
+  // oauth.js tags a Discord HTTP rejection with `upstreamStatus`; anything without it
+  // (network error, timeout, malformed body) is treated as transient.
+  const upstream = (error) => Number(error?.upstreamStatus);
+  const isRevoked = (error) => [401, 403, 404].includes(upstream(error));
+  // A handoff answer that means "the bot could not answer", not "the bot said no".
+  const handoffOutage = (reason) => reason === "unreachable" || reason === "malformed_response" || reason === "http_429" || /^http_5\d\d$/.test(String(reason));
+  // One strike per denial; two in a row revoke. Returns "kept" or the revoke result.
+  const strike = (entry, held, reason) => {
+    held.denials = (held.denials || 0) + 1;
+    return held.denials >= 2 ? revoke(entry, reason) : "kept";
+  };
+
+  async function checkOne(entry) {
+    const held = tokens.get(entry.id);
+    if (!held) return revoke(entry, "no_token_held");
+    let identity;
+    try {
+      identity = await fetchIdentity(held.accessToken);
+    } catch (error) {
+      // 401/403 can also be an IP ban or a missing scope, so it takes two in a row like any denial.
+      if (isRevoked(error)) return strike(entry, held, "token_revoked");
+      logFault("discord_unreachable", error, held.accessToken);
+      return transient(entry, held, "discord_unreachable");
+    }
+    let resolved;
+    try {
+      resolved = await resolveTier(identity);
+    } catch (error) {
+      logFault("resolver_error", error, held.accessToken);
+      return transient(entry, held, "resolver_error");
+    }
+    if (!resolved?.tier) {
+      if (identity?.roleLookupFailed) return transient(entry, held, "role_lookup_failed"); // Discord outage, not a removed role
+      if (resolved?.source === "handoff" && handoffOutage(resolved.reason)) return transient(entry, held, "handoff_unreachable");
+      return strike(entry, held, resolved?.reason || "no_longer_authorized");
+    }
+    held.denials = 0;
+    held.lastOkAt = now();
+    if (resolved.tier !== entry.tier && auth.setSessionTier(entry.id, resolved.tier)) {
+      audit("auth.session.tier-changed", { userId: entry.userId, from: entry.tier, to: resolved.tier });
+    }
+    return "ok";
+  }
+
+  function transient(entry, held, reason) {
+    if (now() - held.lastOkAt > staleGraceMs) return revoke(entry, `${reason}_grace_exceeded`);
+    return "kept";
+  }
+
+  function revoke(entry, reason) {
+    auth.invalidateSession(entry.id);
+    tokens.delete(entry.id);
+    audit("auth.session.revoked", { userId: entry.userId, tier: entry.tier, reason });
+    return "revoked";
+  }
+
+  // One line: the operation and the error message only. Any Discord token held for the
+  // session is blanked out FIRST and the result is cut short afterwards, so a token that
+  // straddles the cut cannot leave a recognisable fragment in the log.
+  const failureText = (error, secret) => {
+    let text = String(error?.message ?? error ?? "unknown error");
+    if (secret) text = text.split(secret).join("[redacted]");
+    return text.replace(/\s+/g, " ").slice(0, LOG_TEXT_MAX);
+  };
+  const logFailure = (line) => { try { log(line); } catch { /* logging must never break the sweep */ } };
+
+  // The two failures that are treated as transient (Discord unreachable, the tier resolver
+  // throwing) would otherwise leave no trace of the real fault. Logged: the reason, the
+  // error code, the upstream HTTP status when there is one, and the redacted, cut-short
+  // message; at most one line per reason in FAULT_LOG_INTERVAL_MS.
+  const lastFaultLogAt = new Map();
+  const logFault = (reason, error, secret) => {
+    const at = now();
+    const last = lastFaultLogAt.get(reason);
+    if (last !== undefined && at - last < FAULT_LOG_INTERVAL_MS) return;
+    lastFaultLogAt.set(reason, at);
+    const code = String(error?.code ?? "none").replace(/[^A-Za-z0-9_.-]/g, "").slice(0, 40) || "none";
+    const status = upstream(error);
+    const statusText = Number.isFinite(status) ? ` upstreamStatus=${status}` : "";
+    logFailure(`[session-revalidator] ${reason}: code=${code}${statusText}: ${failureText(error, secret)}`);
+  };
+
+  async function sweep() {
+    if (running) return;
+    running = true;
+    try {
+      const live = auth.listSessions().filter((s) => s.userId && !s.scope);
+      const liveIds = new Set(live.map((s) => s.id));
+      for (const id of tokens.keys()) if (!liveIds.has(id)) tokens.delete(id); // expired/signed out
+      // One bad session never stops the sweep. The first failure of a sweep is logged once
+      // (with how many sessions failed), so a persistent fault is visible without a line per
+      // session per tick.
+      let failures = 0;
+      let first = null;
+      for (const entry of live) {
+        // Taken before the check: revoke() deletes the stored token, and the redaction
+        // below must still know it.
+        const token = tokens.get(entry.id)?.accessToken;
+        try {
+          await checkOne(entry);
+        } catch (error) {
+          failures += 1;
+          if (!first) first = { id: sessionLogId(entry.id), text: failureText(error, token) };
+        }
+      }
+      if (first) logFailure(`[session-revalidator] re-check failed for session ${first.id} (${failures} of ${live.length} this sweep): ${first.text}`);
+    } finally {
+      running = false;
+    }
+  }
+
+  function start() {
+    if (timer || !enabled) return;
+    const sweepAndLog = () => sweep().catch((error) => logFailure(`[session-revalidator] sweep failed: ${failureText(error)}`));
+    timer = setTimer(() => { sweepAndLog(); }, intervalMs);
+    timer.unref?.();
+    sweepAndLog(); // sessions restored from disk hold no token: end them now, not one interval from now
+  }
+  function stop() { if (timer) { clearTimer(timer); timer = null; } }
+
+  return { remember, forget, forgetAll, transfer, sweep, start, stop, _tokens: tokens };
+}

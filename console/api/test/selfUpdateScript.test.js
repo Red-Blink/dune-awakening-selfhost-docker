@@ -501,6 +501,119 @@ exit 0
   }
 });
 
+// The updater keeps running after it replaces the project files, so its later
+// steps meet whatever the installed release contains. This runs the real script
+// from an installation whose hosted bot secret is migrated but cannot be read.
+async function updateToRelease({ targetHasSecretsLibrary }) {
+  const root = mkdtempSync(join(tmpdir(), "arrakis-self-update-target-"));
+  const installDir = join(root, "install");
+  const candidate = join(root, "staging", "candidate");
+  const fakeBin = join(root, "bin");
+  const archive = join(root, "candidate.tar.gz");
+  const calls = join(root, "docker-calls");
+  const target = "v0.0.2";
+  const library = "runtime/scripts/lib/console-secrets-env.sh";
+  const shared = [
+    "docker-compose.web.yml",
+    "runtime/scripts/self-update.sh",
+    "runtime/scripts/compose-project.sh",
+    "runtime/scripts/http-rate-limit.py",
+    "runtime/scripts/lib/secrets.sh",
+    "runtime/scripts/lib/secrets_aead.py"
+  ];
+  const releases = [
+    [installDir, "v0.0.1", [...shared, library]],
+    [candidate, target, targetHasSecretsLibrary ? [...shared, library] : shared]
+  ];
+  for (const [dir, version, files] of releases) {
+    for (const file of files) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true });
+      copyFileSync(join(repoRoot, file), join(dir, file));
+      chmodSync(join(dir, file), 0o755);
+    }
+    writeFileSync(join(dir, "VERSION"), `${version}\n`);
+  }
+  mkdirSync(join(installDir, "runtime/generated/.secrets-migrated"), { recursive: true });
+  writeFileSync(join(installDir, "runtime/generated/.secrets-migrated/discord-hosted-bot-oauth-client-secret.done"), "");
+  const packed = spawnSync("tar", ["-czf", archive, "-C", join(root, "staging"), "candidate"]);
+  assert.equal(packed.status, 0, packed.stderr?.toString());
+  mkdirSync(fakeBin);
+  writeFileSync(join(fakeBin, "docker"), `#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$TEST_DOCKER_CALLS"
+if [ "\${1:-}" = "compose" ] && [[ " $* " == *" config --services "* ]]; then
+  echo redblink-dune-docker-console
+fi
+exit 0
+`, { mode: 0o755 });
+
+  const archiveBody = readFileSync(archive);
+  const server = createServer((req, res) => {
+    if (req.url === `/repos/Red-Blink/dune-awakening-selfhost-docker/releases/tags/${target}`) {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ tag_name: target, tarball_url: `http://127.0.0.1:${server.address().port}/candidate.tar.gz` }));
+      return;
+    }
+    if (req.url === "/candidate.tar.gz") {
+      res.writeHead(200, { "content-type": "application/gzip", "content-length": archiveBody.length });
+      res.end(archiveBody);
+      return;
+    }
+    res.writeHead(404, { "content-type": "application/json" });
+    res.end(JSON.stringify({ message: "not found" }));
+  });
+  await new Promise((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+
+  try {
+    const result = await runProcess("bash", ["runtime/scripts/self-update.sh", "install", target], {
+      cwd: installDir,
+      timeout: 60000,
+      env: {
+        ...process.env,
+        PATH: `${fakeBin}:${process.env.PATH}`,
+        TEST_DOCKER_CALLS: calls,
+        DUNE_SELF_UPDATE_API_BASE: `http://127.0.0.1:${server.address().port}`,
+        DUNE_SELF_UPDATE_REPO: "Red-Blink/dune-awakening-selfhost-docker",
+        DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS: "60",
+        // Rebuild in this process, whether or not the tests run in a container.
+        DUNE_WEB_SELF_UPDATE_HELPER: "1",
+        DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET: "",
+        DUNE_KEK_FILE: "",
+        DUNE_AGE_IDENTITY_FILE: "",
+        NO_PROXY: "127.0.0.1,localhost",
+        no_proxy: "127.0.0.1,localhost"
+      }
+    });
+    return {
+      result,
+      target,
+      installedVersion: readFileSync(join(installDir, "VERSION"), "utf8").trim(),
+      libraryInstalled: existsSync(join(installDir, library)),
+      dockerCalls: existsSync(calls) ? readFileSync(calls, "utf8") : ""
+    };
+  } finally {
+    server.closeAllConnections();
+    await new Promise((resolveClose) => server.close(resolveClose));
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test("a running update rebuilds and restarts a release that has no Console secrets library", async () => {
+  const update = await updateToRelease({ targetHasSecretsLibrary: false });
+  assert.equal(update.result.status, 0, update.result.stderr || update.result.stdout);
+  assert.equal(update.installedVersion, update.target);
+  assert.equal(update.libraryInstalled, false);
+  assert.match(update.dockerCalls, /^compose -f docker-compose\.web\.yml build redblink-dune-docker-console$/m);
+  assert.match(update.dockerCalls, /^compose -f docker-compose\.web\.yml up -d --force-recreate redblink-dune-docker-console$/m);
+  assert.match(update.result.stdout, /Dune Docker Console was rebuilt successfully\./);
+});
+
+test("a running update stops before rebuilding when the release's secrets library cannot read a migrated secret", async () => {
+  const update = await updateToRelease({ targetHasSecretsLibrary: true });
+  assert.notEqual(update.result.status, 0, update.result.stdout);
+  assert.match(update.result.stderr, /refusing plaintext fallback/);
+  assert.doesNotMatch(update.dockerCalls, / build | up |^rm -f/m);
+});
+
 test("self-update preserves a confirmed GitHub limit across the parent exit trap", async () => {
   const root = mkdtempSync(join(tmpdir(), "arrakis-self-update-http-limit-"));
   const runId = "123e4567-e89b-42d3-a456-426614174005";
@@ -632,12 +745,21 @@ test("web console rebuild stops at the configured build timeout", async () => {
   const root = mkdtempSync(join(tmpdir(), "arrakis-self-update-timeout-"));
   const fakeBin = join(root, "bin");
   const runId = "123e4567-e89b-42d3-a456-426614174002";
-  mkdirSync(join(root, "runtime", "scripts"), { recursive: true });
+  mkdirSync(join(root, "runtime", "scripts", "lib"), { recursive: true });
   mkdirSync(join(root, "runtime", "generated"), { recursive: true });
   mkdirSync(fakeBin);
   copyFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), join(root, "runtime", "scripts", "self-update.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "compose-project.sh"), join(root, "runtime", "scripts", "compose-project.sh"));
   copyFileSync(join(repoRoot, "runtime", "scripts", "http-rate-limit.py"), join(root, "runtime", "scripts", "http-rate-limit.py"));
+  // dune-awakening-selfhost-docker#901: prepare_web_console_rebuild_env()
+  // (called by rebuild_web_console_now(), exercised below) now sources
+  // console-secrets-env.sh, a new real dependency of self-update.sh this
+  // isolated fixture didn't carry before -- without it, self-update.sh
+  // fails on the missing file before ever reaching the `timeout` command
+  // this test is actually exercising.
+  copyFileSync(join(repoRoot, "runtime", "scripts", "lib", "console-secrets-env.sh"), join(root, "runtime", "scripts", "lib", "console-secrets-env.sh"));
+  copyFileSync(join(repoRoot, "runtime", "scripts", "lib", "secrets.sh"), join(root, "runtime", "scripts", "lib", "secrets.sh"));
+  copyFileSync(join(repoRoot, "runtime", "scripts", "lib", "secrets_aead.py"), join(root, "runtime", "scripts", "lib", "secrets_aead.py"));
   writeFileSync(join(root, "VERSION"), "v0.0.1\n");
   writeFileSync(join(root, "docker-compose.web.yml"), "services: {}\n");
   writeFileSync(join(fakeBin, "docker"), "#!/usr/bin/env bash\nexit 0\n", { mode: 0o700 });
@@ -659,6 +781,367 @@ test("web console rebuild stops at the configured build timeout", async () => {
     assert.match(status, /^state=failed$/m);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// self-update.sh is an entrypoint that runs its full case-statement
+// dispatch on execution/sourcing (no `[ "${BASH_SOURCE[0]}" = "$0" ]`
+// guard), so following baseContainerMutationRoutes.test.js's precedent for
+// entrypoint-only files, this extracts a REAL shipped shell function body
+// verbatim from the script and executes it for real in an isolated bash
+// process -- proving the actual shipped behavior, not a reimplemented copy
+// of it. Used below by the migrate_discord_role_ids_env tests.
+function extractShellFunction(source, name) {
+  const startMarker = `${name}() {`;
+  const start = source.indexOf(startMarker);
+  assert.notEqual(start, -1, `${name}() not found in self-update.sh`);
+  const end = source.indexOf("\n}\n", start);
+  assert.notEqual(end, -1, `could not find the end of ${name}()`);
+  return source.slice(start, end + 2);
+}
+
+function runShellFunction(functionsSource, callExpression, cwd) {
+  const script = `#!/usr/bin/env bash\nset -euo pipefail\ncd ${JSON.stringify(cwd)}\n${functionsSource}\n${callExpression}\n`;
+  const result = spawnSync("bash", ["-c", script]);
+  assert.equal(result.status, 0, result.stderr?.toString());
+  return result.stdout.toString();
+}
+
+test("the detached rebuild helper is handed the hosted bot client secret by name, never by value", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = [
+    // The Console already holds the secret, so preparing the environment keeps it.
+    "prepare_web_console_rebuild_env() { :; }",
+    "self_update_build_timeout_seconds() { echo 60; }",
+    // Records the argument list, then the value Docker would copy for a bare -e NAME.
+    "docker() { printf 'arg=%s\\n' \"$@\"; printf 'client_env=%s\\n' \"$(printenv DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET)\"; }",
+    extractShellFunction(source, "rebuild_web_console_with_helper")
+  ].join("\n");
+
+  const output = runShellFunction(functionsSource, [
+    "export DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET=hosted-client-secret-value",
+    "DUNE_COMPOSE_PROJECT_NAME=dune-test HOST_ROOT_DIR=/host/repo rebuild_web_console_with_helper redblink-dune-docker-console"
+  ].join("\n"), repoRoot);
+
+  const args = output.split("\n").filter((line) => line.startsWith("arg=")).map((line) => line.slice(4));
+  const named = args.indexOf("DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET");
+  assert.ok(named > 0, "the helper must be given the variable");
+  assert.equal(args[named - 1], "-e");
+  assert.ok(!args.some((arg) => arg.includes("hosted-client-secret-value")), "the secret value must not be on the command line");
+  assert.match(output, /^client_env=hosted-client-secret-value$/m);
+});
+
+test("the detached rebuild helper is handed the update run id so it can record the result", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = [
+    "prepare_web_console_rebuild_env() { :; }",
+    "self_update_build_timeout_seconds() { echo 60; }",
+    "docker() { printf 'arg=%s\\n' \"$@\"; }",
+    extractShellFunction(source, "rebuild_web_console_with_helper")
+  ].join("\n");
+  const call = "DUNE_COMPOSE_PROJECT_NAME=dune-test HOST_ROOT_DIR=/host/repo rebuild_web_console_with_helper redblink-dune-docker-console";
+  const argsFor = (setup) => runShellFunction(functionsSource, `${setup}\n${call}`, repoRoot)
+    .split("\n").filter((line) => line.startsWith("arg=")).map((line) => line.slice(4));
+  const withRun = argsFor("SELF_UPDATE_RUN_ID=123e4567-e89b-42d3-a456-426614174009");
+  const at = withRun.indexOf("DUNE_SELF_UPDATE_RUN_ID=123e4567-e89b-42d3-a456-426614174009");
+  assert.ok(at > 0, "the helper must be given the run id");
+  assert.equal(withRun[at - 1], "-e");
+  assert.ok(!argsFor("SELF_UPDATE_RUN_ID=").some((arg) => arg.startsWith("DUNE_SELF_UPDATE_RUN_ID")), "a run without an id passes none");
+});
+
+test("the rebuild helper records the update as succeeded and keeps the run's start time", async () => {
+  const root = mkdtempSync(join(tmpdir(), "arrakis-self-update-helper-ok-"));
+  const fakeBin = join(root, "bin");
+  const runId = "123e4567-e89b-42d3-a456-426614174003";
+  const statusDir = join(root, "runtime", "generated", "self-update-status");
+  mkdirSync(join(root, "runtime", "scripts", "lib"), { recursive: true });
+  mkdirSync(statusDir, { recursive: true });
+  mkdirSync(fakeBin);
+  for (const file of ["self-update.sh", "compose-project.sh", "http-rate-limit.py"]) copyFileSync(join(repoRoot, "runtime", "scripts", file), join(root, "runtime", "scripts", file));
+  for (const file of ["console-secrets-env.sh", "secrets.sh", "secrets_aead.py"]) copyFileSync(join(repoRoot, "runtime", "scripts", "lib", file), join(root, "runtime", "scripts", "lib", file));
+  writeFileSync(join(root, "VERSION"), "v0.0.1\n");
+  writeFileSync(join(root, "docker-compose.web.yml"), "services: {}\n");
+  writeFileSync(join(fakeBin, "docker"), "#!/usr/bin/env bash\nexit 0\n", { mode: 0o700 });
+  writeFileSync(join(fakeBin, "timeout"), "#!/usr/bin/env bash\nexit 0\n", { mode: 0o700 });
+  // What the web update left behind when its Console was replaced mid-run.
+  writeFileSync(join(statusDir, `${runId}.env`), `run_id=${runId}\nstate=running\nstage=installed\npercent=75\nmessage=installed\nstarted_at=2026-12-09T10:00:00-08:00\nupdated_at=2026-12-09T10:05:00-08:00\nfinished_at=\n`);
+
+  try {
+    const result = await runProcess("bash", ["runtime/scripts/self-update.sh", "rebuild-web-console", "redblink-dune-docker-console"], {
+      cwd: root,
+      env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH}`, DUNE_SELF_UPDATE_RUN_ID: runId, DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS: "60" }
+    });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const status = readFileSync(join(statusDir, `${runId}.env`), "utf8");
+    assert.match(status, /^state=succeeded$/m);
+    assert.match(status, /^percent=100$/m);
+    assert.match(status, /^started_at=2026-12-09T10:00:00-08:00$/m);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+for (const [label, docker, succeeds] of [
+  ["the rebuild helper succeeds", 'case "$1" in run) echo helper-id ;; wait) echo 0 ;; esac', true],
+  ["the rebuild helper fails", 'case "$1" in run) echo helper-id ;; wait) echo 1 ;; esac', false],
+  ["the rebuild helper cannot be started", 'case "$1" in run) return 125 ;; wait) echo 0 ;; esac', false],
+  ["the rebuild helper's result is unknown", 'case "$1" in run) echo helper-id ;; wait) return 1 ;; esac', false]
+]) {
+  test(`an update run inside a container ${succeeds ? "succeeds" : "fails"} when ${label}`, () => {
+    const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+    const dir = mkdtempSync(join(tmpdir(), "arrakis-nested-rebuild-"));
+    try {
+      const script = [
+        "set -euo pipefail",
+        `cd ${JSON.stringify(dir)}`,
+        "web_console_service_name() { echo redblink-dune-docker-console; }",
+        "prepare_web_console_rebuild_env() { :; }",
+        "self_update_build_timeout_seconds() { echo 60; }",
+        `docker() { ${docker}; }`,
+        extractShellFunction(source, "rebuild_web_console_with_helper"),
+        extractShellFunction(source, "rebuild_web_console_after_update"),
+        "rebuild_web_console_after_update",
+        // Stands for the caller recording the update as successful.
+        "echo update-recorded-as-successful"
+      ].join("\n");
+      const result = spawnSync("bash", ["-c", script], {
+        encoding: "utf8",
+        timeout: 30000,
+        env: { ...process.env, DUNE_CONTAINER_REPO_ROOT: "/repo", DUNE_WEB_SELF_UPDATE_HELPER: "0", DUNE_COMPOSE_PROJECT_NAME: "dune-test", HOST_ROOT_DIR: "/host/repo" }
+      });
+      assert.equal(result.status === 0, succeeds, result.stdout + result.stderr);
+      assert.equal(result.stdout.includes("update-recorded-as-successful"), succeeds, result.stdout);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
+
+// migrate_discord_role_ids_env() must copy a legacy-only DISCORD_OBSERVER_ROLE_IDS value into the new
+// DISCORD_PLAYER_ROLE_IDS key in .env, once, so an existing operator who
+// upgrades does not silently lose that role mapping (docker-compose.web.yml's
+// own interpolated environment: entry always sets DISCORD_PLAYER_ROLE_IDS in
+// the container -- even as an empty string -- so the JS-side
+// `!== undefined` legacy fallback in discordRoleMappingFromEnv() can never
+// fire inside a real deployed container without this migration).
+test("migrate_discord_role_ids_env copies a legacy-only DISCORD_OBSERVER_ROLE_IDS value into DISCORD_PLAYER_ROLE_IDS", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = [
+    extractShellFunction(source, "read_env_file_value"),
+    extractShellFunction(source, "persist_env_file_value"),
+    extractShellFunction(source, "migrate_discord_role_ids_env")
+  ].join("\n");
+
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-"));
+  try {
+    writeFileSync(join(dir, ".env"), "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n");
+
+    runShellFunction(functionsSource, "migrate_discord_role_ids_env", dir);
+
+    const envContent = readFileSync(join(dir, ".env"), "utf8");
+    assert.match(envContent, /^DISCORD_PLAYER_ROLE_IDS=123456789012345678$/m, "the legacy role IDs must be copied into the new key so the container sees them regardless of Compose interpolation behavior");
+    assert.match(envContent, /^DISCORD_OBSERVER_ROLE_IDS=123456789012345678$/m, "the legacy key itself must be left untouched, not deleted");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate_discord_role_ids_env never overwrites an already-present DISCORD_PLAYER_ROLE_IDS -- including a deliberately-cleared empty value", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = [
+    extractShellFunction(source, "read_env_file_value"),
+    extractShellFunction(source, "persist_env_file_value"),
+    extractShellFunction(source, "migrate_discord_role_ids_env")
+  ].join("\n");
+
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-noop-"));
+  try {
+    writeFileSync(join(dir, ".env"), "DISCORD_OBSERVER_ROLE_IDS=999999999999999999\nDISCORD_PLAYER_ROLE_IDS=\n");
+
+    runShellFunction(functionsSource, "migrate_discord_role_ids_env", dir);
+
+    const envContent = readFileSync(join(dir, ".env"), "utf8");
+    assert.match(envContent, /^DISCORD_PLAYER_ROLE_IDS=$/m, "an operator who deliberately cleared DISCORD_PLAYER_ROLE_IDS to revoke access must not have it silently repopulated from the stale legacy value");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate_discord_role_ids_env is a no-op when there is no legacy value to migrate", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = [
+    extractShellFunction(source, "read_env_file_value"),
+    extractShellFunction(source, "persist_env_file_value"),
+    extractShellFunction(source, "migrate_discord_role_ids_env")
+  ].join("\n");
+
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-nothing-"));
+  try {
+    writeFileSync(join(dir, ".env"), "SOME_OTHER_KEY=untouched\n");
+
+    runShellFunction(functionsSource, "migrate_discord_role_ids_env", dir);
+
+    const envContent = readFileSync(join(dir, ".env"), "utf8");
+    assert.doesNotMatch(envContent, /DISCORD_PLAYER_ROLE_IDS/, "nothing to migrate means no new key should be written at all");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("migrate_discord_role_ids_env skips a legacy value that is not a plain role ID list and never stops the update", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = [
+    extractShellFunction(source, "read_env_file_value"),
+    extractShellFunction(source, "persist_env_file_value"),
+    extractShellFunction(source, "migrate_discord_role_ids_env")
+  ].join("\n");
+  for (const legacy of ["123 # mods", "12/34", "12&34", "12;34", "12\\34", ",", ",12", "12,", "12,,34"]) {
+    const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-invalid-"));
+    try {
+      const original = `DISCORD_OBSERVER_ROLE_IDS=${legacy}\nOTHER=kept\n`;
+      writeFileSync(join(dir, ".env"), original);
+      runShellFunction(functionsSource, "migrate_discord_role_ids_env", dir);
+      assert.equal(readFileSync(join(dir, ".env"), "utf8"), original, `a legacy value of "${legacy}" must leave .env untouched`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+const ROLE_MIGRATION_FUNCTIONS = (source) => [
+  extractShellFunction(source, "read_env_file_value"),
+  extractShellFunction(source, "persist_env_file_value"),
+  extractShellFunction(source, "migrate_discord_role_ids_env")
+].join("\n");
+
+function runShellWithStderr(functionsSource, callExpression, cwd) {
+  const script = `#!/usr/bin/env bash\nset -euo pipefail\ncd ${JSON.stringify(cwd)}\n${functionsSource}\n${callExpression}\n`;
+  const result = spawnSync("bash", ["-c", script]);
+  assert.equal(result.status, 0, result.stderr?.toString());
+  return { stdout: result.stdout.toString(), stderr: result.stderr.toString() };
+}
+
+test("migrate_discord_role_ids_env warns about, and skips, a value that is only commas or has an empty entry", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  for (const legacy of [",", ",,", "12,,34", "12,"]) {
+    const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-commas-"));
+    try {
+      const original = `DISCORD_OBSERVER_ROLE_IDS=${legacy}\n`;
+      writeFileSync(join(dir, ".env"), original);
+      const { stderr } = runShellWithStderr(ROLE_MIGRATION_FUNCTIONS(source), "migrate_discord_role_ids_env", dir);
+      assert.match(stderr, /not a plain list of role IDs/, `"${legacy}" must be reported`);
+      assert.equal(readFileSync(join(dir, ".env"), "utf8"), original, `"${legacy}" must leave .env untouched`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("migrate_discord_role_ids_env copies a comma separated list and a CRLF .env value without the carriage return", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  for (const [written, expected] of [["123,456\n", "123,456"], ["123\r\n", "123"]]) {
+    const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-list-"));
+    try {
+      writeFileSync(join(dir, ".env"), `DISCORD_OBSERVER_ROLE_IDS=${written}`);
+      const { stderr } = runShellWithStderr(ROLE_MIGRATION_FUNCTIONS(source), "migrate_discord_role_ids_env", dir);
+      const migrated = readFileSync(join(dir, ".env"), "utf8");
+      assert.ok(migrated.includes(`\nDISCORD_PLAYER_ROLE_IDS=${expected}\n`), JSON.stringify(migrated));
+      assert.ok(!migrated.includes("DISCORD_PLAYER_ROLE_IDS=" + expected + "\r"), "no carriage return is copied into the new key");
+      assert.doesNotMatch(stderr, /Warning/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("migrate_discord_role_ids_env warns and carries on when the copy cannot be written", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-copyfail-"));
+  try {
+    const original = "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n";
+    writeFileSync(join(dir, ".env"), original);
+    // The real persist_env_file_value is replaced by one that fails.
+    const functionsSource = [ROLE_MIGRATION_FUNCTIONS(source), "persist_env_file_value() { return 1; }"].join("\n");
+    const { stdout, stderr } = runShellWithStderr(functionsSource, "migrate_discord_role_ids_env", dir);
+    assert.match(stderr, /could not copy DISCORD_OBSERVER_ROLE_IDS into DISCORD_PLAYER_ROLE_IDS/);
+    assert.doesNotMatch(stdout, /Migrated/);
+    assert.equal(readFileSync(join(dir, ".env"), "utf8"), original);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Root can read any file, so there is nothing to check when the suite runs as root.
+test("migrate_discord_role_ids_env says so when .env exists but cannot be read", { skip: process.getuid?.() === 0 }, () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-unreadable-"));
+  try {
+    writeFileSync(join(dir, ".env"), "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n");
+    chmodSync(join(dir, ".env"), 0o000);
+    const { stdout, stderr } = runShellWithStderr(ROLE_MIGRATION_FUNCTIONS(source), "migrate_discord_role_ids_env", dir);
+    assert.match(stderr, /role ID migration was skipped because \.env could not be read/);
+    assert.equal(stderr.trim().split("\n").length, 1, "one warning line");
+    assert.doesNotMatch(stdout, /Migrated/);
+    chmodSync(join(dir, ".env"), 0o600);
+    assert.equal(readFileSync(join(dir, ".env"), "utf8"), "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n");
+  } finally {
+    try { chmodSync(join(dir, ".env"), 0o600); } catch { /* already gone */ }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("persist_env_file_value keeps a restrictive file mode such as 0640 when it rewrites an existing key", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = extractShellFunction(source, "persist_env_file_value");
+  for (const mode of [0o640, 0o600]) {
+    const dir = mkdtempSync(join(tmpdir(), "arrakis-persist-env-mode-"));
+    try {
+      writeFileSync(join(dir, ".env"), "A=1\nKEY=old\n", { mode });
+      chmodSync(join(dir, ".env"), mode);
+      runShellFunction(functionsSource, "persist_env_file_value KEY new", dir);
+      assert.equal(readFileSync(join(dir, ".env"), "utf8"), "A=1\nKEY=new\n");
+      assert.equal(statSync(join(dir, ".env")).mode & 0o777, mode);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("persist_env_file_value writes any value verbatim and keeps the file mode", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = extractShellFunction(source, "persist_env_file_value");
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-persist-env-"));
+  try {
+    writeFileSync(join(dir, ".env"), "A=1\nKEY=old\nB=2\n", { mode: 0o644 });
+    chmodSync(join(dir, ".env"), 0o644);
+    runShellFunction(functionsSource, `persist_env_file_value KEY 'a/b&c\\d#e f'`, dir);
+    assert.equal(readFileSync(join(dir, ".env"), "utf8"), "A=1\nKEY=a/b&c\\d#e f\nB=2\n");
+    assert.equal(statSync(join(dir, ".env")).mode & 0o777, 0o644);
+    assert.deepEqual(readdirSync(dir).sort(), [".env"], "no temp file may be left behind");
+    runShellFunction(functionsSource, "persist_env_file_value NEWKEY 1,2", dir);
+    assert.match(readFileSync(join(dir, ".env"), "utf8"), /\nNEWKEY=1,2\n$/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("self_update_write_status keeps the optional extra line on one line", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-status-extra-"));
+  try {
+    const functionsSource = [
+      "self_update_status_enabled() { return 0; }",
+      `SELF_UPDATE_STATUS_DIR=${JSON.stringify(dir)}`,
+      "SELF_UPDATE_RUN_ID=run1",
+      "SELF_UPDATE_STATUS_STARTED_AT=",
+      extractShellFunction(source, "self_update_write_status")
+    ].join("\n");
+    runShellFunction(functionsSource, `self_update_write_status running stage 5 "message" "" $'extra_a=1\\nINJECTED=yes\\rmore=2'`, dir);
+    const lines = readFileSync(join(dir, "run1.env"), "utf8").split("\n");
+    assert.ok(!lines.includes("INJECTED=yes"), "a newline in the extra line must not start a new status field");
+    assert.ok(lines.includes("extra_a=1 INJECTED=yes more=2"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

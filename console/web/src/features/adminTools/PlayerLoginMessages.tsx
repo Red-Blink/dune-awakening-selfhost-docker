@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import { adminApi, type PlayerLoginMessage } from "../../api/admin";
 import { StatusPill } from "../../components/common/DisplayPrimitives";
+import { PermissionGate } from "../../lib/consoleAccess";
 import { friendlyInlineError } from "../players/playerAdminUtils";
 import { LoginMessageRecipients, type LoginMessageRecipient } from "./LoginMessageRecipients";
 
@@ -68,6 +69,7 @@ export function PlayerLoginMessages({ active = true, onAccessDenied }: { active?
   return <section className="login-message-panel" aria-labelledby="login-message-title">
     <h4 id="login-message-title">Message on Next Login</h4>
     <p className="muted">Send the same private message to each selected player on their next login.</p>
+    <PermissionGate action="admin:player-login-messages:write">
     <LoginMessageRecipients selected={recipients} onChange={setRecipients} disabled={busy || !messages} active={active} />
     <label className="broadcast-message">Message
       <textarea rows={3} maxLength={500} value={message} disabled={busy} onChange={(event) => setMessage(event.target.value)} placeholder="Write a private message" />
@@ -76,6 +78,7 @@ export function PlayerLoginMessages({ active = true, onAccessDenied }: { active?
       <button type="button" disabled={busy || !recipients.length || !message.trim()} onClick={() => void changeQueue()}>Queue Message</button>
       {notice && <span className="inline-action-result success" role="status">{notice}</span>}
     </div>
+    </PermissionGate>
     {error && <p className="danger-note" role="alert">{error}</p>}
     {loadError && <p className="danger-note" role="status">{loadError}</p>}
     <details className="technical-details login-message-queue" open={queueOpen} onToggle={(event) => setQueueOpen(event.currentTarget.open)}>
@@ -92,7 +95,7 @@ export function PlayerLoginMessages({ active = true, onAccessDenied }: { active?
             <time className="muted" dateTime={entry.finishedAt || entry.createdAt} data-no-translate>
               {new Date(entry.finishedAt || entry.createdAt).toLocaleString()}
             </time>
-            {entry.status === "pending" && <button type="button" disabled={busy} onClick={() => void changeQueue(entry.id)}>Cancel Message</button>}
+            {entry.status === "pending" && <PermissionGate action="admin:player-login-messages:write"><button type="button" disabled={busy} onClick={() => void changeQueue(entry.id)}>Cancel Message</button></PermissionGate>}
           </div>
         </li>)}
       </ul> : <p className="muted">{messages ? "No player messages yet." : "Loading Messages…"}</p>}

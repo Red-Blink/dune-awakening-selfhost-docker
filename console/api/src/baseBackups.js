@@ -26,6 +26,7 @@ import { resolvePlayerTarget, tableExists, UnsupportedCapabilityError } from "./
 import { intParam } from "./db.js";
 import { clampInt } from "./jsonStore.js";
 import { redact } from "./redact.js";
+import { markPublicError, publicMark } from "./errorDisclosure.js";
 
 export const BASE_BACKUP_FORMAT = "dune-base-backup";
 export const BASE_BACKUP_FORMAT_VERSION = 1;
@@ -197,6 +198,7 @@ export class BaseBackupTimeoutError extends BaseBackupError {
       details: { operation, step, timeoutKind: kind, elapsedMs, limitMs }
     });
     this.name = "BaseBackupTimeoutError";
+    markPublicError(this);
   }
 }
 
@@ -205,9 +207,9 @@ export class BaseBackupTimeoutError extends BaseBackupError {
 // 409 with both versions, so the UI can offer "Import Anyway".
 export function baseBackupHttpError(error) {
   const message = clip(redact(error?.message || "Unexpected error."), MAX_ERROR_LENGTH);
-  if (error?.unsupported) return { status: 501, body: { supported: false, error: message } };
+  if (error?.unsupported) return { status: 501, body: { supported: false, error: message, ...publicMark(error) } };
   if (error instanceof BaseBackupError) {
-    return { status: error.statusCode || 400, body: { ok: false, code: error.code, error: message, ...error.details } };
+    return { status: error.statusCode || 400, body: { ok: false, code: error.code, error: message, ...error.details, ...publicMark(error) } };
   }
   if (error?.statusCode === 404) return { status: 404, body: { ok: false, code: "not_found", error: message } };
   if (/^Invalid /.test(String(error?.message || ""))) return { status: 400, body: { ok: false, code: "invalid", error: message } };

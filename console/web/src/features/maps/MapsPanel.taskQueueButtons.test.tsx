@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mapsApi } from "../../api/maps";
 import { MapsPanel } from "./MapsPanel";
 import { invalidateInstanceNames } from "./instanceNames";
+import { setConsoleAccess } from "../../lib/consoleAccess";
 
 // Save and Restart share one per-target queue slot, so both are disabled while
 // either runs. Only the button that started the task may show its progress
@@ -193,6 +194,22 @@ it("shows the pinned Polar Sink world count only in Always On mode and registers
   expect(props.confirmAction).toHaveBeenCalledWith(expect.stringContaining("refresh the server automatically"));
 });
 
+it("offers the Polar Sink world counts and Save only to someone who may write Sietches, because the save uses that endpoint", async () => {
+  setConsoleAccess("ready", { username: "ops", displayName: "Ops", tier: "admin" }, ["maps:read", "maps:write-config"]);
+  const api = stubMapsApi();
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "PolarCap_1", status: "Not Running", mode: "Dynamic", memory: "14 GB" }] }) },
+    services: { stdout: "" }, readiness: { stdout: "" }
+  });
+  api.sietches.mockResolvedValue({ stdout: "PolarCap_1 1 1 14Gi Shared Worlds", exitCode: 0 });
+  renderMapsPanel();
+  const row = (await screen.findByText("Polar Sink")).closest("tr") as HTMLElement;
+  fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
+  await screen.findByLabelText(/Memory per World/);
+  expect(screen.queryByLabelText("Maximum Worlds")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save Map Settings" })).toBeNull();
+});
+
 it("shows each Polar Sink memory sample but edits memory only on the main row", async () => {
   const api = stubMapsApi();
   api.status.mockResolvedValue({
@@ -259,6 +276,35 @@ it("shows each Polar Sink memory sample but edits memory only on the main row", 
   fireEvent.click(screen.getByRole("button", { name: "Restart All Worlds" }));
   await waitFor(() => expect(api.respawn).toHaveBeenCalledWith("PolarCap_1", "RESTART MAP", expect.anything()));
   expect(props.restartGate).toHaveBeenLastCalledWith(expect.objectContaining({ label: "All Polar Sink Worlds", mapScoped: true }));
+});
+
+it("gives someone who may only read maps no Polar Sink world actions and a read-only combat mode", async () => {
+  setConsoleAccess("ready", { username: "viewer", displayName: "Viewer", tier: "viewer" }, ["maps:read"]);
+  const api = stubMapsApi();
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "PolarCap_1", status: "Ready", mode: "Always On", memory: "6 GB" }] }) },
+    services: { stdout: [
+      "69 | PolarCap_1 | 0 | PolarCap_1_0 | a1 | 7779 | 7889 | t | t",
+      "71 | PolarCap_1 | 1 | PolarCap_1_1 | a2 | 7780 | 7890 | t | t",
+      "73 | PolarCap_1 | 2 | PolarCap_1_2 | | | | f | f"
+    ].join("\n") },
+    readiness: { stdout: "" }
+  });
+  api.sietches.mockResolvedValue({ stdout: "PolarCap_1 3 1 6Gi Shared Worlds", exitCode: 0 });
+  api.combatState.mockImplementation(async (map: string) => ({ partitions: map === "PolarCap_1" ? [
+    { partitionId: "69", configuredState: "PVE" },
+    { partitionId: "71", configuredState: "PVP" },
+    { partitionId: "73", configuredState: "PVE" }
+  ] : [] }));
+  renderMapsPanel();
+  const second = (await screen.findByText("Polar Sink World 2")).closest("tr") as HTMLElement;
+  expect(within(second).queryByRole("button", { name: "Restart" })).toBeNull();
+  expect(within(second).queryByRole("button", { name: "Force Despawn" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Restart All Worlds" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Force Spawn World/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Save Map Settings" })).toBeNull();
+  const combatModes = screen.queryByRole("region", { name: "Combat Modes" });
+  if (combatModes) expect(within(combatModes).getByLabelText("World 2 Combat Mode")).toBeDisabled();
 });
 
 it.each([1, 2])("shows Deep Desert combat only in the badges with %i world(s)", async (count) => {

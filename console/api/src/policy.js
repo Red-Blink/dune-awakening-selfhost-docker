@@ -2,8 +2,9 @@
 //
 // Implements: Deny > Allow > default Deny with wildcard matching.
 // Policies are loaded from runtime/generated/iam-policies.json at
-// startup; if the file is missing or invalid, hardcoded defaults
-// (equivalent to the current CAPABILITY_BY_TIER model) are used.
+// startup; if the file is missing, hardcoded defaults (equivalent to the
+// current CAPABILITY_BY_TIER model) are used. For a file that does not pass
+// validation see loadReadableParts().
 //
 // Policy document format (per tier):
 //   { "version": 1, "tier": "moderator",
@@ -23,10 +24,11 @@
 //   if action matches statement AND Effect=Allow → mark ALLOWED
 //   if no statement matched                        → DENY (default)
 
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { ROUTE_ACTIONS, REGEX_ACTIONS, REGEX_ACTIONS_BY_METHOD, REGEX_ACTIONS_BY_METHOD_PATTERN, CONTENT_CONDITIONAL_ACTIONS, REMOVED_ACTION_ALIASES } from "./actions.js";
 import { writeJsonAtomic } from "./jsonStore.js";
+import { keepOriginalCopy } from "./originalCopy.js";
 
 // ---- Policy evaluation ----
 
@@ -45,7 +47,14 @@ export function matchAction(pattern, action) {
   // Exact match or wildcard segment
   if (pattern === action) return true;
   if (pattern.includes("*")) {
-    const regex = new RegExp("^" + pattern.replace(/\*/g, ".*") + "$");
+    // Only `*` is special. Every other character is matched literally -- a
+    // pattern like "players:(*" must never reach RegExp unescaped, where it
+    // throws SyntaxError on every evaluate() for that tier (a persisted policy
+    // would turn every request by that tier into a 500 until hand-edited).
+    // validPolicyStore() refuses such patterns at save time; this is the
+    // second line of defence for a hand-edited iam-policies.json.
+    const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+    const regex = new RegExp("^" + escaped + "$");
     return regex.test(action);
   }
   // A name this catalog used to have. Checked LAST so it can never shadow a
@@ -70,6 +79,27 @@ export function deprecatedActions(docs) {
     }
   }
   return found;
+}
+
+// The IAM action vocabulary: lowercase letters, digits, ':' namespace
+// separators, '-' inside a segment, and '*' as the only wildcard. Anything
+// else is refused at save time -- see matchAction() for why.
+export const ACTION_PATTERN = /^[a-z0-9:*-]+$/;
+
+// First action pattern in the store that is not a valid IAM action pattern,
+// or null. Reported by name so the operator is told which string to fix
+// instead of a generic "invalid policies".
+export function invalidActionPattern(value) {
+  if (!value || typeof value !== "object") return null;
+  for (const document of Object.values(value)) {
+    for (const statement of document?.statements || []) {
+      const actions = Array.isArray(statement?.Action) ? statement.Action : [statement?.Action];
+      for (const action of actions) {
+        if (typeof action === "string" && action.trim().length > 0 && !ACTION_PATTERN.test(action)) return action;
+      }
+    }
+  }
+  return null;
 }
 
 export function evaluate(session, action, policies = null) {
@@ -102,13 +132,55 @@ export function evaluate(session, action, policies = null) {
 export function resolveSessionTier(session) {
   if (!session) return "";
   const tier = typeof session.tier === "string" ? session.tier : "";
-  const VALID_TIERS = new Set(["owner", "admin", "moderator", "player", "observer"]);
+  const VALID_TIERS = new Set(["owner", "admin", "moderator", "player"]);
   return VALID_TIERS.has(tier) ? tier : "";
+}
+
+// Tier names this console used to support but has since retired -- "observer"
+// was folded into "player" (Player already covered everything Observer could
+// reach). validPolicyStore() rejects an unrecognized tier key, so
+// migrateObsoleteTiers() strips the obsolete document before validation and
+// every other tier loads as authored.
+const OBSOLETE_TIERS = new Set(["observer"]);
+
+// Returns { migrated, removedTiers }: a shallow copy of `value` with any
+// obsolete tier document removed (removedTiers lists which), or `value`
+// itself unchanged when nothing needed migrating. Never mutates the input.
+// Deliberately tolerant of a non-object/array `value` here -- validPolicyStore
+// still rejects those; this function only needs to not throw on them so it
+// can sit unconditionally in front of that check.
+function migrateObsoleteTiers(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { migrated: value, removedTiers: [] };
+  const removedTiers = Object.keys(value).filter((tier) => OBSOLETE_TIERS.has(tier));
+  if (!removedTiers.length) return { migrated: value, removedTiers };
+  const migrated = { ...value };
+  for (const tier of removedTiers) delete migrated[tier];
+  return { migrated, removedTiers };
 }
 
 // ---- Policy store ----
 
+const LOWER_TIERS = ["admin", "moderator", "player"];
+
 let _policies = null;
+
+// Set when the stored policy file could not be examined or read from disk (an
+// fs error such as EACCES or EIO, not bad contents, and not a missing file).
+// The same fail-closed state is in force as for a malformed file, but a later
+// save would overwrite a file nobody has seen, so setPolicies() refuses until a
+// load succeeds.
+let _storeUnreadable = false;
+
+// The code setPolicies() returns while the store is unreadable. That refusal is
+// a server-side fault, not a bad request, so the route answers it with a 5xx.
+export const POLICY_STORE_UNREADABLE = "policy_store_unreadable";
+
+// The owner document must keep settings:read and settings:write: without them
+// the owner could not open Access Control to repair anything, or save at all.
+// setPolicies() refuses such a document, and a stored file is held to the same rule.
+function ownerLockedOut(docs) {
+  return !evaluate({ tier: "owner" }, "settings:write", docs) || !evaluate({ tier: "owner" }, "settings:read", docs);
+}
 
 export function loadPolicies(repoRoot = null) {
   const filePath = repoRoot
@@ -116,30 +188,165 @@ export function loadPolicies(repoRoot = null) {
     : resolve(process.cwd(), "../..", "runtime/generated/iam-policies.json");
 
   _allowedActions = {};
+  _storeUnreadable = false;
 
-  if (existsSync(filePath)) {
-    try {
-      const raw = readFileSync(filePath, "utf8");
-      const parsed = JSON.parse(raw);
-      if (validPolicyStore(parsed)) {
-        _policies = parsed;
-        // Reported, not rejected: discarding the document would silently
-        // revert the operator's whole policy to defaults, a bigger surprise
-        // than the dead pattern. setPolicies refuses these on save, so a stored
-        // file can only acquire one by hand-editing. The caller logs this.
-        return { source: "file", path: filePath, unknownActions: unknownActions(parsed), deprecatedActions: deprecatedActions(parsed) };
-      }
-      _policies = DEFAULT_POLICIES;
-      return { source: "defaults", path: filePath, invalid: true, unknownActions: [], deprecatedActions: [] };
-    } catch {
-      _policies = DEFAULT_POLICIES;
-      return { source: "defaults", path: filePath, invalid: true, unknownActions: [], deprecatedActions: [] };
+  // existsSync answers false for a file it cannot reach (an unreadable
+  // directory), which would fall through to the built-in defaults and let a
+  // later save overwrite a stored policy nobody has seen. Only a missing file
+  // (ENOENT) means "no stored policy"; any other failure is an unreadable store.
+  let fileState = "present";
+  let statCode = "";
+  try {
+    statSync(filePath);
+  } catch (err) {
+    if (err?.code === "ENOENT") {
+      fileState = "missing";
+    } else {
+      fileState = "unreadable";
+      statCode = typeof err?.code === "string" ? err.code : "unknown error";
     }
+  }
+  if (fileState === "unreadable") {
+    _storeUnreadable = true;
+    return loadReadableParts(filePath, null, `could not be examined (${statCode}); saving is blocked until it can be read`);
+  }
+
+  if (fileState === "present") {
+    // Only reading and parsing sit inside a try. Anything that runs after the
+    // store is accepted is not wrapped: a bug there must surface, not be
+    // reported as an unreadable file.
+    let raw;
+    try {
+      raw = readFileSync(filePath, "utf8");
+    } catch (err) {
+      _storeUnreadable = true;
+      const reason = err instanceof Error ? err.message : "unreadable";
+      return loadReadableParts(filePath, null, `could not be read (${reason}); saving is blocked until it can be read`);
+    }
+    let json;
+    try {
+      json = JSON.parse(raw);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "malformed";
+      return loadReadableParts(filePath, null, `could not be read (${reason})`);
+    }
+    const { migrated: parsed, removedTiers: migratedTiers } = migrateObsoleteTiers(json);
+    if (!validPolicyStore(parsed)) return loadReadableParts(filePath, parsed, "failed validation");
+    // A hand-edited file with no owner document passes validation but would
+    // lock the owner and every API key out with 403s (an absent tier has no
+    // policy). Setting a policy through the API refuses such a store, so only
+    // a manual edit gets here.
+    if (!Object.hasOwn(parsed, "owner")) return loadReadableParts(filePath, parsed, "has no owner document");
+    // Likewise an owner document with no statements, or one that denies
+    // settings:read or settings:write, which setPolicies() also refuses.
+    if (ownerLockedOut(parsed)) {
+      return loadReadableParts(filePath, parsed, "has an owner document that does not allow settings:read and settings:write, which would lock the owner out");
+    }
+    // setPolicies() refuses to save an owner-only grant to a lower tier, and
+    // a stored file is held to the same list: each such tier gets a Deny for
+    // exactly those actions and keeps the rest of its document as written.
+    const narrowedTiers = denyOwnerOnlyActions(parsed);
+    warnNarrowedTiers(filePath, narrowedTiers);
+    _policies = parsed;
+    if (migratedTiers.length || narrowedTiers.length) {
+      // Fixed on disk too, not just in memory -- otherwise the same
+      // stale document reappears (and re-logs this notice) on every
+      // restart until an operator happens to re-save via Access Control.
+      // Best-effort: if the write fails, this boot is still correct
+      // (parsed already has the fix applied), just not yet durable.
+      try { writePolicyFile(filePath, parsed); } catch (err) {
+        console.warn(`Could not persist the fixed IAM policy at ${filePath}: ${err instanceof Error ? err.message : "unknown error"}. It will be re-fixed (harmlessly) on the next restart.`);
+      }
+    }
+    // Dead patterns are reported, not rejected, so the operator's document
+    // stays in force. setPolicies refuses them on save, so a stored file can
+    // only acquire one by hand-editing. The caller logs this.
+    return { source: "file", path: filePath, unknownActions: unknownActions(parsed), deprecatedActions: deprecatedActions(parsed), migratedTiers, narrowedTiers };
   }
 
   // Hardcoded fallback defaults
   _policies = DEFAULT_POLICIES;
-  return { source: "defaults", unknownActions: [], deprecatedActions: [] };
+  return { source: "defaults", unknownActions: [], deprecatedActions: [], migratedTiers: [] };
+}
+
+// Puts in force what can safely be read from a stored file that does not pass
+// validation (`value` is null when nothing could be parsed). A lower tier never
+// gets more than its own readable statements (readableTier()); owner gets the
+// built-in owner policy, so the file can be repaired from Access Control. The
+// file itself is left as it is until an operator saves.
+function loadReadableParts(filePath, value, problem) {
+  const docs = { owner: DEFAULT_POLICIES.owner };
+  const notes = [];
+  for (const tier of LOWER_TIERS) {
+    const { statements, note } = readableTier(value?.[tier], tier);
+    docs[tier] = { version: 1, tier, statements };
+    if (note) notes.push(`"${tier}" ${note}`);
+  }
+  const names = value && !Array.isArray(value) ? Object.keys(value) : [];
+  for (const name of names.filter((name) => name !== "owner" && !LOWER_TIERS.includes(name))) {
+    notes.push(`"${name}" is not a recognised tier and was ignored`);
+  }
+  const narrowedTiers = denyOwnerOnlyActions(docs);
+  const report = { unknownActions: unknownActions(docs), deprecatedActions: deprecatedActions(docs) };
+  console.warn(
+    `Stored IAM policy at ${filePath} ${problem}. Owner uses the built-in owner policy. ` +
+    "Every other tier has only what could be read from its own stored document, and nothing if it has none. " +
+    `${notes.length ? `Details: ${notes.join("; ")}. ` : ""}` +
+    (_storeUnreadable
+      ? "The file has not been changed, and saving is blocked until it can be read: fix the file or its permissions, then restart the console."
+      : "The file has not been changed. Sign in as owner, then review and save Access Control.")
+  );
+  warnNarrowedTiers(filePath, narrowedTiers);
+  _policies = docs;
+  return { source: "partial", path: filePath, invalid: true, unreadable: _storeUnreadable, problem, ...report, migratedTiers: [], narrowedTiers };
+}
+
+// The statements of one lower tier's stored document that can be honoured
+// without guessing, plus a note for the log when something was left out. An
+// unreadable Allow pattern is dropped. A malformed document, or a statement
+// that might restrict the tier and cannot be read (any effect other than Allow
+// or Deny, or a Deny with an unreadable pattern), leaves the tier with nothing.
+function readableTier(document, tier) {
+  if (document === undefined) return { statements: [] };
+  const nothing = { statements: [], note: "has no permissions because its document or one of its restrictions is unreadable" };
+  if (!document || document.tier !== tier || !Array.isArray(document.statements)) return nothing;
+  const statements = [];
+  const dropped = [];
+  for (const statement of document.statements) {
+    const effect = statement?.Effect;
+    if (effect !== "Allow" && effect !== "Deny") return nothing;
+    const patterns = Array.isArray(statement.Action) ? statement.Action : [statement.Action];
+    const readable = patterns.filter(isActionPattern);
+    const unreadable = patterns.filter((pattern) => !isActionPattern(pattern));
+    if (effect === "Deny" && unreadable.length) return nothing;
+    dropped.push(...unreadable);
+    if (readable.length) statements.push({ Effect: effect, Action: readable });
+  }
+  return { statements, note: dropped.length ? `lost these unreadable Allow entries: ${JSON.stringify(dropped)}` : "" };
+}
+
+function warnNarrowedTiers(filePath, narrowedTiers) {
+  for (const { tier, actions } of narrowedTiers) {
+    console.warn(
+      `Stored IAM policy at ${filePath} grants "${actions.join('", "')}" to the "${tier}" tier, which is reserved for owner -- ` +
+      `added an explicit Deny to the "${tier}" tier. Its other permissions are unchanged.`
+    );
+  }
+}
+
+// The one place the policy file is written. The first rewrite of an existing
+// file keeps a copy of it. A file the console itself creates has no earlier
+// version, which the marker records so a later save is not mistaken for one.
+function writePolicyFile(filePath, docs) {
+  const noOriginalMarker = `${filePath}.no-original`;
+  if (!existsSync(filePath)) {
+    mkdirSync(dirname(filePath), { recursive: true });
+    writeFileSync(noOriginalMarker, "The console created iam-policies.json; there was no earlier file to copy.\n", { mode: 0o600 });
+  } else if (!existsSync(noOriginalMarker)) {
+    const copy = keepOriginalCopy(filePath);
+    if (copy) console.log(`Kept a copy of the original IAM policy file at ${copy} before rewriting it.`);
+  }
+  writeJsonAtomic(filePath, docs, 0o600);
 }
 
 let _allowedActions = {};
@@ -217,12 +424,75 @@ export function unknownActions(docs) {
   return dead;
 }
 
+// An area's other actions are only usable by a role that can already open the
+// area, so a grant like server:stop without server:read is a dead end: the role
+// gets a control on an area whose status it cannot read. The rule is
+// mechanical, not a hand-kept table: for every action `<area>:<verb>` (or
+// `<area>:<sub>:<verb>`) that is allowed, `<area>:read` must be allowed too
+// WHEN that read action exists. Areas with no read action (community,
+// admin:broadcast) are unaffected. It runs through the same evaluate() the
+// engine uses, so Deny statements and wildcards are honoured.
+//
+// Checked on SAVE only, like deprecatedActions(): a stored document keeps
+// working through an upgrade; the operator fixes it on their next edit.
+export function missingPrerequisites(docs) {
+  const known = [...allKnownActions()];
+  const knownSet = new Set(known);
+  const missing = [];
+  for (const tier of Object.keys(docs || {})) {
+    const byRead = new Map();
+    for (const action of known) {
+      const cut = action.lastIndexOf(":");
+      if (cut < 0) continue;
+      const read = `${action.slice(0, cut)}:read`;
+      if (read === action || !knownSet.has(read)) continue;
+      if (!evaluate({ tier }, action, docs) || evaluate({ tier }, read, docs)) continue;
+      if (!byRead.has(read)) byRead.set(read, []);
+      byRead.get(read).push(action);
+    }
+    for (const [read, actions] of byRead) missing.push({ tier, read, actions });
+  }
+  return missing;
+}
+
 export function setPolicies(docs, repoRoot = null) {
+  if (_storeUnreadable) {
+    return { ok: false, code: POLICY_STORE_UNREADABLE, error: "The stored policy file could not be read; fix the file or its permissions and restart before saving." };
+  }
+  const badPattern = invalidActionPattern(docs);
+  if (badPattern !== null) {
+    return { ok: false, error: `Action pattern "${badPattern}" is not valid: use lowercase letters, digits, ':' and '-', with '*' as the only wildcard.` };
+  }
+  // Checked BEFORE validPolicyStore(): loadPolicies() migrates an obsolete tier
+  // out of a STORED file automatically (an operator never asked for that
+  // load to happen, so silently dropping the dead document is the least
+  // surprising behavior) -- but setPolicies() is a deliberate, operator-
+  // initiated SAVE, most plausibly reached by pasting raw JSON from an old
+  // export/backup into the IAM editor's JSON tab. Silently stripping data
+  // out from under an explicit save would be its own surprise; instead,
+  // refuse with a specific, actionable message -- mirroring the existing
+  // deprecatedActions() pattern below -- instead of validPolicyStore()'s
+  // generic "must contain valid tier documents", which names nothing an
+  // operator could act on.
+  const obsoleteTiers = docs && typeof docs === "object" && !Array.isArray(docs)
+    ? Object.keys(docs).filter((tier) => OBSOLETE_TIERS.has(tier))
+    : [];
+  if (obsoleteTiers.length) {
+    return {
+      ok: false,
+      error: `The "${obsoleteTiers.join('", "')}" tier is no longer recognized (folded into "player"). Remove it from the document before saving.`,
+      obsoleteTiers,
+    };
+  }
   if (!validPolicyStore(docs)) {
     return { ok: false, error: "Policies must contain valid tier documents and Allow/Deny statements." };
   }
-  if (!evaluate({ tier: "owner" }, "settings:write", docs)) {
-    return { ok: false, error: "The owner policy must retain settings:write access." };
+  // settings:read gates GET /api/settings and GET /api/settings/iam/policies --
+  // an owner document that kept settings:write but lost settings:read would
+  // pass a settings:write check alone yet be unable to load the IAM editor or
+  // Settings panel at all to fix its own mistake.
+  if (ownerLockedOut(docs)) {
+    return { ok: false, error: "The owner policy must retain settings:read and settings:write access." };
   }
   // Both checks REFUSE rather than warn. A save that "succeeded with warnings"
   // is how an operator ends up believing a restriction is in force when it is
@@ -250,32 +520,219 @@ export function setPolicies(docs, repoRoot = null) {
     const listed = dead.map(({ tier, pattern }) => `${tier}: ${pattern}`).join(", ");
     return {
       ok: false,
-      error: `These actions do not exist and would have no effect: ${listed}. Check GET /api/settings/iam/policies for the full list of valid actions.`,
+      error: `These actions do not exist and would have no effect: ${listed}. The Permissions tab lists every valid action.`,
       unknownActions: dead
     };
   }
+
+  const unmet = missingPrerequisites(docs);
+  if (unmet.length) {
+    const listed = unmet
+      .map(({ tier, read, actions }) => `${tier}: grant ${read} first, or remove ${actions.slice(0, 4).join(", ")}${actions.length > 4 ? ` and ${actions.length - 4} more` : ""}`)
+      .join("; ");
+    return {
+      ok: false,
+      error: `A role cannot be given actions in an area it cannot open. ${listed}.`,
+      missingPrerequisites: unmet
+    };
+  }
+
+  // Crown-jewel actions (settings:*, database mutation/export, updates:apply,
+  // backups:restore/import, addons:install/update, players:mutate, the
+  // economy actions, etc. -- see CROWN_JEWEL_DENY_ACTIONS) must never resolve
+  // to allowed for any tier but owner, no matter how the JSON got there --
+  // an Allow that reaches one, a removed Deny, or both at once. Only owner
+  // can save policies at all (settings:write is itself a crown jewel), so
+  // this is specifically a backstop against an owner *accidentally* granting
+  // one to a lower tier while hand-editing the JSON tab.
+  //
+  // CROWN_JEWEL_DENY_ACTIONS entries are PATTERNS (one of them, "settings:*",
+  // is a wildcard), not necessarily real, concrete actions -- evaluate()
+  // expects a concrete action to test against a tier's own patterns, so
+  // calling evaluate({tier}, "settings:*", docs) directly checks whether the
+  // tier's OWN statements contain a pattern matching the literal string
+  // "settings:*" (they never do), not whether the tier can reach any real
+  // settings:* action. That silently let a tier through if it was granted a
+  // specific concrete action under a wildcard crown-jewel entry (e.g. a bare
+  // "settings:write" Allow, with no wildcard anywhere in sight).
+  // Fix: expand every crown-jewel PATTERN against the real action catalog
+  // first, then evaluate() each matched CONCRETE action -- mirroring the
+  // same expand-then-evaluate shape resolveAllowedActions() already uses.
+  const leak = crownJewelLeak(docs);
+  if (leak) {
+    return { ok: false, error: `The ${leak.tier} policy would grant "${leak.action}", a crown-jewel action reserved for owner. Add an explicit Deny for it, or remove the Allow that reaches it.` };
+  }
+  if (repoRoot) writePolicyFile(resolve(repoRoot, "runtime/generated/iam-policies.json"), docs);
   _policies = docs;
   _allowedActions = {};
-  if (repoRoot) writeJsonAtomic(resolve(repoRoot, "runtime/generated/iam-policies.json"), docs, 0o600);
   return { ok: true, policies: getAllPolicies() };
 }
 
 function validPolicyStore(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const tiers = Object.keys(value);
-  if (!tiers.length || tiers.some((tier) => !["owner", "admin", "moderator", "player", "observer"].includes(tier))) return false;
+  if (!tiers.length || tiers.some((tier) => tier !== "owner" && !LOWER_TIERS.includes(tier))) return false;
   return tiers.every((tier) => {
     const document = value[tier];
     if (!document || document.tier !== tier || !Array.isArray(document.statements)) return false;
     return document.statements.every((statement) => {
       if (!statement || !["Allow", "Deny"].includes(statement.Effect)) return false;
       const actions = Array.isArray(statement.Action) ? statement.Action : [statement.Action];
-      return actions.length > 0 && actions.every((action) => typeof action === "string" && action.trim().length > 0);
+      return actions.length > 0 && actions.every(isActionPattern);
     });
   });
 }
 
+function isActionPattern(value) {
+  return typeof value === "string" && ACTION_PATTERN.test(value);
+}
+
 // ---- Default policies (mirror the CAPABILITY_BY_TIER ladder) ----
+
+// "Crown jewel" actions that must stay unreachable by every tier below Owner,
+// even if that tier's own Allow list is edited/widened later via the Access
+// Control UI. Originally only Admin carried this Deny block (Admin's own Allow
+// list is broad enough that a future widening edit is plausible); Moderator/
+// Player's Allow lists don't touch any of these today either, but
+// nothing stops an operator from widening THEIR Allow list too -- and unlike
+// Admin, they had no backstop if that happened. Every non-owner tier now
+// carries the identical Deny, purely as defense-in-depth: a no-op today
+// against each tier's current Allow list, protective if one is ever widened.
+const CROWN_JEWEL_DENY_ACTIONS = [
+  "settings:*",                                     // IAM policies, admin password, port, recovery codes
+  "server:write-credentials",                       // Funcom game-server token + server IP change
+  "database:write-config", "database:mutate",       // DB password + direct table edits
+  // The raw SQL console, POST /api/database/query. database:execute is its
+  // write half: without that denial the two above are decorative, since the
+  // route takes UPDATE/DELETE/DROP as readily as SELECT. database:query is
+  // the route itself; lower tiers get the table browser (database:read).
+  //
+  // Redundant against the shipped Allow lists, which name neither. They are
+  // here for the plausible tidy-up that widens an Allow to database:*.
+  // Pinned by "the deny survives a widened allow list" in
+  // databaseQueryAuthz.test.js.
+  "database:query", "database:execute",
+  // The add-on bridge acts with the installed add-on's approved permissions,
+  // which include item grants and database writes.
+  "addons:bridge",
+  // Putting items into the world by way of a storage container or a base, and
+  // running a care-package grant cycle: the same outcome as players:give-item
+  // and carepackage:grant below.
+  "storage:mutate",
+  "bases:give-item", "bases:fill-item", "bases:add-item",
+  "carepackage:scan",
+  // A system backup is not a bigger database backup. The archive holds
+  // runtime/secrets (the console's own admin password, the session
+  // secret, api-keys.json) and runtime/generated/iam-policies.json, and
+  // a restore overwrites both wholesale. Without these three, "backups:*"
+  // above quietly hands every non-owner tier every credential owner has:
+  //   download-system  -- create with a passphrase you chose, download,
+  //                       decrypt at leisure.
+  //   import-system    -- upload an archive with a rewritten
+  //   restore-system      iam-policies.json, then apply it.
+  // That defeats the settings:* and database:* denials in this very
+  // list, so it has to be denied here rather than left to the wildcard.
+  //
+  // create-system and delete-system stay grantable: taking and pruning
+  // archives is ordinary custodial work, and neither reads an archive
+  // back nor writes one into the host.
+  "backups:download-system",
+  "backups:import-system",
+  "backups:restore-system",
+  // Choosing the key for every future scheduled archive is the same
+  // custody decision as the three above, even though it is never read back.
+  "backups:set-system-passphrase",
+  // Connects to a database host of the caller's choosing and rewrites
+  // characters and bases: owner custody, like the system archive above.
+  "backups:import-transfer",
+  "database:export",                                // full DB dump = whole-database exfiltration
+  "admin:transfer-settings:write",                  // character/server-transfer policy (identity + economy)
+  "updates:apply", "updates:fix", "updates:repair", // deploying / altering the running code
+  "backups:restore", "backups:import",              // irreversible DB overwrite / untrusted import
+  "addons:install", "addons:update",                // third-party code into the console process
+  "setup:write",                                    // first-run provisioning
+  // The economy/progression successors of the old players:mutate bucket --
+  // NOT the bare "players:mutate" alias itself, which would also catch
+  // players:moderate/players:teleport via REMOVED_ACTION_ALIASES successor
+  // matching (matchAction()) and deny admin/moderator the individual-player
+  // moderation both are explicitly granted above.
+  "players:give-item", "players:grant", "players:reset",
+  "players:delete-item", "players:edit-item", "players:repair", "players:recover",
+  // The fail-closed catch-all sentinel itself (see actions.js's *:unclassified
+  // sentinels) -- also a crown jewel: an unnamed future players route must
+  // stay owner-only even if a lower tier's Allow is later widened.
+  "players:unclassified",
+  "carepackage:grant", "carepackage:write-config",  // minting in-game value
+  // The bare "exchange:market" pattern is deliberately NOT listed: it is
+  // read-only (actions.js: every route it resolves is a GET, plus one
+  // explicitly read-only POST .../buyback/probe; apiKeyScopes.js's own
+  // EXTRA_READ_ACTIONS documents this and grants it to a key's exchange:"read"
+  // scope), and enforcing the crown-jewel check on it would break that
+  // read-reachable design. Only the write/economy-seeding half stays
+  // owner-only.
+  "exchange:market-write",
+  // #711 follow-up: omitted despite apiKeyScopes.js's parallel KEY_DENIED_ACTIONS
+  // already treating backups:restore/import/delete as owner-only-equivalent for
+  // API keys. Without it, an owner who later widens a non-owner tier's Allow to
+  // "backups:*" (a plausible tidy-up this file's own comments warn against for
+  // other entries) would silently gain mass-deletion of every backup.
+  "backups:delete",
+];
+
+let _crownJewelActionSet = null;
+
+// The real, concrete actions from the catalog that CROWN_JEWEL_DENY_ACTIONS'
+// patterns match. Memoized like apiKeyScopes.js's actionsByNamespace() cache
+// -- the catalog is static for the life of the process, and every caller
+// below needs this same expand-then-evaluate result (see setPolicies()'s own
+// comment for why a pattern cannot be checked directly).
+function crownJewelActionSet() {
+  if (_crownJewelActionSet) return _crownJewelActionSet;
+  _crownJewelActionSet = new Set(
+    [...allKnownActions()].filter((action) =>
+      CROWN_JEWEL_DENY_ACTIONS.some((pattern) => matchAction(pattern, action))
+    )
+  );
+  return _crownJewelActionSet;
+}
+
+// Exported so any OTHER principal type with its own deny list -- API keys
+// (apiKeyScopes.js's KEY_DENIED_ACTIONS) are the current example -- can be
+// checked against this same authoritative catalog instead of maintaining an
+// independently-drifting copy. Without that, a key scoped `players: "write"`
+// could reach players:give-item/reset/recover, which are denied even to a
+// human admin session.
+export function isCrownJewelAction(action) {
+  return crownJewelActionSet().has(action);
+}
+
+// Appends a Deny to each lower tier of `docs` (in place) that reaches an
+// owner-only action, naming exactly the actions it reaches, and returns
+// [{ tier, actions }] for the tiers it changed. Used on load; a save is refused
+// instead (crownJewelLeak()).
+function denyOwnerOnlyActions(docs) {
+  const changed = [];
+  for (const tier of LOWER_TIERS) {
+    if (!docs[tier]) continue;
+    const actions = [...crownJewelActionSet()].filter((action) => evaluate({ tier }, action, docs));
+    if (!actions.length) continue;
+    docs[tier] = { ...docs[tier], statements: [...docs[tier].statements, { Effect: "Deny", Action: actions }] };
+    changed.push({ tier, actions });
+  }
+  return changed;
+}
+
+// The first crown-jewel action a non-owner tier's OWN statements resolve to
+// allowed, or null. setPolicies() refuses such a save.
+function crownJewelLeak(docs) {
+  for (const tier of LOWER_TIERS) {
+    if (!docs[tier]) continue;
+    for (const action of crownJewelActionSet()) {
+      if (evaluate({ tier }, action, docs)) return { tier, action };
+    }
+  }
+  return null;
+}
 
 // Exported so a test can assert what the tier ladder SHIPS, independently of
 // whatever a previous test left in the mutable store -- setPolicies(null) is
@@ -288,143 +745,101 @@ export const DEFAULT_POLICIES = {
       { Effect: "Allow", Action: "*" }
     ]
   },
+
+  // ADMIN -- "operate the live server and moderate players; change no game or
+  // server configuration." Admin does keep a few small stored things, all
+  // named below: the MOTD, announcements and login messages, map-chat messages
+  // and their schedules (admin:map-chat), the weekly image-cleanup schedule
+  // (server:storage-cleanup) and clearing the admin action history
+  // (admin:history:clear). Deliberately over-restrictive: admin holds an EXPLICIT allow
+  // list, so any capability added to the catalog later defaults to owner-only
+  // until an operator grants it; and a Deny block keeps the crown-jewel actions
+  // unreachable even if a future edit widens the allow list. Everything an admin
+  // lacks -- all *:write-config, credentials, update/addon deployment,
+  // destructive backup/data ops, and the economy -- is owner-only by design.
+  // Loosen per-deployment via the Access Control editor (tracked for revision).
   admin: {
     version: 1,
     tier: "admin",
     statements: [
       { Effect: "Allow", Action: "community:suggest-translation" },
       { Effect: "Allow", Action: [
-        "setup:*",
-        "server:*",
-        "logs:*",
-        "chat:read",
-        "backups:*",
-        "database:read",
-        "database:query",
-        "database:export",
-        "updates:*",
-        "players:*",
-        "guilds:*",
-        "bases:*",
-        "storage:*",
-        "blueprints:*",
-        "vehicles:*",
-        "exchange:*",
-        "maps:*",
-        "sietches:*",
-        "deepdesert:*",
-        "admin:*",
-        "landsraad:*",
-        "addons:*",
-        "carepackage:*",
-        "realtime:*",
+        // Server lifecycle -- no config write. server:storage-cleanup also covers
+        // saving the weekly cleanup schedule (POST /api/server/storage/cleanup-schedule).
+        "server:read", "server:start", "server:stop", "server:restart",
+        "server:restart-service", "server:network-fix", "server:storage-cleanup",
+        // Player moderation -- act on an individual griefer + mass kick
+        "players:read", "players:kick-all", "players:moderate", "players:teleport",
+        // Live-ops -- bring a map shard up/down + in-world moderation movement
+        "maps:read", "maps:spawn", "maps:despawn", "maps:teleport", "maps:restart", "maps:reconcile",
+        // Communications / moderation tooling. admin:map-chat also covers the
+        // map-chat schedules, and admin:history:clear empties the admin action history.
+        "admin:broadcast", "admin:broadcast-shutdown", "admin:map-chat",
+        "admin:motd:read", "admin:motd:write",
+        "admin:announcements:read", "admin:announcements:write",
+        "admin:player-login-messages:read", "admin:player-login-messages:write",
+        "admin:history:read", "admin:history:clear",
+        "admin:transfer-settings:read", "admin:items:read",
+        "admin:vehicles:read", "admin:skills:read",
+        // Read-only visibility across the console
+        "logs:read", "chat:read",
+        "bases:read", "blueprints:read", "carepackage:read", "deepdesert:read", "exchange:read",
+        "guilds:read", "landsraad:read", "sietches:read", "storage:read", "vehicles:read",
+        "database:read",   // table browser; the raw SQL console is owner-only
+        "updates:check", "updates:read", "updates:self-check",
+        "backups:create", "backups:create-system", "backups:delete-system", "backups:read",
+        "setup:read",
+        "addons:read",
+        "addons:testing",  // Addon Testing is limited to owner and admin browser sessions (canTestAddons in server.js)
+        "realtime:read",   // upstream v1.4.51 grants admin the realtime feed; read is its only action
       ]},
-      { Effect: "Deny", Action: [
-        "settings:*",
-        "database:write-config",
-        "database:mutate",
-        // The write half of POST /api/database/query, without which the two
-        // denials above are decorative: database:query is granted just above
-        // and that route takes UPDATE/DELETE/DROP as readily as SELECT.
-        //
-        // Redundant today -- the Allow list names database:read/query/export
-        // individually, so default-deny already refuses this. It is here for
-        // the plausible tidy-up that widens the Allow to database:*, which
-        // would otherwise hand the write half back. Pinned by "the deny
-        // survives a widened allow list" in databaseQueryAuthz.test.js.
-        "database:execute",
-        // A system backup is not a bigger database backup. The archive holds
-        // runtime/secrets (the console's own admin password, the session
-        // secret, api-keys.json) and runtime/generated/iam-policies.json, and
-        // a restore overwrites both wholesale. Without these three, "backups:*"
-        // above quietly hands admin every credential owner has:
-        //   download-system  -- create with a passphrase you chose, download,
-        //                       decrypt at leisure.
-        //   import-system    -- upload an archive with a rewritten
-        //   restore-system      iam-policies.json, then apply it.
-        // That defeats the settings:* and database:* denials in this very
-        // list, so it has to be denied here rather than left to the wildcard.
-        //
-        // create-system and delete-system stay with admin: taking and pruning
-        // archives is ordinary custodial work, and neither reads an archive
-        // back nor writes one into the host.
-        "backups:download-system",
-        "backups:import-system",
-        "backups:restore-system",
-        // Choosing the key for every future scheduled archive is the same
-        // custody decision as the three above, even though it is never read back.
-        "backups:set-system-passphrase",
-        // Connects to a database host of the caller's choosing and rewrites
-        // characters and bases: owner custody, like the system archive above.
-        "backups:import-transfer",
-      ]}
+      { Effect: "Deny", Action: CROWN_JEWEL_DENY_ACTIONS }
     ]
   },
+
+  // MODERATOR -- live moderation only: read everything, talk to players, and act
+  // on individual griefers (kick/ban/teleport). No config, no economy, nothing
+  // destructive. admin:map-chat also covers creating and editing map-chat
+  // schedules, which are stored.
   moderator: {
     version: 1,
     tier: "moderator",
     statements: [
       { Effect: "Allow", Action: "community:suggest-translation" },
       { Effect: "Allow", Action: [
-        "server:read",
-        "maps:read",
-        "sietches:read",
-        "deepdesert:read",
-        "players:read",
-        "players:kick-all",
-        "guilds:read",
-        "bases:read",
-        "storage:read",
-        "blueprints:read",
-        "vehicles:read",
-        "exchange:read",
-        "logs:*",
-        "landsraad:read",
-        "admin:broadcast",
-        "admin:map-chat",
+        "server:read", "maps:read", "sietches:read", "deepdesert:read",
+        "players:read", "players:kick-all", "players:moderate", "players:teleport",
+        "guilds:read", "bases:read", "storage:read", "blueprints:read",
+        "vehicles:read", "exchange:read", "logs:read", "landsraad:read",
+        "admin:broadcast", "admin:map-chat",
       ]},
+      { Effect: "Deny", Action: CROWN_JEWEL_DENY_ACTIONS }
     ]
   },
+
+  // PLAYER -- a tight read-only self-service view: Home (server health), their
+  // own character, their guild and its roster, the bases/vehicles/storage they
+  // own (permission rank 1 only). Deliberately does NOT
+  // include the broad game-world reads (blueprints/exchange/landsraad/sietches/
+  // deepdesert) an operator does not want ordinary players browsing.
+  // These grants are tier-wide, so they are NOT the scoping: playerScope.js is a
+  // deny-by-default route allowlist applied after this policy, and the handlers
+  // it admits scope every result to the caller. Hiding the tabs a player
+  // cannot use is cosmetic and lives in the web app.
   player: {
     version: 1,
     tier: "player",
     statements: [
       { Effect: "Allow", Action: "community:suggest-translation" },
       { Effect: "Allow", Action: [
-        "server:read",
-        "maps:read",
-        "sietches:read",
-        "deepdesert:read",
-        "players:read",
-        "guilds:read",
-        "bases:read",
-        "storage:read",
-        "blueprints:read",
-        "vehicles:read",
-        "exchange:read",
-        "landsraad:read",
+        "server:read",   // Home: performance / readiness / health
+        "players:read",  // Players (the handlers return only the caller's own character)
+        "guilds:read",   // Guilds (the caller's own guild and its roster)
+        "bases:read",    // Bases (rank-1 owned only; playerScope.js allows the list route alone)
+        "vehicles:read", // Vehicles (owned only)
+        "storage:read",  // Storage (owned only)
       ]},
-    ]
-  },
-  observer: {
-    version: 1,
-    tier: "observer",
-    statements: [
-      { Effect: "Allow", Action: "community:suggest-translation" },
-      { Effect: "Allow", Action: [
-        "server:read",
-        "maps:read",
-        "sietches:read",
-        "deepdesert:read",
-        "players:read",
-        "guilds:read",
-        "bases:read",
-        "storage:read",
-        "blueprints:read",
-        "vehicles:read",
-        "exchange:read",
-        "landsraad:read",
-      ]},
+      { Effect: "Deny", Action: CROWN_JEWEL_DENY_ACTIONS }
     ]
   },
 };

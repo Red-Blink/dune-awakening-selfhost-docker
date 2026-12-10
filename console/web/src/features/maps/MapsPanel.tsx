@@ -1,3 +1,4 @@
+import { PermissionGate, useConsoleAccess } from "../../lib/consoleAccess";
 import { Fragment, useCallback, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { AlertTriangle, Check, ChevronDown, ChevronUp, Download, Grid2X2, Info, List, Lock, Map as MapIcon, MapPin, MemoryStick, RotateCcw, Search, SlidersHorizontal, Users, X } from "lucide-react";
 import { createPortal } from "react-dom";
@@ -347,6 +348,7 @@ export function MapModeMenu({ mapId = "", mapLabel, mode, draft, allowed, busy =
   busy?: boolean;
   onSelect: (mode: MapModeValue) => void;
 }) {
+  const canWriteMaps = useConsoleAccess().can("maps:write-config");
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState<{ top?: number; bottom?: number; left: number; maxHeight: number } | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -413,9 +415,9 @@ export function MapModeMenu({ mapId = "", mapLabel, mode, draft, allowed, busy =
     }
     setOpen(true);
   }
-  if (!mapModeEditable(mode, mapId)) {
+  if (!canWriteMaps || !mapModeEditable(mode, mapId)) {
     const fixedLabel = mapId && isCoreMapId(mapId) ? "Core Map" : String(mode || "Not Available");
-    return <span className="map-mode-fixed" title="This map always runs; its mode cannot be changed"><Lock size={13} aria-hidden="true" />{fixedLabel}</span>;
+    return <span className="map-mode-fixed" title={canWriteMaps ? "This map always runs; its mode cannot be changed" : "Your role cannot change map modes"}><Lock size={13} aria-hidden="true" />{fixedLabel}</span>;
   }
   const options = MAP_MODE_OPTIONS.filter((option) => !allowed || allowed.includes(option.value) || option.value === saved);
   const savedLabel = String(mode || mapModeLabel(saved));
@@ -780,7 +782,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [engineValuesTargetKey, setEngineValuesTargetKey] = useState("");
   const [serverCustomValuesTargetKey, setServerCustomValuesTargetKey] = useState("");
   const [spiceFieldValuesTargetKey, setSpiceFieldValuesTargetKey] = useState("");
-  // /code-review high finding (2026-09-24): spiceFieldValuesTargetKey alone
+  // spiceFieldValuesTargetKey alone
   // only detects staleness against the *current* target -- it doesn't stop a
   // genuinely out-of-order response (rapid Target A -> B -> C switches, none
   // dirty, so the reload guard never blocks) from overwriting a fresher
@@ -860,6 +862,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [modifierQuickFilter, setModifierQuickFilter] = useState<"all" | "changed" | "client">("all");
   const [modifierFilter, setModifierFilter] = useState("");
   const [modifierViewMode, setModifierViewMode] = useState<"grid" | "list">("grid");
+  const consoleAccess = useConsoleAccess();
+  const canEditPolarWorlds = consoleAccess.can("maps:write-config") && consoleAccess.can("sietches:write");
+  const canWriteDeepDesert = consoleAccess.can("deepdesert:write");
   const [settingsTab, setSettingsTab] = useState<"modifiers" | "spicefields" | "choam">("modifiers");
   const [activeSpicefields, setActiveSpicefields] = useState<ActiveSpicefieldRow[]>([]);
   const [spicefieldsLoaded, setSpicefieldsLoaded] = useState(false);
@@ -1287,6 +1292,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   //   neither             -- full reset, for a mount or an explicit refresh
   //                          where there is nothing pending to protect.
   async function loadSietches(options: { preserveDrafts?: boolean; writtenPartitionIds?: string[] } = {}) {
+    // GET /api/sietches needs sietches:read, which a maps:read role may not hold;
+    // asking anyway fails on mount and after every task.
+    if (!consoleAccess.can("sietches:read")) return;
     const [list, dimensions, ids] = await Promise.all([mapsApi.sietches(), mapsApi.sietchDimensions("Survival_1"), mapsApi.sietchDimensions("Survival_1", true)]);
     // A non-zero exit still answers 200 with empty stdout, so a failed command
     // is only visible in exitCode. Discard its output rather than parsing
@@ -3043,14 +3051,14 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     </div> : null}
     {showMapsTab("overview") && <MapsSummaryCards summary={mapsSummary} />}
     {memoryDialogOpen && <MapsSettingsDialog title="Memory & Startup" onClose={() => setMemoryDialogOpen(false)}><div className="maps-memory-tab">
-    <div className="maps-memory-toggles"><div className="memory-feature-toggle"><InfoTooltip id="memory-balancer-help" label="About Memory Balancer">Memory Balancer redistributes existing physical RAM limits between running map containers. It does not create additional memory.</InfoTooltip><button className={`switch-toggle maps-memory-balancer-toggle ${memoryBalancer?.enabled ? "enabled" : "disabled"}`} disabled={memoryBalancerSaving} onClick={() => run(toggleMemoryBalancer)}><span className="switch-label">Memory Balancer</span><strong className="switch-state">{memoryBalancer?.enabled ? "ON" : "OFF"}</strong></button></div><div className="memory-feature-toggle"><InfoTooltip id="memory-swap-help" label="About Memory Swap">Memory Swap adds controlled per-map emergency swap limits and can create a Console-managed host swap file. Turning it off removes those custom controls and restores Docker's normal swap behavior without changing existing host swap.</InfoTooltip><button className={`switch-toggle maps-memory-swap-toggle ${memorySwap?.enabled ? "enabled" : "disabled"}`} disabled={memorySwapSaving || !memorySwap} onClick={() => run(() => saveMemorySwap(!memorySwap?.enabled))}><span className="switch-label">Memory Swap</span><strong className="switch-state">{memorySwap?.enabled ? "ON" : "OFF"}</strong></button></div></div>
+    <div className="maps-memory-toggles"><div className="memory-feature-toggle"><InfoTooltip id="memory-balancer-help" label="About Memory Balancer">Memory Balancer redistributes existing physical RAM limits between running map containers. It does not create additional memory.</InfoTooltip><PermissionGate action="maps:write-config"><button className={`switch-toggle maps-memory-balancer-toggle ${memoryBalancer?.enabled ? "enabled" : "disabled"}`} disabled={memoryBalancerSaving} onClick={() => run(toggleMemoryBalancer)}><span className="switch-label">Memory Balancer</span><strong className="switch-state">{memoryBalancer?.enabled ? "ON" : "OFF"}</strong></button></PermissionGate></div><div className="memory-feature-toggle"><InfoTooltip id="memory-swap-help" label="About Memory Swap">Memory Swap adds controlled per-map emergency swap limits and can create a Console-managed host swap file. Turning it off removes those custom controls and restores Docker's normal swap behavior without changing existing host swap.</InfoTooltip><PermissionGate action="maps:write-config"><button className={`switch-toggle maps-memory-swap-toggle ${memorySwap?.enabled ? "enabled" : "disabled"}`} disabled={memorySwapSaving || !memorySwap} onClick={() => run(() => saveMemorySwap(!memorySwap?.enabled))}><span className="switch-label">Memory Swap</span><strong className="switch-state">{memorySwap?.enabled ? "ON" : "OFF"}</strong></button></PermissionGate></div></div>
     {memoryBalancer?.enabled ? <div className={`maps-memory-balancer-status ${memoryBalancer.lastError ? "danger" : ""}`}>{memoryBalancer.lastError ? `Memory Balancer error: ${memoryBalancer.lastError}` : memoryBalancer.lastMessage || "Memory Balancer is monitoring running maps"}</div> : null}
     {memorySwap?.enabled ? <div className="memory-swap-panel">
       <div className="memory-swap-summary">
         <div className="memory-swap-copy"><strong>Emergency Swap Settings</strong><span>{memorySwap.hostPoolActive ? `${memorySwap.poolGiB} GB Managed Swap Active · ${memorySwap.perServerGiB} GB per Running Map` : `Existing Host Swap Active · ${memorySwap.perServerGiB} GB per Running Map`}</span></div>
         <div className="memory-swap-metrics"><span><strong>{memorySwap.physicalMemoryGiB} GB</strong> RAM</span><span><strong>{memorySwap.existingSwapGiB} GB</strong> Existing Swap</span><span><strong>{memorySwap.safeAvailableDiskGiB} GB</strong> Safe Disk Available</span><span><strong>{memorySwap.swappiness}</strong> Host Swappiness</span></div>
       </div>
-      <div className={`memory-swap-controls ${memorySwapMode === "custom" ? "custom" : "standard"}`}>
+      <PermissionGate action="maps:write-config"><div className={`memory-swap-controls ${memorySwapMode === "custom" ? "custom" : "standard"}`}>
         <label className="memory-swap-mode-field">Mode<select value={memorySwapMode} disabled={memorySwapSaving} onChange={(event) => {
           const mode = event.target.value as "low" | "automatic" | "custom";
           setMemorySwapMode(mode);
@@ -3062,20 +3070,20 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
           <label><span className="memory-swap-label-with-help">Managed Swap<InfoTooltip id="memory-swap-pool-help" label="About managed swap">This is the additional host swap file created and managed by the Console. Existing host swap is counted first, so this can be 0 GB when the host already has enough swap.</InfoTooltip></span><span className="memory-swap-number-field"><input type="number" min="0" max="32" value={memorySwapPool} onChange={(event) => setMemorySwapPool(event.target.value)} /><span>GB</span></span></label>
           <label><span className="memory-swap-label-with-help">Swappiness<InfoTooltip id="memory-swap-swappiness-help" label="About host swappiness">Controls how readily Linux considers swapping. This is a host-wide kernel setting, not a per-container value. The default is 10.</InfoTooltip></span><span className="memory-swap-number-field"><input type="number" min="0" max="100" value={memorySwapSwappiness} onChange={(event) => setMemorySwapSwappiness(event.target.value)} /><span>0-100</span></span></label>
         </div> : null}
-        <button className="memory-swap-apply" disabled={memorySwapSaving} onClick={() => run(() => saveMemorySwap(true))}>{memorySwapSaving ? "Applying..." : "Apply Swap Settings"}</button>
-      </div>
+        <PermissionGate action="maps:write-config"><button className="memory-swap-apply" disabled={memorySwapSaving} onClick={() => run(() => saveMemorySwap(true))}>{memorySwapSaving ? "Applying..." : "Apply Swap Settings"}</button></PermissionGate>
+      </div></PermissionGate>
     </div> : null}
     {memorySwapResult ? <div className="maps-result-slot"><HomeTaskResultCard result={memorySwapResult} /></div> : null}
     <div className={`playerAdmin_toggle maps-startup-toggle ${startupSettingsOpen ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" aria-label={startupSettingsOpen ? "Collapse Always-On Startup" : "Expand Always-On Startup"} onClick={() => setStartupSettingsOpen(!startupSettingsOpen)}>{startupSettingsOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Always-On Startup</span></button>
-      {startupSettingsOpen && <div className="playerAdmin_toggleBody maps-startup-settings">
-      <div className="maps-startup-settings-copy">
+      {startupSettingsOpen && <PermissionGate action="maps:write-config"><div className="playerAdmin_toggleBody maps-startup-settings">
+      <PermissionGate action="maps:write-config"><div className="maps-startup-settings-copy">
         <strong>Parallel Map Warmup</strong>
         <p>Controls Always-On map warmup only. Dynamic maps requested by player travel are not blocked by this protection.</p>
         <p>Automatic protection preserves 15% of physical RAM, with a 4 GB minimum. Swap remains emergency headroom rather than normal startup capacity.</p>
         {runtimeSettings?.hostMemorySafetyLimited ? <p className="warning">This host is limited to {runtimeSettings.maxAlwaysOnStartupParallelism} parallel start{runtimeSettings.maxAlwaysOnStartupParallelism === 1 ? "" : "s"} to preserve {runtimeSettings.hostMemoryReserveGiB} GB of its {runtimeSettings.physicalMemoryGiB} GB RAM.</p> : null}
-      </div>
-      <div className="maps-startup-settings-line">
+      </div></PermissionGate>
+      <PermissionGate action="maps:write-config"><div className="maps-startup-settings-line">
         <label className="memory-number-field">Parallel Starts<input type="number" min="1" max={runtimeParallelismMax} step="1" value={startupParallelism} onChange={(event) => setStartupParallelism(event.target.value)} /></label>
         <div className="memory-feature-toggle maps-host-memory-protection"><InfoTooltip id="always-on-memory-protection-help" label="About Always-On host memory protection">Prevents automatic Always-On map startup from consuming the physical RAM reserved for the host. Dynamic maps requested by player travel are not subject to this check.</InfoTooltip><button type="button" className={`switch-toggle ${hostMemoryProtection ? "enabled" : "disabled"}`} disabled={runtimeSettingsSaving} onClick={() => setHostMemoryProtection((enabled) => !enabled)}><span className="switch-label">Host Memory Protection</span><strong className="switch-state">{hostMemoryProtection ? "ON" : "OFF"}</strong></button></div>
         {hostMemoryProtection ? <label className="compact-select">Physical RAM Reserve<select value={hostMemoryReserveMode} disabled={runtimeSettingsSaving} onChange={(event) => {
@@ -3084,13 +3092,13 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
           if (mode === "automatic") setHostMemoryReserve(String(runtimeSettings?.automaticHostMemoryReserveGiB || 4));
         }}><option value="automatic">Automatic ({runtimeSettings?.automaticHostMemoryReserveGiB || 4} GB)</option><option value="custom">Custom</option></select></label> : null}
         {hostMemoryProtection && hostMemoryReserveMode === "custom" ? <label className="maps-host-memory-reserve">Reserve<span className="maps-host-memory-reserve-input"><input type="number" min="1" max={Math.max(1, (runtimeSettings?.physicalMemoryGiB || 2) - 1)} step="1" value={hostMemoryReserve} onChange={(event) => setHostMemoryReserve(event.target.value)} /><span>GB</span></span></label> : null}
-        <button className="maps-startup-settings-save" disabled={!startupParallelismDirty || runtimeSettingsSaving} onClick={() => run(saveRuntimeSettings)}>{runtimeSettingsSaving ? "Saving..." : "Save Settings"}</button>
+        <PermissionGate action="maps:write-config"><button className="maps-startup-settings-save" disabled={!startupParallelismDirty || runtimeSettingsSaving} onClick={() => run(saveRuntimeSettings)}>{runtimeSettingsSaving ? "Saving..." : "Save Settings"}</button></PermissionGate>
         {runtimeSettingsResult ? <span className={`inline-task-result map-action-result maps-startup-result result-${inlineTaskResultClass(runtimeSettingsResult)}`}>
           <strong>{runtimeSettingsResult.title}</strong>
           {runtimeSettingsResult.message && <span className="inline-task-message">{runtimeSettingsResult.message}</span>}
         </span> : null}
-      </div>
-      </div>}
+      </div></PermissionGate>
+      </div></PermissionGate>}
     </div>
     </div></MapsSettingsDialog>}
     {showMapsTab("overview") && <>
@@ -3184,10 +3192,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
               <div className="action-line">
                 {/* The run mode is chosen in the table's Mode column (one place for
                     every map); this editor saves memory and map-specific settings. */}
-                <label className="memory-number-field">{isPolarRow ? "Memory per World" : "Memory"}<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
-                <span className="unit-label">GB</span>
-                {isSurvivalRow && <label className="memory-number-field">Active Sietches<input type="number" min="1" max="64" step="1" value={activeSietches} onChange={(event) => setActiveSietches(event.target.value)} /></label>}
-                {isPolarRow && polarWorldCounts && <>
+                <PermissionGate action="maps:write-config"><label className="memory-number-field">{isPolarRow ? "Memory per World" : "Memory"}<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label><span className="unit-label">GB</span></PermissionGate>
+                {isSurvivalRow && <PermissionGate action="sietches:write"><label className="memory-number-field">Active Sietches<input type="number" min="1" max="64" step="1" value={activeSietches} onChange={(event) => setActiveSietches(event.target.value)} /></label></PermissionGate>}
+                {isPolarRow && polarWorldCounts && <PermissionGate action="sietches:write"><>
                   <div className="polar-world-field">
                     <div className="polar-world-field-heading"><label htmlFor={`${worldFieldId}-maximum`}>Maximum Worlds</label></div>
                     <input id={`${worldFieldId}-maximum`} type="number" min="1" max="64" step="1" value={polarWorldDraft.maximum} onChange={(event) => setPolarWorldDraft({ ...polarWorldDraft, maximum: event.target.value })} />
@@ -3199,24 +3206,24 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                     </div>
                     <input id={`${worldFieldId}-always-on`} type="number" min="1" max={polarWorldDraft.maximum} step="1" value={polarWorldDraft.alwaysOn} onChange={(event) => setPolarWorldDraft({ ...polarWorldDraft, alwaysOn: event.target.value })} />
                   </div>}
-                </>}
-                {isSurvivalRow && primarySurvivalSietch && primarySietchDraft && <label>Name<input value={primarySietchDraft.displayName} placeholder="Default name" onChange={(event) => setSietchDrafts({ ...sietchDrafts, [primarySurvivalSietch.partitionId]: { ...primarySietchDraft, displayName: event.target.value } })} /></label>}
-                {isSurvivalRow && primarySurvivalSietch && primarySietchDraft && <label>Password<SecretInput value={sietchPasswordInputValue(primarySurvivalSietch, primarySietchDraft, Boolean(sietchPasswordTouched[primarySurvivalSietch.partitionId]))} placeholder={passwordPlaceholder(sietchHasPassword(primarySurvivalSietch, primarySietchDraft))} onFocus={(event) => { if (!sietchPasswordTouched[primarySurvivalSietch.partitionId] && primarySurvivalSietch.passwordSet) event.currentTarget.select(); }} onChange={(event) => { setSietchPasswordTouched({ ...sietchPasswordTouched, [primarySurvivalSietch.partitionId]: true }); setSietchDrafts({ ...sietchDrafts, [primarySurvivalSietch.partitionId]: { ...primarySietchDraft, password: event.target.value } }); }} /></label>}
-                <button disabled={!mapSettingsDirty || Boolean(rowTaskQueueState) || polarChildBusy} onClick={() => run(() => saveSelectedMapSettings(row))}>{taskQueueButtonLabel(rowTaskQueueState, "save", "Saving...", "Save Map Settings")}</button>
+                </></PermissionGate>}
+                {isSurvivalRow && primarySurvivalSietch && primarySietchDraft && <PermissionGate action="sietches:write"><label>Name<input value={primarySietchDraft.displayName} placeholder="Default name" onChange={(event) => setSietchDrafts({ ...sietchDrafts, [primarySurvivalSietch.partitionId]: { ...primarySietchDraft, displayName: event.target.value } })} /></label></PermissionGate>}
+                {isSurvivalRow && primarySurvivalSietch && primarySietchDraft && <PermissionGate action="sietches:write"><label>Password<SecretInput value={sietchPasswordInputValue(primarySurvivalSietch, primarySietchDraft, Boolean(sietchPasswordTouched[primarySurvivalSietch.partitionId]))} placeholder={passwordPlaceholder(sietchHasPassword(primarySurvivalSietch, primarySietchDraft))} onFocus={(event) => { if (!sietchPasswordTouched[primarySurvivalSietch.partitionId] && primarySurvivalSietch.passwordSet) event.currentTarget.select(); }} onChange={(event) => { setSietchPasswordTouched({ ...sietchPasswordTouched, [primarySurvivalSietch.partitionId]: true }); setSietchDrafts({ ...sietchDrafts, [primarySurvivalSietch.partitionId]: { ...primarySietchDraft, password: event.target.value } }); }} /></label></PermissionGate>}
+                <PermissionGate {...(isPolarRow ? { allOf: ["maps:write-config", "sietches:write"] } : isSurvivalRow ? { anyOf: ["maps:write-config", "sietches:write"] } : { allOf: ["maps:write-config"] })}><button disabled={!mapSettingsDirty || Boolean(rowTaskQueueState) || polarChildBusy} onClick={() => run(() => saveSelectedMapSettings(row))}>{taskQueueButtonLabel(rowTaskQueueState, "save", "Saving...", "Save Map Settings")}</button></PermissionGate>
                 {/* Survival_1 restarts per Sietch, so scope the badge to the
                     primary partition; every other map only respawns whole, so
                     show everything queued anywhere on it. */}
                 {isSurvivalRow && primarySurvivalSietch?.active
                   ? <PendingRefillBadge counts={queueCountsForPartition(Number(primarySurvivalSietch.partitionId))} />
                   : <PendingRefillBadge counts={queueCountsForMap(rowName)} />}
-                {isSurvivalRow && primarySurvivalSietch?.active && <button disabled={Boolean(rowTaskQueueState)} title="Restart only this Sietch" onClick={() => run(() => restartSietch(primarySurvivalSietch, rowTarget))}>{taskQueueButtonLabel(rowTaskQueueState, "restart", "Restarting...", "Restart")}</button>}
+                {isSurvivalRow && primarySurvivalSietch?.active && <PermissionGate action="sietches:write"><button disabled={Boolean(rowTaskQueueState)} title="Restart only this Sietch" onClick={() => run(() => restartSietch(primarySurvivalSietch, rowTarget))}>{taskQueueButtonLabel(rowTaskQueueState, "restart", "Restarting...", "Restart")}</button></PermissionGate>}
                 {/* Only offered while the map is up -- a stopped map wants Force
                     Spawn, not a despawn+spawn cycle. */}
                 {rowName !== "Survival_1" && rowName !== "Overmap" && canForceDespawn && String(row.partitionId || row.partition || "").trim()
-                  && !isPolarRow && <button disabled={Boolean(rowTaskQueueState)} title="Restart this map by despawning and respawning its partition" onClick={() => run(() => respawnMap(row))}>{taskQueueButtonLabel(rowTaskQueueState, "restart", "Restarting...", "Restart")}</button>}
-                {isPolarRow && canForceDespawn && <button disabled={Boolean(rowTaskQueueState) || polarChildBusy} onClick={() => run(() => respawnMap(row))}>{taskQueueButtonLabel(rowTaskQueueState, "restart", "Restarting...", polarHasChildren ? "Restart All Worlds" : "Restart")}</button>}
-                {rowName !== "Survival_1" && rowName !== "Overmap" && !isPolarRow && canForceSpawn && <button title="Force spawn this stopped map" onClick={() => run(() => forceSpawnMap(row))}>Force Spawn</button>}
-                {rowName !== "Survival_1" && rowName !== "Overmap" && canForceDespawn && <button className="danger" disabled={isPolarRow && (Boolean(rowTaskQueueState) || polarChildBusy)} title={isPolarRow ? undefined : "Force despawn this running map"} onClick={() => run(() => forceDespawnMap(row))}>{isPolarRow ? "Force Despawn All Worlds" : "Force Despawn"}</button>}
+                  && !isPolarRow && <PermissionGate action="maps:restart"><button disabled={Boolean(rowTaskQueueState)} title="Restart this map by despawning and respawning its partition" onClick={() => run(() => respawnMap(row))}>{taskQueueButtonLabel(rowTaskQueueState, "restart", "Restarting...", "Restart")}</button></PermissionGate>}
+                {isPolarRow && canForceDespawn && <PermissionGate action="maps:restart"><button disabled={Boolean(rowTaskQueueState) || polarChildBusy} onClick={() => run(() => respawnMap(row))}>{taskQueueButtonLabel(rowTaskQueueState, "restart", "Restarting...", polarHasChildren ? "Restart All Worlds" : "Restart")}</button></PermissionGate>}
+                {rowName !== "Survival_1" && rowName !== "Overmap" && !isPolarRow && canForceSpawn && <PermissionGate action="maps:spawn"><button title="Force spawn this stopped map" onClick={() => run(() => forceSpawnMap(row))}>Force Spawn</button></PermissionGate>}
+                {rowName !== "Survival_1" && rowName !== "Overmap" && canForceDespawn && <PermissionGate action="maps:despawn"><button className="danger" disabled={isPolarRow && (Boolean(rowTaskQueueState) || polarChildBusy)} title={isPolarRow ? undefined : "Force despawn this running map"} onClick={() => run(() => forceDespawnMap(row))}>{isPolarRow ? "Force Despawn All Worlds" : "Force Despawn"}</button></PermissionGate>}
                 {rowMapSettingsResultActive && mapsResult ? <span className={`inline-task-result map-action-result result-${inlineTaskResultClass(mapsResult)}`}>
                   <strong className={mapsResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(mapsResult.title, mapsResult.status === "running")}</strong>
                   {mapsResult.message && <span className="inline-task-message">{formatResultMessage(mapsResult.message)}</span>}
@@ -3239,7 +3246,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                 partitions={polarPartitionRows}
                 combatByPartition={polarCombatByPartition}
                 draft={polarCombatDraft}
-                disabled={Boolean(rowTaskQueueState) || polarChildBusy}
+                disabled={Boolean(rowTaskQueueState) || polarChildBusy || !canEditPolarWorlds}
                 renderAction={(index) => {
                   const targetWorld = polarWorlds[index];
                   if (!targetWorld || index >= polarWorldCounts.maximum || row.mode === "Disabled") return null;
@@ -3248,7 +3255,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                   const canSpawn = targetWorld.status === "Queued" || mapCanForceSpawn(targetWorld);
                   const name = `Polar Sink World ${index + 1}`;
                   return <>
-                    {canSpawn && <button type="button" disabled={Boolean(rowTaskQueueState || mapsTaskQueueStates[target] || polarCombatDraft[index + 1] || modeDraft === "disabled")} aria-label={`Force Spawn World ${index + 1}`} onClick={() => run(() => forceSpawnMapPartition(rowName, targetWorld.world, name))}>Force Spawn</button>}
+                    {canSpawn && <PermissionGate action="maps:spawn"><button type="button" disabled={Boolean(rowTaskQueueState || mapsTaskQueueStates[target] || polarCombatDraft[index + 1] || modeDraft === "disabled")} aria-label={`Force Spawn World ${index + 1}`} onClick={() => run(() => forceSpawnMapPartition(rowName, targetWorld.world, name))}>Force Spawn</button></PermissionGate>}
                     {result && <span className={`inline-task-result map-action-result result-${inlineTaskResultClass(result)}`}>
                       <strong className={result.status === "running" ? "loading-dots" : ""}>{formatResultTitle(result.title, result.status === "running")}</strong>
                       {result.message && <span className="inline-task-message">{formatResultMessage(result.message)}</span>}
@@ -3269,10 +3276,10 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                 </div>
                 <div className="deep-desert-layout-controls">
                   <div className="deep-desert-layout-options" role="radiogroup" aria-label="Deep Desert instances">
-                    {([1, 2, 3] as const).map((count) => <button type="button" role="radio" aria-checked={deepDesertLayoutDraft === String(count)} className={deepDesertLayoutDraft === String(count) ? "active" : ""} key={count} disabled={deepDesertLayoutConfiguring} onClick={() => setDeepDesertLayoutDraft(String(count))}><strong>{count}</strong><span>{count === 1 ? "Single" : count === 2 ? "Dual" : "Triple"}</span></button>)}
+                    {([1, 2, 3] as const).map((count) => <button type="button" role="radio" aria-checked={deepDesertLayoutDraft === String(count)} className={deepDesertLayoutDraft === String(count) ? "active" : ""} key={count} disabled={deepDesertLayoutConfiguring || !canWriteDeepDesert} onClick={() => setDeepDesertLayoutDraft(String(count))}><strong>{count}</strong><span>{count === 1 ? "Single" : count === 2 ? "Dual" : "Triple"}</span></button>)}
                   </div>
-                  {deepDesertLayoutDraft === "3" ? <div className="deep-desert-third-role"><span>{deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown ? "Detecting Third Role..." : "Third Instance"}</span><div role="radiogroup" aria-label="Third Deep Desert role"><button type="button" role="radio" aria-checked={deepDesertThirdRoleDraft === "pve"} className={deepDesertThirdRoleDraft === "pve" ? "active" : ""} disabled={deepDesertLayoutConfiguring || (deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown)} onClick={() => setDeepDesertThirdRoleDraft("pve")}>PvE</button><button type="button" role="radio" aria-checked={deepDesertThirdRoleDraft === "pvp"} className={deepDesertThirdRoleDraft === "pvp" ? "active" : ""} disabled={deepDesertLayoutConfiguring || (deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown)} onClick={() => setDeepDesertThirdRoleDraft("pvp")}>PvP</button></div></div> : null}
-                  <button disabled={(deepDesertLayoutDraft === String(deepDesertInstanceCount) && !(deepDesertLayoutDraft === "3" && deepDesertThirdRoleDraft !== deepDesertThirdRole)) || deepDesertLayoutConfiguring || (deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown)} onClick={() => run(applyDeepDesertLayout)}>{deepDesertLayoutConfiguring ? "Applying..." : "Apply Layout"}</button>
+                  {deepDesertLayoutDraft === "3" ? <div className="deep-desert-third-role"><span>{deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown ? "Detecting Third Role..." : "Third Instance"}</span><div role="radiogroup" aria-label="Third Deep Desert role"><button type="button" role="radio" aria-checked={deepDesertThirdRoleDraft === "pve"} className={deepDesertThirdRoleDraft === "pve" ? "active" : ""} disabled={deepDesertLayoutConfiguring || !canWriteDeepDesert || (deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown)} onClick={() => setDeepDesertThirdRoleDraft("pve")}>PvE</button><button type="button" role="radio" aria-checked={deepDesertThirdRoleDraft === "pvp"} className={deepDesertThirdRoleDraft === "pvp" ? "active" : ""} disabled={deepDesertLayoutConfiguring || !canWriteDeepDesert || (deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown)} onClick={() => setDeepDesertThirdRoleDraft("pvp")}>PvP</button></div></div> : null}
+                  <PermissionGate action="deepdesert:write"><button disabled={(deepDesertLayoutDraft === String(deepDesertInstanceCount) && !(deepDesertLayoutDraft === "3" && deepDesertThirdRoleDraft !== deepDesertThirdRole)) || deepDesertLayoutConfiguring || (deepDesertInstanceCount === 3 && !deepDesertThirdRoleKnown)} onClick={() => run(applyDeepDesertLayout)}>{deepDesertLayoutConfiguring ? "Applying..." : "Apply Layout"}</button></PermissionGate>
                   {deepDesertLayoutResultActive && mapsResult ? <span className={`inline-task-result result-${inlineTaskResultClass(mapsResult)}`}>
                     <strong className={mapsResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(mapsResult.title, mapsResult.status === "running")}</strong>
                     {mapsResult.message && <span className="inline-task-message">{formatResultMessage(mapsResult.message)}</span>}
@@ -3296,8 +3303,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                 <td>{pinned ? "Always On" : row.mode === "Always On" ? "Dynamic" : String(row.mode || "Dynamic")}</td>
                 <td><MemoryUsageBar row={measuredMemory} fallback={running ? "Waiting for Sample" : "Unallocated"} swapEnabled={Boolean(memorySwap?.enabled)} /></td>
                 <td className="actions-column"><div className="action-line">
-                  {running && <button disabled={busy} onClick={() => run(() => respawnMap(world, name))}>{taskQueueButtonLabel(task, "restart", "Restarting...", "Restart")}</button>}
-                  {running && !pinned && <button className="danger" disabled={busy} onClick={() => run(() => forceDespawnMapPartition(rowName, world, name))}>Force Despawn</button>}
+                  {running && <PermissionGate action="maps:restart"><button disabled={busy} onClick={() => run(() => respawnMap(world, name))}>{taskQueueButtonLabel(task, "restart", "Restarting...", "Restart")}</button></PermissionGate>}
+                  {running && !pinned && <PermissionGate action="maps:despawn"><button className="danger" disabled={busy} onClick={() => run(() => forceDespawnMapPartition(rowName, world, name))}>Force Despawn</button></PermissionGate>}
                   {lastResult && isForceDespawnResult(lastResult) && <span className={`inline-task-result map-action-result result-${inlineTaskResultClass(lastResult)}`}>
                     <strong className={lastResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(lastResult.title, lastResult.status === "running")}</strong>
                     {lastResult.message && <span className="inline-task-message">{formatResultMessage(lastResult.message)}</span>}
@@ -3326,11 +3333,10 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
               {childSelected && <tr className="inline-edit-row"><td colSpan={5}><section className="inline-edit-panel">
                 <KeyValueGrid items={[["Last Restart", mapRestartReading(restartHistory, "DeepDesert_1", String(deepRow.partitionId || ""))]]} />
                 <div className="action-line">
-                  <label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
-                  <span className="unit-label">GB</span>
-                  <button disabled={!childMemoryDirty || Boolean(childTaskQueueState)} onClick={() => run(() => saveMapPartitionMemory("DeepDesert_1", deepRow, deepDesertPartitionName(deepRow)))}>{taskQueueButtonLabel(childTaskQueueState, "save", "Saving...", "Save")}</button>
-                  {childCanForceSpawn && <button title="Force spawn this stopped Deep Desert instance" onClick={() => run(() => forceSpawnMapPartition("DeepDesert_1", deepRow, deepDesertPartitionName(deepRow)))}>Force Spawn</button>}
-                  {childCanForceDespawn && <button className="danger" title="Force despawn this running Deep Desert instance" onClick={() => run(() => forceDespawnMapPartition("DeepDesert_1", deepRow, deepDesertPartitionName(deepRow)))}>Force Despawn</button>}
+                  <PermissionGate action="maps:write-config"><label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label><span className="unit-label">GB</span></PermissionGate>
+                  <PermissionGate action="maps:write-config"><button disabled={!childMemoryDirty || Boolean(childTaskQueueState)} onClick={() => run(() => saveMapPartitionMemory("DeepDesert_1", deepRow, deepDesertPartitionName(deepRow)))}>{taskQueueButtonLabel(childTaskQueueState, "save", "Saving...", "Save")}</button></PermissionGate>
+                  {childCanForceSpawn && <PermissionGate action="maps:spawn"><button title="Force spawn this stopped Deep Desert instance" onClick={() => run(() => forceSpawnMapPartition("DeepDesert_1", deepRow, deepDesertPartitionName(deepRow)))}>Force Spawn</button></PermissionGate>}
+                  {childCanForceDespawn && <PermissionGate action="maps:despawn"><button className="danger" title="Force despawn this running Deep Desert instance" onClick={() => run(() => forceDespawnMapPartition("DeepDesert_1", deepRow, deepDesertPartitionName(deepRow)))}>Force Despawn</button></PermissionGate>}
                   {childMapSettingsResultActive && mapsResult ? <span className={`inline-task-result map-action-result result-${inlineTaskResultClass(mapsResult)}`}>
                     <strong className={mapsResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(mapsResult.title, mapsResult.status === "running")}</strong>
                     {mapsResult.message && <span className="inline-task-message">{formatResultMessage(mapsResult.message)}</span>}
@@ -3366,13 +3372,12 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
               {childSelected && <tr className="inline-edit-row"><td colSpan={5}><section className="inline-edit-panel">
                 <KeyValueGrid items={[["Last Restart", mapRestartReading(restartHistory, "Survival_1", sietch.partitionId)], ["Password", sietch.passwordSet ? "Set" : "Not Set"]]} />
                 <div className="action-line">
-                  <label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
-                  <span className="unit-label">GB</span>
-                  <label>Name<input value={draft.displayName} placeholder="Default name" onChange={(event) => setSietchDrafts({ ...sietchDrafts, [sietch.partitionId]: { ...draft, displayName: event.target.value } })} /></label>
-                  <label>Password<SecretInput value={sietchPasswordInputValue(sietch, draft, Boolean(sietchPasswordTouched[sietch.partitionId]))} placeholder={passwordPlaceholder(sietchHasPassword(sietch, draft))} onFocus={(event) => { if (!sietchPasswordTouched[sietch.partitionId] && sietch.passwordSet) event.currentTarget.select(); }} onChange={(event) => { setSietchPasswordTouched({ ...sietchPasswordTouched, [sietch.partitionId]: true }); setSietchDrafts({ ...sietchDrafts, [sietch.partitionId]: { ...draft, password: event.target.value } }); }} /></label>
-                  <button disabled={!childDirty || Boolean(childTaskQueueState)} onClick={() => run(() => saveSietchSettings(sietch))}>{taskQueueButtonLabel(childTaskQueueState, "save", "Saving...", "Save Sietch Settings")}</button>
+                  <PermissionGate action="maps:write-config"><label className="memory-number-field">Memory<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label><span className="unit-label">GB</span></PermissionGate>
+                  <PermissionGate action="sietches:write"><label>Name<input value={draft.displayName} placeholder="Default name" onChange={(event) => setSietchDrafts({ ...sietchDrafts, [sietch.partitionId]: { ...draft, displayName: event.target.value } })} /></label></PermissionGate>
+                  <PermissionGate action="sietches:write"><label>Password<SecretInput value={sietchPasswordInputValue(sietch, draft, Boolean(sietchPasswordTouched[sietch.partitionId]))} placeholder={passwordPlaceholder(sietchHasPassword(sietch, draft))} onFocus={(event) => { if (!sietchPasswordTouched[sietch.partitionId] && sietch.passwordSet) event.currentTarget.select(); }} onChange={(event) => { setSietchPasswordTouched({ ...sietchPasswordTouched, [sietch.partitionId]: true }); setSietchDrafts({ ...sietchDrafts, [sietch.partitionId]: { ...draft, password: event.target.value } }); }} /></label></PermissionGate>
+                  <PermissionGate anyOf={["maps:write-config","sietches:write"]}><button disabled={!childDirty || Boolean(childTaskQueueState)} onClick={() => run(() => saveSietchSettings(sietch))}>{taskQueueButtonLabel(childTaskQueueState, "save", "Saving...", "Save Sietch Settings")}</button></PermissionGate>
                   {sietch.active && <PendingRefillBadge counts={queueCountsForPartition(Number(sietch.partitionId))} />}
-                  {sietch.active && <button disabled={Boolean(childTaskQueueState)} title="Restart only this Sietch" onClick={() => run(() => restartSietch(sietch, childTarget))}>{taskQueueButtonLabel(childTaskQueueState, "restart", "Restarting...", "Restart")}</button>}
+                  {sietch.active && <PermissionGate action="sietches:write"><button disabled={Boolean(childTaskQueueState)} title="Restart only this Sietch" onClick={() => run(() => restartSietch(sietch, childTarget))}>{taskQueueButtonLabel(childTaskQueueState, "restart", "Restarting...", "Restart")}</button></PermissionGate>}
                   {childMapSettingsResultActive && mapsResult ? <span className={`inline-task-result map-action-result result-${inlineTaskResultClass(mapsResult)}`}>
                     <strong className={mapsResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(mapsResult.title, mapsResult.status === "running")}</strong>
                     {mapsResult.message && <span className="inline-task-message">{formatResultMessage(mapsResult.message)}</span>}
@@ -3400,11 +3405,11 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
       {deferredRestartPending.pending && <div className="maps-deferred-restart-banner">
         <span className="badge badge-warn">Pending Restart</span>
         <span className="muted">{deferredRestartPending.label || "Settings"} saved — apply at the next battlegroup restart.</span>
-        <button className="secondary" onClick={() => run(restartBattlegroupForDeferredSettings)}>Restart Battlegroup</button>
+        <PermissionGate action="server:restart"><button className="secondary" onClick={() => run(restartBattlegroupForDeferredSettings)}>Restart Battlegroup</button></PermissionGate>
       </div>}
       {mapsResult && mapsResultScope === "modifiers" ? <div className="maps-result-slot"><HomeTaskResultCard result={mapsResult} /></div> : null}
     </div>}
-    <div className={`playerAdmin_toggle maps-modifiers-toggle ${modifiersOpen && modifiersAvailable ? "open" : ""}`}>
+    <PermissionGate action="maps:write-config"><div className={`playerAdmin_toggle maps-modifiers-toggle ${modifiersOpen && modifiersAvailable ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" disabled={!modifiersAvailable} title={modifiersAvailable ? undefined : "Modifier settings are loading independently of live map status."} aria-label={modifiersOpen && modifiersAvailable ? "Collapse Interactive Modifiers" : "Expand Interactive Modifiers"} onClick={toggleModifiers}>{modifiersOpen && modifiersAvailable ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Interactive Modifiers</span></button>
     {modifiersOpen && modifiersAvailable && <section className="modifier-editor playerAdmin_toggleBody" aria-label="Gameplay modifiers">
       <div className="settings-tabs-row">
@@ -3498,14 +3503,14 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         />
       </>}
     </section>}
-    </div>
-    <div className={`playerAdmin_toggle maps-advanced-toggle ${advancedOpen && advancedAvailable ? "open" : ""}`}>
+    </div></PermissionGate>
+    <PermissionGate action="maps:write-config"><div className={`playerAdmin_toggle maps-advanced-toggle ${advancedOpen && advancedAvailable ? "open" : ""}`}>
       <button className="playerAdmin_toggleHeader" disabled={!advancedAvailable} onClick={() => run(toggleAdvanced)}>{advancedOpen && advancedAvailable ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Advanced</span></button>
       {advancedOpen && advancedAvailable && <div className="playerAdmin_toggleBody"><div className="advanced-grid">
         <article className="raw-editor-card"><div className="panel-title"><h4>UserEngine.ini</h4><div className="action-row"><button onClick={() => downloadIni("engine")}>Download</button><label className="button-link">Import<input className="hidden-file-input" type="file" accept=".ini,text/plain" onChange={(event) => run(async () => { await importIni("engine", event.target.files?.[0] || null); })} /></label></div></div><textarea value={rawEngine} onChange={(event) => setRawEngine(event.target.value)} rows={14} /><div className="action-row"><button disabled={!rawEngineDirty} onClick={() => run(() => saveRaw("engine"))}>Save</button><button disabled={!rawEngineDirty} onClick={() => setRawEngine(rawEngineOriginal)}>Discard Changes</button><button className="danger" onClick={() => run(async () => { if (await confirmAction("Restore UserEngine gameplay defaults? Server name, password, Port, and IGWPort will be preserved.")) await runTaskAndRefresh(() => mapsApi.resetUserSettings({ scope: "engine", confirmation: "RESTORE MAP DEFAULTS" }), "Restoring UserEngine defaults", "UserEngine Defaults Restored", { resultScope: "modifiers", restartAcceptedMessage: "Defaults restored successfully. The maps are restarting and should be back up soon.", onRestartAccepted: () => setRawEngineOriginal(rawEngine) }); await loadUserEngine(); })}>Restore Defaults</button></div></article>
         <article className="raw-editor-card"><div className="panel-title"><h4>UserGame.ini</h4><div className="action-row"><button onClick={() => downloadIni("game")}>Download</button><label className="button-link">Import<input className="hidden-file-input" type="file" accept=".ini,text/plain" onChange={(event) => run(async () => { await importIni("game", event.target.files?.[0] || null); })} /></label></div></div><textarea value={rawGame} onChange={(event) => setRawGame(event.target.value)} rows={14} /><div className="action-row"><button disabled={!rawGameDirty} onClick={() => run(() => saveRaw("game"))}>Save</button><button disabled={!rawGameDirty} onClick={() => setRawGame(rawGameOriginal)}>Discard Changes</button><button className="danger" onClick={() => run(restoreRawGameDefaults)}>{userGameName ? "Restore Defaults" : "Restore All UserGame Defaults"}</button></div></article>
       </div></div>}
-    </div>
+    </div></PermissionGate>
     </div>}
     </div>
   </section>;
@@ -3596,12 +3601,13 @@ export function ChoamTerminalsEditor({
                 {complete ? "Installed" : installed ? "Partial" : "Not Installed"}
               </span>
             </td>
-            <td className="choam-terminal-actions-cell"><div className="action-row choam-terminal-actions">
+            <td className="choam-terminal-actions-cell"><div className="action-row choam-terminal-actions"><PermissionGate action="maps:write-config"><>
               {installed
                 ? <button className="danger" disabled={saving} onClick={() => onRemove(center)}>{saving ? "Working..." : "Remove"}</button>
                 : <button disabled={saving} onClick={() => onInstall(center)}>{saving ? "Working..." : "Install"}</button>}
               <button className="choam-partitions-toggle" disabled={saving || !instances.length} title="Install or remove this trade post's terminal in one partition" aria-expanded={partitionsOpen} onClick={() => setPartitionsKey(partitionsOpen ? "" : center.key)}><List size={16} /> {partitionsOpen ? "Close" : "Partitions"}</button>
               <button className="choam-position-toggle" disabled={saving} title="Set the position this trade post's terminals install at" onClick={() => setExpandedKey(expanded ? "" : center.key)}><MapPin size={16} /> {expanded ? "Close" : "Set Position"}</button>
+            </></PermissionGate>
             </div></td>
           </tr>
           {partitionsOpen ? <tr className="choam-partitions-row"><td colSpan={5}>
@@ -3612,8 +3618,8 @@ export function ChoamTerminalsEditor({
                   <span className="choam-partition-label">{instance.label}</span>
                   <span className={`badge ${here ? "badge-pass" : "badge-info"}`}>{here ? "Installed" : "Not Installed"}</span>
                   {here
-                    ? <button className="danger" disabled={saving} onClick={() => onRemove(center, instance)}>{saving ? "Working..." : "Remove"}</button>
-                    : <button disabled={saving} onClick={() => onInstall(center, instance)}>{saving ? "Working..." : "Install"}</button>}
+                    ? <PermissionGate action="maps:write-config"><button className="danger" disabled={saving} onClick={() => onRemove(center, instance)}>{saving ? "Working..." : "Remove"}</button></PermissionGate>
+                    : <PermissionGate action="maps:write-config"><button disabled={saving} onClick={() => onInstall(center, instance)}>{saving ? "Working..." : "Install"}</button></PermissionGate>}
                 </li>;
               })}
             </ul>

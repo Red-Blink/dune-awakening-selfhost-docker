@@ -3,6 +3,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/../.."
 
+# shellcheck disable=SC1091
 . runtime/scripts/compose-project.sh
 MAIN_PROJECT_NAME="$(dune_resolve_compose_project_name "$(pwd -P)")"
 export DUNE_COMPOSE_PROJECT_NAME="$MAIN_PROJECT_NAME"
@@ -106,6 +107,17 @@ restart_console() {
   dune_persist_compose_project_name "$(pwd -P)" "$MAIN_PROJECT_NAME"
   prepare_docker_socket_gid
   prepare_host_user_ids
+  # Resolves the hosted-bot wizard's Discord OAuth client secret on the
+  # HOST, before docker
+  # compose starts the console -- see console-secrets-env.sh's own
+  # comment on export_discord_hosted_bot_oauth_client_secret() for why
+  # this can't happen container-side, and why self-update.sh's own
+  # console-recreation paths need the identical call.
+  if [ -f runtime/scripts/lib/console-secrets-env.sh ]; then
+    # shellcheck disable=SC1091
+    . runtime/scripts/lib/console-secrets-env.sh
+    export_discord_hosted_bot_oauth_client_secret
+  fi
   export ADMIN_BIND_PORT="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
   mkdir -p runtime/generated
   previous_image_id="$(docker image inspect --format '{{.Id}}' redblink-dune-docker-console:dev 2>/dev/null || true)"
@@ -139,6 +151,13 @@ reload_console() {
   dune_persist_compose_project_name "$(pwd -P)" "$MAIN_PROJECT_NAME"
   prepare_docker_socket_gid
   prepare_host_user_ids
+  # Same step as restart_console(). It runs before the container is removed, so a
+  # migrated secret that cannot be read stops the reload with the Console running.
+  if [ -f runtime/scripts/lib/console-secrets-env.sh ]; then
+    # shellcheck disable=SC1091
+    . runtime/scripts/lib/console-secrets-env.sh
+    export_discord_hosted_bot_oauth_client_secret
+  fi
   export ADMIN_BIND_PORT="${ADMIN_WEB_PORT:-${ADMIN_BIND_PORT:-}}"
   mkdir -p runtime/generated
   echo "Recreating the Dune Docker Console container..."
