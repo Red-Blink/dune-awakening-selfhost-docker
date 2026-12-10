@@ -24,6 +24,11 @@ export default defineConfig({
     css: true,
     setupFiles: ["src/test/setup.ts"],
     globals: true,
+    // CI runs this whole suite on two shared cores. Multi-step wizard tests that
+    // finish in milliseconds locally were timing out at the 5s default there,
+    // and failing identical commits at random.
+    testTimeout: 20000,
+    hookTimeout: 20000,
     include: ["src/**/*.test.{ts,tsx}"],
     coverage: {
       provider: "v8",

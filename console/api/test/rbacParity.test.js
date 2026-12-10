@@ -90,6 +90,15 @@ const PUBLIC_EXACT = ["/api/health", "/api/auth/state", "/api/auth/login", "/api
 
 function isCovered(route) {
   if (route.path.startsWith(DISCORD_PREFIX)) return true;
+  // Deliberate local shadow of the module-level PUBLIC_EXACT above (kept
+  // during the 2026-09-21 upstream rebase, not a duplication mistake): the
+  // These /2fa/* entries are not public at all -- they require an
+  // enrollment-scope session AND membership in server.js's ENROLL_ALLOWED.
+  // They sit here only because the central gate does not cover them, and the
+  // separate test below pins that distinction so "add it to the module-level
+  // PUBLIC_EXACT to make the parity test green" -- the remedy actions.js
+  // itself suggests -- cannot silently ship an ungated route.
+  const PUBLIC_EXACT = ["/api/health", "/api/auth/state", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/characters", "/api/auth/discord/start", "/api/auth/discord/callback", "/api/auth/discord/exchange", "/api/auth/2fa/setup", "/api/auth/2fa/confirm", "/api/auth/2fa/cancel"];
   if (PUBLIC_EXACT.includes(route.path)) return true;
 
   for (const method of methodsToCheck(route)) {
@@ -300,4 +309,121 @@ test("parity: no mutating route resolves to a read-shaped action", () => {
   }
 
   assert.deepEqual(offenders, [], `mutating route(s) authorizing under a read action: ${offenders.join(", ")}`);
+});
+
+// Third category. The parity check above models exactly two states -- "in
+// PUBLIC_EXACT" or "has an IAM action" -- so an enrollment-scoped route is
+// indistinguishable from a genuinely unauthenticated one. This pins the real
+// classification: every /api/auth/2fa/* path listed as public must actually be
+// confined by ENROLL_ALLOWED, and any that is not must carry an IAM action.
+test("every /api/auth/2fa/* route is either enrollment-confined or IAM-gated, never merely 'public'", () => {
+  const server = serverSrc;
+  const block = server.slice(server.indexOf("const ENROLL_ALLOWED"), server.indexOf("]);", server.indexOf("const ENROLL_ALLOWED")));
+  const enrollAllowed = [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(enrollAllowed.length > 0, "ENROLL_ALLOWED was not parseable -- this guard would silently pass");
+
+  const twoFactorRoutes = [...server.matchAll(/path === "(\/api\/auth\/2fa\/[^"]+)"/g)].map((m) => m[1]);
+  assert.ok(twoFactorRoutes.length >= 3, "expected at least setup, confirm and regenerate");
+
+  const iamMapped = new Set(Object.keys(ROUTE_ACTIONS).map((k) => k.split(" ").slice(1).join(" ")));
+  for (const path of new Set(twoFactorRoutes)) {
+    const confined = enrollAllowed.includes(path);
+    const gated = iamMapped.has(path);
+    assert.ok(
+      confined || gated,
+      `${path} is neither in ENROLL_ALLOWED nor mapped to an IAM action -- it would ship with no gate at all. ` +
+      "Adding it to rbacParity's PUBLIC_EXACT would hide that, which is exactly what this test exists to prevent."
+    );
+    assert.ok(
+      !(confined && gated),
+      `${path} is BOTH enrollment-confined and IAM-gated. Those are different trust models; pick one deliberately.`
+    );
+  }
+});
+
+// Every GET route needs an action of its own. A GET that only matches a generic
+// prefix bucket ("/api/players/" -> players:read, "/api/backups/" -> backups:read)
+// is authorized by whatever that bucket happens to say, so a new GET route added
+// under one silently inherits it -- the same trap the mutating-route guards above
+// close for POST and DELETE. The buckets are fine as a floor; a route should not
+// rely on them.
+//
+// Routes that resolve through a bucket today are listed here, as patterns over the sample path
+// the extractor builds ("sample" stands in for each path segment), each with the reason it is
+// acceptable, so adding one is a visible decision. Every rule below resolves today to the plain
+// read action of its namespace, which is the intended level for a read-only route; none is a gap
+// in the action a tier needs. They are listed, not fixed, so an explicit action stays a separate,
+// reviewed decision per route. Do not add a route to make this test green without that reason.
+const GET_BUCKET_ALLOWLIST = [
+  { pattern: /^\/api\/players\/sample(\/(ban|bases|building-unlocks|character-recovery|crafting-recipes|currency|customizations|dungeons|events|factions|history|intel|inventory|journey|landsraad|position|processed-ice|progression|research-items|solaris-coin|specs|stats|teleport-destinations|vehicles|vitals))?$/, reason: "one player's record and its read-only sub-resources; players:read, then the player-tier scoping in playerScope.js" },
+  { pattern: /^\/api\/guilds\/sample\/members$/, reason: "a guild roster; guilds:read" },
+  { pattern: /^\/api\/bases\/sample\/(child-access|containers\/sample|export|inventory|land-claim|permissions|water)$/, reason: "read-only views of one base; bases:read" },
+  { pattern: /^\/api\/vehicles\/sample\/(permissions|storage)$/, reason: "read-only views of one vehicle; vehicles:read" },
+  { pattern: /^\/api\/storage\/sample(\/(export|items))?$/, reason: "one storage container and its read-only views; storage:read" },
+  { pattern: /^\/api\/blueprints\/community\/sample\/preview$/, reason: "preview of a community blueprint; blueprints:read" },
+  { pattern: /^\/api\/database\/routines\/sample$/, reason: "one routine definition; database:read" },
+  { pattern: /^\/api\/database\/tables\/sample\/sample\/(columns|count|preview)$/, reason: "read-only views of one table; database:read" },
+  { pattern: /^\/api\/backups\/sample\/download$/, reason: "download of a database backup file; served at backups:read" }
+];
+const allowlistedGet = (path) => GET_BUCKET_ALLOWLIST.some(({ pattern }) => pattern.test(path));
+
+function handleApiBody(source) {
+  const start = source.indexOf("async function handleApi(req, res) {");
+  assert.ok(start > 0, "handleApi was not found -- this guard would silently pass");
+  let depth = 0;
+  for (let i = source.indexOf("{", start); i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}" && --depth === 0) return source.slice(start, i);
+  }
+  throw new Error("handleApi body was not parseable");
+}
+
+// A dispatch line serves GET when it carries no method guard, or a guard for GET.
+// Lines guarded only for another method are skipped, as are lines that mention no path.
+function dispatchedGetPaths(source) {
+  const exact = new Set();
+  const patterns = new Set();
+  let skippedPatterns = 0;
+  for (const line of handleApiBody(source).split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("if (path")) continue;
+    const guards = [...trimmed.matchAll(/req\.method === "([A-Z]+)"/g)].map((m) => m[1]);
+    if (guards.length && !guards.includes("GET")) continue;
+    for (const m of trimmed.matchAll(/path === "(\/api\/[^"]*)"/g)) exact.add(m[1]);
+    for (const m of trimmed.matchAll(/path\.match\(\/\^([^$]+)\$\/\)/g)) {
+      // Turn the pattern into one sample path; anything fancier than a plain
+      // segment placeholder is counted, not guessed at.
+      const sample = m[1].replace(/\\\//g, "/").replace(/\[\^\/\]\+/g, "sample").replace(/\\d\+/g, "1");
+      if (/[\\()\[\]?|*+{}]/.test(sample)) skippedPatterns++;
+      else patterns.add(sample);
+    }
+  }
+  return { paths: [...exact, ...patterns].sort(), skippedPatterns };
+}
+
+// Explicit = its own ROUTE_ACTIONS entry, or a method-aware pattern entry. Resolving
+// only through REGEX_ACTIONS / REGEX_ACTIONS_BY_METHOD prefix buckets is not.
+function hasExplicitGetAction(path) {
+  if (Object.hasOwn(ROUTE_ACTIONS, `GET ${path}`)) return true;
+  return REGEX_ACTIONS_BY_METHOD_PATTERN.some(({ method, pattern }) => method === "GET" && pattern.test(path));
+}
+
+test("parity: every GET route has an explicit action, not only a generic prefix bucket", () => {
+  const { paths, skippedPatterns } = dispatchedGetPaths(serverSrc);
+  assert.ok(paths.length > 100, `Expected >100 GET routes, found ${paths.length}`);
+  assert.ok(skippedPatterns < 20, `${skippedPatterns} route patterns could not be sampled -- the extractor needs updating`);
+
+  const viaBucket = [];
+  for (const path of paths) {
+    if (path.startsWith(DISCORD_PREFIX) || PUBLIC_EXACT.includes(path)) continue;
+    // Unresolved routes (null) are the first parity test's business.
+    if (!actionForRoute(path, "GET")) continue;
+    if (!hasExplicitGetAction(path) && !allowlistedGet(path)) viaBucket.push(`GET ${path} -> ${actionForRoute(path, "GET")}`);
+  }
+  assert.equal(viaBucket.length, 0, `GET route(s) authorized only by a prefix bucket: ${viaBucket.join(" ; ")}`);
+
+  // An allowlist rule that matches no bucket-only route any more hides nothing but rots: drop it.
+  const bucketOnly = paths.filter((path) => actionForRoute(path, "GET") && !hasExplicitGetAction(path));
+  const stale = GET_BUCKET_ALLOWLIST.filter(({ pattern }) => !bucketOnly.some((path) => pattern.test(path))).map(({ pattern }) => String(pattern));
+  assert.deepEqual(stale, [], `allowlist rules that no longer match a bucket-only GET route: ${stale.join(", ")}`);
 });

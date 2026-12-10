@@ -71,9 +71,15 @@ export const ROUTE_ACTIONS = {
   "GET /api/setup/tasks":                      "setup:read",
   "POST /api/setup/preflight":                 "setup:write",
   "POST /api/setup/write-config":              "setup:write",
-  "POST /api/setup/write-oauth-config":        "setup:write",
-  "POST /api/setup/save-oauth-secret":         "setup:write",
-  "POST /api/setup/save-token":                "setup:write",
+  // Owner-only (settings:*, which the admin tier is explicitly denied): these
+  // routes rewrite the console's own authentication trust anchor. Gating them
+  // on setup:write let an admin-tier Discord session escalate to owner.
+  "POST /api/setup/write-oauth-config":        "settings:write",
+  "POST /api/setup/save-oauth-secret":         "settings:write",
+  "GET /api/setup/discord-identity":           "settings:read",
+  "POST /api/setup/discord-finalize":          "settings:write",
+  "POST /api/setup/discord-restart":           "settings:write",
+  "POST /api/setup/save-token":                "server:write-credentials",
   "POST /api/setup/init":                      "setup:write",
   "GET /api/public-directory/status":          "setup:read",
   "GET /api/setup/community-stats":            "setup:read",
@@ -101,13 +107,14 @@ export const ROUTE_ACTIONS = {
   "POST /api/server/network-bind/fix":         "server:network-fix",
   "POST /api/server/storage/cleanup-images":   "server:storage-cleanup",
   "POST /api/server/storage/cleanup-build-cache":"server:storage-cleanup",
+  // Saves the weekly cleanup schedule, so server:storage-cleanup is more than a one-off cleanup.
   "POST /api/server/storage/cleanup-schedule": "server:storage-cleanup",
-  "POST /api/server/funcom-token":             "server:write-config",
+  "POST /api/server/funcom-token":             "server:write-credentials",
   "POST /api/server/title":                    "server:write-config",
   "POST /api/server/config":                   "server:write-config",
   "POST /api/server/restart-schedule":         "server:write-config",
-  "POST /api/server/ip-change-restart":        "server:write-config",
-  "POST /api/server/ip-change-restart/check":  "server:write-config",
+  "POST /api/server/ip-change-restart":        "server:write-credentials",
+  "POST /api/server/ip-change-restart/check":  "server:write-credentials",
   "POST /api/server/shutdown-protection":      "server:write-config",
   "POST /api/server/shutdown-protection/remove":"server:write-config",
   "POST /api/server/restart-queue":            "server:write-config",
@@ -187,7 +194,15 @@ export const ROUTE_ACTIONS = {
   "GET /api/settings":                         "settings:read",
   "POST /api/settings":                        "settings:write",
   "POST /api/settings/admin-password":         "settings:change-password",
+  "POST /api/auth/2fa/recovery-codes/regenerate": "settings:regenerate-recovery-codes",
+  "POST /api/auth/2fa/enable":                    "settings:enable-totp",
+  "POST /api/auth/2fa/disable":                   "settings:disable-totp",
+  "POST /api/settings/discord-oauth/disable":     "settings:disable-discord-oauth",
+  "POST /api/settings/discord-oauth/enable":      "settings:enable-discord-oauth",
+  "POST /api/settings/discord-oauth/forget":      "settings:forget-discord-oauth",
   "POST /api/settings/web-port":               "settings:change-port",
+  "GET /api/settings/console-https":            "settings:read",
+  "POST /api/settings/console-https":           "settings:write",
   "GET /api/settings/iam/policies":            "settings:read",
   "PUT /api/settings/iam/policy":              "settings:write",
   "POST /api/settings/iam/policy/test":        "settings:read",
@@ -298,7 +313,7 @@ export const ROUTE_ACTIONS = {
   // scoped to one base, whereas this retunes every enrolled base at once, so a
   // bases:mutate grant cannot be read as consent to it. Named for the
   // per-feature settings convention (exchange:write-config, maps:write-config);
-  // owner/admin grant bases:*, so default access is unchanged.
+  // The shipped owner policy reaches it; lower tiers require an explicit grant.
   //
   // This entry is also what keeps the route off the "POST /api/bases/" →
   // bases:mutate prefix rule, where it would resolve silently rather than
@@ -308,7 +323,7 @@ export const ROUTE_ACTIONS = {
   // reads, matching GET /api/bases/{id}/export. Import creates a whole base
   // (actors, pieces, storage items) for a player, so it is its own action:
   // no bases:read or bases:mutate grant should be read as consent to it.
-  // owner/admin grant bases:*, so they reach it; lower tiers do not.
+  // The shipped owner policy reaches it; lower tiers require an explicit grant.
   "GET /api/base-backups":                     "bases:read",
   "POST /api/base-backups/import":             "bases:import-backup",
 
@@ -341,6 +356,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/admin/message-of-the-day":         "admin:motd:read",
   "GET /api/admin/player-login-messages":     "admin:player-login-messages:read",
   "GET /api/admin/player-announcements":       "admin:announcements:read",
+  // The map-chat schedules are stored, so admin:map-chat covers saving them as well as sending.
   "GET /api/admin/map-chat-schedules":         "admin:map-chat",
   "POST /api/admin/history/clear":             "admin:history:clear",
   "POST /api/admin/character-transfer-settings":"admin:transfer-settings:write",
@@ -395,10 +411,10 @@ export const ROUTE_ACTIONS = {
   "GET /api/map/capabilities":                 "maps:read",
   "GET /api/map/partitions":                   "maps:read",
   "GET /api/map/markers":                      "maps:read",
-  "GET /api/map/players":                      "maps:read",
-  "GET /api/map/bases":                        "maps:read",
-  "GET /api/map/storage":                      "maps:read",
-  "GET /api/map/services":                     "maps:read",
+  "GET /api/map/players":                      "players:read",
+  "GET /api/map/bases":                        "bases:read",
+  "GET /api/map/storage":                      "storage:read",
+  "GET /api/map/services":                     "server:read",
   "GET /api/map/spice":                        "maps:read",
   "GET /api/map/poi":                          "maps:read",
   "GET /api/map/overlays":                     "maps:read",
@@ -521,6 +537,15 @@ export const REGEX_ACTIONS_BY_METHOD = {
   "PUT /api/settings/api-keys/":    "settings:write",
   "DELETE /api/settings/api-keys/": "settings:write",
 
+  // PUT included for parity with the /api/bases/ bucket: without it a future
+  // PUT /api/players/* route with no explicit entry would fall through to the
+  // method-agnostic REGEX_ACTIONS "/api/players/" -> players:read fallback and
+  // be authorized for every read-holding tier instead of failing closed.
+  // No PUT /api/players/* route exists today; this entry is defense-in-depth,
+  // pointed at the same players:unclassified sentinel the other three methods
+  // use below.
+  "PUT /api/players/":     "players:unclassified",
+
   // ---- *:unclassified sentinels ----
   //
   // DO NOT DELETE THESE, even though every route that exists today is named in
@@ -530,7 +555,7 @@ export const REGEX_ACTIONS_BY_METHOD = {
   // DELETE with no sentinel here resolves to a READ action and runs under a
   // read-only grant. Same trap the vehicles:system-custodian entry documents.
   //
-  // Coverage is per method and currently uneven: players has POST/DELETE/PATCH,
+  // Coverage is per method and currently uneven: players has POST/DELETE/PATCH/PUT,
   // guilds/addons/blueprints have POST/DELETE, and no namespace has PUT.
   "POST /api/players/":    "players:unclassified",
   "DELETE /api/players/":  "players:unclassified",
@@ -582,6 +607,14 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // stored in the base and imports as a whole base elsewhere, so neither is a
   // plain bases:read. Anchored ahead of the "/api/bases/" read prefix.
   { method: "GET", pattern: /^\/api\/bases\/[^/]+\/export-backup$/, action: "bases:export-backup" },
+  // GET /api/{players,vehicles,bases}/{id}/appearance -- the read-only look of
+  // one record. Each reads at the plain read level of its own namespace, like
+  // the other views of that record, and is named here so it does not lean on
+  // the generic prefix rule. The player tier is kept out by the allowlist in
+  // playerScope.js, which does not list this resource.
+  { method: "GET", pattern: /^\/api\/players\/[^/]+\/appearance$/, action: "players:read" },
+  { method: "GET", pattern: /^\/api\/vehicles\/[^/]+\/appearance$/, action: "vehicles:read" },
+  { method: "GET", pattern: /^\/api\/bases\/[^/]+\/appearance$/, action: "bases:read" },
   // PUT /api/base-backups/{id} -- reassign and/or rename a picked-up base.
   // Handing a player a whole base (with its stored items) is the same consent
   // case as import, so it is its own action rather than bases:mutate.
@@ -626,8 +659,8 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // read-only, so an operator whose hand-authored policy grants bases:mutate
   // agreed to refills and permission edits and could not have agreed to item
   // destruction — folding this into that bucket would silently widen every
-  // existing narrow policy. The shipped owner/admin policies grant bases:*,
-  // so default access is unchanged.
+  // existing narrow policy. The shipped owner policy reaches it; lower tiers
+  // require an explicit grant.
   { method: "DELETE", pattern: /^\/api\/bases\/[^/]+\/containers\/[^/]+\/items\/[^/]+$/, action: "bases:delete-item" },
   // POST /api/bases/{baseId}/containers/{placeableId}/items — creating one
   // stored item. Own action for the same consent reason as bases:delete-item
@@ -709,9 +742,11 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // panel shipped without any way to destroy items, so an operator whose
   // hand-authored policy grants vehicles:mutate (roster edits, refuel, repair)
   // cannot have agreed to item destruction -- folding this in would silently
-  // widen every existing narrow policy. Default tiers are unaffected: owner
-  // ("*") and admin ("vehicles:*") still match, moderator/player/observer hold
-  // only vehicles:read.
+  // widen every existing narrow policy. Under the default policy owner
+  // ("*") still matches; admin/moderator/player hold only vehicles:read,
+  // so the delete-item action is owner-only by default (admin's default was
+  // narrowed from vehicles:* to vehicles:read -- see the tier-model notes in
+  // console-iam.md).
   //
   // The bulk action is "vehicles:bulk-delete-items", NOT "vehicles:delete-items"
   // (issue #351's lesson, mirrored from bases): policy.js's `-*` wildcard means
@@ -874,12 +909,11 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
 // invisible to every tool an operator has.
 //
 //   database:execute -- the write half of POST /api/database/query, which
-//     resolves to the read-shaped database:query at the route level. Admin is
-//     granted database:query while denied database:mutate (the narrow
-//     single-cell edit) and database:write-config, so without this the raw-SQL
-//     path defeated the Deny on the structured one. Denied to admin by default.
-//     Selection is best-effort (see duneDb.runSql); the read path is enforced
-//     by Postgres, not by this action.
+//     resolves to the read-shaped database:query at the route level. Kept as
+//     its own action so that holding the route action never implies writes.
+//     Both are reserved for owner (policy.js). Selection is best-effort (see
+//     duneDb.runSql); the read path is enforced by Postgres, not by this
+//     action.
 export const CONTENT_CONDITIONAL_ACTIONS = [
   "database:execute",
 ];
@@ -922,6 +956,38 @@ export const REMOVED_ACTION_ALIASES = Object.freeze({
     "addons:remove", "addons:toggle", "addons:bridge", "addons:unclassified"
   ])
 });
+
+// ---- Routes that moved to another action ----
+//
+// A route listed in v1.4.70 under one action and resolving to another now asks
+// for both. A stored policy or API key written for that release therefore never
+// reaches such a route without holding what the release asked for. The gate in
+// server.js checks this after the action actionForRoute returns.
+
+export const EARLIER_ROUTE_ACTIONS = Object.freeze({
+  "GET /api/map/players":                      "maps:read",
+  "GET /api/map/bases":                        "maps:read",
+  "GET /api/map/storage":                      "maps:read",
+  "GET /api/map/services":                     "maps:read",
+  "POST /api/setup/save-token":                "setup:write",
+  "POST /api/setup/save-oauth-secret":         "setup:write",
+  "POST /api/setup/write-oauth-config":        "setup:write",
+  "POST /api/server/funcom-token":             "server:write-config",
+  "POST /api/server/ip-change-restart":        "server:write-config",
+  "POST /api/server/ip-change-restart/check":  "server:write-config"
+});
+
+// Returns the second action a route asks for, or null when it has none.
+export function earlierActionForRoute(path, method) {
+  if (!path || !method) return null;
+  const routeMethod = String(method).toUpperCase();
+  const exactKey = `${routeMethod} ${path}`;
+  if (Object.hasOwn(EARLIER_ROUTE_ACTIONS, exactKey)) return EARLIER_ROUTE_ACTIONS[exactKey];
+  // Every PUT under a player asked for players:read, through the
+  // method-agnostic prefix below.
+  if (routeMethod === "PUT" && path.startsWith("/api/players/")) return "players:read";
+  return null;
+}
 
 // ---- Action resolution ----
 //

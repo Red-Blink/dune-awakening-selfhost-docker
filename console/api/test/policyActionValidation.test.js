@@ -18,12 +18,12 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { allKnownActions, deprecatedActions, evaluate, getAllPolicies, matchAction, setPolicies, unknownActions, loadPolicies } from "../src/policy.js";
+import { allKnownActions, deprecatedActions, evaluate, getAllPolicies, matchAction, setPolicies, unknownActions, loadPolicies, POLICY_STORE_UNREADABLE } from "../src/policy.js";
 import { actionForRoute, REMOVED_ACTION_ALIASES } from "../src/actions.js";
 import { normalizeScopes } from "../src/apiKeyScopes.js";
 import { keyAllows } from "../src/apiKeys.js";
@@ -54,6 +54,7 @@ test("the exact documented example is now refused", () => {
   assert.equal(result.ok, false);
   assert.match(result.error, /do not exist/);
   assert.match(result.error, /players:reset-progression/);
+  assert.doesNotMatch(result.error, /\/api\//,"the message is shown to people in the Console, so it must not point at an API route");
   assert.deepEqual(result.unknownActions, [{ tier: "admin", pattern: "players:reset-progression" }]);
   restoreDefaults();
 });
@@ -130,7 +131,7 @@ test("every shipped default policy passes its own validator", () => {
 // ---- setPolicies ----
 
 test("a valid policy still saves, and the structural checks still run first", () => {
-  assert.equal(setPolicies(withAdmin([{ Effect: "Allow", Action: ["players:read", "bases:*"] }])).ok, true);
+  assert.equal(setPolicies(withAdmin([{ Effect: "Allow", Action: ["players:read", "bases:read", "vehicles:*"] }])).ok, true);
   // An unknown action must not mask the two older failures.
   assert.match(setPolicies({ owner: { tier: "owner", statements: [{ Effect: "Maybe", Action: "nope:nope" }] } }).error,
     /valid tier documents/);
@@ -162,9 +163,8 @@ function writePolicyFile(docs) {
 
 test("a hand-edited file with a dead pattern loads, and says so", () => {
   // Reported, NOT discarded. setPolicies refuses these on save, so a stored
-  // file can only acquire one by hand-editing -- and throwing the whole
-  // document away would silently revert the operator's entire policy to
-  // defaults, a far bigger surprise than the dead pattern itself.
+  // file can only acquire one by hand-editing, and the operator's document
+  // stays in force.
   const root = writePolicyFile(withAdmin([
     { Effect: "Deny", Action: ["players:reset-progression"] },
     { Effect: "Allow", Action: ["players:read", "bases:*"] }
@@ -183,17 +183,187 @@ test("a hand-edited file with a dead pattern loads, and says so", () => {
   }
 });
 
-test("a structurally invalid file falls back to defaults and reports it", () => {
+test("a structurally invalid file keeps the owner able to repair it and reports it", () => {
   const root = writePolicyFile({ owner: { tier: "owner", statements: [{ Effect: "Maybe", Action: "*" }] } });
   try {
     const result = loadPolicies(root);
-    assert.equal(result.source, "defaults");
+    assert.equal(result.source, "partial");
     assert.equal(result.invalid, true);
-    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "defaults must be in force");
+    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "the built-in owner policy must be in force");
+    assert.equal(evaluate({ tier: "admin" }, "server:read"), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
     restoreDefaults();
   }
+});
+
+test("a file with no owner document still leaves the owner in force", () => {
+  const root = writePolicyFile(withAdmin([{ Effect: "Allow", Action: ["players:read"] }]));
+  try {
+    const docs = JSON.parse(readFileSync(join(root, "runtime/generated/iam-policies.json"), "utf8"));
+    delete docs.owner;
+    writeFileSync(join(root, "runtime/generated/iam-policies.json"), JSON.stringify(docs));
+    const result = loadPolicies(root);
+    assert.equal(result.source, "partial");
+    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "the built-in owner policy must be in force");
+    assert.equal(evaluate({ tier: "admin" }, "players:read"), true, "the admin document is kept");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    restoreDefaults();
+  }
+});
+
+// Runs fn with console.warn captured; returns what was logged.
+function captureWarnings(fn) {
+  const lines = [];
+  const original = console.warn;
+  console.warn = (...args) => { lines.push(args.join(" ")); };
+  try { fn(); } finally { console.warn = original; }
+  return lines;
+}
+
+test("the 'has no owner document' problem reaches the log and the return value", () => {
+  const root = writePolicyFile(withAdmin([{ Effect: "Allow", Action: ["players:read"] }]));
+  try {
+    const file = join(root, "runtime/generated/iam-policies.json");
+    const docs = JSON.parse(readFileSync(file, "utf8"));
+    delete docs.owner;
+    writeFileSync(file, JSON.stringify(docs));
+    let result;
+    const lines = captureWarnings(() => { result = loadPolicies(root); });
+    assert.match(result.problem, /has no owner document/);
+    assert.ok(lines.some((line) => /has no owner document/.test(line)), "the operator log names the problem");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    restoreDefaults();
+  }
+});
+
+for (const [label, statements] of [
+  ["an owner document with no statements", []],
+  ["an owner document that denies settings:write", [{ Effect: "Allow", Action: ["*"] }, { Effect: "Deny", Action: ["settings:write"] }]],
+  ["an owner document that denies settings:read", [{ Effect: "Allow", Action: ["*"] }, { Effect: "Deny", Action: ["settings:read"] }]]
+]) {
+  test(`a stored file with ${label} does not lock the owner out`, () => {
+    const root = writePolicyFile({ ...withAdmin([{ Effect: "Allow", Action: ["players:read"] }]), owner: { version: 1, tier: "owner", statements } });
+    try {
+      let result;
+      const lines = captureWarnings(() => { result = loadPolicies(root); });
+      assert.equal(result.source, "partial");
+      assert.match(result.problem, /lock the owner out/);
+      assert.ok(lines.some((line) => /lock the owner out/.test(line)));
+      assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "the built-in owner policy must be in force");
+      assert.equal(evaluate({ tier: "owner" }, "settings:read"), true);
+      assert.equal(evaluate({ tier: "admin" }, "players:read"), true, "the admin document is kept");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+      restoreDefaults();
+    }
+  });
+}
+
+test("a policy file that cannot be read from disk loads fail-closed and blocks saving, until a later load succeeds", () => {
+  const root = mkdtempSync(join(tmpdir(), "iam-policies-unreadable-"));
+  const file = join(root, "runtime/generated/iam-policies.json");
+  // A directory where the file should be: existsSync is true and readFileSync
+  // throws EISDIR, a filesystem error rather than bad contents (as a transient
+  // EACCES or EIO would be).
+  mkdirSync(file, { recursive: true });
+  try {
+    let result;
+    captureWarnings(() => { result = loadPolicies(root); });
+    assert.equal(result.source, "partial");
+    assert.match(result.problem, /could not be read/);
+    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "the owner can still get in");
+    assert.equal(evaluate({ tier: "admin" }, "players:read"), false, "lower tiers are closed");
+    const refused = setPolicies(JSON.parse(JSON.stringify(getAllPolicies())), root);
+    assert.equal(refused.ok, false);
+    assert.match(refused.error, /could not be read; fix the file or its permissions and restart before saving/);
+    // A good file loaded later lifts the block.
+    rmSync(file, { recursive: true, force: true });
+    writeFileSync(file, JSON.stringify(withAdmin([{ Effect: "Allow", Action: ["players:read"] }])));
+    assert.equal(loadPolicies(root).source, "file");
+    assert.equal(setPolicies(JSON.parse(JSON.stringify(getAllPolicies())), root).ok, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    restoreDefaults();
+  }
+});
+
+test("a policy file with malformed JSON is still repairable by saving (only an fs read error blocks saving)", () => {
+  const root = mkdtempSync(join(tmpdir(), "iam-policies-badjson-"));
+  const file = join(root, "runtime/generated/iam-policies.json");
+  mkdirSync(join(root, "runtime/generated"), { recursive: true });
+  writeFileSync(file, "{ not json");
+  try {
+    let result;
+    captureWarnings(() => { result = loadPolicies(root); });
+    assert.equal(result.source, "partial");
+    assert.equal(setPolicies(JSON.parse(JSON.stringify(getAllPolicies())), root).ok, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    restoreDefaults();
+  }
+});
+
+// existsSync answers false for a file inside a directory the process cannot
+// read, which used to fall through to the built-in defaults (possibly looser
+// than a stored Deny) and let a later save overwrite the file. Needs a
+// non-root POSIX user, because root reads any directory.
+const canDenyDirectoryAccess = process.platform !== "win32" && typeof process.getuid === "function" && process.getuid() !== 0;
+
+test("a policy file in an unreadable directory loads fail-closed and blocks saving, not the built-in defaults", { skip: !canDenyDirectoryAccess }, () => {
+  const root = writePolicyFile(withAdmin([{ Effect: "Deny", Action: ["players:read"] }]));
+  const directory = join(root, "runtime/generated");
+  try {
+    chmodSync(directory, 0o000);
+    let result;
+    const lines = captureWarnings(() => { result = loadPolicies(root); });
+    assert.equal(result.source, "partial", "must not fall back to the defaults");
+    assert.equal(result.unreadable, true);
+    assert.match(result.problem, /could not be examined \(EACCES\)/);
+    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "the owner can still get in");
+    assert.equal(evaluate({ tier: "admin" }, "players:read"), false, "lower tiers are closed");
+    assert.ok(lines.some((line) => /saving is blocked until it can be read/.test(line)));
+    assert.ok(!lines.some((line) => /review and save Access Control/.test(line)), "saving is blocked, so the log must not tell the operator to save");
+    const refused = setPolicies(JSON.parse(JSON.stringify(getAllPolicies())), root);
+    assert.equal(refused.ok, false);
+    assert.equal(refused.code, POLICY_STORE_UNREADABLE);
+    chmodSync(directory, 0o755);
+    assert.equal(loadPolicies(root).source, "file", "a later load that can read the file lifts the block");
+    assert.equal(setPolicies(JSON.parse(JSON.stringify(getAllPolicies())), root).ok, true);
+  } finally {
+    try { chmodSync(directory, 0o755); } catch { /* already restored */ }
+    rmSync(root, { recursive: true, force: true });
+    restoreDefaults();
+  }
+});
+
+test("an unreadable store refuses saving with a distinct code, and the route answers 503 for it", () => {
+  const root = mkdtempSync(join(tmpdir(), "iam-policies-code-"));
+  mkdirSync(join(root, "runtime/generated/iam-policies.json"), { recursive: true });
+  try {
+    captureWarnings(() => loadPolicies(root));
+    const refused = setPolicies(JSON.parse(JSON.stringify(getAllPolicies())), root);
+    assert.equal(refused.code, POLICY_STORE_UNREADABLE);
+    rmSync(join(root, "runtime/generated/iam-policies.json"), { recursive: true, force: true });
+    writeFileSync(join(root, "runtime/generated/iam-policies.json"), JSON.stringify(withAdmin([{ Effect: "Allow", Action: ["players:read"] }])));
+    assert.equal(loadPolicies(root).source, "file");
+    const invalid = setPolicies({ owner: { tier: "owner", statements: [] }, bogus: 1 }, root);
+    assert.equal(invalid.ok, false);
+    assert.equal(invalid.code, undefined, "an ordinary validation refusal stays a plain 400");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    restoreDefaults();
+  }
+  const handler = serverSrc.slice(serverSrc.indexOf('path === "/api/settings/iam/policy" && req.method === "PUT"'));
+  const body = handler.slice(0, handler.indexOf("\n  }\n"));
+  assert.match(body, /result\.code === POLICY_STORE_UNREADABLE \? 503 : 400/);
+});
+
+test("the startup log does not claim readable parts are in force when the store was unreadable", () => {
+  assert.match(serverSrc, /policyLoad\.unreadable/);
+  assert.match(serverSrc, /could not be read; the built-in owner policy is in force, every other tier has no permissions/);
 });
 
 test("a clean file loads with nothing to report", () => {
@@ -250,7 +420,16 @@ const escalationDoc = () => ({
     version: 1,
     tier: "moderator",
     statements: [
-      { Effect: "Deny", Action: ["players:mutate", "guilds:mutate", "addons:mutate", "blueprints:mutate"] },
+      // addons:install/addons:update are crown-jewel (#711) but are NOT
+      // among addons:mutate's successors (addons:remove/toggle/bridge/
+      // unclassified -- see REMOVED_ACTION_ALIASES) -- without denying them
+      // explicitly too, "Allow addons:*" would genuinely hand moderator
+      // third-party-code-install, which loadPolicies()'s crown-jewel
+      // backstop correctly refuses to load. Every OTHER namespace here
+      // (players/guilds/blueprints) has no such gap: either its crown-jewel
+      // actions are fully covered by its own alias's successors (players),
+      // or it carries no crown-jewel action at all (guilds, blueprints).
+      { Effect: "Deny", Action: ["players:mutate", "guilds:mutate", "addons:mutate", "blueprints:mutate", "addons:install", "addons:update"] },
       { Effect: "Allow", Action: ["players:*", "guilds:*", "addons:*", "blueprints:*"] }
     ]
   }

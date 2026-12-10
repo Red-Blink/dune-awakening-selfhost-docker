@@ -112,7 +112,9 @@ export class TaskManager {
       finishedAt: null,
       exitCode: null,
       errorMessage: null,
-      subscribers: new Set()
+      subscribers: new Set(),
+      // The action the creating request was authorized for. Not serialized.
+      requiredAction: String(options.requiredAction || "")
     };
 
     let cachedHit = null;

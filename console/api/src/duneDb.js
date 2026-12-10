@@ -56,6 +56,9 @@ import {
   researchLockError
 } from "./duneDb/researchLock.js";
 
+// How a result reports a caught error. A route passes its own `errorText` to
+// choose what the signed-in session is sent.
+const errorMessageOf = (error) => error.message;
 const MAX_INTEL_POINTS = 2779;
 const VITALITY_HEALTH_TIERS = [
   { level: 6, bonus: 15 },
@@ -1901,7 +1904,7 @@ const INTERNAL_GM_PLAYER_PAWN_ID = FUNCOM_GM_PERSONA.playerPawnId;
 // "Server".
 const SYSTEM_PERSONA_PAWN_IDS = [FUNCOM_GM_PERSONA, CARE_PACKAGE_SERVER_PERSONA, MESSAGE_OF_THE_DAY_PERSONA].map((persona) => persona.playerPawnId);
 
-export async function listPlayers(db, { status = "all", q = "", page = 0, pageSize = 50, sortColumn = "character_name", sortDirection = "asc", includeTotals = true, inactiveWeeks = null, bannedFlsIds = [], actorIds } = {}) {
+export async function listPlayers(db, { status = "all", q = "", page = 0, pageSize = 50, sortColumn = "character_name", sortDirection = "asc", includeTotals = true, inactiveWeeks = null, bannedFlsIds = [], onlyPlayerControllerId = null, actorIds } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "player_state"))) {
     return { ...unsupported("players", ["dune.actors", "dune.player_state"]), totalCount: 0, totalPlayers: 0 };
   }
@@ -2045,6 +2048,22 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
     const exactIdParameter = values.length;
     where += ` and (ps.character_name ilike $${fuzzySearchParameter} or ${resolvedFlsId} ilike $${fuzzySearchParameter} or a.id::text = $${exactIdParameter} or a.owner_account_id::text = $${exactIdParameter})`;
   }
+  // Own-record scoping for the console's `player` IAM tier: the caller may only
+  // ever see the single player character linked
+  // to their own Discord account via `dune.discord_player_links`. Callers that
+  // don't need scoping (owner/admin/moderator sessions) pass null, leaving
+  // this filter a no-op -- identical to every other tier's existing behavior.
+  // Explicit null/undefined check,
+  // not truthiness -- player_controller_id = 0 is a real, distinct-from-NULL
+  // sentinel elsewhere in this schema (see the coalesce(...,0)/nullif(...,0)
+  // handling for it in this same file), so a bare `if (onlyPlayerControllerId)`
+  // would silently skip this own-record filter entirely for a controller id
+  // of 0, returning the caller's own-record query unfiltered against the
+  // whole roster instead of the empty/own-record result it's supposed to.
+  if (onlyPlayerControllerId !== null && onlyPlayerControllerId !== undefined) {
+    values.push(String(onlyPlayerControllerId));
+    where += ` and ps.player_controller_id::text = $${values.length}`;
+  }
   if (actorIds) {
     values.push(actorIds);
     where += ` and a.id = any($${values.length}::bigint[])`;
@@ -2138,6 +2157,8 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
     if (where === baseWhere && result.rows[0] && result.rows[0].actor_id !== null && result.rows[0].actor_id !== undefined) {
       totalsResult = { rows: [{ total_players: Number(result.rows[0].total_count || 0) }] };
     } else {
+      // A caller scoped to one player counts only that player, not the server.
+      const ownOnly = onlyPlayerControllerId !== null && onlyPlayerControllerId !== undefined;
       totalsResult = await db.query(`
         with player_rows as (
           select coalesce(nullif(ps.player_controller_id, 0), nullif(a.owner_account_id, 0), a.id) as dedupe_key
@@ -2145,10 +2166,10 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
           left join dune.player_state ps on ps.account_id = a.owner_account_id
           left join dune.accounts ac on ac.id = a.owner_account_id
           ${encryptedAccountsJoin}
-          where ${baseWhere}
+          where ${baseWhere}${ownOnly ? " and ps.player_controller_id::text = $1" : ""}
         )
         select count(distinct dedupe_key)::int as total_players
-        from player_rows`);
+        from player_rows`, ownOnly ? [String(onlyPlayerControllerId)] : []);
     }
   }
 
@@ -2537,7 +2558,35 @@ const GUILD_SORT_COLUMNS = {
   guild_id: { order: ["guild_id"] }
 };
 
-export async function listGuilds(db, { q = "", page = 0, pageSize = 50, sortColumn = "guild_name", sortDirection = "asc" } = {}) {
+// Resolves which guild (if any) a given player CONTROLLER id currently
+// belongs to -- used by the console's `player` IAM tier to scope
+// GET /api/guilds and GET /api/guilds/:id/members to the caller's own guild
+// (guild_members.player_id is the player controller id, not the pawn/actor id;
+// see resolveOwnPlayerScope in server.js). A player belongs to at most one
+// guild, matching this game's own design, so `limit 1` is correct here, not a
+// shortcut.
+export async function getPlayerGuildId(db, playerControllerId) {
+  const id = Number(playerControllerId);
+  if (!Number.isFinite(id) || id <= 0) return null;
+  if (!(await tableExists(db, "guild_members"))) return null;
+  // Resolved dynamically, not hardcoded to "player_id",
+  // matching guildMembers()'s own column-resolution a
+  // few lines down -- an install whose guild_members table names this column
+  // differently (player_controller_id/actor_id/account_id/player_pawn_id)
+  // would otherwise 500 on every own-guild-scoped request instead of the
+  // graceful "unsupported" this function's own tableExists() guard is
+  // supposed to provide.
+  const memberColumns = await columnsFor(db, "guild_members");
+  const memberPlayerColumn = firstExistingColumn(memberColumns, ["player_id", "player_controller_id", "actor_id", "account_id", "player_pawn_id"]);
+  if (!memberPlayerColumn) return null;
+  const result = await db.query(
+    `select guild_id::text as guild_id from dune.guild_members where ${quoteIdentifier(memberPlayerColumn)} = $1::bigint limit 1`,
+    [id]
+  );
+  return result.rows[0]?.guild_id || null;
+}
+
+export async function listGuilds(db, { q = "", page = 0, pageSize = 50, sortColumn = "guild_name", sortDirection = "asc", onlyGuildId = null } = {}) {
   if (!(await tableExists(db, "guilds"))) {
     return { ...unsupported("guilds", ["dune.guilds"]), totalCount: 0, totalGuilds: 0 };
   }
@@ -2571,6 +2620,12 @@ export async function listGuilds(db, { q = "", page = 0, pageSize = 50, sortColu
   if (q) {
     values.push(`%${q}%`);
     where += ` and g.${quoteIdentifier(guildNameColumn)} ilike $${values.length}`;
+  }
+  // Own-guild scoping for the console's `player` IAM tier -- mirrors
+  // listPlayers()'s onlyPlayerControllerId above.
+  if (onlyGuildId) {
+    values.push(String(onlyGuildId));
+    where += ` and g.${quoteIdentifier(guildIdColumn)}::text = $${values.length}`;
   }
   values.push(safePageSize, offset);
   const limitParamIndex = values.length - 1;
@@ -2606,7 +2661,10 @@ export async function listGuilds(db, { q = "", page = 0, pageSize = 50, sortColu
     ) paged on true
     order by ${pagedOrder}`, values);
 
-  const totalsResult = await db.query("select count(*)::int as total_guilds from dune.guilds");
+  // A caller scoped to one guild counts only that guild, not the server.
+  const totalsResult = onlyGuildId
+    ? await db.query(`select count(*)::int as total_guilds from dune.guilds g where g.${quoteIdentifier(guildIdColumn)}::text = $1`, [String(onlyGuildId)])
+    : await db.query("select count(*)::int as total_guilds from dune.guilds");
 
   const rows = result.rows
     .filter((row) => row.guild_id !== null && row.guild_id !== undefined)
@@ -3822,7 +3880,7 @@ export async function resetAllSpecializationKeystones(db, id) {
   });
 }
 
-export async function playerPosition(db, id) {
+export async function playerPosition(db, id, { errorText = errorMessageOf } = {}) {
   const actorId = intParam(id, "player id", 1);
   try {
     const result = await db.query(`
@@ -3854,7 +3912,7 @@ export async function playerPosition(db, id) {
       where id = $1 and transform is not null`, [actorId]);
     return { capabilities: { position: true }, position: result.rows[0] || null };
   } catch (error) {
-    return { capabilities: { position: false }, reason: "dune.actors transform composite columns were not available", error: error.message };
+    return { capabilities: { position: false }, reason: "dune.actors transform composite columns were not available", error: errorText(error) };
   }
 }
 
@@ -4033,7 +4091,7 @@ export async function liveMapPartitionRuntimeState(db, partitionId) {
   return { known: true, exists: true, alive: Boolean(result.rows[0].alive), ready: Boolean(result.rows[0].ready) };
 }
 
-export async function liveMapPlayers(db, map = "") {
+export async function liveMapPlayers(db, map = "", { errorText = errorMessageOf } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "player_state"))) return unsupportedMap("players", ["dune.actors", "dune.player_state"]);
   const hasWorldPartition = await tableExists(db, "world_partition");
   const values = [];
@@ -4062,7 +4120,7 @@ export async function liveMapPlayers(db, map = "") {
       order by coalesce(ps.online_status::text, '') desc, lower(coalesce(ps.character_name, ''))`, values);
     return { capabilities: { players: true }, rows: result.rows.map(normalizeMarker) };
   } catch (error) {
-    return { capabilities: { players: false }, rows: [], reason: `Player marker transform query is unsupported by this schema: ${error.message}` };
+    return { capabilities: { players: false }, rows: [], reason: `Player marker transform query is unsupported by this schema: ${errorText(error)}` };
   }
 }
 
@@ -4385,7 +4443,7 @@ async function vehicleLifecycleStateSql(db) {
   return `'Default'::text`;
 }
 
-export async function liveMapVehicles(db, map = "") {
+export async function liveMapVehicles(db, map = "", { errorText = errorMessageOf } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "vehicles"))) return unsupportedMap("vehicles", ["dune.actors", "dune.vehicles"]);
   const hasWorldPartition = await tableExists(db, "world_partition");
   const values = [];
@@ -4427,11 +4485,11 @@ export async function liveMapVehicles(db, map = "") {
       order by a.map, a.partition_id, a.id`, values);
     return { capabilities: { vehicles: true }, rows: result.rows.map((row) => ({ ...normalizeMarker(row), subtype: vehicleSubtypeFromClass(row.class) })) };
   } catch (error) {
-    return { capabilities: { vehicles: false }, rows: [], reason: `Vehicle marker transform query is unsupported by this schema: ${error.message}` };
+    return { capabilities: { vehicles: false }, rows: [], reason: `Vehicle marker transform query is unsupported by this schema: ${errorText(error)}` };
   }
 }
 
-export async function liveMapStorage(db, map = "") {
+export async function liveMapStorage(db, map = "", { errorText = errorMessageOf } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "placeables"))) return unsupportedMap("storage", ["dune.actors", "dune.placeables"]);
   const hasWorldPartition = await tableExists(db, "world_partition");
   // Picking up a base leaves every placeable and transform at its old location.
@@ -4490,11 +4548,11 @@ export async function liveMapStorage(db, map = "") {
     const rows = result.rows.map((row) => normalizeMarker(row.name === row.class ? { ...row, name: storageTypeLabel(row.class) } : row));
     return { capabilities: { storage: true }, rows };
   } catch (error) {
-    return { capabilities: { storage: false }, rows: [], reason: `Storage marker transform query is unsupported by this schema: ${error.message}` };
+    return { capabilities: { storage: false }, rows: [], reason: `Storage marker transform query is unsupported by this schema: ${errorText(error)}` };
   }
 }
 
-export async function liveMapBases(db, map = "") {
+export async function liveMapBases(db, map = "", { errorText = errorMessageOf } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "buildings"))) return unsupportedMap("bases", ["dune.actors", "dune.buildings"]);
   const hasWorldPartition = await tableExists(db, "world_partition");
   const hasBaseBackups = await tableExists(db, "base_backup_linked_actors");
@@ -4538,7 +4596,7 @@ export async function liveMapBases(db, map = "") {
       order by a.map, a.partition_id, min(b.id)`, values);
     return { capabilities: { bases: true }, rows: result.rows.map(normalizeMarker) };
   } catch (error) {
-    return { capabilities: { bases: false }, rows: [], reason: `Base marker transform query is unsupported by this schema: ${error.message}` };
+    return { capabilities: { bases: false }, rows: [], reason: `Base marker transform query is unsupported by this schema: ${errorText(error)}` };
   }
 }
 
@@ -4803,12 +4861,12 @@ export async function liveMapPoiAllMarkers(db, map = "") {
   return { capabilities, byCategory };
 }
 
-export async function liveMapMarkers(db, map = "") {
+export async function liveMapMarkers(db, map = "", options = {}) {
   const [players, vehicles, bases, storage] = await Promise.all([
-    liveMapPlayers(db, map),
-    liveMapVehicles(db, map),
-    liveMapBases(db, map),
-    liveMapStorage(db, map)
+    liveMapPlayers(db, map, options),
+    liveMapVehicles(db, map, options),
+    liveMapBases(db, map, options),
+    liveMapStorage(db, map, options)
   ]);
   return {
     capabilities: await liveMapCapabilities(db),
@@ -6404,7 +6462,7 @@ export async function updateBaseLandClaim(db, baseId, { addSegments = [], vertic
   });
 }
 
-export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", includeGenerators = true, playerId = "", access = "all" } = {}) {
+export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", includeGenerators = true, playerId = "", access = "all", errorText = errorMessageOf } = {}) {
   const requiredTables = ["buildings", "building_instances", "actor_fgl_entities", "actors",
     ...(playerId ? ["permission_actor", "permission_actor_rank", "player_state"] : [])];
   // One round-trip each and none of them depends on another, so probe them
@@ -6690,7 +6748,7 @@ export async function listBases(db, { q = "", page = 0, pageSize = 50, sortColum
       }))
     };
   } catch (error) {
-    return { capabilities: { bases: false, generatorRefill: false }, rows: [], totalCount: 0, totalBases: 0, totalOwned: 0, totalShared: 0, totalPieces: 0, totalPlaceables: 0, reason: `Base list query is unsupported by this schema: ${error.message}` };
+    return { capabilities: { bases: false, generatorRefill: false }, rows: [], totalCount: 0, totalBases: 0, totalOwned: 0, totalShared: 0, totalPieces: 0, totalPlaceables: 0, reason: `Base list query is unsupported by this schema: ${errorText(error)}` };
   }
 }
 
@@ -6994,6 +7052,41 @@ export async function listStorage(db) {
     order by p.id`, [storageBuildingTypeKeys()]);
   const rows = result.rows.map((row) => (row.name ? row : { ...row, name: storageTypeLabel(row.class) }));
   return { capabilities: { storage: true, storageGiveItem: await supportsStorageGiveItem(db) }, rows };
+}
+
+// Storage containers the given player OWNS (permission rank 1), for the
+// console's `player` tier. Not a filter over listStorage: that query
+// joins every permission rank, so a shared container would carry another
+// player's name. Here the only rank row joined is the caller's own rank-1 row,
+// which is also the ownership test, and owner_name is therefore always the
+// caller. `controllerId` is the linked character's player controller id.
+export async function listOwnedStorage(db, controllerId) {
+  const requiredTables = ["placeables", "actors", "permission_actor", "permission_actor_rank", "inventories", "items", "actor_fgl_entities", "player_state"];
+  const present = await Promise.all(requiredTables.map((table) => tableExists(db, table)));
+  if (present.some((exists) => !exists)) return unsupported("storage", requiredTables.map((t) => `dune.${t}`));
+  const owner = intParam(controllerId, "player controller id", 1);
+  const result = await db.query(`
+    select p.id,
+           coalesce(max(case when pa.actor_name not like '##%' and pa.actor_name <> 'None' then pa.actor_name end), '') as name,
+           p.building_type as class,
+           coalesce(a.map, '') as map,
+           count(distinct i.id)::int as item_count,
+           coalesce(max(ps.character_name), '') as owner_name
+    from dune.placeables p
+    left join dune.actors a on a.id = p.id
+    left join dune.permission_actor pa on pa.actor_id = p.id
+    left join dune.inventories inv on inv.actor_id = p.id
+    left join dune.items i on i.inventory_id = inv.id
+    join dune.actor_fgl_entities afe on afe.entity_id = p.owner_entity_id
+    join dune.permission_actor_rank par on par.permission_actor_id = afe.actor_id
+      and par.player_id = $1 and par.rank = ${PERMISSION_OWNER_RANK}
+    left join dune.actors player_a on player_a.id = par.player_id
+    left join dune.player_state ps on ps.account_id = player_a.owner_account_id
+    where p.building_type in ('SpiceSilo_Placeable','GenericContainer_Placeable','StorageContainer_Placeable','MediumStorageContainer_Placeable','Developer_StorageContainer_Placeable')
+      and p.is_hologram = false and p.owner_entity_id is not null and p.owner_entity_id != 0
+    group by p.id, p.building_type, a.map
+    order by p.id`, [owner]);
+  return { capabilities: { storage: true, storageGiveItem: false }, rows: result.rows };
 }
 
 export async function storageItems(db, id) {
@@ -9632,7 +9725,9 @@ const VEHICLE_STATUS_FILTERS = {
 // and the listBases shared-with lateral (resolved only on the paged rows).
 // `status` defaults to "all" so the player-scoped list and existing API
 // callers are unchanged.
-export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all" } = {}) {
+// ownedOutright (the player tier): with a playerId, only vehicles that player
+// holds at rank 1, and neither search nor sort looks at owner names.
+export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all", ownedOutright = false, errorText = errorMessageOf } = {}) {
   const requiredTables = [
     "vehicles", "vehicle_modules", "actors", "permission_actor",
     "permission_actor_rank", "player_state", "actor_fgl_entities", "fgl_entities"
@@ -9678,7 +9773,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
   const safePageSize = intParam(pageSize, "pageSize", 1, 200);
   const safePage = intParam(page, "page", 0);
   const offset = safePage * safePageSize;
-  const safeSortColumn = Object.hasOwn(VEHICLE_SORT_COLUMNS, sortColumn) ? sortColumn : "name";
+  const safeSortColumn = Object.hasOwn(VEHICLE_SORT_COLUMNS, sortColumn) && !(ownedOutright && sortColumn === "owner") ? sortColumn : "name";
   const safeSortDirection = String(sortDirection).toLowerCase() === "desc" ? "desc" : "asc";
   const sortOrder = VEHICLE_SORT_COLUMNS[safeSortColumn].order;
   const pagedOrder = [...sortOrder, ...(sortOrder.includes("id") ? [] : ["id"])]
@@ -9712,11 +9807,13 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
         .join(" or ");
     }
     const storedOr = storedMatch ? ` or ${storedMatch}` : "";
-    filters.push(access === "owner"
-      ? `(vc.owner_account_id=$${accountParam} or viewer.rank=1${storedOr})`
-      : access === "coowner"
-        ? `(vc.owner_account_id is distinct from $${accountParam} and viewer.rank=2)`
-        : `(vc.owner_account_id=$${accountParam} or viewer.rank is not null${storedOr})`);
+    filters.push(ownedOutright
+      ? "viewer.rank=1"
+      : access === "owner"
+        ? `(vc.owner_account_id=$${accountParam} or viewer.rank=1${storedOr})`
+        : access === "coowner"
+          ? `(vc.owner_account_id is distinct from $${accountParam} and viewer.rank=2)`
+          : `(vc.owner_account_id=$${accountParam} or viewer.rank is not null${storedOr})`);
     relationshipSql = `case
             when vc.owner_account_id=$${accountParam} or viewer.rank=1${storedOr} then 'Owner'
             when viewer.rank=2 then 'Co-Owner'
@@ -9732,7 +9829,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
     const exactParam = values.length;
     filters.push(`(coalesce(vc.clean_name, vc.type) ilike $${likeParam}`
       + ` or vc.type ilike $${likeParam}`
-      + ` or coalesce(own.owner, '') ilike $${likeParam}`
+      + (ownedOutright ? "" : ` or coalesce(own.owner, '') ilike $${likeParam}`)
       + ` or vc.map ilike $${likeParam}`
       + ` or vc.id::text = $${exactParam})`);
   }
@@ -9881,7 +9978,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
     };
   } catch (error) {
     const result = unsupported("vehicles", requiredTables.map((t) => `dune.${t}`));
-    return { ...result, capabilities: { ...result.capabilities, vehiclePermissions: false, vehicleDelete: false, vehicleDeleteQueue: false, vehicleStorage: false, vehicleStoredDelete: false }, totalCount: 0, totalVehicles: 0, reason: `Vehicles query failed: ${error.message}` };
+    return { ...result, capabilities: { ...result.capabilities, vehiclePermissions: false, vehicleDelete: false, vehicleDeleteQueue: false, vehicleStorage: false, vehicleStoredDelete: false }, totalCount: 0, totalVehicles: 0, reason: `Vehicles query failed: ${errorText(error)}` };
   }
 }
 
@@ -16675,7 +16772,11 @@ function validActorPartitionClause(hasWorldPartition, alias) {
 function validatePlayerIdForDb(value) {
   const raw = String(value || "");
   if (/^[A-Za-z0-9_:#.-]{1,128}$/.test(raw)) return raw;
-  throw new Error("Invalid player id");
+  // #1346: client input validation, not a server fault -- see db.js's
+  // intParam/bigintParam for the same fix applied to the same error class.
+  const error = new Error("Invalid player id");
+  error.statusCode = 400;
+  throw error;
 }
 
 async function resolveTeleportPartition(db, playerId, partitionId) {
