@@ -41,7 +41,7 @@ test("bigint parameters preserve identifiers beyond JavaScript's safe integer ra
 // #1346 (Layer 3 pentest finding): a bad caller-supplied id is a client
 // input-validation failure. Before this fix, intParam/bigintParam threw a
 // plain Error with no statusCode, so apiErrorPayload() fell back to 500 --
-// confirmed live on dune-dev against /api/players/<bad-id>/teleport-destinations
+// confirmed on a test install against /api/players/<bad-id>/teleport-destinations
 // and .../character-recovery, both routing through intParam().
 test("intParam and bigintParam flag an invalid value as a 400, not a server fault", () => {
   assert.throws(() => intParam("not-a-number", "player id"), (error) => error.statusCode === 400 && /Invalid player id/.test(error.message));

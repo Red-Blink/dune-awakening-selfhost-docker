@@ -187,7 +187,7 @@ test("a malformed recovery code is rejected without a server error", async () =>
   }
 });
 
-// Regression test for the exact sequence Red-Blink reported on upstream PR
+// Regression test for the exact sequence the reviewer reported on upstream PR
 // #201 (2026-09-06): two outstanding recovery sessions, opened with two
 // different recovery codes, both complete "confirm" -- the first legitimately
 // replaces the authenticator, and the second (now stale) must NOT be able to
@@ -202,7 +202,7 @@ test("a second recovery code is rejected once one is already pending, and the ol
   // structurally impossible -- the first successful recovery-code
   // consumption wipes every sibling code atomically, so a second code is
   // rejected immediately, never mints a session at all. This test covers
-  // both halves of the RFC's atomic-invalidation promise Red-Blink's report
+  // both halves of the RFC's atomic-invalidation promise the reviewer's report
   // named directly: sibling-code rejection, and the old TOTP being dead for
   // normal login during the pending window (not just after commit()).
   const port = await getFreePort();
@@ -220,7 +220,7 @@ test("a second recovery code is rejected once one is already pending, and the ol
     const csrfA = recABody.csrfToken;
 
     // A DIFFERENT, still-unused sibling code must be rejected outright --
-    // Red-Blink's exact repro: "another recovery code can create a second
+    // The reviewer's exact repro: "another recovery code can create a second
     // resetup session."
     const recB = await api(port, "/api/auth/login", { body: { password: PASSWORD, recoveryCode: recoveryCodes[1] } });
     assert.equal(recB.status, 401, "a sibling recovery code must be rejected once a recovery is already pending");
@@ -230,7 +230,7 @@ test("a second recovery code is rejected once one is already pending, and the ol
 
     // The OLD authenticator's TOTP must also be dead for normal login RIGHT
     // NOW -- before session A ever confirms a replacement -- not just after.
-    // Red-Blink's exact repro: "the old authenticator can still perform a
+    // The reviewer's exact repro: "the old authenticator can still perform a
     // normal login during recovery."
     const loginWithOldMidRecovery = await api(port, "/api/auth/login", { body: { password: PASSWORD, totpCode: codeFor(oldSecret) } });
     assert.notEqual(loginWithOldMidRecovery.status, 200, "the old authenticator must not log in normally while a recovery is pending");
@@ -308,7 +308,7 @@ test("a standing session's own credential-proof actions report the accurate mid-
 });
 
 test("the recovery-pending state persists across a process restart", async () => {
-  // Red-Blink explicitly asked for this: the atomic invalidation must be a
+  // The reviewer explicitly asked for this: the atomic invalidation must be a
   // real, persisted store write, not in-memory-only state a restart would
   // silently lose (which would resurrect the old TOTP secret and let a
   // second sibling code succeed again).
@@ -344,7 +344,7 @@ test("the recovery-pending state persists across a process restart", async () =>
 });
 
 test("a normal session created BEFORE recovery re-setup is revoked once the re-setup completes", async () => {
-  // The resetup half of Red-Blink's session-lifecycle report (review
+  // The resetup half of the reviewer's session-lifecycle report (review
   // finding, upstream PR #201, 2026-09-08) -- the enrollment half is covered
   // in enrollmentFlow.integration.test.js.
   const port = await getFreePort();
@@ -378,7 +378,7 @@ test("a normal session created BEFORE recovery re-setup is revoked once the re-s
     assert.equal((await confirm.json()).reconfigured, true);
 
     // The cookie from BEFORE the recovery must now be dead -- this is
-    // exactly the attack Red-Blink described: a session hijacked before the
+    // exactly the attack the reviewer described: a session hijacked before the
     // operator noticed and recovered must not survive the recovery.
     const meAfter = await api(port, "/api/auth/me", { method: "GET", cookie: preCookie });
     assert.equal(meAfter.status, 401, "a session that predates the authenticator replacement must not survive it");

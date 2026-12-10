@@ -10,9 +10,8 @@ import {
   currentTotpStep, nextTotpCode, enroll,
 } from "../test-support/consoleHarness.js";
 
-// TOTP as an owner-initiated, opt-in control (issue #665): live-testing
-// feedback from the upstream maintainer was that forcing enrollment on every
-// password login with no opt-out is a real adoption blocker. Enrollment moved
+// TOTP as an owner-initiated, opt-in control (issue #665): review
+// feedback was that forcing enrollment on every password login with no opt-out is a real adoption blocker. Enrollment moved
 // from automatic-on-login to POST /api/auth/2fa/enable (Settings -> Two-Factor
 // Authentication), and this file covers that route plus its counterpart,
 // POST /api/auth/2fa/disable -- there is no point offering an opt-in with no

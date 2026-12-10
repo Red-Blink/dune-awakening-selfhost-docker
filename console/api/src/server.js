@@ -587,9 +587,8 @@ const server = createServer(async (req, res) => {
   }
   if (config.allowedIps.length) {
     // Resolved once by clientIpOf(): a signed project-TLS identity wins; otherwise the
-    // CONSOLE_TRUSTED_PROXY_IPS-aware resolution the login limiter uses (/code-review
-    // high finding, 2026-09-24: the raw socket address made ADMIN_ALLOWED_IPS unusable
-    // behind a reverse proxy).
+    // CONSOLE_TRUSTED_PROXY_IPS-aware resolution the login limiter uses (the raw
+    // socket address made ADMIN_ALLOWED_IPS unusable behind a reverse proxy).
     const remoteIp = clientIpOf(req);
     if (!config.allowedIps.includes(remoteIp)) {
       res.writeHead(403, { "content-type": "application/json" });
@@ -1017,10 +1016,8 @@ async function handleApi(req, res) {
       // completes login, exactly like the flag-off path above.
       //
       // This used to mandatorily redirect into enrollment instead (RFC §4):
-      // live-testing feedback from the upstream maintainer (Red-Blink, via
-      // Discord, 2026-09-02 -- "what if I don't want to setup 2FA? Your PRs
-      // are forcing the users to do it") was that a self-hosted admin tool
-      // forcing MFA with no opt-out is a real adoption blocker. Tracked in
+      // review feedback was that a self-hosted admin tool forcing MFA with no
+      // opt-out is a real adoption blocker. Tracked in
       // issue #665. Enrollment is now exclusively owner-initiated via
       // POST /api/auth/2fa/enable (Settings -> Two-Factor Authentication),
       // which mints the same enroll-scope session this branch used to mint
@@ -2300,9 +2297,9 @@ async function addonBridgeRoute(req, res, path) {
     audit(config, req, "addons.bridge", { id, ok: false, reason: "Addon retired; use native Market Bot" });
     return json(res, 410, { error: "EDA Exchange Bot has been retired. Use Exchange > Market Bot in the console." });
   }
-  // Same trusted-proxy resolution as the login limiter (/code-review high
-  // finding, 2026-09-24) -- otherwise every addon-bridge caller behind a
-  // reverse proxy shares one rate-limit bucket keyed to the proxy's own IP.
+  // Same trusted-proxy resolution as the login limiter -- otherwise every
+  // addon-bridge caller behind a reverse proxy shares one rate-limit bucket
+  // keyed to the proxy's own IP.
   const clientIp = resolveClientIp(req, config.trustedProxyIps);
   const key = `${id}:${clientIp}`;
   const limit = bridgeRateLimiter.check(key);
@@ -8316,9 +8313,9 @@ function mockCommand(operation) {
 }
 
 // Best-effort client address, IPv4-mapped IPv6 unwrapped. No X-Forwarded-For
-// handling (/code-review high finding, 2026-09-24): a verified project-TLS
-// identity or CONSOLE_TRUSTED_PROXY_IPS resolves the caller instead of the proxy. Per-key limits are unaffected: they key
-// on the key id, not on this.
+// handling: a verified project-TLS identity or CONSOLE_TRUSTED_PROXY_IPS
+// resolves the caller instead of the proxy. Per-key limits are unaffected: they
+// key on the key id, not on this.
 function remoteIpOf(req) {
   return clientIpOf(req) || null;
 }
