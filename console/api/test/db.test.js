@@ -41,7 +41,7 @@ test("bigint parameters preserve identifiers beyond JavaScript's safe integer ra
 // #1346 (Layer 3 pentest finding): a bad caller-supplied id is a client
 // input-validation failure. Before this fix, intParam/bigintParam threw a
 // plain Error with no statusCode, so apiErrorPayload() fell back to 500 --
-// confirmed on a live console against /api/players/<bad-id>/teleport-destinations
+// seen against /api/players/<bad-id>/teleport-destinations
 // and .../character-recovery, both routing through intParam().
 test("intParam and bigintParam flag an invalid value as a 400, not a server fault", () => {
   assert.throws(() => intParam("not-a-number", "player id"), (error) => error.statusCode === 400 && /Invalid player id/.test(error.message));
@@ -2406,7 +2406,7 @@ test("players query uses parameterized search input", async () => {
   assert.equal(result.rows[0].action_player_id, "RedBlink#75570");
 });
 
-// Own-record scoping for the console's `player` IAM tier (Red-Blink PR #202
+// Own-record scoping for the console's `player` IAM tier (upstream PR #202
 // review) -- listPlayers()'s new onlyPlayerControllerId param.
 test("listPlayers with onlyPlayerControllerId scopes the WHERE clause to that exact player, parameterized", async () => {
   const calls = [];
@@ -3752,7 +3752,7 @@ test("list guilds filters by name when a search query is given", async () => {
   assert.equal(guildQuery.values[0], "%Water%");
 });
 
-// Own-guild scoping for the console's `player` IAM tier (Red-Blink PR #202
+// Own-guild scoping for the console's `player` IAM tier (upstream PR #202
 // review) -- listGuilds()'s new onlyGuildId param.
 test("listGuilds with onlyGuildId scopes the WHERE clause to that exact guild, parameterized", async () => {
   const calls = [];

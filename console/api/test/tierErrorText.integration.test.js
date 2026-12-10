@@ -119,6 +119,17 @@ test("a database error is withheld from each entry of the combined map overlays"
   });
 });
 
+test("a database error is withheld from the overlays route the same way", options, async (t) => {
+  await withConsole(t, async ({ as, read }) => {
+    const path = "/api/map/overlays?map=HaggaBasin";
+    const moderator = await read(path, await as("moderator"));
+    assert.equal(moderator.status, 200, moderator.text);
+    assert.equal(moderator.body.overlays.players, `Player marker transform query is unsupported by this schema: ${GENERIC_ERROR_MESSAGE}`, moderator.text);
+    const admin = await read(path, await as("admin"));
+    assert.match(admin.body.overlays.players, /does not exist/);
+  });
+});
+
 test("a command error is withheld from a warning in each list entry", options, async (t) => {
   await withConsole(t, async ({ as, read }) => {
     const path = "/api/maps/combat-state?map=DeepDesert_1";

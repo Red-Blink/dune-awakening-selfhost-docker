@@ -4,7 +4,7 @@ import { scryptSync, createHmac } from "node:crypto";
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createAuth, clearSessionCookie, setSessionCookie, json, serializeJsonResponse } from "../src/auth.js";
+import { createAuth, csrfTokenMatches, clearSessionCookie, setSessionCookie, json, serializeJsonResponse } from "../src/auth.js";
 
 test("non-renewable and setup sessions never become normal sessions after restart", t => {
   const dir = mkdtempSync(join(tmpdir(), "auth-scoped-persistence-"));
@@ -190,6 +190,27 @@ test("auth accepts state-changing requests with CSRF token", () => {
   const res = fakeResponse();
   assert.equal(auth.requireAuth(req, res)?.id, session.id);
   assert.equal(res.status, null);
+});
+
+test("auth rejects state-changing requests with a wrong or wrong-length CSRF token", () => {
+  const auth = createAuth({ sessionSecret: "secret", adminPassword: "admin", authDisabled: false });
+  const session = auth.makeSession();
+  const cookie = `asc_session=${encodeURIComponent(session.cookie)}`;
+  const flipped = `${session.csrf.slice(0, -1)}${session.csrf.endsWith("A") ? "B" : "A"}`;
+  for (const token of [flipped, session.csrf.slice(0, -1), `${session.csrf}x`, ""]) {
+    const res = fakeResponse();
+    assert.equal(auth.requireAuth({ method: "POST", headers: { cookie, "x-csrf-token": token } }, res), null);
+    assert.equal(res.status, 403);
+  }
+});
+
+test("csrfTokenMatches compares equal-length strings and rejects everything else", () => {
+  assert.equal(csrfTokenMatches("abc123", "abc123"), true);
+  assert.equal(csrfTokenMatches("abc123", "abc124"), false);
+  assert.equal(csrfTokenMatches("abc12", "abc123"), false);
+  assert.equal(csrfTokenMatches(undefined, "abc123"), false);
+  assert.equal(csrfTokenMatches("abc123", undefined), false);
+  assert.equal(csrfTokenMatches(["abc123"], "abc123"), false);
 });
 
 test("session cookies can opt into Secure for production/container deployments", () => {

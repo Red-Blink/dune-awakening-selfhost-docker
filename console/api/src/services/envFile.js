@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync, renameSync, chmodSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, renameSync, chmodSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 // Every writer of .env (the wizard's per-field save, the manual Discord OAuth
@@ -66,7 +66,11 @@ export function updateEnvFileValues(repoRoot, entries) {
     // a same-filesystem rename is atomic, so .env is never observed
     // partially written.
     const tempPath = `${envPath}.${process.pid}.tmp`;
-    writeFileSync(tempPath, `${next.join("\n")}\n`, { mode: 0o644 });
+    // An existing file keeps whatever mode the operator gave it (for example a
+    // tighter 0600); only a newly created file gets the default.
+    let mode = 0o644;
+    try { if (existsSync(envPath)) mode = statSync(envPath).mode & 0o777; } catch { /* keep the default */ }
+    writeFileSync(tempPath, `${next.join("\n")}\n`, { mode });
     // Layer 3 audit finding (#676 follow-up): writeFileSync's `mode` option
     // is masked by the process umask at creation time (unlike chmod, which
     // is not) -- on a host/container with a stricter default umask, the temp
@@ -83,7 +87,7 @@ export function updateEnvFileValues(repoRoot, entries) {
     // restart. The temp file was already created at 0o644 via the `mode`
     // option above; this is only a defensive re-assertion against umask
     // masking it (see the comment above), not the sole source of the mode.
-    try { chmodSync(tempPath, 0o644); } catch { /* best-effort re-assert; the write still completes */ }
+    try { chmodSync(tempPath, mode); } catch { /* best-effort re-assert; the write still completes */ }
     renameSync(tempPath, envPath);
   });
 }

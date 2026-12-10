@@ -181,7 +181,7 @@ test("full enrollment: password login -> enroll -> TOTP login, with replay rejec
 });
 
 test("a normal session created BEFORE enrollment is revoked once enrollment completes", async () => {
-  // Red-Blink's exact report: "Existing sessions remain valid after TOTP
+  // The review report, in its own words: "Existing sessions remain valid after TOTP
   // enrollment or recovery re-setup... I reproduced this by retaining the
   // original owner-session cookie, completing enrollment through the new
   // enrollment cookie, and then successfully using the original cookie

@@ -463,7 +463,7 @@ test("setPolicies refuses an action pattern outside the IAM vocabulary and names
 });
 
 // Adversarial review finding on the loadPolicies() observer-migration
-// fix above (2026-09-06): that fix only covers the LOAD path -- an operator
+// fix above: that fix only covers the LOAD path -- an operator
 // pasting raw JSON from an old export/backup into the IAM editor's JSON tab
 // reaches setPolicies() (the SAVE path) instead, which must not either (a)
 // silently strip data out from under an explicit save the way the load path

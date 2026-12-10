@@ -107,6 +107,7 @@ export const ROUTE_ACTIONS = {
   "POST /api/server/network-bind/fix":         "server:network-fix",
   "POST /api/server/storage/cleanup-images":   "server:storage-cleanup",
   "POST /api/server/storage/cleanup-build-cache":"server:storage-cleanup",
+  // Saves the weekly cleanup schedule, so server:storage-cleanup is more than a one-off cleanup.
   "POST /api/server/storage/cleanup-schedule": "server:storage-cleanup",
   "POST /api/server/funcom-token":             "server:write-credentials",
   "POST /api/server/title":                    "server:write-config",
@@ -440,6 +441,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/admin/message-of-the-day":         "admin:motd:read",
   "GET /api/admin/player-login-messages":     "admin:player-login-messages:read",
   "GET /api/admin/player-announcements":       "admin:announcements:read",
+  // The map-chat schedules are stored, so admin:map-chat covers saving them as well as sending.
   "GET /api/admin/map-chat-schedules":         "admin:map-chat",
   "POST /api/admin/history/clear":             "admin:history:clear",
   "POST /api/admin/character-transfer-settings":"admin:transfer-settings:write",

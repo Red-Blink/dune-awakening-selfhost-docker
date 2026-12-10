@@ -158,9 +158,9 @@ crown-jewel action, so no key can run it.
 key's explicit action list. A key stored as `{"bases": "write"}` or `{"vehicles": "write"}` does not get them.
 
 `backups:download-system`, `backups:import-system`, `backups:restore-system`,
-`backups:set-system-passphrase` and `backups:import-transfer` are stricter in this fork: they are crown-jewel actions (owner-only), so
-**no** key can hold them, not even by naming them. Upstream lets an explicit list name them; this fork
-refuses, because the archive carries every credential the console has.
+`backups:set-system-passphrase` and `backups:import-transfer` are crown-jewel actions (owner-only), so
+**no** key can hold them, not even by naming them in an explicit list. The archive carries every
+credential the console has.
 
 Levels otherwise auto-cover actions added later, so a key keeps working as routes are
 added. That is right for a namespace whose blast radius is stable, and wrong for this
@@ -193,7 +193,7 @@ was possible. The route also requires `vehicles:delete`, so a key needs both: `v
 Grant `admin:player-login-messages:read` explicitly to let an integration view pending private messages and their delivery status. Grant `admin:player-login-messages:write` explicitly to let it queue and cancel messages.
 
 The `admin` tier is denied the five `backups` actions above for the same reason — see
-`policy.js`. It keeps the four `bases` actions through `bases:*`.
+`policy.js`. It holds only `bases:read` for bases, so it has none of the four `bases` backup actions either.
 
 `backups:create-system` and `backups:download-system` are write-classified and
 deliberately separate from the rest of the namespace, because neither is really about

@@ -187,11 +187,10 @@ A passkey login dispatches by principal type. `discord:*` re-resolves the curren
 ### 2.3 Tier 3 — Password + TOTP (opt-in) + recovery codes (universal, dual-role)
 
 **Correction (2026-09-02, issue #665): mandatory, forced-on-login enrollment was
-reversed to owner-initiated opt-in.** Live-testing feedback from the upstream
-maintainer (Red-Blink), relayed during the actual PR review this RFC's design
-was submitted for: *"what if I don't want to setup 2FA? Your PRs are forcing
-the users to do it... 2FA should be optional and users can opt in, from the
-settings page."* This section's original argument below (single shared,
+reversed to owner-initiated opt-in.** Live-testing feedback during the PR
+review this RFC's design was submitted for was that a self-hosted tool
+should not force 2FA on every user, and that users should be able to opt in
+from the settings page. This section's original argument below (single shared,
 non-device-bound secret, so a compromise is total) is real and unchanged —
 what changed is the conclusion drawn from it: forcing every operator through
 enrollment with no way to decline is a real adoption blocker for a

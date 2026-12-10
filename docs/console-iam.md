@@ -218,16 +218,19 @@ over-restrictive by design: anything that could compromise, re-deploy, or
 destroy the deployment is owner-only, and a capability added to the catalog
 later defaults to owner-only until an operator grants it. Operators loosen the
 lower tiers per-deployment via the Access Control editor (owner, admin,
-moderator and player; the observer tier is editable only through
-`PUT /api/settings/iam/policy` or the policy file).
+moderator and player).
 
 - **owner** — everything (`Allow: "*"`). The single root of trust: the only
   tier that can edit IAM policies, rotate credentials (the Funcom game-server
   token, the DB/admin passwords), change the server IP, deploy code
   (updates/addons), run destructive SQL, restore/import backups, and set the
   economy. Password / `ADMIN_AUTH_DISABLED` sessions are owner.
-- **admin** — *operate the live server and moderate players; change nothing
-  persistent.* Explicit allow-list: server lifecycle (start/stop/restart, map
+- **admin** — *operate the live server and moderate players; change no game or
+  server configuration.* Admin does keep a few small stored things: the MOTD,
+  announcements and login messages, map-chat messages and their schedules
+  (`admin:map-chat` covers both), the weekly image-cleanup schedule
+  (`server:storage-cleanup` covers saving it as well as running a cleanup) and
+  clearing the admin action history (`admin:history:clear`). Explicit allow-list: server lifecycle (start/stop/restart, map
   shards), player moderation (kick/ban/teleport + mass kick), communications
   (broadcast/MOTD/announcements), read-only visibility (including the database
   table browser, but not the SQL console), taking
@@ -245,10 +248,17 @@ moderator and player; the observer tier is editable only through
   landsraad, sietches, deep desert, maps, logs), broadcast/map-chat, and act on
   individual griefers (kick/ban/teleport, mass kick). No database, backups,
   updates, addons, setup, care-package or `admin:*` reads; no config, no
-  economy, no server lifecycle, nothing destructive.
+  economy, no server lifecycle, nothing destructive. `admin:map-chat` also
+  covers creating and editing map-chat schedules, which are stored.
 - **player** — a read-only self-service view of the player's own things. It sees server health on Home, its own character, its own guild and that guild's roster, the bases, vehicles and storage it **owns** (permission rank 1; not ones it co-owns or has associate access to). It has no Live Map. It never sees another player's information: other players' names are removed from its asset lists, and search covers only what it owns. This is enforced in two layers. The policy above grants the tier-wide reads (`server`, `players`, `guilds`, `bases`, `vehicles`, `storage`); then `console/api/src/playerScope.js` applies a deny-by-default route allowlist (GET only) and the admitted handlers scope their results to the caller. Every other route, including base details, permissions, exports, deleted characters, raw settings, diagnostics and every `/api/map/*` route, is refused for the tier whatever the stored policy says. Widening the allowlist is a reviewed change (`playerRouteAllowlist.test.js` pins it). **Upgrading:** a stored `runtime/generated/iam-policies.json` replaces the shipped player policy, so an operator who has saved one must add `bases:read`, `vehicles:read` and `storage:read` to the player tier for those pages to work; until then they answer 403.
-- **observer** — minimal server-status viewer (`server:read`) — "is the server
-  up?" A richer read-only ops/audit definition is tracked for revision.
+
+**Audit records for Discord sign-in.** A successful Discord sign-in is written
+to the audit log with the person's Discord user id and Discord username, the
+tier granted and where it came from. A sign-in denied after Discord has
+identified the person records the Discord user id (no username) and the reason;
+one that fails earlier records only the reason. Live re-checks of a signed-in session record
+the user id with each tier change or revocation. Access tokens and the client
+secret are never logged.
 
 **Error text.** Moderator and player sessions receive one generic sentence in
 place of the text listed below (`console/api/src/errorDisclosure.js`); the real

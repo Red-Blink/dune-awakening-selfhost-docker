@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as fsModule from "node:fs";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, mkdtempSync, mkdirSync, statSync, writeFileSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isSafeRedirectUri, updateEnvFileValue, updateEnvFileValues } from "../src/services/envFile.js";
 
-// Real bug found via live-testing: a live console's .env showed a blank line before
+// Real bug found via live-testing: a live install's .env showed a blank line before
 // every Discord OAuth key the guided setup wizard writes, except the first.
 // discordSetupFinalize (server.js) calls updateEnvFileValue once per key in a
 // loop -- each call reads the current file, splits on newline, and appends
@@ -281,4 +281,31 @@ test("isSafeRedirectUri refuses anything the shell would act on when .env is sou
     "",
     `https://x.example/${"a".repeat(2100)}`
   ]) assert.equal(isSafeRedirectUri(uri), false, JSON.stringify(uri));
+});
+
+// File mode bits are not meaningful on Windows.
+const posix = process.platform !== "win32";
+
+test("updating an existing .env keeps its file mode", { skip: !posix }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "envfile-mode-"));
+  try {
+    const envPath = join(root, ".env");
+    writeFileSync(envPath, "A=1\n");
+    chmodSync(envPath, 0o600);
+    await updateEnvFileValue(root, "B", "two");
+    assert.equal(statSync(envPath).mode & 0o777, 0o600);
+    assert.match(readFileSync(envPath, "utf8"), /^A=1\n(?:\n)?B=two\n$/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a newly created .env gets the default mode", { skip: !posix }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "envfile-mode-new-"));
+  try {
+    await updateEnvFileValue(root, "A", "1");
+    assert.equal(statSync(join(root, ".env")).mode & 0o777, 0o644);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

@@ -10,7 +10,7 @@ import { spawn } from "node:child_process";
 import { existsSync, writeFileSync, chmodSync, mkdirSync, createReadStream, createWriteStream, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { loadConfig, publicConfig, parseAllowedIps, resolvePorts } from "./config.js";
-import { createAuth, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
+import { createAuth, csrfTokenMatches, setSessionCookie, clearSessionCookie, json, withSecurityHeaders, parseCookies } from "./auth.js";
 import { createLoginRateLimiter, createMutationRateLimiter, resolveClientIp, createApiKeyRateLimiter } from "./rateLimit.js";
 import { createApiKeyStore, GLOBAL_RATE_LIMIT_PER_MINUTE } from "./apiKeys.js";
 import { scopeCatalog } from "./apiKeyScopes.js";
@@ -425,12 +425,17 @@ const oauthStartRateLimiter = createMutationRateLimiter({ maxRequests: OAUTH_STA
 // circuits before the limiter and no authenticated route could previously burn
 // login budget at all.
 //
-// Same thresholds, independent accounting. The trade-off, stated plainly: an
-// attacker now gets a separate allowance here instead of one shared pool. That
-// is the right side to err on, because these routes are reachable only WITH a
-// valid session and CSRF token, while /api/auth/login is reachable by anyone --
-// two very different exposures should not share one lockout.
-const credentialProofRateLimiter = createLoginRateLimiter();
+// Same per-key thresholds, independent accounting. The trade-off, stated
+// plainly: an attacker now gets a separate allowance here instead of one shared
+// pool. That is the right side to err on, because these routes are reachable
+// only WITH a valid session and CSRF token, while /api/auth/login is reachable
+// by anyone -- two very different exposures should not share one lockout.
+//
+// There is deliberately no process-wide failure bucket here: a few addresses
+// posting bad passwords could otherwise trip it and block every fresh-proof
+// action for everyone, including password rotation. The per-address limit is
+// the only cap on this limiter.
+const credentialProofRateLimiter = createLoginRateLimiter({ globalMaxAttempts: Infinity });
 const oauthPendingStates = createPendingStateStore();
 const hostedBotPendingRegistrations = createPendingRegistrationStore({ sweepIntervalMs: 60_000 });
 // A second, independent createPendingStateStore() instance -- the SAME
@@ -502,7 +507,8 @@ const resolveOAuthTier = createOAuthTierResolver({
 });
 // #1355: live re-validation. A Discord session's tier used to be fixed until it expired; this
 // re-checks each signed-in user's Discord identity and roles every DISCORD_SESSION_REVALIDATE_SECONDS
-// (default 30, 0 = off) and revokes or demotes at once. Tokens are held in memory only.
+// (default 30; 0 is refused and keeps the default) and revokes or demotes at once. Tokens are held in memory only.
+// start() also runs one sweep at boot, so sessions restored from disk (which hold no token) end at once.
 const sessionRevalidator = createSessionRevalidator({
   auth,
   fetchIdentity: (accessToken) => fetchDiscordIdentity({ accessToken, homeGuildId: config.discordHomeGuildId, apiBaseUrl: config.discordOAuthApiBaseUrl }),
@@ -732,9 +738,8 @@ const server = createServer(async (req, res) => {
   }
   if (config.allowedIps.length) {
     // Resolved once by clientIpOf(): a signed project-TLS identity wins; otherwise the
-    // CONSOLE_TRUSTED_PROXY_IPS-aware resolution the login limiter uses (review
-    // finding: the raw socket address made ADMIN_ALLOWED_IPS unusable
-    // behind a reverse proxy).
+    // CONSOLE_TRUSTED_PROXY_IPS-aware resolution the login limiter uses (the raw
+    // socket address made ADMIN_ALLOWED_IPS unusable behind a reverse proxy).
     const remoteIp = clientIpOf(req);
     if (!config.allowedIps.includes(remoteIp)) {
       res.writeHead(403, { "content-type": "application/json" });
@@ -1187,9 +1192,7 @@ async function handleApi(req, res) {
       // completes login, exactly like the flag-off path above.
       //
       // This used to mandatorily redirect into enrollment instead (RFC §4):
-      // live-testing feedback from the upstream maintainer (Red-Blink, via
-      // Discord, 2026-09-02 -- "what if I don't want to setup 2FA? Your PRs
-      // are forcing the users to do it") was that a self-hosted admin tool
+      // review feedback was that a self-hosted admin tool
       // forcing MFA with no opt-out is a real adoption blocker. Tracked in
       // issue #665. Enrollment is now exclusively owner-initiated via
       // POST /api/auth/2fa/enable (Settings -> Two-Factor Authentication),
@@ -1316,6 +1319,7 @@ async function handleApi(req, res) {
     if (!session) return;
     void qaUpdates.logout(session.id);
     auth.invalidateSession(session.id); // destroy server-side, not just the cookie
+    sessionRevalidator.forget(session.id); // and drop the Discord token held for it
     clearSessionCookie(res, config);
     audit(config, req, "auth.logout");
     return json(res, 200, { ok: true });
@@ -2116,7 +2120,7 @@ async function handleApi(req, res) {
   // otherwise capture "deleted-characters" as a player id.
   if (path === "/api/players/deleted-characters") return dbJson(res, () => duneDb.listDeletedCharacterAssets(db));
   if (path === "/api/players" || path === "/api/players/online" || path === "/api/players/search" || path === "/api/guilds") {
-    // Own-record scoping for the console's `player` IAM tier (Red-Blink PR
+    // Own-record scoping for the console's `player` IAM tier (upstream PR
     // #202 review): players:read/guilds:read are otherwise tier-wide grants
     // (policy.js's own comment on the `player` tier has said so since it was
     // written) -- an ordinary player must only ever see their own linked
@@ -2458,7 +2462,7 @@ async function handleApi(req, res) {
   if (path === "/api/map/services") return dbJson(res, () => duneDb.liveMapServices(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/spice") return dbJson(res, () => liveMapSpice(db, config, url.searchParams.get("map") || "", { partitionId: url.searchParams.get("partitionId") || "" }));
   if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || "", { repoRoot: config.repoRoot }));
-  if (path === "/api/map/overlays") return dbJson(res, async () => filterMapAccess(await duneDb.liveMapMarkers(db, url.searchParams.get("map") || ""), action => principalMay(req, action)));
+  if (path === "/api/map/overlays") return dbJson(res, async () => filterMapAccess(await duneDb.liveMapMarkers(db, url.searchParams.get("map") || "", resultErrorText(session)), action => principalMay(req, action)));
   if (path === "/api/maps/mode" && req.method === "POST") return confirmedTask(req, res, "maps", "mapsSetMode", {}, "SET MAP MODE");
   if (path === "/api/maps/settings" && req.method === "POST") return mapSettingsRoute(req, res);
   if (path === "/api/maps/runtime-settings" && req.method === "POST") return mapsRuntimeSettingsRoute(req, res);
@@ -3520,9 +3524,9 @@ async function addonBridgeRoute(req, res, path) {
     audit(config, req, "addons.bridge", { id, ok: false, reason: "Addon retired; use native Market Bot" });
     return json(res, 410, { error: "EDA Exchange Bot has been retired. Use Exchange > Market Bot in the console." });
   }
-  // Same trusted-proxy resolution as the login limiter (review
-  // finding) -- otherwise every addon-bridge caller behind a
-  // reverse proxy shares one rate-limit bucket keyed to the proxy's own IP.
+  // Same trusted-proxy resolution as the login limiter -- otherwise every
+  // addon-bridge caller behind a reverse proxy shares one rate-limit bucket
+  // keyed to the proxy's own IP.
   const clientIp = remoteIpOf(req);
   const key = `${id}:${clientIp}`;
   const limit = bridgeRateLimiter.check(key);
@@ -3553,8 +3557,10 @@ function bridgePermission(req, id, permission, authorizeAddon = null) {
   return addon;
 }
 
+const ADDON_TESTING_UNAVAILABLE = "This action is unavailable in Addon Testing.";
+
 async function dispatchAddonBridgeAction(req, res, id, body, action, testContext = null) {
-  if (testContext && !TEST_ADDON_ACTIONS.has(action)) return json(res, 403, { error: "This action is unavailable in Addon Testing." });
+  if (testContext && !TEST_ADDON_ACTIONS.has(action)) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
   const authorize = (permission) => bridgePermission(req, id, permission, testContext?.authorize);
   const storageConfig = testContext?.storageConfig || config;
   const auditAction = testContext ? "addons.testing.bridge" : "addons.bridge";
@@ -3599,6 +3605,8 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     return json(res, 200, { ok: true, result });
   }
   if (action === "rewards.deliver" || action === "rewards.status" || action === "rewards.list") {
+    // These branches authorize against the installed addon, never a test build: refuse even if the action were ever added to TEST_ADDON_ACTIONS.
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
     const addon = bridgePermission(req, id, "rewards:grant");
     if (action === "rewards.deliver" && !applyMutationRateLimit(req, res, `addon:${id}:rewards.deliver`)) return;
     let result = action === "rewards.deliver"
@@ -3611,6 +3619,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.message.send" || action === "players.message.status" || action === "players.message.list") {
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
     const addon = bridgePermission(req, id, "players:message");
     if (action === "players.message.send" && !applyMutationRateLimit(req, res, `addon:${id}:players.message.send`)) return;
     let result = action === "players.message.send"
@@ -3698,6 +3707,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     }
   }
   if (action === "admin.items.grant") {
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
     const addon = bridgePermission(req, id, "admin:grant-items");
     if (!applyMutationRateLimit(req, res, `addon:${id}:admin.items.grant`)) return;
     try {
@@ -3720,8 +3730,9 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
       return json(res, 400, { ok: false, error: redact(error?.message || "Unexpected error.") });
     }
   }
-  if (action.startsWith("scheduler.")) return addonSchedulerBridgeAction(req, res, id, action, body);
+  if (action.startsWith("scheduler.")) return addonSchedulerBridgeAction(req, res, id, action, body, testContext);
   if (action === "database.query" || action === "database.execute") {
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
     const query = String(body.query || "");
     // Same guard as databaseQuery: empty or comments-only input classifies as
     // a write and reaches the backup spawn below.
@@ -3747,7 +3758,8 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
 // Typed scheduler actions: the addon UI manages a server-side schedule with
 // validated parameters only. No SQL from the iframe is persisted or replayed;
 // the scheduled sweep SQL is built server-side in addonJobs.js.
-async function addonSchedulerBridgeAction(req, res, id, action, body) {
+async function addonSchedulerBridgeAction(req, res, id, action, body, testContext = null) {
+  if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
   if (id !== EDA_EXCHANGE_BOT_ADDON_ID) {
     audit(config, req, "addons.bridge", { id, action, ok: false, reason: "Scheduled jobs are not supported for this addon" });
     return json(res, 400, { error: "Scheduled jobs are not supported for this addon yet." });
@@ -5493,6 +5505,7 @@ async function discordOAuthDisableRoute(req, res) {
   // "disabled."
   discordOAuthSoftDisabledInProcess = true;
   auth.invalidateDiscordSessions(); // a Discord session must not outlive "Disable Discord sign-in"
+  sessionRevalidator.forgetAll();
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "1");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
   return json(res, 200, { ok: true, restartRequired: true });
@@ -5578,6 +5591,7 @@ async function discordOAuthForgetRoute(req, res) {
   discordOAuthSoftDisabledInProcess = true;
   discordOAuthForgottenInProcess = true;
   auth.invalidateDiscordSessions();
+  sessionRevalidator.forgetAll();
   // #676 §6.4: log the pre-wipe NON-secret fields (never the secret itself)
   // so a mistaken "Forget" has a recoverable record -- the secret is the only
   // piece an operator can always regenerate from Discord's own portal; the
@@ -6757,7 +6771,7 @@ async function playerIdentityForBan(playerId) {
   return player;
 }
 
-// Own-record scoping for the console's `player` IAM tier (Red-Blink PR #202
+// Own-record scoping for the console's `player` IAM tier (upstream PR #202
 // review). Resolves the Discord user's linked character (via the existing
 // dune.discord_player_links table -- see integrations/discord/linkProvider.js
 // for how a player actually establishes that link, an in-game whisper with a
@@ -6766,7 +6780,7 @@ async function playerIdentityForBan(playerId) {
 async function resolveOwnPlayerScope(discordUserId) {
   const linked = await duneDb.getLinkedPlayer(db, discordUserId);
   if (!linked) return { linked: false, playerControllerId: null, guildId: null };
-  // Review finding: this was passing the pawn/actor
+  // This used to pass the pawn/actor
   // id (linked.player_pawn_id), but dune.guild_members.player_id is keyed by
   // the player CONTROLLER id, not the pawn/actor id -- confirmed via
   // addFactionReputation's landsraad-contribution join a few hundred lines up
@@ -6781,7 +6795,7 @@ async function resolveOwnPlayerScope(discordUserId) {
 }
 
 // Shown to an unlinked `player`-tier session instead of a bare empty list, so
-// it's obvious why nothing appears and what to do about it (Red-Blink PR #202
+// it's obvious why nothing appears and what to do about it (upstream PR #202
 // review) -- points at the real, already-shipped linking commands rather than
 // inventing a new console-side flow.
 const PLAYER_LINK_INSTRUCTIONS = Object.freeze({
@@ -6793,7 +6807,7 @@ const PLAYER_LINK_INSTRUCTIONS = Object.freeze({
 
 async function playerProfileRoute(req, res, path) {
   const playerId = decodeURIComponent(path.split("/")[3]);
-  // Own-record scoping (Red-Blink PR #202 review): the list routes above are
+  // Own-record scoping (upstream PR #202 review): the list routes above are
   // scoped, but this by-id detail route previously took no session at all --
   // a `player`-tier caller could read anyone's profile just by knowing their
   // id, bypassing the list scoping entirely. The id here is a character actor
@@ -6813,8 +6827,8 @@ async function playerBanRoute(req, res, path) {
   if (!["GET", "POST", "DELETE"].includes(req.method || "GET")) return json(res, 405, { error: "Method not allowed" });
   if (req.method !== "GET" && !applyMutationRateLimit(req, res, `players.${req.method === "POST" ? "ban" : "unban"}`)) return;
   const playerId = decodeURIComponent(path.split("/")[3]);
-  // Review finding: unlike the other by-id player
-  // sub-resource routes fixed in this same pass, this one's GET branch had
+  // Unlike the other by-id player
+  // sub-resource routes, this one's GET branch had
   // no own-record check -- POST/DELETE are already blocked for the `player`
   // tier at the policy layer (players:mutate isn't granted), but GET falls
   // under the generic players:read prefix rule, letting any player-tier
@@ -10213,7 +10227,7 @@ function mockCommand(operation) {
 }
 
 // Best-effort client address, IPv4-mapped IPv6 unwrapped. No X-Forwarded-For
-// handling (review finding): a verified project-TLS
+// handling: a verified project-TLS
 // identity or CONSOLE_TRUSTED_PROXY_IPS resolves the caller instead of the proxy. Per-key limits are unaffected: they key
 // on the key id, not on this.
 function remoteIpOf(req) {
@@ -10253,7 +10267,7 @@ function requireEnrollmentSession(req, res) {
     json(res, 403, { error: "Sign in to begin two-factor setup." });
     return null;
   }
-  if (!config.authDisabled && req.headers["x-csrf-token"] !== session.csrf) {
+  if (!config.authDisabled && !csrfTokenMatches(req.headers["x-csrf-token"], session.csrf)) {
     json(res, 403, { error: "Your setup session expired. Sign in again to restart two-factor setup." });
     return null;
   }
@@ -10528,7 +10542,7 @@ async function handleOAuthCallback(req, res) {
   // this second check, a callback that was already in flight when Disable/
   // Forget was requested could still reach here and issue a real owner/admin/
   // moderator/player session AFTER the operator had already been told
-  // Discord sign-in was off -- exactly the sequence Red-Blink reproduced.
+  // Discord sign-in was off -- exactly the sequence a reviewer reproduced.
   // Checked the same way makeSession's public /api/auth/state does (line
   // ~846): the in-process flag, not just the boot-time-stale config value.
   if (config.discordOAuthDisabled || discordOAuthSoftDisabledInProcess) {
