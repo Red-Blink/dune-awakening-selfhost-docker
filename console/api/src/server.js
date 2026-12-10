@@ -2417,7 +2417,7 @@ async function handleApi(req, res) {
   if (path === "/api/map/services") return dbJson(res, () => duneDb.liveMapServices(db, url.searchParams.get("map") || ""));
   if (path === "/api/map/spice") return dbJson(res, () => liveMapSpice(db, config, url.searchParams.get("map") || "", { partitionId: url.searchParams.get("partitionId") || "" }));
   if (path === "/api/map/poi") return dbJson(res, () => liveMapPoi(db, url.searchParams.get("map") || "", { repoRoot: config.repoRoot }));
-  if (path === "/api/map/overlays") return dbJson(res, async () => filterMapAccess(await duneDb.liveMapMarkers(db, url.searchParams.get("map") || ""), action => principalMay(req, action)));
+  if (path === "/api/map/overlays") return dbJson(res, async () => filterMapAccess(await duneDb.liveMapMarkers(db, url.searchParams.get("map") || "", resultErrorText(session)), action => principalMay(req, action)));
   if (path === "/api/maps/mode" && req.method === "POST") return confirmedTask(req, res, "maps", "mapsSetMode", {}, "SET MAP MODE");
   if (path === "/api/maps/settings" && req.method === "POST") return mapSettingsRoute(req, res);
   if (path === "/api/maps/runtime-settings" && req.method === "POST") return mapsRuntimeSettingsRoute(req, res);
