@@ -13,7 +13,8 @@ function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ 
   };
   const r = { fetchIdentity: identity, resolveTier: tier };
   const rev = createSessionRevalidator({
-    auth, fetchIdentity: (t) => r.fetchIdentity(t), resolveTier: (i) => r.resolveTier(i), intervalMs: 30000,
+    auth, fetchIdentity: (t) => r.fetchIdentity(t), resolveTier: (i) => r.resolveTier(i), intervalMs,
+    ...(setTimer ? { setTimer } : {}),
     now: () => clock, audit: (e, d) => events.push([e, d.reason || d.to])
   });
   rev.remember("s1", "tok");
