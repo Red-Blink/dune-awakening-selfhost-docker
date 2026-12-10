@@ -381,8 +381,8 @@ function dispatchedGetPaths(source) {
     for (const m of trimmed.matchAll(/path\.match\(\/\^([^$]+)\$\/\)/g)) {
       // Turn the pattern into one sample path; anything fancier than a plain
       // segment placeholder is counted, not guessed at.
-      const sample = m[1].replace(/\\//g, "/").replace(/\[\^\/\]\+/g, "sample").replace(/\d\+/g, "1");
-      if (/[\()[\]?|*+{}]/.test(sample)) skippedPatterns++;
+      const sample = m[1].replace(/\\\//g, "/").replace(/\[\^\/\]\+/g, "sample").replace(/\\d\+/g, "1");
+      if (/[\\()\[\]?|*+{}]/.test(sample)) skippedPatterns++;
       else patterns.add(sample);
     }
   }
