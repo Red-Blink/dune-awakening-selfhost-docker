@@ -3,13 +3,12 @@ import test from "node:test";
 import { actionForRoute } from "../src/actions.js";
 import { evaluate } from "../src/policy.js";
 
-// Corrected (dune-awakening-selfhost-docker#861, comprehensive wizard
-// security audit, 2026-09-10) -- oauth/start and oauth/callback are now
-// owner-only, not updates:read (admin-reachable). Only the owner can ever
-// complete the downstream /register call this OAuth round trip exists for;
-// letting a non-owner admin start it anyway served no purpose but let them
-// hold a live Discord access token in the pending-registration store under
-// the guise of the shared hosted-bot flow.
+// oauth/start and oauth/callback are owner-only, not updates:read
+// (admin-reachable). Only the owner can ever complete the downstream
+// /register call this OAuth round trip exists for; letting a non-owner
+// admin start it anyway would serve no purpose but let them hold a live
+// Discord access token in the pending-registration store under the guise of
+// the shared hosted-bot flow.
 test("hosted-bot routes resolve to the expected actions", () => {
   assert.equal(actionForRoute("/api/integrations/discord/hosted-bot/oauth/start", "GET"), "settings:discord-bot-hosted-oauth");
   assert.equal(actionForRoute("/api/integrations/discord/hosted-bot/oauth/callback", "GET"), "settings:discord-bot-hosted-oauth");

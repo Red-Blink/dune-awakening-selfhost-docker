@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # Regression test: CONSOLE_TOTP_ENABLED (RFC docs/rfc-console-auth.md
 # §2.3/§4, #407) is documented as an operator-facing flag in .env.example
-# but was never wired into docker-compose.web.yml's console service
-# environment block -- despite six merged Tier 3 implementation phases, the
-# flag was unreachable in any real docker-compose deployment regardless of
-# what an operator set in .env. Found while E2E-testing #482/#484 on
-# a live console. This does not need Docker -- it just checks the compose YAML
+# and must be wired into docker-compose.web.yml's console service
+# environment block -- otherwise the flag is unreachable in any real
+# docker-compose deployment regardless of what an operator set in .env.
+# This does not need Docker -- it just checks the compose YAML
 # text directly, so it runs anywhere this repo's tests already run.
 set -euo pipefail
 
@@ -25,16 +24,14 @@ grep -qE '^\s*CONSOLE_TOTP_ENABLED:\s*"\$\{CONSOLE_TOTP_ENABLED:-' "$compose_fil
 echo "PASS: CONSOLE_TOTP_ENABLED is wired into docker-compose.web.yml's console environment"
 
 # Hosted-bot console-initiated OAuth registration (#739): the exact same bug
-# class as CONSOLE_TOTP_ENABLED above, found during the final-review
-# re-review pass -- these 4 keys were implemented (Tasks 2/3/6, plus the
-# round-1 persisted-connection fix) but never added to this allowlist, so
-# they were unreachable in any real docker-compose deployment regardless of
-# .env: deploymentChoice always read null (permanently fail-closing
-# /oauth/start), the hosted-bot redirect URI never reached
-# buildAuthorizeUrl() (it has no secrets-file fallback, unlike
+# class as CONSOLE_TOTP_ENABLED above -- these 4 keys must be in this
+# allowlist, or they would be unreachable in any real docker-compose
+# deployment regardless of .env: deploymentChoice would always read null
+# (permanently fail-closing /oauth/start), the hosted-bot redirect URI would
+# never reach buildAuthorizeUrl() (it has no secrets-file fallback, unlike
 # DISCORD_OAUTH_CLIENT_SECRET, so it's env-only), and a successful
-# registration's persisted "Connected" status never survived the very
-# container recreate "Save Role IDs" itself triggers.
+# registration's persisted "Connected" status would not survive a
+# container recreate.
 for hosted_bot_var in \
   DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE \
   DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI \

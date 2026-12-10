@@ -50,13 +50,9 @@ test("reports adapter health with isolated link-state writes", async () => {
   // the full catalog first.
   assert.equal(typeof result.protocolVersion, "number");
   assert.equal(result.protocolVersion, DISCORD_CATALOG_PROTOCOL_VERSION);
-  // Issue #245 fix: LOGS, MAP_STATE, and MAINTENANCE were promoted from
-  // planned -> live (see adapter.js's DISCORD_LIVE_ADAPTER_ROUTES,
-  // "fix(adapter): implement LOGS, MAP_STATE, MAINTENANCE handlers" --
-  // 8 bot slash commands were 404ing before this), but this hardcoded
-  // exact-match expected array was never updated to include them, so
-  // assert.deepEqual failed on the 3 missing entries even though the
-  // real, current behavior is correct and intentional.
+  // LOGS, MAP_STATE, and MAINTENANCE are live routes (see adapter.js's
+  // DISCORD_LIVE_ADAPTER_ROUTES), so this hardcoded exact-match expected
+  // array must list them.
   assert.deepEqual([...result.liveRoutes].sort(), [
     "/api/integrations/discord/announcements",
     "/api/integrations/discord/broadcast",
@@ -110,7 +106,7 @@ test("discordRoleMappingFromEnv prefers DISCORD_PLAYER_ROLE_IDS but still reads 
   assert.deepEqual(discordRoleMappingFromEnv({}).playerRoleIds, []);
 });
 
-// Audit finding #3 (HIGH): an operator who explicitly clears
+// An operator who explicitly clears
 // DISCORD_PLAYER_ROLE_IDS (writes "") via the new Settings UI must see
 // access actually revoked -- not silently fall back to a stale, non-empty
 // legacy DISCORD_OBSERVER_ROLE_IDS just because "" is falsy under `||`.
@@ -123,14 +119,13 @@ test("discordRoleMappingFromEnv does NOT fall back to the legacy var when DISCOR
   delete process.env.DISCORD_OBSERVER_ROLE_IDS;
 });
 
-// dune-awakening-selfhost-docker#872 (automated review finding on
-// already-merged #748): the DISCORD_OBSERVER_ROLE_IDS -> DISCORD_PLAYER_ROLE_IDS
-// env-var rename correctly kept a legacy-fallback READ, but the equivalent
-// health-endpoint JSON field rename (observerConfigured -> playerConfigured)
-// shipped with no back-compat alias -- a real, documented external
-// contract break (docs/integrations/discord-control-bot/admin-guide.md's
-// own "Expected role policy shape" example and 403-troubleshooting steps
-// instruct checking rolePolicy.observerConfigured directly).
+// The DISCORD_OBSERVER_ROLE_IDS -> DISCORD_PLAYER_ROLE_IDS env-var rename
+// keeps a legacy-fallback READ, so the equivalent health-endpoint JSON field
+// rename (observerConfigured -> playerConfigured) needs a back-compat alias
+// too -- the documented external contract
+// (docs/integrations/discord-control-bot/admin-guide.md's own "Expected role
+// policy shape" example and 403-troubleshooting steps) instructs checking
+// rolePolicy.observerConfigured directly.
 test("discordRolePolicyHealth emits both observerConfigured (legacy alias) and playerConfigured, matching the env-var's own dual-read convention", () => {
   const configured = discordRolePolicyHealth({
     playerRoleIds: ["111111111111111111"],

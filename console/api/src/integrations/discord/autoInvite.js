@@ -127,15 +127,15 @@ export function createAutoInvitePendingStateStore({
   return { issue, consume, size: () => pending.size };
 }
 
-// Distinct cookie name/path from hostedBotOAuthStateCookie() (the OLD
-// flow's own state cookie) -- same reasoning as this file's own header
-// comment: the two flows must never be confusable mid-flight. SameSite=Lax
-// (not None, unlike the old flow's cookie): this cookie is read back on
-// /auto-invite/complete, reached via a normal top-level browser navigation
-// FROM mentat-link's bounce page (a client-side window.location assignment,
-// the same category of navigation as clicking a same-site link) -- not a
-// direct cross-site redirect from Discord itself the way the old flow's
-// /oauth/callback is, so Lax is sufficient here.
+// Distinct cookie name/path from hostedBotOAuthStateCookie() (the manual
+// registration flow's own state cookie) -- same reasoning as this file's own
+// header comment: the two flows must never be confusable mid-flight.
+// SameSite=Lax (not None, unlike the manual flow's cookie): this cookie is
+// read back on /auto-invite/complete, reached via a normal top-level browser
+// navigation FROM mentat-link's bounce page (a client-side window.location
+// assignment, the same category of navigation as clicking a same-site link)
+// -- not a direct cross-site redirect from Discord itself the way the manual
+// flow's /oauth/callback is, so Lax is sufficient here.
 export function autoInviteStateCookie(value, secure = true) {
   const securePart = secure ? "; Secure" : "";
   return `auto_invite_state=${encodeURIComponent(value)}; HttpOnly; SameSite=Lax; Path=/api/integrations/discord/hosted-bot/auto-invite; Max-Age=1200${securePart}`;

@@ -1,10 +1,10 @@
-// Layer 3 audit findings #1/#2 (HIGH): none of the 4 Discord Bot settings
-// routes (GET /api/settings/discord-bot, POST .../enable, .../role-ids,
-// .../regenerate-token) had ever been exercised end-to-end via a real HTTP
-// request through the real server.js entrypoint -- only the underlying
-// business-logic functions (discordAdapterSettings.test.js) and structural
-// source-parsing checks (discordBotSettingsRoutes.test.js) covered them.
-// This file closes that gap, following passwordRotation.integration.test.js's
+// End-to-end coverage for the 4 Discord Bot settings routes (GET
+// /api/settings/discord-bot, POST .../enable, .../role-ids,
+// .../regenerate-token) via a real HTTP request through the real server.js
+// entrypoint -- the underlying business-logic functions
+// (discordAdapterSettings.test.js) and structural source-parsing checks
+// (discordBotSettingsRoutes.test.js) are covered separately. This file
+// follows passwordRotation.integration.test.js's
 // spawn-a-real-server-and-fetch-it pattern (the closer match here: these
 // routes need a plain owner-tier admin-password session, not a Discord OAuth
 // round-trip).
@@ -156,11 +156,10 @@ test("an authenticated owner session can read, enable, update role IDs, and rege
       csrf: session.csrf,
       body: { playerRoleIds: "111111111111111111", moderatorRoleIds: "", adminRoleIds: "" }
     });
-    // Usability finding: /enable used to also queue the
-    // restart task (202) in the same request that mints the token -- it
-    // now only persists config and mints the token (200), so the caller
-    // (the console UI) can reveal the token before deciding when to
-    // actually trigger the restart via the separate POST .../restart route.
+    // /enable only persists config and mints the token (200), without
+    // queueing a restart task, so the caller (the console UI) can reveal the
+    // token before deciding when to actually trigger the restart via the
+    // separate POST .../restart route.
     assert.equal(enable.status, 200, "a successful enable persists config and mints a token, without restarting yet");
     assert.equal(enable.headers.get("cache-control"), "no-store", "a response carrying a one-time token must not be cached");
     const enableBody = await enable.json();
@@ -209,12 +208,11 @@ test("an authenticated owner session can read, enable, update role IDs, and rege
   }
 });
 
-// dune-awakening-selfhost-docker#872 (automated review finding on
-// already-merged #748): API-REFERENCE.md documents playerRoleIds/
-// moderatorRoleIds/adminRoleIds as optional on both /enable and
-// /role-ids, implying a caller can update one tier at a time --
-// but the route used to treat "field omitted from the body" the same
-// as "field explicitly cleared," silently wiping the other tiers.
+// API-REFERENCE.md documents playerRoleIds/moderatorRoleIds/adminRoleIds as
+// optional on both /enable and /role-ids, implying a caller can update one
+// tier at a time -- so the route must not treat "field omitted from the
+// body" the same as "field explicitly cleared," which would silently wipe
+// the other tiers.
 test("POST /enable and /role-ids preserve a tier's existing role IDs when that field is omitted from the request body, not wipe it", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-omitted-field-"));
@@ -253,12 +251,10 @@ test("POST /enable and /role-ids preserve a tier's existing role IDs when that f
   }
 });
 
-// Review finding on the fix above (dune-awakening-selfhost-docker#872
-// fix PR): the new `"field" in body` checks throw a TypeError when the
-// parsed JSON body is a valid-but-non-object value (readJsonBody() only
-// special-cases a genuinely EMPTY body as `{}`), which previously leaked a
-// raw 500 instead of degrading gracefully like the old `body.field` access
-// did on the same inputs.
+// The `"field" in body` checks throw a TypeError when the parsed JSON body
+// is a valid-but-non-object value (readJsonBody() only special-cases a
+// genuinely EMPTY body as `{}`), so the route must guard against that
+// instead of leaking a raw 500.
 test("POST /enable and /role-ids degrade gracefully (no 500) when the request body is valid JSON but not an object", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-non-object-body-"));
@@ -295,11 +291,10 @@ test("POST /enable and /role-ids degrade gracefully (no 500) when the request bo
   }
 });
 
-// Review finding, round 2 (dune-awakening-selfhost-docker#872 fix PR):
-// discordRoleMappingFromEnv() never validated .env-sourced role IDs against
-// SNOWFLAKE_PATTERN (this UI predates that validator) -- a legacy or
-// manually-edited .env entry that doesn't match the pattern must not block
-// a request that never touches that tier. Seeds an invalid value directly
+// discordRoleMappingFromEnv() does not validate .env-sourced role IDs
+// against SNOWFLAKE_PATTERN -- a legacy or manually-edited .env entry that
+// doesn't match the pattern must not block a request that never touches
+// that tier. Seeds an invalid value directly
 // via the process env (bypassing the API's own validator entirely, the way
 // a manually-edited .env file would).
 test("POST /role-ids does not re-validate a legacy, already-invalid .env role-ID value for a tier the request never mentions", async () => {
@@ -331,8 +326,7 @@ test("POST /role-ids does not re-validate a legacy, already-invalid .env role-ID
   }
 });
 
-// Usability finding: this
-// feature previously had no way back to "never configured" once enabled.
+// Disable gives an enabled adapter a way back to "never configured".
 test("POST /api/settings/discord-bot/disable fully resets an enabled adapter back to never-configured, and is recorded in the real audit log", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-disable-"));
@@ -376,17 +370,14 @@ test("POST /api/settings/discord-bot/disable fully resets an enabled adapter bac
   }
 });
 
-// Maintainer review finding (upstream PR #215): this route used to queue a
-// discordAdapterApply task that recreated the console container -- removed
-// entirely, since /enable and /role-ids already mirror every setting they
-// touch straight into the running process (process.env/config), so the
-// change is already live by the time this route is even called. A real
-// Docker Compose reproduction showed the old recreate mechanism wasn't
-// atomic either (a failed recreate could leave the console down with
-// nothing to roll back to). This route is now a confirmation no-op: it
-// still gets called by the console UI as its explicit "apply" step and is
-// still audited, but there is nothing left to queue, poll, or verify a
-// container for.
+// This route does not queue a task that recreates the console container:
+// /enable and /role-ids already mirror every setting they touch straight
+// into the running process (process.env/config), so the change is already
+// live by the time this route is even called, and a container recreate
+// isn't atomic (a failed recreate could leave the console down with
+// nothing to roll back to). This route is a confirmation no-op: it is
+// still called by the console UI as its explicit "apply" step and is still
+// audited, but there is nothing to queue, poll, or verify a container for.
 test("POST /api/settings/discord-bot/restart is a synchronous no-op that is still recorded in the real audit log", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-restart-"));
@@ -418,10 +409,10 @@ test("POST /api/settings/discord-bot/restart is a synchronous no-op that is stil
   }
 });
 
-// Usability finding: the 3-step wizard redesign's step 1 ("Add
-// bot to Discord") needs deploymentChoice persisted immediately on picking
-// "Hosted bot" -- before role IDs or the adapter is enabled -- so the
-// hosted-bot OAuth routes' deploymentChoice gate passes in time.
+// The 3-step wizard's step 1 ("Add bot to Discord") needs deploymentChoice
+// persisted immediately on picking "Hosted bot" -- before role IDs or the
+// adapter is enabled -- so the hosted-bot OAuth routes' deploymentChoice
+// gate passes in time.
 test("POST /api/settings/discord-bot/choice persists deploymentChoice without enabling the adapter or queuing a restart", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-choice-"));
@@ -502,13 +493,11 @@ test("POST /api/settings/discord-bot/enable returns a real 400 over the wire for
   }
 });
 
-// Task 2 (hosted-bot console-initiated OAuth registration plan), fix round
-// 1: the reviewer's finding was that everything verifying the new
-// deploymentChoice persistence path was either a direct-function-call unit
-// test (discordAdapterSettings.test.js, which bypasses server.js entirely)
-// or a manual code trace -- nothing exercised the real /enable and
-// /role-ids route handlers (server.js) over an actual HTTP request. This
-// closes that gap for both routes, in this file's own real-server pattern.
+// The deploymentChoice persistence path is also covered by direct-function
+// unit tests (discordAdapterSettings.test.js, which bypass server.js
+// entirely); these tests exercise the real /enable and /role-ids route
+// handlers (server.js) over an actual HTTP request, in this file's own
+// real-server pattern.
 test("POST /api/settings/discord-bot/enable persists deploymentChoice over the real HTTP route, reflected by a subsequent GET", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-routes-e2e-choice-enable-"));

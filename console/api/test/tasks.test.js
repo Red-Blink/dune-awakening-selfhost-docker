@@ -355,8 +355,7 @@ test("self-update helper cleanup removes stopped helpers and protects long-runni
   await assert.rejects(cleanupStaleSelfUpdateHelpers("/repo", inspectHelpers), /Another console update is already running/);
 });
 
-// Audit finding #5 (MEDIUM): the discord-adapter-apply helper family must
-// participate in the same stopped-helper cleanup and mutual-exclusion guard as
+// The discord-adapter-apply helper family must participate in the same stopped-helper cleanup and mutual-exclusion guard as
 // the web-self-update family: a stopped one is removed, a running one blocks a
 // concurrent operation and is never removed, however long it has run.
 test("self-update helper cleanup treats dune-discord-adapter-apply-* helpers like the other update helpers", async () => {

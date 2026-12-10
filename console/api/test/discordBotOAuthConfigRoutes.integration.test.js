@@ -1,10 +1,9 @@
-// Usability finding: "we have OAuth without bot and bot
-// without OAuth" -- the hosted-bot connection got its own, independent
-// Discord Application config (Client ID/Secret/Redirect URI), deliberately
-// separate from Settings -> Discord OAuth's console-sign-in credentials.
-// This closes the same real-HTTP-route gap discordAdapterSettingsRoutes.
-// integration.test.js already closes for the sibling /api/settings/
-// discord-bot/* routes, for these 2 new ones specifically.
+// The hosted-bot connection has its own, independent Discord Application
+// config (Client ID/Secret/Redirect URI), deliberately separate from
+// Settings -> Discord OAuth's console-sign-in credentials (OAuth sign-in
+// and the bot are independent capabilities). This covers these 2 routes
+// over real HTTP, as discordAdapterSettingsRoutes.integration.test.js does
+// for the sibling /api/settings/discord-bot/* routes.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -141,12 +140,11 @@ test("POST /api/settings/discord-bot/oauth-config persists client ID and redirec
   }
 });
 
-// #1338 (Layer 3 review): the route used to call updateEnvFileValue()
-// without await, mutate `config` immediately, and return 200 regardless of
-// whether the write actually landed. Making the .env write fail (a read-only
-// directory) proves the fix: the route must surface the failure as a 500
-// and must NOT have mutated the running config, instead of lying that the
-// setting was saved.
+// The route must await updateEnvFileValue() and not return 200 regardless
+// of whether the write actually landed. Making the .env write fail (a
+// read-only directory) proves it: the route must surface the failure as a
+// 500 and must NOT have mutated the running config, instead of lying that
+// the setting was saved.
 test("POST /api/settings/discord-bot/oauth-config returns 500 and does not mutate config when the .env write fails", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-config-writefail-"));

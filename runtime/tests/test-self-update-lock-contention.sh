@@ -26,18 +26,15 @@ trap cleanup EXIT
 fake_bin="$test_root/bin"
 mkdir -p "$fake_bin"
 
-# Finding 4 (MEDIUM, Layer 3 test-coverage audit): `self-update.sh
-# install|apply` calls acquire_self_update_lock() (a non-blocking
-# `flock -n 9` on runtime/generated/self-update.lock, exits 75 with
-# "Another console update is already running." on contention) as the very
-# first thing inside its case branch, before any docker invocation or
+# `self-update.sh install|apply` calls acquire_self_update_lock() (a
+# non-blocking `flock -n 9` on runtime/generated/self-update.lock, exits 75
+# with "Another console update is already running." on contention) as the
+# very first thing inside its case branch, before any docker invocation or
 # release/tag resolution. This fake `docker` must never be invoked at all
-# if the lock gate is working -- same "the fake for the thing that must
-# never run just fails loudly" technique test-discord-adapter-recreate-
-# failure.sh (removed alongside recreate_discord_adapter_env() itself,
-# upstream PR #215) used for `curl`. A deliberately fake, non-"latest" tag
-# is passed so a regression in the lock check would fail fast on an
-# unresolvable tag rather than actually attempting a real network fetch.
+# if the lock gate is working -- the fake for the thing that must never run
+# just fails loudly. A deliberately fake, non-"latest" tag is passed so a
+# regression in the lock check would fail fast on an unresolvable tag rather
+# than actually attempting a real network fetch.
 cat > "$fake_bin/docker" <<'SH'
 #!/bin/sh
 echo "docker should not have been invoked -- the self-update lock must be checked first" >&2

@@ -37,13 +37,13 @@ test("retries exactly once on a connection-level failure, then rethrows if the r
   assert.equal(calls, 2);
 });
 
-// Layer 3 audit finding (HIGH): a 5xx response followed by the retry ITSELF
-// throwing used to fall into a second, separate catch that made a third
-// real network call -- exactly one call more than "exactly one retry"
-// promises, and a real risk of a duplicate side effect for a non-idempotent
-// POST. Exactly the mock sequence the finding verified with: [503, throws,
-// 200] must consume only the first two mocked responses (2 real calls) and
-// reject with the connection failure, never silently succeed via a third.
+// A 5xx response followed by the retry ITSELF throwing must not fall into a
+// second, separate catch that makes a third real network call -- exactly one
+// call more than "exactly one retry" promises, and a real risk of a
+// duplicate side effect for a non-idempotent POST. The mock sequence [503,
+// throws, 200] must consume only the first two mocked responses (2 real
+// calls) and reject with the connection failure, never silently succeed via
+// a third.
 test("a 5xx response followed by the retry itself throwing rejects after exactly 2 calls, never a 3rd", async () => {
   let calls = 0;
   const responses = [
@@ -67,9 +67,9 @@ test("aborts a call that exceeds the timeout", async () => {
   await assert.rejects(() => fetchWithTimeoutAndRetry("https://example.test", {}, { fetchImpl, timeoutMs: 10 }), /aborted/);
 });
 
-// #1339 (Layer 3 review): fetchWithTimeoutAndRetry() used to clear the abort
-// timer as soon as fetchImpl() resolved HEADERS, leaving a body read with no
-// bound at all -- every real caller in server.js reads the body after this
+// fetchWithTimeoutAndRetry() must not clear the abort timer as soon as
+// fetchImpl() resolves HEADERS, which would leave a body read with no bound
+// at all -- every real caller in server.js reads the body after this
 // function returns. A peer that returns 200 immediately but stalls the body
 // must still get cut off at timeoutMs. The response's own `signal` is reused
 // (not cleared) for response.json(), so a genuinely slow/stalled body read

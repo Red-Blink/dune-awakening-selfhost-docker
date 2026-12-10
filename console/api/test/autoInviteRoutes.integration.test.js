@@ -1,9 +1,8 @@
-// Phase 6 (dune-awakening-selfhost-docker#832's design, §4.1/§4.4): exercises
-// the two new fully-automated auto-invite routes over a real HTTP request
+// Exercises the fully-automated auto-invite routes over a real HTTP request
 // through the real server.js entrypoint -- same discipline as
-// hostedBotRegistrationRoutes.integration.test.js for the OLD hosted-bot
-// OAuth flow, whose fake-listener / cookie-extraction helpers this file
-// mirrors rather than re-deriving.
+// hostedBotRegistrationRoutes.integration.test.js for the manual
+// registration flow's hosted-bot OAuth routes, whose fake-listener /
+// cookie-extraction helpers this file mirrors rather than re-deriving.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -235,7 +234,7 @@ test("POST .../auto-invite/start is owner-only -- an admin-tier session gets a r
       headers: { cookie: `asc_session=${sessionValue}`, "content-type": "application/json" },
       body: JSON.stringify({ consoleUrl: "https://console.example.test" })
     });
-    assert.equal(response.status, 403, "an admin-tier session must be rejected over the wire -- the auto-invite flow is owner-only, matching the old flow's own gating");
+    assert.equal(response.status, 403, "an admin-tier session must be rejected over the wire -- the auto-invite flow is owner-only, matching the manual registration flow's own gating");
     assert.equal(mentatLink.hits(), 0, "the IAM gate must reject before the route body ever runs, so mentat-link must never see a request");
   } finally {
     await stopProcess(console_.child);
@@ -302,10 +301,9 @@ test("POST .../auto-invite/start succeeds end-to-end: silently enables the hoste
     const session = await loginAsOwner(port);
 
     // Deliberately never called POST /api/settings/discord-bot/enable first
-    // -- design doc §4.1 step 1 requires this route to silently enable the
-    // hosted deployment + mint an adapter token on its own, matching the
-    // old wizard's own first-step behavior, so an operator never has to
-    // visit a separate screen first.
+    // -- this route must silently enable the hosted deployment + mint an
+    // adapter token on its own, so an operator never has to visit a separate
+    // screen first.
     const consoleUrl = "https://console.example.test";
     const res = await api(port, "/api/integrations/discord/hosted-bot/auto-invite/start", {
       method: "POST", cookie: session.cookie, csrf: session.csrf, body: { consoleUrl }
@@ -325,8 +323,7 @@ test("POST .../auto-invite/start succeeds end-to-end: silently enables the hoste
     assert.equal(forwarded.consoleUrl, consoleUrl);
     assert.ok(forwarded.adapterToken, "must forward a real, freshly-minted adapter token");
 
-    // Confirm the silent-enable side effect actually took (design doc §4.1
-    // step 1) -- a subsequent /api/settings/discord-bot read must reflect
+    // Confirm the silent-enable side effect actually took -- a subsequent /api/settings/discord-bot read must reflect
     // deploymentChoice: hosted and tokenConfigured: true.
     const settingsState = await (await api(port, "/api/settings/discord-bot", { cookie: session.cookie })).json();
     assert.equal(settingsState.deploymentChoice, "hosted");
@@ -338,7 +335,7 @@ test("POST .../auto-invite/start succeeds end-to-end: silently enables the hoste
   }
 });
 
-// Layer 2 audit finding, CRITICAL (#866): tokenConfigured and role-ID
+// Regression guard: tokenConfigured and role-ID
 // configuration are independent env vars -- an operator can have real
 // role IDs already set via the documented legacy env-var path
 // (discordRoleMappingFromEnv()) while never having minted a hosted-bot
@@ -540,23 +537,22 @@ test("auto-invite/start -> auto-invite/complete round trip succeeds and renders 
     assert.match(text, /"confirmationId":"confirmation-xyz"/);
     const clearedState = (complete.headers.getSetCookie() || []).some((c) => c.startsWith("auto_invite_state=;"));
     assert.ok(clearedState, "the now-consumed auto_invite_state cookie must be cleared");
-    // Round 4 Layer 2 audit fix: on a real ok:true outcome with a
-    // confirmationId, /complete must set the double-submit cookie the new
-    // /confirmation-status route requires.
+    // On a real ok:true outcome with a confirmationId, /complete must set
+    // the double-submit cookie the /confirmation-status route requires.
     const confirmationIdCookie = cookieFrom(complete.headers.getSetCookie() || [], "auto_invite_confirmation_id");
     assert.equal(confirmationIdCookie, "confirmation-xyz");
 
     // ok:true here means "staged and owner notified," not "connected" --
-    // this route must never mark the guild as connected on its own (design
-    // doc §7's own reasoning, mirrored in server.js's own comment at this
-    // route). A subsequent read of the persisted hosted-bot connection
-    // state must show it untouched.
+    // this route must never mark the guild as connected on its own (mirrored
+    // in server.js's own comment at this route). A subsequent read of the
+    // persisted hosted-bot connection state must show it untouched.
     const settingsState = await (await api(port, "/api/settings/discord-bot", { cookie: session.cookie })).json();
     assert.equal(settingsState.hostedBotConnection?.guildId, undefined, "auto-invite/complete must never itself persist a connected guild");
 
     // The state must be genuinely single-use -- replaying the exact same
-    // completed URL a second time must fail, matching the old flow's own
-    // single-use pending-registration-handle guarantee.
+    // completed URL a second time must fail, matching the manual
+    // registration flow's own single-use pending-registration-handle
+    // guarantee.
     const replay = await fetch(
       `http://127.0.0.1:${port}/api/integrations/discord/hosted-bot/auto-invite/complete?state=${encodeURIComponent(stateCookie)}&ok=true`,
       { redirect: "manual", headers: { cookie: `asc_session=${session.cookie}; auto_invite_state=${stateCookie}` } }
@@ -603,9 +599,8 @@ test("auto-invite/complete renders ok:false with the caller's reason when mentat
 });
 
 // ─── GET /api/integrations/discord/hosted-bot/auto-invite/confirmation-status
-// (dune-awakening-selfhost-docker#876, design doc §13, round 4): the
-// completion-signal poll. Before this route existed, Core had no way to
-// ever learn whether/when the Discord owner actually confirmed. ──────────
+// The completion-signal poll: without this route, Core would have no way
+// to learn whether/when the Discord owner actually confirmed. ──────────
 
 // Fake mentat-link /confirmation-status proxy, mirroring
 // startFakeMentatLinkStart()'s own pattern above.
@@ -656,10 +651,10 @@ test("GET .../auto-invite/confirmation-status requires the confirmationId query 
   }
 });
 
-// Layer 2 audit finding on this exact route: a valid session alone was
-// not enough to trust an arbitrary caller-supplied confirmationId --
-// persisting the wrong guild has a real, if narrow, blast radius. These
-// two tests lock in the double-submit-cookie fix.
+// A valid session alone is not enough to trust an arbitrary
+// caller-supplied confirmationId -- persisting the wrong guild has a real,
+// if narrow, blast radius. These two tests lock in the double-submit-cookie
+// protection.
 test("GET .../auto-invite/confirmation-status rejects a confirmationId with no matching cookie at all (403), never reaching mentat-link", async () => {
   const port = await getFreePort();
   const mentatLinkPort = await getFreePort();
@@ -740,9 +735,9 @@ test("GET .../auto-invite/confirmation-status forwards confirmationId to mentat-
   }
 });
 
-// This is THE closing test for issue #876 -- the console actually learning
-// a connection succeeded, and persisting it the same way the OLD flow's
-// own /register route already does.
+// The closing test for this flow -- the console actually learning a
+// connection succeeded, and persisting it the same way the manual
+// registration flow's own /register route does.
 test("GET .../auto-invite/confirmation-status persists the connected guild via persistHostedBotConnectedGuild when mentat-link reports confirmed", async () => {
   await withSharedToken("persist", { confirmation: { status: "confirmed", guildId: "111111111111111111", guildName: "Fleetyard" } }, async ({ call }) => {
     const res = await call("/api/integrations/discord/hosted-bot/auto-invite/confirmation-status?confirmationId=abc123", { extraCookie: "auto_invite_confirmation_id=abc123" });
@@ -752,21 +747,19 @@ test("GET .../auto-invite/confirmation-status persists the connected guild via p
     assert.equal(body.guildName, "Fleetyard");
 
     // The real assertion: this actually reached persistHostedBotConnectedGuild(),
-    // reflected on a subsequent settings read -- exactly the gap issue #876
-    // exists to close.
+    // reflected on a subsequent settings read -- the console actually
+    // learning that the connection succeeded.
     const settings = await (await call("/api/settings/discord-bot")).json();
     assert.equal(settings.hostedBotConnectedGuildId, "111111111111111111");
     assert.equal(settings.hostedBotConnectedGuildName, "Fleetyard");
   });
 });
 
-// Automated review finding on this PR's own first commit: guildId (unlike
-// guildName) never went through any format check before reaching
-// persistHostedBotConnectedGuild() -- this route is the first caller to
-// source guildId from a response Core doesn't independently re-verify, so
-// a compromised/buggy/MITM'd mentat-link could otherwise inject a
-// malicious guildId into the same .env-write/shell-source path issue #870
-// hardened guildName against.
+// guildId (unlike guildName) is not independently verified by Core before it
+// reaches persistHostedBotConnectedGuild() -- this route sources guildId
+// from a response Core doesn't re-verify, so a compromised/buggy/MITM'd
+// mentat-link could otherwise inject a malicious guildId into the same
+// .env-write/shell-source path guildName is already hardened against.
 test("GET .../auto-invite/confirmation-status does NOT persist a malformed (non-snowflake) guildId from mentat-link", async () => {
   const port = await getFreePort();
   const mentatLinkPort = await getFreePort();
@@ -790,12 +783,12 @@ test("GET .../auto-invite/confirmation-status does NOT persist a malformed (non-
   }
 });
 
-// #1344 (Layer 3 review): the OLD check reused validateDiscordRoleIds(),
-// which is built for comma-separated role-ID LISTS -- "11111111111111111,
-// 22222222222222222" (two valid-looking snowflakes) passed it, even though
-// a guildId must be exactly one. The malformed-non-digit test above would
-// NOT have caught this (that string fails even the old check); this is the
-// actual gap.
+// A guildId check built on validateDiscordRoleIds() would accept
+// comma-separated role-ID LISTS -- "11111111111111111,
+// 22222222222222222" (two valid-looking snowflakes) would pass it, even
+// though a guildId must be exactly one. The malformed-non-digit test above
+// would NOT catch this (that string fails such a check too); this test
+// covers that gap.
 test("GET .../auto-invite/confirmation-status does NOT persist a comma-separated guildId from mentat-link", async () => {
   const port = await getFreePort();
   const mentatLinkPort = await getFreePort();

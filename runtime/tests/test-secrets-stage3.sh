@@ -156,7 +156,7 @@ echo "PASS: Test 5 (cleanup-legacy, and the allow-list still rejects everything 
 
 # --- Test 6: export_discord_hosted_bot_oauth_client_secret() (shared
 # by console.sh's restart_console() and self-update.sh's
-# prepare_web_console_rebuild_env(), Layer 2 audit finding on PR #902)
+# prepare_web_console_rebuild_env())
 # actually exports the resolved value, and does NOT export anything
 # (leaves the var genuinely unset) when the secret was never
 # configured at all. Calls the REAL function directly (no

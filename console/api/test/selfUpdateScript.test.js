@@ -917,15 +917,14 @@ for (const [label, docker, succeeds] of [
   });
 }
 
-// Finding 1 (CRITICAL, final review): migrate_discord_role_ids_env() must
-// copy a legacy-only DISCORD_OBSERVER_ROLE_IDS value into the new
+// migrate_discord_role_ids_env() must copy a legacy-only DISCORD_OBSERVER_ROLE_IDS value into the new
 // DISCORD_PLAYER_ROLE_IDS key in .env, once, so an existing operator who
 // upgrades does not silently lose that role mapping (docker-compose.web.yml's
 // own interpolated environment: entry always sets DISCORD_PLAYER_ROLE_IDS in
 // the container -- even as an empty string -- so the JS-side
 // `!== undefined` legacy fallback in discordRoleMappingFromEnv() can never
 // fire inside a real deployed container without this migration).
-test("migrate_discord_role_ids_env copies a legacy-only DISCORD_OBSERVER_ROLE_IDS value into DISCORD_PLAYER_ROLE_IDS (Finding 1)", () => {
+test("migrate_discord_role_ids_env copies a legacy-only DISCORD_OBSERVER_ROLE_IDS value into DISCORD_PLAYER_ROLE_IDS", () => {
   const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
   const functionsSource = [
     extractShellFunction(source, "read_env_file_value"),
@@ -947,7 +946,7 @@ test("migrate_discord_role_ids_env copies a legacy-only DISCORD_OBSERVER_ROLE_ID
   }
 });
 
-test("migrate_discord_role_ids_env never overwrites an already-present DISCORD_PLAYER_ROLE_IDS -- including a deliberately-cleared empty value (Finding 1)", () => {
+test("migrate_discord_role_ids_env never overwrites an already-present DISCORD_PLAYER_ROLE_IDS -- including a deliberately-cleared empty value", () => {
   const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
   const functionsSource = [
     extractShellFunction(source, "read_env_file_value"),
@@ -968,7 +967,7 @@ test("migrate_discord_role_ids_env never overwrites an already-present DISCORD_P
   }
 });
 
-test("migrate_discord_role_ids_env is a no-op when there is no legacy value to migrate (Finding 1)", () => {
+test("migrate_discord_role_ids_env is a no-op when there is no legacy value to migrate", () => {
   const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
   const functionsSource = [
     extractShellFunction(source, "read_env_file_value"),

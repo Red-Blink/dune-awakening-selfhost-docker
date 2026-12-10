@@ -1,9 +1,9 @@
-// Task 6 (hosted-bot console-initiated OAuth registration plan): closes the
-// same gap discordAdapterSettingsRoutes.integration.test.js closes for the
-// sibling /api/settings/discord-bot* routes -- exercising the 3 new routes
-// over a real HTTP request through the real server.js entrypoint, not just
-// via direct function calls on the underlying modules
-// (hostedBotOAuth.test.js, hostedBotOAuthPolicy.test.js).
+// Exercises the 3 hosted-bot registration routes over a real HTTP request
+// through the real server.js entrypoint, as
+// discordAdapterSettingsRoutes.integration.test.js does for the sibling
+// /api/settings/discord-bot* routes -- not just via direct function calls on
+// the underlying modules (hostedBotOAuth.test.js,
+// hostedBotOAuthPolicy.test.js).
 //
 // Note: the hosted bot service's registration endpoint (the URL these routes
 // forward registration to) has no built-in default; it comes from
@@ -237,8 +237,8 @@ async function loginAsOwner(port, password = ADMIN_PASSWORD) {
 
 // Enables the Discord bot adapter with deploymentChoice: "hosted" (so both
 // the /register route's deploymentChoice+tokenConfigured gates, and the
-// /oauth/start + /oauth/callback deploymentChoice gates added in fix round
-// 1, all pass) for an already-logged-in owner session.
+// /oauth/start + /oauth/callback deploymentChoice gates, all pass) for an
+// already-logged-in owner session.
 async function enableHostedDeployment(port, session) {
   const res = await api(port, "/api/settings/discord-bot/enable", {
     method: "POST",
@@ -332,14 +332,13 @@ test("hosted-bot/register requires owner tier -- an admin-tier session gets a re
     assert.equal(response.status, 403, "an admin-tier session must be rejected over the wire -- registering the hosted bot is owner-only");
     assert.equal(mentat.hits(), 0, "the IAM gate must reject before the route body ever runs, so mentat-backend must never see a request");
 
-    // dune-awakening-selfhost-docker#861: oauth/start (and, by the same
-    // action mapping, oauth/callback) is now ALSO owner-only, not just
-    // /register -- reusing the exact same real admin-tier session this
-    // test already minted above.
+    // oauth/start (and, by the same action mapping, oauth/callback) is
+    // ALSO owner-only, not just /register -- reusing the exact same real
+    // admin-tier session this test already minted above.
     const oauthStart = await fetch(`http://127.0.0.1:${consolePort}/api/integrations/discord/hosted-bot/oauth/start`, {
       headers: { cookie: `asc_session=${sessionValue}` }
     });
-    assert.equal(oauthStart.status, 403, "an admin-tier session must be rejected over the wire -- starting the hosted-bot OAuth flow is owner-only (#861)");
+    assert.equal(oauthStart.status, 403, "an admin-tier session must be rejected over the wire -- starting the hosted-bot OAuth flow is owner-only");
   } finally {
     await stopProcess(console_.child);
     await closeServer(discordServer);
@@ -401,13 +400,12 @@ test("GET .../hosted-bot/oauth/start and .../oauth/callback also fail closed on 
       headers: { cookie: `asc_session=${session.cookie}` }
     });
     assert.equal(start.status, 403, "oauth/start must fail closed on deploymentChoice, before checking Discord OAuth configuration at all");
-    // Fix round 2, Priority 4 (regression lock for Important #3): the
-    // status-only assertion above passed both before and after the
-    // Important #3 fix (json(res,403,...) vs html(res,403,oauthErrorPage(...))
-    // are both real 403s), so it never actually locked in that fix. This
-    // route is reached by a top-level browser navigation, so its failure
-    // response must be real HTML the operator sees, not a JSON body
-    // rendered as raw text.
+    // The status-only assertion above would pass for both
+    // json(res,403,...) and html(res,403,oauthErrorPage(...)) -- both are
+    // real 403s -- so it does not lock in the response format. This route is
+    // reached by a top-level browser navigation, so its failure response
+    // must be real HTML the operator sees, not a JSON body rendered as raw
+    // text.
     assert.match(start.headers.get("content-type") || "", /text\/html/, "oauth/start's deploymentChoice-gate failure must be HTML, not JSON -- this is a top-level browser navigation, not an AJAX call");
 
     const callback = await fetch(`http://127.0.0.1:${port}/api/integrations/discord/hosted-bot/oauth/callback?code=x&state=y`, {
@@ -436,9 +434,9 @@ test("GET .../hosted-bot/oauth/callback rejects a state/cookie mismatch with 400
     await enableHostedDeployment(port, session);
 
     // No real pending PKCE state was ever issued for "bogus-state" -- the
-    // module-scope hostedBotOAuthPendingStates store (fix round 1,
-    // Important #3) has no matching entry, so consume() must fail
-    // regardless of what the request claims the cookie holds.
+    // module-scope hostedBotOAuthPendingStates store has no matching entry,
+    // so consume() must fail regardless of what the request claims the
+    // cookie holds.
     const res = await fetch(`http://127.0.0.1:${port}/api/integrations/discord/hosted-bot/oauth/callback?code=somecode&state=bogus-state`, {
       redirect: "manual",
       headers: { cookie: `asc_session=${session.cookie}; hosted_bot_oauth_state=bogus-state` }
@@ -446,11 +444,10 @@ test("GET .../hosted-bot/oauth/callback rejects a state/cookie mismatch with 400
     assert.equal(res.status, 400, "an unrecognized state must be rejected with 400, before any Discord token exchange is attempted");
     const text = await res.text();
     assert.match(text, /invalid or expired/i);
-    // Fix round 2, Priority 4 (regression lock for the state-mismatch
-    // cookie-hygiene fix): mirrors how the /register tests already assert
-    // the cleared handle cookie -- the state cookie is either already used,
-    // expired, or never matched a real pending entry either way, so it
-    // must not be left in the browser for its remaining Max-Age.
+    // Cookie hygiene on a state mismatch: mirrors how the /register tests
+    // already assert the cleared handle cookie -- the state cookie is either
+    // already used, expired, or never matched a real pending entry either
+    // way, so it must not be left in the browser for its remaining Max-Age.
     const clearedState = (res.headers.getSetCookie() || []).some((c) => c.startsWith("hosted_bot_oauth_state=;"));
     assert.ok(clearedState, "the hosted_bot_oauth_state cookie must be cleared on a state/cookie mismatch");
   } finally {
@@ -470,8 +467,7 @@ test("GET .../hosted-bot/oauth/callback clears hosted_bot_oauth_state when the D
     // Deliberately nothing listening on this port -- exchangeDiscordAuthCode's
     // own fetch to Discord's token endpoint must fail at the connection
     // level, driving the callback route into its exchange-error catch
-    // block (fix round 2, Priority 4 -- this failure path was previously
-    // untested).
+    // block.
     DISCORD_OAUTH_BASE_URL: `http://127.0.0.1:${unreachablePort}`
   });
   try {
@@ -686,9 +682,8 @@ test("hosted-bot/register rejects a guildId the caller does not own with 403, an
 
 // Runs the real /oauth/start -> /oauth/callback round trip and returns the
 // registration-handle cookie the next /register call needs -- factored out
-// for the two success-path tests below (final integration review, I4),
-// which otherwise duplicate every line of this already-covered-elsewhere
-// round trip.
+// for the two success-path tests below, which otherwise duplicate every
+// line of this already-covered-elsewhere round trip.
 // The browser runs a page's inline script only if the response's policy names
 // its hash. Type="application/json" blocks are data and are never run.
 function assertInlineScriptPermitted(response, page) {
@@ -717,12 +712,11 @@ async function completeHostedBotOAuth(consolePort, session) {
   return handleCookie;
 }
 
-// Final integration review, Important I4: every existing /register test
-// above is negative (403/429/502) except the OAuth round-trip test, which
-// never actually reaches /register's own outbound call -- so the real
-// Core -> mentat wire contract (exactly which fields get forwarded, and
-// that a real 200 makes it back to the browser as {ok:true}) was
-// completely unverified. This closes that gap.
+// Every other /register test above is negative (403/429/502) except the
+// OAuth round-trip test, which never actually reaches /register's own
+// outbound call -- so this test covers the real Core -> mentat wire
+// contract (exactly which fields get forwarded, and that a real 200 makes
+// it back to the browser as {ok:true}).
 test("hosted-bot/register succeeds end-to-end: mentat-backend receives exactly the 4 expected fields (no roleMappings), and a 200 response returns {ok:true} to the browser", async () => {
   const consolePort = await getFreePort();
   const discordPort = await getFreePort();
@@ -780,8 +774,8 @@ test("hosted-bot/register succeeds end-to-end: mentat-backend receives exactly t
   }
 });
 
-// Final integration review, Important I4 (retry path): exercises the retry
-// policy of httpWithRetry.js through this ACTUAL route -- not just the
+// Retry path: exercises the retry policy of httpWithRetry.js through this
+// ACTUAL route -- not just the
 // helper's own standalone unit tests (httpWithRetry.test.js). The fake
 // mentat-backend would answer 503 and then 200, and must be asked only once:
 // it may already have acted on the request it answered with 503.

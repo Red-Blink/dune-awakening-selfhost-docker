@@ -1,5 +1,5 @@
-// Structural tests for the Discord Bot Settings routes' audit-finding
-// fixes (#1 CRITICAL, #2 HIGH). server.js is an entrypoint -- importing it
+// Structural tests for the Discord Bot Settings routes' token-minting and
+// admin-role guards. server.js is an entrypoint -- importing it
 // starts a listener -- so, following baseContainerMutationRoutes.test.js's
 // precedent, these routes are read as source and their real guard logic is
 // asserted against the actual string literals in the file, not
@@ -37,7 +37,7 @@ test("Discord Bot settings routes are still dispatched from handleApi", () => {
   assert.match(serverSource, /if \(path === "\/api\/settings\/discord-bot\/regenerate-token" && req\.method === "POST"\)/);
 });
 
-// Audit finding #1 (CRITICAL): /enable must route through
+// /enable must route through
 // applyDiscordBotEnableRequest() -- which only mints a fresh token on a
 // genuine first enable -- rather than calling enableDiscordBotAdapter()
 // (always mints) unconditionally.
@@ -47,7 +47,7 @@ test("the /enable route calls applyDiscordBotEnableRequest, not enableDiscordBot
   assert.doesNotMatch(body, /enableDiscordBotAdapter\(/, "/enable must not call enableDiscordBotAdapter() directly -- that always mints a fresh token");
 });
 
-// Audit finding #1 (CRITICAL): the response must only include `token` when
+// The response must only include `token` when
 // applyDiscordBotEnableRequest actually minted one -- never unconditionally.
 test("the /enable route only includes `token` in its response when a token was actually minted", () => {
   const body = enableRoute();
@@ -55,7 +55,7 @@ test("the /enable route only includes `token` in its response when a token was a
   assert.match(body, /tokenMinted/, "the route must branch on whether a token was actually minted");
 });
 
-// Audit finding #2 (HIGH): both /enable and /role-ids must gate a change
+// Both /enable and /role-ids must gate a change
 // to the admin role-ID mapping behind owner tier.
 test("the /enable route requires owner tier to change admin-tier Discord role mappings", () => {
   const body = enableRoute();

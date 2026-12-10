@@ -26,8 +26,8 @@ test("fetchOwnedDiscordGuilds returns an empty guilds array when the operator ow
   assert.deepEqual(result.guilds, []);
 });
 
-// #1340 (Layer 3 review, same bug as oauth.js's fetchDiscordIdentity): an
-// owned guild past the first 200 would be silently missing from the
+// Same pagination concern as oauth.js's fetchDiscordIdentity: an owned
+// guild past the first 200 would be silently missing from the
 // hosted-bot wizard's own-guild picker. 250 synthetic guilds (owned one at
 // index 220, past the first page) proves pagination finds it.
 test("fetchOwnedDiscordGuilds finds an owned guild past the first page of 200", async () => {
@@ -109,14 +109,13 @@ test("hostedBotOAuthStateCookie and hostedBotRegistrationHandleCookie use distin
   assert.notEqual(stateCookie.split("=")[0], handleCookie.split("=")[0], "the two cookies must have distinct names");
 });
 
-// Layer 3 audit finding (CRITICAL): mirrors oauth.js's own already-fixed,
-// already-pinned regression test ("oauth state cookie is always Secure").
-// hostedBotOAuthStateCookie()/clearHostedBotOAuthStateCookie() used to accept
-// a `secure` parameter that every real call site fed with config.secureCookies
-// -- false by default (docker-compose.web.yml's ADMIN_SECURE_COOKIES:-0) on
-// every fresh install. SameSite=None without Secure is rejected outright by
-// every modern browser (not just weaker), so this hosted-bot OAuth flow's
-// state cookie never survived the Discord redirect on any default install.
+// Mirrors oauth.js's own regression test ("oauth state cookie is always
+// Secure"). hostedBotOAuthStateCookie()/clearHostedBotOAuthStateCookie()
+// must not take a `secure` parameter fed from config.secureCookies -- false
+// by default (docker-compose.web.yml's ADMIN_SECURE_COOKIES:-0) on every
+// fresh install. SameSite=None without Secure is rejected outright by every
+// modern browser (not just weaker), so this hosted-bot OAuth flow's state
+// cookie would never survive the Discord redirect on any default install.
 test("hosted-bot OAuth state cookie is always Secure: SameSite=None mandates Secure, independent of ADMIN_SECURE_COOKIES", () => {
   const set = hostedBotOAuthStateCookie("abc123");
   assert.match(set, /SameSite=None/);
@@ -126,16 +125,15 @@ test("hosted-bot OAuth state cookie is always Secure: SameSite=None mandates Sec
   assert.match(clearHostedBotOAuthStateCookie(), /;\s*Secure/);
 });
 
-// Layer 3 audit finding (HIGH): discordJsonRequest() (used by
-// fetchOwnedDiscordGuilds during the hosted-bot OAuth callback) used to be a
-// bare `await fetchImpl(...)` with no bound at all -- unlike oauth.js's
-// near-identical helper, which passes an AbortController-derived signal
-// specifically to prevent a Discord brownout hanging the request for
-// undici's multi-minute default. A real 5s wait to prove the abort actually
-// fires isn't worth the wall-clock cost this suite doesn't otherwise pay
-// anywhere -- this confirms the wiring directly: every request this
-// function makes now carries a real AbortSignal, which is the mechanism the
-// timeout depends on.
+// discordJsonRequest() (used by fetchOwnedDiscordGuilds during the
+// hosted-bot OAuth callback) must not be a bare `await fetchImpl(...)` with
+// no bound at all -- like oauth.js's near-identical helper, it passes an
+// AbortController-derived signal specifically to prevent a Discord brownout
+// hanging the request for undici's multi-minute default. A real 5s wait to
+// prove the abort actually fires isn't worth the wall-clock cost this suite
+// doesn't otherwise pay anywhere -- this confirms the wiring directly:
+// every request this function makes carries a real AbortSignal, which is
+// the mechanism the timeout depends on.
 test("fetchOwnedDiscordGuilds requests carry a real AbortSignal, so a hung Discord response can actually be aborted", async () => {
   const signals = [];
   const fetchImpl = async (url, init) => {
@@ -151,11 +149,10 @@ test("fetchOwnedDiscordGuilds requests carry a real AbortSignal, so a hung Disco
   }
 });
 
-// #1339 (Layer 3 review, found on the near-identical oauth.js helper and
-// confirmed to be the same bug here): discordJsonRequest()'s timer used to
-// be cleared as soon as fetchImpl() resolved HEADERS, leaving response.json()
-// -- the actual body read -- with no bound. A Discord response that sends
-// headers but stalls the body must still be cut off at the timeout.
+// discordJsonRequest()'s timer must not be cleared as soon as fetchImpl()
+// resolves HEADERS, which would leave response.json() -- the actual body
+// read -- with no bound. A Discord response that sends headers but stalls
+// the body must still be cut off at the timeout.
 test("fetchOwnedDiscordGuilds aborts a response whose body stalls, not just one whose headers stall", async () => {
   let abortedCount = 0;
   const fetchImpl = (url, init) => {
@@ -174,15 +171,15 @@ test("fetchOwnedDiscordGuilds aborts a response whose body stalls, not just one 
 test("hostedBotOAuthReturnPage embeds the owned-guilds list as JSON the SPA can read via sessionStorage, and never embeds a token", () => {
   const guilds = [{ id: "111111111111111111", name: "Test Guild", owner: true }];
   const page = hostedBotOAuthReturnPage(guilds);
-  // Final integration review (CRITICAL): must write to sessionStorage, not
-  // a plain `window` property -- a plain property is lost the instant the
-  // page's own `window.location.replace("/")` (below) performs a real,
-  // full-document navigation into a brand-new window. See
+  // Must write to sessionStorage, not a plain `window` property -- a plain
+  // property is lost the instant the page's own
+  // `window.location.replace("/")` (below) performs a real, full-document
+  // navigation into a brand-new window. See
   // discordHostedBotApi.test.ts (console/web) for the test that actually
   // crosses that navigation boundary end to end.
   assert.match(page, /sessionStorage\.setItem\(\s*["']hostedBotOwnedGuilds["']/);
   assert.match(page, /window\.location\.replace\(\s*["']\/["']\s*\)/);
-  assert.doesNotMatch(page, /window\.__hostedBotOwnedGuilds__/, "must not use the old, broken window-property mechanism");
+  assert.doesNotMatch(page, /window\.__hostedBotOwnedGuilds__/, "must not use a plain window property, which cannot survive the navigation");
   assert.match(page, /Test Guild/);
   assert.doesNotMatch(page, /accessToken|access_token/i, "the return page must never embed the raw Discord token");
   // The list sits in a data block, so the script is the same for every response.

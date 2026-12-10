@@ -1423,18 +1423,17 @@ test("DISCORD_BOT_HANDOFF_SECRET set as a plain env var produces a startup secur
   } finally { await stopProcess(console.child); await closeDiscordServer(discordServer); rmSync(tempDir, { recursive: true, force: true }); }
 });
 
-// ---- Discord Bot Settings: admin-role-change gate (audit finding #2) ----
+// ---- Discord Bot Settings: admin-role-change gate ----
 //
 // Reuses the startConsole/startFakeDiscord/startFakeBot harness above to
 // get a REAL admin-tier session cookie over the wire (the fake bot's
 // handoff response just declares tier: "admin" directly -- no guild-role
 // mocking needed), then exercises the real
 // POST /api/settings/discord-bot/enable route end-to-end and asserts a
-// real 403 comes back for a request that changes adminRoleIds. This
-// closes the specific gap a prior review round flagged: the pure
+// real 403 comes back for a request that changes adminRoleIds. The pure
 // discordAdminRoleIdsChanged() unit tests (discordAdapterSettings.test.js)
 // and the structural route-wiring checks (discordBotSettingsRoutes.test.js)
-// are real and stay -- this is additionally the one HTTP-level proof that
+// cover the pieces -- this is additionally the one HTTP-level proof that
 // an actual non-owner session gets rejected over the wire.
 test("admin-tier session gets a real 403 changing Discord admin role IDs via POST /api/settings/discord-bot/enable", async () => {
   const consolePort = await getFreePort();
@@ -1485,22 +1484,13 @@ test("admin-tier session gets a real 403 changing Discord admin role IDs via POS
     });
     assert.equal(response.status, 403, "an admin-tier session must be rejected over the wire when the request changes adminRoleIds");
     const body = await response.json();
-    // Upstream-port structural difference (dune-awakening-selfhost-docker
-    // wizard-port to tier1-upstream): fork main's actions.js comment
-    // assumed updates:apply is admin-reachable ("admin is denied
-    // settings:* but IS allowed updates:*"), so this test originally
-    // expected the request to reach server.js's own specific
-    // discordAdminRoleIdsChanged()-driven 403 ("...requires owner
-    // access."). tier1-upstream's own policy.js treats updates:apply as
-    // a crown-jewel, owner-only action (CROWN_JEWEL_DENY_ACTIONS) -- a
-    // real, deliberate, stricter security posture already established
-    // there, not something this port should weaken. An admin-tier
-    // session is now rejected by the earlier, coarser actionForRoute()/
-    // evaluate() gate before ever reaching the route handler's own
-    // finer-grained check, so the generic permission-denied message is
-    // now the correct, expected outcome -- STRICTLY stronger protection
-    // than the original assertion required, not weaker.
-    assert.match(body.error || "", /permission/i, "an admin-tier session must still be rejected, even if the exact wording differs from fork main's weaker default policy");
+    // policy.js treats updates:apply as a crown-jewel, owner-only action
+    // (CROWN_JEWEL_DENY_ACTIONS), so an admin-tier session is rejected by
+    // the earlier, coarser actionForRoute()/evaluate() gate before ever
+    // reaching the route handler's own finer-grained
+    // discordAdminRoleIdsChanged()-driven check. The generic
+    // permission-denied message is therefore the expected outcome here.
+    assert.match(body.error || "", /permission/i, "an admin-tier session must still be rejected, with the generic permission-denied message");
   } finally {
     await stopProcess(console.child);
     await closeDiscordServer(discordServer);
@@ -1588,9 +1578,8 @@ register(${JSON.stringify(`data:text/javascript,${encodeURIComponent(OPEN_UPDATE
   }
 });
 
-// Usability finding: same
-// harness and reasoning as the admin-role-id-change 403 test directly
-// above, for the new owner-only POST /api/settings/discord-bot/disable
+// Same harness and reasoning as the admin-role-id-change 403 test directly
+// above, for the owner-only POST /api/settings/discord-bot/disable
 // route -- discordAdapterSettingsPolicy.test.js already proves
 // evaluate({tier: "admin"}, "settings:discord-bot-disable") === false, this
 // is the one HTTP-level proof that a real non-owner session is rejected

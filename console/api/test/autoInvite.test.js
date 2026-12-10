@@ -17,7 +17,7 @@ test("buildAutoInviteAuthorizeUrl embeds the caller-supplied client_id, redirect
   assert.equal(url.searchParams.get("state"), "abc123");
   assert.equal(url.searchParams.get("response_type"), "code");
   assert.equal(url.searchParams.get("permissions"), "128");
-  // Design doc goal G1 -- one consent screen covers both bot-install AND
+  // One consent screen covers both bot-install AND
   // ownership re-verification, so both scope families must be present.
   const scopes = (url.searchParams.get("scope") || "").split(" ");
   assert.ok(scopes.includes("bot"));
@@ -130,14 +130,14 @@ test("issue() releases expired abandoned states without evicting live states", (
   assert.equal(store.consume("new", "new").ok, true);
 });
 
-test("autoInviteStateCookie and clearAutoInviteStateCookie use a distinct name/path from the OLD hosted-bot OAuth flow's own state cookie", () => {
+test("autoInviteStateCookie and clearAutoInviteStateCookie use a distinct name/path from the manual hosted-bot OAuth flow's own state cookie", () => {
   const cookie = autoInviteStateCookie("some-state-value", true);
   assert.match(cookie, /^auto_invite_state=some-state-value/);
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Lax/);
   assert.match(cookie, /Path=\/api\/integrations\/discord\/hosted-bot\/auto-invite/);
   assert.match(cookie, /Secure/);
-  assert.doesNotMatch(cookie, /^hosted_bot_oauth_state=/, "must not collide with the old flow's own state cookie name");
+  assert.doesNotMatch(cookie, /^hosted_bot_oauth_state=/, "must not collide with the manual registration flow's own state cookie name");
 
   const cleared = clearAutoInviteStateCookie(true);
   assert.match(cleared, /^auto_invite_state=;/);

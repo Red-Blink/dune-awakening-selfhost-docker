@@ -20,11 +20,11 @@ The actual network Discord client is still deferred. Use the smoke runner to val
 
 ## Connecting to a Hosted Bot Service
 
-**As of the Phase 6 auto-invite redesign (dune-awakening-selfhost-docker#832), the primary path is a single "Add & Connect Bot" button** in **Settings → Discord Bot**, wizard step 1 (or the equivalent action in the enabled-management view once the adapter is already configured). Click it, approve the single Discord consent screen (bot install + ownership verification in one screen), and the console handles the rest — no Discord Application of your own to create or configure. This flow needs a hosted bot service: the console has no built-in default, so an operator who uses one sets its endpoints and Discord Application ID in `.env` (`MENTAT_BACKEND_REGISTER_URL`, `MENTAT_LINK_AUTO_INVITE_START_URL`, `MENTAT_LINK_CONFIRMATION_STATUS_URL`, `AUTO_INVITE_DISCORD_REDIRECT_URI`, `AUTO_INVITE_DISCORD_CLIENT_ID`). While they are empty the wizard says "The hosted bot service is not configured on this console." and the hosted routes answer 503; the self-hosted bot choice is not affected.
+**The primary path is a single "Add & Connect Bot" button** in **Settings → Discord Bot**, wizard step 1 (or the equivalent action in the enabled-management view once the adapter is already configured). Click it, approve the single Discord consent screen (bot install + ownership verification in one screen), and the console handles the rest — no Discord Application of your own to create or configure. This flow needs a hosted bot service: the console has no built-in default, so an operator who uses one sets its endpoints and Discord Application ID in `.env` (`MENTAT_BACKEND_REGISTER_URL`, `MENTAT_LINK_AUTO_INVITE_START_URL`, `MENTAT_LINK_CONFIRMATION_STATUS_URL`, `AUTO_INVITE_DISCORD_REDIRECT_URI`, `AUTO_INVITE_DISCORD_CLIENT_ID`). While they are empty the wizard says "The hosted bot service is not configured on this console." and the hosted routes answer 503; the self-hosted bot choice is not affected.
 
 ### Advanced: using your own Discord Application (fallback, not required)
 
-The console also keeps the older, independent-Discord-Application flow available, reachable via an **"Advanced: use my own Discord Application instead"** disclosure on the same screen. Unlike the auto-invite flow above, this path requires you to register and configure your own Discord Application, **fully independent of the one used for console sign-in** (Settings → Discord OAuth) — the two are deliberately separate, correcting an earlier version of this doc that incorrectly said they could be the same application. This flow:
+The console also offers a manual flow with your own Discord Application, reachable via an **"Advanced: use my own Discord Application instead"** disclosure on the same screen. Unlike the auto-invite flow above, this path requires you to register and configure your own Discord Application, **fully independent of the one used for console sign-in** (Settings → Discord OAuth) — the two must be separate applications. This flow:
 
 1. Requires its own Discord Application's Client ID + Client Secret, entered via Settings → Discord Bot's own OAuth config fields — **not** `DISCORD_OAUTH_CLIENT_ID`/`DISCORD_OAUTH_CLIENT_SECRET` (console sign-in's own credentials)
 2. Initiates a separate Discord OAuth round-trip using those independent credentials
@@ -37,7 +37,7 @@ The console also keeps the older, independent-Discord-Application flow available
 2. Add a redirect URI: `https://<your-console-domain>/api/integrations/discord/hosted-bot/oauth/callback`
 3. Enter that same value in Settings → Discord Bot's Redirect URI field (pre-filled from this console's own address by default — only change it if this console is reachable at a different public address, e.g. behind a reverse proxy)
 
-The hosted bot's old setup-portal flow (via DM + mentat-link) remains available as a fallback, documented in the Mentat bot's own setup guide.
+The hosted bot's setup-portal flow (via DM + mentat-link) remains available as a fallback, documented in the Mentat bot's own setup guide.
 
 ## Prerequisites
 
