@@ -28,7 +28,7 @@ function getFreePort() {
 }
 
 // Fake mentat-link /auto-invite/start proxy -- a real, local, listening
-// server standing in for the real (live) mentat-link.darkdante.org via the
+// server standing in for the hosted bot service via the
 // MENTAT_LINK_AUTO_INVITE_START_URL test-only env override (config.js).
 // `state` is deliberately the caller-controlled knob under test: the state
 // value mentat "mints" and hands back to Core, which Core must then record
@@ -50,6 +50,18 @@ function startFakeMentatLinkStart(port, { status = 200, state = "mentat-minted-s
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve({ server, hits: () => hitCount, requests: () => requests })));
 }
 
+// The hosted bot service has no built-in default, so every console this file
+// starts is given the full set pointing at an unused local port (a test that
+// needs a live fake listener overrides the one it uses; a test of the
+// not-configured path lives in hostedServiceNotConfigured.integration.test.js).
+const FAKE_HOSTED_SERVICE_ENV = {
+  MENTAT_BACKEND_REGISTER_URL: "http://127.0.0.1:9/api/consoles/register",
+  MENTAT_LINK_AUTO_INVITE_START_URL: "http://127.0.0.1:9/api/consoles/auto-invite/start",
+  MENTAT_LINK_CONFIRMATION_STATUS_URL: "http://127.0.0.1:9/api/consoles/auto-invite/confirmation-status",
+  AUTO_INVITE_DISCORD_REDIRECT_URI: "http://127.0.0.1:9/api/consoles/auto-invite/callback",
+  AUTO_INVITE_DISCORD_CLIENT_ID: "123456789012345678"
+};
+
 function startConsole(port, tempDir, extraEnv = {}, nodeArgs = []) {
   const child = spawn(process.execPath, [...nodeArgs, "server.js"], {
     cwd: apiRoot,
@@ -59,6 +71,7 @@ function startConsole(port, tempDir, extraEnv = {}, nodeArgs = []) {
       ADMIN_BIND_PORT: String(port),
       ADMIN_PASSWORD,
       ADMIN_SECURE_COOKIES: "0",
+      ...FAKE_HOSTED_SERVICE_ENV,
       ...extraEnv
     },
     stdio: ["ignore", "pipe", "pipe"]
@@ -281,7 +294,7 @@ test("POST .../auto-invite/start succeeds end-to-end: silently enables the hoste
   const tempDir = mkdtempSync(join(tmpdir(), "auto-invite-routes-e2e-success-"));
   const console_ = startConsole(port, tempDir, {
     MENTAT_LINK_AUTO_INVITE_START_URL: `http://127.0.0.1:${mentatLinkPort}/api/consoles/auto-invite/start`,
-    AUTO_INVITE_DISCORD_REDIRECT_URI: "https://mentat-link.darkdante.org/api/consoles/auto-invite/callback"
+    AUTO_INVITE_DISCORD_REDIRECT_URI: "https://hosted.example.test/api/consoles/auto-invite/callback"
   });
   const mentatLink = await startFakeMentatLinkStart(mentatLinkPort, { state: "real-mentat-state-value" });
   try {
@@ -302,7 +315,7 @@ test("POST .../auto-invite/start succeeds end-to-end: silently enables the hoste
     assert.match(body.authorizeUrl || "", /^https:\/\/discord\.com\/oauth2\/authorize/);
     const authorizeUrl = new URL(body.authorizeUrl);
     assert.equal(authorizeUrl.searchParams.get("state"), "real-mentat-state-value", "must use mentat's own minted state, not a fresh one of Core's own");
-    assert.equal(authorizeUrl.searchParams.get("redirect_uri"), "https://mentat-link.darkdante.org/api/consoles/auto-invite/callback");
+    assert.equal(authorizeUrl.searchParams.get("redirect_uri"), "https://hosted.example.test/api/consoles/auto-invite/callback");
 
     const stateCookie = cookieFrom(res.headers.getSetCookie() || [], "auto_invite_state");
     assert.equal(stateCookie, "real-mentat-state-value", "the state cookie must carry the exact same value that round-trips through Discord and back");

@@ -5,18 +5,12 @@
 // via direct function calls on the underlying modules
 // (hostedBotOAuth.test.js, hostedBotOAuthPolicy.test.js).
 //
-// Fix round 1 note: `mentat-backend.darkdante.org` (the URL these routes
-// forward registration to) was confirmed, during this round's own test
-// authoring, to be a REAL, LIVE, reachable production hostname from this
-// dev/CI environment (a direct `curl` to it returns a real response) -- not
-// a dead/placeholder domain. That makes "assert no outbound call was made"
-// a genuine safety property, not just a coverage nice-to-have: a test that
-// only argued this in a comment could not tell a correct implementation
-// apart from a regressed one that actually reached the live service. Every
+// Note: the hosted bot service's registration endpoint (the URL these routes
+// forward registration to) has no built-in default; it comes from
+// `config.mentatBackendRegisterUrl` (`MENTAT_BACKEND_REGISTER_URL`). Every
 // test below that needs to prove "zero outbound calls" does so against a
-// real local listener, via `config.mentatBackendRegisterUrl`'s test-only
-// env override (`MENTAT_BACKEND_REGISTER_URL`, added in config.js this same
-// round) -- never against the real hardcoded default.
+// real local listener set through that variable, so the claim is an
+// observed fact, not an inference.
 
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -136,8 +130,7 @@ function startHostedBotFakeDiscord(port, { userId = USER_ID, guilds = [{ id: HOM
 
 // Fake mentat-backend registration endpoint -- a real, local, listening
 // server whose hit count is directly observable, standing in for the real
-// (live, reachable) mentat-backend.darkdante.org via the
-// MENTAT_BACKEND_REGISTER_URL test-only env override. Every test that needs
+// hosted bot service via the MENTAT_BACKEND_REGISTER_URL env variable. Every test that needs
 // to prove "no outbound call was made" asserts against `hits()` here,
 // rather than arguing absence in a comment.
 // `statuses`, when given, overrides `status` per-hit (1st hit gets
@@ -165,6 +158,18 @@ function startFakeMentatBackend(port, { status = 200, body = { ok: true }, statu
   return new Promise((resolve) => server.listen(port, "127.0.0.1", () => resolve({ server, hits: () => hitCount, requests: () => requests })));
 }
 
+// The hosted bot service has no built-in default, so every console this file
+// starts is given the full set pointing at an unused local port (a test that
+// needs a live fake listener overrides the one it uses; a test of the
+// not-configured path lives in hostedServiceNotConfigured.integration.test.js).
+const FAKE_HOSTED_SERVICE_ENV = {
+  MENTAT_BACKEND_REGISTER_URL: "http://127.0.0.1:9/api/consoles/register",
+  MENTAT_LINK_AUTO_INVITE_START_URL: "http://127.0.0.1:9/api/consoles/auto-invite/start",
+  MENTAT_LINK_CONFIRMATION_STATUS_URL: "http://127.0.0.1:9/api/consoles/auto-invite/confirmation-status",
+  AUTO_INVITE_DISCORD_REDIRECT_URI: "http://127.0.0.1:9/api/consoles/auto-invite/callback",
+  AUTO_INVITE_DISCORD_CLIENT_ID: "123456789012345678"
+};
+
 function startConsole(port, tempDir, extraEnv = {}) {
   const child = spawn(process.execPath, ["server.js"], {
     cwd: apiRoot,
@@ -174,6 +179,7 @@ function startConsole(port, tempDir, extraEnv = {}) {
       ADMIN_BIND_PORT: String(port),
       ADMIN_PASSWORD,
       ADMIN_SECURE_COOKIES: "0",
+      ...FAKE_HOSTED_SERVICE_ENV,
       ...extraEnv
     },
     stdio: ["ignore", "pipe", "pipe"]
@@ -283,10 +289,8 @@ test("hosted-bot/register requires owner tier -- an admin-tier session gets a re
     DISCORD_OAUTH_OWNER_ALLOWLIST: "",
     // This admin signs in without Discord two-factor, which the default now requires.
     DISCORD_OAUTH_REQUIRE_MFA_TIERS: "none",
-    // Test-only override (config.js, fix round 1) -- points the route's
-    // outbound call at our own local listener instead of the real, live
-    // mentat-backend.darkdante.org, so "zero hits" below is a real,
-    // observed fact, not an inference.
+    // Points the route's outbound call at our own local listener, so "zero
+    // hits" below is a real, observed fact, not an inference.
     MENTAT_BACKEND_REGISTER_URL: `http://127.0.0.1:${mentatPort}/api/consoles/register`
   });
   const discordServer = await startFakeDiscord(discordPort);
@@ -655,7 +659,7 @@ test("hosted-bot/register rejects a guildId the caller does not own with 403, an
     // The caller genuinely completed OAuth and has a real, live pending
     // registration entry -- but requests a guildId that was never in
     // their owned-guilds set. This must be rejected, and must never reach
-    // the outbound call to mentat-backend.
+    // the outbound call to the hosted bot service.
     const register = await fetch(`http://127.0.0.1:${consolePort}/api/integrations/discord/hosted-bot/register`, {
       method: "POST",
       headers: {

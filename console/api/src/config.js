@@ -413,46 +413,30 @@ export function loadConfig() {
     discordHostedBotOAuthClientId: process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_ID || "",
     discordHostedBotOAuthClientSecret: readInlineOrFile(process.env.DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-hosted-bot-oauth-client-secret.txt")),
     discordHostedBotOAuthRedirectUri: process.env.DISCORD_HOSTED_BOT_OAUTH_REDIRECT_URI || "",
-    // The hosted mentat bot's console-registration endpoint (the default
-    // hosted endpoint). Overridable so an integration test can point this at a
-    // local fake listener, which lets a test prove that no outbound call was
-    // made without risking a real request to the hosted service. An operator
-    // does not need to set this in a normal deployment, so it is not
-    // documented in .env.example.
-    mentatBackendRegisterUrl: process.env.MENTAT_BACKEND_REGISTER_URL || "https://mentat-backend.darkdante.org/api/consoles/register",
-    // The fully-automated auto-invite flow's own two endpoints, deliberately
-    // separate config values from mentatBackendRegisterUrl above (that one
-    // is the OLD flow's direct-to-mentat-backend call; this flow calls
-    // mentat-LINK's proxy instead, so mentat-link's requireProxySecret
-    // hop-auth header gets attached automatically -- Core itself never
-    // needs to hold MENTAT_PROXY_SHARED_SECRET). Same test-only override
-    // reasoning as mentatBackendRegisterUrl: mentat-link.darkdante.org is a
-    // real, live, reachable hostname this dev/CI environment could
-    // otherwise accidentally hit.
-    mentatLinkAutoInviteStartUrl: process.env.MENTAT_LINK_AUTO_INVITE_START_URL || "https://mentat-link.darkdante.org/api/consoles/auto-invite/start",
-    // The completion-signal poll target -- same "Core never holds
-    // MENTAT_PROXY_SHARED_SECRET" reasoning as mentatLinkAutoInviteStartUrl
-    // above, and the same test-only override need (mentat-link.darkdante.org
-    // is a real, live, reachable hostname).
-    mentatLinkConfirmationStatusUrl: process.env.MENTAT_LINK_CONFIRMATION_STATUS_URL || "https://mentat-link.darkdante.org/api/consoles/auto-invite/confirmation-status",
-    // The redirect_uri embedded in the Discord authorize URL this flow
-    // builds -- a FIXED value (mentat-link's own callback route), unlike
-    // the OLD flow's operator-configured discordHostedBotOAuthRedirectUri.
-    // There is exactly one correct value in every real deployment (the
-    // operator never configures anything Discord-related for this path), so
-    // this is env-overridable for tests only, not documented in .env.example
-    // as an operator-facing setting.
-    autoInviteDiscordRedirectUri: process.env.AUTO_INVITE_DISCORD_REDIRECT_URI || "https://mentat-link.darkdante.org/api/consoles/auto-invite/callback",
+    // The hosted bot service's endpoints. An operator who uses a hosted bot
+    // service sets these five values (the register URL, the auto-invite start
+    // URL, the confirmation-status URL, the Discord redirect URI and the
+    // Discord Application ID); there is no built-in default, so a console
+    // that leaves them empty refuses the hosted-bot routes cleanly (see
+    // hostedServiceConfigured() in integrations/discord/autoInvite.js).
+    // Tests point them at a local fake listener.
+    // Console-registration endpoint (the direct registration call).
+    mentatBackendRegisterUrl: process.env.MENTAT_BACKEND_REGISTER_URL || "",
+    // The auto-invite flow's start endpoint. It is a separate value from the
+    // register URL above because this flow calls the service's proxy, which
+    // attaches its own hop-auth header, so the console never needs to hold the
+    // proxy's shared secret.
+    mentatLinkAutoInviteStartUrl: process.env.MENTAT_LINK_AUTO_INVITE_START_URL || "",
+    // The completion-signal poll target (same proxy and same reasoning as the
+    // start endpoint above).
+    mentatLinkConfirmationStatusUrl: process.env.MENTAT_LINK_CONFIRMATION_STATUS_URL || "",
+    // The redirect_uri embedded in the Discord authorize URL this flow builds
+    // (the hosted service's own callback route).
+    autoInviteDiscordRedirectUri: process.env.AUTO_INVITE_DISCORD_REDIRECT_URI || "",
     // The Discord Application ID the one-click consent screen
-    // (autoInvite.js's buildAutoInviteAuthorizeUrl()) authorizes against. The
-    // default is the Application of the standard hosted bot, which is the
-    // correct value for every normal deployment (the operator never
-    // configures anything Discord-related for the hosted path). It is
-    // env-overridable, matching every other hosted-bot config value, so a
-    // self-hoster running their own hosted-bot backend can point this flow at
-    // their own Discord Application instead of one tied to a single
-    // organization.
-    autoInviteDiscordClientId: process.env.AUTO_INVITE_DISCORD_CLIENT_ID || "1546203607807041697",
+    // (autoInvite.js's buildAutoInviteAuthorizeUrl()) authorizes against: the
+    // application of the hosted bot the operator chose to use.
+    autoInviteDiscordClientId: process.env.AUTO_INVITE_DISCORD_CLIENT_ID || "",
     discordOAuthApiBaseUrl: process.env.DISCORD_OAUTH_BASE_URL || "https://discord.com/api/v10",
     discordOAuthAllowOwnerBootstrap: process.env.DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP === "1",
     discordOAuthOwnerAllowlist: String(process.env.DISCORD_OAUTH_OWNER_ALLOWLIST || "").split(",").map((item) => item.trim()).filter((item) => /^\d{17,19}$/.test(item)),

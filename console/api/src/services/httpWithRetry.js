@@ -4,7 +4,7 @@
 // community-catalog fetch has a timeout but falls back to a stale cache on
 // failure, rather than retrying the request itself) -- this is new,
 // standalone code, reused wherever this exact policy is needed (currently:
-// Core's call to mentat-backend.darkdante.org for hosted-bot registration).
+// Core's call to the hosted bot service for hosted-bot registration).
 const DEFAULT_TIMEOUT_MS = 15000;
 const METHODS_SAFE_TO_REPEAT = new Set(["GET", "HEAD", "OPTIONS"]);
 

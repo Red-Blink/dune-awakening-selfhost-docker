@@ -5,6 +5,7 @@ import { discordAdapterEnabled, discordRoleMappingFromEnv } from "./adapter.js";
 import { readDiscordBotApiToken } from "./routes.js";
 import { updateEnvFileValues } from "../../services/envFile.js";
 import { MANAGED_ENV_KEYS, HOSTED_BOT_CLIENT_SECRET_KEY, applySavedDiscordSettings } from "./managedEnv.js";
+import { hostedServiceConfigured } from "./autoInvite.js";
 
 const SNOWFLAKE_PATTERN = /^\d{15,21}$/;
 const DEFAULT_TOKEN_FILE = "runtime/secrets/discord-adapter-token.txt";
@@ -84,7 +85,11 @@ export function readDiscordBotSettingsState(config) {
     // hostedBotOAuthClientId above). Lets the frontend build its "Add to
     // Discord" invite link from the real, possibly overridden backend value
     // instead of hardcoding the default a second time.
-    autoInviteDiscordClientId: config.autoInviteDiscordClientId
+    autoInviteDiscordClientId: config.autoInviteDiscordClientId,
+    // False while the hosted bot service's endpoints are not set on this
+    // console (they have no built-in default); the wizard then shows a plain
+    // note instead of offering a hosted action that would be refused.
+    hostedServiceConfigured: hostedServiceConfigured(config)
   };
 }
 

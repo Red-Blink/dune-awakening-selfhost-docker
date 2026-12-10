@@ -1452,6 +1452,8 @@ Ops responses are bounded by `DUNE_OPS_QUERY_TIMEOUT_MS` (default 5000) and `DUN
 | GET | `/api/integrations/discord/hosted-bot/auto-invite/complete` | Popup return leg reached via mentat-link's signed bounce page; verifies the double-submit state cookie and renders a small page that `postMessage`s the outcome (`ok`/`guildName`/`reason`/`reclaimed`/`confirmationId`) back to the opener before closing | `settings:discord-bot-hosted-oauth` | owner |
 | GET | `/api/integrations/discord/hosted-bot/auto-invite/confirmation-status` | Completion-signal poll: forwards `confirmationId` to mentat-link's own `/confirmation-status` proxy and returns `{status, guildName?}`; on `status: "confirmed"`, persists the connected guild the same way the old `/register` route does | `settings:discord-bot-hosted-oauth` | owner |
 
+The hosted bot service's endpoints have no built-in default. When they are not set, `POST /api/integrations/discord/hosted-bot/register` (needs `MENTAT_BACKEND_REGISTER_URL`), `POST /api/integrations/discord/hosted-bot/auto-invite/start` (needs `MENTAT_LINK_AUTO_INVITE_START_URL`, `AUTO_INVITE_DISCORD_REDIRECT_URI` and `AUTO_INVITE_DISCORD_CLIENT_ID`) and `GET /api/integrations/discord/hosted-bot/auto-invite/confirmation-status` (needs `MENTAT_LINK_CONFIRMATION_STATUS_URL`) answer `503` with `{ "error": "The hosted bot service is not configured on this console. Ask the console owner to set it up.", "reason": "hosted_service_not_configured" }` before doing any other work or making any outbound request. `GET /api/settings/discord-bot` reports `hostedServiceConfigured` (`true` only when all five are set).
+
 ---
 
 ## Implementation Details

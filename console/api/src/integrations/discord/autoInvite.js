@@ -15,10 +15,8 @@ const AUTO_INVITE_DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 // value exactly, so it is not a new permission grant.
 //
 // clientId is a caller-supplied parameter, not a bare module constant: pass
-// config.autoInviteDiscordClientId, which defaults to the Discord Application
-// of the standard hosted bot (the correct value for a normal deployment) but
-// is env-overridable for a self-hoster running their own hosted-bot backend,
-// matching every other hosted-bot config value's own pattern.
+// config.autoInviteDiscordClientId, the Discord Application ID of the hosted
+// bot service the operator uses. It has no built-in default (see config.js).
 export function buildAutoInviteAuthorizeUrl({ redirectUri, state, clientId }) {
   const url = new URL(AUTO_INVITE_DISCORD_AUTHORIZE_URL);
   url.searchParams.set("client_id", clientId);
@@ -28,6 +26,38 @@ export function buildAutoInviteAuthorizeUrl({ redirectUri, state, clientId }) {
   url.searchParams.set("response_type", "code");
   url.searchParams.set("permissions", "128");
   return url.toString();
+}
+
+// The hosted bot service is the operator's own choice: its endpoints come from
+// config (empty by default). Each hosted route refuses cleanly, before doing
+// any other work or any outbound request, when what it needs is empty.
+export const HOSTED_SERVICE_NOT_CONFIGURED_REASON = "hosted_service_not_configured";
+export const HOSTED_SERVICE_NOT_CONFIGURED_MESSAGE = "The hosted bot service is not configured on this console. Ask the console owner to set it up.";
+
+function hasValue(value) {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+// The direct registration route needs the register URL.
+export function hostedRegisterConfigured(config) {
+  return hasValue(config?.mentatBackendRegisterUrl);
+}
+
+// The auto-invite start route needs the start URL, the redirect URI and the
+// Discord Application ID.
+export function hostedAutoInviteStartConfigured(config) {
+  return hasValue(config?.mentatLinkAutoInviteStartUrl) && hasValue(config?.autoInviteDiscordRedirectUri) && hasValue(config?.autoInviteDiscordClientId);
+}
+
+// The confirmation-status route needs the status URL.
+export function hostedConfirmationStatusConfigured(config) {
+  return hasValue(config?.mentatLinkConfirmationStatusUrl);
+}
+
+// True only when every hosted-service value is set: this is what the settings
+// state reports to the web wizard.
+export function hostedServiceConfigured(config) {
+  return hostedRegisterConfigured(config) && hostedAutoInviteStartConfigured(config) && hostedConfirmationStatusConfigured(config);
 }
 
 const AUTO_INVITE_PENDING_TTL_MS = 20 * 60 * 1000;
@@ -58,7 +88,7 @@ const AUTO_INVITE_MAX_PENDING = 256;
 // simpler and no less secure: an attacker would need to forge a cookie
 // matching a state value that ALSO exists as a genuine entry in this
 // store, which only happens for a state this route itself actually
-// issued via a real call to mentat-link.
+// issued via a real call to the hosted bot service.
 export function createAutoInvitePendingStateStore({
   now = () => Date.now(),
   ttlMs = AUTO_INVITE_PENDING_TTL_MS,

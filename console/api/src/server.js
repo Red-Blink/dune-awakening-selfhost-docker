@@ -77,7 +77,7 @@ import { analyzeServerTransfer, applyServerTransfer, databasesUnavailable, norma
 import { normalizeSshSettings, openSourceTunnel } from "./sourceTunnel.js";
 import { handleDiscordAdapterRoute, isDiscordAdapterRoute, readDiscordBotApiToken } from "./integrations/discord/routes.js";
 import { fetchOwnedDiscordGuilds, createPendingRegistrationStore, hostedBotOAuthStateCookie, clearHostedBotOAuthStateCookie, hostedBotRegistrationHandleCookie, clearHostedBotRegistrationHandleCookie, hostedBotOAuthReturnPage, HOSTED_BOT_OAUTH_RETURN_SCRIPT } from "./integrations/discord/hostedBotOAuth.js";
-import { buildAutoInviteAuthorizeUrl, createAutoInvitePendingStateStore, autoInviteStateCookie, clearAutoInviteStateCookie, autoInviteCompletePage, AUTO_INVITE_COMPLETE_SCRIPT, autoInviteConfirmationIdCookie, clearAutoInviteConfirmationIdCookie } from "./integrations/discord/autoInvite.js";
+import { buildAutoInviteAuthorizeUrl, createAutoInvitePendingStateStore, autoInviteStateCookie, clearAutoInviteStateCookie, autoInviteCompletePage, AUTO_INVITE_COMPLETE_SCRIPT, autoInviteConfirmationIdCookie, clearAutoInviteConfirmationIdCookie, hostedRegisterConfigured, hostedAutoInviteStartConfigured, hostedConfirmationStatusConfigured, HOSTED_SERVICE_NOT_CONFIGURED_REASON, HOSTED_SERVICE_NOT_CONFIGURED_MESSAGE } from "./integrations/discord/autoInvite.js";
 import { inlineScriptHeaders } from "./http/inlineScriptPolicy.js";
 import { fetchJsonWithTimeoutAndRetry } from "./services/httpWithRetry.js";
 import { handleI18nRoute, isPublicOrMeshI18nRoute } from "./services/i18nService.js";
@@ -2969,6 +2969,10 @@ async function handleApi(req, res) {
   }
 
   if (path === "/api/integrations/discord/hosted-bot/register" && req.method === "POST") {
+    // Refused first (right after the owner gate), before anything else runs:
+    // this console has no hosted bot service set up, so there is nothing to
+    // register with and no request may go out.
+    if (!hostedRegisterConfigured(config)) return refuseHostedServiceNotConfigured(req, res, "hosted-bot.register");
     // Fail-closed, cheapest check first: never do any work -- reading
     // cookies, consuming the pending registration, or calling out to
     // mentat-backend -- unless this console has opted into the hosted
@@ -3071,6 +3075,10 @@ async function handleApi(req, res) {
   // Dispatched here, alongside the hosted-bot registration routes above; both
   // flows coexist.
   if (path === "/api/integrations/discord/hosted-bot/auto-invite/start" && req.method === "POST") {
+    // Refused before the body is read, the adapter is enabled or any other
+    // work is done: without the hosted bot service's endpoints this flow
+    // cannot run, and nothing may be changed or sent.
+    if (!hostedAutoInviteStartConfigured(config)) return refuseHostedServiceNotConfigured(req, res, "hosted-bot.auto-invite.start");
     const body = await readJson(req);
     const consoleUrl = String(body.consoleUrl || "");
 
@@ -3261,6 +3269,9 @@ async function handleApi(req, res) {
   // to mentat-link's own /confirmation-status proxy (no
   // MENTAT_PROXY_SHARED_SECRET on Core's side, as for /auto-invite/start above).
   if (path === "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status" && req.method === "GET") {
+    // Refused before the cookie check, like the other hosted routes: with no
+    // status endpoint set there is nothing to poll.
+    if (!hostedConfirmationStatusConfigured(config)) return refuseHostedServiceNotConfigured(sanitizedUrl(req, "/api/integrations/discord/hosted-bot/auto-invite/confirmation-status"), res, "hosted-bot.auto-invite.confirmation-status");
     const confirmationId = String(url.searchParams.get("confirmationId") || "");
     if (!confirmationId) {
       return json(res, 400, { error: "confirmationId is required" });
@@ -10086,6 +10097,13 @@ async function readJson(req) {
 // the hosted-bot call site its own clearly-named call, not to add logic.
 function readDiscordAdapterTokenForHostedBot(config) {
   return readDiscordBotApiToken(config);
+}
+
+// The one clean refusal for a hosted-bot route when this console has no hosted
+// bot service set up (its endpoints have no built-in default).
+function refuseHostedServiceNotConfigured(req, res, action) {
+  audit(config, req, action, { ok: false, reason: HOSTED_SERVICE_NOT_CONFIGURED_REASON });
+  return json(res, 503, { error: HOSTED_SERVICE_NOT_CONFIGURED_MESSAGE, reason: HOSTED_SERVICE_NOT_CONFIGURED_REASON });
 }
 
 function auditHostedBotTokenReplaced(req, reason) {
