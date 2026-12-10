@@ -1291,6 +1291,9 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   //   neither             -- full reset, for a mount or an explicit refresh
   //                          where there is nothing pending to protect.
   async function loadSietches(options: { preserveDrafts?: boolean; writtenPartitionIds?: string[] } = {}) {
+    // GET /api/sietches needs sietches:read, which a maps:read role may not hold;
+    // asking anyway fails on mount and after every task.
+    if (!consoleAccess.can("sietches:read")) return;
     const [list, dimensions, ids] = await Promise.all([mapsApi.sietches(), mapsApi.sietchDimensions("Survival_1"), mapsApi.sietchDimensions("Survival_1", true)]);
     // A non-zero exit still answers 200 with empty stdout, so a failed command
     // is only visible in exitCode. Discard its output rather than parsing

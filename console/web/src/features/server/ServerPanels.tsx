@@ -638,9 +638,9 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
           </dl>
           <div className="action-row">
             <button className={loading ? "refresh-status-button refreshing" : "refresh-status-button"} disabled={refreshDisabled} onClick={() => refresh(undefined, { fresh: true })}>{loading ? <span className="loading-dots">Refreshing</span> : "Refresh Status"}</button>
-            <PermissionGate action="server:start"><PermissionGate action="server:start"><button disabled={startDisabled} title={controlsState.running ? "Battlegroup is already running." : ""} onClick={() => runServerAction("start")}><Play size={16} /> Start</button></PermissionGate></PermissionGate>
-            <PermissionGate action="server:stop"><PermissionGate action="server:stop"><button className="danger-button" disabled={stopDisabled} onClick={() => runServerAction("stop")}>Stop</button></PermissionGate></PermissionGate>
-            <PermissionGate action="server:restart"><PermissionGate action="server:restart"><button disabled={restartDisabled} onClick={() => runServerAction("restart")}>Restart Battlegroup</button></PermissionGate></PermissionGate>
+            <PermissionGate action="server:start"><button disabled={startDisabled} title={controlsState.running ? "Battlegroup is already running." : ""} onClick={() => runServerAction("start")}><Play size={16} /> Start</button></PermissionGate>
+            <PermissionGate action="server:stop"><button className="danger-button" disabled={stopDisabled} onClick={() => runServerAction("stop")}>Stop</button></PermissionGate>
+            <PermissionGate action="server:restart"><button disabled={restartDisabled} onClick={() => runServerAction("restart")}>Restart Battlegroup</button></PermissionGate>
           </div>
           <StatusFreshness sampledAtMs={sampledAtMs} />
           <PendingRefillNote />
@@ -1530,10 +1530,10 @@ export function ServerPanel(props: {
           <PendingRefillNote />
           {taskResult && <HomeTaskResultCard result={taskResult} />}
           <div className="action-line restart-service-line">
-            <label className="compact-select">Restart Service<select value={service} onChange={(event) => setService(event.target.value)}>
+            <PermissionGate action="server:restart-service"><label className="compact-select">Restart Service<select value={service} onChange={(event) => setService(event.target.value)}>
               {RESTARTABLE_SERVICES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select></label>
-            <PermissionGate action="server:restart-service"><button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={restartSelectedService}>Restart Service</button></PermissionGate>
+            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={restartSelectedService}>Restart Service</button></PermissionGate>
             {serviceRestartResult && <span className={`inline-task-result result-${serviceRestartResult.status === "succeeded" ? "ok" : serviceRestartResult.status === "failed" ? "fail" : "running"}`}>
               <strong className={serviceRestartResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(serviceRestartResult.title, serviceRestartResult.status === "running")}</strong>
             </span>}
