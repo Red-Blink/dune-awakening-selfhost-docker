@@ -367,6 +367,40 @@ const GET_BUCKET_ALLOWLIST = [
 ];
 const allowlistedGet = (path) => GET_BUCKET_ALLOWLIST.some(({ pattern }) => pattern.test(path));
 
+function handleApiBody(source) {
+  const start = source.indexOf("async function handleApi(req, res) {");
+  assert.ok(start > 0, "handleApi was not found -- this guard would silently pass");
+  let depth = 0;
+  for (let i = source.indexOf("{", start); i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}" && --depth === 0) return source.slice(start, i);
+  }
+  throw new Error("handleApi body was not parseable");
+}
+
+// A dispatch line serves GET when it carries no method guard, or a guard for GET.
+// Lines guarded only for another method are skipped, as are lines that mention no path.
+function dispatchedGetPaths(source) {
+  const exact = new Set();
+  const patterns = new Set();
+  let skippedPatterns = 0;
+  for (const line of handleApiBody(source).split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("if (path")) continue;
+    const guards = [...trimmed.matchAll(/req\.method === "([A-Z]+)"/g)].map((m) => m[1]);
+    if (guards.length && !guards.includes("GET")) continue;
+    for (const m of trimmed.matchAll(/path === "(\/api\/[^"]*)"/g)) exact.add(m[1]);
+    for (const m of trimmed.matchAll(/path\.match\(\/\^([^$]+)\$\/\)/g)) {
+      // Turn the pattern into one sample path; anything fancier than a plain
+      // segment placeholder is counted, not guessed at.
+      const sample = m[1].replace(/\\\//g, "/").replace(/\[\^\/\]\+/g, "sample").replace(/\\d\+/g, "1");
+      if (/[\\()\[\]?|*+{}]/.test(sample)) skippedPatterns++;
+      else patterns.add(sample);
+    }
+  }
+  return { paths: [...exact, ...patterns].sort(), skippedPatterns };
+}
+
 // Explicit = its own ROUTE_ACTIONS entry, or a method-aware pattern entry. Resolving
 // only through REGEX_ACTIONS / REGEX_ACTIONS_BY_METHOD prefix buckets is not.
 function hasExplicitGetAction(path) {
