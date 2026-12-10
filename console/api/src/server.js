@@ -71,7 +71,7 @@ import { handleI18nRoute, isPublicOrMeshI18nRoute } from "./services/i18nService
 import { discordAdapterEnabled } from "./integrations/discord/adapter.js";
 import { initializeDiscordAdapterSchema } from "./integrations/discord/schema.js";
 import { actionForRoute, ROUTE_ACTIONS } from "./actions.js";
-import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, playerAppearance, vehicleAppearance } from "./appearance.js";
+import { AppearanceError, appearanceCacheMs, createAppearanceGate, createBaseAppearanceReader, isDatabaseUnavailable, isStatementTimeout, parseEntityId, playerAppearance, vehicleAppearance } from "./appearance.js";
 import { evaluate, loadPolicies, getAllPolicies, setPolicies, allKnownActions } from "./policy.js";
 import { customizationGrantOutcome, liveItemGrantOk, liveItemGrantPublished, liveItemGrantWarning, summarizeCustomizationGrantResults } from "./grantResults.js";
 import { primeMessageOfTheDayOnlineState, readMessageOfTheDay, recordMessageOfTheDayScanFailure, restoreMessageOfTheDay, runMessageOfTheDayScan, saveMessageOfTheDay } from "./services/messageOfTheDay.js";
@@ -332,8 +332,8 @@ const combatAvailability = createCombatAvailability(config, db);
 // dashboard polling many bases off the shared connection pool. 0 turns the cache
 // off (ADMIN_APPEARANCE_BASE_CACHE_MS, parsed in appearance.js). The gate caps how
 // many appearance answers hold a pooled connection at once.
-const readBaseAppearance = createBaseAppearanceReader({ ttlMs: appearanceCacheMs(process.env.ADMIN_APPEARANCE_BASE_CACHE_MS) });
 const runAppearanceGated = createAppearanceGate();
+const readBaseAppearance = createBaseAppearanceReader({ ttlMs: appearanceCacheMs(process.env.ADMIN_APPEARANCE_BASE_CACHE_MS), run: runAppearanceGated });
 const appearanceWarned = new Map();
 // One line per cause per minute, so an outage is visible in the log without a
 // line for every poll.
@@ -6673,9 +6673,12 @@ async function appearanceRoute(res, path, kind) {
   try {
     let raw;
     try { raw = decodeURIComponent(path.split("/")[3]); } catch { raw = ""; }
-    const body = await runAppearanceGated(() => kind === "player" ? playerAppearance(db, raw)
-      : kind === "vehicle" ? vehicleAppearance(db, raw)
-        : readBaseAppearance(db, raw));
+    // The id is checked before the gate, so a malformed one is answered 400 even
+    // when the gate is busy. The base reader takes its own place in the gate,
+    // and only for a read that is not cached or already running.
+    const id = parseEntityId(raw, kind === "player" ? "player id" : kind === "vehicle" ? "vehicle id" : "base id");
+    const body = kind === "base" ? await readBaseAppearance(db, id)
+      : await runAppearanceGated(() => kind === "player" ? playerAppearance(db, id) : vehicleAppearance(db, id));
     return json(res, 200, body, APPEARANCE_HEADERS);
   } catch (error) {
     if (error instanceof AppearanceError) {

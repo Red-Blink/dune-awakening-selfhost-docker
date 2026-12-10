@@ -141,7 +141,7 @@ test("real PostgreSQL: actors without a class column still answers from the stor
     assert.deepEqual(world.capabilities, { look: true, partDyes: true }, "stored tables carry a look column, so the look section stays supported");
     assert.equal(world.look, null, "a vehicle with no stored record has no readable look");
     const stored = await vehicleAppearance(db, String(STORED_RECOVERED));
-    assert.ok(typeof stored.look === "string" || stored.look === null);
+    assert.equal(stored.look, "MTX_Stored_Recovered");
     await rejectsWith(vehicleAppearance(db, "999999"), 404, "unknown vehicle");
   }, { prepare: (pool) => pool.query("alter table dune.actors drop column class") });
 });
@@ -185,10 +185,10 @@ test("real PostgreSQL: the worn list is ordered worn-then-loadout by position an
     const body = await playerAppearance(db, "9811");
     assert.equal(body.worn.length, WORN_CAP);
     const expected = [
-      ...Array.from({ length: 150 }, (_, i) => ({ slot: "worn", template: `Worn_${String(i + 1).padStart(3, "0")}` })),
-      ...Array.from({ length: WORN_CAP - 150 }, (_, i) => ({ slot: "loadout", template: `Load_${String(i + 1).padStart(3, "0")}` }))
+      ...Array.from({ length: 150 }, (_, i) => ({ source: "worn", template: `Worn_${String(i + 1).padStart(3, "0")}` })),
+      ...Array.from({ length: WORN_CAP - 150 }, (_, i) => ({ source: "loadout", template: `Load_${String(i + 1).padStart(3, "0")}` }))
     ];
-    assert.deepEqual(body.worn.map((entry) => ({ slot: entry.slot, template: entry.template })), expected);
+    assert.deepEqual(body.worn.map((entry) => ({ source: entry.source, template: entry.template })), expected);
   }, {
     prepare: (pool) => pool.query(`
       insert into dune.actors (id, class, properties, owner_account_id, map, partition_id) values

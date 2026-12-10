@@ -9,6 +9,7 @@ import {
   MAX_BASE_CACHE_MS,
   appearanceCacheMs,
   createAppearanceGate,
+  createBaseAppearanceReader,
   isDatabaseUnavailable,
   isSafeName,
   isStatementTimeout,
@@ -158,4 +159,33 @@ test("the documentation names the operator settings, the caps, the busy answer a
   for (const text of ["ADMIN_APPEARANCE_BASE_CACHE_MS", "ADMIN_APPEARANCE_STATEMENT_TIMEOUT_MS", "retry-after: 2", "At most 200 entries", "at most 100 entries", "Unknown Building", "**Upgrade note.**", "`HEAD` and `OPTIONS` are not supported"]) {
     assert.ok(section.includes(text), `the Appearance section does not mention: ${text}`);
   }
+});
+
+test("a queued request that waits too long is turned away, and its place is freed", async () => {
+  const gate = createAppearanceGate({ active: 1, queued: 2, waitMs: 20 });
+  let release;
+  const holder = gate(() => new Promise((resolve) => { release = resolve; }));
+  await tick();
+  await assert.rejects(gate(async () => "never"), (error) => error instanceof AppearanceBusyError && error.statusCode === 503 && error.retryAfter === 2);
+  // The abandoned waiter left the queue: a later request still gets the slot once it is free.
+  const later = gate(async () => "later");
+  release("done");
+  assert.equal(await holder, "done");
+  assert.equal(await later, "later");
+});
+
+test("the base reader takes a gate slot only for a read it has to make", async () => {
+  let runs = 0;
+  const db = { async query(sql) { return /to_regclass/.test(sql) ? { rows: [{ exists: false }] } : { rows: [] }; } };
+  const reader = createBaseAppearanceReader({ ttlMs: 60000, run: (fn) => { runs += 1; return fn(); } });
+  const first = await reader(db, "10");
+  assert.equal(runs, 1, "the first read went through the gate");
+  assert.equal(await reader(db, "10"), first);
+  assert.equal(runs, 1, "the cached answer did not take a slot");
+  assert.throws(() => reader(db, "nope"), AppearanceError);
+  assert.equal(runs, 1, "a malformed id did not take a slot");
+  const uncached = createBaseAppearanceReader({ ttlMs: 0, run: (fn) => { runs += 1; return fn(); } });
+  await uncached(db, "10");
+  await uncached(db, "10");
+  assert.equal(runs, 3, "with the cache off every read takes a slot");
 });

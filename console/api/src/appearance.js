@@ -127,18 +127,30 @@ export class AppearanceBusyError extends AppearanceError {
   }
 }
 
-export function createAppearanceGate({ active = 4, queued = 32 } = {}) {
+// A queued request waits at most `waitMs` for a slot, then is turned away like
+// one that found the queue full, so a client that has gone away cannot hold a
+// place in the queue for the length of several slow statements.
+export const GATE_WAIT_MS = 10000;
+export function createAppearanceGate({ active = 4, queued = 32, waitMs = GATE_WAIT_MS } = {}) {
   let running = 0;
   const waiting = [];
   function release() {
     const next = waiting.shift();
-    if (next) next(); // the slot passes straight to the next waiter
+    if (next) { clearTimeout(next.timer); next.resolve(); } // the slot passes straight to the next waiter
     else running -= 1;
   }
   return async function runGated(fn) {
     if (running >= active) {
       if (waiting.length >= queued) throw new AppearanceBusyError();
-      await new Promise((resolve) => waiting.push(resolve));
+      await new Promise((resolve, reject) => {
+        const waiter = { resolve, timer: undefined };
+        waiter.timer = setTimeout(() => {
+          const index = waiting.indexOf(waiter);
+          if (index >= 0) waiting.splice(index, 1);
+          reject(new AppearanceBusyError());
+        }, waitMs);
+        waiting.push(waiter);
+      });
     } else {
       running += 1;
     }
@@ -289,7 +301,7 @@ export async function playerAppearance(db, id) {
         order by inv.inventory_type, ${order}
         limit ${WORN_CAP}`, [String(player.actorId)]);
       sections.worn = result.rows.map((row) => ({
-        slot: Number(row.inventory_type) === WORN_INVENTORY_TYPE ? "worn" : "loadout",
+        source: Number(row.inventory_type) === WORN_INVENTORY_TYPE ? "worn" : "loadout",
         template: row.template ?? null,
         variant: row.variant ?? null,
         swatch: row.swatch ?? null
@@ -555,7 +567,9 @@ export async function baseAppearance(db, id) {
 // dashboard polling many bases cannot hold the shared connection pool. The key
 // is the base id alone, so a base is never served another base's answer; errors
 // are not cached.
-export function createBaseAppearanceReader({ ttlMs = BASE_CACHE_MS, maxEntries = BASE_CACHE_ENTRIES, now = () => Date.now() } = {}) {
+// `run` wraps only the database read, so a cached answer or one already being
+// read is returned without taking a place in the concurrency gate.
+export function createBaseAppearanceReader({ ttlMs = BASE_CACHE_MS, maxEntries = BASE_CACHE_ENTRIES, now = () => Date.now(), run = (fn) => fn() } = {}) {
   const entries = new Map();
   let cachedDb;
   let cachedGeneration;
@@ -571,10 +585,10 @@ export function createBaseAppearanceReader({ ttlMs = BASE_CACHE_MS, maxEntries =
       cachedDb = db;
       cachedGeneration = schemaCache?.generation;
     }
-    if (restoring || schemaCache?.enabled === false || !(ttlMs > 0)) return baseAppearance(db, key);
+    if (restoring || schemaCache?.enabled === false || !(ttlMs > 0)) return run(() => baseAppearance(db, key));
     const current = entries.get(key);
     if (current && current.expires > now()) return current.promise;
-    const promise = baseAppearance(db, key);
+    const promise = run(() => baseAppearance(db, key));
     const entry = { promise, expires: now() + ttlMs };
     entries.delete(key); // re-insert so the Map's order tracks recency, not first insertion
     entries.set(key, entry);

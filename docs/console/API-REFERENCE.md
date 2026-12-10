@@ -372,7 +372,7 @@ What an entity looks like right now, per entity. Read-only: no write action and 
 
 | Entity | Route | Scope | Returns |
 |---|---|---|---|
-| Player | `GET /api/players/{playerId}/appearance` | `players:read` | `helmetShown`, `eyesOfIbadVisible`, `worn[]` of `{ slot, template, variant, swatch }` |
+| Player | `GET /api/players/{playerId}/appearance` | `players:read` | `helmetShown`, `eyesOfIbadVisible`, `worn[]` of `{ source, template, variant, swatch }` |
 | Vehicle | `GET /api/vehicles/{vehicleId}/appearance` | `vehicles:read` | `look` (paint), `partDyes[]` of `{ swatch, parts }` |
 | Base | `GET /api/bases/{baseId}/appearance` | `bases:read` | `dyed[]` of `{ name, swatch, count }`, `dyes[]` of `{ swatch, count }`, `dyedTruncated`, `dyesTruncated`, `stored` |
 
@@ -398,12 +398,12 @@ Error bodies are `{ "error": "<fixed text>" }`. Every answer the route itself pr
 **Fields.**
 
 - `helmetShown` and `eyesOfIbadVisible` are booleans, or `null` when the game has not recorded the flag for this character.
-- `worn[]` lists equipped item templates: `slot` is `worn` (the equipment slots) or `loadout` (the character's loadout inventory); it is the kind of inventory, not a slot name. `template` is the item's content name (`null` if it is not a usable name); `variant` and `swatch` are `null` when nothing is applied or the stored value is not a usable name. Order: worn before loadout, then by position. At most 200 entries; there is no truncation flag because a character cannot wear that many.
+- `worn[]` lists the equipped items and the loadout items of the character: `source` is `worn` (the equipped-items inventory) or `loadout` (the character's loadout inventory); it says which inventory the item came from, and the data carries no equipment slot name, so a client that needs one maps it from `template`. `template` is the item's content name (`null` if it is not a usable name); `variant` and `swatch` are `null` when nothing is applied or the stored value is not a usable name. Order: worn before loadout, then by position. At most 200 entries; there is no truncation flag because a character cannot wear that many.
 - `look` is the vehicle's paint (`null` for "None" or when none is stored). `partDyes[]` counts parts per dye, biggest first then by name; undyed parts are not listed; at most 100 entries (no truncation flag; a vehicle has far fewer parts).
 - `dyed[]` groups dyed placeables by building type and dye. `name` is the building type, with `Unknown Building` as the fallback. `dyes[]` counts placeables per dye over the whole base. Both lists are ordered biggest first, then by name in byte order. The limits are 500 `dyed` groups and 100 `dyes`. The corresponding truncation flags indicate when those limits are reached. `dyes` counts include placeables from groups omitted from `dyed`. `stored` is `true` when the base has been picked up. Counts exclude holograms and the base's totem. `stored`, `dyedTruncated` and `dyesTruncated` are absent when the sections are unsupported.
 - A base with an unresolved link to its placeables returns empty lists and a reason. A linked base with zero dyed placeables returns `dyed: []`.
 
-Examples (values are invented):
+Examples (the values are illustrative; they are item and dye names of the kind the game uses):
 
 ```json
 {
@@ -411,8 +411,8 @@ Examples (values are invented):
   "helmetShown": true,
   "eyesOfIbadVisible": false,
   "worn": [
-    { "slot": "worn", "template": "Stillsuit_Chest_T2", "variant": "MTX_Atre_CaladanTrenchcoat_Top", "swatch": "StillSCharDyepackWydras" },
-    { "slot": "loadout", "template": "Sword_T3", "variant": null, "swatch": null }
+    { "source": "worn", "template": "Stillsuit_Chest_T2", "variant": "MTX_Atre_CaladanTrenchcoat_Top", "swatch": "StillSCharDyepackWydras" },
+    { "source": "loadout", "template": "Sword_T3", "variant": null, "swatch": null }
   ]
 }
 ```
@@ -461,16 +461,16 @@ Only `GET` is served. Other methods on these paths reach no handler: they answer
 **Limits.**
 
 - The data reads of each answer run in one read-only snapshot with a 5 second statement timeout. The limit is per statement and an answer runs several, so a slow database can take longer than 5 seconds overall; the existence and capability checks that come first run as ordinary reads under the Console's normal 15 second query limit.
-- At most 4 appearance answers run at once, 32 more wait for a slot, and further requests are turned away with `503` and `retry-after: 2`, so a burst cannot use up the database connections the rest of the Console shares.
+- At most 4 appearance answers run at once, 32 more wait for a slot for up to 10 seconds, and further requests (and any that wait longer) are turned away with `503` and `retry-after: 2`, so a burst cannot use up the database connections the rest of the Console shares. A malformed id is answered `400` without taking a place in this queue, and a base answer that is cached or already being read does not take one either.
 - The base route filters placeables to the requested base before reading their actor appearances. It groups them in SQL and can return a cached answer up to 30 seconds old by default. Cached answers are cleared during a database restore and when the Console reconnects to the database. HTTP responses use `no-store`.
-- Two optional environment variables: `ADMIN_APPEARANCE_BASE_CACHE_MS` (the cache lifetime, default `30000`, `0` turns the cache off, held to at most `300000`; a value that is not a number falls back to the default) and `ADMIN_APPEARANCE_STATEMENT_TIMEOUT_MS` (default `5000`, held between `100` and `30000`; it exists so a test can force a timeout, and a deployment has no reason to set it).
+- Two optional environment variables: `ADMIN_APPEARANCE_BASE_CACHE_MS` (the cache lifetime, default `30000`, `0` turns the cache off, held to at most `300000`; a value that is not a number falls back to the default; the cache is also off while `DUNE_SCHEMA_CACHE_TTL_MS` is `0`) and `ADMIN_APPEARANCE_STATEMENT_TIMEOUT_MS` (default `5000`, held between `100` and `30000`; it exists so a test can force a timeout, and a deployment has no reason to set it).
 - Clients should honour `retry-after`, add some random delay before retrying, back off after repeated `503` answers, and keep only a few requests in flight.
 
 **No audit row.** Reads are not written to an audit log per request; for a key, only its last-used time and address are recorded, as on the sibling read routes.
 
 **Compatibility rule for clients.** No response key, in any section, has a lower-cased name (ignoring `_` and `-`) that ends in "id", so a client that drops identifier-looking keys loses nothing. The routes are tested for this (`test-support/appearanceWalker.js` holds the predicate).
 
-**Status of the data.** Helmet and Eyes of Ibad flags, worn and loadout variant and dye (the player route) were confirmed by before/after tests on a test character. The vehicle look, vehicle part dye and base dye were confirmed the same way: each was changed in game on a development deployment and the route showed the change, and the base dye counts matched a direct database count.
+**Status of the data.** Read live on a development deployment: every character, vehicle and base answered, and the base dye counts matched a direct database count. Confirmed by changing the value in game and reading it again: a character's armor variant and dye, a vehicle's look and part dyes, and a base's dye. The helmet and Eyes of Ibad flags were read but not change-tested, and the records of a stored (recovered or backed-up) vehicle were not seen live, so for a stored vehicle the route falls back to the world copy's look when the stored record cannot be read.
 
 ### Research and the Water Discipline tab
 

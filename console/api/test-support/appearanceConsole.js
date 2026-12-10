@@ -45,7 +45,10 @@ export async function withConsole(t, { prepare, beforeStart, env = {} } = {}, ru
       cwd: API_ROOT, stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env, DUNE_DOCKER_DIR: root, ADMIN_AUTH_DISABLED: "1", ADMIN_BIND_HOST: "127.0.0.1", ADMIN_BIND_PORT: String(port),
-        ADMIN_STATIC_DIR: join(root, "console/web/dist"), ADMIN_APPEARANCE_BASE_CACHE_MS: "0", ...databaseEnv(database), ...env
+        ADMIN_STATIC_DIR: join(root, "console/web/dist"), ADMIN_APPEARANCE_BASE_CACHE_MS: "0",
+        // An address allow-list or proxy in the developer's own environment must not change what the test sees on loopback.
+        ADMIN_ALLOWED_IPS: "", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: "", NO_PROXY: "127.0.0.1", no_proxy: "127.0.0.1",
+        ...databaseEnv(database), ...env
       }
     });
     let output = "";

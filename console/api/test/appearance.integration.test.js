@@ -55,25 +55,25 @@ test("real PostgreSQL: player appearance returns the two pawn flags and the worn
 
     const byTemplate = Object.fromEntries(body.worn.map((entry) => [entry.template, entry]));
     // variant and dye applied
-    assert.deepEqual(byTemplate.Stillsuit_Chest_T2, { slot: "worn", template: "Stillsuit_Chest_T2", variant: "MTX_Atre_CaladanTrenchcoat_Top", swatch: "StillSCharDyepackWydras" });
+    assert.deepEqual(byTemplate.Stillsuit_Chest_T2, { source: "worn", template: "Stillsuit_Chest_T2", variant: "MTX_Atre_CaladanTrenchcoat_Top", swatch: "StillSCharDyepackWydras" });
     // variant only: SwatchId {} is "no dye"
-    assert.deepEqual(byTemplate.Stillsuit_Boots_T2, { slot: "worn", template: "Stillsuit_Boots_T2", variant: "MTX_Atre_CaladanTrenchcoat_Boots", swatch: null });
+    assert.deepEqual(byTemplate.Stillsuit_Boots_T2, { source: "worn", template: "Stillsuit_Boots_T2", variant: "MTX_Atre_CaladanTrenchcoat_Boots", swatch: null });
     // "none" in another casing is no variant
-    assert.deepEqual(byTemplate.Stillsuit_Gloves_T2, { slot: "worn", template: "Stillsuit_Gloves_T2", variant: null, swatch: "StillSCharDyepackWydras" });
+    assert.deepEqual(byTemplate.Stillsuit_Gloves_T2, { source: "worn", template: "Stillsuit_Gloves_T2", variant: null, swatch: "StillSCharDyepackWydras" });
     // nothing applied, group short, group absent, group not an array, empty string and non-string values
     for (const template of ["Stillsuit_Helmet_T2", "Stillsuit_Pants_T2", "Stillsuit_Cloak_T2", "Stillsuit_Belt_T2", "Stillsuit_Ring_T2"]) {
-      assert.deepEqual(byTemplate[template], { slot: "worn", template, variant: null, swatch: null }, template);
+      assert.deepEqual(byTemplate[template], { source: "worn", template, variant: null, swatch: null }, template);
     }
     // values that are not safe names are not served (slashes; a 16-digit run)
-    assert.deepEqual(byTemplate.Stillsuit_Mask_T2, { slot: "worn", template: "Stillsuit_Mask_T2", variant: null, swatch: null });
+    assert.deepEqual(byTemplate.Stillsuit_Mask_T2, { source: "worn", template: "Stillsuit_Mask_T2", variant: null, swatch: null });
     // loadout
-    assert.deepEqual(byTemplate.Sword_T3, { slot: "loadout", template: "Sword_T3", variant: "MTX_Sword_Skin", swatch: "BladeDyeBlue" });
+    assert.deepEqual(byTemplate.Sword_T3, { source: "loadout", template: "Sword_T3", variant: "MTX_Sword_Skin", swatch: "BladeDyeBlue" });
     // other inventory types and other players never appear
     assert.equal(byTemplate.Emote_Wave, undefined, "an emote container leaked in");
     assert.equal(byTemplate.Spice_Item, undefined, "an unrelated inventory leaked in");
     assert.equal(byTemplate.Atre_Cape_T4, undefined, "another player's piece leaked in");
     assert.equal(body.worn.length, 10);
-    assert.deepEqual(body.worn.map((entry) => entry.slot).filter((slot) => slot === "loadout").length, 1);
+    assert.deepEqual(body.worn.map((entry) => entry.source).filter((source) => source === "loadout").length, 1);
     assertClean(assert, body, "player appearance");
   });
 });
@@ -83,7 +83,7 @@ test("real PostgreSQL: player appearance reads the other player's own flags and 
     const body = await playerAppearance(db, String(PLAYER_B.pawn));
     assert.equal(body.helmetShown, false);
     assert.equal(body.eyesOfIbadVisible, true);
-    assert.deepEqual(body.worn, [{ slot: "worn", template: "Atre_Cape_T4", variant: "MTX_OtherPlayer_Variant", swatch: "OtherPlayerDye" }]);
+    assert.deepEqual(body.worn, [{ source: "worn", template: "Atre_Cape_T4", variant: "MTX_OtherPlayer_Variant", swatch: "OtherPlayerDye" }]);
   });
 });
 
@@ -98,7 +98,7 @@ test("real PostgreSQL: identifier-shaped template, customization and stored look
       where vehicle_id = ${STORED_RECOVERED};
     `);
     const player = await playerAppearance(db, String(PLAYER_B.pawn));
-    assert.deepEqual(player.worn, [{ slot: "worn", template: null, variant: null, swatch: null }]);
+    assert.deepEqual(player.worn, [{ source: "worn", template: null, variant: null, swatch: null }]);
     assert.equal((await vehicleAppearance(db, String(STORED_RECOVERED))).look, null);
   });
 });

@@ -93,7 +93,7 @@ test("real HTTP: a database that does not answer in time is 503 with retry-after
       const started = Date.now();
       const slow = await call("GET", `/api/vehicles/${BUGGY}/appearance`);
       assert.equal(slow.status, 503, `${slow.text}\n${logs()}`);
-      assert.ok(slow.headers.get("retry-after"), "a 503 carries retry-after");
+      assert.equal(slow.headers.get("retry-after"), "5", "a statement timeout carries retry-after 5");
       assert.equal(slow.headers.get("cache-control"), "private, no-store");
       assert.ok(Date.now() - started < 5000, "the read gave up quickly instead of holding the connection");
       assert.ok(!/lock|vehicles|dune\./i.test(slow.text), `the 503 body leaks database text: ${slow.text}`);

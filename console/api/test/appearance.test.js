@@ -35,7 +35,7 @@ test("the walker's key rule: any key whose lower-cased name, without _ and -, en
 
 test("the walker finds a violating key at any depth, including inside arrays of objects", () => {
   assert.equal(walkForViolations({ a: { b: [{ c: { item_id: "x" } }] } }).length, 1);
-  assert.equal(walkForViolations({ worn: [{ slot: "worn", swatch: "Dye" }, { "swatch-id": "Dye" }] }).length, 1);
+  assert.equal(walkForViolations({ worn: [{ source: "worn", swatch: "Dye" }, { "swatch-id": "Dye" }] }).length, 1);
   assert.equal(walkForViolations({ ok: { fine: [{ name: "Fabricator" }] } }).length, 0);
 });
 
@@ -225,7 +225,9 @@ test("appearanceRoute: fixed messages, private no-store headers, 503 with retry-
   assert.match(body, /json\(res, 503,[^\n]*"retry-after": "5"/);
   assert.match(body, /isDatabaseUnavailable\(error\)/, "pool exhaustion, a restart or a restore is 503, not 500");
   assert.match(body, /json\(res, 503,[^\n]*"retry-after": "10"/);
-  assert.match(body, /runAppearanceGated\(\(\) =>/, "every leaf goes through the concurrency gate");
+  assert.match(body, /runAppearanceGated\(\(\) =>/, "the player and vehicle leaves go through the concurrency gate");
+  assert.match(body, /parseEntityId\(raw, /, "the id is checked before the gate");
+  assert.match(code, /createBaseAppearanceReader\(\{[^}]*run: runAppearanceGated/, "the base reader takes its gate slot only for a read it has to make");
   assert.match(body, /json\(res, 500, \{ error: "The appearance data could not be read\." \}/);
   assert.doesNotMatch(body, /supported: false/, "a failure must never read as 'unsupported'");
   assert.doesNotMatch(body, /dbJson/);
