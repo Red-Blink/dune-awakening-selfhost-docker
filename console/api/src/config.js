@@ -437,8 +437,8 @@ export function loadConfig() {
     // the OLD flow's operator-configured discordHostedBotOAuthRedirectUri.
     // There is exactly one correct value in every real deployment (the
     // operator never configures anything Discord-related for this path), so
-    // this is env-overridable for tests only, not
-    // documented in .env.example as an operator-facing setting.
+    // this is env-overridable for tests only, not documented in .env.example
+    // as an operator-facing setting.
     autoInviteDiscordRedirectUri: process.env.AUTO_INVITE_DISCORD_REDIRECT_URI || "https://mentat-link.darkdante.org/api/consoles/auto-invite/callback",
     // The Discord Application ID the one-click consent screen
     // (autoInvite.js's buildAutoInviteAuthorizeUrl()) authorizes against. The
