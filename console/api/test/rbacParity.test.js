@@ -348,62 +348,24 @@ test("every /api/auth/2fa/* route is either enrollment-confined or IAM-gated, ne
 // close for POST and DELETE. The buckets are fine as a floor; a route should not
 // rely on them.
 //
-// Routes that resolve through a bucket today are listed here, each with the reason
-// it is acceptable, so adding one is a visible decision. Do not add a route to make
-// this test green without that reason.
-//
-// Keys are the sample path the extractor builds from the dispatch pattern ("sample" stands in
-// for each path segment). Every entry below resolves today to the plain read action of its
-// namespace, which is the intended level for a read-only route; none of them is a gap in the
-// action a tier needs. They are listed, not fixed, so that an explicit action stays a separate,
-// reviewed decision per route.
-const GET_BUCKET_ALLOWLIST = new Map([
-  ["/api/backups/sample/download", "file download of a database backup; served at backups:read"],
-  ["/api/bases/sample/child-access", "read of one base's access list; bases:read"],
-  ["/api/bases/sample/containers/sample", "read of one base container; bases:read"],
-  ["/api/bases/sample/export", "read of one base as JSON; bases:read"],
-  ["/api/bases/sample/inventory", "read of one base's inventory; bases:read"],
-  ["/api/bases/sample/land-claim", "read of one base's claim; bases:read"],
-  ["/api/bases/sample/permissions", "read of one base's permissions; bases:read"],
-  ["/api/bases/sample/water", "read of one base's water state; bases:read"],
-  ["/api/blueprints/community/sample/preview", "preview of a community blueprint; blueprints:read"],
-  ["/api/database/routines/sample", "read of one routine definition; database:read"],
-  ["/api/database/tables/sample/sample/columns", "read of one table's columns; database:read"]
-]);
-
-function handleApiBody(source) {
-  const start = source.indexOf("async function handleApi(req, res) {");
-  assert.ok(start > 0, "handleApi was not found -- this guard would silently pass");
-  let depth = 0;
-  for (let i = source.indexOf("{", start); i < source.length; i++) {
-    if (source[i] === "{") depth++;
-    else if (source[i] === "}" && --depth === 0) return source.slice(start, i);
-  }
-  throw new Error("handleApi body was not parseable");
-}
-
-// A dispatch line serves GET when it carries no method guard, or a guard for GET.
-// Lines guarded only for another method are skipped, as are lines that mention no path.
-function dispatchedGetPaths(source) {
-  const exact = new Set();
-  const patterns = new Set();
-  let skippedPatterns = 0;
-  for (const line of handleApiBody(source).split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed.startsWith("if (path")) continue;
-    const guards = [...trimmed.matchAll(/req\.method === "([A-Z]+)"/g)].map((m) => m[1]);
-    if (guards.length && !guards.includes("GET")) continue;
-    for (const m of trimmed.matchAll(/path === "(\/api\/[^"]*)"/g)) exact.add(m[1]);
-    for (const m of trimmed.matchAll(/path\.match\(\/\^([^$]+)\$\/\)/g)) {
-      // Turn the pattern into one sample path; anything fancier than a plain
-      // segment placeholder is counted, not guessed at.
-      const sample = m[1].replace(/\\\//g, "/").replace(/\[\^\/\]\+/g, "sample").replace(/\\d\+/g, "1");
-      if (/[\\()\[\]?|*+{}]/.test(sample)) skippedPatterns++;
-      else patterns.add(sample);
-    }
-  }
-  return { paths: [...exact, ...patterns].sort(), skippedPatterns };
-}
+// Routes that resolve through a bucket today are listed here, as patterns over the sample path
+// the extractor builds ("sample" stands in for each path segment), each with the reason it is
+// acceptable, so adding one is a visible decision. Every rule below resolves today to the plain
+// read action of its namespace, which is the intended level for a read-only route; none is a gap
+// in the action a tier needs. They are listed, not fixed, so an explicit action stays a separate,
+// reviewed decision per route. Do not add a route to make this test green without that reason.
+const GET_BUCKET_ALLOWLIST = [
+  { pattern: /^\/api\/players\/sample(\/(ban|bases|building-unlocks|character-recovery|crafting-recipes|currency|customizations|dungeons|events|factions|history|intel|inventory|journey|landsraad|position|processed-ice|progression|research-items|solaris-coin|specs|stats|teleport-destinations|vehicles|vitals))?$/, reason: "one player's record and its read-only sub-resources; players:read, then the player-tier scoping in playerScope.js" },
+  { pattern: /^\/api\/guilds\/sample\/members$/, reason: "a guild roster; guilds:read" },
+  { pattern: /^\/api\/bases\/sample\/(child-access|containers\/sample|export|inventory|land-claim|permissions|water)$/, reason: "read-only views of one base; bases:read" },
+  { pattern: /^\/api\/vehicles\/sample\/(permissions|storage)$/, reason: "read-only views of one vehicle; vehicles:read" },
+  { pattern: /^\/api\/storage\/sample(\/(export|items))?$/, reason: "one storage container and its read-only views; storage:read" },
+  { pattern: /^\/api\/blueprints\/community\/sample\/preview$/, reason: "preview of a community blueprint; blueprints:read" },
+  { pattern: /^\/api\/database\/routines\/sample$/, reason: "one routine definition; database:read" },
+  { pattern: /^\/api\/database\/tables\/sample\/sample\/(columns|count|preview)$/, reason: "read-only views of one table; database:read" },
+  { pattern: /^\/api\/backups\/sample\/download$/, reason: "download of a database backup file; served at backups:read" }
+];
+const allowlistedGet = (path) => GET_BUCKET_ALLOWLIST.some(({ pattern }) => pattern.test(path));
 
 // Explicit = its own ROUTE_ACTIONS entry, or a method-aware pattern entry. Resolving
 // only through REGEX_ACTIONS / REGEX_ACTIONS_BY_METHOD prefix buckets is not.
@@ -422,11 +384,12 @@ test("parity: every GET route has an explicit action, not only a generic prefix 
     if (path.startsWith(DISCORD_PREFIX) || PUBLIC_EXACT.includes(path)) continue;
     // Unresolved routes (null) are the first parity test's business.
     if (!actionForRoute(path, "GET")) continue;
-    if (!hasExplicitGetAction(path) && !GET_BUCKET_ALLOWLIST.has(path)) viaBucket.push(`GET ${path} -> ${actionForRoute(path, "GET")}`);
+    if (!hasExplicitGetAction(path) && !allowlistedGet(path)) viaBucket.push(`GET ${path} -> ${actionForRoute(path, "GET")}`);
   }
   assert.equal(viaBucket.length, 0, `GET route(s) authorized only by a prefix bucket: ${viaBucket.join(" ; ")}`);
 
-  // An allowlist entry that no longer applies hides nothing but rots: drop it.
-  const stale = [...GET_BUCKET_ALLOWLIST.keys()].filter((path) => !paths.includes(path) || hasExplicitGetAction(path));
-  assert.deepEqual(stale, [], `allowlist entries that are no longer bucket-only GET routes: ${stale.join(", ")}`);
+  // An allowlist rule that matches no bucket-only route any more hides nothing but rots: drop it.
+  const bucketOnly = paths.filter((path) => actionForRoute(path, "GET") && !hasExplicitGetAction(path));
+  const stale = GET_BUCKET_ALLOWLIST.filter(({ pattern }) => !bucketOnly.some((path) => pattern.test(path))).map(({ pattern }) => String(pattern));
+  assert.deepEqual(stale, [], `allowlist rules that no longer match a bucket-only GET route: ${stale.join(", ")}`);
 });
