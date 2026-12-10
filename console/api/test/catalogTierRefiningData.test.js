@@ -63,7 +63,9 @@ test("refining rows are unique and sorted in byte order", () => {
 test("every ingredient and outcome item id is in the catalog and every amount is a whole number of at least 1", () => {
   for (const recipe of refining.recipes) {
     assert.ok(recipe.ingredients.length > 0, `${recipe.row}: has ingredients`);
-    assert.ok(recipe.outcome.length > 0, `${recipe.row}: has an outcome`);
+    // A recipe that only returns water (the ice refinery's water recipe) has no item output: its outcome
+    // is empty and its waterOut is above 0. Any other recipe needs at least one outcome item.
+    assert.ok(recipe.outcome.length > 0 || recipe.waterOut > 0, `${recipe.row}: has an outcome (or returns water)`);
     for (const entry of [...recipe.ingredients, ...recipe.outcome]) {
       assert.ok(catalogIds.has(entry.item), `${recipe.row}: ${entry.item} is not in the catalog`);
       assert.ok(Number.isInteger(entry.amount) && entry.amount >= 1, `${recipe.row}: ${entry.item} amount ${entry.amount}`);

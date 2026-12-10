@@ -7,6 +7,7 @@
 {"row":"ChromiumIngot_Small_Recipe","stations":["SmallOreRefinery"],"craftingTimeSec":15.0,"waterIn":0,"waterOut":0,"ingredients":[{"item":"ChromiumMass","amount":6}],"outcome":[{"item":"ChromiumIngot","amount":1}]},
 {"row":"CobaltBar_FastRefinery_Recipe","stations":["FastRefinery"],"craftingTimeSec":5.0,"waterIn":150,"waterOut":0,"ingredients":[{"item":"ErythriteCrystal","amount":3}],"outcome":[{"item":"CobaltBar","amount":1}]},
 {"row":"CopperBar_FastRefinery_Recipe","stations":["FastRefinery"],"craftingTimeSec":1.5,"waterIn":0,"waterOut":0,"ingredients":[{"item":"AzuriteOre","amount":3}],"outcome":[{"item":"CopperBar","amount":1}]},
+{"row":"DeuteriumRecipe","stations":["IceRefinery"],"craftingTimeSec":30.0,"waterIn":0,"waterOut":0,"ingredients":[{"item":"GlacialIce","amount":10}],"outcome":[{"item":"Deuterium","amount":1}]},
 {"row":"DuraluminumRod_FastRefinery_Recipe","stations":["FastRefinery"],"craftingTimeSec":2.0,"waterIn":800,"waterOut":0,"ingredients":[{"item":"JasmiumCrystal","amount":5},{"item":"AluminiumBar","amount":1}],"outcome":[{"item":"DuraluminumRod","amount":1}]},
 {"row":"FuelCanister_FastRefinery_Recipe","stations":["FastRefinery"],"craftingTimeSec":5.0,"waterIn":0,"waterOut":0,"ingredients":[{"item":"Oil","amount":30}],"outcome":[{"item":"FuelCanister","amount":1}]},
 {"row":"FuelCanister_Large_FastRefinery_Recipe","stations":["FastRefinery"],"craftingTimeSec":7.5,"waterIn":60,"waterOut":0,"ingredients":[{"item":"Oil","amount":120}],"outcome":[{"item":"FuelCanister_Large","amount":1}]},
@@ -56,6 +57,7 @@
 {"row":"T6_LargeSpice_Recipe","stations":["LargeSpiceRefinery"],"craftingTimeSec":2700.0,"waterIn":75000,"waterOut":0,"ingredients":[{"item":"SpiceSand","amount":10000}],"outcome":[{"item":"MelangeSpice","amount":200},{"item":"SpiceResidue","amount":1000}]},
 {"row":"T6_T6RefinedResourceA_Recipe","stations":["LargeOreRefinery"],"craftingTimeSec":20.0,"waterIn":1250,"waterOut":0,"ingredients":[{"item":"T6ResourceA","amount":4},{"item":"T6RefinedResourceB","amount":1}],"outcome":[{"item":"T6RefinedResourceA","amount":1}]},
 {"row":"T6_T6RefinedResourceB_Recipe","stations":["MediumChemicalRefinery"],"craftingTimeSec":10.0,"waterIn":100,"waterOut":0,"ingredients":[{"item":"T6ResourceB","amount":3}],"outcome":[{"item":"T6RefinedResourceB","amount":1}]},
+{"row":"WaterRecipe","stations":["IceRefinery"],"craftingTimeSec":1.0,"waterIn":0,"waterOut":25,"ingredients":[{"item":"GlacialIce","amount":1}],"outcome":[]},
 {"row":"WindTurbineLubricant1_FastRefinery_Recipe","stations":["FastRefinery"],"craftingTimeSec":7.5,"waterIn":8,"waterOut":0,"ingredients":[{"item":"Oil","amount":2},{"item":"Silicone","amount":2}],"outcome":[{"item":"WindTurbineLubricant1","amount":5}]},
 {"row":"WindTurbineLubricant2_FastRefinery_Recipe","stations":["FastRefinery"],"craftingTimeSec":15.0,"waterIn":30,"waterOut":0,"ingredients":[{"item":"Oil","amount":9},{"item":"Silicone","amount":6},{"item":"SpiceResidue","amount":8}],"outcome":[{"item":"WindTurbineLubricant2","amount":10}]}
 ]}
