@@ -17,4 +17,13 @@ describe("page grants", () => {
   it("keeps Server Control closed for a role with nothing on it", () => {
     expect(canOpenPage("Server Control", accessFor(["players:read"]))).toBe(false);
   });
+
+  // Every Maps load starts with GET /api/maps (maps:read), so a write grant on
+  // its own would open a page that only shows errors. The built-in tiers always
+  // pair the write grants with maps:read; this pins the rule.
+  it("opens Maps only with maps:read, whatever write grants the role also holds", () => {
+    expect(canOpenPage("Maps", accessFor(["maps:read"]))).toBe(true);
+    expect(canOpenPage("Maps", accessFor(["sietches:write", "deepdesert:write", "maps:spawn"]))).toBe(false);
+    expect(canOpenPage("Maps", accessFor(["maps:read", "sietches:write"]))).toBe(true);
+  });
 });
