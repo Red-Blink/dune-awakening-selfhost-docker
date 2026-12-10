@@ -188,6 +188,24 @@ While the wait is running, you can still sign in with your password and a
 recovery code. If you did not type those wrong codes yourself, someone else
 knows your password: change it.
 
+## Known trade-offs
+
+Two behaviours are accepted limits of the current design. They are listed so
+you can weigh them rather than discover them.
+
+- **Someone with your password but not your authenticator can keep you out of
+  authenticator sign-in.** Only attempts that gave the correct password count
+  toward the limit above, so this needs the password. From the 10th wrong code in
+  a row the wait is 15 minutes each time, and a person who tries again as each
+  wait ends can keep it there. Your recovery codes still work during a wait, but
+  using one ends in a new authenticator setup (Case 1), not a normal sign-in. If
+  you see this, change the password.
+- **The recovery code that starts a re-setup stays valid for the 10-minute
+  pending window.** That is what lets you sign in again with the same code if you
+  close the setup screen early (Case 1). It also means that during those 10
+  minutes anyone who has both your password and that code can start a new setup
+  with it.
+
 ## Every new code is reported as already used
 
 The console accepts a code only if it is newer than the last one it accepted.
