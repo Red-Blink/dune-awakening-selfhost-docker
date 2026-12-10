@@ -86,7 +86,7 @@ import { BACKEND_ERROR, PUBLIC_ERROR, errorTextForViewer, isBackendError, public
 // added the customization-grant exports below while this branch added
 // resolveAllowedActions -- both are genuinely used (by unrelated features),
 // so this is a union, not a pick-one-side choice.
-import { evaluate, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier } from "./policy.js";
+import { evaluate, loadPolicies, getAllPolicies, setPolicies, allKnownActions, resolveAllowedActions, resolveSessionTier, POLICY_STORE_UNREADABLE } from "./policy.js";
 import { assertBridgeCaller } from "./addonBridgeAccess.js";
 import { customizationGrantOutcome, liveItemGrantOk, liveItemGrantPublished, liveItemGrantWarning, summarizeCustomizationGrantResults } from "./grantResults.js";
 import { primeMessageOfTheDayOnlineState, readMessageOfTheDay, recordMessageOfTheDayScanFailure, restoreMessageOfTheDay, runMessageOfTheDayScan, saveMessageOfTheDay } from "./services/messageOfTheDay.js";
@@ -184,7 +184,9 @@ try {
 }
 const policyLoad = loadPolicies(config.repoRoot);
 if (policyLoad.invalid) {
-  console.warn(`IAM policy file at ${policyLoad.path} is not a valid policy store; only its readable parts are in force.`);
+  console.warn(policyLoad.unreadable
+    ? `IAM policy file at ${policyLoad.path} could not be read; the built-in owner policy is in force, every other tier has no permissions, and saving is blocked until the file can be read.`
+    : `IAM policy file at ${policyLoad.path} is not a valid policy store; only its readable parts are in force.`);
 }
 for (const tier of policyLoad.migratedTiers || []) {
   // Every OTHER tier's stored policy loaded and applied as-authored -- see
@@ -1976,7 +1978,8 @@ async function handleApi(req, res) {
   if (path === "/api/settings/iam/policy" && req.method === "PUT") {
     const body = await readJson(req);
     const result = setPolicies(body, config.repoRoot);
-    if (!result.ok) return json(res, 400, result);
+    // An unreadable stored file is a server-side fault, not a bad request.
+    if (!result.ok) return json(res, result.code === POLICY_STORE_UNREADABLE ? 503 : 400, result);
     audit(config, req, "iam.policy-set", { tiers: Object.keys(body) });
     return json(res, 200, result);
   }

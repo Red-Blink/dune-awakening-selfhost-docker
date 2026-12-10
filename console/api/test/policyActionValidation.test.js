@@ -18,12 +18,12 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { allKnownActions, deprecatedActions, evaluate, getAllPolicies, matchAction, setPolicies, unknownActions, loadPolicies } from "../src/policy.js";
+import { allKnownActions, deprecatedActions, evaluate, getAllPolicies, matchAction, setPolicies, unknownActions, loadPolicies, POLICY_STORE_UNREADABLE } from "../src/policy.js";
 import { actionForRoute, REMOVED_ACTION_ALIASES } from "../src/actions.js";
 import { normalizeScopes } from "../src/apiKeyScopes.js";
 import { keyAllows } from "../src/apiKeys.js";
@@ -304,6 +304,63 @@ test("a policy file with malformed JSON is still repairable by saving (only an f
     rmSync(root, { recursive: true, force: true });
     restoreDefaults();
   }
+});
+
+// existsSync answers false for a file inside a directory the process cannot
+// read, which used to fall through to the built-in defaults (possibly looser
+// than a stored Deny) and let a later save overwrite the file. Needs a
+// non-root POSIX user, because root reads any directory.
+const canDenyDirectoryAccess = process.platform !== "win32" && typeof process.getuid === "function" && process.getuid() !== 0;
+
+test("a policy file in an unreadable directory loads fail-closed and blocks saving, not the built-in defaults", { skip: !canDenyDirectoryAccess }, () => {
+  const root = writePolicyFile(withAdmin([{ Effect: "Deny", Action: ["players:read"] }]));
+  const directory = join(root, "runtime/generated");
+  try {
+    chmodSync(directory, 0o000);
+    let result;
+    const lines = captureWarnings(() => { result = loadPolicies(root); });
+    assert.equal(result.source, "partial", "must not fall back to the defaults");
+    assert.equal(result.unreadable, true);
+    assert.match(result.problem, /could not be examined \(EACCES\)/);
+    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "the owner can still get in");
+    assert.equal(evaluate({ tier: "admin" }, "players:read"), false, "lower tiers are closed");
+    assert.ok(lines.some((line) => /saving is blocked until it can be read/.test(line)));
+    assert.ok(!lines.some((line) => /review and save Access Control/.test(line)), "saving is blocked, so the log must not tell the operator to save");
+    const refused = setPolicies(JSON.parse(JSON.stringify(getAllPolicies())), root);
+    assert.equal(refused.ok, false);
+    assert.equal(refused.code, POLICY_STORE_UNREADABLE);
+    chmodSync(directory, 0o755);
+    assert.equal(loadPolicies(root).source, "file", "a later load that can read the file lifts the block");
+    assert.equal(setPolicies(JSON.parse(JSON.stringify(getAllPolicies())), root).ok, true);
+  } finally {
+    try { chmodSync(directory, 0o755); } catch { /* already restored */ }
+    rmSync(root, { recursive: true, force: true });
+    restoreDefaults();
+  }
+});
+
+test("an unreadable store refuses saving with a distinct code, and the route answers 503 for it", () => {
+  const root = mkdtempSync(join(tmpdir(), "iam-policies-code-"));
+  mkdirSync(join(root, "runtime/generated/iam-policies.json"), { recursive: true });
+  try {
+    captureWarnings(() => loadPolicies(root));
+    const refused = setPolicies(JSON.parse(JSON.stringify(getAllPolicies())), root);
+    assert.equal(refused.code, POLICY_STORE_UNREADABLE);
+    const invalid = setPolicies({ owner: { tier: "owner", statements: [] }, bogus: 1 }, root);
+    assert.equal(invalid.ok, false);
+    assert.equal(invalid.code, undefined, "an ordinary validation refusal stays a plain 400");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    restoreDefaults();
+  }
+  const handler = serverSrc.slice(serverSrc.indexOf('path === "/api/settings/iam/policy" && req.method === "PUT"'));
+  const body = handler.slice(0, handler.indexOf("\n  }\n"));
+  assert.match(body, /result\.code === POLICY_STORE_UNREADABLE \? 503 : 400/);
+});
+
+test("the startup log does not claim readable parts are in force when the store was unreadable", () => {
+  assert.match(serverSrc, /policyLoad\.unreadable/);
+  assert.match(serverSrc, /could not be read; the built-in owner policy is in force, every other tier has no permissions/);
 });
 
 test("a clean file loads with nothing to report", () => {

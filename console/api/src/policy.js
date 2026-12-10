@@ -24,7 +24,7 @@
 //   if action matches statement AND Effect=Allow → mark ALLOWED
 //   if no statement matched                        → DENY (default)
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { ROUTE_ACTIONS, REGEX_ACTIONS, REGEX_ACTIONS_BY_METHOD, REGEX_ACTIONS_BY_METHOD_PATTERN, CONTENT_CONDITIONAL_ACTIONS, REMOVED_ACTION_ALIASES } from "./actions.js";
 import { writeJsonAtomic } from "./jsonStore.js";
@@ -138,9 +138,9 @@ export function resolveSessionTier(session) {
 
 // Tier names this console used to support but has since retired -- "observer"
 // was folded into "player" (Player already covered everything Observer could
-// reach). validPolicyStore() rejects an
-// unrecognized tier key, so migrateObsoleteTiers() strips the obsolete
-// document before validation and every other tier loads as authored.
+// reach). validPolicyStore() rejects an unrecognized tier key, so
+// migrateObsoleteTiers() strips the obsolete document before validation and
+// every other tier loads as authored.
 const OBSOLETE_TIERS = new Set(["observer"]);
 
 // Returns { migrated, removedTiers }: a shallow copy of `value` with any
@@ -164,11 +164,16 @@ const LOWER_TIERS = ["admin", "moderator", "player"];
 
 let _policies = null;
 
-// Set when the stored policy file exists but could not be read from disk (an
-// fs error such as EACCES or EIO, not bad contents). The same fail-closed
-// state is in force as for a malformed file, but a later save would overwrite a
-// file nobody has seen, so setPolicies() refuses until a load succeeds.
+// Set when the stored policy file could not be examined or read from disk (an
+// fs error such as EACCES or EIO, not bad contents, and not a missing file).
+// The same fail-closed state is in force as for a malformed file, but a later
+// save would overwrite a file nobody has seen, so setPolicies() refuses until a
+// load succeeds.
 let _storeUnreadable = false;
+
+// The code setPolicies() returns while the store is unreadable. That refusal is
+// a server-side fault, not a bad request, so the route answers it with a 5xx.
+export const POLICY_STORE_UNREADABLE = "policy_store_unreadable";
 
 // The owner document must keep settings:read and settings:write: without them
 // the owner could not open Access Control to repair anything, or save at all.
@@ -185,7 +190,28 @@ export function loadPolicies(repoRoot = null) {
   _allowedActions = {};
   _storeUnreadable = false;
 
-  if (existsSync(filePath)) {
+  // existsSync answers false for a file it cannot reach (an unreadable
+  // directory), which would fall through to the built-in defaults and let a
+  // later save overwrite a stored policy nobody has seen. Only a missing file
+  // (ENOENT) means "no stored policy"; any other failure is an unreadable store.
+  let fileState = "present";
+  let statCode = "";
+  try {
+    statSync(filePath);
+  } catch (err) {
+    if (err?.code === "ENOENT") {
+      fileState = "missing";
+    } else {
+      fileState = "unreadable";
+      statCode = typeof err?.code === "string" ? err.code : "unknown error";
+    }
+  }
+  if (fileState === "unreadable") {
+    _storeUnreadable = true;
+    return loadReadableParts(filePath, null, `could not be examined (${statCode}); saving is blocked until it can be read`);
+  }
+
+  if (fileState === "present") {
     // Only reading and parsing sit inside a try. Anything that runs after the
     // store is accepted is not wrapped: a bug there must surface, not be
     // reported as an unreadable file.
@@ -266,11 +292,13 @@ function loadReadableParts(filePath, value, problem) {
     `Stored IAM policy at ${filePath} ${problem}. Owner uses the built-in owner policy. ` +
     "Every other tier has only what could be read from its own stored document, and nothing if it has none. " +
     `${notes.length ? `Details: ${notes.join("; ")}. ` : ""}` +
-    "The file has not been changed. Sign in as owner, then review and save Access Control."
+    (_storeUnreadable
+      ? "The file has not been changed, and saving is blocked until it can be read: fix the file or its permissions, then restart the console."
+      : "The file has not been changed. Sign in as owner, then review and save Access Control.")
   );
   warnNarrowedTiers(filePath, narrowedTiers);
   _policies = docs;
-  return { source: "partial", path: filePath, invalid: true, problem, ...report, migratedTiers: [], narrowedTiers };
+  return { source: "partial", path: filePath, invalid: true, unreadable: _storeUnreadable, problem, ...report, migratedTiers: [], narrowedTiers };
 }
 
 // The statements of one lower tier's stored document that can be honoured
@@ -429,7 +457,7 @@ export function missingPrerequisites(docs) {
 
 export function setPolicies(docs, repoRoot = null) {
   if (_storeUnreadable) {
-    return { ok: false, error: "The stored policy file could not be read; fix the file or its permissions and restart before saving." };
+    return { ok: false, code: POLICY_STORE_UNREADABLE, error: "The stored policy file could not be read; fix the file or its permissions and restart before saving." };
   }
   const badPattern = invalidActionPattern(docs);
   if (badPattern !== null) {
