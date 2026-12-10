@@ -351,8 +351,24 @@ test("every /api/auth/2fa/* route is either enrollment-confined or IAM-gated, ne
 // Routes that resolve through a bucket today are listed here, each with the reason
 // it is acceptable, so adding one is a visible decision. Do not add a route to make
 // this test green without that reason.
+//
+// Keys are the sample path the extractor builds from the dispatch pattern ("sample" stands in
+// for each path segment). Every entry below resolves today to the plain read action of its
+// namespace, which is the intended level for a read-only route; none of them is a gap in the
+// action a tier needs. They are listed, not fixed, so that an explicit action stays a separate,
+// reviewed decision per route.
 const GET_BUCKET_ALLOWLIST = new Map([
-  // (filled in below)
+  ["/api/backups/sample/download", "file download of a database backup; served at backups:read"],
+  ["/api/bases/sample/child-access", "read of one base's access list; bases:read"],
+  ["/api/bases/sample/containers/sample", "read of one base container; bases:read"],
+  ["/api/bases/sample/export", "read of one base as JSON; bases:read"],
+  ["/api/bases/sample/inventory", "read of one base's inventory; bases:read"],
+  ["/api/bases/sample/land-claim", "read of one base's claim; bases:read"],
+  ["/api/bases/sample/permissions", "read of one base's permissions; bases:read"],
+  ["/api/bases/sample/water", "read of one base's water state; bases:read"],
+  ["/api/blueprints/community/sample/preview", "preview of a community blueprint; blueprints:read"],
+  ["/api/database/routines/sample", "read of one routine definition; database:read"],
+  ["/api/database/tables/sample/sample/columns", "read of one table's columns; database:read"]
 ]);
 
 function handleApiBody(source) {
