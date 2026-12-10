@@ -204,7 +204,10 @@ function readEnginePortsFromLegacyUsersettings(repoRoot) {
 function sessionMaxAgeMs(value) {
   if (value === undefined || value === null || String(value).trim() === "") return 60 * 60 * 1000;
   const minutes = Number(value);
-  if (!Number.isFinite(minutes) || minutes < 0) return 60 * 60 * 1000;
+  if (!Number.isFinite(minutes) || minutes < 0) {
+    console.warn(`DISCORD_SESSION_MAX_AGE_MINUTES=${JSON.stringify(String(value).slice(0, 40))} was ignored (it must be a number of minutes, 0 or more); using the default of 60 minutes.`);
+    return 60 * 60 * 1000;
+  }
   return minutes === 0 ? 0 : Math.max(5, minutes) * 60 * 1000;
 }
 
@@ -336,8 +339,8 @@ export function loadConfig() {
     // docker-compose.web.yml's environment: passthrough doesn't (and
     // shouldn't) carry every operator-set game-server value.
     totpIssuer: APP_NAME,
-    // Absolute cap on a Discord-derived session (roles re-resolved at the next sign-in). 0 = off.
     discordSessionRevalidateMs: sessionRevalidateMs(process.env.DISCORD_SESSION_REVALIDATE_SECONDS),
+    // Absolute cap on a Discord-derived session (roles re-resolved at the next sign-in). 0 = off.
     discordSessionMaxAgeMs: sessionMaxAgeMs(process.env.DISCORD_SESSION_MAX_AGE_MINUTES),
     enrollmentSessionTtlMs: 10 * 60 * 1000, // §4: short-lived, non-renewable enrollment session
     adminPasswordEnvManaged,
