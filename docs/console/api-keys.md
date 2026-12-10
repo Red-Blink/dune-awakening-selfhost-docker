@@ -117,6 +117,8 @@ namespace" rule, so Create stays disabled until something is selected.
 | `admin` | `admin:announcements:read`, `admin:history:read`, `admin:items:read`, `admin:motd:read`, `admin:player-login-messages:read`, `admin:skills:read`, `admin:transfer-settings:read`, `admin:vehicles:read` | `announcements:write`, `broadcast`, `broadcast-shutdown`, `history:clear`, `map-chat`, `motd:write`, `player-login-messages:write`, `transfer-settings:write` |
 | `chat` | `chat:read` | `configure` |
 
+**Upgrade note.** The read grants of `players`, `vehicles` and `bases` include the read-only `appearance` routes (`GET /api/players/{id}/appearance`, `/api/vehicles/{id}/appearance`, `/api/bases/{id}/appearance`): what is applied now (the helmet and Eyes of Ibad flags and the variant and dye of each worn and loadout item, the vehicle look and part dyes, the dyed base pieces) for any player, vehicle or base on the deployment. Keys, and Console roles, that already hold those scopes gain them when the Console is updated, so review which third-party keys hold them.
+
 Private whispers are never collected and have no history endpoint or permission.
 Collection settings and history deletion require `chat:configure`.
 
