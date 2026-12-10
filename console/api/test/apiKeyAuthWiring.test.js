@@ -179,7 +179,48 @@ test("both the policy engine and the key scope gate the request", () => {
   const scopeAt = at("apiKeys.allows(bearer.key, action)");
   assert.ok(at("actionForRoute(path, req.method)") < evaluateAt);
   assert.ok(evaluateAt < scopeAt, "the scope check must run after the action is resolved");
-  assert.match(body, /if \(!apiKeys\.allows\(bearer\.key, action\)\) \{\s*\n\s*return json\(res, 403/);
+  assert.match(body, /if \(!apiKeys\.allows\(bearer\.key, action\)\) \{\s*\n\s*return apiKeyDenials\.refuse\(req, res, json, bearer\.key, action\);/);
+});
+
+test("every key-scope refusal goes through the denial recorder", () => {
+  // An inline 403 would answer the caller but write no audit row and no
+  // Settings warning -- the gap this recorder exists to close.
+  assert.ok(!source.includes("This API key is not permitted to use this endpoint."),
+    "server.js still writes a key-scope 403 itself");
+  assert.match(source, /const apiKeyDenials = createApiKeyDenialRecorder\(\{ audit, config, apiKeys \}\);/);
+  const requireActionBody = source.slice(source.indexOf("function requireAction(req, res, action) {"));
+  assert.match(requireActionBody,
+    /if \(req\.authApiKey && !apiKeys\.allows\(req\.authApiKey, action\)\) \{\s*\n\s*apiKeyDenials\.refuse\(req, res, json, req\.authApiKey, action\);\s*\n\s*return false;/);
+  assert.ok(body.includes("refuseApiKeyScope: apiKeyDenials.refuse"), "the i18n routes are not given the recorder");
+});
+
+test("a key calling an unknown route gets its own refusal before the account message", () => {
+  const unknownAt = at("if (bearer && !action) return apiKeyDenials.refuse(req, res, json, bearer.key, null);");
+  assert.ok(at("actionForRoute(path, req.method)") < unknownAt);
+  assert.ok(unknownAt < at("!evaluate(session, action)"));
+});
+
+test("a rate-limited key is noted before the 429 is written", () => {
+  const noteAt = at("apiKeyDenials.rateLimited(req, bearer.key, rate);");
+  assert.ok(at("apiKeyRateLimiter.record(bearer.key.id") < noteAt);
+  assert.ok(noteAt < at('return json(res, 429, { error: "This API key has exceeded its request limit.'));
+});
+
+test("a key update records the scopes it replaced", () => {
+  const previousAt = source.indexOf("const previous = apiKeys.get(id);");
+  const updateAt = source.indexOf("const updated = await apiKeys.update(id, patch);");
+  assert.ok(previousAt >= 0 && previousAt < updateAt, "the key must be read before update()");
+  assert.ok(source.includes("previousScopes: previous?.scopes ?? null"));
+  assert.ok(source.includes("previousEnabled: previous?.enabled ?? null"));
+});
+
+test("the i18n gate routes its key refusals through the recorder", () => {
+  const i18n = stripComments(readFileSync(join(__dirname, "../src/services/i18nService.js"), "utf8"));
+  const gate = i18n.slice(i18n.indexOf("function enforceProtectedI18nRouteGate("));
+  assert.match(gate, /if \(typeof refuseApiKeyScope === "function"\) refuseApiKeyScope\(req, res, json, key, action\);/);
+  assert.equal((gate.match(/refuseKey\((bearer\.key|req\.authApiKey)\)/g) || []).length, 2);
+  // The audit row reads its principal from req.authSession.
+  assert.match(gate, /req\.authSession = bearer\.session;\s*\n\s*refuseKey\(bearer\.key\);/);
 });
 
 test("key-authenticated requests are rate limited before doing any work", () => {
@@ -307,4 +348,9 @@ test("the throttle-notice map cannot grow without bound", () => {
   // The key space is attacker-controlled (one entry per source address).
   assert.match(source, /if \(apiKeyAuthThrottleNotices\.size > \d+\) \{/);
   assert.match(source, /apiKeyAuthThrottleNotices\.delete\(key\)/);
+});
+
+test("Settings can dismiss a key's last denial through the update route", () => {
+  assert.ok(source.includes('"rateLimitPerMinute", "clearLastDenied"]'), "the PUT route drops clearLastDenied");
+  assert.ok(source.includes("clearedLastDenied: previous?.lastDeniedAction ?? null"), "a dismiss is not audited");
 });

@@ -204,6 +204,36 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
     }
   }
 
+  async function dismissDenial(key: ApiKey) {
+    setBusyId(key.id);
+    setResult(null);
+    try {
+      const updated = await apiKeysApi.update(key.id, { clearLastDenied: true });
+      setKeys((current) => current?.map((entry) => entry.id === key.id ? updated.key : entry) ?? current);
+    } catch (error) {
+      setResult({ key: "list", tone: "danger", text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  // Full-width, under the key's row, so the permission name and time fit
+  // without widening the table. Settings cannot edit an existing key's
+  // scopes, so Dismiss is how an operator clears it after acting on it.
+  function denialNotice(key: ApiKey) {
+    return <div className="api-key-denial" role="status">
+      <AlertTriangle size={16} aria-hidden="true" />
+      <p className="api-key-denial-text">
+        <strong>Last refused request</strong>{" "}
+        <code data-no-translate>{key.lastDeniedAction}</code>{" "}
+        <span className="api-key-denial-time" data-no-translate>{new Date(key.lastDeniedAt!).toLocaleString()}</span>
+        <span className="api-key-denial-hint">The key did not have this permission when the request arrived.</span>
+      </p>
+      <button type="button" disabled={Boolean(busyId)} aria-label={`Dismiss the refusal for ${key.name}`}
+        onClick={(event) => { event.stopPropagation(); void dismissDenial(key); }}>Dismiss</button>
+    </div>;
+  }
+
   async function revokeKey(key: ApiKey) {
     // "revoke" is not in ConfirmDialog's danger auto-detect regex, so this is
     // passed explicitly rather than inferred from the message.
@@ -325,6 +355,11 @@ export function ApiKeysSection({ confirmAction }: { confirmAction: ConfirmAction
             : col === "prefix" ? <code>{String(row.prefix)}</code>
             : String(row[col] ?? "")}
         rowKey={(row: Record<string, unknown>) => String(row.id)}
+        isRowExpanded={(row: Record<string, unknown>) => Boolean(keyById.get(String(row.id))?.lastDeniedAt)}
+        renderExpandedRow={(row: Record<string, unknown>) => {
+          const key = keyById.get(String(row.id));
+          return key ? denialNotice(key) : null;
+        }}
         emptyMessage="No API keys yet. Create one to call this console from outside the browser."
         // Without this the <td> has no class and `.actions-column
         // .icon-toggle-group` never matches, leaving the two row icons flush

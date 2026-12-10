@@ -479,6 +479,21 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
   }
 
   const contentPacks = status?.contentPacks || [];
+  const vendorOnlyBuyback = status?.settings?.vendorOnlyBuyback === true;
+
+  async function setVendorOnlyBuyback(enabled: boolean) {
+    if (enabled) {
+      const confirmed = await confirmAction(
+        "Let buyback pay Solari for Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip? Players could use this to turn Scrip or Ice into Solari. Buyback still takes only the grades you switch on under Bot Items.",
+        { title: "Allow Vendor-Only Buyback", confirmLabel: "Allow Buyback" }
+      );
+      if (!confirmed) return;
+    }
+    await run("vendor-only-buyback", async () => {
+      await marketBotApi.saveSettings({ vendorOnlyBuyback: enabled });
+      return enabled ? "Buyback includes vendor-only schematics you switch on." : "Buyback skips vendor-only schematics.";
+    });
+  }
 
   async function setContentPack(pack: MarketContentPack, enabled: boolean) {
     if (enabled) {
@@ -744,6 +759,10 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
                       <span>{`Include ${pack.label} Items`}</span>
                     </label>
                   ))}
+                  <label className="market-bot-toggle" title="Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default.">
+                    <input aria-label="Buy Back Vendor-Only Schematics" type="checkbox" checked={vendorOnlyBuyback} disabled={Boolean(busy)} onChange={(event) => void setVendorOnlyBuyback(event.target.checked)} />
+                    <span>Buy Back Vendor-Only Schematics</span>
+                  </label>
                 </div>
               </div>
             )}

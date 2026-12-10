@@ -20,6 +20,9 @@ export type ApiKey = {
   expiresAt: string | null;
   lastUsedAt: string | null;
   lastUsedIp: string | null;
+  // The most recent scope refusal, until dismissed or the scopes change.
+  lastDeniedAt: string | null;
+  lastDeniedAction: string | null;
   rateLimitPerMinute: number;
   // Computed by the server. Do not re-derive it here: a second copy of the
   // expiry formula is exactly how the UI came to show a key as Active that
@@ -64,6 +67,7 @@ export type UpdateApiKeyInput = Partial<{
   enabled: boolean;
   expiresAt: string | null;
   rateLimitPerMinute: number;
+  clearLastDenied: true;
 }>;
 
 // `secret` is the full key and is returned exactly once, by create. Only its

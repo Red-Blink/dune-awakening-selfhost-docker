@@ -267,6 +267,33 @@ describe("MarketBotOverlay", () => {
     expect(await screen.findByText(/items are excluded\. Existing listings stay/)).toBeInTheDocument();
   });
 
+  it("allows vendor-only buyback only after confirming and turns it off without one", async () => {
+    const pack = { id: "1.6.0", label: "Polar Cap (1.6.0)", items: 318, enabled: true };
+    vi.mocked(marketBotApi.status).mockResolvedValue(statusFixture({ contentPacks: [pack] }));
+    vi.mocked(marketBotApi.saveSettings).mockResolvedValue({ safetyBackups: true, contentPacks: ["1.6.0"], vendorOnlyBuyback: true });
+    const props = renderOverlay();
+
+    const toggle = await screen.findByLabelText("Buy Back Vendor-Only Schematics");
+    expect(toggle).not.toBeChecked();
+    props.confirmAction.mockResolvedValueOnce(false);
+    fireEvent.click(toggle);
+    await waitFor(() => expect(props.confirmAction).toHaveBeenCalledWith(
+      expect.stringMatching(/turn Scrip or Ice into Solari/),
+      expect.objectContaining({ title: "Allow Vendor-Only Buyback" })
+    ));
+    expect(marketBotApi.saveSettings).not.toHaveBeenCalled();
+
+    vi.mocked(marketBotApi.status).mockResolvedValue(statusFixture({ contentPacks: [pack], settings: { safetyBackups: true, contentPacks: ["1.6.0"], vendorOnlyBuyback: true } }));
+    fireEvent.click(toggle);
+    await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenCalledWith({ vendorOnlyBuyback: true }));
+    await waitFor(() => expect(screen.getByLabelText("Buy Back Vendor-Only Schematics")).toBeChecked());
+
+    props.confirmAction.mockClear();
+    fireEvent.click(screen.getByLabelText("Buy Back Vendor-Only Schematics"));
+    await waitFor(() => expect(marketBotApi.saveSettings).toHaveBeenLastCalledWith({ vendorOnlyBuyback: false }));
+    expect(props.confirmAction).not.toHaveBeenCalled();
+  });
+
   it("saves the seed schedule with the chosen augment pricing", async () => {
     vi.mocked(marketBotApi.saveSeedSchedule).mockImplementation(async (schedule) => ({
       ...statusFixture().seed, ...schedule, exchangeId: String(schedule.exchangeId || "42"), enabled: Boolean(schedule.enabled)

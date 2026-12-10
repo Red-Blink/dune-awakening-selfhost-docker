@@ -257,12 +257,13 @@ export function createApiKeyRateLimiter(options = {}) {
     const limit = resolveLimit(maxRequests);
     const retryAfterSeconds = Math.ceil(windowMs / 1000);
     const current = activeRequest(key, timestamp);
+    // `ceiling` says which bucket refused, for the rate-limited audit row.
     if (current && current.count >= limit) {
-      return { allowed: false, retryAfterSeconds: retryAfter(current, timestamp, retryAfterSeconds) };
+      return { allowed: false, ceiling: "key", retryAfterSeconds: retryAfter(current, timestamp, retryAfterSeconds) };
     }
     const global = activeRequest(globalKey, timestamp);
     if (global && global.count >= globalMaxRequests) {
-      return { allowed: false, retryAfterSeconds: retryAfter(global, timestamp, retryAfterSeconds) };
+      return { allowed: false, ceiling: "global", retryAfterSeconds: retryAfter(global, timestamp, retryAfterSeconds) };
     }
     return { allowed: true, retryAfterSeconds: 0 };
   }

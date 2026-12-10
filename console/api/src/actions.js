@@ -345,6 +345,7 @@ export const ROUTE_ACTIONS = {
 
   // --- Admin Tools ---
   "GET /api/admin/items/catalog":              "admin:items:read",
+  "GET /api/admin/items/refining":             "admin:items:read",
   "GET /api/admin/items/search":               "admin:items:read",
   "GET /api/admin/items":                      "admin:items:read",
   "GET /api/admin/vehicles/structured":        "admin:vehicles:read",
@@ -606,6 +607,14 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // stored in the base and imports as a whole base elsewhere, so neither is a
   // plain bases:read. Anchored ahead of the "/api/bases/" read prefix.
   { method: "GET", pattern: /^\/api\/bases\/[^/]+\/export-backup$/, action: "bases:export-backup" },
+  // GET /api/{players,vehicles,bases}/{id}/appearance -- the read-only look of
+  // one record. Each reads at the plain read level of its own namespace, like
+  // the other views of that record, and is named here so it does not lean on
+  // the generic prefix rule. The player tier is kept out by the allowlist in
+  // playerScope.js, which does not list this resource.
+  { method: "GET", pattern: /^\/api\/players\/[^/]+\/appearance$/, action: "players:read" },
+  { method: "GET", pattern: /^\/api\/vehicles\/[^/]+\/appearance$/, action: "vehicles:read" },
+  { method: "GET", pattern: /^\/api\/bases\/[^/]+\/appearance$/, action: "bases:read" },
   // PUT /api/base-backups/{id} -- reassign and/or rename a picked-up base.
   // Handing a player a whole base (with its stored items) is the same consent
   // case as import, so it is its own action rather than bases:mutate.

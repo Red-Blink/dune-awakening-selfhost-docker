@@ -43,6 +43,9 @@ const LEAKS = [
   "/api/dungeons/leaderboard",
   "/api/players/abc123/dungeons",
   "/api/players/abc123/inventory/extra",
+  "/api/players/abc123/appearance",
+  "/api/vehicles/1/appearance",
+  "/api/bases/1/appearance",
 ];
 
 for (const path of LEAKS) {
