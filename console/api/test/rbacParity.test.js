@@ -424,7 +424,7 @@ test("parity: every GET route has an explicit action, not only a generic prefix 
     if (!actionForRoute(path, "GET")) continue;
     if (!hasExplicitGetAction(path) && !GET_BUCKET_ALLOWLIST.has(path)) viaBucket.push(`GET ${path} -> ${actionForRoute(path, "GET")}`);
   }
-  assert.deepEqual(viaBucket, [], `GET route(s) authorized only by a prefix bucket:\n  ${viaBucket.join("\n  ")}`);
+  assert.equal(viaBucket.length, 0, `GET route(s) authorized only by a prefix bucket: ${viaBucket.join(" ; ")}`);
 
   // An allowlist entry that no longer applies hides nothing but rots: drop it.
   const stale = [...GET_BUCKET_ALLOWLIST.keys()].filter((path) => !paths.includes(path) || hasExplicitGetAction(path));
