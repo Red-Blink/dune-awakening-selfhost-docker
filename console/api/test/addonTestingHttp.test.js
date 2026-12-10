@@ -81,7 +81,10 @@ test("addon testing requires an admin session, protects preview assets and confi
     assert.equal(module.status, 200);
     assert.equal(module.headers.get("access-control-allow-origin"), "null");
 
-    assert.equal((await post(bridge, { action: "rewards.deliver" })).status, 403);
+    // Only the listed read and storage actions run against a test build; everything that reaches the installed addon is refused.
+    for (const action of ["rewards.deliver", "rewards.status", "players.message.send", "admin.items.grant", "database.query", "database.execute", "scheduler.schedule.get", "scheduler.run"]) {
+      assert.equal((await post(bridge, { action })).status, 403, action);
+    }
     assert.equal((await post(bridge, { action: "addon.storage.put", key: "probe", value: "Test build only" })).status, 200);
     const result = await post(bridge, { action: "addon.storage.get", key: "probe" }).then((response) => response.json());
     assert.equal(result.result.value, "Test build only");

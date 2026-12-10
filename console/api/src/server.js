@@ -2695,8 +2695,10 @@ function bridgePermission(req, id, permission, authorizeAddon = null) {
   return addon;
 }
 
+const ADDON_TESTING_UNAVAILABLE = "This action is unavailable in Addon Testing.";
+
 async function dispatchAddonBridgeAction(req, res, id, body, action, testContext = null) {
-  if (testContext && !TEST_ADDON_ACTIONS.has(action)) return json(res, 403, { error: "This action is unavailable in Addon Testing." });
+  if (testContext && !TEST_ADDON_ACTIONS.has(action)) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
   const authorize = (permission) => bridgePermission(req, id, permission, testContext?.authorize);
   const storageConfig = testContext?.storageConfig || config;
   const auditAction = testContext ? "addons.testing.bridge" : "addons.bridge";
@@ -2741,6 +2743,8 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     return json(res, 200, { ok: true, result });
   }
   if (action === "rewards.deliver" || action === "rewards.status" || action === "rewards.list") {
+    // These branches authorize against the installed addon, never a test build: refuse even if the action were ever added to TEST_ADDON_ACTIONS.
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
     const addon = bridgePermission(req, id, "rewards:grant");
     if (action === "rewards.deliver" && !applyMutationRateLimit(req, res, `addon:${id}:rewards.deliver`)) return;
     let result = action === "rewards.deliver"
@@ -2753,6 +2757,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     return json(res, 200, { ok: true, result });
   }
   if (action === "players.message.send" || action === "players.message.status" || action === "players.message.list") {
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
     const addon = bridgePermission(req, id, "players:message");
     if (action === "players.message.send" && !applyMutationRateLimit(req, res, `addon:${id}:players.message.send`)) return;
     let result = action === "players.message.send"
@@ -2840,6 +2845,7 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
     }
   }
   if (action === "admin.items.grant") {
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
     const addon = bridgePermission(req, id, "admin:grant-items");
     if (!applyMutationRateLimit(req, res, `addon:${id}:admin.items.grant`)) return;
     try {
@@ -2862,8 +2868,9 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
       return json(res, 400, { ok: false, error: redact(error?.message || "Unexpected error.") });
     }
   }
-  if (action.startsWith("scheduler.")) return addonSchedulerBridgeAction(req, res, id, action, body);
+  if (action.startsWith("scheduler.")) return addonSchedulerBridgeAction(req, res, id, action, body, testContext);
   if (action === "database.query" || action === "database.execute") {
+    if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
     const query = String(body.query || "");
     // Same guard as databaseQuery: empty or comments-only input classifies as
     // a write and reaches the backup spawn below.
@@ -2889,7 +2896,8 @@ async function dispatchAddonBridgeAction(req, res, id, body, action, testContext
 // Typed scheduler actions: the addon UI manages a server-side schedule with
 // validated parameters only. No SQL from the iframe is persisted or replayed;
 // the scheduled sweep SQL is built server-side in addonJobs.js.
-async function addonSchedulerBridgeAction(req, res, id, action, body) {
+async function addonSchedulerBridgeAction(req, res, id, action, body, testContext = null) {
+  if (testContext) return json(res, 403, { error: ADDON_TESTING_UNAVAILABLE });
   if (id !== EDA_EXCHANGE_BOT_ADDON_ID) {
     audit(config, req, "addons.bridge", { id, action, ok: false, reason: "Scheduled jobs are not supported for this addon" });
     return json(res, 400, { error: "Scheduled jobs are not supported for this addon yet." });
