@@ -1754,7 +1754,7 @@ case "$cmd" in
     ensure_docker_access_for_console_rebuild
     # A helper started by a web update carries that run's id; keep its start time.
     if self_update_status_enabled; then
-      SELF_UPDATE_STATUS_STARTED_AT="$(sed -n 's/^started_at=//p' "$SELF_UPDATE_STATUS_DIR/$SELF_UPDATE_RUN_ID.env" 2>/dev/null | head -n 1)"
+      SELF_UPDATE_STATUS_STARTED_AT="$(sed -n 's/^started_at=//p' "$SELF_UPDATE_STATUS_DIR/$SELF_UPDATE_RUN_ID.env" 2>/dev/null | head -n 1)" || true
     fi
     rebuild_web_console_now "$service"
     echo "Dune Docker Console was rebuilt successfully."
