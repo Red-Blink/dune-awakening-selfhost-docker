@@ -47,7 +47,7 @@ test("tiers are not lost wholesale: a floor of tiered rows and two sample rows",
 });
 
 test("refining file has exactly the keys source and recipes, and a non-empty source", () => {
-  assert.deepEqual(Object.keys(refining), ["source", "recipes"]);
+  assert.deepEqual(Object.keys(refining).sort(), ["recipes", "source"]);
   assert.equal(typeof refining.source, "string");
   assert.ok(refining.source.length > 0, "source is not empty");
   assert.ok(Array.isArray(refining.recipes) && refining.recipes.length > 0, "recipes is a non-empty array");
