@@ -176,6 +176,11 @@ export function loadPolicies(repoRoot = null) {
       const raw = readFileSync(filePath, "utf8");
       const { migrated: parsed, removedTiers: migratedTiers } = migrateObsoleteTiers(JSON.parse(raw));
       if (!validPolicyStore(parsed)) return loadReadableParts(filePath, parsed, "failed validation");
+      // A hand-edited file with no owner document passes validation but would
+      // lock the owner and every API key out with 403s (an absent tier has no
+      // policy). Setting a policy through the API refuses such a store, so only
+      // a manual edit gets here.
+      if (!Object.hasOwn(parsed, "owner")) return loadReadableParts(filePath, parsed, "has no owner document");
       // setPolicies() refuses to save an owner-only grant to a lower tier, and
       // a stored file is held to the same list: each such tier gets a Deny for
       // exactly those actions and keeps the rest of its document as written.

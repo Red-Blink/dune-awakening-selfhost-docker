@@ -197,6 +197,22 @@ test("a structurally invalid file keeps the owner able to repair it and reports 
   }
 });
 
+test("a file with no owner document still leaves the owner in force", () => {
+  const root = writePolicyFile(withAdmin([{ Effect: "Allow", Action: ["players:read"] }]));
+  try {
+    const docs = JSON.parse(readFileSync(join(root, "runtime/generated/iam-policies.json"), "utf8"));
+    delete docs.owner;
+    writeFileSync(join(root, "runtime/generated/iam-policies.json"), JSON.stringify(docs));
+    const result = loadPolicies(root);
+    assert.equal(result.source, "partial");
+    assert.equal(evaluate({ tier: "owner" }, "settings:write"), true, "the built-in owner policy must be in force");
+    assert.equal(evaluate({ tier: "admin" }, "players:read"), true, "the admin document is kept");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    restoreDefaults();
+  }
+});
+
 test("a clean file loads with nothing to report", () => {
   const root = writePolicyFile(withAdmin([{ Effect: "Allow", Action: ["players:read", "bases:*"] }]));
   try {
