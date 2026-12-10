@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Stage 3 of the age-based secrets library rollout -- a resolver for the hosted-bot wizard's Discord
-# OAuth client secret, sourced only by runtime/scripts/console.sh's
-# own prepare_discord_hosted_bot_oauth_secret(), on the HOST, before
-# `docker compose up` starts the console container.
+# Stage 3 of the age-based secrets library rollout: a resolver for the
+# hosted-bot wizard's Discord OAuth client secret, sourced only by
+# runtime/scripts/console.sh's own prepare_discord_hosted_bot_oauth_secret(),
+# on the HOST, before `docker compose up` starts the console container.
 #
 # Deliberately resolved on the host, NOT inside the console container's
 # own entrypoint.sh: DUNE_KEK_FILE/DUNE_AGE_IDENTITY_FILE point at an
@@ -92,11 +92,11 @@ resolve_discord_hosted_bot_oauth_client_secret() {
 #
 # Shared by every place that starts or recreates the console container:
 # console.sh's restart_console() and self-update.sh's
-# prepare_web_console_rebuild_env(), which rebuild_web_console_now() (the
-# self-update apply flow) calls immediately before its
-# `docker compose ... up --force-recreate`. Defined once here so there is one
-# place that says how to resolve and export this secret, not copies that can
-# drift out of sync.
+# prepare_web_console_rebuild_env(). Both recreate paths of the self-update
+# apply flow, rebuild_web_console_now() and rebuild_web_console_with_helper(),
+# call that function before they force-recreate the console. Defined once here
+# so there is one place that says how to resolve and export this secret, not
+# copies that can drift out of sync.
 #
 # Only exports when the resolver produces a non-empty value, and never
 # overrides an already-set env var (an operator who set it directly

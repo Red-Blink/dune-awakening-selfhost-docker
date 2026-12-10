@@ -136,7 +136,7 @@ self_update_write_status() {
   # tmp-file+mv as every other field below -- e.g. Discord adapter health's
   # discord_health_ok=<0|1> must land in the exact write that also sets
   # state=succeeded, not a separate later append, or a poller can observe
-  # state=succeeded with no discord_health_ok yet (audit finding #2, HIGH).
+  # state=succeeded with no discord_health_ok yet.
   local extra_line="${6:-}"
   local status_file tmp_file updated_at
 
@@ -1493,14 +1493,14 @@ prepare_web_console_rebuild_env() {
   persist_env_file_value DUNE_HOST_UID "$DUNE_HOST_UID"
   persist_env_file_value DUNE_HOST_GID "$DUNE_HOST_GID"
   restore_local_state_ownership
-  # Besides console.sh's own restart_console(), rebuild_web_console_now() (the
-  # self-update apply flow) is the only other place that force-recreates the
-  # web console, and it calls this shared prep function immediately before
-  # `docker compose ... up --force-recreate`. Without this, an operator who
-  # migrated discord-hosted-bot-oauth-client-secret and ran cleanup-legacy
-  # (deleting the plaintext .txt) would have hosted-bot OAuth silently break on
-  # the next self-update, since the container's env var would go unset and
-  # config.js's readInlineOrFile() falls back to a now-deleted file.
+  # Besides console.sh's own restart_console(), the self-update apply flow
+  # recreates the web console through rebuild_web_console_now() and
+  # rebuild_web_console_with_helper(). Both call this shared prep function
+  # before they force-recreate it. Without this, an operator who migrated
+  # discord-hosted-bot-oauth-client-secret and ran cleanup-legacy (deleting the
+  # plaintext .txt) would have hosted-bot OAuth silently break on the next
+  # self-update, since the container's env var would go unset and config.js's
+  # readInlineOrFile() falls back to a now-deleted file.
   # This updater keeps running after it replaces the project files. A release
   # from before this library does not have it and has nothing to resolve.
   if [ -f runtime/scripts/lib/console-secrets-env.sh ]; then

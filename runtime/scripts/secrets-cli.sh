@@ -29,10 +29,9 @@ cd "$(dirname "$0")/../.."
 # config/user input. This is intentional -- see
 # _dune_secrets_require_stage2_name's own comment for why a broader
 # allow-list would be a real scope violation, not just tidiness.
-# Postgres/Funcom/RabbitMQ remain explicitly out of scope, per the
-# real, upstream-maintainer-set boundary Stage 2 was built under -- a
-# future stage that legitimately wires more secrets must keep making
-# that call deliberately, the same way Stage 3 does here, not treat
+# Postgres/Funcom/RabbitMQ remain explicitly out of scope, as they were when
+# Stage 2 was built. A future stage that legitimately wires more secrets must
+# keep making that call deliberately, the same way Stage 3 does here, not treat
 # this allow-list as freely extensible.
 
 # shellcheck disable=SC1091

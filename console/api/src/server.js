@@ -2653,10 +2653,10 @@ async function handleApi(req, res) {
 
     // Per policy.js, Discord's "admin" bot-command tier grants nearly every
     // non-self-scoped capability, so a request that changes which roles map to
-    // it requires owner. The route's own action, updates:apply, is owner-only
-    // in the shipped policy; this check stays as a second gate in case an
-    // operator widens that policy. Player/moderator role-ID changes are
-    // unaffected.
+    // it requires owner. The route's own action, updates:apply, is a
+    // crown-jewel action that only the owner tier can be granted, so this
+    // explicit tier check is a second gate that does not depend on policy
+    // resolution. Player/moderator role-ID changes are unaffected.
     if (discordAdminRoleIdsChanged(currentState.roleIds.admin, admin.roleIds) && session.tier !== "owner") {
       audit(config, req, "settings.discord-bot.enable", { ok: false, reason: "admin_role_change_requires_owner" });
       return json(res, 403, { error: "Changing admin-tier Discord role mappings requires owner access." });

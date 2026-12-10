@@ -15,11 +15,10 @@ const AUTO_INVITE_DISCORD_AUTHORIZE_URL = "https://discord.com/oauth2/authorize"
 // value exactly, so it is not a new permission grant.
 //
 // clientId is a caller-supplied parameter, not a bare module constant: pass
-// config.autoInviteDiscordClientId, which
-// defaults to Sahir Venn's Discord Application (the correct value for every
-// real deployment of this fork) but is env-overridable for a self-hoster
-// running their own hosted-bot backend, matching every other hosted-bot
-// config value's own pattern.
+// config.autoInviteDiscordClientId, which defaults to the Discord Application
+// of the standard hosted bot (the correct value for a normal deployment) but
+// is env-overridable for a self-hoster running their own hosted-bot backend,
+// matching every other hosted-bot config value's own pattern.
 export function buildAutoInviteAuthorizeUrl({ redirectUri, state, clientId }) {
   const url = new URL(AUTO_INVITE_DISCORD_AUTHORIZE_URL);
   url.searchParams.set("client_id", clientId);

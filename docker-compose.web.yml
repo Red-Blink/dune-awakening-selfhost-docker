@@ -154,7 +154,7 @@ services:
       DUNE_DISCORD_ADAPTER_TOKEN_FILE: "${DUNE_DISCORD_ADAPTER_TOKEN_FILE:-}"
       # Hosted-bot console-initiated OAuth registration settings. Every value
       # in this allowlist has to be passed through explicitly (see the
-      # CONSOLE_TOTP_ENABLED comment below), or it reads as unset inside any
+      # CONSOLE_TOTP_ENABLED comment above), or it reads as unset inside any
       # docker-compose deployment whatever .env says: /oauth/start's
       # deploymentChoice gate would fail closed permanently, the hosted-bot
       # redirect URI (no secrets-file fallback, unlike

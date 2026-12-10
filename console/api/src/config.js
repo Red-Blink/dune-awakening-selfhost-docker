@@ -417,8 +417,7 @@ export function loadConfig() {
     // does not need to set this in a normal deployment, so it is not
     // documented in .env.example.
     mentatBackendRegisterUrl: process.env.MENTAT_BACKEND_REGISTER_URL || "https://mentat-backend.darkdante.org/api/consoles/register",
-    // mentat#343+/dune-awakening-selfhost-docker#832 Phase 6: the
-    // fully-automated auto-invite flow's own two endpoints, deliberately
+    // The fully-automated auto-invite flow's own two endpoints, deliberately
     // separate config values from mentatBackendRegisterUrl above (that one
     // is the OLD flow's direct-to-mentat-backend call; this flow calls
     // mentat-LINK's proxy instead, so mentat-link's requireProxySecret
@@ -428,8 +427,7 @@ export function loadConfig() {
     // real, live, reachable hostname this dev/CI environment could
     // otherwise accidentally hit.
     mentatLinkAutoInviteStartUrl: process.env.MENTAT_LINK_AUTO_INVITE_START_URL || "https://mentat-link.darkdante.org/api/consoles/auto-invite/start",
-    // Round 4 (dune-awakening-selfhost-docker#876, design doc §13): the
-    // completion-signal poll target -- same "Core never holds
+    // The completion-signal poll target -- same "Core never holds
     // MENTAT_PROXY_SHARED_SECRET" reasoning as mentatLinkAutoInviteStartUrl
     // above, and the same test-only override need (mentat-link.darkdante.org
     // is a real, live, reachable hostname).
@@ -437,22 +435,20 @@ export function loadConfig() {
     // The redirect_uri embedded in the Discord authorize URL this flow
     // builds -- a FIXED value (mentat-link's own callback route), unlike
     // the OLD flow's operator-configured discordHostedBotOAuthRedirectUri.
-    // There is exactly one correct value in every real deployment (design
-    // doc goal G2: the operator never configures anything Discord-related
-    // for this path), so this is env-overridable for tests only, not
+    // There is exactly one correct value in every real deployment (the
+    // operator never configures anything Discord-related for this path), so
+    // this is env-overridable for tests only, not
     // documented in .env.example as an operator-facing setting.
     autoInviteDiscordRedirectUri: process.env.AUTO_INVITE_DISCORD_REDIRECT_URI || "https://mentat-link.darkdante.org/api/consoles/auto-invite/callback",
-    // dune-awakening-selfhost-docker#903: the Discord Application ID the
-    // one-click consent screen (autoInvite.js's buildAutoInviteAuthorizeUrl())
-    // authorizes against -- previously a bare, non-overridable literal in
-    // autoInvite.js itself. Sahir Venn's client_id remains the correct
-    // default for every real deployment of this fork (design doc goal G2:
-    // the operator never configures anything Discord-related for the
-    // hosted path), but making it env-overridable (matching every other
-    // hosted-bot config value's own pattern) lets a self-hoster running
-    // their own hosted-bot backend point this flow at their own Discord
-    // Application instead -- the one thing an upstream reviewer would
-    // otherwise flag as hardcoded to a single organization.
+    // The Discord Application ID the one-click consent screen
+    // (autoInvite.js's buildAutoInviteAuthorizeUrl()) authorizes against. The
+    // default is the Application of the standard hosted bot, which is the
+    // correct value for every normal deployment (the operator never
+    // configures anything Discord-related for the hosted path). It is
+    // env-overridable, matching every other hosted-bot config value, so a
+    // self-hoster running their own hosted-bot backend can point this flow at
+    // their own Discord Application instead of one tied to a single
+    // organization.
     autoInviteDiscordClientId: process.env.AUTO_INVITE_DISCORD_CLIENT_ID || "1546203607807041697",
     discordOAuthApiBaseUrl: process.env.DISCORD_OAUTH_BASE_URL || "https://discord.com/api/v10",
     discordOAuthAllowOwnerBootstrap: process.env.DISCORD_OAUTH_ALLOW_OWNER_BOOTSTRAP === "1",
