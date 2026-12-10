@@ -9,6 +9,17 @@ import { CURRENT_GAME_LOG_SCRIPT, appendBoundedOutput, buildDuneArgs, dockerCont
 import { redact } from "../src/redact.js";
 import { taskOperations } from "../src/tasks.js";
 
+test("passes the scheduled backup diagnostic log setting and preserves a bare disable", () => {
+  const schedule = { time: "04:30", intervalHours: 24, keep: 7 };
+  assert.deepEqual(buildDuneArgs("backupSystemAutoEnable", { ...schedule, includeDiagnosticLogs: true }),
+    ["db", "auto-system", "enable", "04:30", "24", "7", "1"]);
+  assert.deepEqual(buildDuneArgs("backupSystemAutoDisable", { ...schedule, includeDiagnosticLogs: false }),
+    ["db", "auto-system", "disable", "04:30", "24", "7", "0"]);
+  assert.deepEqual(buildDuneArgs("backupSystemAutoDisable", { includeDiagnosticLogs: true }),
+    ["db", "auto-system", "disable", "", "", "", "1"]);
+  assert.deepEqual(buildDuneArgs("backupSystemAutoDisable"), ["db", "auto-system", "disable"]);
+});
+
 test("validates Polar Sink combat configuration before dispatching it", () => {
   const payload = { map: "PolarCap_1", count: 2, combatModes: [{ world: 2, mode: "pvp" }] };
   assert.deepEqual(buildDuneArgs("sietchesSetMax", payload), ["sietches", "set-max", "PolarCap_1", "2", "2:pvp"]);

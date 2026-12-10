@@ -408,13 +408,16 @@ const oauthCallbackRateLimiter = createLoginRateLimiter({ globalMaxAttempts: Inf
 const OAUTH_START_PER_MINUTE = 20;
 const oauthStartRateLimiter = createMutationRateLimiter({ maxRequests: OAUTH_START_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
 // Separate bucket for re-proving the Tier 3 credential from an ALREADY
-// AUTHENTICATED session (password rotation, recovery-code regeneration).
+// AUTHENTICATED session: every requireFreshTier3Proof caller (password
+// rotation, recovery-code regeneration, TOTP enable/disable), plus the 2FA
+// enrollment confirm step, which keys its own per-session bucket here.
 //
 // These used to share the login limiter, which was documented as deliberate but
 // is a real denial-of-service path: the sharing let anyone holding a
 // stolen session cookie exhaust the login bucket -- and, at 32 failures, the
-// process-wide `__global__` bucket that recordSuccess never clears -- locking
-// every operator out of /api/auth/login, the only route back in. It also newly
+// process-wide `__global__` bucket (recordSuccess relieves it by one unit, but
+// not once it has tripped, so a tripped bucket serves its full block) --
+// locking every operator out of /api/auth/login, the only route back in. It also newly
 // exposed ADMIN_PASSWORD-managed installs, where adminPasswordRoute short-
 // circuits before the limiter and no authenticated route could previously burn
 // login budget at all.
@@ -3297,14 +3300,19 @@ async function systemBackupCreateRoute(req, res) {
   // leaves another archive of every credential on disk.
   if (!applyMutationRateLimit(req, res, "backups.system.create")) return;
   const body = await readJson(req);
+  if (body?.includeDiagnosticLogs !== undefined && typeof body.includeDiagnosticLogs !== "boolean") {
+    return json(res, 400, { error: "Include Diagnostic Logs must be true or false." });
+  }
+  const includeDiagnosticLogs = body?.includeDiagnosticLogs === true;
+  const diagnosticLogsEnv = { DUNE_SYSTEM_BACKUP_INCLUDE_DIAGNOSTIC_LOGS: includeDiagnosticLogs ? "1" : "0" };
   if (body?.useSavedPassphrase === true) {
     if (!systemBackupPassphraseStatus(config).saved) {
       return json(res, 400, { error: "No passphrase is saved. Save one under Automatic System Backups first." });
     }
-    audit(config, req, "backup.create-system", { passphraseSource: "saved" });
+    audit(config, req, "backup.create-system", { passphraseSource: "saved", includeDiagnosticLogs });
     // The path, not the secret: db.sh reads the file itself.
     return task(req, res, "backup", "backupSystemCreate", {}, {
-      env: { DUNE_SYSTEM_BACKUP_PASSPHRASE: "", DUNE_SYSTEM_BACKUP_PASSPHRASE_FILE: systemBackupPassphrasePaths(config).file }
+      env: { ...diagnosticLogsEnv, DUNE_SYSTEM_BACKUP_PASSPHRASE: "", DUNE_SYSTEM_BACKUP_PASSPHRASE_FILE: systemBackupPassphrasePaths(config).file }
     });
   }
   const passphrase = typeof body?.passphrase === "string" ? body.passphrase : "";
@@ -3312,10 +3320,10 @@ async function systemBackupCreateRoute(req, res) {
   const problem = systemBackupPassphraseProblem(passphrase);
   if (problem) return json(res, 400, { error: problem });
 
-  audit(config, req, "backup.create-system", {});
+  audit(config, req, "backup.create-system", { includeDiagnosticLogs });
   // The passphrase goes in options.env -- never the payload, which is audited,
   // and never argv, which appears in the task result and in ps output.
-  return task(req, res, "backup", "backupSystemCreate", {}, { env: { DUNE_SYSTEM_BACKUP_PASSPHRASE: passphrase } });
+  return task(req, res, "backup", "backupSystemCreate", {}, { env: { ...diagnosticLogsEnv, DUNE_SYSTEM_BACKUP_PASSPHRASE: passphrase } });
 }
 
 // Accepts the same .tar the download hands out, or a bare .tar.gz.enc for an
@@ -3600,7 +3608,7 @@ async function systemBackupAutoStatusRoute(res) {
   const totals = automaticSystemBackupTotals(listSystemBackups(config));
   const extra = { passphraseSaved: passphrase.saved, passphraseSavedAt: passphrase.savedAt, ...totals };
   if (config.mockMode) {
-    return json(res, 200, { ...mockCommand("backupSystemAutoStatus"), status: { ok: true, enabled: false, backupTime: "04:30", intervalHours: "24", keep: "7", execution: "", timer: "not installed", nextRun: "", lastRunAt: "", lastResult: "", lastMessage: "", lastArchive: "", reason: "", ...extra } });
+    return json(res, 200, { ...mockCommand("backupSystemAutoStatus"), status: { ok: true, enabled: false, backupTime: "04:30", intervalHours: "24", keep: "7", includeDiagnosticLogs: false, execution: "", timer: "not installed", nextRun: "", lastRunAt: "", lastResult: "", lastMessage: "", lastArchive: "", reason: "", ...extra } });
   }
   const result = await safeCommand("backupSystemAutoStatus");
   return json(res, 200, { ...result, status: { ...parseSystemBackupAutoStatus(result), ...extra } });
@@ -3608,11 +3616,14 @@ async function systemBackupAutoStatusRoute(res) {
 
 async function systemBackupAutoRoute(req, res) {
   const body = await readJson(req);
+  if (body?.includeDiagnosticLogs !== undefined && typeof body.includeDiagnosticLogs !== "boolean") {
+    return json(res, 400, { error: "Include Diagnostic Logs must be true or false." });
+  }
   if (body?.enabled === true && !systemBackupPassphraseStatus(config).saved) {
     return json(res, 400, { error: "Save a passphrase before enabling scheduled system backups." });
   }
   const operation = body?.enabled === true ? "backupSystemAutoEnable" : "backupSystemAutoDisable";
-  return task(req, res, "backup", operation, { time: body?.time, intervalHours: body?.intervalHours, keep: body?.keep });
+  return task(req, res, "backup", operation, { time: body?.time, intervalHours: body?.intervalHours, keep: body?.keep, includeDiagnosticLogs: body?.includeDiagnosticLogs });
 }
 
 // Write-only: no route reads the passphrase back, so a stolen session can

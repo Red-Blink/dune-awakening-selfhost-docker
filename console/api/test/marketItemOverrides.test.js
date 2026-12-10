@@ -32,17 +32,21 @@ test("bundled plan leaves out vendor-only Polar Cap schematics and preserves the
   assert.ok(ids.has("Silicone"));
 });
 
-test("native vendor prices are read from the bundled plan only for their matching installed game build", () => {
+test("native vendor prices apply to the reference build and explicitly listed compatible builds", () => {
   withRepo(repo => {
     const dir = join(repo, "runtime/generated");
     mkdirSync(dir, { recursive: true });
     seedPlanFile(repo);
     const path = join(repo, "runtime/data/market-seed-plan.json");
     const plan = JSON.parse(readFileSync(path, "utf8"));
-    plan.vendor_pricing = { world_image_build: 2196818, solari_prices: [["Existing1", 2, 20]] };
+    plan.vendor_pricing = {
+      world_image_build: 2196818,
+      assumed_compatible_world_image_builds: [2201293],
+      solari_prices: [["Existing1", 2, 20]]
+    };
     writeFileSync(path, JSON.stringify(plan));
     assert.equal(readMarketVendorCaps(repo).size, 0);
-    for (const [build, expected] of [[2194562, undefined], [2196818, 19], [2196819, undefined]]) {
+    for (const [build, expected] of [[2194562, undefined], [2196818, 19], [2196819, undefined], [2201293, 19], [2201294, undefined]]) {
       writeFileSync(join(dir, "image-tags.env"), `DUNE_WORLD_IMAGE_TAG=${build}-0-shipping\n`);
       const caps = readMarketVendorCaps(repo);
       assert.equal(caps.get("Existing1\0" + "2"), expected);

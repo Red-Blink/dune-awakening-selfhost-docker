@@ -32,6 +32,7 @@ misconfigurations:
       - "patches/experimental-tanks/2181988/Dockerfile"
       - "patches/experimental-tanks/2194562/Dockerfile"
       - "patches/experimental-tanks/2196818/Dockerfile"
+      - "patches/experimental-tanks/2201293/Dockerfile"
     statement: >-
       Thin overlay images (`FROM ${BASE_IMAGE}` plus COPY --chown=dune:nogroup and one chmod) built on top of the
       vendor game-server base image. They set no USER of their own, so the runtime user is whatever that base
@@ -48,6 +49,7 @@ misconfigurations:
       Build 2181988 was re-triaged on 2026-11-11: vendor startup is byte-identical to 2180427, with root ownership/SSH setup followed by su dune launch.
       Build 2194562 was re-triaged on 2026-12-01: the vendor startup hash matches build 2181988, including root setup and su dune launch.
       Build 2196818 was re-triaged on 2026-12-03: the vendor startup hash matches build 2194562.
+      Build 2201293 was re-triaged on 2026-12-10: the vendor startup hash matches build 2196818.
     expired_at: 2027-01-07
   - id: DS-0029
     paths:
