@@ -103,3 +103,14 @@ test("treats a migration marker that cannot be inspected as migrated, and says w
   assert.equal(hostedBotClientSecretMigrated(repoWith({})), false, "nothing to inspect means not migrated");
   assert.equal(warn.mock.callCount(), 1, "the ordinary missing case stays silent");
 });
+
+test("says once, not on every check, that a migration marker cannot be inspected", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const repoRoot = repoWith({});
+  const markerDir = join(repoRoot, "runtime", "generated", ".secrets-migrated");
+  rmSync(markerDir, { recursive: true });
+  writeFileSync(markerDir, "not a directory");
+  for (let i = 0; i < 3; i += 1) assert.equal(hostedBotClientSecretMigrated(repoRoot), true);
+  applySavedDiscordSettings(repoRoot, {});
+  assert.equal(warn.mock.callCount(), 1);
+});

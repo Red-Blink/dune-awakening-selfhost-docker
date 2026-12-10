@@ -86,14 +86,22 @@ function parseEnvValue(raw) {
 // longer a source for it (runtime/scripts/lib/secrets.sh applies the same rule).
 // A migration artifact that cannot be inspected (for example EACCES) counts as
 // present, because treating it as absent could write a plaintext copy next to an
-// encrypted one. That case is logged, so the reason is not silent.
+// encrypted one. That case is logged, so the reason is not silent, but only once
+// per process for each path and error code, because this runs on every settings
+// read and would otherwise repeat the same line.
+const warnedUninspectable = new Set();
+
 function hasMigrationArtifacts(repoRoot, name) {
   return [`runtime/secrets/${name}.enc`, `runtime/generated/.secrets-migrated/${name}.done`].some((path) => {
+    const fullPath = resolve(repoRoot, path);
     try {
-      lstatSync(resolve(repoRoot, path));
+      lstatSync(fullPath);
       return true;
     } catch (error) {
       if (error.code === "ENOENT") return false;
+      const warnKey = `${fullPath}\0${error.code || error.message}`;
+      if (warnedUninspectable.has(warnKey)) return true;
+      warnedUninspectable.add(warnKey);
       console.warn(`[config] Could not check whether ${name} has moved to the encrypted store (${error.code || error.message}); treating it as moved.`);
       return true;
     }
