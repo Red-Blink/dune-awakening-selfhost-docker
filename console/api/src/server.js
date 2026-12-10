@@ -205,14 +205,12 @@ for (const { tier, pattern } of policyLoad.unknownActions) {
   // nothing. Silence here is how a policy comes to look safer than it is.
   console.warn(`IAM policy warning: ${tier} names "${pattern}", which matches no known action and has no effect.`);
 }
-// #627 (Requirement 24): a secret supplied as a plain env var is visible to
-// any process on the host that can read `ps`/`/proc/<pid>/environ`, which a
-// file under runtime/secrets/ (mode 0600, `_FILE` convention) is not. Neither
-// of these had any startup warning at all before this -- warn once, loudly,
-// so an operator choosing between the two ways to supply a secret knows the
-// env-var path leaves it more exposed, without refusing to start (both are
-// supported, deliberately -- this is a visibility improvement, not a new
-// requirement).
+// A secret supplied as a plain env var is visible to any process on the host
+// that can read `ps`/`/proc/<pid>/environ`, which a file under
+// runtime/secrets/ (mode 0600, `_FILE` convention) is not. Warn once at
+// startup so an operator choosing between the two ways to supply a secret
+// knows the env-var path leaves it more exposed. Both are supported on
+// purpose, so this never refuses to start.
 if (config.discordOAuthClientSecretEnvManaged) {
   console.warn("Security notice: DISCORD_OAUTH_CLIENT_SECRET is set as a plain environment variable, visible to any process on this host that can read this process's environment (ps, /proc/<pid>/environ). Prefer runtime/secrets/discord-oauth-client-secret.txt instead.");
 }
@@ -305,21 +303,15 @@ async function requireFreshTier3Proof(req, res, body, { auditUrl, action, actor 
     json(res, status, payload, headers || {});
     return { ok: false };
   };
-  // #617 CORRECTION: an earlier version of this fix keyed the bucket by
-  // action too, but that directly contradicted a deliberate, already-tested
-  // design decision from an earlier real DoS fix (see this repo's own
+  // Every requireFreshTier3Proof caller (password rotation, recovery-code
+  // regeneration, TOTP enable/disable, Discord OAuth disable and forget) shares
+  // ONE bucket per IP, deliberately and not keyed by action (see
   // `discordOAuthDisable.integration.test.js`, "disable shares its rate-limit
-  // bucket with password rotation -- exhausting one blocks the other", #676
-  // §10 -- its own comment names this exact sharing "the site of a
-  // previously-fixed real DoS bug in this file"). Every requireFreshTier3Proof
-  // caller (password rotation, recovery-code regeneration, TOTP enable/
-  // disable, Discord OAuth disable/enable/forget) is DELIBERATELY one shared
-  // bucket per IP: they all require a valid session AND CSRF token (the same
-  // threat model -- a compromised/stolen session grinding credentials), and
-  // splitting them apart would let an attacker who trips the bucket on one
-  // authenticated action simply move to another with a fresh budget. The
-  // action-scoped version was reverted before it ever reached a released
-  // branch; kept here, not silently dropped, so a future session sees why.
+  // bucket with password rotation -- exhausting one blocks the other"). They
+  // all require a valid session AND CSRF token (the same threat model: a
+  // compromised or stolen session grinding credentials), and splitting them
+  // apart would let an attacker who trips the bucket on one authenticated
+  // action simply move to another with a fresh budget.
   const rateKey = loginRateLimitKey(req);
   const rate = credentialProofRateLimiter.check(rateKey);
   if (!rate.allowed) {
@@ -411,18 +403,19 @@ const OAUTH_START_PER_MINUTE = 20;
 const oauthStartRateLimiter = createMutationRateLimiter({ maxRequests: OAUTH_START_PER_MINUTE, globalMaxRequests: Infinity, windowMs: 60 * 1000 });
 // Separate bucket for re-proving the Tier 3 credential from an ALREADY
 // AUTHENTICATED session: every requireFreshTier3Proof caller (password
-// rotation, recovery-code regeneration, TOTP enable/disable), plus the 2FA
-// enrollment confirm step, which keys its own per-session bucket here.
+// rotation, recovery-code regeneration, TOTP enable/disable, Discord OAuth
+// disable and forget), plus the 2FA enrollment confirm step, which keys its
+// own per-session bucket here.
 //
 // These used to share the login limiter, which was documented as deliberate but
 // is a real denial-of-service path: the sharing let anyone holding a
 // stolen session cookie exhaust the login bucket -- and, at 32 failures, the
 // process-wide `__global__` bucket (recordSuccess relieves it by one unit, but
 // not once it has tripped, so a tripped bucket serves its full block) --
-// locking every operator out of /api/auth/login, the only route back in. It also newly
-// exposed ADMIN_PASSWORD-managed installs, where adminPasswordRoute short-
-// circuits before the limiter and no authenticated route could previously burn
-// login budget at all.
+// locking every operator out of /api/auth/login, the only route back in. It
+// also newly exposed ADMIN_PASSWORD-managed installs, where adminPasswordRoute
+// short-circuits before the limiter and no authenticated route could
+// previously burn login budget at all.
 //
 // Same per-key thresholds, independent accounting. The trade-off, stated
 // plainly: an attacker now gets a separate allowance here instead of one shared
@@ -1509,14 +1502,14 @@ async function handleApi(req, res) {
   }
   if (path === "/api/auth/discord/start" && req.method === "GET") {
     const startUrl = new URL(req.url || "", "http://localhost");
-    // Setup mode (rfc-console-auth.md §2.1.1 first-run flow): reachable only from
-    // an owner session, needs the application (id/secret/redirect) but not yet a
-    // home guild, and the callback will mint NO session for it -- it only hands
-    // the operator's identity and guild list back to this owner session.
+    // Setup mode (the first-run flow in rfc-console-auth.md): reachable only
+    // from an owner session, needs the application (id/secret/redirect) but not
+    // yet a home guild, and the callback will mint NO session for it -- it only
+    // hands the operator's identity and guild list back to this owner session.
     if (startUrl.searchParams.get("setup") === "1") {
-      // Setup mode (rfc-console-auth.md §2.1.1): the callback mints NO session
-      // and resolves no tier -- it hands the operator's identity and guild list
-      // back to the owner session that started the round-trip.
+      // The callback mints NO session and resolves no tier in setup mode -- it
+      // hands the operator's identity and guild list back to the owner session
+      // that started the round-trip.
       // The admin password comes FIRST: without it, anyone who owns some Discord
       // server could point this console at it and become its owner.
       const ownerSession = auth.requireAuth(req, res);
@@ -1956,9 +1949,8 @@ async function handleApi(req, res) {
     // complete vocabulary) and `namespaces`. Returning only { policies }
     // crashed the tab on load.
     //
-    // `actions` matches upstream's real main shape (the action-name
-    // vocabulary, same as allActions), not this fork's own older route-keys
-    // contract -- pinned by policyActionValidation.test.js's "the policies
+    // `actions` is the action-name vocabulary (same as allActions), not
+    // route keys -- pinned by policyActionValidation.test.js's "the policies
     // endpoint hands back the vocabulary" test. The editor itself doesn't
     // read `actions` either way (it reads allActions/actionMap; see
     // IamPolicyEditor.tsx).
@@ -4686,7 +4678,7 @@ async function discordOAuthEnableRoute(req, res) {
     audit(config, auditUrl, ACTION, { ok: false, ...actor, reason: "forgotten" });
     return json(res, 400, { error: "This Discord sign-in configuration was forgotten and must be set up again -- it cannot simply be re-enabled." });
   }
-  // No fresh proof required : re-enabling only restores an
+  // No fresh proof required: re-enabling only restores an
   // existing login option, it can never strand the acting session the way
   // disable/forget can, so the self-lockout rationale above does not apply.
   // Also clears the in-process override immediately, in case a disable is
@@ -4776,10 +4768,8 @@ async function discordOAuthForgetRoute(req, res) {
       // values (guildId, role mappings) are the point of the recoverability
       // guarantee, so they go in THIS audit entry: it is the one record that
       // guarantee exists to produce, needed most exactly here. The error text
-      // says what is actually true: an unknown state to recover via the audit
-      // log, not "was not cleared".
-      // cleared" (that line was accurate before this fix added the wipe
-      // ahead of the unlink; it is not accurate about THIS code today).
+      // says what is actually true: the rest of the configuration was already
+      // cleared and the old values can be recovered from the audit log.
       return deny(500, { error: "Failed to delete the stored Discord Client Secret file. The rest of the Discord OAuth configuration was already cleared -- check the console's filesystem permissions, then use Settings -> Discord OAuth to re-enter the guild and role mapping from the audit log if needed." }, { reason: "secret_file_delete_failed", recoverable });
     }
   }
@@ -4973,7 +4963,7 @@ function updateEnvFileValue(key, value) {
 // Every caller writing more than one related key must use this, not a loop of
 // updateEnvFileValue calls -- a loop still races against a different request's
 // write landing between iterations, even though each individual call is
-// itself serialized (see envFile.js's own header comment, #678).
+// itself serialized (see envFile.js's own header comment).
 function updateEnvFileValues(fields) {
   return updateEnvValues(config.repoRoot, fields);
 }
@@ -5067,7 +5057,6 @@ function databaseTableRoute(req, res, path, action, url) {
 // position, inventory, currency, and more just by walking sequential ids.
 // playerProfileRoute goes through the same check, so the two scoping checks
 // can't drift apart.
-// the two scoping checks can't drift apart.
 async function requireOwnPlayerAccess(req, res, playerId, refusal = "You can only view your own player data.") {
   const session = req.authSession;
   if (session.tier !== "player") return true;
@@ -5928,16 +5917,12 @@ async function playerIdentityForBan(playerId) {
 async function resolveOwnPlayerScope(discordUserId) {
   const linked = await duneDb.getLinkedPlayer(db, discordUserId);
   if (!linked) return { linked: false, playerControllerId: null, guildId: null };
-  // This used to pass the pawn/actor
-  // id (linked.player_pawn_id), but dune.guild_members.player_id is keyed by
-  // the player CONTROLLER id, not the pawn/actor id -- confirmed via
-  // addFactionReputation's landsraad-contribution join a few hundred lines up
-  // in this same file (`insert into landsraad_task_player_contributions
-  // (player_id, ...) values (player.controllerId, ...)` joined directly
-  // against `guild_members gm on gm.player_id = pc.player_id`). With the
-  // wrong id, getPlayerGuildId() never matched a real row, so a linked player
-  // who genuinely IS in a guild was always told "not in a guild" and always
-  // 403'd on their own guild's roster.
+  // dune.guild_members.player_id is keyed by the player CONTROLLER id, not the
+  // pawn/actor id (addFactionReputation's landsraad-contribution join in this
+  // file uses it the same way, against `guild_members gm on gm.player_id =
+  // pc.player_id`). The lookup therefore passes linked.player_controller_id;
+  // the pawn id would never match a row, and a linked player who is in a guild
+  // would be told "not in a guild" and refused their own guild's roster.
   const guildId = await duneDb.getPlayerGuildId(db, linked.player_controller_id);
   return { linked: true, playerControllerId: linked.player_controller_id, guildId };
 }
@@ -8918,13 +8903,12 @@ async function writeOAuthConfig(req, res) {
   const oauthFields = {};
   for (const key of allowed) {
     if (body[key] === undefined) continue;
-    // #587: validateOAuthWriteConfigKey() validates a TRIMMED copy
-    // (`String(value || "").trim()`), but this persisted the raw,
-    // untrimmed value -- trailing/leading whitespace in a submitted guild/
-    // client ID (or any other field) passed validation yet was written
-    // verbatim to .env, silently disabling Discord OAuth after the next
-    // restart (a snowflake with trailing whitespace never equals Discord's
-    // real one). Trim here too, matching what was actually validated.
+    // validateOAuthWriteConfigKey() validates a TRIMMED copy
+    // (`String(value || "").trim()`), so the persisted value is trimmed the
+    // same way: leading or trailing whitespace in a submitted guild/client ID
+    // (or any other field) would pass validation yet be written verbatim to
+    // .env, silently disabling Discord OAuth after the next restart (a
+    // snowflake with trailing whitespace never equals Discord's real one).
     oauthFields[key] = body[key] == null ? "" : String(body[key]).trim();
     changes.push(key);
   }
@@ -9379,7 +9363,7 @@ function oauthRedirect(res, location) {
 // redirects the user's tab here), so failure responses must be readable
 // HTML with a way back to the sign-in screen -- a JSON body would be
 // rendered raw by the browser with no path to the password fallback the
-// message text offers (rfc-console-auth.md §2.1).
+// message text offers (see rfc-console-auth.md).
 function oauthErrorPage(message, title = "Discord Could Not Connect") {
   const escape = (value) => String(value)
     .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -9480,8 +9464,8 @@ async function handleOAuthCallback(req, res) {
   // A half-configured handoff is refused outright: the operator
   // demonstrably intended handoff-authoritative auth, so silently
   // degrading to the static bootstrap allowlist would reopen the exact
-  // stale-allowlist fail-open this change removes (L2 audit, Architect
-  // finding 2 on ). Password sign-in is unaffected.
+  // stale-allowlist fail-open that handoff-authoritative auth exists to close.
+  // Password sign-in is unaffected.
   //
   // Both checks are skipped for a setup-purpose callback:
   // the wizard's whole point is to let an owner FIX a misconfigured handoff
@@ -9590,7 +9574,7 @@ async function handleOAuthCallback(req, res) {
       // The reason code is recorded for forensics/debugging only; the
       // response deliberately does not distinguish outage from an
       // explicit deny, but does point an operator at the real
-      // remediation (rfc-console-auth.md §2.1). The denied userId is a
+      // remediation (see rfc-console-auth.md). The denied userId is a
       // public Discord snowflake, included so a bad_signature or
       // user_mismatch row identifies the subject, not just a remote IP.
       audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.handoff-denied", { ok: false, reason: resolved.reason, userId: identity.userId });
@@ -9631,11 +9615,10 @@ async function handleOAuthCallback(req, res) {
   const session = auth.makeSession({ tier: resolved.tier, userId: identity.userId, username: identity.username, displayName: identity.displayName, guildId: config.discordHomeGuildId });
   sessionRevalidator.remember(session.id, token.access_token);
   res.setHeader("Set-Cookie", [sessionCookieValue(session, config), clearOAuthStateCookie()]);
-  // #584: every OTHER branch of this callback (failure or denial) already
-  // audits userId; only the success row omitted it -- a granted session
-  // could not be attributed to who actually signed in. username/source
-  // added alongside for the same reason every failure branch names what it
-  // can (deniedTier, reason): more to go on than "someone signed in."
+  // Every other branch of this callback (failure or denial) audits userId, so
+  // the success row does too: a granted session must be attributable to who
+  // actually signed in. username and source are recorded for the same reason
+  // every failure branch names what it can (deniedTier, reason).
   audit(config, sanitizedUrl(req, "/api/auth/discord/callback"), "auth.oauth.callback", { ok: true, tier: resolved.tier, userId: identity.userId, username: identity.username, source: resolved.source });
   return oauthRedirect(res, "/");
 }
