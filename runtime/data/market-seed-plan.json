@@ -53054,6 +53054,7 @@
   "vendor_pricing": {
     "steam_build": 27097626,
     "world_image_build": 2196818,
+    "assumed_compatible_world_image_builds": [2201293],
     "polar_cap_scrip_or_ice_templates": [
       "B1C4_Unique_RepairTool1_Schematic",
       "B1C6_Unique_HarkAr1_Schematic",
