@@ -340,14 +340,15 @@ Processed Ice or House Scrip exclusively. If you want to offer those
 schematics for Solari, set prices in a custom seed plan and enable the Polar
 Cap content pack.
 
-On game server build 2196818 (1.6.0.1), the Market Bot also keeps buyback below
-the lowest Solari vendor price it has for the item's exact grade. This applies
-to every buyback price basis and leaves seed listing prices as configured. The
-reference covers explicit purchase offers with an available item and a
-specified grade from Steam build 27097626. It records the lowest positive
-base-price × vendor-factor result for each template and grade, rounded down.
-A different game build uses the operator's configured buyback basis until its
-vendor prices have been checked.
+The Market Bot keeps buyback below the lowest reference Solari vendor price
+for the item's exact grade. This applies to every buyback price basis and
+leaves seed listing prices as configured. The reference comes from explicit
+purchase offers in Steam build 27097626 and applies to game server build
+2196818 (1.6.0.1). Game server build 2201293 (1.6.0.2) uses the same reference
+on the assumption that those purchase offers are unchanged. The reference
+records the lowest positive base-price × vendor-factor result for each
+template and grade, rounded down. Other game builds use the operator's
+configured buyback basis.
 
 ### Bot items (catalog overrides)
 

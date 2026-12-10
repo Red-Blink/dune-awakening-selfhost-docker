@@ -199,7 +199,7 @@ function readEnginePortsFromLegacyUsersettings(repoRoot) {
   };
 }
 
-// #1355: minutes -> ms. Unset = 60 minutes. "0" disables the cap. Anything else invalid
+// Minutes -> ms. Unset = 60 minutes. "0" disables the cap. Anything else invalid
 // falls back to the default; a positive value below 5 is raised to 5 so a typo cannot
 // lock every Discord user out of a console they just signed in to.
 function sessionMaxAgeMs(value) {
@@ -209,7 +209,7 @@ function sessionMaxAgeMs(value) {
   return minutes === 0 ? 0 : Math.max(5, minutes) * 60 * 1000;
 }
 
-// #1355: seconds. Unset = 30. Live re-validation cannot be turned off: "0", a negative number
+// Seconds. Unset = 30. Live re-validation cannot be turned off: "0", a negative number
 // or anything that is not a number keeps the default, because with it off a demoted or removed
 // user would keep their tier for the whole session cap. Positive values are raised to at least 5
 // so a typo cannot hammer Discord's API for every signed-in user.
@@ -217,7 +217,10 @@ function sessionRevalidateMs(value) {
   const defaultMs = 30 * 1000;
   if (value === undefined || value === null || String(value).trim() === "") return defaultMs;
   const seconds = Number(value);
-  if (!Number.isFinite(seconds) || seconds <= 0) return defaultMs;
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    console.warn(`DISCORD_SESSION_REVALIDATE_SECONDS=${JSON.stringify(String(value).slice(0, 40))} was ignored (it must be a positive number of seconds); using the default of ${defaultMs / 1000} seconds. Live re-checking of Discord sessions cannot be turned off.`);
+    return defaultMs;
+  }
   return Math.max(5, seconds) * 1000;
 }
 
@@ -241,14 +244,14 @@ export function loadConfig() {
   const adminPasswordFile = resolve(secretsDir, "admin-web-password.txt");
   const adminPasswordEnvManaged = Boolean(process.env.ADMIN_PASSWORD);
   // Same "env managed = read-only from Settings" contract as
-  // adminPasswordEnvManaged above (review finding, upstream PR #202,
-  // 2026-09-08): readInlineOrFile() below gives DISCORD_OAUTH_CLIENT_SECRET
-  // precedence over runtime/secrets/discord-oauth-client-secret.txt, but
-  // Settings' rotate/forget routes used to only ever touch the file --
-  // reporting success while the inline value stayed authoritative after a
-  // restart, and Forget leaving it fully live. Both routes now refuse
-  // outright when this is true, matching adminPasswordEnvManaged's own
-  // precedent exactly rather than inventing a second convention.
+  // adminPasswordEnvManaged above: readInlineOrFile() below gives
+  // DISCORD_OAUTH_CLIENT_SECRET precedence over
+  // runtime/secrets/discord-oauth-client-secret.txt, so Settings' rotate/forget
+  // routes touching only the file would report success while the inline value
+  // stayed authoritative after a restart, and Forget would leave it fully live.
+  // Both routes refuse outright when this is true, matching
+  // adminPasswordEnvManaged's own precedent exactly rather than inventing a
+  // second convention.
   const discordOAuthClientSecretEnvManaged = Boolean(process.env.DISCORD_OAUTH_CLIENT_SECRET);
   // #627 (Requirement 24): DISCORD_BOT_HANDOFF_SECRET has no Settings-UI
   // rotate/forget route to guard the way the two flags above do -- it is
@@ -353,7 +356,7 @@ export function loadConfig() {
     // docker-compose.web.yml's environment: passthrough doesn't (and
     // shouldn't) carry every operator-set game-server value.
     totpIssuer: APP_NAME,
-    // #1355: absolute cap on a Discord-derived session (roles re-resolved at the next sign-in). 0 = off.
+    // Absolute cap on a Discord-derived session (roles re-resolved at the next sign-in). 0 = off.
     discordSessionRevalidateMs: sessionRevalidateMs(process.env.DISCORD_SESSION_REVALIDATE_SECONDS),
     discordSessionMaxAgeMs: sessionMaxAgeMs(process.env.DISCORD_SESSION_MAX_AGE_MINUTES),
     enrollmentSessionTtlMs: 10 * 60 * 1000, // §4: short-lived, non-renewable enrollment session
@@ -367,12 +370,11 @@ export function loadConfig() {
     // existsSync -- an empty or whitespace-only secret file (a botched write,
     // a stray `touch`) used to still read as "configured" here while every
     // real token exchange with Discord sent client_secret="" and silently
-    // failed (review finding).
+    // failed.
     //
-    // discordOAuthDisabled (#676 §6.2): an operator's own explicit soft-disable
+    // discordOAuthDisabled: an operator's own explicit soft-disable
     // (Settings -> Discord OAuth -> Disable), distinct from "never configured."
-    // Gates BOTH booleans below -- a Layer 1 audit finding on the first draft
-    // of this feature found that gating discordOAuthConfigured alone left
+    // Gates BOTH booleans below -- gating discordOAuthConfigured alone would leave
     // discordOAuthAppConfigured (and therefore the OAuth callback route and
     // the setup-mode start route, which gate on THAT flag, not the other one)
     // still reachable after "disable," which is not what "disabled" should
@@ -725,7 +727,7 @@ export function publicConfig(config) {
     consoleTotpEnabled: config.consoleTotpEnabled,
     discordOAuthConfigured: config.discordOAuthConfigured,
     discordOAuthAppConfigured: config.discordOAuthAppConfigured,
-    // #676 §6.2: lets the client tell "soft-disabled, previously fully
+    // Lets the client tell "soft-disabled, previously fully
     // configured" apart from "never configured" -- without this the wizard's
     // own step derivation (identical for both, since it only reads the two
     // booleans above) would jump a re-opened, soft-disabled wizard straight

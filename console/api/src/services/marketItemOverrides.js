@@ -163,9 +163,11 @@ export function readMarketVendorCaps(repoRoot) {
   } catch {
     return new Map();
   }
-  if (!Number.isSafeInteger(pricing?.world_image_build) ||
-      installedWorldBuild(repoRoot) !== pricing.world_image_build ||
-      !Array.isArray(pricing.solari_prices)) return new Map();
+  if (!Number.isSafeInteger(pricing?.world_image_build) || !Array.isArray(pricing.solari_prices)) return new Map();
+  const build = installedWorldBuild(repoRoot);
+  const compatibleBuilds = pricing.assumed_compatible_world_image_builds;
+  if (build !== pricing.world_image_build &&
+      !(build > 0 && Array.isArray(compatibleBuilds) && compatibleBuilds.includes(build))) return new Map();
   return new Map(pricing.solari_prices
     .filter(([templateId, grade, price]) => typeof templateId === "string" && templateId &&
       Number.isInteger(grade) && grade >= 0 && grade <= 5 &&

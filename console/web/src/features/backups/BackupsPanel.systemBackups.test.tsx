@@ -185,12 +185,16 @@ describe("system backups", () => {
     const useSaved = await screen.findByLabelText("Use Saved Passphrase") as HTMLInputElement;
     expect(useSaved.checked).toBe(true);
     expect(screen.queryByLabelText(/^Passphrase$/)).toBeNull();
+    const diagnostics = (await systemSection()).getByLabelText("Include Diagnostic Logs");
+    expect(diagnostics).not.toBeChecked();
+    fireEvent.click(diagnostics);
     fireEvent.click(screen.getByLabelText("Create the system backup"));
-    await waitFor(() => expect(backupsApi.createSystemWithSavedPassphrase).toHaveBeenCalled());
+    await waitFor(() => expect(backupsApi.createSystemWithSavedPassphrase).toHaveBeenCalledWith(true));
     expect(backupsApi.createSystem).not.toHaveBeenCalled();
 
     // Unticking it brings back the typed fields.
     await openCreate();
+    expect((await systemSection()).getByLabelText("Include Diagnostic Logs")).not.toBeChecked();
     fireEvent.click(await screen.findByLabelText("Use Saved Passphrase"));
     expect(await screen.findByLabelText(/^Passphrase$/)).toBeTruthy();
   });
@@ -242,7 +246,7 @@ describe("system backups", () => {
     renderPanel();
     const { passphrase, confirm } = await fillPassphrases(PASSPHRASE, PASSPHRASE);
     fireEvent.click(await screen.findByLabelText("Create the system backup"));
-    await waitFor(() => expect(backupsApi.createSystem).toHaveBeenCalledWith(PASSPHRASE));
+    await waitFor(() => expect(backupsApi.createSystem).toHaveBeenCalledWith(PASSPHRASE, false));
     // Never leave a passphrase sitting in the DOM.
     await waitFor(() => expect((passphrase as HTMLInputElement).value).toBe(""));
     expect((confirm as HTMLInputElement).value).toBe("");

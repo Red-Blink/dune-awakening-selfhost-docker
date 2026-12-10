@@ -10,7 +10,7 @@ type PlayerStatus = {
 };
 
 // Home for the `player` tier: server health only. No start/stop/restart, no
-// readiness or token checks; the API refuses those for this tier (#1276).
+// readiness or token checks; the API refuses those for this tier.
 export function PlayerHome() {
   const [status, setStatus] = useState<PlayerStatus | null>(null);
   const [failed, setFailed] = useState(false);

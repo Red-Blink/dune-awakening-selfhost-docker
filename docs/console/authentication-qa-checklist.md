@@ -407,7 +407,7 @@ callback registered, Developer Mode on to copy IDs. One of the accounts must
 have Discord 2FA **off** for T31.
 
 **Status (2026-09-03): deliberately deferred to the operator's own QA process
-during UAT, not run as part of the #676 consolidation work.** Every other case
+during UAT, not run as part of the authentication-settings consolidation work.** Every other case
 in this document that could be driven by automation against a real deployment
 was (Parts 1-7, 9); this one genuinely can't be -- it needs several real
 Discord identities with different role assignments, one account with Discord
@@ -474,7 +474,7 @@ substitute for. Results below are still blank pending that pass.
 3. Settings → Discord → Discord Sign-In.
 
 **Expected**
-- **Corrected (#643/#676):** the manual Client ID/Redirect URI/Client Secret/Discord Server ID form described here no longer exists — Settings embeds the guided setup wizard. Since Discord OAuth is already fully active and this browser session hasn't itself done the setup OAuth round-trip, the section shows a calm **"Discord Sign-In" (active)** summary ("Discord sign-in is connected and active for this server…") rather than a form, with **"Change application credentials"** and a link to re-authenticate for updating server/role mapping. No owner field anywhere, in the wizard's map step or here — ownership is never editable.
+- **Corrected:** the manual Client ID/Redirect URI/Client Secret/Discord Server ID form described here no longer exists — Settings embeds the guided setup wizard. Since Discord OAuth is already fully active and this browser session hasn't itself done the setup OAuth round-trip, the section shows a calm **"Discord Sign-In" (active)** summary ("Discord sign-in is connected and active for this server…") rather than a form, with **"Change application credentials"** and a link to re-authenticate for updating server/role mapping. No owner field anywhere, in the wizard's map step or here — ownership is never editable.
 
 ### T30 · Demotion takes effect at next sign-in
 1. While A is signed in, remove A's Admin role in Discord. A keeps clicking around.
@@ -528,7 +528,7 @@ substitute for. Results below are still blank pending that pass.
 **Expected**
 - A is Owner (Settings visible). You get only what your roles map to — Admin if you hold the admin role, otherwise refused. Transfer ownership back; at the next sign-in the roles swap accordingly.
 
-## Part 9 — Discord OAuth lifecycle: disable, re-enable, forget, and the zero-2FA guard (#676)
+## Part 9 — Discord OAuth lifecycle: disable, re-enable, forget, and the zero-2FA guard
 
 Needs: an install with Discord OAuth already fully configured and active (T26 done). All four cases below were run live against a real dev deployment (not a mocked/local run) — see Results for the exact evidence.
 
@@ -609,12 +609,12 @@ Requires the password tier's own TOTP (`CONSOLE_TOTP_ENABLED=1`) enrolled for th
 | T34 | | | |
 | T35 | | | |
 | T36 | | | |
-| T37 | Pass | Re-run live on dune-dev, 2026-09-03, against the current head (commit including the in-process cutoff flags). Confirmed the actual security property, not just the UI: `fetch('/api/auth/discord/start')` called immediately after the disable request returned -- deliberately before the restart could possibly have completed -- was already refused (404), proving the cutoff is synchronous and in-process, not dependent on the restart. Full cycle (disable -> immediate-cutoff check -> restart -> disabled banner -> re-enable -> restored) verified end-to-end. | |
-| T38 | Pass | Both branches re-run live on dune-dev with real generated TOTP codes (2026-09-03). Branch 1 (Discord already covers owner MFA): disable succeeded immediately, no warning. Branch 2 (MFA requirement temporarily narrowed to exclude owner, via a direct `.env` edit + restart -- not reachable through the UI without a real Discord OAuth round-trip): disabling showed the 409 warning with the real danger-zone styling; "Disable anyway" (the `acknowledgeNoOtherFactor:true` bypass) succeeded on the second attempt. This same pass also caught and led to fixing a real, separate bug: the new SERVER_TITLE-based TOTP issuer (#690) never reached the container for the same "not in docker-compose.web.yml's passthrough" reason as T37's original finding -- confirmed fixed (issuer correctly showed the real server title) before continuing. | |
-| T39 | Pass | Ran live on dune-dev, 2026-09-03. Forget is only reachable from the disabled banner, not directly from the active state (this checklist's earlier wording implied both -- corrected here); disabled first, then forgot. Confirmed: the immediate in-process cutoff fires the same way as T37 (checked before the restart could complete); after settling, `discordOAuthConfigured`/`discordOAuthAppConfigured`/`discordOAuthDisabled` were all correctly `false` (a momentary `true` reading exactly at the container-recreate boundary was a test-script timing artifact, not a real bug -- the UI's own restart-polling never exposes this window to an operator); the Client Secret file was confirmed deleted from disk. | |
-| T40 | Pass | Ran live on dune-dev, 2026-09-03 — this exact scenario (password-session admin, already-active Discord OAuth) is what surfaced the bug this row's fix addresses; screenshots taken before and after the fix. | |
+| T37 | Pass | Re-run live on a test install, 2026-09-03, against the current head (commit including the in-process cutoff flags). Confirmed the actual security property, not just the UI: `fetch('/api/auth/discord/start')` called immediately after the disable request returned -- deliberately before the restart could possibly have completed -- was already refused (404), proving the cutoff is synchronous and in-process, not dependent on the restart. Full cycle (disable -> immediate-cutoff check -> restart -> disabled banner -> re-enable -> restored) verified end-to-end. | |
+| T38 | Pass | Both branches re-run live on a test install with real generated TOTP codes (2026-09-03). Branch 1 (Discord already covers owner MFA): disable succeeded immediately, no warning. Branch 2 (MFA requirement temporarily narrowed to exclude owner, via a direct `.env` edit + restart -- not reachable through the UI without a real Discord OAuth round-trip): disabling showed the 409 warning with the real danger-zone styling; "Disable anyway" (the `acknowledgeNoOtherFactor:true` bypass) succeeded on the second attempt. This same pass also caught and led to fixing a real, separate bug: the new SERVER_TITLE-based TOTP issuer (#690) never reached the container for the same "not in docker-compose.web.yml's passthrough" reason as T37's original finding -- confirmed fixed (issuer correctly showed the real server title) before continuing. | |
+| T39 | Pass | Ran live on a test install, 2026-09-03. Forget is only reachable from the disabled banner, not directly from the active state (this checklist's earlier wording implied both -- corrected here); disabled first, then forgot. Confirmed: the immediate in-process cutoff fires the same way as T37 (checked before the restart could complete); after settling, `discordOAuthConfigured`/`discordOAuthAppConfigured`/`discordOAuthDisabled` were all correctly `false` (a momentary `true` reading exactly at the container-recreate boundary was a test-script timing artifact, not a real bug -- the UI's own restart-polling never exposes this window to an operator); the Client Secret file was confirmed deleted from disk. | |
+| T40 | Pass | Ran live on a test install, 2026-09-03 — this exact scenario (password-session admin, already-active Discord OAuth) is what surfaced the bug this row's fix addresses; screenshots taken before and after the fix. | |
 
-All four Part 9 cases are now fully live-verified against the current head, including the actual security property (the in-process cutoff, not just the surrounding UI) for T37 and T39. dune-dev was restored to its exact pre-UAT state (TOTP enrollment, Discord OAuth config, and `DISCORD_OAUTH_REQUIRE_MFA_TIERS`) after this pass — confirmed via the login screen matching its original appearance.
+All four Part 9 cases are now fully live-verified against the current head, including the actual security property (the in-process cutoff, not just the surrounding UI) for T37 and T39. The test install was restored to its exact pre-UAT state (TOTP enrollment, Discord OAuth config, and `DISCORD_OAUTH_REQUIRE_MFA_TIERS`) after this pass — confirmed via the login screen matching its original appearance.
 
 **Tester:** ______  **Date:** ______  **Build:** ______
 **Verdict:** ☐ all pass  ☐ pass with findings filed: ______  ☐ blocked

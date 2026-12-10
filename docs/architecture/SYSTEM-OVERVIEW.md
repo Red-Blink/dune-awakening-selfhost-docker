@@ -265,8 +265,8 @@ sensitive writes and record them with `audit()` in
 `runtime/generated/web-admin-audit.jsonl`; the session id is never written
 there.
 
-Five tiers are defined: `owner`, `admin`, `moderator`, `player`,
-`observer` (`policy.js`). Password login and `ADMIN_AUTH_DISABLED=1` both
+Four tiers are defined: `owner`, `admin`, `moderator`, `player`
+(`policy.js`). Password login and `ADMIN_AUTH_DISABLED=1` both
 always produce an `owner`-tier session. Policy documents persist to
 `runtime/generated/iam-policies.json` (mode `0600`) via an atomic write; a
 policy update that would strip the `owner` tier's `settings:write` action
@@ -275,7 +275,7 @@ is rejected outright — the deliberate anti-lockout guard.
 **This IAM gate does not cover the Discord adapter.** Discord-originated
 requests use a separate bearer-token + Discord-role-based capability check
 (`console/api/src/integrations/discord/policy.js`) with its own five-tier
-list (`public`, `observer`, `moderator`, `admin`, `owner`) — see §5.
+list (`public`, `player`, `moderator`, `admin`, `owner`) — see §5.
 
 ### 2.4 Data layer
 

@@ -137,8 +137,8 @@ export function resolveSessionTier(session) {
 }
 
 // Tier names this console used to support but has since retired -- "observer"
-// was folded into "player" (ce5c44a2, folding decision: Player already
-// covered everything Observer could reach). validPolicyStore() rejects an
+// was folded into "player" (Player already covered everything Observer could
+// reach). validPolicyStore() rejects an
 // unrecognized tier key, so migrateObsoleteTiers() strips the obsolete
 // document before validation and every other tier loads as authored.
 const OBSOLETE_TIERS = new Set(["observer"]);
@@ -164,47 +164,78 @@ const LOWER_TIERS = ["admin", "moderator", "player"];
 
 let _policies = null;
 
+// Set when the stored policy file exists but could not be read from disk (an
+// fs error such as EACCES or EIO, not bad contents). The same fail-closed
+// state is in force as for a malformed file, but a later save would overwrite a
+// file nobody has seen, so setPolicies() refuses until a load succeeds.
+let _storeUnreadable = false;
+
+// The owner document must keep settings:read and settings:write: without them
+// the owner could not open Access Control to repair anything, or save at all.
+// setPolicies() refuses such a document, and a stored file is held to the same rule.
+function ownerLockedOut(docs) {
+  return !evaluate({ tier: "owner" }, "settings:write", docs) || !evaluate({ tier: "owner" }, "settings:read", docs);
+}
+
 export function loadPolicies(repoRoot = null) {
   const filePath = repoRoot
     ? resolve(repoRoot, "runtime/generated/iam-policies.json")
     : resolve(process.cwd(), "../..", "runtime/generated/iam-policies.json");
 
   _allowedActions = {};
+  _storeUnreadable = false;
 
   if (existsSync(filePath)) {
+    // Only reading and parsing sit inside a try. Anything that runs after the
+    // store is accepted is not wrapped: a bug there must surface, not be
+    // reported as an unreadable file.
+    let raw;
     try {
-      const raw = readFileSync(filePath, "utf8");
-      const { migrated: parsed, removedTiers: migratedTiers } = migrateObsoleteTiers(JSON.parse(raw));
-      if (!validPolicyStore(parsed)) return loadReadableParts(filePath, parsed, "failed validation");
-      // A hand-edited file with no owner document passes validation but would
-      // lock the owner and every API key out with 403s (an absent tier has no
-      // policy). Setting a policy through the API refuses such a store, so only
-      // a manual edit gets here.
-      if (!Object.hasOwn(parsed, "owner")) return loadReadableParts(filePath, parsed, "has no owner document");
-      // setPolicies() refuses to save an owner-only grant to a lower tier, and
-      // a stored file is held to the same list: each such tier gets a Deny for
-      // exactly those actions and keeps the rest of its document as written.
-      const narrowedTiers = denyOwnerOnlyActions(parsed);
-      warnNarrowedTiers(filePath, narrowedTiers);
-      _policies = parsed;
-      if (migratedTiers.length || narrowedTiers.length) {
-        // Fixed on disk too, not just in memory -- otherwise the same
-        // stale document reappears (and re-logs this notice) on every
-        // restart until an operator happens to re-save via Access Control.
-        // Best-effort: if the write fails, this boot is still correct
-        // (parsed already has the fix applied), just not yet durable.
-        try { writePolicyFile(filePath, parsed); } catch (err) {
-          console.warn(`Could not persist the fixed IAM policy at ${filePath}: ${err instanceof Error ? err.message : "unknown error"}. It will be re-fixed (harmlessly) on the next restart.`);
-        }
-      }
-      // Dead patterns are reported, not rejected, so the operator's document
-      // stays in force. setPolicies refuses them on save, so a stored file can
-      // only acquire one by hand-editing. The caller logs this.
-      return { source: "file", path: filePath, unknownActions: unknownActions(parsed), deprecatedActions: deprecatedActions(parsed), migratedTiers, narrowedTiers };
+      raw = readFileSync(filePath, "utf8");
     } catch (err) {
-      const reason = err instanceof Error ? err.message : "unreadable or malformed";
+      _storeUnreadable = true;
+      const reason = err instanceof Error ? err.message : "unreadable";
+      return loadReadableParts(filePath, null, `could not be read (${reason}); saving is blocked until it can be read`);
+    }
+    let json;
+    try {
+      json = JSON.parse(raw);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "malformed";
       return loadReadableParts(filePath, null, `could not be read (${reason})`);
     }
+    const { migrated: parsed, removedTiers: migratedTiers } = migrateObsoleteTiers(json);
+    if (!validPolicyStore(parsed)) return loadReadableParts(filePath, parsed, "failed validation");
+    // A hand-edited file with no owner document passes validation but would
+    // lock the owner and every API key out with 403s (an absent tier has no
+    // policy). Setting a policy through the API refuses such a store, so only
+    // a manual edit gets here.
+    if (!Object.hasOwn(parsed, "owner")) return loadReadableParts(filePath, parsed, "has no owner document");
+    // Likewise an owner document with no statements, or one that denies
+    // settings:read or settings:write, which setPolicies() also refuses.
+    if (ownerLockedOut(parsed)) {
+      return loadReadableParts(filePath, parsed, "has an owner document that does not allow settings:read and settings:write, which would lock the owner out");
+    }
+    // setPolicies() refuses to save an owner-only grant to a lower tier, and
+    // a stored file is held to the same list: each such tier gets a Deny for
+    // exactly those actions and keeps the rest of its document as written.
+    const narrowedTiers = denyOwnerOnlyActions(parsed);
+    warnNarrowedTiers(filePath, narrowedTiers);
+    _policies = parsed;
+    if (migratedTiers.length || narrowedTiers.length) {
+      // Fixed on disk too, not just in memory -- otherwise the same
+      // stale document reappears (and re-logs this notice) on every
+      // restart until an operator happens to re-save via Access Control.
+      // Best-effort: if the write fails, this boot is still correct
+      // (parsed already has the fix applied), just not yet durable.
+      try { writePolicyFile(filePath, parsed); } catch (err) {
+        console.warn(`Could not persist the fixed IAM policy at ${filePath}: ${err instanceof Error ? err.message : "unknown error"}. It will be re-fixed (harmlessly) on the next restart.`);
+      }
+    }
+    // Dead patterns are reported, not rejected, so the operator's document
+    // stays in force. setPolicies refuses them on save, so a stored file can
+    // only acquire one by hand-editing. The caller logs this.
+    return { source: "file", path: filePath, unknownActions: unknownActions(parsed), deprecatedActions: deprecatedActions(parsed), migratedTiers, narrowedTiers };
   }
 
   // Hardcoded fallback defaults
@@ -239,7 +270,7 @@ function loadReadableParts(filePath, value, problem) {
   );
   warnNarrowedTiers(filePath, narrowedTiers);
   _policies = docs;
-  return { source: "partial", path: filePath, invalid: true, ...report, migratedTiers: [], narrowedTiers };
+  return { source: "partial", path: filePath, invalid: true, problem, ...report, migratedTiers: [], narrowedTiers };
 }
 
 // The statements of one lower tier's stored document that can be honoured
@@ -397,12 +428,14 @@ export function missingPrerequisites(docs) {
 }
 
 export function setPolicies(docs, repoRoot = null) {
+  if (_storeUnreadable) {
+    return { ok: false, error: "The stored policy file could not be read; fix the file or its permissions and restart before saving." };
+  }
   const badPattern = invalidActionPattern(docs);
   if (badPattern !== null) {
     return { ok: false, error: `Action pattern "${badPattern}" is not valid: use lowercase letters, digits, ':' and '-', with '*' as the only wildcard.` };
   }
-  // Checked BEFORE validPolicyStore() (adversarial review finding, upstream
-  // PR #202 follow-up, 2026-09-06): loadPolicies() migrates an obsolete tier
+  // Checked BEFORE validPolicyStore(): loadPolicies() migrates an obsolete tier
   // out of a STORED file automatically (an operator never asked for that
   // load to happen, so silently dropping the dead document is the least
   // surprising behavior) -- but setPolicies() is a deliberate, operator-
@@ -428,9 +461,9 @@ export function setPolicies(docs, repoRoot = null) {
   }
   // settings:read gates GET /api/settings and GET /api/settings/iam/policies --
   // an owner document that kept settings:write but lost settings:read would
-  // pass the check above yet be unable to load the IAM editor or Settings
-  // panel at all to fix its own mistake (found by review).
-  if (!evaluate({ tier: "owner" }, "settings:write", docs) || !evaluate({ tier: "owner" }, "settings:read", docs)) {
+  // pass a settings:write check alone yet be unable to load the IAM editor or
+  // Settings panel at all to fix its own mistake.
+  if (ownerLockedOut(docs)) {
     return { ok: false, error: "The owner policy must retain settings:read and settings:write access." };
   }
   // Both checks REFUSE rather than warn. A save that "succeeded with warnings"
@@ -493,8 +526,7 @@ export function setPolicies(docs, repoRoot = null) {
   // "settings:*" (they never do), not whether the tier can reach any real
   // settings:* action. That silently let a tier through if it was granted a
   // specific concrete action under a wildcard crown-jewel entry (e.g. a bare
-  // "settings:write" Allow, with no wildcard anywhere in sight) -- found by
-  // Eight Hats Layer 1 review of #634's design doc, empirically confirmed.
+  // "settings:write" Allow, with no wildcard anywhere in sight).
   // Fix: expand every crown-jewel PATTERN against the real action catalog
   // first, then evaluate() each matched CONCRETE action -- mirroring the
   // same expand-then-evaluate shape resolveAllowedActions() already uses.
@@ -767,7 +799,7 @@ export const DEFAULT_POLICIES = {
   // deepdesert) an operator does not want ordinary players browsing.
   // These grants are tier-wide, so they are NOT the scoping: playerScope.js is a
   // deny-by-default route allowlist applied after this policy, and the handlers
-  // it admits scope every result to the caller (#1276). Hiding the tabs a player
+  // it admits scope every result to the caller. Hiding the tabs a player
   // cannot use is cosmetic and lives in the web app.
   player: {
     version: 1,

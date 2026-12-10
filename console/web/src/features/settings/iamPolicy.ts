@@ -11,9 +11,8 @@
 export type PolicyStatement = { Effect: "Allow" | "Deny"; Action: string[] };
 
 // Mirror of console/api/src/actions.js's REMOVED_ACTION_ALIASES, character-
-// for-character (review finding: this file's matchPattern() previously had
-// NO fallback for these at all, despite claiming a full mirror of the
-// server's matchAction()). A name the catalog used to have still means
+// for-character (this file's matchPattern() mirrors the server's matchAction(),
+// so it needs the same fallback for these). A name the catalog used to have still means
 // something server-side -- see actions.js's own header for why a split
 // cannot simply delete the old name. Without this, a stored policy from
 // before a split (e.g. `Deny players:mutate` + `Allow players:*`) is
@@ -80,8 +79,8 @@ export function iamActionAllowed(iamAction: string, patterns: string[]): boolean
 
 // Whether a single IAM action is granted (Allow minus Deny) under a given
 // statement list. Shared by the grid's `allowedActions` memo and
-// toggleAction's branch decision (review finding) -- toggleAction used to
-// branch on the memo's value even when computing over a JUST-mutated,
+// toggleAction's branch decision -- toggleAction must not
+// branch on the memo's value when computing over a JUST-mutated,
 // freshly-parsed statement list (e.g. two toggles of the same action fired
 // before React re-renders between them), reading stale grant/deny state and
 // taking the wrong branch.

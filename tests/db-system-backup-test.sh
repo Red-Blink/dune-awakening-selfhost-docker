@@ -68,6 +68,9 @@ case "${1:-} ${2:-}" in
       pg_dump)
         ;;
       pg_restore)
+        if [ "${2:-}" = "-U" ] && [ -n "${MOCK_LOG_DURING_RESTORE:-}" ]; then
+          printf 'written during restore\n' >> "$MOCK_LOG_DURING_RESTORE"
+        fi
         cat <<'TOC'
 5; 2615 16385 SCHEMA - dune dune
 212; 1259 16432 TABLE dune world_partition dune
@@ -168,9 +171,19 @@ decrypt_and_extract() {
 
 # --- Case 1: happy path, non-interactive passphrase, full round-trip ------
 
+seed_diagnostic_logs() {
+  local logs="$1/runtime/generated/logs"
+  mkdir -p "$logs/archive" "$logs/containers"
+  printf 'archive log\n' > "$logs/archive/game.log"
+  printf 'container log\n' > "$logs/containers/container.log"
+  printf 'other log\n' > "$logs/other.log"
+}
+
 case1_root="$test_root/case1"
 mkdir -p "$case1_root/work"
 seed_repo_tree "$case1_root/work"
+seed_diagnostic_logs "$case1_root/work"
+printf '{"event":"backup-fixture"}\n' > "$case1_root/work/runtime/generated/web-admin-audit.jsonl"
 
 set +e
 (
@@ -217,6 +230,15 @@ fi
 # every credential verbatim (no redaction -- that is the point of this design).
 case1_extract="$test_root/case1-extract"
 decrypt_and_extract "$case1_archive" "$case1_extract" "$TEST_PASSPHRASE"
+if [ -e "$case1_extract/generated/logs/archive" ] || [ -e "$case1_extract/generated/logs/containers" ]; then
+  echo "FAIL happy-path: diagnostic logs were included by default"
+  exit 1
+fi
+if ! grep -qx 'other log' "$case1_extract/generated/logs/other.log" \
+    || ! grep -q 'backup-fixture' "$case1_extract/generated/web-admin-audit.jsonl"; then
+  echo "FAIL happy-path: the diagnostic exclusions also removed other logs or audit history"
+  exit 1
+fi
 if ! grep -q "$SECRET_ADMIN_PASSWORD" "$case1_extract/env" 2>/dev/null; then
   echo "FAIL happy-path: ADMIN_PASSWORD did not survive decryption in .env"
   exit 1
@@ -3204,26 +3226,36 @@ echo "PASS restore-refuses-unsafe-links"
 case57_root="$test_root/case57"
 mkdir -p "$case57_root/work"
 seed_repo_tree "$case57_root/work"
+seed_diagnostic_logs "$case57_root/work"
+case57_logs="$case57_root/work/runtime/generated/logs"
+rm -r "$case57_logs/containers"
 ln -s sietch-config.json "$case57_root/work/runtime/generated/sietch-config-current.json"
 (
   cd "$case57_root/work"
   PATH="$bin_dir:$PATH" DUNE_SYSTEM_BACKUP_PASSPHRASE="$TEST_PASSPHRASE" \
+    DUNE_SYSTEM_BACKUP_INCLUDE_DIAGNOSTIC_LOGS=1 \
     bash runtime/scripts/db.sh backup-system
 ) > "$case57_root/backup.log" 2>&1
 case57_archive="$(find "$case57_root/work/runtime/backups/system" -maxdepth 1 -name '*.tar.gz.enc' | head -n1)"
+mkdir "$case57_logs/containers"
+printf 'host container log\n' > "$case57_logs/containers/container.log"
+printf 'newer host archive log\n' > "$case57_logs/archive/game.log"
+printf 'stale log\n' > "$case57_logs/stale.log"
 printf 'stale-api-key\n' > "$case57_root/work/runtime/secrets/stale-api-key.txt"
 printf 'stale-policy\n' > "$case57_root/work/runtime/generated/stale-policy.json"
 printf '{"event":"keep-this-host-history"}\n' > "$case57_root/work/runtime/generated/web-admin-audit.jsonl"
 
 case57_status=0
-run_restore "$case57_root" "$case57_root/tmp" "$TEST_PASSPHRASE" "$(basename "$case57_archive")" || case57_status=$?
+MOCK_LOG_DURING_RESTORE="$case57_logs/containers/container.log" \
+  run_restore "$case57_root" "$case57_root/tmp" "$TEST_PASSPHRASE" "$(basename "$case57_archive")" || case57_status=$?
 if [ "$case57_status" -ne 0 ]; then
   echo "FAIL restore-replaces-stale-state: expected exit 0, got $case57_status"
   cat "$case57_root/restore.log"
   exit 1
 fi
 if [ -e "$case57_root/work/runtime/secrets/stale-api-key.txt" ] \
-    || [ -e "$case57_root/work/runtime/generated/stale-policy.json" ]; then
+    || [ -e "$case57_root/work/runtime/generated/stale-policy.json" ] \
+    || [ -e "$case57_logs/stale.log" ]; then
   echo "FAIL restore-replaces-stale-state: files absent from the archive survived"
   exit 1
 fi
@@ -3234,6 +3266,12 @@ if [ ! -L "$case57_root/work/runtime/generated/sietch-config-current.json" ] \
 fi
 if ! grep -q "keep-this-host-history" "$case57_root/work/runtime/generated/web-admin-audit.jsonl"; then
   echo "FAIL restore-replaces-stale-state: this host's audit history was lost"
+  exit 1
+fi
+if ! grep -qx 'archive log' "$case57_logs/archive/game.log" \
+    || ! grep -qx 'host container log' "$case57_logs/containers/container.log" \
+    || ! grep -qx 'written during restore' "$case57_logs/containers/container.log"; then
+  echo "FAIL restore-replaces-stale-state: archived diagnostics were not restored or omitted diagnostics were lost"
   exit 1
 fi
 echo "PASS restore-replaces-stale-state"
@@ -3281,6 +3319,7 @@ make_fake_archive() {
 case58_root="$test_root/case58"
 mkdir -p "$case58_root/work"
 seed_repo_tree "$case58_root/work"
+seed_diagnostic_logs "$case58_root/work"
 seed_saved_passphrase "$case58_root/work"
 write_auto_state "$case58_root/work" 1 7
 
@@ -3310,6 +3349,10 @@ if grep -q "$SAVED_PASSPHRASE" "$case58_archive.yaml"; then
 fi
 case58_extract="$test_root/case58-extract"
 decrypt_and_extract "$case58_archive" "$case58_extract" "$SAVED_PASSPHRASE"
+if [ -e "$case58_extract/generated/logs/archive" ] || [ -e "$case58_extract/generated/logs/containers" ]; then
+  echo "FAIL scheduled-run: a legacy schedule included diagnostics by default"
+  exit 1
+fi
 if [ ! -f "$case58_extract/secrets/funcom-token.txt" ]; then
   echo "FAIL scheduled-run: the archive does not open with the saved passphrase"
   exit 1
@@ -3358,8 +3401,10 @@ echo "PASS restore-keeps-saved-passphrase"
 case60_root="$test_root/case60"
 mkdir -p "$case60_root/work"
 seed_repo_tree "$case60_root/work"
+seed_diagnostic_logs "$case60_root/work"
 seed_saved_passphrase "$case60_root/work"
 write_auto_state "$case60_root/work" 1 2
+printf 'SYSTEM_AUTO_INCLUDE_DIAGNOSTIC_LOGS=1\n' >> "$case60_root/work/runtime/generated/system-backup-auto.env"
 case60_dir="$case60_root/work/runtime/backups/system"
 make_fake_archive "$case60_dir" dune-system-20260101-000000-1-1.tar.gz.enc manual
 make_fake_archive "$case60_dir" dune-system-20260102-000000-1-1.tar.gz.enc imported
@@ -3395,6 +3440,14 @@ case60_count="$(find "$case60_dir" -maxdepth 1 -name '*.tar.gz.enc' | wc -l | tr
 if [ "$case60_count" != "5" ]; then
   echo "FAIL scheduled-prune: expected 5 archives (new + 1 automatic + 3 non-automatic), found $case60_count"
   ls -la "$case60_dir"
+  exit 1
+fi
+case60_archive="$(find "$case60_dir" -maxdepth 1 -name '*.tar.gz.enc' | sort | tail -n1)"
+case60_extract="$test_root/case60-extract"
+decrypt_and_extract "$case60_archive" "$case60_extract" "$SAVED_PASSPHRASE"
+if ! grep -qx 'archive log' "$case60_extract/generated/logs/archive/game.log" \
+    || ! grep -qx 'container log' "$case60_extract/generated/logs/containers/container.log"; then
+  echo "FAIL scheduled-prune: the saved opt-in did not include diagnostics"
   exit 1
 fi
 echo "PASS scheduled-prune"
@@ -3550,12 +3603,13 @@ fi
 # disable saves the edited policy without turning anything on.
 write_auto_state "$case63_root/work" 0 7
 case63_status=0
-run_auto_system "$case63_root" disable 02:15 48 3 || case63_status=$?
+run_auto_system "$case63_root" disable 02:15 48 3 1 || case63_status=$?
 if ! grep -qx 'SYSTEM_AUTO_ENABLED=0' "$case63_root/work/runtime/generated/system-backup-auto.env" \
     || ! grep -qx 'SYSTEM_AUTO_TIME=02:15' "$case63_root/work/runtime/generated/system-backup-auto.env" \
     || ! grep -qx 'SYSTEM_AUTO_INTERVAL_HOURS=48' "$case63_root/work/runtime/generated/system-backup-auto.env" \
-    || ! grep -qx 'SYSTEM_AUTO_KEEP=3' "$case63_root/work/runtime/generated/system-backup-auto.env"; then
-  echo "FAIL schedule-disable-saves-policy: disable did not save the edited time, interval and keep"
+    || ! grep -qx 'SYSTEM_AUTO_KEEP=3' "$case63_root/work/runtime/generated/system-backup-auto.env" \
+    || ! grep -qx 'SYSTEM_AUTO_INCLUDE_DIAGNOSTIC_LOGS=1' "$case63_root/work/runtime/generated/system-backup-auto.env"; then
+  echo "FAIL schedule-disable-saves-policy: disable did not save the edited policy"
   cat "$case63_root/auto.log"
   cat "$case63_root/work/runtime/generated/system-backup-auto.env"
   exit 1

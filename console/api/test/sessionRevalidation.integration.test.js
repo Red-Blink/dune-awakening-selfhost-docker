@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getFreePort, waitForHealth, stopProcess } from "../test-support/consoleHarness.js";
 
-// #1355: removing a Discord role must end/demote the console session within a couple of sweeps,
+// Removing a Discord role must end/demote the console session within a couple of sweeps,
 // not at expiry. Real console process, fake Discord whose roles the test changes mid-session.
 const apiRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "src");
 const GUILD = "111111111111111111";
@@ -81,5 +81,33 @@ test("role removal/demotion/ban reach a live Discord session within the sweep in
     await new Promise((r) => discord.close(() => r()));
     await stopProcess(child);
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// The revalidator's token store (`_tokens`) lives inside the spawned console process, so the
+// harness above cannot read it. These two checks read the wiring in server.js instead: a
+// route that ends sessions must also drop the Discord tokens held for them, or a live token
+// outlives its session until the next sweep.
+const serverSource = readFileSync(join(apiRoot, "server.js"), "utf8");
+const functionBody = (name) => {
+  const start = serverSource.indexOf(`function ${name}(`);
+  assert.notEqual(start, -1, `${name} exists`);
+  const next = serverSource.indexOf("\nasync function ", start + 1);
+  return serverSource.slice(start, next === -1 ? undefined : next);
+};
+
+test("signing out drops that session's token from the revalidator", () => {
+  const start = serverSource.indexOf('path === "/api/auth/logout"');
+  assert.notEqual(start, -1);
+  const block = serverSource.slice(start, serverSource.indexOf("\n  }\n", start));
+  assert.match(block, /auth\.invalidateSession\(session\.id\)/);
+  assert.match(block, /sessionRevalidator\.forget\(session\.id\)/, "logout must forget the token held for the signed-out session");
+});
+
+test("Discord sign-in disable and forget clear every held token", () => {
+  for (const name of ["discordOAuthDisableRoute", "discordOAuthForgetRoute"]) {
+    const body = functionBody(name);
+    assert.match(body, /auth\.invalidateDiscordSessions\(\)/, `${name} ends the Discord sessions`);
+    assert.match(body, /sessionRevalidator\.forgetAll\(\)/, `${name} must also clear all held Discord tokens`);
   }
 });

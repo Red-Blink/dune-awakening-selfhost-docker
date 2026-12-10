@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../../api/client";
 import { DataTable } from "../../components/common/DataTable";
 
-// Read-only pages for the `player` tier (#1276). They call only the routes
+// Read-only pages for the `player` tier. They call only the routes
 // console/api/src/playerScope.js admits and render what the API returns for the
 // caller. None of the operator controls (delete, edit, permissions, export,
 // give-item) exist here, so there is nothing to answer 403.

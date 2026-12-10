@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync, renameSync, chmodSync, statSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, renameSync, chmodSync, chownSync, statSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 
 // Every writer of .env (the wizard's per-field save, the manual Discord OAuth
@@ -6,8 +6,7 @@ import { resolve } from "node:path";
 // directory toggle, and -- once shipped -- Settings' Discord OAuth
 // disable/enable/forget) shares this one module. Without serialization, two
 // concurrent requests each do read -> mutate -> write independently; whichever
-// write lands second silently discards the first (a real, twice-found gap --
-// see #678). A single in-process queue is sufficient: every writer runs in
+// write lands second silently discards the first. A single in-process queue is sufficient: every writer runs in
 // this same Node process, there is no multi-process/multi-host contention to
 // solve, only interleaved requests within one event loop.
 let writeQueue = Promise.resolve();
@@ -38,8 +37,7 @@ export function updateEnvFileValues(repoRoot, entries) {
     // every newly-added key -- and on a sequential per-key loop (e.g. the
     // guided Discord setup wizard writing one field per call), each call saw
     // the previous call's freshly blank-line-prefixed file and repeated the
-    // mistake, producing a blank line before every field but the first
-    // (live-testing finding). Only trailing blanks are stripped here -- a
+    // mistake, producing a blank line before every field but the first. Only trailing blanks are stripped here -- a
     // deliberate blank line between two existing keys elsewhere in the file is
     // untouched.
     while (current.length && current[current.length - 1] === "") current.pop();
@@ -56,39 +54,47 @@ export function updateEnvFileValues(repoRoot, entries) {
     for (const [key, value] of updates) {
       if (!present.has(key)) next.push(`${key}=${quoteEnv(value)}`);
     }
-    // Layer 2 audit finding (DBA hat, #676): writeFileSync's default flag
-    // truncates the target before writing, so a process kill/OOM/power-loss
-    // mid-write left .env corrupted with no fallback -- reproduced directly
-    // (a truncated write dropped DUNE_DB_PASSWORD entirely and left a
-    // dangling, unparseable key). Write to a uniquely-named temp file first
-    // and rename over the target instead, matching this repo's own
-    // established atomic-write pattern (jsonStore.js's writeJsonAtomic) --
-    // a same-filesystem rename is atomic, so .env is never observed
-    // partially written.
+    // writeFileSync truncates its target before writing, so a kill, OOM or power
+    // loss mid-write would leave .env corrupted with no fallback (a truncated
+    // write can drop DUNE_DB_PASSWORD and leave a dangling key). Write to a
+    // uniquely-named temp file in the same directory and rename it over the
+    // target instead, matching writeJsonAtomic in jsonStore.js: a same-filesystem
+    // rename is atomic, so .env is never observed partially written.
     const tempPath = `${envPath}.${process.pid}.tmp`;
-    // An existing file keeps whatever mode the operator gave it (for example a
-    // tighter 0600); only a newly created file gets the default.
+    // An existing file keeps whatever mode and owner the operator gave it (for
+    // example a tighter 0600); only a newly created file gets the default mode.
     let mode = 0o644;
-    try { if (existsSync(envPath)) mode = statSync(envPath).mode & 0o777; } catch { /* keep the default */ }
+    let owner = null;
+    try {
+      if (existsSync(envPath)) {
+        const stat = statSync(envPath);
+        mode = stat.mode & 0o777;
+        owner = { uid: stat.uid, gid: stat.gid };
+      }
+    } catch { /* keep the default */ }
     writeFileSync(tempPath, `${next.join("\n")}\n`, { mode });
-    // Layer 3 audit finding (#676 follow-up): writeFileSync's `mode` option
-    // is masked by the process umask at creation time (unlike chmod, which
-    // is not) -- on a host/container with a stricter default umask, the temp
-    // file could be created at 0600 and silently leave .env there after the
-    // rename, breaking anything that previously relied on it being readable
-    // at 0644. chmodSync explicitly re-asserts the intended mode regardless
-    // of umask.
-    // #713: guarded like the function this replaced -- a chmod failure
-    // (a restrictive filesystem/container mount) must not abort the write.
-    // Unguarded, it rejected BEFORE renameSync ran, so a caller whose write
-    // followed an already-completed side effect (databasePasswordRoute
-    // rotates the live DB password first) could 500 with that side effect
-    // never reflected in .env, silently breaking reconnection after the next
-    // restart. The temp file was already created at 0o644 via the `mode`
-    // option above; this is only a defensive re-assertion against umask
-    // masking it (see the comment above), not the sole source of the mode.
-    try { chmodSync(tempPath, mode); } catch { /* best-effort re-assert; the write still completes */ }
-    renameSync(tempPath, envPath);
+    try {
+      // The temp file is created with `mode`, but the process umask can mask
+      // that at creation time (chmod is not masked), so re-assert it. This is
+      // best-effort: a chmod failure on a restrictive filesystem or container
+      // mount must not abort the write. An abort here would reject BEFORE the
+      // rename, so a caller whose write follows an already-completed side effect
+      // (the database password route rotates the live password first) could
+      // return an error with .env never updated, breaking reconnection after
+      // the next restart.
+      try { chmodSync(tempPath, mode); } catch { /* best-effort re-assert; the write still completes */ }
+      // A console running as root would otherwise turn an operator-owned .env
+      // into a root-owned one; give the new file the old file's owner. Also
+      // best-effort (an unprivileged process may not be allowed to).
+      if (owner) {
+        try { chownSync(tempPath, owner.uid, owner.gid); } catch { /* keep the process's own owner */ }
+      }
+      renameSync(tempPath, envPath);
+    } catch (error) {
+      // Do not leave the temp file (which holds secrets) behind when the rename fails.
+      try { unlinkSync(tempPath); } catch { /* already gone */ }
+      throw error;
+    }
   });
 }
 

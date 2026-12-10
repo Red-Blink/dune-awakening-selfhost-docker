@@ -76,7 +76,7 @@ type SettingsPanelProps = {
   // panel (navigate away from Settings and back) never re-triggers it.
   autoOpenDiscordSetup?: boolean;
   onDiscordSetupAutoOpened?: () => void;
-  // #676 §7: same one-shot pattern, for the guided offer screen's "take me
+  // Same one-shot pattern, for the guided offer screen's "take me
   // there" branch when Discord's own MFA already covers the acting tier.
   autoOpenTwoFactor?: boolean;
   onTwoFactorAutoOpened?: () => void;
@@ -93,14 +93,14 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   // Hiding the controls then is the worst possible response -- that is exactly
   // when the operator needs them.
   const [secondFactorUnavailable, setSecondFactorUnavailable] = useState(false);
-  // #676 §8: true when the acting session authenticated via Discord OAuth,
+  // True when the acting session authenticated via Discord OAuth,
   // not the console password -- drives contextual copy on the TOTP
   // enable/disable forms, since that session may not know the password at all.
   const [discordSessionActing, setDiscordSessionActing] = useState(false);
   const [passwordTotpCode, setPasswordTotpCode] = useState("");
   const [twoFactorOpen, setTwoFactorOpen] = useState(false);
   const { active: activeTab, select: selectTab, layoutEditMode, shows } = usePageTabs("arrakis.settingsTab", SETTINGS_TABS);
-  // #676 §7: same one-shot pattern as autoOpenDiscordSetup above. Both sections sit on the Security tab, so the
+  // Same one-shot pattern as autoOpenDiscordSetup above. Both sections sit on the Security tab, so the
   // auto-open also selects that tab; otherwise the section would open on a tab nobody is looking at.
   useEffect(() => {
     if (autoOpenTwoFactor) {
@@ -132,7 +132,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   // Discord OAuth (Tier 1) -- #643: the embedded DiscordSetupWizard now owns
   // all of this, replacing the manual per-field form that used to live here.
   //
-  // #676 §3: the accordion defaults OPEN once Discord OAuth is configured
+  // The accordion defaults OPEN once Discord OAuth is configured
   // (primary) and closed otherwise -- but that default must stay overridable
   // by hand, so this is `null` (no manual choice yet) until the operator
   // actually toggles it, and the computed value below falls back to the
@@ -149,7 +149,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- one-shot on mount
   }, []);
-  // #676 §6: soft-disable / re-enable / forget.
+  // Soft-disable / re-enable / forget.
   const [discordDisableOpen, setDiscordDisableOpen] = useState(false);
   const [discordDisablePassword, setDiscordDisablePassword] = useState("");
   const [discordDisableTotpCode, setDiscordDisableTotpCode] = useState("");
@@ -163,7 +163,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   const [discordForgetConfirmText, setDiscordForgetConfirmText] = useState("");
   const [discordForgetSaving, setDiscordForgetSaving] = useState(false);
   const [discordForgetResult, setDiscordForgetResult] = useState<SettingsTaskResult | null>(null);
-  // #676 §7: the zero-2FA guard's UI half -- the server is the sole source of
+  // The zero-2FA guard's UI half -- the server is the sole source of
   // truth for whether this fires (see totpDisableRoute), the client only
   // reacts to the 409 it returns rather than duplicating the same check.
   const [totpDisableZeroFactorWarning, setTotpDisableZeroFactorWarning] = useState(false);
@@ -204,7 +204,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
       const me = await api<{ secondFactorEnrolled?: boolean; secondFactorUnavailable?: boolean; user?: { id?: string } }>("/api/auth/me");
       setSecondFactorEnrolled(Boolean(me.secondFactorEnrolled));
       setSecondFactorUnavailable(Boolean(me.secondFactorUnavailable));
-      // #676 §8: "local-owner" is the server's own literal fallback for a
+      // "local-owner" is the server's own literal fallback for a
       // password/TOTP session's empty userId (server.js /api/auth/me route) --
       // anything else means this session is Discord-authenticated.
       setDiscordSessionActing(Boolean(me.user?.id) && me.user?.id !== "local-owner");
@@ -368,7 +368,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
       setTotpEnableSaving(false);
     }
   }
-  // #676 §7: acknowledged=true resubmits after the zero-2FA guard's warning
+  // Resubmits with acknowledged=true after the zero-2FA guard's warning
   // was shown and the operator chose "Disable anyway" -- the guard itself is
   // entirely server-side (totpDisableRoute); this only reacts to its 409.
   async function disableTwoFactor(acknowledged = false) {
@@ -413,7 +413,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
       setTotpDisableSaving(false);
     }
   }
-  // #676 §6: soft-disable. Requires fresh Tier-3 proof (self-lockout guard,
+  // Soft-disable. Requires fresh Tier-3 proof (self-lockout guard,
   // not credential integrity -- see server.js's own comment on this route)
   // and restarts immediately and non-skippably (§6.3): showing "disabled" in
   // this UI before the restart actually applies it would be misleading
@@ -448,7 +448,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
     }
   }
 
-  // #676 §6.3: no fresh proof required -- re-enabling only restores an
+  // No fresh proof required -- re-enabling only restores an
   // existing login option, it can never strand the acting session.
   async function enableDiscordOAuth() {
     setDiscordEnableSaving(true);
@@ -466,7 +466,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
     }
   }
 
-  // #676 §6.4: irreversible for the role/guild mapping (the Client Secret
+  // Irreversible for the role/guild mapping (the Client Secret
   // alone can always be regenerated from Discord's own portal) -- typed
   // confirmation replaces the standard confirmAction dialog here, judged
   // insufficient friction for an action this destructive.
@@ -602,7 +602,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   const autoStartBattlegroup = serverStartup.settings?.autoStartBattlegroup !== false;
   const passwordEnvManaged = Boolean(config.adminPasswordEnvManaged);
   const consoleTotpAvailable = config.consoleTotpEnabled === true;
-  // #676 §3/§6: the three Discord OAuth states this page's structure is
+  // The three Discord OAuth states this page's structure is
   // driven by. discordOAuthDisabled is independent of discordOAuthConfigured
   // (config.js gates the latter to false whenever the former is true) --
   // reading only discordOAuthConfigured could not tell "never configured"
@@ -611,10 +611,10 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   const discordOAuthDisabled = config.discordOAuthDisabled === true;
   const discordOAuthOpen = discordOAuthOpenOverride ?? discordOAuthConfigured;
   const currentPort = String(config.port || "8088");
-  // #676 §3: extracted so render order can flip based on which credential is
+  // Extracted so render order can flip based on which credential is
   // primary right now, without duplicating either block's JSX.
   const passwordSignInSection = <>
-      {/* #676 §3: shown only once Discord OAuth is the primary sign-in path --
+      {/* Shown only once Discord OAuth is the primary sign-in path --
           states plainly that this is now the break-glass fallback, and (once
           Discord's own MFA covers this tier) that the password's separate
           two-factor can safely be turned off here any time, independent of
@@ -707,7 +707,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
           </div>
         </div> : <div className="playerAdmin_toggleBody">
           <p className="muted">Off by default. Turn it on to require an authenticator app code (plus 10 one-time recovery codes as backup) in addition to your password at sign-in.</p>
-          {/* #676 §8: contextual copy for a Discord-authenticated session --
+          {/* Contextual copy for a Discord-authenticated session --
               this is the password credential's OWN 2FA, unrelated to Discord
               sign-in, and this session may not know the password at all. */}
           {discordSessionActing && <p className="muted">This protects the console&apos;s separate password login. Don&apos;t know it? Check <code>runtime/secrets/admin-web-password.txt</code> on the host, or ask whoever manages the server.</p>}
@@ -726,7 +726,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
       </div>}
   </>;
 
-  // #676 §6: the tri-state Discord OAuth section -- the embedded wizard
+  // The tri-state Discord OAuth section -- the embedded wizard
   // (#643) when configured-and-active or never-configured, a compact banner
   // with Re-enable/Forget when soft-disabled.
   const discordOAuthSection = discordOAuthDisabled ? <div className="playerAdmin_toggle open settings-discord-disabled-banner">
@@ -786,7 +786,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
           onCancel={() => setDiscordOAuthOpenOverride(false)}
           onDone={() => { setDiscordOAuthOpenOverride(false); void refresh(); }}
         />
-        {/* #676 §6: only once there is something to disable -- "never
+        {/* Only once there is something to disable -- "never
             configured" shows just the wizard, no danger action. */}
         {discordOAuthConfigured && <>
           <div className="settings-section-separator" role="separator" />

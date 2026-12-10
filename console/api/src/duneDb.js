@@ -2048,8 +2048,8 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
     const exactIdParameter = values.length;
     where += ` and (ps.character_name ilike $${fuzzySearchParameter} or ${resolvedFlsId} ilike $${fuzzySearchParameter} or a.id::text = $${exactIdParameter} or a.owner_account_id::text = $${exactIdParameter})`;
   }
-  // Own-record scoping for the console's `player` IAM tier (upstream PR #202
-  // review): the caller may only ever see the single player character linked
+  // Own-record scoping for the console's `player` IAM tier: the caller may only
+  // ever see the single player character linked
   // to their own Discord account via `dune.discord_player_links`. Callers that
   // don't need scoping (owner/admin/moderator sessions) pass null, leaving
   // this filter a no-op -- identical to every other tier's existing behavior.
@@ -2561,9 +2561,8 @@ const GUILD_SORT_COLUMNS = {
 // Resolves which guild (if any) a given player CONTROLLER id currently
 // belongs to -- used by the console's `player` IAM tier to scope
 // GET /api/guilds and GET /api/guilds/:id/members to the caller's own guild
-// (upstream PR #202 review; the caller previously
-// passed the pawn/actor id here, which guild_members.player_id does not use,
-// see resolveOwnPlayerScope's own comment for how that was confirmed). A
+// (guild_members.player_id is the player controller id, not the pawn/actor id;
+// see resolveOwnPlayerScope's own comment). A
 // player belongs to at most one guild, matching this game's own design, so
 // `limit 1` is correct here, not a shortcut.
 export async function getPlayerGuildId(db, playerControllerId) {
@@ -2622,8 +2621,8 @@ export async function listGuilds(db, { q = "", page = 0, pageSize = 50, sortColu
     values.push(`%${q}%`);
     where += ` and g.${quoteIdentifier(guildNameColumn)} ilike $${values.length}`;
   }
-  // Own-guild scoping for the console's `player` IAM tier (upstream PR #202
-  // review) -- mirrors listPlayers()'s onlyPlayerControllerId above.
+  // Own-guild scoping for the console's `player` IAM tier -- mirrors
+  // listPlayers()'s onlyPlayerControllerId above.
   if (onlyGuildId) {
     values.push(String(onlyGuildId));
     where += ` and g.${quoteIdentifier(guildIdColumn)}::text = $${values.length}`;
@@ -7056,7 +7055,7 @@ export async function listStorage(db) {
 }
 
 // Storage containers the given player OWNS (permission rank 1), for the
-// console's `player` tier (#1276). Not a filter over listStorage: that query
+// console's `player` tier. Not a filter over listStorage: that query
 // joins every permission rank, so a shared container would carry another
 // player's name. Here the only rank row joined is the caller's own rank-1 row,
 // which is also the ownership test, and owner_name is therefore always the

@@ -6,8 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isSafeRedirectUri, updateEnvFileValue, updateEnvFileValues } from "../src/services/envFile.js";
 
-// Real bug found via live-testing: a live install's .env showed a blank line before
-// every Discord OAuth key the guided setup wizard writes, except the first.
+// A live install's .env once showed a blank line before every Discord OAuth key the guided setup wizard writes, except the first.
 // discordSetupFinalize (server.js) calls updateEnvFileValue once per key in a
 // loop -- each call reads the current file, splits on newline, and appends
 // the new key. A normally-newline-terminated file splits into a trailing ""
@@ -17,7 +16,7 @@ import { isSafeRedirectUri, updateEnvFileValue, updateEnvFileValues } from "../s
 // blank-line-prefixed file and repeated the same mistake.
 //
 // updateEnvFileValue/updateEnvFileValues are now async, backed by a shared
-// in-process write queue (#678) -- every test below awaits the write before
+// in-process write queue -- every test below awaits the write before
 // reading the file back.
 
 function readEnvLines(path) {
@@ -50,9 +49,9 @@ test("updateEnvFileValue: sequential calls (a legacy per-key loop shape) never i
   rmSync(dir, { recursive: true, force: true });
 });
 
-// #641 (guided Discord app-creation flow) design's §4.3: the connect step's
-// sequential write of exactly the 2 keys it manages is the coldest possible
-// .env state this loop shape will ever see -- a brand-new install, before
+// The guided Discord app-creation flow's connect step: the sequential write of exactly
+// the 2 keys it manages is the coldest possible .env state this loop shape will
+// ever see -- a brand-new install, before
 // ANY Discord config (or .env file at all) exists. Distinct from the test
 // above, which starts from a file that already has one key.
 test("updateEnvFileValue: the guided setup wizard's connect step (write DISCORD_OAUTH_CLIENT_ID then DISCORD_OAUTH_REDIRECT_URI) against a .env that doesn't exist yet inserts no blank lines", async () => {
@@ -96,7 +95,7 @@ test("updateEnvFileValue: a file with multiple stray trailing blank lines is nor
   rmSync(dir, { recursive: true, force: true });
 });
 
-// #678: two concurrent requests each writing a different key must not race --
+// Two concurrent requests each writing a different key must not race --
 // whichever write used to land second silently discarded the first, since
 // each did an independent read -> mutate -> write with no serialization.
 test("updateEnvFileValue: two concurrent single-key writes (not awaited before the second starts) both survive, in the shared queue's order", async () => {
@@ -116,7 +115,7 @@ test("updateEnvFileValue: two concurrent single-key writes (not awaited before t
 });
 
 // The write-race's more dangerous shape: a multi-key "transaction" (the
-// wizard's role-mapping save, or #676's Discord OAuth disable/forget) racing
+// wizard's role-mapping save, or the Discord OAuth disable/forget) racing
 // against a single unrelated key write from a different request. Before
 // updateEnvFileValues existed, a caller writing N keys in a loop of
 // updateEnvFileValue calls could have another request's write land BETWEEN
@@ -162,14 +161,9 @@ test("updateEnvFileValue: a failed write does not block a subsequent write from 
   rmSync(dir, { recursive: true, force: true });
 });
 
-// Layer 2 audit finding (DBA hat, #676): the previous write used a bare
-// writeFileSync straight to .env, which truncates the target before writing
-// -- a process kill/OOM/power-loss mid-write left .env corrupted with no
-// fallback (reproduced directly: a truncated write dropped DUNE_DB_PASSWORD
-// entirely and left a dangling, unparseable key). Fixed by writing to a
-// uniquely-named temp file first and renaming over the target, matching this
-// repo's own established atomic-write pattern (jsonStore.js's
-// writeJsonAtomic). These two tests pin that guarantee.
+// The write goes to a uniquely-named temp file that is then renamed over .env,
+// so a kill or crash mid-write cannot leave .env truncated. These tests pin
+// that guarantee.
 
 test("updateEnvFileValues: writes via a temp file + rename, leaving no leftover temp artifact behind", async () => {
   const dir = mkdtempSync(join(tmpdir(), "envfile-"));
@@ -197,15 +191,10 @@ test("updateEnvFileValues: a write that fails before the rename step leaves the 
   rmSync(dir, { recursive: true, force: true });
 });
 
-// #713 (real regression introduced by the temp-file rewrite above): the old
-// updateEnvFileValue tolerated a chmodSync failure (`try { chmodSync(...) }
-// catch {}`); the rewrite called chmodSync on the temp path unguarded, which
-// rejects BEFORE renameSync runs -- so a restrictive filesystem/container
-// mount aborts the write entirely instead of just skipping the best-effort
-// permission re-assertion. Concretely dangerous for databasePasswordRoute:
-// it rotates the LIVE DB password first, then writes .env second, so an
-// unguarded chmod failure here would leave .env silently pointing at the old
-// password after the live password had already changed.
+// A chmodSync failure on the temp file must not abort the write: an abort
+// before the rename would leave .env unchanged after a caller's earlier side
+// effect (the database password route rotates the live password first) had
+// already completed.
 //
 // node:fs's chmodSync is a non-configurable built-in export -- t.mock.method
 // cannot redefine it directly (Node throws "Cannot redefine property"). Uses
@@ -305,6 +294,97 @@ test("a newly created .env gets the default mode", { skip: !posix }, async () =>
   try {
     await updateEnvFileValue(root, "A", "1");
     assert.equal(statSync(join(root, ".env")).mode & 0o777, 0o644);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// A 0640 .env (group-readable) must also survive a rewrite untouched, not only 0600,
+// and the multi-entry path must keep it too.
+test("updating an existing 0640 .env keeps 0640", { skip: !posix }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "envfile-mode-640-"));
+  try {
+    const envPath = join(root, ".env");
+    writeFileSync(envPath, "A=1\n");
+    chmodSync(envPath, 0o640);
+    await updateEnvFileValue(root, "B", "two");
+    assert.equal(statSync(envPath).mode & 0o777, 0o640);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("updateEnvFileValues with several entries keeps the mode and leaves no temp file", { skip: !posix }, async () => {
+  const root = mkdtempSync(join(tmpdir(), "envfile-mode-multi-"));
+  try {
+    const envPath = join(root, ".env");
+    writeFileSync(envPath, "A=1\nB=2\n");
+    chmodSync(envPath, 0o600);
+    await updateEnvFileValues(root, { A: "10", C: "3", D: "4" });
+    assert.equal(statSync(envPath).mode & 0o777, 0o600);
+    assert.equal(readFileSync(envPath, "utf8"), "A=10\nB=2\nC=3\nD=4\n");
+    assert.deepEqual(readdirSync(root).filter((name) => name.includes(".tmp")), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// These two need node:fs replaced (renameSync cannot be made to fail on a plain
+// filesystem for a regular file), so like the chmod test above they need
+// --experimental-test-module-mocks and skip without it.
+test("updateEnvFileValues: when the rename fails the temp file is removed and .env is untouched", { skip: !posix }, async (t) => {
+  if (typeof t.mock.module !== "function") {
+    t.skip("requires node --experimental-test-module-mocks (Node >=22.3)");
+    return;
+  }
+  const root = mkdtempSync(join(tmpdir(), "envfile-rename-fail-"));
+  try {
+    const envPath = join(root, ".env");
+    writeFileSync(envPath, "SECRET=original\n");
+    t.mock.module("node:fs", {
+      namedExports: {
+        ...fsModule,
+        renameSync: () => { throw new Error("EXDEV: simulated rename failure"); },
+      },
+    });
+    const isolated = await import(`../src/services/envFile.js?rename-failure-test=${Date.now()}`);
+    await assert.rejects(() => isolated.updateEnvFileValues(root, { SECRET: "new" }), /simulated rename failure/);
+    assert.equal(readFileSync(envPath, "utf8"), "SECRET=original\n");
+    assert.deepEqual(readdirSync(root).filter((name) => name.includes(".tmp")), [], "the temp file must not be left behind");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("updateEnvFileValues: the new file is given the existing .env's owner, and a chown failure does not abort the write", { skip: !posix }, async (t) => {
+  if (typeof t.mock.module !== "function") {
+    t.skip("requires node --experimental-test-module-mocks (Node >=22.3)");
+    return;
+  }
+  const root = mkdtempSync(join(tmpdir(), "envfile-chown-"));
+  try {
+    const envPath = join(root, ".env");
+    writeFileSync(envPath, "A=1\n");
+    const owner = statSync(envPath);
+    const calls = [];
+    let failChown = false;
+    t.mock.module("node:fs", {
+      namedExports: {
+        ...fsModule,
+        chownSync: (path, uid, gid) => {
+          calls.push([path, uid, gid]);
+          if (failChown) throw new Error("EPERM: simulated");
+        },
+      },
+    });
+    const isolated = await import(`../src/services/envFile.js?chown-test=${Date.now()}`);
+    await isolated.updateEnvFileValues(root, { B: "2" });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][0].startsWith(envPath), true, "chown targets the temp file next to .env");
+    assert.deepEqual(calls[0].slice(1), [owner.uid, owner.gid]);
+    failChown = true;
+    await isolated.updateEnvFileValues(root, { C: "3" });
+    assert.equal(readFileSync(envPath, "utf8"), "A=1\nB=2\nC=3\n");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

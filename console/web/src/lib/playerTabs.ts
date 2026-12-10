@@ -1,4 +1,4 @@
-// What the `player` tier sees in the console (#1276). Hiding is cosmetic: the
+// What the `player` tier sees in the console. Hiding is cosmetic: the
 // API refuses everything outside console/api/src/playerScope.js whatever the UI
 // shows. This list only keeps a player from being offered pages that would
 // answer 403. It deliberately has no Live Map or Maps page.

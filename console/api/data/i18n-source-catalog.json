@@ -340,6 +340,7 @@
     "Approve & Open Preview",
     "Arabic",
     "Archive passphrase",
+    "Archived game and container logs can make backups much larger.",
     "Armenian",
     "Armor",
     "Arrakis Management",
@@ -1846,6 +1847,7 @@
     "In-Game Notice Before (Min)",
     "In-game notice must be between 0 and 60 minutes.",
     "Inactive",
+    "Include Diagnostic Logs",
     "Include Items",
     "Include Optional Content",
     "Include map and service restarts",
@@ -5001,7 +5003,7 @@
     "— restore it afterwards, with its passphrase.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 842,
+        "line": 848,
         "nearby": [
           ". It is",
           "stored, not applied",
@@ -5025,7 +5027,7 @@
     "— the Funcom token, admin console password, RMQ credentials, sietch join password and IAM policies. It is encrypted with the passphrase you set here, and": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 756,
+        "line": 758,
         "nearby": [
           "A system backup bundles the database together with",
           "and every file in",
@@ -5061,7 +5063,7 @@
     ", and this is the only copy of what is inside it.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 782,
+        "line": 784,
         "nearby": [
           "Set a passphrase for the new archive. It is entered twice because a typo produces an archive",
           "nobody can ever decrypt",
@@ -5180,7 +5182,7 @@
     ", which you own. That makes you the console": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 406,
+        "line": 405,
         "nearby": [
           "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup.",
           "Connecting",
@@ -5204,7 +5206,7 @@
     "; everyone else's access comes from the roles below.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 406,
+        "line": 405,
         "nearby": [
           ", which you own. That makes you the console",
           "Owner",
@@ -5285,7 +5287,7 @@
     ". It is": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 842,
+        "line": 848,
         "nearby": [
           "Upload the",
           "a download produced, or a bare",
@@ -5393,7 +5395,7 @@
     ". Store the passphrase somewhere durable and separate from the archive.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 756,
+        "line": 758,
         "nearby": [
           "— the Funcom token, admin console password, RMQ credentials, sietch join password and IAM policies. It is encrypted with the passphrase you set here, and",
           "there is no way to recover it without that passphrase",
@@ -5465,7 +5467,7 @@
     ". What is replaced is copied to": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 795,
+        "line": 801,
         "nearby": [
           "and",
           "the entire database",
@@ -5655,7 +5657,7 @@
     "(Optional)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 417,
+        "line": 416,
         "nearby": [
           "Discord Role ID",
           "Moderator Role ID",
@@ -5666,7 +5668,7 @@
     "(Recommended)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 418,
+        "line": 417,
         "nearby": [
           "Discord Role ID",
           "Player Role ID",
@@ -5689,7 +5691,7 @@
     "(Required)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 416,
+        "line": 415,
         "nearby": [
           "To copy a role ID, turn on Developer Mode in Discord (User Settings &rarr; Advanced), then right-click the role &rarr; Copy Role ID. To give several roles the same access, separate their IDs with commas.",
           "Admin Role ID",
@@ -5701,7 +5703,7 @@
     "(saved)": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 335,
+        "line": 334,
         "nearby": [
           "Discord application client ID",
           "Client Secret",
@@ -6504,7 +6506,7 @@
     "a download produced, or a bare": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 842,
+        "line": 848,
         "nearby": [
           "Import System Backup",
           "Upload the",
@@ -6691,7 +6693,7 @@
     "A snapshot of the game database only — characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 671,
+        "line": 673,
         "nearby": [
           "Backup type",
           "Funcom Backups",
@@ -6703,7 +6705,7 @@
     "A system backup bundles the database together with": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 756,
+        "line": 758,
         "nearby": [
           "Save Settings",
           "System Backups (Encrypted)",
@@ -6998,7 +7000,7 @@
     "Access": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 488,
+        "line": 487,
         "nearby": [
           "Choose what each access level can do. Assign people to these levels using Discord roles.",
           "Policy tier",
@@ -7040,7 +7042,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 480,
+        "line": 479,
         "nearby": [
           "Retry",
           "Loading policies",
@@ -7074,7 +7076,7 @@
     "access.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 598,
+        "line": 597,
         "nearby": [
           "Check Again",
           "Changes apply to everyone with",
@@ -7418,7 +7420,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 147,
+        "line": 148,
         "nearby": [
           "Server Transfer Import",
           "Unavailable",
@@ -7484,7 +7486,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 148,
+        "line": 149,
         "nearby": [
           "Activating",
           "Deactivating",
@@ -7504,7 +7506,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 183,
+        "line": 185,
         "nearby": [
           "Schedule Not Saved",
           "Unavailable",
@@ -7610,7 +7612,7 @@
     "Adapting imported backup to this Docker battlegroup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 958,
+        "line": 964,
         "nearby": [
           "Relinking restored characters to current Docker player identities.",
           "Changing Docker to use the backup battlegroup ID.",
@@ -7915,7 +7917,7 @@
     "Add the redirect URI shown below to the Redirects list.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 328,
+        "line": 327,
         "nearby": [
           "and generate/copy a",
           "Client Secret",
@@ -7927,7 +7929,7 @@
     "Add this address to your application's OAuth2 redirects.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 337,
+        "line": 336,
         "nearby": [
           "Redirect URI",
           "Copy Redirect URI",
@@ -8425,7 +8427,7 @@
     "Admin Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 416,
+        "line": 415,
         "nearby": [
           "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.",
           "To copy a role ID, turn on Developer Mode in Discord (User Settings &rarr; Advanced), then right-click the role &rarr; Copy Role ID. To give several roles the same access, separate their IDs with commas.",
@@ -8572,7 +8574,7 @@
     "Advanced JSON": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 492,
+        "line": 491,
         "nearby": [
           "Policy editor view",
           "Permissions",
@@ -8584,7 +8586,7 @@
     "Advanced JSON contains invalid JSON. Correct it before changing permissions.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 514,
+        "line": 513,
         "nearby": [
           "Clear search",
           "Show Technical Names",
@@ -8668,7 +8670,7 @@
     "After": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 400,
+        "line": 402,
         "nearby": [
           "Backup",
           "Replaces",
@@ -8809,7 +8811,7 @@
     "All Categories": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 508,
+        "line": 507,
         "nearby": [
           "Search permissions...",
           "Permission Category",
@@ -9194,7 +9196,7 @@
     "Allowed": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 488,
+        "line": 487,
         "nearby": [
           "Permission",
           "Permissions",
@@ -9203,7 +9205,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 525,
+        "line": 524,
         "nearby": [
           "Advanced JSON contains invalid JSON. Correct it before changing permissions.",
           "No permissions match your search.",
@@ -9212,7 +9214,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 579,
+        "line": 578,
         "nearby": [
           "Check Permissions",
           "Denied",
@@ -9539,7 +9541,7 @@
     "and": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 795,
+        "line": 801,
         "nearby": [
           "Restoring",
           "replaces this server's",
@@ -9573,7 +9575,7 @@
     "and every file in": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 756,
+        "line": 758,
         "nearby": [
           "System Backups (Encrypted)",
           "A system backup bundles the database together with",
@@ -9585,7 +9587,7 @@
     "and generate/copy a": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 327,
+        "line": 326,
         "nearby": [
           "Copy the",
           "Client ID",
@@ -9765,7 +9767,7 @@
     "Application Saved. Continue with Discord to choose your server and access roles.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 379,
+        "line": 378,
         "nearby": [
           "Edit App",
           "Cancel",
@@ -10031,7 +10033,7 @@
     "Apply Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 803,
+        "line": 809,
         "nearby": [
           "Cancel",
           "Preview Restore",
@@ -10210,6 +10212,28 @@
           "Passphrase",
           "The passphrase set when this archive was created. There is no way to open it without that passphrase.",
           "At least 12 characters and 5 different characters."
+        ]
+      }
+    ],
+    "Archived game and container logs can make backups much larger.": [
+      {
+        "file": "console/web/src/features/backups/BackupsPanel.tsx",
+        "line": 789,
+        "nearby": [
+          "Passphrase",
+          "Confirm Passphrase",
+          "Include Diagnostic Logs",
+          "Cancel"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
+        "line": 219,
+        "nearby": [
+          "Keep one fewer",
+          "Keep one more",
+          "Include Diagnostic Logs",
+          "Save a passphrase first"
         ]
       }
     ],
@@ -10468,7 +10492,7 @@
     "Attention Required": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 915,
+        "line": 921,
         "nearby": [
           "What went wrong",
           "Technical details",
@@ -10813,7 +10837,7 @@
     "Authorize Discord to choose a server you own and configure member access. You can also sign in with your Console password.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 380,
+        "line": 379,
         "nearby": [
           "Cancel",
           "Application Saved. Continue with Discord to choose your server and access roles.",
@@ -11102,7 +11126,7 @@
     "Automatic archives stored: {count0}. The next run removes {count1} and keeps {count2}": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 226,
+        "line": 232,
         "nearby": [
           "Save Settings",
           "Keep must be a whole number from 1 to 365.",
@@ -11114,7 +11138,7 @@
     "Automatic Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1036,
+        "line": 1042,
         "nearby": [
           "Unknown",
           "Market Bot Backup",
@@ -11126,7 +11150,7 @@
     "Automatic Backup Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 238,
+        "line": 244,
         "nearby": [
           "Replacing it does not re-encrypt older archives. They still need the passphrase they were made with.",
           "New Automatic Backup Passphrase",
@@ -11138,7 +11162,7 @@
     "Automatic Backup Settings Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 503,
+        "line": 505,
         "nearby": [
           "Saving Automatic Backup Settings...",
           "Creating Backup...",
@@ -11147,7 +11171,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 508,
+        "line": 510,
         "nearby": [
           "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.",
           "Backup interval must be a whole number from 1 to 168 hours.",
@@ -11158,7 +11182,7 @@
     "Automatic Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 729,
+        "line": 731,
         "nearby": [
           "Metadata File (.yaml)",
           "Import",
@@ -11169,7 +11193,7 @@
     "Automatic backups can't ask for a passphrase, so they use the one saved here. It is stored on this host with owner-only permissions, is never placed inside an archive, and cannot be read back. Only the Owner role can save, replace or remove it.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 235,
+        "line": 241,
         "nearby": [
           "Not Saved",
           "Saved",
@@ -11241,7 +11265,7 @@
     "Automatic System Backups": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 187,
+        "line": 189,
         "nearby": [
           "Active",
           "Inactive",
@@ -11250,7 +11274,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 189,
+        "line": 191,
         "nearby": [
           "Save a passphrase first",
           "ON"
@@ -11258,7 +11282,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 190,
+        "line": 192,
         "nearby": [
           "Save a passphrase first",
           "ON",
@@ -11395,7 +11419,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 351,
+        "line": 350,
         "nearby": [
           "Saving...",
           "Save",
@@ -11448,7 +11472,7 @@
     "Back To Settings": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 470,
+        "line": 469,
         "nearby": [
           "Restart Console",
           "Restart From Terminal",
@@ -11471,7 +11495,7 @@
     "Back To Sign In": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 470,
+        "line": 469,
         "nearby": [
           "Restart From Terminal",
           "Back To Settings",
@@ -11582,7 +11606,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 398,
+        "line": 400,
         "nearby": [
           "Restore System Backup",
           "Restore",
@@ -11592,7 +11616,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 698,
+        "line": 700,
         "nearby": [
           "Restore Backup",
           "Restore",
@@ -11638,7 +11662,7 @@
     "Backup File (.backup)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 716,
+        "line": 718,
         "nearby": [
           "No database backups have been created yet.",
           "Import Funcom External Backup",
@@ -11662,7 +11686,7 @@
     "Backup Imported Successfully": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 545,
+        "line": 547,
         "nearby": [
           "The metadata file must end with .yaml or .yml.",
           "Importing Backup",
@@ -11674,7 +11698,7 @@
     "Backup interval must be a whole number from 1 to 168 hours.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 508,
+        "line": 510,
         "nearby": [
           "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.",
           "Automatic Backup Settings Failed",
@@ -11686,7 +11710,7 @@
     "Backup List Unavailable": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 563,
+        "line": 565,
         "nearby": [
           "Backup Imported Successfully",
           "Import Failed",
@@ -11788,7 +11812,7 @@
     "Backup Restore Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 925,
+        "line": 931,
         "nearby": [
           "Restore Completed",
           "Database restore finished and the Dune console restart completed.",
@@ -11810,7 +11834,7 @@
     "Backup type": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 663,
+        "line": 665,
         "nearby": [
           "Backup List Unavailable",
           "Backups",
@@ -11874,7 +11898,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 661,
+        "line": 663,
         "nearby": [
           "Import Failed",
           "Backup List Unavailable",
@@ -12574,7 +12598,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 699,
+        "line": 701,
         "nearby": [
           "Restore",
           "Backup",
@@ -13804,17 +13828,17 @@
     "Cancel": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 788,
+        "line": 794,
         "nearby": [
-          "Passphrase",
-          "Confirm Passphrase",
+          "Archived game and container logs can make backups much larger.",
+          "Include Diagnostic Logs",
           "Create the system backup",
           "Create"
         ]
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 801,
+        "line": 807,
         "nearby": [
           "Passphrase",
           "Restore passphrase",
@@ -13824,7 +13848,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 815,
+        "line": 821,
         "nearby": [
           "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
           "Cancel the console restart",
@@ -14125,7 +14149,7 @@
     "Cancel the console restart": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 815,
+        "line": 821,
         "nearby": [
           "Restarting The Console",
           "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
@@ -14696,7 +14720,7 @@
     "Changes apply to everyone with": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 598,
+        "line": 597,
         "nearby": [
           "Denied",
           "Check Again",
@@ -14791,7 +14815,7 @@
     "Changing Docker to use the backup battlegroup ID.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 957,
+        "line": 963,
         "nearby": [
           "Database restore completed successfully. Restarting Dune services.",
           "Relinking restored characters to current Docker player identities.",
@@ -15202,7 +15226,7 @@
     "Check Again": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 590,
+        "line": 589,
         "nearby": [
           "Allowed",
           "Denied",
@@ -15326,7 +15350,7 @@
     "Check Permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 574,
+        "line": 573,
         "nearby": [
           "No permissions match your search.",
           "Allowed",
@@ -15571,7 +15595,7 @@
     "Checking this console's Discord configuration": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 300,
+        "line": 299,
         "nearby": [
           "Discord Sign In",
           "Set Up Discord Sign In",
@@ -15880,7 +15904,7 @@
     "Choose an application just for your Console so members can recognize its name and icon when they sign in.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 333,
+        "line": 332,
         "nearby": [
           "Add the redirect URI shown below to the Redirects list.",
           "Your application is ready. Add its Client ID and Client Secret below to connect it.",
@@ -16029,7 +16053,7 @@
     "Choose what each access level can do. Assign people to these levels using Discord roles.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 480,
+        "line": 479,
         "nearby": [
           "Loading policies",
           "Access Control",
@@ -16077,7 +16101,7 @@
     "Choose Your Server": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 407,
+        "line": 406,
         "nearby": [
           "Owner",
           "; everyone else's access comes from the roles below.",
@@ -16089,7 +16113,7 @@
     "Choose…": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 408,
+        "line": 407,
         "nearby": [
           "; everyone else's access comes from the roles below.",
           "Choose Your Server",
@@ -16506,7 +16530,7 @@
     "Clear search": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 510,
+        "line": 509,
         "nearby": [
           "Permission Category",
           "All Categories",
@@ -16554,7 +16578,7 @@
     "Click": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 324,
+        "line": 323,
         "nearby": [
           "On",
           "Discord's Developer Portal",
@@ -16612,7 +16636,7 @@
     "Client ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 327,
+        "line": 326,
         "nearby": [
           "tab.",
           "Copy the",
@@ -16622,7 +16646,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 334,
+        "line": 333,
         "nearby": [
           "Your application is ready. Add its Client ID and Client Secret below to connect it.",
           "Choose an application just for your Console so members can recognize its name and icon when they sign in.",
@@ -16644,7 +16668,7 @@
     "Client secret": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 335,
+        "line": 334,
         "nearby": [
           "(saved)",
           "Paste a new one to replace",
@@ -16656,7 +16680,7 @@
     "Client Secret": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 327,
+        "line": 326,
         "nearby": [
           "Client ID",
           "and generate/copy a",
@@ -16666,7 +16690,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 335,
+        "line": 334,
         "nearby": [
           "Client ID",
           "Discord application client ID",
@@ -17870,7 +17894,7 @@
     "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 427,
+        "line": 429,
         "nearby": [
           "After",
           "System Backup Restored",
@@ -17948,7 +17972,7 @@
     "Confirm Automatic Backup Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 239,
+        "line": 245,
         "nearby": [
           "New Automatic Backup Passphrase",
           "Automatic Backup Passphrase",
@@ -17994,12 +18018,12 @@
     "Confirm Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 785,
+        "line": 787,
         "nearby": [
           ", and this is the only copy of what is inside it.",
           "Passphrase",
-          "Cancel",
-          "Create the system backup"
+          "Archived game and container logs can make backups much larger.",
+          "Include Diagnostic Logs"
         ]
       }
     ],
@@ -18148,7 +18172,7 @@
     "Connect securely before continuing setup.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 305,
+        "line": 304,
         "nearby": [
           "Checking this console's Discord configuration",
           "Discord sign in requires HTTPS.",
@@ -18184,7 +18208,7 @@
     "Connect your Discord application, or create one to get started.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 311,
+        "line": 310,
         "nearby": [
           "Connect securely before continuing setup.",
           "Set Up HTTPS",
@@ -18241,7 +18265,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 406,
+        "line": 405,
         "nearby": [
           "Your Server",
           "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup.",
@@ -18930,7 +18954,7 @@
     "Continue With Discord": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 392,
+        "line": 391,
         "nearby": [
           "Application Saved. Continue with Discord to choose your server and access roles.",
           "Authorize Discord to choose a server you own and configure member access. You can also sign in with your Console password.",
@@ -19275,7 +19299,7 @@
     "Copy Redirect URI": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 337,
+        "line": 336,
         "nearby": [
           "Client secret",
           "Redirect URI",
@@ -19287,7 +19311,7 @@
     "Copy the": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 327,
+        "line": 326,
         "nearby": [
           "OAuth2",
           "tab.",
@@ -19483,7 +19507,7 @@
     "Could Not Load Access Rules": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 338,
+        "line": 337,
         "nearby": [
           "Lets the Console receive live updates from the game server.",
           "Lets a signed-in player suggest a better translation for a word or phrase.",
@@ -19654,7 +19678,7 @@
     "Create": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 789,
+        "line": 795,
         "nearby": [
           "Cancel",
           "Create the system backup",
@@ -19712,7 +19736,7 @@
     "Create App": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 314,
+        "line": 313,
         "nearby": [
           "Connect your Discord application, or create one to get started.",
           "Existing App",
@@ -19724,7 +19748,7 @@
     "Create Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 672,
+        "line": 674,
         "nearby": [
           "A snapshot of the game database only — characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.",
           "Refresh Backups",
@@ -19782,7 +19806,7 @@
     "Create System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 761,
+        "line": 763,
         "nearby": [
           ". Store the passphrase somewhere durable and separate from the archive.",
           "Refresh Backups",
@@ -19792,7 +19816,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 773,
+        "line": 775,
         "nearby": [
           "Delete All",
           "Delete All Backups",
@@ -19804,9 +19828,9 @@
     "Create the system backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 789,
+        "line": 795,
         "nearby": [
-          "Confirm Passphrase",
+          "Include Diagnostic Logs",
           "Cancel",
           "Create",
           "Restore System Backup"
@@ -19885,7 +19909,7 @@
     "Creating a pre-restore safety backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 962,
+        "line": 968,
         "nearby": [
           "Recreating the Dune database before import.",
           "Stopping Dune services before the database restore.",
@@ -19907,7 +19931,7 @@
     "Creating Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 466,
+        "line": 468,
         "nearby": [
           "Deleting Backup...",
           "Saving Automatic Backup Settings...",
@@ -19930,7 +19954,7 @@
     "Creating System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 191,
+        "line": 192,
         "nearby": [
           "Active",
           "Inactive",
@@ -19939,7 +19963,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 222,
+        "line": 223,
         "nearby": [
           "System Backup Failed",
           "The two passphrases do not match.",
@@ -20459,7 +20483,7 @@
     "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 503,
+        "line": 505,
         "nearby": [
           "Creating Backup...",
           "Automatic Backup Settings Failed",
@@ -20732,7 +20756,7 @@
     "Database restore completed successfully. Dune services are restarting.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 936,
+        "line": 942,
         "nearby": [
           "Backup Restore Failed",
           "Restore Successful",
@@ -20742,7 +20766,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 954,
+        "line": 960,
         "nearby": [
           "Restarting Dune Services",
           "Restoring Backup...",
@@ -20764,7 +20788,7 @@
     "Database restore completed successfully. Restarting Dune services.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 955,
+        "line": 961,
         "nearby": [
           "Restoring Backup...",
           "Database restore completed successfully. Dune services are restarting.",
@@ -20798,7 +20822,7 @@
     "Database restore finished and the Dune console restart completed.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 922,
+        "line": 928,
         "nearby": [
           "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.",
           "Restore Completed",
@@ -20868,7 +20892,7 @@
     "Days": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 743,
+        "line": 745,
         "nearby": [
           "Hours",
           "Keep",
@@ -20943,7 +20967,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 147,
+        "line": 148,
         "nearby": [
           "Unavailable",
           "Activating",
@@ -21217,7 +21241,7 @@
     "Delete": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 705,
+        "line": 707,
         "nearby": [
           "Download",
           "Download backup",
@@ -21227,7 +21251,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 764,
+        "line": 766,
         "nearby": [
           "Create System Backup",
           "Delete System Backups",
@@ -21237,7 +21261,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 831,
+        "line": 837,
         "nearby": [
           "Restore",
           "Download archive and metadata (.tar)",
@@ -21246,7 +21270,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 833,
+        "line": 839,
         "nearby": [
           "Delete System Backup",
           "Import System Backup",
@@ -21336,7 +21360,7 @@
     "Delete All": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 768,
+        "line": 770,
         "nearby": [
           "Delete Selected (",
           "Delete All System Backups",
@@ -21385,7 +21409,7 @@
     "Delete All Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 680,
+        "line": 682,
         "nearby": [
           "Create Backup",
           "Delete Selected (",
@@ -21394,7 +21418,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 770,
+        "line": 772,
         "nearby": [
           "Delete All System Backups",
           "Delete All",
@@ -21451,7 +21475,7 @@
     "Delete All System Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 768,
+        "line": 770,
         "nearby": [
           "Delete",
           "Delete Selected (",
@@ -21475,7 +21499,7 @@
     "Delete backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 705,
+        "line": 707,
         "nearby": [
           "Download backup",
           "Delete",
@@ -21668,7 +21692,7 @@
     "Delete Selected (": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 677,
+        "line": 679,
         "nearby": [
           "Refresh Backups",
           "Create Backup",
@@ -21678,7 +21702,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 766,
+        "line": 768,
         "nearby": [
           "Delete System Backups",
           "Delete",
@@ -21778,7 +21802,7 @@
     "Delete System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 833,
+        "line": 839,
         "nearby": [
           "Download archive and metadata (.tar)",
           "Delete",
@@ -21789,7 +21813,7 @@
     "Delete System Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 764,
+        "line": 766,
         "nearby": [
           "Refresh Backups",
           "Create System Backup",
@@ -21993,7 +22017,7 @@
     "Deleting Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 466,
+        "line": 468,
         "nearby": [
           "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.",
           "Restoring Backup...",
@@ -22153,7 +22177,7 @@
     "Denied": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 580,
+        "line": 579,
         "nearby": [
           "Check Permissions",
           "Allowed",
@@ -23519,7 +23543,7 @@
     "Discord application client ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 334,
+        "line": 333,
         "nearby": [
           "Choose an application just for your Console so members can recognize its name and icon when they sign in.",
           "Client ID",
@@ -23553,7 +23577,7 @@
     "Discord Connected": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 441,
+        "line": 440,
         "nearby": [
           "Saving...",
           "Enable Discord Sign In",
@@ -23562,7 +23586,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 442,
+        "line": 441,
         "nearby": [
           "Enable Discord Sign In",
           "is connected.",
@@ -23573,7 +23597,7 @@
     "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 413,
+        "line": 412,
         "nearby": [
           "Choose…",
           "Member Access",
@@ -23585,7 +23609,7 @@
     "Discord Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 416,
+        "line": 415,
         "nearby": [
           "Admin Role ID",
           "(Required)",
@@ -23595,7 +23619,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 417,
+        "line": 416,
         "nearby": [
           "Moderator Role ID",
           "(Optional)",
@@ -23605,7 +23629,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 418,
+        "line": 417,
         "nearby": [
           "Player Role ID",
           "(Recommended)",
@@ -23655,7 +23679,7 @@
     "Discord Settings Actions": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 358,
+        "line": 357,
         "nearby": [
           "Back",
           "Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.",
@@ -23687,7 +23711,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 298,
+        "line": 297,
         "nearby": [
           "Set Up Discord Sign In",
           "Checking this console's Discord configuration"
@@ -23697,7 +23721,7 @@
     "Discord sign in requires HTTPS.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 305,
+        "line": 304,
         "nearby": [
           "Set Up Discord Sign In",
           "Checking this console's Discord configuration",
@@ -23743,7 +23767,7 @@
     "Discord's Developer Portal": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 322,
+        "line": 321,
         "nearby": [
           "Create App",
           "On",
@@ -24065,7 +24089,7 @@
     "Download": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 704,
+        "line": 706,
         "nearby": [
           "Backup",
           "Battlegroup",
@@ -24117,7 +24141,7 @@
     "Download archive and metadata (.tar)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 830,
+        "line": 836,
         "nearby": [
           "Select",
           "Restore",
@@ -24129,7 +24153,7 @@
     "Download backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 704,
+        "line": 706,
         "nearby": [
           "Battlegroup",
           "Download",
@@ -25083,7 +25107,7 @@
     "Edit Access": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 369,
+        "line": 368,
         "nearby": [
           "Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.",
           "Discord Settings Actions",
@@ -25095,7 +25119,7 @@
     "Edit App": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 370,
+        "line": 369,
         "nearby": [
           "Discord Settings Actions",
           "Edit Access",
@@ -25105,7 +25129,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 393,
+        "line": 392,
         "nearby": [
           "Authorize Discord to choose a server you own and configure member access. You can also sign in with your Console password.",
           "Continue With Discord",
@@ -25115,7 +25139,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 400,
+        "line": 399,
         "nearby": [
           "Signed in with Discord as",
           "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below.",
@@ -25568,7 +25592,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 436,
+        "line": 435,
         "nearby": [
           "on the host.",
           "Saving...",
@@ -26727,7 +26751,7 @@
     "Existing App": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 313,
+        "line": 312,
         "nearby": [
           "Set Up HTTPS",
           "Connect your Discord application, or create one to get started.",
@@ -28299,7 +28323,7 @@
     "First Backup Time": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 741,
+        "line": 743,
         "nearby": [
           "ON",
           "OFF",
@@ -28309,7 +28333,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 207,
+        "line": 209,
         "nearby": [
           "OFF",
           "Save a passphrase below before turning on automatic system backups.",
@@ -28379,7 +28403,7 @@
     "first.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 795,
+        "line": 801,
         "nearby": [
           "the entire database",
           ". What is replaced is copied to",
@@ -28995,7 +29019,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 670,
+        "line": 672,
         "nearby": [
           "Backups",
           "Backup type",
@@ -29150,7 +29174,7 @@
     "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 916,
+        "line": 922,
         "nearby": [
           "Technical details",
           "Attention Required",
@@ -30007,7 +30031,7 @@
     "Give the application your server or Console name so members recognize it.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 325,
+        "line": 324,
         "nearby": [
           "Click",
           "New Application",
@@ -30931,7 +30955,7 @@
     "has owner access.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 443,
+        "line": 442,
         "nearby": [
           "Discord Connected",
           "is connected.",
@@ -31394,7 +31418,7 @@
     "Hours": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 742,
+        "line": 744,
         "nearby": [
           "First Backup Time",
           "Repeat Every",
@@ -31404,7 +31428,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 208,
+        "line": 210,
         "nearby": [
           "First Backup Time",
           "Repeat Every",
@@ -31579,7 +31603,7 @@
     "I know this console's admin password": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 431,
+        "line": 430,
         "nearby": [
           "Recommended",
           "Owners and admins must enable two factor authentication on their Discord accounts before they can sign in. Discord performs this check. Your Console password and its authenticator settings are managed separately in Account Security.",
@@ -31862,7 +31886,7 @@
     "Import": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 719,
+        "line": 721,
         "nearby": [
           "Backup File (.backup)",
           "Metadata File (.yaml)",
@@ -31871,7 +31895,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 846,
+        "line": 852,
         "nearby": [
           "System Backup File (.tar or .tar.gz.enc)",
           "Import system backup",
@@ -31957,7 +31981,7 @@
     "Import Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 296,
+        "line": 298,
         "nearby": [
           "System Backup Failed",
           "Uploading System Backup",
@@ -31966,7 +31990,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 312,
+        "line": 314,
         "nearby": [
           "System Backup Imported",
           "Install Game Files",
@@ -31975,7 +31999,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 521,
+        "line": 523,
         "nearby": [
           "Automatic Backup Settings Failed",
           "Backup interval must be a whole number from 1 to 168 hours.",
@@ -31984,7 +32008,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 525,
+        "line": 527,
         "nearby": [
           "Select a .backup file.",
           "Select the matching .backup.yaml file."
@@ -31992,7 +32016,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 529,
+        "line": 531,
         "nearby": [
           "Select the matching .backup.yaml file.",
           "The backup file must end with .backup."
@@ -32000,7 +32024,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 533,
+        "line": 535,
         "nearby": [
           "The backup file must end with .backup.",
           "The metadata file must end with .yaml or .yml.",
@@ -32009,7 +32033,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 551,
+        "line": 553,
         "nearby": [
           "Importing Backup",
           "Backup Imported Successfully",
@@ -32021,7 +32045,7 @@
     "Import Funcom External Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 714,
+        "line": 716,
         "nearby": [
           "Loading Backups...",
           "No database backups have been created yet.",
@@ -32057,7 +32081,7 @@
     "Import system backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 846,
+        "line": 852,
         "nearby": [
           "— restore it afterwards, with its passphrase.",
           "System Backup File (.tar or .tar.gz.enc)",
@@ -32069,7 +32093,7 @@
     "Import System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 841,
+        "line": 847,
         "nearby": [
           "Delete System Backup",
           "Delete",
@@ -32116,7 +32140,7 @@
     "Imported Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1041,
+        "line": 1047,
         "nearby": [
           "Pre-update Backup",
           "SQL Safety Backup",
@@ -32140,7 +32164,7 @@
     "Importing Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 537,
+        "line": 539,
         "nearby": [
           "Import Failed",
           "The metadata file must end with .yaml or .yml.",
@@ -32322,7 +32346,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 148,
+        "line": 149,
         "nearby": [
           "Deactivating",
           "Active",
@@ -32342,12 +32366,34 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 183,
+        "line": 185,
         "nearby": [
           "Unavailable",
           "Active",
           "Automatic System Backups",
           "Save a passphrase first"
+        ]
+      }
+    ],
+    "Include Diagnostic Logs": [
+      {
+        "file": "console/web/src/features/backups/BackupsPanel.tsx",
+        "line": 791,
+        "nearby": [
+          "Confirm Passphrase",
+          "Archived game and container logs can make backups much larger.",
+          "Cancel",
+          "Create the system backup"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
+        "line": 221,
+        "nearby": [
+          "Keep one more",
+          "Archived game and container logs can make backups much larger.",
+          "Save a passphrase first",
+          "Save Settings"
         ]
       }
     ],
@@ -32555,7 +32601,7 @@
     "Install Game Files": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 352,
+        "line": 354,
         "nearby": [
           "System Backup Imported",
           "Import Failed",
@@ -33033,7 +33079,7 @@
     "is connected.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 443,
+        "line": 442,
         "nearby": [
           "Discord Connected",
           "has owner access.",
@@ -33736,7 +33782,7 @@
     "Keep": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 743,
+        "line": 745,
         "nearby": [
           "Repeat Every",
           "Hours",
@@ -33830,7 +33876,7 @@
     "Keep must be a whole number from 1 to 365.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 224,
+        "line": 230,
         "nearby": [
           "Save a passphrase first",
           "Save Settings",
@@ -33842,7 +33888,7 @@
     "Keep Newest": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 210,
+        "line": 212,
         "nearby": [
           "Repeat Every",
           "Hours",
@@ -33854,24 +33900,24 @@
     "Keep one fewer": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 212,
+        "line": 214,
         "nearby": [
           "Hours",
           "Keep Newest",
           "Keep one more",
-          "Save a passphrase first"
+          "Archived game and container logs can make backups much larger."
         ]
       }
     ],
     "Keep one more": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 214,
+        "line": 216,
         "nearby": [
           "Keep Newest",
           "Keep one fewer",
-          "Save a passphrase first",
-          "Save Settings"
+          "Archived game and container logs can make backups much larger.",
+          "Include Diagnostic Logs"
         ]
       }
     ],
@@ -33914,7 +33960,7 @@
     "Keep your Console password available so you can sign in if Discord is unavailable. Confirm that you or your server operator can access it. The initial password is stored in": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 432,
+        "line": 431,
         "nearby": [
           "Owners and admins must enable two factor authentication on their Discord accounts before they can sign in. Discord performs this check. Your Console password and its authenticator settings are managed separately in Account Security.",
           "I know this console's admin password",
@@ -35272,7 +35318,7 @@
     "Loading Backups...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 709,
+        "line": 711,
         "nearby": [
           "Delete",
           "Delete backup",
@@ -36009,7 +36055,7 @@
     "Loading policies": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 339,
+        "line": 338,
         "nearby": [
           "Could Not Load Access Rules",
           "Retry",
@@ -36986,7 +37032,7 @@
     "Manual Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1042,
+        "line": 1048,
         "nearby": [
           "SQL Safety Backup",
           "Imported Backup",
@@ -37651,7 +37697,7 @@
     "Market Bot Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1035,
+        "line": 1041,
         "nearby": [
           "Unknown",
           "Automatic Backup",
@@ -37938,7 +37984,7 @@
     "Member Access": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 412,
+        "line": 411,
         "nearby": [
           "Choose Your Server",
           "Choose…",
@@ -37962,7 +38008,7 @@
     "Members can sign in with Discord. Edit Access opens Discord to verify server ownership before updating the connected server or roles.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 357,
+        "line": 356,
         "nearby": [
           "Save",
           "Back",
@@ -38450,7 +38496,7 @@
     "Metadata File (.yaml)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 717,
+        "line": 719,
         "nearby": [
           "Import Funcom External Backup",
           "Backup File (.backup)",
@@ -38588,7 +38634,7 @@
     "Moderator Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 417,
+        "line": 416,
         "nearby": [
           "(Required)",
           "Discord Role ID",
@@ -39323,7 +39369,7 @@
     "New Application": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 324,
+        "line": 323,
         "nearby": [
           "Discord's Developer Portal",
           "Click",
@@ -39335,7 +39381,7 @@
     "New Automatic Backup Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 238,
+        "line": 244,
         "nearby": [
           "Automatic backups can't ask for a passphrase, so they use the one saved here. It is stored on this host with owner-only permissions, is never placed inside an archive, and cannot be read back. Only the Owner role can save, replace or remove it.",
           "Replacing it does not re-encrypt older archives. They still need the passphrase they were made with.",
@@ -40168,7 +40214,7 @@
     "No database backups have been created yet.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 709,
+        "line": 711,
         "nearby": [
           "Delete backup",
           "Loading Backups...",
@@ -40770,7 +40816,7 @@
     "No permissions match your search.": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 518,
+        "line": 517,
         "nearby": [
           "Show Technical Names",
           "Advanced JSON contains invalid JSON. Correct it before changing permissions.",
@@ -41297,7 +41343,7 @@
     "No system backups have been created yet.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 819,
+        "line": 825,
         "nearby": [
           "Cancel the console restart",
           "Cancel",
@@ -41414,7 +41460,7 @@
     "nobody can ever decrypt": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 782,
+        "line": 784,
         "nearby": [
           "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.",
           "Set a passphrase for the new archive. It is entered twice because a typo produces an archive",
@@ -41891,7 +41937,7 @@
     "Not Saved": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 232,
+        "line": 238,
         "nearby": [
           "Saved Passphrase",
           "Saved",
@@ -41957,7 +42003,7 @@
     "Nothing changes until you apply.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 795,
+        "line": 801,
         "nearby": [
           ". What is replaced is copied to",
           "first.",
@@ -42121,7 +42167,7 @@
     "OAuth2": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 326,
+        "line": 325,
         "nearby": [
           "Give the application your server or Console name so members recognize it.",
           "Open the",
@@ -42349,7 +42395,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 729,
+        "line": 731,
         "nearby": [
           "Automatic Backups",
           "ON",
@@ -42533,7 +42579,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 322,
+        "line": 321,
         "nearby": [
           "Existing App",
           "Create App",
@@ -42625,7 +42671,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 729,
+        "line": 731,
         "nearby": [
           "Automatic Backups",
           "OFF",
@@ -42712,7 +42758,7 @@
     "on the host.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 432,
+        "line": 431,
         "nearby": [
           "I know this console's admin password",
           "Keep your Console password available so you can sign in if Discord is unavailable. Confirm that you or your server operator can access it. The initial password is stored in",
@@ -42864,7 +42910,7 @@
     "Only a Discord server owner can connect their server to this Console. Ask your server owner to complete setup.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 404,
+        "line": 403,
         "nearby": [
           "Edit App",
           "Your Server",
@@ -42876,7 +42922,7 @@
     "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 228,
+        "line": 234,
         "nearby": [
           "Keep must be a whole number from 1 to 365.",
           "Automatic archives stored: {count0}. The next run removes {count1} and keeps {count2}",
@@ -43177,7 +43223,7 @@
     "Open the": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 326,
+        "line": 325,
         "nearby": [
           "New Application",
           "Give the application your server or Console name so members recognize it.",
@@ -43854,7 +43900,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 406,
+        "line": 405,
         "nearby": [
           "Connecting",
           ", which you own. That makes you the console",
@@ -43978,7 +44024,7 @@
     "Owners and admins must enable two factor authentication on their Discord accounts before they can sign in. Discord performs this check. Your Console password and its authenticator settings are managed separately in Account Security.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 424,
+        "line": 423,
         "nearby": [
           "Require Discord 2FA For Owners And Admins",
           "Recommended",
@@ -44459,17 +44505,17 @@
     "Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 784,
+        "line": 786,
         "nearby": [
           "nobody can ever decrypt",
           ", and this is the only copy of what is inside it.",
           "Confirm Passphrase",
-          "Cancel"
+          "Archived game and container logs can make backups much larger."
         ]
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 799,
+        "line": 805,
         "nearby": [
           "This archive was encrypted with the saved scheduled-backup passphrase.",
           "Saved",
@@ -44501,7 +44547,7 @@
     "Passphrase Not Removed": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 125,
+        "line": 127,
         "nearby": [
           "Removing Passphrase",
           "Passphrase Removed",
@@ -44513,7 +44559,7 @@
     "Passphrase Not Saved": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 98,
+        "line": 100,
         "nearby": [
           "Saving Passphrase",
           "Passphrase Saved"
@@ -44521,7 +44567,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 108,
+        "line": 110,
         "nearby": [
           "Saving Passphrase",
           "Passphrase Saved",
@@ -44533,7 +44579,7 @@
     "Passphrase Removed": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 122,
+        "line": 124,
         "nearby": [
           "Passphrase Not Saved",
           "Removing Passphrase",
@@ -44545,7 +44591,7 @@
     "Passphrase Saved": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 105,
+        "line": 107,
         "nearby": [
           "Passphrase Not Saved",
           "Saving Passphrase",
@@ -44770,7 +44816,7 @@
     "Paste a new one to replace": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 335,
+        "line": 334,
         "nearby": [
           "Client Secret",
           "(saved)",
@@ -45113,7 +45159,7 @@
     "Permission": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 488,
+        "line": 487,
         "nearby": [
           "Policy tier",
           "Access",
@@ -45130,7 +45176,7 @@
     "Permission Category": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 508,
+        "line": 507,
         "nearby": [
           "Search permissions",
           "Search permissions...",
@@ -45152,7 +45198,7 @@
     "Permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 488,
+        "line": 487,
         "nearby": [
           "Access",
           "Permission",
@@ -45162,7 +45208,7 @@
       },
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 491,
+        "line": 490,
         "nearby": [
           "Allowed",
           "Policy editor view",
@@ -45845,7 +45891,7 @@
     "Player Role ID": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 418,
+        "line": 417,
         "nearby": [
           "(Optional)",
           "Discord Role ID",
@@ -46208,7 +46254,7 @@
     "Policy editor view": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 490,
+        "line": 489,
         "nearby": [
           "Permissions",
           "Allowed",
@@ -46219,7 +46265,7 @@
     "Policy tier": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 481,
+        "line": 480,
         "nearby": [
           "Access Control",
           "Choose what each access level can do. Assign people to these levels using Discord roles.",
@@ -46447,7 +46493,7 @@
     "Pre-update Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1039,
+        "line": 1045,
         "nearby": [
           "Restore Safety Backup",
           "Vehicle Delete Safety Backup",
@@ -46494,7 +46540,7 @@
     "Preparing database restore.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 963,
+        "line": 969,
         "nearby": [
           "Stopping Dune services before the database restore.",
           "Creating a pre-restore safety backup.",
@@ -46689,7 +46735,7 @@
     "Preview": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 493,
+        "line": 492,
         "nearby": [
           "Permissions",
           "Advanced JSON",
@@ -46786,7 +46832,7 @@
     "Preview Only - Nothing Changed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 374,
+        "line": 376,
         "nearby": [
           "Import Failed",
           "Install Game Files",
@@ -46810,7 +46856,7 @@
     "Preview Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 802,
+        "line": 808,
         "nearby": [
           "Restore passphrase",
           "Cancel",
@@ -48538,7 +48584,7 @@
     "Rebuilding Console. This page will reconnect when it is ready.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 446,
+        "line": 445,
         "nearby": [
           "has owner access.",
           "Restart the Console to show Sign In With Discord on the login page. You can also use your Console password.",
@@ -48692,7 +48738,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 423,
+        "line": 422,
         "nearby": [
           "Discord Role ID",
           "Require Discord 2FA For Owners And Admins",
@@ -48905,7 +48951,7 @@
     "Recreating the Dune database before import.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 960,
+        "line": 966,
         "nearby": [
           "Adapting imported backup to this Docker battlegroup.",
           "Restoring database contents from the selected backup.",
@@ -48996,7 +49042,7 @@
     "Redirect URI": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 336,
+        "line": 335,
         "nearby": [
           "Paste a new one to replace",
           "Client secret",
@@ -49483,7 +49529,7 @@
     "Refresh Backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 672,
+        "line": 674,
         "nearby": [
           "Funcom Backups",
           "A snapshot of the game database only — characters, bases, vehicles, inventories and world state. These contain no console configuration and no credentials, so restoring one onto a fresh host still leaves every setting to re-enter by hand. Use a System Backup below to move a server to new hardware.",
@@ -49493,7 +49539,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 760,
+        "line": 762,
         "nearby": [
           "there is no way to recover it without that passphrase",
           ". Store the passphrase somewhere durable and separate from the archive.",
@@ -50062,7 +50108,7 @@
     "Relinking restored characters to current Docker player identities.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 956,
+        "line": 962,
         "nearby": [
           "Database restore completed successfully. Dune services are restarting.",
           "Database restore completed successfully. Restarting Dune services.",
@@ -50461,7 +50507,7 @@
     "Remove Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 242,
+        "line": 248,
         "nearby": [
           "Save Passphrase",
           "Turn off automatic system backups first"
@@ -50608,7 +50654,7 @@
     "Removing Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 119,
+        "line": 121,
         "nearby": [
           "Passphrase Saved",
           "Passphrase Not Saved",
@@ -50994,7 +51040,7 @@
     "Repeat Every": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 742,
+        "line": 744,
         "nearby": [
           "OFF",
           "First Backup Time",
@@ -51004,7 +51050,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 208,
+        "line": 210,
         "nearby": [
           "Save a passphrase below before turning on automatic system backups.",
           "First Backup Time",
@@ -51040,7 +51086,7 @@
     "Replace Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 241,
+        "line": 247,
         "nearby": [
           "Automatic Backup Passphrase",
           "Confirm Automatic Backup Passphrase",
@@ -51052,7 +51098,7 @@
     "Replaces": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 399,
+        "line": 401,
         "nearby": [
           "Restore",
           "Backup",
@@ -51100,7 +51146,7 @@
     "replaces this server's": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 795,
+        "line": 801,
         "nearby": [
           "Restore System Backup",
           "Restoring",
@@ -51112,7 +51158,7 @@
     "Replacing it does not re-encrypt older archives. They still need the passphrase they were made with.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 237,
+        "line": 243,
         "nearby": [
           "Saved",
           "Automatic backups can't ask for a passphrase, so they use the one saved here. It is stored on this host with owner-only permissions, is never placed inside an archive, and cannot be read back. Only the Owner role can save, replace or remove it.",
@@ -51136,7 +51182,7 @@
     "Request failed.": [
       {
         "file": "console/web/src/api/client.ts",
-        "line": 301,
+        "line": 300,
         "nearby": [
           "The console received invalid data for this page. Refresh the page and try again.",
           "The console found invalid saved data for this page. Refresh the page and try again."
@@ -51177,7 +51223,7 @@
     "Require Discord 2FA For Owners And Admins": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 423,
+        "line": 422,
         "nearby": [
           "(Recommended)",
           "Discord Role ID",
@@ -51779,7 +51825,7 @@
     "Restart Console": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 464,
+        "line": 463,
         "nearby": [
           "Restart the Console to show Sign In With Discord on the login page. You can also use your Console password.",
           "Rebuilding Console. This page will reconnect when it is ready.",
@@ -51811,7 +51857,7 @@
     "Restart From Terminal": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 465,
+        "line": 464,
         "nearby": [
           "Rebuilding Console. This page will reconnect when it is ready.",
           "Restart Console",
@@ -52200,7 +52246,7 @@
     "Restart the Console to show Sign In With Discord on the login page. You can also use your Console password.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 444,
+        "line": 443,
         "nearby": [
           "is connected.",
           "has owner access.",
@@ -52322,7 +52368,7 @@
     "Restarting Dune Services": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 948,
+        "line": 954,
         "nearby": [
           "Restore Successful",
           "Database restore completed successfully. Dune services are restarting.",
@@ -52413,7 +52459,7 @@
     "Restarting The Console": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 809,
+        "line": 815,
         "nearby": [
           "Preview Restore",
           "Apply Restore",
@@ -52461,7 +52507,7 @@
     "Restore": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 395,
+        "line": 397,
         "nearby": [
           "The passphrase opened the archive. Review what it would replace below, then apply.",
           "Restore System Backup",
@@ -52471,7 +52517,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 685,
+        "line": 687,
         "nearby": [
           "Select All",
           "Select",
@@ -52481,7 +52527,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 695,
+        "line": 697,
         "nearby": [
           "Restore backup",
           "Restore Backup",
@@ -52491,7 +52537,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 829,
+        "line": 835,
         "nearby": [
           "Select All",
           "Select",
@@ -52567,7 +52613,7 @@
     "Restore backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 685,
+        "line": 687,
         "nearby": [
           "Select",
           "Restore",
@@ -52578,7 +52624,7 @@
     "Restore Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 694,
+        "line": 696,
         "nearby": [
           "Restore",
           "Restore backup",
@@ -52613,7 +52659,7 @@
     "Restore Completed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 922,
+        "line": 928,
         "nearby": [
           "Attention Required",
           "Funcom token mismatch detected. Please update your token to match the one used with the previous Battlegroup ID from the Server Controls.",
@@ -52760,7 +52806,7 @@
     "Restore passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 799,
+        "line": 805,
         "nearby": [
           "Saved",
           "Passphrase",
@@ -52795,7 +52841,7 @@
     "Restore Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1037,
+        "line": 1043,
         "nearby": [
           "Market Bot Backup",
           "Automatic Backup",
@@ -52853,7 +52899,7 @@
     "Restore Successful": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 935,
+        "line": 941,
         "nearby": [
           "Database restore finished and the Dune console restart completed.",
           "Backup Restore Failed",
@@ -52865,7 +52911,7 @@
     "Restore System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 394,
+        "line": 396,
         "nearby": [
           "Preview Only - Nothing Changed",
           "The passphrase opened the archive. Review what it would replace below, then apply.",
@@ -52875,7 +52921,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 793,
+        "line": 799,
         "nearby": [
           "Create the system backup",
           "Create",
@@ -52922,7 +52968,7 @@
     "Restoring": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 795,
+        "line": 801,
         "nearby": [
           "Create",
           "Restore System Backup",
@@ -52966,7 +53012,7 @@
     "Restoring Backup...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 466,
+        "line": 468,
         "nearby": [
           "System Backup Restored",
           "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using.",
@@ -52976,7 +53022,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 949,
+        "line": 955,
         "nearby": [
           "Database restore completed successfully. Dune services are restarting.",
           "Restarting Dune Services",
@@ -52999,7 +53045,7 @@
     "Restoring database contents from the selected backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 959,
+        "line": 965,
         "nearby": [
           "Changing Docker to use the backup battlegroup ID.",
           "Adapting imported backup to this Docker battlegroup.",
@@ -53119,7 +53165,7 @@
     "Retry": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 338,
+        "line": 337,
         "nearby": [
           "Lets a signed-in player suggest a better translation for a word or phrase.",
           "Could Not Load Access Rules",
@@ -54499,7 +54545,7 @@
     "Save a passphrase below before turning on automatic system backups.": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 205,
+        "line": 207,
         "nearby": [
           "ON",
           "OFF",
@@ -54511,7 +54557,7 @@
     "Save a passphrase first": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 188,
+        "line": 190,
         "nearby": [
           "Inactive",
           "Automatic System Backups"
@@ -54519,10 +54565,10 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 217,
+        "line": 223,
         "nearby": [
-          "Keep one fewer",
-          "Keep one more",
+          "Archived game and container logs can make backups much larger.",
+          "Include Diagnostic Logs",
           "Save Settings",
           "Keep must be a whole number from 1 to 365."
         ]
@@ -54888,7 +54934,7 @@
     "Save Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 241,
+        "line": 247,
         "nearby": [
           "Confirm Automatic Backup Passphrase",
           "Replace Passphrase",
@@ -55036,7 +55082,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 744,
+        "line": 746,
         "nearby": [
           "Keep",
           "Days",
@@ -55056,9 +55102,9 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 217,
+        "line": 223,
         "nearby": [
-          "Keep one more",
+          "Include Diagnostic Logs",
           "Save a passphrase first",
           "Keep must be a whole number from 1 to 365.",
           "Automatic archives stored: {count0}. The next run removes {count1} and keeps {count2}"
@@ -55150,7 +55196,7 @@
     "Saved": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 601,
+        "line": 600,
         "nearby": [
           "access.",
           "Saving..."
@@ -55158,7 +55204,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 798,
+        "line": 804,
         "nearby": [
           "Nothing changes until you apply.",
           "This archive was encrypted with the saved scheduled-backup passphrase.",
@@ -55178,7 +55224,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 232,
+        "line": 238,
         "nearby": [
           "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.",
           "Saved Passphrase",
@@ -55187,7 +55233,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 233,
+        "line": 239,
         "nearby": [
           "Not Saved",
           "Automatic backups can't ask for a passphrase, so they use the one saved here. It is stored on this host with owner-only permissions, is never placed inside an archive, and cannot be read back. Only the Owner role can save, replace or remove it.",
@@ -55232,7 +55278,7 @@
     "Saved Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 232,
+        "line": 238,
         "nearby": [
           "Automatic archives stored: {count0}. The next run removes {count1} and keeps {count2}",
           "Only automatic archives count. Manual and imported archives are never removed by this setting. Saving deletes nothing now; the next scheduled run prunes.",
@@ -55375,7 +55421,7 @@
     "Saving Automatic Backup Settings...": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 466,
+        "line": 468,
         "nearby": [
           "Restoring Backup...",
           "Deleting Backup...",
@@ -55456,7 +55502,7 @@
     "Saving Passphrase": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 102,
+        "line": 104,
         "nearby": [
           "Passphrase Not Saved",
           "Passphrase Saved"
@@ -55522,7 +55568,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 157,
+        "line": 159,
         "nearby": [
           "Passphrase Not Removed",
           "Schedule Not Saved",
@@ -55650,7 +55696,7 @@
     "Saving...": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 601,
+        "line": 600,
         "nearby": [
           "Changes apply to everyone with",
           "access.",
@@ -55728,7 +55774,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 339,
+        "line": 338,
         "nearby": [
           "Copy Redirect URI",
           "Add this address to your application's OAuth2 redirects.",
@@ -55738,7 +55784,7 @@
       },
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 436,
+        "line": 435,
         "nearby": [
           "Keep your Console password available so you can sign in if Discord is unavailable. Confirm that you or your server operator can access it. The initial password is stored in",
           "on the host.",
@@ -55956,7 +56002,7 @@
     "Schedule Not Saved": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 153,
+        "line": 155,
         "nearby": [
           "Passphrase Removed",
           "Passphrase Not Removed",
@@ -55966,7 +56012,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 167,
+        "line": 169,
         "nearby": [
           "Turning Off Schedule",
           "Schedule Saved",
@@ -55975,7 +56021,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 170,
+        "line": 172,
         "nearby": [
           "Schedule Saved",
           "Unavailable",
@@ -56051,7 +56097,7 @@
     "Schedule Saved": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 165,
+        "line": 167,
         "nearby": [
           "Saving Schedule",
           "Turning Off Schedule",
@@ -56659,7 +56705,7 @@
     "Search permissions": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 503,
+        "line": 502,
         "nearby": [
           "Advanced JSON",
           "Preview",
@@ -56681,7 +56727,7 @@
     "Search permissions...": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 504,
+        "line": 503,
         "nearby": [
           "Preview",
           "Search permissions",
@@ -56975,7 +57021,7 @@
     "Select": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 683,
+        "line": 685,
         "nearby": [
           "Select all backups",
           "Select All",
@@ -56985,7 +57031,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 827,
+        "line": 833,
         "nearby": [
           "Select all system backups",
           "Select All",
@@ -57017,7 +57063,7 @@
     "Select a .backup file.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 521,
+        "line": 523,
         "nearby": [
           "Backup interval must be a whole number from 1 to 168 hours.",
           "Import Failed",
@@ -57074,7 +57120,7 @@
     "Select All": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 681,
+        "line": 683,
         "nearby": [
           "Select all backups",
           "Select",
@@ -57083,7 +57129,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 826,
+        "line": 832,
         "nearby": [
           "Select all system backups",
           "Select",
@@ -57104,7 +57150,7 @@
     "Select all backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 681,
+        "line": 683,
         "nearby": [
           "Delete Selected (",
           "Delete All Backups",
@@ -57127,7 +57173,7 @@
     "Select all system backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 826,
+        "line": 832,
         "nearby": [
           "Cancel",
           "No system backups have been created yet.",
@@ -57293,7 +57339,7 @@
     "Select the matching .backup.yaml file.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 525,
+        "line": 527,
         "nearby": [
           "Select a .backup file.",
           "Import Failed",
@@ -58385,7 +58431,7 @@
     "Set a passphrase for the new archive. It is entered twice because a typo produces an archive": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 782,
+        "line": 784,
         "nearby": [
           "Use Saved Passphrase",
           "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.",
@@ -58576,7 +58622,7 @@
     "Set Up Discord Sign In": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 298,
+        "line": 297,
         "nearby": [
           "Discord Sign In",
           "Checking this console's Discord configuration",
@@ -58587,7 +58633,7 @@
     "Set Up HTTPS": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 306,
+        "line": 305,
         "nearby": [
           "Discord sign in requires HTTPS.",
           "Connect securely before continuing setup.",
@@ -59138,7 +59184,7 @@
     "Show Technical Names": [
       {
         "file": "console/web/src/features/settings/IamPolicyEditor.tsx",
-        "line": 513,
+        "line": 512,
         "nearby": [
           "All Categories",
           "Clear search",
@@ -59688,7 +59734,7 @@
     "Signed in with Discord as": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 399,
+        "line": 398,
         "nearby": [
           "Continue With Discord",
           "Edit App",
@@ -60484,7 +60530,7 @@
     "SQL Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1040,
+        "line": 1046,
         "nearby": [
           "Vehicle Delete Safety Backup",
           "Pre-update Backup",
@@ -61405,7 +61451,7 @@
     "Stopping Dune services before the database restore.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 961,
+        "line": 967,
         "nearby": [
           "Restoring database contents from the selected backup.",
           "Recreating the Dune database before import.",
@@ -61581,7 +61627,7 @@
     "stored, not applied": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 842,
+        "line": 848,
         "nearby": [
           "a download produced, or a bare",
           ". It is",
@@ -62023,7 +62069,7 @@
     "System Backup Failed": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 200,
+        "line": 201,
         "nearby": [
           "Inactive",
           "Creating System Backup",
@@ -62032,7 +62078,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 209,
+        "line": 210,
         "nearby": [
           "Creating System Backup",
           "The passphrase must be at least 12 characters."
@@ -62040,7 +62086,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 214,
+        "line": 215,
         "nearby": [
           "The passphrase must be at least 12 characters.",
           "The passphrase must use at least 5 different characters."
@@ -62048,7 +62094,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 218,
+        "line": 219,
         "nearby": [
           "The passphrase must use at least 5 different characters.",
           "The two passphrases do not match.",
@@ -62057,7 +62103,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 233,
+        "line": 234,
         "nearby": [
           "The two passphrases do not match.",
           "Creating System Backup",
@@ -62069,7 +62115,7 @@
     "System Backup File (.tar or .tar.gz.enc)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 844,
+        "line": 850,
         "nearby": [
           "stored, not applied",
           "— restore it afterwards, with its passphrase.",
@@ -62081,7 +62127,7 @@
     "System Backup Imported": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 307,
+        "line": 309,
         "nearby": [
           "Uploading System Backup",
           "Import Failed",
@@ -62104,7 +62150,7 @@
     "System Backup Restored": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 423,
+        "line": 425,
         "nearby": [
           "Replaces",
           "After",
@@ -62137,7 +62183,7 @@
     "System Backups (Encrypted)": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 755,
+        "line": 757,
         "nearby": [
           "Days",
           "Save Settings",
@@ -62173,7 +62219,7 @@
     "tab.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 326,
+        "line": 325,
         "nearby": [
           "Open the",
           "OAuth2",
@@ -62396,7 +62442,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 902,
+        "line": 908,
         "nearby": [
           "Import",
           "What went wrong",
@@ -63037,7 +63083,7 @@
     "The archive is encrypted with the passphrase saved under Automatic System Backups. You need that passphrase to restore it.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 779,
+        "line": 781,
         "nearby": [
           "Create System Backup",
           "Use Saved Passphrase",
@@ -63073,7 +63119,7 @@
     "The backup file must end with .backup.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 529,
+        "line": 531,
         "nearby": [
           "Select the matching .backup.yaml file.",
           "Import Failed",
@@ -63202,7 +63248,7 @@
     "The console found invalid saved data for this page. Refresh the page and try again.": [
       {
         "file": "console/web/src/api/client.ts",
-        "line": 300,
+        "line": 299,
         "nearby": [
           "Postgres is not running or is restarting. Wait for the database service to come back online, then refresh.",
           "The console received invalid data for this page. Refresh the page and try again.",
@@ -63213,7 +63259,7 @@
     "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 811,
+        "line": 817,
         "nearby": [
           "Apply Restore",
           "Restarting The Console",
@@ -63411,7 +63457,7 @@
     "the entire database": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 795,
+        "line": 801,
         "nearby": [
           "replaces this server's",
           "and",
@@ -63811,7 +63857,7 @@
     "The metadata file must end with .yaml or .yml.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 533,
+        "line": 535,
         "nearby": [
           "The backup file must end with .backup.",
           "Import Failed",
@@ -63845,7 +63891,7 @@
     "The passphrase must be at least 12 characters.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 209,
+        "line": 210,
         "nearby": [
           "System Backup Failed",
           "The passphrase must use at least 5 different characters."
@@ -63855,7 +63901,7 @@
     "The passphrase must use at least 5 different characters.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 214,
+        "line": 215,
         "nearby": [
           "The passphrase must be at least 12 characters.",
           "System Backup Failed",
@@ -63866,7 +63912,7 @@
     "The passphrase opened the archive. Review what it would replace below, then apply.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 375,
+        "line": 377,
         "nearby": [
           "Install Game Files",
           "Preview Only - Nothing Changed",
@@ -64286,7 +64332,7 @@
     "The two passphrases do not match.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 218,
+        "line": 219,
         "nearby": [
           "The passphrase must use at least 5 different characters.",
           "System Backup Failed",
@@ -64402,7 +64448,7 @@
     "there is no way to recover it without that passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 756,
+        "line": 758,
         "nearby": [
           "and every file in",
           "— the Funcom token, admin console password, RMQ credentials, sietch join password and IAM policies. It is encrypted with the passphrase you set here, and",
@@ -64562,7 +64608,7 @@
     "This archive was encrypted with the saved scheduled-backup passphrase.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 797,
+        "line": 803,
         "nearby": [
           "first.",
           "Nothing changes until you apply.",
@@ -64783,7 +64829,7 @@
     "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 399,
+        "line": 398,
         "nearby": [
           "Edit App",
           "Signed in with Discord as",
@@ -65491,7 +65537,7 @@
     "To copy a role ID, turn on Developer Mode in Discord (User Settings &rarr; Advanced), then right-click the role &rarr; Copy Role ID. To give several roles the same access, separate their IDs with commas.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 414,
+        "line": 413,
         "nearby": [
           "Member Access",
           "Discord identifies the server owner automatically, so no Owner Role ID is needed. Signing in with the Console password also grants Owner access.",
@@ -66188,7 +66234,7 @@
     "Turn off automatic system backups first": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 242,
+        "line": 248,
         "nearby": [
           "Replace Passphrase",
           "Save Passphrase",
@@ -66219,7 +66265,7 @@
     "Turning Off Schedule": [
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 157,
+        "line": 159,
         "nearby": [
           "Schedule Not Saved",
           "Saving Schedule",
@@ -66583,7 +66629,7 @@
       },
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 145,
+        "line": 146,
         "nearby": [
           "System Backups",
           "Server Transfer Import",
@@ -66622,7 +66668,7 @@
       },
       {
         "file": "console/web/src/features/backups/SystemBackupScheduleCard.tsx",
-        "line": 183,
+        "line": 185,
         "nearby": [
           "Schedule Not Saved",
           "Active",
@@ -67979,7 +68025,7 @@
     "Upload the": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 842,
+        "line": 848,
         "nearby": [
           "Delete",
           "Import System Backup",
@@ -68003,7 +68049,7 @@
     "Uploading System Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 280,
+        "line": 282,
         "nearby": [
           "Creating System Backup",
           "System Backup Failed",
@@ -68211,7 +68257,7 @@
     "Use Saved Passphrase": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 776,
+        "line": 778,
         "nearby": [
           "Delete All Backups",
           "Create System Backup",
@@ -68581,7 +68627,7 @@
     "Vehicle Delete Safety Backup": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 1038,
+        "line": 1044,
         "nearby": [
           "Automatic Backup",
           "Restore Safety Backup",
@@ -69721,7 +69767,7 @@
     "What went wrong": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
-        "line": 902,
+        "line": 908,
         "nearby": [
           "Import system backup",
           "Import",
@@ -70263,7 +70309,7 @@
     "Your application is ready. Add its Client ID and Client Secret below to connect it.": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 330,
+        "line": 329,
         "nearby": [
           "Client Secret",
           "Add the redirect URI shown below to the Redirects list.",
@@ -70538,7 +70584,7 @@
     "Your Server": [
       {
         "file": "console/web/src/features/auth/DiscordSetupWizard.tsx",
-        "line": 402,
+        "line": 401,
         "nearby": [
           "This Discord account has no two-factor authentication; enable it in Discord if you turn on the requirement below.",
           "Edit App",

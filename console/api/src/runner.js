@@ -173,22 +173,23 @@ export function buildDuneArgs(operation, payload = {}) {
         return args;
       }
     case "backupSystemAutoEnable":
-    case "backupSystemAutoDisable":
+    case "backupSystemAutoDisable": {
+      const diagnosticArgs = payload.includeDiagnosticLogs === undefined ? [] : [payload.includeDiagnosticLogs === true ? "1" : "0"];
       // A bare disable ({ enabled: false } from an API client) keeps the saved
       // policy rather than resetting it to the defaults below.
       if (operation === "backupSystemAutoDisable" && payload.time == null && payload.intervalHours == null && payload.keep == null) {
-        return ["db", "auto-system", "disable"];
+        return ["db", "auto-system", "disable", ...(diagnosticArgs.length ? ["", "", "", ...diagnosticArgs] : [])];
       }
-      // Otherwise all three explicit: omitted CLI arguments keep the saved
-      // policy, which would drop edits saved while the schedule is off.
       return [
         "db",
         "auto-system",
         operation === "backupSystemAutoEnable" ? "enable" : "disable",
         validateUpdateTime(payload.time || "04:30"),
         String(validateInteger(payload.intervalHours ?? 24, 1, 168)),
-        String(validateInteger(payload.keep ?? 7, 1, 365))
+        String(validateInteger(payload.keep ?? 7, 1, 365)),
+        ...diagnosticArgs
       ];
+    }
     case "backupAutoRetention":
       return ["db", "auto", "retention", String(validateInteger(payload.retentionDays, 0, 3650))];
     case "updateAutoEnable":

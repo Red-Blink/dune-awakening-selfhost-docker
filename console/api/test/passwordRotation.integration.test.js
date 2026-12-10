@@ -194,6 +194,48 @@ test("repeated failed rotation attempts are rate-limited, like the login route",
   }
 });
 
+// Regression guard for the credential-proof limiter's missing process-wide
+// bucket (server.js: createLoginRateLimiter({ globalMaxAttempts: Infinity })).
+// The rateLimit unit test exercises the option in isolation; this one proves
+// the real route is wired with it. With the default global cap of 32, enough
+// bad proofs spread over several addresses trip the shared bucket and a
+// legitimate rotation from an unrelated address is refused with 429.
+test("failed credential proofs from many addresses do not lock out a rotation from a fresh address", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "pw-rotation-e2e-noglobal-"));
+  const console = startConsole(port, tempDir, { CONSOLE_TRUSTED_PROXY_IPS: "127.0.0.1" });
+  try {
+    await waitForHealth(port);
+    const password = readGeneratedPassword(tempDir);
+    const session = await login(port, password);
+    const rotateFrom = (clientIp, currentPassword) => fetch(`http://127.0.0.1:${port}/api/settings/admin-password`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        cookie: `asc_session=${session.cookie}`,
+        "x-csrf-token": session.csrf,
+        "x-forwarded-for": clientIp,
+      },
+      body: JSON.stringify({ currentPassword, newPassword: NEW_PASSWORD }),
+    });
+
+    // 5 addresses x 7 bad proofs = 35 failures: each address stays under its
+    // own 8-attempt cap, but the total passes the default global cap of 32.
+    for (let addr = 1; addr <= 5; addr++) {
+      for (let i = 0; i < 7; i++) {
+        const bad = await rotateFrom(`198.51.100.${addr}`, "wrong");
+        assert.equal(bad.status, 400, `address ${addr} attempt ${i + 1} is a plain bad-password refusal, not rate-limited`);
+      }
+    }
+
+    const good = await rotateFrom("198.51.100.6", password);
+    assert.equal(good.status, 200, "a correct rotation from a sixth address is not blocked by other addresses' failures");
+  } finally {
+    await stopProcess(console.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
 test("rotating the password requires fresh TOTP proof when TOTP is enrolled, and does not revoke sessions on failure", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "pw-rotation-e2e-totp-"));
