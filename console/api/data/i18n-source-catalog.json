@@ -3939,6 +3939,7 @@
     "The game writes character positions about once a minute. Capture waits for that write and for the character to hold still across it, so it can take up to two minutes.",
     "The game's base backup data may have changed between these versions. Importing anyway can leave a backup that fails to redeploy or loses parts of the base.",
     "The group entry is marked purchased.",
+    "The hosted bot service is not configured on this console.",
     "The installer takes care of the Docker check before you get here. If anything was missing on a supported Linux server, it was installed and started for you so you can continue in the browser.",
     "The live admin command failed. Make sure the selected player is online and try again.",
     "The login password is managed by",
