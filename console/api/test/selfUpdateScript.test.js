@@ -831,6 +831,56 @@ test("the detached rebuild helper is handed the hosted bot client secret by name
   assert.match(output, /^client_env=hosted-client-secret-value$/m);
 });
 
+test("the detached rebuild helper is handed the update run id so it can record the result", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = [
+    "prepare_web_console_rebuild_env() { :; }",
+    "self_update_build_timeout_seconds() { echo 60; }",
+    "docker() { printf 'arg=%s\\n' \"$@\"; }",
+    extractShellFunction(source, "rebuild_web_console_with_helper")
+  ].join("\n");
+  const call = "DUNE_COMPOSE_PROJECT_NAME=dune-test HOST_ROOT_DIR=/host/repo rebuild_web_console_with_helper redblink-dune-docker-console";
+  const argsFor = (setup) => runShellFunction(functionsSource, `${setup}\n${call}`, repoRoot)
+    .split("\n").filter((line) => line.startsWith("arg=")).map((line) => line.slice(4));
+  const withRun = argsFor("SELF_UPDATE_RUN_ID=123e4567-e89b-42d3-a456-426614174009");
+  const at = withRun.indexOf("DUNE_SELF_UPDATE_RUN_ID=123e4567-e89b-42d3-a456-426614174009");
+  assert.ok(at > 0, "the helper must be given the run id");
+  assert.equal(withRun[at - 1], "-e");
+  assert.ok(!argsFor("SELF_UPDATE_RUN_ID=").some((arg) => arg.startsWith("DUNE_SELF_UPDATE_RUN_ID")), "a run without an id passes none");
+});
+
+test("the rebuild helper records the update as succeeded and keeps the run's start time", async () => {
+  const root = mkdtempSync(join(tmpdir(), "arrakis-self-update-helper-ok-"));
+  const fakeBin = join(root, "bin");
+  const runId = "123e4567-e89b-42d3-a456-426614174003";
+  const statusDir = join(root, "runtime", "generated", "self-update-status");
+  mkdirSync(join(root, "runtime", "scripts", "lib"), { recursive: true });
+  mkdirSync(statusDir, { recursive: true });
+  mkdirSync(fakeBin);
+  for (const file of ["self-update.sh", "compose-project.sh", "http-rate-limit.py"]) copyFileSync(join(repoRoot, "runtime", "scripts", file), join(root, "runtime", "scripts", file));
+  for (const file of ["console-secrets-env.sh", "secrets.sh", "secrets_aead.py"]) copyFileSync(join(repoRoot, "runtime", "scripts", "lib", file), join(root, "runtime", "scripts", "lib", file));
+  writeFileSync(join(root, "VERSION"), "v0.0.1\n");
+  writeFileSync(join(root, "docker-compose.web.yml"), "services: {}\n");
+  writeFileSync(join(fakeBin, "docker"), "#!/usr/bin/env bash\nexit 0\n", { mode: 0o700 });
+  writeFileSync(join(fakeBin, "timeout"), "#!/usr/bin/env bash\nexit 0\n", { mode: 0o700 });
+  // What the web update left behind when its Console was replaced mid-run.
+  writeFileSync(join(statusDir, `${runId}.env`), `run_id=${runId}\nstate=running\nstage=installed\npercent=75\nmessage=installed\nstarted_at=2026-12-09T10:00:00-08:00\nupdated_at=2026-12-09T10:05:00-08:00\nfinished_at=\n`);
+
+  try {
+    const result = await runProcess("bash", ["runtime/scripts/self-update.sh", "rebuild-web-console", "redblink-dune-docker-console"], {
+      cwd: root,
+      env: { ...process.env, PATH: `${fakeBin}:${process.env.PATH}`, DUNE_SELF_UPDATE_RUN_ID: runId, DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS: "60" }
+    });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const status = readFileSync(join(statusDir, `${runId}.env`), "utf8");
+    assert.match(status, /^state=succeeded$/m);
+    assert.match(status, /^percent=100$/m);
+    assert.match(status, /^started_at=2026-12-09T10:00:00-08:00$/m);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 for (const [label, docker, succeeds] of [
   ["the rebuild helper succeeds", 'case "$1" in run) echo helper-id ;; wait) echo 0 ;; esac', true],
   ["the rebuild helper fails", 'case "$1" in run) echo helper-id ;; wait) echo 1 ;; esac', false],

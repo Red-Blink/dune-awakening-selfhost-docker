@@ -1530,6 +1530,11 @@ rebuild_web_console_with_helper() {
 
   prepare_web_console_rebuild_env
 
+  # The Console that started this update is removed by the rebuild, so the
+  # helper is the last process that can record how the run ended.
+  local run_id_env=()
+  if [ -n "${SELF_UPDATE_RUN_ID:-}" ]; then run_id_env=(-e "DUNE_SELF_UPDATE_RUN_ID=$SELF_UPDATE_RUN_ID"); fi
+
   docker run --rm -d \
     --name "$helper_name" \
     --user "${DUNE_HOST_UID:-0}:${DUNE_HOST_GID:-0}" \
@@ -1545,6 +1550,7 @@ rebuild_web_console_with_helper() {
     -e "DOCKER_SOCKET_GID=${DOCKER_SOCKET_GID:-0}" \
     -e "DUNE_SELF_UPDATE_BUILD_TIMEOUT_SECONDS=$(self_update_build_timeout_seconds)" \
     -e DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET \
+    ${run_id_env[@]+"${run_id_env[@]}"} \
     -w /repo \
     "$helper_image" \
     sh -lc "sleep 2; runtime/scripts/self-update.sh rebuild-web-console '$service' >> runtime/generated/web-console-rebuild.log 2>&1"
@@ -1746,8 +1752,13 @@ case "$cmd" in
       exit 2
     fi
     ensure_docker_access_for_console_rebuild
+    # A helper started by a web update carries that run's id; keep its start time.
+    if self_update_status_enabled; then
+      SELF_UPDATE_STATUS_STARTED_AT="$(sed -n 's/^started_at=//p' "$SELF_UPDATE_STATUS_DIR/$SELF_UPDATE_RUN_ID.env" 2>/dev/null | head -n 1)"
+    fi
     rebuild_web_console_now "$service"
     echo "Dune Docker Console was rebuilt successfully."
+    self_update_finish_success
     ;;
 
   check|status)
