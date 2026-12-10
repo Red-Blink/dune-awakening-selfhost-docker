@@ -30,7 +30,7 @@ export async function withConsole(t, { prepare, beforeStart, env = {} } = {}, ru
     const root = mkdtempSync(join(tmpdir(), "dune-refining-http-"));
     mkdirSync(join(root, "runtime"), { recursive: true });
     mkdirSync(join(root, "console/web/dist"), { recursive: true });
-    symlinkSync(resolve(API_ROOT, "../../runtime/data"), join(root, "runtime/data"));
+    symlinkSync(resolve(API_ROOT, "../../runtime/data"), join(root, "runtime/data"), "junction");
     writeFileSync(join(root, "VERSION"), "test\n");
     if (beforeStart) await beforeStart({ root, pool, database });
     const probe = createServer();

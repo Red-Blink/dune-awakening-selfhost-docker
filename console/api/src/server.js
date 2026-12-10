@@ -4006,7 +4006,8 @@ function refiningRecipesRoute(res) {
     if (!answer) return json(res, 404, { error: "No refining data is installed on this Console." }, headers);
     return json(res, 200, answer, headers);
   } catch (error) {
-    const message = redact(error?.message || "Unexpected error.");
+    // The text can carry bytes of the file (a parse error quotes some): control characters are dropped, the length is capped.
+    const message = redact(String(error?.message || "Unexpected error.")).replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").slice(0, 500);
     if (message !== lastRefiningMessage) {
       lastRefiningMessage = message;
       console.warn(`Refining data could not be served: ${message}`);

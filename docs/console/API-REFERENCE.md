@@ -1087,7 +1087,7 @@ pre-write backup before the query is rejected.
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/admin/items/catalog` | Item catalog with search. Each row carries `id`, `itemId`, `name`, `category`, `source` and `image`, plus these when the catalog has them: `grantId`, `group`, `volume`, `stackSize`, `placeholderName`, `abilityRemoved`, `directUnlock`, `requiredDlc`, `requiredSteamDlc`, `entitlementControlled`. `tier` is the game's own tier, a whole number 0 to 6, present only when the game tagged the item: a row without a tier has no `tier` key, and 0 is a real tier, so test for the key, not for truthiness. It is not the exchange `tier`, which is read from a `T6_`-style id prefix. `limit` is at most 10000 (default 500) | `q?`, `limit?` |
+| GET | `/api/admin/items/catalog` | Item catalog with search. Each row carries `id`, `itemId`, `name`, `category`, `source` and `image`, plus these when the catalog has them: `grantId`, `group`, `volume`, `stackSize`, `placeholderName`, `abilityRemoved`, `directUnlock`, `requiredDlc`, `requiredSteamDlc`, `entitlementControlled`. `tier` is the game's own tier, a whole number 0 to 6, present only when the game tagged the item: a row without a tier has no `tier` key, and 0 is a real tier, so test for the key, not for truthiness. The same optional `tier` can appear on any route that returns catalog rows. It is not the exchange `tier`, which is read from a `T6_`-style id prefix. `limit` is at most 10000 (default 500) | `q?`, `limit?` |
 | GET | `/api/admin/items/refining` | Read-only refining recipes from the Console's game data: `{ source, recipes }`, `recipes` sorted by `row`. Scope `admin:items:read`, `GET` only, answers `no-store`. `404` when the Console has no refining data, `500` when the data fails its checks. Details under [Refining recipes](#refining-recipes) | None |
 | GET | `/api/admin/items/search` | Search items | `q` (query param) |
 | GET | `/api/admin/items` | List items by category | `category?` (query param) |
@@ -1097,38 +1097,49 @@ pre-write backup before the query is rejected.
 
 ### Refining recipes
 
-`GET /api/admin/items/refining` serves the file `runtime/data/refining-recipes.json` after checking it. The file arrives with the game data of a release; a copy placed by hand is not preserved by an archive-based self-update.
+`GET /api/admin/items/refining` serves the game's refining recipes from `runtime/data/refining-recipes.json`, after checking the file. The file ships in `runtime/data` with the release, so a local edit or a copy placed by hand is replaced on update. A Console without the file answers `404`. Only `GET` is served, under the scope `admin:items:read`; the answer is never cached (`cache-control: no-store`).
 
 ```json
 {
-  "source": "game build 1.6.0.1",
+  "source": "1.6.0.1",
   "recipes": [
     {
-      "row": "CopperRecipe",
-      "stations": ["LargeOreRefinery"],
-      "craftingTimeSec": 3,
-      "waterIn": 0,
+      "row": "AluminiumBarRecipe",
+      "stations": ["MediumOreRefinery"],
+      "craftingTimeSec": 30,
+      "waterIn": 150,
       "waterOut": 0,
-      "ingredients": [{ "item": "AzuriteOre", "amount": 2 }],
-      "outcome": [{ "item": "CopperBar", "amount": 1 }]
+      "ingredients": [{ "item": "BauxiteOre", "amount": 7 }],
+      "outcome": [{ "item": "AluminiumBar", "amount": 1 }]
+    },
+    {
+      "row": "AluminiumBar_FastRefinery_Recipe",
+      "stations": ["FastRefinery"],
+      "craftingTimeSec": 10,
+      "waterIn": 300,
+      "waterOut": 0,
+      "ingredients": [{ "item": "BauxiteOre", "amount": 6 }],
+      "outcome": [{ "item": "AluminiumBar", "amount": 1 }]
     }
   ]
 }
 ```
 
-- `source` names the game build. The field names are the game export's own: `row` is the recipe id (a recipe, not a list of rows as in the catalog routes), `outcome` is a list.
-- `stations` is a non-empty list of station names. `craftingTimeSec` is a number and may be fractional. `waterIn` and `waterOut` are whole numbers, 0 or more. `ingredients` and `outcome` are non-empty lists of `{ item, amount }`, `amount` a whole number of at least 1. No station or item repeats inside one recipe.
-- Every `item` must be an id the catalog file (`admin-items.json`) knows: that includes grant-id aliases and rows the catalog list hides. Ids use letters, digits and `_ . / : & -`. Counts and water are at most 1000000000, `craftingTimeSec` at most 1000000. A file over 1000000 bytes is refused unread.
-- The file is checked on every load. One unknown item id, a duplicate or a bad number refuses the whole file, so a client never sees half a recipe book. Results are cached per file version and catalog version, so the check is not repeated for every request.
+- `source` names the game build the data came from. `recipes` is never empty and is sorted by `row` in byte order. The field names are the game export's own: `row` is the id of one recipe, and `outcome` is a list.
+- `stations` is a non-empty list of the game's internal station names, not catalog ids. The current data uses ten: `FastRefinery`, `SmallOreRefinery`, `MediumOreRefinery`, `LargeOreRefinery`, `SmallChemicalRefinery`, `MediumChemicalRefinery`, `SpiceRefinery`, `MediumSpiceRefinery`, `LargeSpiceRefinery` and `IceRefinery`. A later game build may add more, so do not treat the list as closed.
+- `craftingTimeSec` is the time of one run in seconds, a number that may be fractional (for example 7.5). `waterIn` and `waterOut` are whole numbers, 0 or more, for one run of the recipe, in the game's own water amounts: the export names no unit and the Console does not convert it. `waterOut` is 0 in every recipe of the current data.
+- `ingredients` and `outcome` are non-empty lists of `{ item, amount }`, `amount` a whole number of at least 1 for one run. No station or item repeats inside one recipe.
+- Every `item` is an id the catalog file (`admin-items.json`) knows. To show names and pictures, join `item` to `GET /api/admin/items/catalog?limit=10000` by `id`; a few accepted ids (grant-id aliases, rows the catalog list hides) are not in that list, so a client should cope with a missing match. Ids use letters, digits and `_ . / : & -`. Counts and water are at most 1000000000, `craftingTimeSec` at most 1000000. A file over 1000000 bytes, or one that is not a regular file, is refused unread.
+- The set can be smaller than the game's: the data leaves out any recipe that names an item the catalog does not have.
+- The file is checked on every load, and one unknown item id, a duplicate or a bad number refuses the whole file, so a client never sees half a recipe book. The result is kept per file version and catalog version, so the check is not repeated for every request.
 
-| Status | Body | Meaning |
-|--------|------|---------|
+| Status | Body | Meaning and remedy |
+|--------|------|--------------------|
 | `200` | `{ source, recipes }` | The data is installed and valid |
-| `404` | `{ "error": "No refining data is installed on this Console." }` | `runtime/data/refining-recipes.json` is absent. Not a fault: this Console has no refining data |
-| `500` | `{ "error": "Refining data is unavailable." }` | The file or the catalog could not be read, or the file failed its checks. The body never says why |
+| `404` | `{ "error": "No refining data is installed on this Console." }` | The file is absent. Not a fault: this install has no refining data. Update the Console to a release that ships the file; there is nothing to configure |
+| `500` | `{ "error": "Refining data is unavailable." }` | The file or the catalog could not be read, or the file failed its checks. The body never says why. Read the Console log (below); updating the Console to the release's own files clears it at the next request |
 
 For the reason behind a `500`, read the Console log: one line starting `Refining data could not be served:` names the cause, written once for each distinct cause until a request works again. A read failure (a busy disk) is not remembered and is retried on the next request; a file found wrong is judged once and stays refused until it or the catalog changes.
-
 
 ### History & Settings
 

@@ -1,12 +1,23 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import fs, { existsSync, mkdirSync, mkdtempSync, rmSync, syncBuiltinESMExports, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import test from "node:test";
+import { join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import test, { after, mock } from "node:test";
 import { loadRefiningRecipes, validateRefiningRecipes } from "../src/refiningRecipes.js";
 import { listCatalogItems, resolveCatalogItem } from "../src/adminCatalog.js";
 import { ROUTE_ACTIONS, actionForRoute } from "../src/actions.js";
 
+// Every temp folder a test makes is removed when the file is done.
+const roots = [];
+function tempRoot(prefix) {
+  const root = mkdtempSync(join(tmpdir(), prefix));
+  roots.push(root);
+  return root;
+}
+after(() => { for (const root of roots) rmSync(root, { recursive: true, force: true }); });
+
+const REPO_ROOT = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 const KNOWN = new Map([["AzuriteOre", {}], ["CopperBar", {}], ["BauxiteOre", {}], ["AluminiumBar", {}]]);
 
 function recipe(row = "CopperRecipe") {
@@ -18,7 +29,7 @@ function good() {
 }
 
 function installRoot({ catalogIds = ["AzuriteOre", "CopperBar", "BauxiteOre", "AluminiumBar"], refining } = {}) {
-  const root = mkdtempSync(join(tmpdir(), "refining-root-"));
+  const root = tempRoot("refining-root-");
   mkdirSync(join(root, "runtime/data"), { recursive: true });
   writeFileSync(join(root, "runtime/data/admin-items.json"), JSON.stringify(catalogIds.map((id) => ({ id, name: id, category: "resources", source: "Resources" }))));
   if (refining !== undefined) writeFileSync(join(root, "runtime/data/refining-recipes.json"), JSON.stringify(refining));
@@ -70,8 +81,8 @@ test("the validator accepts a good file and refuses each way it can be wrong", (
   const mutate = (edit) => { const file = good(); edit(file); return file; };
   const cases = [
     ["not an object", () => [], /must be an object/],
-    ["no source", (f) => { delete f.source; }, /source must be a short non-empty string/],
-    ["blank source", (f) => { f.source = "  "; }, /source must be a short non-empty string/],
+    ["no source", (f) => { delete f.source; }, /source must be a short name of the game build/],
+    ["blank source", (f) => { f.source = "  "; }, /source must be a short name of the game build/],
     ["no recipes", (f) => { f.recipes = []; }, /recipes must be a non-empty list/],
     ["recipe not an object", (f) => { f.recipes = [3]; }, /must be an object/],
     ["bad row id", (f) => { f.recipes[0].row = "a b"; }, /row is invalid/],
@@ -130,7 +141,7 @@ test("the router itself resolves GET to the items read scope and every other ver
 });
 
 test("catalog rows carry a tier only when it is a whole number from 0 to 6", () => {
-  const root = mkdtempSync(join(tmpdir(), "catalog-tier-"));
+  const root = tempRoot("catalog-tier-");
   mkdirSync(join(root, "runtime/data"), { recursive: true });
   const row = (id, tier) => ({ id, name: id, category: "resources", source: "Resources", volume: 1, ...(tier === undefined ? {} : { tier }) });
   writeFileSync(join(root, "runtime/data/admin-items.json"), JSON.stringify([
@@ -188,7 +199,7 @@ test("the answer is shared between requests, so it cannot be changed", () => {
 });
 
 test("a tier also reaches the row that give and fill use, by catalog id and by grant id", () => {
-  const root = mkdtempSync(join(tmpdir(), "catalog-tier-grant-"));
+  const root = tempRoot("catalog-tier-grant-");
   mkdirSync(join(root, "runtime/data"), { recursive: true });
   writeFileSync(join(root, "runtime/data/admin-items.json"), JSON.stringify([
     { id: "TieredRow", grantId: "TieredGrant", name: "Tiered", category: "resources", source: "Resources", volume: 1, tier: 4 },
@@ -217,15 +228,91 @@ test("the size limit is exact: a file of exactly 1000000 bytes is read, one byte
   assert.throws(() => loadRefiningRecipes(root), /too large/);
 });
 
-test("a read failure belongs to the machine, not the file: it is not remembered, and the next call tries again", () => {
+test("a read failure belongs to the machine, not the file: it is not remembered, and the next call tries again", (context) => {
+  const root = installRoot({ refining: good() });
+  const failing = mock.method(fs, "openSync", () => { throw Object.assign(new Error("too many open files"), { code: "EMFILE" }); });
+  syncBuiltinESMExports();
+  try {
+    let first;
+    assert.throws(() => loadRefiningRecipes(root), (error) => { first = error; return error.code === "EMFILE"; });
+    assert.throws(() => loadRefiningRecipes(root), (error) => error.code === "EMFILE" && error !== first, "a second, new error, not the remembered one");
+  } finally {
+    failing.mock.restore();
+    syncBuiltinESMExports();
+  }
+  assert.equal(loadRefiningRecipes(root).recipes.length, 1, "once the machine can read again the file is served");
+});
+
+test("a folder, a pipe or any other file that is not a regular file is refused without being read, and judged once", () => {
   const root = installRoot({ refining: good() });
   const file = join(root, "runtime/data/refining-recipes.json");
   rmSync(file);
-  mkdirSync(file); // a directory where the file should be: stat works, the read fails with EISDIR
+  mkdirSync(file);
   let first;
-  assert.throws(() => loadRefiningRecipes(root), (error) => { first = error; return error.code === "EISDIR"; });
-  assert.throws(() => loadRefiningRecipes(root), (error) => error.code === "EISDIR" && error !== first, "a second, new error, not the remembered one");
-  rmSync(file, { recursive: true });
-  writeFileSync(file, JSON.stringify(good()));
-  assert.equal(loadRefiningRecipes(root).recipes.length, 1, "once the file is right it is served");
+  assert.throws(() => loadRefiningRecipes(root), (error) => { first = error; return /not a regular file/.test(error.message); });
+  assert.throws(() => loadRefiningRecipes(root), (error) => error === first);
+});
+
+test("a good answer is dropped when the file changes or is removed", () => {
+  const root = installRoot({ refining: good() });
+  const file = join(root, "runtime/data/refining-recipes.json");
+  const first = loadRefiningRecipes(root);
+  writeFileSync(file, JSON.stringify({ source: "game build test two", recipes: [recipe("OneRecipe"), recipe("TwoRecipe")] }));
+  const second = loadRefiningRecipes(root);
+  assert.notEqual(second, first);
+  assert.equal(second.recipes.length, 2, "a file of a different length is read again");
+  writeFileSync(file, "{ not json");
+  assert.throws(() => loadRefiningRecipes(root), { name: "SyntaxError" });
+  rmSync(file);
+  assert.equal(loadRefiningRecipes(root), null, "a removed file is no refining data, not the last good answer");
+});
+
+test("recipe rows sort in byte order, and a fractional crafting time is kept as it is", () => {
+  const file = { source: "game build test", recipes: [recipe("AluminiumBar_FastRefinery_Recipe"), recipe("AluminiumBarRecipe")] };
+  file.recipes[0].craftingTimeSec = 7.5;
+  const answer = validateRefiningRecipes(file, KNOWN);
+  assert.deepEqual(answer.recipes.map((row) => row.row), ["AluminiumBarRecipe", "AluminiumBar_FastRefinery_Recipe"]);
+  assert.equal(answer.recipes[1].craftingTimeSec, 7.5);
+});
+
+test("names that mean something to an object are never a row or a station", () => {
+  for (const name of ["__proto__", "constructor", "prototype", "toString"]) {
+    const asRow = good();
+    asRow.recipes[0].row = name;
+    assert.throws(() => validateRefiningRecipes(asRow, KNOWN), /row is invalid/, name);
+    const asStation = good();
+    asStation.recipes[0].stations = [name];
+    assert.throws(() => validateRefiningRecipes(asStation, KNOWN), /stations must be/, name);
+  }
+});
+
+test("the build name and the ids have exact limits and a character set", () => {
+  const named = (source) => ({ ...good(), source });
+  assert.equal(validateRefiningRecipes(named("a".repeat(200)), KNOWN).source.length, 200);
+  assert.throws(() => validateRefiningRecipes(named("a".repeat(201)), KNOWN), /source must be/);
+  assert.equal(validateRefiningRecipes(named("game build 1.6.0.1 (test)"), KNOWN).source, "game build 1.6.0.1 (test)");
+  for (const bad of ["line one\nline two", "<script>", "tab\there", "a\u0000b", "   "]) assert.throws(() => validateRefiningRecipes(named(bad), KNOWN), /source must be/, JSON.stringify(bad));
+  const withRow = (row) => { const file = good(); file.recipes[0].row = row; return file; };
+  assert.equal(validateRefiningRecipes(withRow("R".repeat(240)), KNOWN).recipes[0].row.length, 240);
+  assert.throws(() => validateRefiningRecipes(withRow("R".repeat(241)), KNOWN), /row is invalid/);
+  const longItem = "I".repeat(240);
+  const known = new Map([...KNOWN, [longItem, {}], ["I".repeat(241), {}]]);
+  const withItem = (item) => { const file = good(); file.recipes[0].ingredients = [{ item, amount: 1 }]; return file; };
+  assert.equal(validateRefiningRecipes(withItem(longItem), known).recipes[0].ingredients[0].item.length, 240);
+  assert.throws(() => validateRefiningRecipes(withItem("I".repeat(241)), known), /item is invalid/);
+});
+
+// The data file of the shipped release, when this checkout has one. Without it (this change on its own,
+// before the data arrives) the test is skipped, so either merge order passes.
+const SHIPPED = join(REPO_ROOT, "runtime/data/refining-recipes.json");
+test("the shipped refining file, when present, loads against the shipped catalog", { skip: !existsSync(SHIPPED) && "no refining data file in this checkout" }, () => {
+  const answer = loadRefiningRecipes(REPO_ROOT);
+  assert.ok(answer && answer.recipes.length > 0);
+  const rows = answer.recipes.map((row) => row.row);
+  assert.deepEqual(rows, [...rows].sort(), "sorted in byte order");
+  assert.equal(new Set(rows).size, rows.length, "no repeated row");
+  for (const row of answer.recipes) {
+    assert.ok(Number.isFinite(row.craftingTimeSec) && row.craftingTimeSec >= 0, row.row);
+    assert.ok(row.ingredients.length > 0 && row.outcome.length > 0, row.row);
+  }
 });

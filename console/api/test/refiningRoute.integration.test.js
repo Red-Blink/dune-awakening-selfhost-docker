@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { createApiKeyStore } from "../src/apiKeys.js";
@@ -66,6 +66,10 @@ test("real HTTP, the refining file is there but the catalog file is missing or u
       assert.equal(response.status, 500, `${label}: ${response.text}\n${logs()}`);
       assert.deepEqual(response.body, { error: "Refining data is unavailable." }, label);
       assert.equal(response.headers.get("cache-control"), "no-store", label);
+      await call("GET", "/api/admin/items/refining");
+      await call("GET", "/api/admin/items/refining");
+      const warnings = logs().split("\n").filter((line) => line.includes("Refining data could not be served:"));
+      assert.equal(warnings.length, 1, `${label}: three requests, one log line\n${logs()}`);
     });
   }
 });
@@ -79,7 +83,7 @@ test("real HTTP, authentication off: GET answers the recipes sorted by row with 
       source: "game build test",
       recipes: [FIXTURE.recipes[1], FIXTURE.recipes[0]]
     });
-    for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE", "HEAD"]) {
       const refused = await call(method, "/api/admin/items/refining");
       assert.equal(refused.status, 403, `${method} answered ${refused.status}`);
     }
@@ -96,6 +100,8 @@ test("real HTTP with authentication on: no credentials 401, a key without the it
       const store = createApiKeyStore({ file: join(context.root, "runtime/secrets/api-keys.json") });
       keys.read = (await store.create({ name: "admin read", scopes: { admin: "read" } })).secret;
       keys.playersOnly = (await store.create({ name: "players only", scopes: { players: "read" } })).secret;
+      keys.itemsOnly = (await store.create({ name: "items action only", scopes: { admin: ["admin:items:read"] } })).secret;
+      keys.vehiclesOnly = (await store.create({ name: "vehicles action only", scopes: { admin: ["admin:vehicles:read"] } })).secret;
     }
   }, async ({ call, logs }) => {
     const as = (key) => ({ headers: { authorization: `Bearer ${key}` } });
@@ -105,9 +111,25 @@ test("real HTTP with authentication on: no credentials 401, a key without the it
     assert.equal(ok.status, 200, `${ok.text}\n${logs()}`);
     assert.equal(ok.body.recipes.length, 2);
     assert.equal((await call("GET", path, as(keys.playersOnly))).status, 403);
+    assert.equal((await call("GET", path, as(keys.vehiclesOnly))).status, 403, "another admin read action is not enough");
+    assert.equal((await call("GET", path, as(keys.itemsOnly))).status, 200, "the single action admin:items:read is enough");
     for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
       const refused = await call(method, path, as(keys.read));
       assert.equal(refused.status, 403, `${method} with a read key answered ${refused.status}`);
+    }
+  });
+});
+
+// The data folder as the install has it, not a fixture: when this checkout ships the refining file the route serves it.
+test("real HTTP, the data folder as installed: GET answers the shipped recipes when the file is there, 404 when it is not", { timeout: 90000 }, async (t) => {
+  const shipped = existsSync(join(REAL_DATA, "refining-recipes.json"));
+  await withConsole(t, {}, async ({ call, logs }) => {
+    const response = await call("GET", "/api/admin/items/refining");
+    if (shipped) {
+      assert.equal(response.status, 200, `${response.text}\n${logs()}`);
+      assert.ok(response.body.recipes.length > 0);
+    } else {
+      assert.equal(response.status, 404, `${response.text}\n${logs()}`);
     }
   });
 });
