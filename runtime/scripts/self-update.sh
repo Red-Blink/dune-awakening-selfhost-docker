@@ -150,6 +150,8 @@ self_update_write_status() {
   [ -n "$SELF_UPDATE_STATUS_STARTED_AT" ] || SELF_UPDATE_STATUS_STARTED_AT="$updated_at"
   message="${message//$'\n'/ }"
   message="${message//$'\r'/ }"
+  extra_line="${extra_line//$'\n'/ }"
+  extra_line="${extra_line//$'\r'/ }"
   {
     printf 'run_id=%s\n' "$SELF_UPDATE_RUN_ID"
     printf 'state=%s\n' "$state"
@@ -1238,7 +1240,22 @@ persist_env_file_value() {
   local value="$2"
   [ -n "$value" ] || return 0
   if [ -f .env ] && grep -q "^${key}=" .env; then
-    sed -i "s/^${key}=.*/${key}=${value}/" .env
+    # Rewrite through a temp file and mv, passing key and value through the
+    # environment so characters such as / & \ # in the value are written as-is.
+    local tmp mode
+    tmp="$(mktemp ./.env.XXXXXX)" || return 1
+    mode="$(stat -c '%a' .env 2>/dev/null || echo 644)"
+    if ! PERSIST_KEY="$key" PERSIST_VALUE="$value" awk '
+      BEGIN { prefix = ENVIRON["PERSIST_KEY"] "="; line = prefix ENVIRON["PERSIST_VALUE"] }
+      index($0, prefix) == 1 { print line; next }
+      { print }
+    ' .env > "$tmp"; then
+      rm -f "$tmp"
+      return 1
+    fi
+    chmod "$mode" "$tmp" 2>/dev/null || true
+    chown "$(stat -c '%u:%g' .env 2>/dev/null || true)" "$tmp" 2>/dev/null || true
+    mv -f "$tmp" .env
   else
     printf '\n%s=%s\n' "$key" "$value" >> .env
   fi
@@ -1274,8 +1291,18 @@ migrate_discord_role_ids_env() {
   local legacy_value
   legacy_value="$(read_env_file_value DISCORD_OBSERVER_ROLE_IDS || true)"
   [ -n "$legacy_value" ] || return 0
-  persist_env_file_value DISCORD_PLAYER_ROLE_IDS "$legacy_value"
-  echo "Migrated legacy DISCORD_OBSERVER_ROLE_IDS into DISCORD_PLAYER_ROLE_IDS in .env."
+  # A role ID list is only digits and commas. Anything else (an inline comment,
+  # a stray character) is not safe to copy, so skip the migration and say so;
+  # an update must never stop because of this optional step.
+  if ! printf '%s' "$legacy_value" | grep -Eq '^[0-9,]+$'; then
+    echo "Warning: DISCORD_OBSERVER_ROLE_IDS in .env is not a plain list of role IDs; set DISCORD_PLAYER_ROLE_IDS by hand." >&2
+    return 0
+  fi
+  if persist_env_file_value DISCORD_PLAYER_ROLE_IDS "$legacy_value"; then
+    echo "Migrated legacy DISCORD_OBSERVER_ROLE_IDS into DISCORD_PLAYER_ROLE_IDS in .env."
+  else
+    echo "Warning: could not copy DISCORD_OBSERVER_ROLE_IDS into DISCORD_PLAYER_ROLE_IDS in .env; set it by hand." >&2
+  fi
 }
 
 running_console_env_value() {

@@ -989,6 +989,64 @@ test("migrate_discord_role_ids_env is a no-op when there is no legacy value to m
   }
 });
 
+test("migrate_discord_role_ids_env skips a legacy value that is not a plain role ID list and never stops the update", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = [
+    extractShellFunction(source, "read_env_file_value"),
+    extractShellFunction(source, "persist_env_file_value"),
+    extractShellFunction(source, "migrate_discord_role_ids_env")
+  ].join("\n");
+  for (const legacy of ["123 # mods", "12/34", "12&34", "12;34", "12\34"]) {
+    const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-invalid-"));
+    try {
+      const original = `DISCORD_OBSERVER_ROLE_IDS=${legacy}\nOTHER=kept\n`;
+      writeFileSync(join(dir, ".env"), original);
+      runShellFunction(functionsSource, "migrate_discord_role_ids_env", dir);
+      assert.equal(readFileSync(join(dir, ".env"), "utf8"), original, `a legacy value of "${legacy}" must leave .env untouched`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("persist_env_file_value writes any value verbatim and keeps the file mode", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = extractShellFunction(source, "persist_env_file_value");
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-persist-env-"));
+  try {
+    writeFileSync(join(dir, ".env"), "A=1\nKEY=old\nB=2\n", { mode: 0o644 });
+    chmodSync(join(dir, ".env"), 0o644);
+    runShellFunction(functionsSource, `persist_env_file_value KEY 'a/b&c\d#e f'`, dir);
+    assert.equal(readFileSync(join(dir, ".env"), "utf8"), "A=1\nKEY=a/b&c\d#e f\nB=2\n");
+    assert.equal(statSync(join(dir, ".env")).mode & 0o777, 0o644);
+    assert.deepEqual(readdirSync(dir).sort(), [".env"], "no temp file may be left behind");
+    runShellFunction(functionsSource, "persist_env_file_value NEWKEY 1,2", dir);
+    assert.match(readFileSync(join(dir, ".env"), "utf8"), /\nNEWKEY=1,2\n$/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("self_update_write_status keeps the optional extra line on one line", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-status-extra-"));
+  try {
+    const functionsSource = [
+      "self_update_status_enabled() { return 0; }",
+      `SELF_UPDATE_STATUS_DIR=${JSON.stringify(dir)}`,
+      "SELF_UPDATE_RUN_ID=run1",
+      "SELF_UPDATE_STATUS_STARTED_AT=",
+      extractShellFunction(source, "self_update_write_status")
+    ].join("\n");
+    runShellFunction(functionsSource, `self_update_write_status running stage 5 "message" "" $'extra_a=1\nINJECTED=yes\rmore=2'`, dir);
+    const lines = readFileSync(join(dir, "run1.env"), "utf8").split("\n");
+    assert.ok(!lines.includes("INJECTED=yes"), "a newline in the extra line must not start a new status field");
+    assert.ok(lines.includes("extra_a=1 INJECTED=yes more=2"));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 function runProcess(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     const { timeout = 15000, ...spawnOptions } = options;
