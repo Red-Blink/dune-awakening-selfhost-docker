@@ -719,7 +719,7 @@ describe("DiscordBotSection", () => {
   // silently persists the choice and mints the adapter token in the
   // background before this content renders.
   it("opens the real Discord bot-invite link in a popup from wizard step 1's Add bot to Discord content, and shows a welcome-back message once the operator returns", async () => {
-    mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false } as never);
+    mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false, hostedServiceConfigured: true, autoInviteDiscordClientId: "123456789012345678" } as never);
     mockPost.mockResolvedValue({ ok: true, token: "abc" } as never);
     const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
     vi.useFakeTimers();
@@ -745,8 +745,24 @@ describe("DiscordBotSection", () => {
     expect(screen.getByText(/Welcome back/i)).toBeInTheDocument();
   });
 
+  it("says the hosted bot service is not configured, instead of offering a hosted action, when the console reports it so", async () => {
+    mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedServiceConfigured: false } as never);
+    render(<DiscordBotSection />);
+    expect(await screen.findByText("The hosted bot service is not configured on this console.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Connect Bot/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Add to Discord$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Authorize/i })).toBeNull();
+  });
+
+  it("does not show the not-configured note when the hosted bot service is configured", async () => {
+    mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedServiceConfigured: true, autoInviteDiscordClientId: "123456789012345678" } as never);
+    render(<DiscordBotSection />);
+    expect(await screen.findByRole("button", { name: /Connect Bot/i })).toBeInTheDocument();
+    expect(screen.queryByText("The hosted bot service is not configured on this console.")).toBeNull();
+  });
+
   it("also offers Add to Discord alongside Authorize once the adapter is enabled", async () => {
-    mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never);
+    mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted", hostedServiceConfigured: true, autoInviteDiscordClientId: "123456789012345678" } as never);
     const openSpy = vi.spyOn(window, "open").mockReturnValue(null);
     vi.useFakeTimers();
 
@@ -773,7 +789,7 @@ describe("DiscordBotSection", () => {
       mockPost.mockImplementation((path: string) => {
         if (path === "/api/settings/discord-bot/choice") return Promise.resolve({ ok: true });
         if (path === "/api/settings/discord-bot/enable") return Promise.resolve({ ok: true, token: "abc" });
-        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=1546203607807041697&state=real-state" });
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=123456789012345678&state=real-state" });
         return Promise.resolve({ ok: true });
       });
       render(<DiscordBotSection />);
@@ -852,7 +868,7 @@ describe("DiscordBotSection", () => {
     it("keeps Regenerate Token/Save Roles/Disable guarded after Start Again, until mentat's own 15-minute confirmation TTL elapses", async () => {
       mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never);
       mockPost.mockImplementation((path: string) => {
-        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=1546203607807041697&state=real-state" });
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=123456789012345678&state=real-state" });
         return Promise.resolve({ ok: true });
       });
       vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
@@ -1022,7 +1038,7 @@ describe("DiscordBotSection", () => {
       const { unmount } = render(<DiscordBotSection />);
       mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false } as never);
       mockPost.mockImplementation((path: string) => {
-        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=1546203607807041697&state=real-state" });
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=123456789012345678&state=real-state" });
         return Promise.resolve({ ok: true });
       });
       await screen.findByText(/Which are you using/i);
@@ -1053,7 +1069,7 @@ describe("DiscordBotSection", () => {
       vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);
       mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false } as never);
       mockPost.mockImplementation((path: string) => {
-        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=1546203607807041697&state=real-state" });
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=123456789012345678&state=real-state" });
         return Promise.resolve({ ok: true });
       });
       const { unmount } = render(<DiscordBotSection />);
@@ -1218,7 +1234,7 @@ describe("DiscordBotSection", () => {
     it("disables Regenerate Token/Save Roles/Disable in the enabled management view while a new auto-invite request is in flight", async () => {
       mockApi.mockResolvedValue({ enabled: true, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: true, deploymentChoice: "hosted" } as never);
       mockPost.mockImplementation((path: string) => {
-        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=1546203607807041697&state=real-state" });
+        if (path === "/api/integrations/discord/hosted-bot/auto-invite/start") return Promise.resolve({ authorizeUrl: "https://discord.com/oauth2/authorize?client_id=123456789012345678&state=real-state" });
         return Promise.resolve({ ok: true });
       });
       vi.spyOn(window, "open").mockReturnValue({ closed: false, close: vi.fn(), location: { href: "" } } as never);

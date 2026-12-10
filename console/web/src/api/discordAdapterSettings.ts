@@ -28,7 +28,7 @@ export type DiscordBotSettingsState = {
   hostedBotOAuthRedirectUri?: string | null;
   // dune-awakening-selfhost-docker#903: the auto-invite flow's Discord
   // Application ID (config.js's autoInviteDiscordClientId) -- env-
-  // overridable, defaults to Sahir Venn. Safe to return (a Discord
+  // overridable, empty when the hosted bot service is not set up. Safe to return (a Discord
   // client_id is not a secret, same status as hostedBotOAuthClientId
   // above); the frontend uses it to build the OLD/Advanced flow's own
   // "Add to Discord" invite link instead of hardcoding the same value
@@ -36,6 +36,10 @@ export type DiscordBotSettingsState = {
   // that button silently pointed at a different bot than the one the
   // one-click flow actually authorizes.
   autoInviteDiscordClientId?: string;
+  // False while the hosted bot service's endpoints are not set on the console
+  // (they have no built-in default); the wizard then shows a plain note
+  // instead of offering a hosted action that would be refused.
+  hostedServiceConfigured?: boolean;
 };
 
 export const discordAdapterSettingsApi = {

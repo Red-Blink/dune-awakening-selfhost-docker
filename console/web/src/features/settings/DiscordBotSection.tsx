@@ -77,11 +77,9 @@ const CONFIRMATION_POLL_BUDGET_MS = 20 * 60 * 1000;
 // hoster who overrides it would otherwise have this OLD/Advanced flow's
 // button silently keep inviting Sahir Venn regardless, a real, confusing
 // mismatch between the two flows' bots. Built from the fetched settings
-// state's own autoInviteDiscordClientId instead, falling back to Sahir
-// Venn's client_id only for the brief window before that fetch resolves
-// (same default the backend itself falls back to when unconfigured) --
-// never leaves this button non-functional while state is loading.
-const DEFAULT_AUTO_INVITE_DISCORD_CLIENT_ID = "1546203607807041697";
+// state's own autoInviteDiscordClientId instead. There is no built-in
+// default: until that fetch resolves, or while the hosted bot service is not
+// configured on the console, the button has nothing to open.
 function buildMentatBotInviteUrl(clientId: string): string {
   return `https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(clientId)}&scope=bot%20applications.commands&permissions=128`;
 }
@@ -1099,7 +1097,15 @@ function DiscordBotSectionContent() {
     }
   }
 
+  // The hosted bot service's endpoints have no built-in default: while the
+  // console has none, the hosted actions would only be refused, so they are
+  // replaced by a plain note (the self-hosted choice is not affected).
+  const hostedServiceMissing = state?.hostedServiceConfigured === false;
+
   function renderAutoInviteConnection() {
+    if (hostedServiceMissing) {
+      return <p className="muted" role="status">The hosted bot service is not configured on this console.</p>;
+    }
     if (autoInviteStatus === "waiting-for-owner") {
       if (confirmationPollOutcome) {
         return (
@@ -1198,7 +1204,7 @@ function DiscordBotSectionContent() {
         </fieldset>
         {!ownedGuilds && !connectedGuildName && (
           <div className="action-row">
-            <button type="button" onClick={() => openBotInviteWindow(state?.autoInviteDiscordClientId || DEFAULT_AUTO_INVITE_DISCORD_CLIENT_ID, () => setBotInviteWindowClosed(true))}>Add To Discord</button>
+            <button type="button" onClick={() => { if (state?.autoInviteDiscordClientId) openBotInviteWindow(state.autoInviteDiscordClientId, () => setBotInviteWindowClosed(true)); }}>Add To Discord</button>
             <button disabled={submitting || autoInvitePending} onClick={() => { void handleConnectToHostedBot(); }}>Authorize</button>
             {botInviteWindowClosed && <p className="muted" role="status">Welcome back. Click Authorize once you've invited the bot.</p>}
           </div>
@@ -1336,11 +1342,13 @@ function DiscordBotSectionContent() {
                       (usability finding: it was previously shown
                       unconditionally, with fields most operators never
                       needed). */}
+                  {!hostedServiceMissing && (
                   <details className="settings-hosted-bot-advanced" ref={advancedDetailsRef}>
                     <summary>Manual Connection</summary>
                     <p className="muted">Use your own Discord application to connect the same hosted bot.</p>
                     {renderHostedBotConnection()}
                   </details>
+                  )}
                 </>
               )}
               {/* Independent UI/UX review (HIGH H1): "Add to Discord" and
@@ -1476,11 +1484,13 @@ function DiscordBotSectionContent() {
                   nothing was connected, with the real "Connected to X"
                   status hidden behind the collapsed Advanced disclosure. */}
               {connectedGuildName ? <p className="settings-auto-invite-already-connected">This server is already connected: <strong>{connectedGuildName}</strong>.</p> : renderAutoInviteConnection()}
+              {!hostedServiceMissing && (
               <details className="settings-hosted-bot-advanced">
                 <summary>Manual Connection</summary>
                 <p className="muted">Use your own Discord application to connect the same hosted bot.</p>
                 {renderHostedBotConnection()}
               </details>
+              )}
             </>
           )}
           {choice === "self-hosted" && (
