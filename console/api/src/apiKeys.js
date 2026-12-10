@@ -426,7 +426,7 @@ export function createApiKeyStore({ file, now = () => Date.now(), flushMs = LAST
       session: {
         id: `apikey:${record.id}`,
         // Hardcoded, and never read from the stored record. The policy engine
-        // denies any principal whose tier is not one of the five known tiers
+        // denies any principal whose tier is not one of the four known tiers
         // (policy.js resolveSessionTier), so a key needs a valid tier just to
         // traverse it. "owner" is Allow *, which makes that check a no-op and
         // leaves the key's own scope map as the single thing deciding access.

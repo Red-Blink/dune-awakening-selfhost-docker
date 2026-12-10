@@ -684,8 +684,12 @@ export const DEFAULT_POLICIES = {
     ]
   },
 
-  // ADMIN -- "operate the live server and moderate players; change nothing
-  // persistent." Deliberately over-restrictive: admin holds an EXPLICIT allow
+  // ADMIN -- "operate the live server and moderate players; change no game or
+  // server configuration." Admin does keep a few small stored things, all
+  // named below: the MOTD, announcements and login messages, map-chat messages
+  // and their schedules (admin:map-chat), the weekly image-cleanup schedule
+  // (server:storage-cleanup) and clearing the admin action history
+  // (admin:history:clear). Deliberately over-restrictive: admin holds an EXPLICIT allow
   // list, so any capability added to the catalog later defaults to owner-only
   // until an operator grants it; and a Deny block keeps the crown-jewel actions
   // unreachable even if a future edit widens the allow list. Everything an admin
@@ -698,14 +702,16 @@ export const DEFAULT_POLICIES = {
     statements: [
       { Effect: "Allow", Action: "community:suggest-translation" },
       { Effect: "Allow", Action: [
-        // Server lifecycle -- transient operations, no persistent config write
+        // Server lifecycle -- no config write. server:storage-cleanup also covers
+        // saving the weekly cleanup schedule (POST /api/server/storage/cleanup-schedule).
         "server:read", "server:start", "server:stop", "server:restart",
         "server:restart-service", "server:network-fix", "server:storage-cleanup",
         // Player moderation -- act on an individual griefer + mass kick
         "players:read", "players:kick-all", "players:moderate", "players:teleport",
         // Live-ops -- bring a map shard up/down + in-world moderation movement
         "maps:read", "maps:spawn", "maps:despawn", "maps:teleport", "maps:restart", "maps:reconcile",
-        // Communications / moderation tooling
+        // Communications / moderation tooling. admin:map-chat also covers the
+        // map-chat schedules, and admin:history:clear empties the admin action history.
         "admin:broadcast", "admin:broadcast-shutdown", "admin:map-chat",
         "admin:motd:read", "admin:motd:write",
         "admin:announcements:read", "admin:announcements:write",
@@ -731,7 +737,8 @@ export const DEFAULT_POLICIES = {
 
   // MODERATOR -- live moderation only: read everything, talk to players, and act
   // on individual griefers (kick/ban/teleport). No config, no economy, nothing
-  // destructive or persistent.
+  // destructive. admin:map-chat also covers creating and editing map-chat
+  // schedules, which are stored.
   moderator: {
     version: 1,
     tier: "moderator",
