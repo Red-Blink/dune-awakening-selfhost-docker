@@ -4729,7 +4729,17 @@
     "Your Discord authorization will be used once to verify you own this server, then sent to and independently verified by the hosted bot service (mentat), and discarded. It is never stored.",
     "Connecting sends this console's bot token to the hosted bot service. The token is replaced if the connection is denied or fails, or if you switch to Self Hosted.",
     "Roles saved.",
-    "The hosted bot service is not configured on this console."
+    "The hosted bot service is not configured on this console.",
+    "The game's vendor sells this only for Processed Ice or House Scrip. It starts off; switch it on to list it for Solari. Buyback skips it unless Market Bot settings allow it.",
+    "Vendor-Only",
+    "Allow Buyback",
+    "Allow Vendor-Only Buyback",
+    "Buy Back Vendor-Only Schematics",
+    "Buyback includes vendor-only schematics you switch on.",
+    "Buyback skips vendor-only schematics.",
+    "Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default.",
+    "Last refused request",
+    "The key did not have this permission when the request arrived."
   ],
   "translations": {
     "FR": {

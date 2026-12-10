@@ -511,6 +511,7 @@ export function BotItemsTab({ onError, onDirtyChange, refreshKey = 0 }: BotItems
                     <div className="bot-item-badges">
                       {row.unsafe && <span className="bot-item-badge bot-item-badge-unsafe">Unsafe — Excluded</span>}
                       {row.isNew && <span className="bot-item-badge bot-item-badge-new">New</span>}
+                      {row.vendorOnly && <span className="bot-item-badge bot-item-badge-off" title="The game's vendor sells this only for Processed Ice or House Scrip. It starts off; switch it on to list it for Solari. Buyback skips it unless Market Bot settings allow it.">Vendor-Only</span>}
                       {pack && <span className={`bot-item-badge ${pack.enabled ? "bot-item-badge-new" : "bot-item-badge-off"}`}>{pack.enabled ? pack.label : `${pack.label} — Off`}</span>}
                     </div>
                   </td>

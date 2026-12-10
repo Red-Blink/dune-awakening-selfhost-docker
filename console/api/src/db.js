@@ -78,6 +78,7 @@ export function createSchemaCache({ ttlMs = DEFAULT_SCHEMA_CACHE_TTL_MS, negativ
   let wasPaused = false;
   const cache = {
     enabled: ttlMs > 0,
+    get generation() { return generation; },
     // Samples the restore flag on lookup, from createDb's watcher, and when
     // db.query refuses a statement. A cache hit must honor a restore immediately,
     // without waiting for the watcher to observe the maintenance flag.

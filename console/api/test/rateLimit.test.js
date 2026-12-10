@@ -340,3 +340,16 @@ test("login rate limiter with an infinite global cap keeps only the per-key limi
   assert.equal(limiter.check("same").allowed, false);
   assert.equal(limiter.check("fresh-client").allowed, true);
 });
+
+test("a refusal says which ceiling tripped", () => {
+  // The rate-limited audit row reports it, so an operator can tell a key at
+  // its own limit from many keys exhausting the shared one.
+  const limiter = createApiKeyRateLimiter({ globalMaxRequests: 3, now: () => 1000 });
+  limiter.record("a", 1);
+  assert.equal(limiter.record("a", 1).ceiling, "key");
+  limiter.record("b", 10);
+  limiter.record("c", 10);
+  assert.equal(limiter.record("d", 10).ceiling, "global");
+  const fresh = createApiKeyRateLimiter({ now: () => 1000 });
+  assert.equal("ceiling" in fresh.record("a", 5), false, "an allowed request names no ceiling");
+});

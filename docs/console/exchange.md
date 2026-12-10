@@ -335,10 +335,21 @@ Glacial Ice and Processed Ice: their vendor prices are 1 and 901 but one refines
 into the other 1:1, so buyback would pay for a free loop. Add them under Bot
 Items once their prices are settled.
 
-The bundled plan skips 33 Polar Cap schematics whose native vendor offers use
-Processed Ice or House Scrip exclusively. If you want to offer those
-schematics for Solari, set prices in a custom seed plan and enable the Polar
-Cap content pack.
+33 Polar Cap schematics are sold by the game's own vendor only for Processed
+Ice or House Scrip (`vendor_pricing.polar_cap_scrip_or_ice_templates`). The
+bundled plan ships their rows (105, one per grade) with `enabled: false`, so
+the bot never lists them unless you ask it to. To sell one for Solari, switch
+on the Polar Cap content pack, then find the row under **Bot Items** (it carries
+a **Vendor-Only** tag), set a price and switch it on. Bot Items never offers
+them under **Add Item**, because they're already plan rows.
+
+Buyback skips these schematics even when their rows are on: players buy them
+for Scrip or Ice, so buying them back would turn Scrip or Ice into Solari. To
+allow it, turn on **Buy Back Vendor-Only Schematics** under **Optional
+Content**. That stores `vendorOnlyBuyback: true` in
+`runtime/generated/market-bot/settings.json`; anything else counts as off.
+Buyback then takes only the grades whose rows you switched on. The switch keys
+off the template list, so custom CSV plans follow it too.
 
 The Market Bot keeps buyback below the lowest reference Solari vendor price
 for the item's exact grade. This applies to every buyback price basis and
