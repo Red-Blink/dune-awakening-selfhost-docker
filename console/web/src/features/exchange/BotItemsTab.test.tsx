@@ -122,6 +122,27 @@ describe("BotItemsTab", () => {
     expect(screen.queryByText("Polar Gun")).not.toBeInTheDocument();
   });
 
+  it("tags vendor-only schematics and lets them be switched on", async () => {
+    const row = { category: "schematics", qualityLevel: 1, price: 100, listings: 2, overridden: false, isNew: false, unsafe: false };
+    vi.mocked(marketBotItemsApi.list).mockResolvedValue({
+      capabilities: { exchangeMarket: true },
+      rows: [
+        { ...row, templateId: "Vendor", displayName: "Vendor Schematic", enabled: false, vendorOnly: true },
+        { ...row, templateId: "Plain", displayName: "Plain Schematic", enabled: true }
+      ]
+    });
+    render(<BotItemsTab onError={vi.fn()} />);
+
+    const vendor = (await screen.findByText("Vendor Schematic")).closest("tr")!;
+    expect(within(vendor).getByText("Vendor-Only")).toBeInTheDocument();
+    expect(within(screen.getByText("Plain Schematic").closest("tr")!).queryByText("Vendor-Only")).not.toBeInTheDocument();
+    const toggle = screen.getByLabelText("Vendor Schematic On");
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(screen.getByText("1 Unsaved Change")).toBeInTheDocument();
+  });
+
   it("reloads when refreshKey changes and keeps unsaved edits", async () => {
     const { rerender } = render(<BotItemsTab onError={vi.fn()} refreshKey={0} />);
     fireEvent.click(await screen.findByLabelText("Test Weapon On"));

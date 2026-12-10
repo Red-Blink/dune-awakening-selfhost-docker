@@ -4288,7 +4288,15 @@
     "Searching Players…",
     "Send the same private message to each selected player on their next login.",
     "Server Broadcast",
-    "for the character's name."
+    "for the character's name.",
+    "The game's vendor sells this only for Processed Ice or House Scrip. It starts off; switch it on to list it for Solari. Buyback skips it unless Market Bot settings allow it.",
+    "Vendor-Only",
+    "Allow Buyback",
+    "Allow Vendor-Only Buyback",
+    "Buy Back Vendor-Only Schematics",
+    "Buyback includes vendor-only schematics you switch on.",
+    "Buyback skips vendor-only schematics.",
+    "Polar Cap schematics the game's vendor sells only for Processed Ice or House Scrip. Off by default."
   ],
   "translations": {
     "FR": {
