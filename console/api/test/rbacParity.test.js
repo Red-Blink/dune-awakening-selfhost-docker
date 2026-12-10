@@ -340,3 +340,77 @@ test("every /api/auth/2fa/* route is either enrollment-confined or IAM-gated, ne
     );
   }
 });
+
+// Every GET route needs an action of its own. A GET that only matches a generic
+// prefix bucket ("/api/players/" -> players:read, "/api/backups/" -> backups:read)
+// is authorized by whatever that bucket happens to say, so a new GET route added
+// under one silently inherits it -- the same trap the mutating-route guards above
+// close for POST and DELETE. The buckets are fine as a floor; a route should not
+// rely on them.
+//
+// Routes that resolve through a bucket today are listed here, each with the reason
+// it is acceptable, so adding one is a visible decision. Do not add a route to make
+// this test green without that reason.
+const GET_BUCKET_ALLOWLIST = new Map([
+  // (filled in below)
+]);
+
+function handleApiBody(source) {
+  const start = source.indexOf("async function handleApi(req, res) {");
+  assert.ok(start > 0, "handleApi was not found -- this guard would silently pass");
+  let depth = 0;
+  for (let i = source.indexOf("{", start); i < source.length; i++) {
+    if (source[i] === "{") depth++;
+    else if (source[i] === "}" && --depth === 0) return source.slice(start, i);
+  }
+  throw new Error("handleApi body was not parseable");
+}
+
+// A dispatch line serves GET when it carries no method guard, or a guard for GET.
+// Lines guarded only for another method are skipped, as are lines that mention no path.
+function dispatchedGetPaths(source) {
+  const exact = new Set();
+  const patterns = new Set();
+  let skippedPatterns = 0;
+  for (const line of handleApiBody(source).split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("if (path")) continue;
+    const guards = [...trimmed.matchAll(/req\.method === "([A-Z]+)"/g)].map((m) => m[1]);
+    if (guards.length && !guards.includes("GET")) continue;
+    for (const m of trimmed.matchAll(/path === "(\/api\/[^"]*)"/g)) exact.add(m[1]);
+    for (const m of trimmed.matchAll(/path\.match\(\/\^([^$]+)\$\/\)/g)) {
+      // Turn the pattern into one sample path; anything fancier than a plain
+      // segment placeholder is counted, not guessed at.
+      const sample = m[1].replace(/\\//g, "/").replace(/\[\^\/\]\+/g, "sample").replace(/\d\+/g, "1");
+      if (/[\()[\]?|*+{}]/.test(sample)) skippedPatterns++;
+      else patterns.add(sample);
+    }
+  }
+  return { paths: [...exact, ...patterns].sort(), skippedPatterns };
+}
+
+// Explicit = its own ROUTE_ACTIONS entry, or a method-aware pattern entry. Resolving
+// only through REGEX_ACTIONS / REGEX_ACTIONS_BY_METHOD prefix buckets is not.
+function hasExplicitGetAction(path) {
+  if (Object.hasOwn(ROUTE_ACTIONS, `GET ${path}`)) return true;
+  return REGEX_ACTIONS_BY_METHOD_PATTERN.some(({ method, pattern }) => method === "GET" && pattern.test(path));
+}
+
+test("parity: every GET route has an explicit action, not only a generic prefix bucket", () => {
+  const { paths, skippedPatterns } = dispatchedGetPaths(serverSrc);
+  assert.ok(paths.length > 100, `Expected >100 GET routes, found ${paths.length}`);
+  assert.ok(skippedPatterns < 20, `${skippedPatterns} route patterns could not be sampled -- the extractor needs updating`);
+
+  const viaBucket = [];
+  for (const path of paths) {
+    if (path.startsWith(DISCORD_PREFIX) || PUBLIC_EXACT.includes(path)) continue;
+    // Unresolved routes (null) are the first parity test's business.
+    if (!actionForRoute(path, "GET")) continue;
+    if (!hasExplicitGetAction(path) && !GET_BUCKET_ALLOWLIST.has(path)) viaBucket.push(`GET ${path} -> ${actionForRoute(path, "GET")}`);
+  }
+  assert.deepEqual(viaBucket, [], `GET route(s) authorized only by a prefix bucket:\n  ${viaBucket.join("\n  ")}`);
+
+  // An allowlist entry that no longer applies hides nothing but rots: drop it.
+  const stale = [...GET_BUCKET_ALLOWLIST.keys()].filter((path) => !paths.includes(path) || hasExplicitGetAction(path));
+  assert.deepEqual(stale, [], `allowlist entries that are no longer bucket-only GET routes: ${stale.join(", ")}`);
+});
