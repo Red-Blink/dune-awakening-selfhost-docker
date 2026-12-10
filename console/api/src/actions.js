@@ -242,19 +242,19 @@ export const ROUTE_ACTIONS = {
   // is denied and no API key can reach. The routes below that change this
   // feature's state are owner-only for the same reason.
   "GET /api/settings/discord-bot":              "settings:discord-bot-read",
-  // Real UAT finding (2026-09-10): the 3-step wizard's early choice-persist
+  // Usability finding: the 3-step wizard's early choice-persist
   // -- no restart, so same tier as enable/role-ids (see the correction
   // above: that tier is owner-only on this branch, not admin-reachable).
   "POST /api/settings/discord-bot/choice":      "updates:apply",
   "POST /api/settings/discord-bot/enable":      "updates:apply",
   "POST /api/settings/discord-bot/role-ids":    "updates:apply",
   "POST /api/settings/discord-bot/regenerate-token": "settings:discord-bot-regenerate-token",
-  // Real UAT finding (2026-09-09): the explicit restart trigger split out
+  // Usability finding: the explicit restart trigger split out
   // of /enable and /role-ids above -- same action as both, since it's the
   // second half of the exact same "apply this pending settings change"
   // capability those two routes already require.
   "POST /api/settings/discord-bot/restart":     "updates:apply",
-  // Real UAT finding (2026-09-09, "I see no path to remove the bot"): a
+  // Usability finding: a
   // destructive, hard-to-reverse action (invalidates the live token, wipes
   // role-ID mappings including admin-tier ones) -- owner-only, same tier
   // restriction as settings:discord-bot-regenerate-token above, via its own
@@ -262,7 +262,7 @@ export const ROUTE_ACTIONS = {
   // wildcard already in policy.js, same as regenerate-token, with no new
   // policy.js entry needed).
   "POST /api/settings/discord-bot/disable":     "settings:discord-bot-disable",
-  // Real UAT finding (2026-09-09): the hosted-bot connection's own,
+  // Usability finding: the hosted-bot connection's own,
   // independent Discord Application config -- see server.js's own comment
   // on these 2 routes for why they're separate from Settings -> Discord
   // OAuth. Originally mapped to updates:apply, same as enable/role-ids/

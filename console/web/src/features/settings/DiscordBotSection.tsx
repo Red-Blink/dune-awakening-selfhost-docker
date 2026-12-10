@@ -57,7 +57,7 @@ function loadConfirmationPoll(): { confirmationId: string; deadline: number } | 
 // post-resolution grace window (mentat#356). see design doc §13.3.
 const CONFIRMATION_POLL_INTERVAL_MS = 10 * 1000;
 const CONFIRMATION_POLL_BUDGET_MS = 20 * 60 * 1000;
-// Real UAT finding (2026-09-09): nothing in this wizard ever told the
+// Usability finding: nothing in this wizard ever told the
 // operator that inviting the hosted bot (Sahir Venn) to their own Discord
 // server is a separate, required, external step. "Connect to hosted
 // bot" below only verifies guild ownership and registers with mentat, it
@@ -89,7 +89,7 @@ function buildMentatBotInviteUrl(clientId: string): string {
 const DISCORD_POPUP_WIDTH = 500;
 const DISCORD_POPUP_HEIGHT = 800;
 
-// Real UAT finding (2026-09-11): with no left/top given, browsers place a
+// Usability finding: with no left/top given, browsers place a
 // new popup wherever they see fit (often flush to a screen corner, not
 // relative to the browser window the operator is actually looking at) --
 // centers it within the CURRENT browser window instead (screenX/screenY +
@@ -176,7 +176,7 @@ function DiscordBotSectionContent() {
   // Enable, since the backend's getState() never returns this (finding #1,
   // Layer 3 review).
   const [choice, setChoice] = useState<Choice>(() => loadPersistedChoice());
-  // Real UAT finding (2026-09-09): an earlier version of this component
+  // Usability finding: an earlier version of this component
   // auto-skipped straight to step 2 whenever a choice was already
   // persisted from an earlier visit, on the theory that reloading
   // mid-setup shouldn't force re-picking hosted/self-hosted. In practice
@@ -303,7 +303,7 @@ function DiscordBotSectionContent() {
   // guarantee correctness, but it forces the operator to consciously
   // confirm the step rather than silently skip past it.
   const [botInviteAcknowledged, setBotInviteAcknowledged] = useState(false);
-  // Real UAT finding (2026-09-09): "Authorize" needs its own,
+  // Usability finding: "Authorize" needs its own,
   // independent Discord Application. deliberately separate from Settings
   // -> Discord OAuth's console-sign-in credentials ("we have OAuth without
   // bot and bot without OAuth"). oauthClientId/oauthRedirectUri are
@@ -315,7 +315,7 @@ function DiscordBotSectionContent() {
   const [oauthConfigured, setOAuthConfigured] = useState(false);
   const [oauthSaving, setOAuthSaving] = useState(false);
   const [oauthSaveResult, setOAuthSaveResult] = useState("");
-  // Real UAT finding (2026-09-10): 3-step wizard redesign. "Add bot to
+  // Usability finding: 3-step wizard redesign. "Add bot to
   // Discord" is now step 1, ahead of role config and the restart, but
   // registering a guild with mentat requires the console's own adapter
   // token to already exist (tokenConfigured). Picking "Hosted bot" now
@@ -661,7 +661,7 @@ function DiscordBotSectionContent() {
   // updateChoice() instead, since that view isn't part of the step-1..3
   // wizard at all.
   //
-  // Real UAT finding (2026-09-10): "Hosted bot" now STAYS on step 1 --
+  // Usability finding: "Hosted bot" now STAYS on step 1 --
   // step 1's own content switches from the picker to "Add bot to Discord"
   // (see the render below), matching the operator's own requested step
   // order (add bot -> configure roles -> restart) instead of the previous
@@ -757,13 +757,13 @@ function DiscordBotSectionContent() {
       setPlayerRoleIds(draft?.player ?? nextState.roleIds.player.join(", "));
       setModeratorRoleIds(draft?.moderator ?? nextState.roleIds.moderator.join(", "));
       setAdminRoleIds(draft?.admin ?? nextState.roleIds.admin.join(", "));
-      // Real UAT finding (2026-09-09): same reasoning as role IDs above --
+      // Usability finding: same reasoning as role IDs above --
       // don't clobber an in-progress edit of the hosted-bot connection's
       // own OAuth config on an unrelated refresh(). The client secret
       // itself is never returned by the server, so there's nothing to
       // repopulate there regardless.
       setOAuthClientId(nextState.hostedBotOAuthClientId || "");
-      // Real UAT finding (2026-09-10): "why are we asking for Redirect URI
+      // Usability finding: "why are we asking for Redirect URI
       //. we're hosting the bot, we know the redirect URL." The PATH is
       // fixed by this route's own code; only the domain varies per
       // self-hosted install, and the browser's current origin already is
@@ -903,7 +903,7 @@ function DiscordBotSectionContent() {
     }
   }
 
-  // Real UAT finding (2026-09-09): "I see no path to remove the bot" --
+  // Usability finding: "I see no path to remove the bot" --
   // this feature shipped Enable/Save Roles/Regenerate Token but no way
   // back to "never configured."
   async function handleDisable() {
@@ -926,7 +926,7 @@ function DiscordBotSectionContent() {
       if (outcome !== "confirm") return;
 
       await discordAdapterSettingsApi.disable();
-      // Real UAT finding (2026-09-10): disable() clears deploymentChoice
+      // Usability finding: disable() clears deploymentChoice
       // server-side, but refresh()'s own sync deliberately never clobbers
       // this client-side value with a null/empty server response (that
       // protection exists to avoid wiping an unsaved in-progress choice
@@ -945,7 +945,7 @@ function DiscordBotSectionContent() {
     }
   }
 
-  // Real UAT finding (2026-09-09): "we have OAuth without bot and bot
+  // Usability finding: "we have OAuth without bot and bot
   // without OAuth". the hosted-bot connection's own, independent Discord
   // Application config. Maintainer review finding (upstream PR #215): the
   // oauth-config/oauth-secret routes now mirror straight into the running
@@ -1160,7 +1160,7 @@ function DiscordBotSectionContent() {
     );
   }
 
-  // Real UAT finding (2026-09-10): shared between wizard step 1 ("Add bot
+  // Usability finding: shared between wizard step 1 ("Add bot
   // to Discord", first-time setup) and the post-setup management view
   // (phase === "enabled"). operators need to redo this after initial
   // setup too (re-invite after being kicked, reconnect after
@@ -1180,7 +1180,7 @@ function DiscordBotSectionContent() {
       <div className="bot-manual-connection">
         <fieldset className="settings-hosted-bot-oauth-config">
           <legend>Application Details</legend>
-          {/* Real UAT finding (2026-09-09): "we have OAuth without bot
+          {/* Usability finding: "we have OAuth without bot
               and bot without OAuth". this Discord Application is
               specific to the hosted-bot connection and deliberately
               independent of Settings -> Discord OAuth's console-sign-in
@@ -1264,7 +1264,7 @@ function DiscordBotSectionContent() {
       {phase === "disabled" && (
         <div className="settings-wizard">
           <ol className="settings-wizard-progress" aria-label="Bot Setup Progress">{["Connect Bot", "Access Roles", "Enable Bot"].map((label, index) => <li key={label} aria-current={wizardStep === index + 1 ? "step" : undefined}><span>{index + 1}</span>{label}</li>)}</ol>
-          {/* Real UAT finding: landing directly on step 2 (a choice
+          {/* Usability finding: landing directly on step 2 (a choice
               persisted from an earlier visit skips step 1 entirely, see
               the wizardStep useState initializer) gave no indication
               anywhere on this page of which choice was actually active --
@@ -1294,7 +1294,7 @@ function DiscordBotSectionContent() {
             </p>
           )}
 
-          {/* Real UAT finding (2026-09-10): "wizard steps: 1) add bot to
+          {/* Usability finding: "wizard steps: 1) add bot to
               discord, 2) configure roles, 3) restart". step 1's own
               content now depends on `choice`, not just `wizardStep`:
               nothing picked yet shows the original picker; "Hosted bot"
@@ -1333,7 +1333,7 @@ function DiscordBotSectionContent() {
                   {/* Design doc §9 Option B: the old, independent-Discord-
                       Application flow is not removed yet. kept reachable
                       here as an opt-in fallback, no longer the default
-                      (real UAT finding: it was previously shown
+                      (usability finding: it was previously shown
                       unconditionally, with fields most operators never
                       needed). */}
                   <details className="settings-hosted-bot-advanced" ref={advancedDetailsRef}>

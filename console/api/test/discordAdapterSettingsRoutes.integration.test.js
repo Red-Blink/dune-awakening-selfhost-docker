@@ -156,7 +156,7 @@ test("an authenticated owner session can read, enable, update role IDs, and rege
       csrf: session.csrf,
       body: { playerRoleIds: "111111111111111111", moderatorRoleIds: "", adminRoleIds: "" }
     });
-    // Real UAT finding (2026-09-09): /enable used to also queue the
+    // Usability finding: /enable used to also queue the
     // restart task (202) in the same request that mints the token -- it
     // now only persists config and mints the token (200), so the caller
     // (the console UI) can reveal the token before deciding when to
@@ -253,7 +253,7 @@ test("POST /enable and /role-ids preserve a tier's existing role IDs when that f
   }
 });
 
-// Code-review finding on the fix above (dune-awakening-selfhost-docker#872
+// Review finding on the fix above (dune-awakening-selfhost-docker#872
 // fix PR): the new `"field" in body` checks throw a TypeError when the
 // parsed JSON body is a valid-but-non-object value (readJsonBody() only
 // special-cases a genuinely EMPTY body as `{}`), which previously leaked a
@@ -295,7 +295,7 @@ test("POST /enable and /role-ids degrade gracefully (no 500) when the request bo
   }
 });
 
-// Code-review finding, round 2 (dune-awakening-selfhost-docker#872 fix PR):
+// Review finding, round 2 (dune-awakening-selfhost-docker#872 fix PR):
 // discordRoleMappingFromEnv() never validated .env-sourced role IDs against
 // SNOWFLAKE_PATTERN (this UI predates that validator) -- a legacy or
 // manually-edited .env entry that doesn't match the pattern must not block
@@ -331,7 +331,7 @@ test("POST /role-ids does not re-validate a legacy, already-invalid .env role-ID
   }
 });
 
-// Real UAT finding (2026-09-09, "I see no path to remove the bot"): this
+// Usability finding: this
 // feature previously had no way back to "never configured" once enabled.
 test("POST /api/settings/discord-bot/disable fully resets an enabled adapter back to never-configured, and is recorded in the real audit log", async () => {
   const port = await getFreePort();
@@ -418,7 +418,7 @@ test("POST /api/settings/discord-bot/restart is a synchronous no-op that is stil
   }
 });
 
-// Real UAT finding (2026-09-10): the 3-step wizard redesign's step 1 ("Add
+// Usability finding: the 3-step wizard redesign's step 1 ("Add
 // bot to Discord") needs deploymentChoice persisted immediately on picking
 // "Hosted bot" -- before role IDs or the adapter is enabled -- so the
 // hosted-bot OAuth routes' deploymentChoice gate passes in time.

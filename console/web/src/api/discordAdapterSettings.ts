@@ -17,7 +17,7 @@ export type DiscordBotSettingsState = {
   // in-memory React state is gone.
   hostedBotConnectedGuildId?: string | null;
   hostedBotConnectedGuildName?: string | null;
-  // Real UAT finding (2026-09-09): "Connect to hosted bot" needs its own,
+  // Usability finding: "Connect to hosted bot" needs its own,
   // independent Discord Application -- deliberately separate from Settings
   // -> Discord OAuth's console-sign-in credentials ("we have OAuth without
   // bot and bot without OAuth"). Client ID/Redirect URI are safe to show
@@ -40,7 +40,7 @@ export type DiscordBotSettingsState = {
 
 export const discordAdapterSettingsApi = {
   getState: () => api<DiscordBotSettingsState>("/api/settings/discord-bot"),
-  // Real UAT finding (2026-09-09): enable() used to also trigger the
+  // Usability finding: enable() used to also trigger the
   // console restart in the same call, so a freshly-minted token could
   // only ever be shown at the exact moment the restart was already under
   // way. It now only persists config (.env + token file) and mints the
@@ -66,13 +66,13 @@ export const discordAdapterSettingsApi = {
   // route is kept as a pure confirmation no-op (still audited) rather than
   // removed outright, so this call still has something real to reach.
   restart: () => post<{ ok: boolean; applied?: boolean }>("/api/settings/discord-bot/restart", {}),
-  // Real UAT finding (2026-09-09, "I see no path to remove the bot"):
+  // Usability finding:
   // resets the adapter back to "never configured" (see
   // disableDiscordBotAdapter()'s own comment in adapterSettings.js for
   // exactly what it wipes). Like enable(), does not restart itself --
   // the caller follows up with restart() once ready.
   disable: () => post<{ ok: boolean }>("/api/settings/discord-bot/disable", {}),
-  // Real UAT finding (2026-09-09): the hosted-bot connection's own,
+  // Usability finding: the hosted-bot connection's own,
   // independent Discord Application config -- see this file's own
   // DiscordBotSettingsState comment for why it's separate from Settings ->
   // Discord OAuth. Split into config (non-secret) + secret the same way
@@ -81,7 +81,7 @@ export const discordAdapterSettingsApi = {
     post<{ ok: boolean }>("/api/settings/discord-bot/oauth-config", config),
   saveOAuthSecret: (secret: string) =>
     post<{ ok: boolean }>("/api/settings/discord-bot/oauth-secret", { secret }),
-  // Real UAT finding (2026-09-10): the 3-step wizard's step 1 ("Add bot to
+  // Usability finding: the 3-step wizard's step 1 ("Add bot to
   // Discord") needs deploymentChoice persisted immediately on picking
   // "Hosted bot" -- see server.js's own comment on this route for why.
   setChoice: (deploymentChoice: "hosted" | "self-hosted") =>

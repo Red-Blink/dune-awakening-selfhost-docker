@@ -67,7 +67,7 @@ test("login rate limiter bounds tracked clients without evicting the global coun
 test("login rate limiter: a completing success relieves the shared __global__ bucket so ordinary traffic never ratchets into a console-wide lockout", () => {
   let t = 1000;
   const limiter = createLoginRateLimiter({ maxAttempts: 99, globalMaxAttempts: 3, windowMs: 60000, blockMs: 5000, now: () => t });
-  // Regression for the code-review finding: recordFailure fed __global__ but
+  // Regression for the review finding: recordFailure fed __global__ but
   // recordSuccess never relieved it, so metered-but-legitimate steps (the 2FA
   // two-step first POST, OAuth denials) accumulated to a 15-minute lockout of
   // ALL sign-in that nothing cleared. Now each success decrements the bucket.

@@ -52,7 +52,7 @@ test("readDiscordBotSettingsState reports disabled with no role IDs when nothing
   assert.equal(state.tokenConfigured, false);
 });
 
-// Real UAT finding (2026-09-09): "Connect to hosted bot" needs its own,
+// Usability finding: "Connect to hosted bot" needs its own,
 // independent Discord Application -- deliberately separate from Settings
 // -> Discord OAuth's console-sign-in credentials ("we have OAuth without
 // bot and bot without OAuth"). readDiscordBotSettingsState() is where the
@@ -604,7 +604,7 @@ test("persistHostedBotConnectedGuild strips every shell metacharacter from an at
   delete process.env.DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME;
 });
 
-// Layer 2 audit finding (real, found by /code-review high on this exact
+// Layer 2 audit finding (real, found in review of this exact
 // fix, before merge): the first version of the new allowlist used `\s`
 // for whitespace, which also matches \n, \r, \t, \v, \f, and the Unicode
 // line/paragraph separators -- not just a literal space -- so a raw
@@ -712,7 +712,7 @@ test("updateDiscordBotRoleIds clears a previously-persisted hosted-bot connectio
   delete process.env.DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME;
 });
 
-// Real UAT finding (2026-09-10): the 3-step wizard redesign needs
+// Usability finding: the 3-step wizard redesign needs
 // deploymentChoice persisted the moment "Hosted bot" is picked -- before
 // role IDs or the adapter token exist -- so /oauth/start's gate passes in
 // time for the new step 1 ("Add bot to Discord"). Deliberately the

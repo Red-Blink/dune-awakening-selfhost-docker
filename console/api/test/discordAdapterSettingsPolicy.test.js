@@ -10,10 +10,10 @@ test("Discord Bot settings routes resolve to the expected actions", () => {
   assert.equal(actionForRoute("/api/settings/discord-bot/enable", "POST"), "updates:apply");
   assert.equal(actionForRoute("/api/settings/discord-bot/role-ids", "POST"), "updates:apply");
   assert.equal(actionForRoute("/api/settings/discord-bot/regenerate-token", "POST"), "settings:discord-bot-regenerate-token");
-  // Real UAT finding (2026-09-09): the restart trigger split out of
+  // Usability finding: the restart trigger split out of
   // /enable and /role-ids -- same action as both.
   assert.equal(actionForRoute("/api/settings/discord-bot/restart", "POST"), "updates:apply");
-  // Real UAT finding (2026-09-09, "I see no path to remove the bot") --
+  // Usability finding --
   // owner-only, same tier restriction as regenerate-token, via its own
   // distinct action name.
   assert.equal(actionForRoute("/api/settings/discord-bot/disable", "POST"), "settings:discord-bot-disable");
@@ -32,7 +32,7 @@ test("Discord Bot settings routes resolve to the expected actions", () => {
   // actual Discord identity/access token to whoever substituted it.
   assert.equal(actionForRoute("/api/settings/discord-bot/oauth-config", "POST"), "settings:discord-bot-oauth-config");
   assert.equal(actionForRoute("/api/settings/discord-bot/oauth-secret", "POST"), "settings:discord-bot-oauth-secret");
-  // Real UAT finding (2026-09-10): the 3-step wizard's early choice-persist.
+  // Usability finding: the 3-step wizard's early choice-persist.
   assert.equal(actionForRoute("/api/settings/discord-bot/choice", "POST"), "updates:apply");
 });
 
@@ -52,7 +52,7 @@ test("Discord Bot settings routes resolve to the expected actions", () => {
 // in this feature there, not just the two (regenerate-token, disable) fork
 // main scoped to owner-only. Asserting the real, current behavior here
 // rather than the fork-main assumption; this structural difference is
-// flagged explicitly in the upstream PR body per Requirement 19(c).
+// flagged explicitly in the upstream PR body.
 test("admin cannot enable the Discord adapter on tier1-upstream (updates:apply is owner-only there) and cannot regenerate its token either (settings:* denied)", () => {
   assert.equal(evaluate({ tier: "admin" }, "updates:apply"), false);
   assert.equal(evaluate({ tier: "admin" }, "settings:discord-bot-regenerate-token"), false);

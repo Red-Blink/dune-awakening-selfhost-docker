@@ -1,4 +1,4 @@
-// Real UAT finding (2026-09-09): "we have OAuth without bot and bot
+// Usability finding: "we have OAuth without bot and bot
 // without OAuth" -- the hosted-bot connection got its own, independent
 // Discord Application config (Client ID/Secret/Redirect URI), deliberately
 // separate from Settings -> Discord OAuth's console-sign-in credentials.

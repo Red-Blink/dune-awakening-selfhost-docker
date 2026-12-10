@@ -5,7 +5,7 @@
 # environment block -- despite six merged Tier 3 implementation phases, the
 # flag was unreachable in any real docker-compose deployment regardless of
 # what an operator set in .env. Found while E2E-testing #482/#484 on
-# dune-dev. This does not need Docker -- it just checks the compose YAML
+# a live console. This does not need Docker -- it just checks the compose YAML
 # text directly, so it runs anywhere this repo's tests already run.
 set -euo pipefail
 

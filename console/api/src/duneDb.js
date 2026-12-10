@@ -2053,7 +2053,7 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
   // to their own Discord account via `dune.discord_player_links`. Callers that
   // don't need scoping (owner/admin/moderator sessions) pass null, leaving
   // this filter a no-op -- identical to every other tier's existing behavior.
-  // /code-review high finding (2026-09-24): explicit null/undefined check,
+  // Review finding: explicit null/undefined check,
   // not truthiness -- player_controller_id = 0 is a real, distinct-from-NULL
   // sentinel elsewhere in this schema (see the coalesce(...,0)/nullif(...,0)
   // handling for it in this same file), so a bare `if (onlyPlayerControllerId)`
@@ -2570,8 +2570,8 @@ export async function getPlayerGuildId(db, playerControllerId) {
   const id = Number(playerControllerId);
   if (!Number.isFinite(id) || id <= 0) return null;
   if (!(await tableExists(db, "guild_members"))) return null;
-  // Resolved dynamically, not hardcoded to "player_id" (/code-review high
-  // finding, 2026-09-24), matching guildMembers()'s own column-resolution a
+  // Resolved dynamically, not hardcoded to "player_id" (review
+  // finding), matching guildMembers()'s own column-resolution a
   // few lines down -- an install whose guild_members table names this column
   // differently (player_controller_id/actor_id/account_id/player_pawn_id)
   // would otherwise 500 on every own-guild-scoped request instead of the

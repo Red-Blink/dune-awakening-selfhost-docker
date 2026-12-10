@@ -732,8 +732,8 @@ const server = createServer(async (req, res) => {
   }
   if (config.allowedIps.length) {
     // Resolved once by clientIpOf(): a signed project-TLS identity wins; otherwise the
-    // CONSOLE_TRUSTED_PROXY_IPS-aware resolution the login limiter uses (/code-review
-    // high finding, 2026-09-24: the raw socket address made ADMIN_ALLOWED_IPS unusable
+    // CONSOLE_TRUSTED_PROXY_IPS-aware resolution the login limiter uses (review
+    // finding: the raw socket address made ADMIN_ALLOWED_IPS unusable
     // behind a reverse proxy).
     const remoteIp = clientIpOf(req);
     if (!config.allowedIps.includes(remoteIp)) {
@@ -2595,7 +2595,7 @@ async function handleApi(req, res) {
   if (path === "/api/settings/discord-bot" && req.method === "GET") {
     return json(res, 200, readDiscordBotSettingsState(config));
   }
-  // Code-review finding (dune-awakening-selfhost-docker#872 fix PR): both
+  // Review finding (dune-awakening-selfhost-docker#872 fix PR): both
   // /enable and /role-ids below need the same "non-object body -> {}" guard
   // and the same "field omitted from body -> keep the tier's current value"
   // fallback, 3 times each (player/moderator/admin). Sharing these two
@@ -2604,7 +2604,7 @@ async function handleApi(req, res) {
   function normalizeSettingsBody(parsedBody) {
     return parsedBody && typeof parsedBody === "object" && !Array.isArray(parsedBody) ? parsedBody : {};
   }
-  // Code-review finding (dune-awakening-selfhost-docker#872 fix PR, round
+  // Review finding (dune-awakening-selfhost-docker#872 fix PR, round
   // 2): the previous version of this helper re-ran the OMITTED field's
   // current value back through validateDiscordRoleIds(). That's wrong --
   // discordRoleMappingFromEnv() never validated .env-sourced role IDs
@@ -2618,7 +2618,7 @@ async function handleApi(req, res) {
     if (!(fieldName in body)) return { ok: true, roleIds: currentTierIds };
     return validateDiscordRoleIds(body[fieldName]);
   }
-  // Real UAT finding (2026-09-10): the 3-step wizard redesign needs
+  // Usability finding: the 3-step wizard redesign needs
   // deploymentChoice persisted the moment the operator picks "Hosted bot",
   // before role config or the actual restart (step 1 is now "Add bot to
   // Discord", which needs the hosted-bot OAuth routes' deploymentChoice
@@ -2678,7 +2678,7 @@ async function handleApi(req, res) {
     // settings:discord-bot-regenerate-token action exists to reserve.
     const result = await applyDiscordBotEnableRequest(config, { player: player.roleIds, moderator: moderator.roleIds, admin: admin.roleIds }, { deploymentChoice: body.deploymentChoice });
     audit(config, req, "settings.discord-bot.enable", { playerCount: player.roleIds.length, moderatorCount: moderator.roleIds.length, adminCount: admin.roleIds.length, tokenMinted: result.tokenMinted });
-    // Real UAT finding (2026-09-09): this used to also call tasks.create()
+    // Usability finding: this used to also call tasks.create()
     // here, restarting the console in the same request that mints the
     // token -- by the time the frontend could show the token, the restart
     // was already under way (tasks.create() dispatches via
@@ -2755,7 +2755,7 @@ async function handleApi(req, res) {
     audit(config, req, "settings.discord-bot.token-regenerated", {});
     return json(res, 200, { ok: true, token }, { "cache-control": "no-store" });
   }
-  // Real UAT finding (2026-09-09, "I see no path to remove the bot"): this
+  // Usability finding: this
   // feature previously had Enable/Save Role IDs/Regenerate Token but no way
   // back to "never configured." Persists the reset (see
   // disableDiscordBotAdapter()'s own comment for exactly what it wipes);
@@ -2767,12 +2767,11 @@ async function handleApi(req, res) {
     audit(config, req, "settings.discord-bot.disabled", {});
     return json(res, 200, { ok: true });
   }
-  // Real UAT finding (2026-09-09): "Connect to hosted bot" originally
+  // Usability finding: "Connect to hosted bot" originally
   // reused the console-sign-in Discord Application's Client ID/Secret
-  // (Settings -> Discord OAuth) on a second redirect URI -- the operator
-  // objected directly that these are unrelated capabilities and neither
-  // should require the other configured ("we have OAuth without bot and
-  // bot without OAuth"). These 2 routes configure a fully independent
+  // (Settings -> Discord OAuth) on a second redirect URI, but these are
+  // unrelated capabilities and neither should require the other configured.
+  // These 2 routes configure a fully independent
   // Discord Application for the hosted-bot connection specifically, kept
   // under Settings -> Discord Bot (this same route namespace), not
   // Settings -> Discord OAuth. Split into config (this route) + secret
@@ -2912,11 +2911,11 @@ async function handleApi(req, res) {
       return html(res, 403, oauthErrorPage("This console isn't configured for the hosted bot."));
     }
     if (!config.discordHostedBotOAuthClientId || !config.discordHostedBotOAuthClientSecret || !config.discordHostedBotOAuthRedirectUri) {
-      // Real UAT finding (2026-09-09): this used to say "Set up Discord
-      // sign-in (Settings -> Discord OAuth)" -- the operator objected
-      // directly that console sign-in and the hosted-bot connection are
-      // unrelated capabilities, and shouldn't be presented (or configured)
-      // as if one depends on the other. This now has its own fully
+      // Usability finding: this used to say "Set up Discord
+      // sign-in (Settings -> Discord OAuth)" -- but console
+      // sign-in and the hosted-bot connection are unrelated capabilities,
+      // and shouldn't be presented (or configured) as if one depends on the
+      // other. This now has its own fully
       // independent Discord Application credentials (see config.js's own
       // comment on discordHostedBotOAuthClientId), configured in Settings
       // -> Discord Bot, not Settings -> Discord OAuth.
@@ -3521,8 +3520,8 @@ async function addonBridgeRoute(req, res, path) {
     audit(config, req, "addons.bridge", { id, ok: false, reason: "Addon retired; use native Market Bot" });
     return json(res, 410, { error: "EDA Exchange Bot has been retired. Use Exchange > Market Bot in the console." });
   }
-  // Same trusted-proxy resolution as the login limiter (/code-review high
-  // finding, 2026-09-24) -- otherwise every addon-bridge caller behind a
+  // Same trusted-proxy resolution as the login limiter (review
+  // finding) -- otherwise every addon-bridge caller behind a
   // reverse proxy shares one rate-limit bucket keyed to the proxy's own IP.
   const clientIp = remoteIpOf(req);
   const key = `${id}:${clientIp}`;
@@ -6767,7 +6766,7 @@ async function playerIdentityForBan(playerId) {
 async function resolveOwnPlayerScope(discordUserId) {
   const linked = await duneDb.getLinkedPlayer(db, discordUserId);
   if (!linked) return { linked: false, playerControllerId: null, guildId: null };
-  // /code-review high finding (2026-09-24): this was passing the pawn/actor
+  // Review finding: this was passing the pawn/actor
   // id (linked.player_pawn_id), but dune.guild_members.player_id is keyed by
   // the player CONTROLLER id, not the pawn/actor id -- confirmed via
   // addFactionReputation's landsraad-contribution join a few hundred lines up
@@ -6814,7 +6813,7 @@ async function playerBanRoute(req, res, path) {
   if (!["GET", "POST", "DELETE"].includes(req.method || "GET")) return json(res, 405, { error: "Method not allowed" });
   if (req.method !== "GET" && !applyMutationRateLimit(req, res, `players.${req.method === "POST" ? "ban" : "unban"}`)) return;
   const playerId = decodeURIComponent(path.split("/")[3]);
-  // /code-review high finding (2026-09-24): unlike the other by-id player
+  // Review finding: unlike the other by-id player
   // sub-resource routes fixed in this same pass, this one's GET branch had
   // no own-record check -- POST/DELETE are already blocked for the `player`
   // tier at the policy layer (players:mutate isn't granted), but GET falls
@@ -10214,7 +10213,7 @@ function mockCommand(operation) {
 }
 
 // Best-effort client address, IPv4-mapped IPv6 unwrapped. No X-Forwarded-For
-// handling (/code-review high finding, 2026-09-24): a verified project-TLS
+// handling (review finding): a verified project-TLS
 // identity or CONSOLE_TRUSTED_PROXY_IPS resolves the caller instead of the proxy. Per-key limits are unaffected: they key
 // on the key id, not on this.
 function remoteIpOf(req) {

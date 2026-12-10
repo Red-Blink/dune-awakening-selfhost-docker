@@ -1588,7 +1588,7 @@ register(${JSON.stringify(`data:text/javascript,${encodeURIComponent(OPEN_UPDATE
   }
 });
 
-// Real UAT finding (2026-09-09, "I see no path to remove the bot"): same
+// Usability finding: same
 // harness and reasoning as the admin-role-id-change 403 test directly
 // above, for the new owner-only POST /api/settings/discord-bot/disable
 // route -- discordAdapterSettingsPolicy.test.js already proves

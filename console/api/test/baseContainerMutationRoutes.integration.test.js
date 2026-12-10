@@ -366,7 +366,7 @@ test("real HTTP: give-item refuses to reach a refining-group container", async (
       quantity: 20
     });
     assert.equal(status, 400);
-    // CORRECTED 2026-08-19 (code-review follow-up, issue #347): this group
+    // Corrected (review follow-up, issue #347): this group
     // check used to run in baseContainerOwnedStorageId (server.js), which
     // shared one generic "given or filled into" wording across Give and
     // Fill. It now runs inside resolveOwnedStorageContainer (duneDb.js),

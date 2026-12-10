@@ -72,7 +72,7 @@ export function readDiscordBotSettingsState(config) {
     deploymentChoice: normalizeDeploymentChoice(process.env[MANAGED_ENV_KEYS.deploymentChoice] || null),
     hostedBotConnectedGuildId: process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildId] || null,
     hostedBotConnectedGuildName: process.env[MANAGED_ENV_KEYS.hostedBotConnectedGuildName] || null,
-    // Real UAT finding (2026-09-09): "Connect to hosted bot" needs its own,
+    // Usability finding: "Connect to hosted bot" needs its own,
     // independent Discord Application (Client ID/Secret/Redirect URI) --
     // deliberately NOT the console-sign-in one (Settings -> Discord OAuth).
     // The Client ID and Redirect URI are safe to return (same non-secret
@@ -141,7 +141,7 @@ export function readDiscordBotSettingsState(config) {
 // (`$`, backtick, parens, brackets, braces, quotes, `;`, `|`, `&`, `<`,
 // `>`, `\`, `=`, `~`, `*` are all excluded by construction, not by name).
 //
-// Layer 2 audit finding (real, found by /code-review high on this exact
+// Layer 2 audit finding (real, found in review of this exact
 // PR before merge): the first version of this allowlist used `\s` for
 // whitespace, which in JS regex also matches \n, \r, \t, \v, \f, and the
 // Unicode line/paragraph separators U+2028/U+2029 -- not just a literal
@@ -353,7 +353,7 @@ async function enableAdapterNow(config, roleIdsByTier, options) {
 }
 
 // disableDiscordBotAdapter: the counterpart to enableDiscordBotAdapter()
-// above -- a real UAT finding (2026-09-09, "I see no path to remove the
+// above -- a usability finding (2026-09-09, "I see no path to remove the
 // bot") that this feature shipped an Enable/Save/Regenerate surface but no
 // way back to "never configured" at all. Fully resets every MANAGED_ENV_KEYS
 // value this feature owns, rather than a soft toggle that leaves the old
@@ -479,7 +479,7 @@ async function updateRoleIdsNow(config, roleIdsByTier, options) {
   return { ok: true };
 }
 
-// setDeploymentChoice: real UAT finding (2026-09-10) -- the 3-step wizard
+// setDeploymentChoice: usability finding -- the 3-step wizard
 // redesign needs deploymentChoice persisted server-side the moment the
 // operator picks "Hosted bot", BEFORE role IDs are entered or the adapter
 // is enabled, so /oauth/start's deploymentChoice gate passes in time for

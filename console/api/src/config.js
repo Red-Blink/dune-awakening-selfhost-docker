@@ -393,13 +393,11 @@ export function loadConfig() {
     discordOAuthClientId: process.env.DISCORD_OAUTH_CLIENT_ID || "",
     discordOAuthClientSecret: readInlineOrFile(process.env.DISCORD_OAUTH_CLIENT_SECRET, resolve(secretsDir, "discord-oauth-client-secret.txt")),
     discordOAuthRedirectUri: process.env.DISCORD_OAUTH_REDIRECT_URI || "",
-    // Real UAT finding (2026-09-09): "Connect to hosted bot" originally
+    // Usability finding: "Connect to hosted bot" originally
     // reused discordOAuthClientId/discordOAuthClientSecret above (the
-    // console-sign-in app), on a second registered redirect URI -- the
-    // operator objected directly: console sign-in and the hosted-bot
-    // connection are unrelated capabilities and must each work without the
-    // other configured at all ("we have OAuth without bot and bot without
-    // OAuth"). These are now a fully independent Discord Application's
+    // console-sign-in app), on a second registered redirect URI. Console
+    // sign-in and the hosted-bot connection are unrelated capabilities and
+    // must each work without the other configured at all. These are now a fully independent Discord Application's
     // credentials -- an operator can configure hosted-bot-connect without
     // ever touching console sign-in, and vice versa. Same
     // readInlineOrFile()/secrets-file convention as the sign-in secret

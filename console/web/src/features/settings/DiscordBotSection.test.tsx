@@ -98,7 +98,7 @@ describe("DiscordBotSection", () => {
     mockApi.mockResolvedValue({ enabled: false, roleIds: { player: [], moderator: [], admin: [] }, tokenConfigured: false } as never);
     render(<DiscordBotSection />);
     await screen.findByText(/Which are you using/i);
-    // Real UAT finding: clicking Self Hosted used to show zero guidance
+    // Usability finding: clicking Self Hosted used to show zero guidance
     // until well after Enable. Both explanations must be visible up front,
     // not gated behind a click.
     expect(screen.getByRole("button", { name: "Hosted Bot" })).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe("DiscordBotSection", () => {
     expect(screen.getByLabelText(/Player role ID \(optional\)/i)).toBeInTheDocument();
   });
 
-  // Real UAT finding: an earlier version of this wizard silently skipped
+  // Usability finding: an earlier version of this wizard silently skipped
   // step 1 whenever a choice was already persisted from an earlier visit
   // -- the operator never saw the "which are you using" prompt at all on
   // a fresh page load, with no indication anywhere of which choice had
@@ -405,7 +405,7 @@ describe("DiscordBotSection", () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith("the-plaintext-token"));
   });
 
-  // Real UAT finding (2026-09-10): 3-step wizard redesign -- picking
+  // Usability finding: 3-step wizard redesign -- picking
   // "Hosted bot" now persists deploymentChoice AND silently mints the
   // adapter token immediately (no separate step-3 "Enable" click for the
   // hosted path at all -- step 3 is "Save & Restart" instead, see the
@@ -621,10 +621,10 @@ describe("DiscordBotSection", () => {
     expect(screen.getByRole("button", { name: /Authorize/i })).toBeInTheDocument();
   });
 
-  // Real UAT finding (2026-09-09): "step 3 generated the token and just
+  // Usability finding: "step 3 generated the token and just
   // restarted without my input or acknowledge[ment] -- I think it should
   // pause, let user know that a restart is needed and start a timer to
-  // restart as well as provide a button to restart." Follow-up UAT finding,
+  // restart as well as provide a button to restart." Follow-up usability finding,
   // same day: minting the token and restarting used to happen in the same
   // request, so the token could only ever appear at the exact moment the
   // restart was already under way -- no real window to copy it first.
@@ -652,7 +652,7 @@ describe("DiscordBotSection", () => {
     expect(await screen.findByDisplayValue("abc")).toBeInTheDocument();
   });
 
-  // Real UAT finding (2026-09-09): "I see no path to remove the bot" -- this
+  // Usability finding: "I see no path to remove the bot" -- this
   // feature had Enable/Save Roles/Regenerate Token but no way back to
   // "never configured." These three tests cover the confirm gate, the
   // countdown-then-restart sequencing (same pattern as Save Roles -- no
@@ -702,7 +702,7 @@ describe("DiscordBotSection", () => {
     expect(mockPost).toHaveBeenCalledWith("/api/settings/discord-bot/choice", { deploymentChoice: "self-hosted" });
   });
 
-  // Real UAT finding (2026-09-09): "why can't we add [inviting the bot] to
+  // Usability finding: "why can't we add [inviting the bot] to
   // the wizard? click the button, a window pops, add to discord happens,
   // window closes and back to wizard?" -- nothing in this wizard ever told
   // the operator that inviting the bot to their Discord server is a
@@ -713,7 +713,7 @@ describe("DiscordBotSection", () => {
   // uses). These tests cover the popup opening with the real invite link,
   // and the "welcome back" acknowledgement once the operator closes it --
   // in both the wizard's step 1 and the already-enabled management view.
-  // Real UAT finding (2026-09-10): "Add to Discord" now lives inside wizard
+  // Usability finding: "Add to Discord" now lives inside wizard
   // step 1's "Add bot to Discord" content (choice === "hosted"), not on the
   // raw picker -- reaching it requires picking "Hosted bot" first, which
   // silently persists the choice and mints the adapter token in the
@@ -1242,7 +1242,7 @@ describe("DiscordBotSection", () => {
     });
   });
 
-  // Real UAT finding (2026-09-09): "we have OAuth without bot and bot
+  // Usability finding: "we have OAuth without bot and bot
   // without OAuth" -- the hosted-bot connection's own, independent
   // Discord Application config, shown whenever choice === "hosted",
   // deliberately separate from Settings -> Discord OAuth.
@@ -1281,7 +1281,7 @@ describe("DiscordBotSection", () => {
     expect(screen.queryByDisplayValue("a-real-looking-client-secret-value")).toBeNull();
   });
 
-  // Real UAT finding (2026-09-10): the wizard redesign moved "Add bot to
+  // Usability finding: the wizard redesign moved "Add bot to
   // Discord" to step 1 -- this now confirms the same independence a
   // different way: reaching step 1's Discord-connection content (and its
   // Add to Discord / Authorize buttons) never requires the
@@ -1300,7 +1300,7 @@ describe("DiscordBotSection", () => {
     expect(screen.getByRole("button", { name: /Authorize/i })).not.toBeDisabled();
   });
 
-  // Real UAT finding (2026-09-10): end-to-end coverage of the redesigned
+  // Usability finding: end-to-end coverage of the redesigned
   // 3-step order the operator asked for directly -- "1) add bot to
   // discord, 2) configure roles, 3) restart" -- as one continuous flow,
   // not just its individual pieces.
@@ -1390,7 +1390,7 @@ describe("DiscordBotSection", () => {
     expect(screen.queryByText(/copy it before leaving this page/i)).toBeNull();
   });
 
-  // Real UAT finding (2026-09-10): "why are we asking for Redirect URI --
+  // Usability finding: "why are we asking for Redirect URI --
   // we're hosting the bot, we know the redirect URL." The path is fixed by
   // the route's own code; only the domain varies per self-hosted install,
   // and the browser's current origin already is that domain in the common

@@ -176,7 +176,7 @@ export function createPendingRegistrationStore({
 // cookie never survives the Discord->console redirect on any default
 // install. Same root-cause class as this org's own documented incident
 // (a SameSite=Lax state cookie silently dropped across a cross-site
-// redirect, Strict Requirement 19(e)) -- fixed the same way oauth.js
+// redirect) -- fixed the same way oauth.js
 // already was: Secure is no longer conditional for a SameSite=None cookie.
 export function hostedBotOAuthStateCookie(value) {
   return `hosted_bot_oauth_state=${encodeURIComponent(value)}; HttpOnly; SameSite=None; Path=/api/integrations/discord/hosted-bot/oauth/callback; Max-Age=600; Secure`;
