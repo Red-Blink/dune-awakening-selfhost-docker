@@ -391,7 +391,7 @@ test("POST /api/settings/discord-bot/oauth-secret does not claim an old copy ove
     assert.doesNotMatch(error, /still overrides it/, "nothing is known about an old copy");
     assert.equal(readFileSync(join(tempDir, ...SECRET_FILE), "utf8"), "a-real-looking-client-secret-value\n");
     const rows = auditRows(tempDir).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
-    assert.equal(rows.find((r) => r.action === "settings.discord-bot.oauth-secret-updated")?.reason, "env_unreadable");
+    assert.equal(rows.find((r) => r.action === "settings.discord-bot.oauth-secret-updated")?.detail?.reason, "env_unreadable");
   } finally {
     await stopProcess(console_.child);
     rmSync(tempDir, { recursive: true, force: true });
