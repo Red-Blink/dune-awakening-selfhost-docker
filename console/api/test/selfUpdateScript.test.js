@@ -996,7 +996,7 @@ test("migrate_discord_role_ids_env skips a legacy value that is not a plain role
     extractShellFunction(source, "persist_env_file_value"),
     extractShellFunction(source, "migrate_discord_role_ids_env")
   ].join("\n");
-  for (const legacy of ["123 # mods", "12/34", "12&34", "12;34", "12\34"]) {
+  for (const legacy of ["123 # mods", "12/34", "12&34", "12;34", "12\\34"]) {
     const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-invalid-"));
     try {
       const original = `DISCORD_OBSERVER_ROLE_IDS=${legacy}\nOTHER=kept\n`;
@@ -1016,8 +1016,8 @@ test("persist_env_file_value writes any value verbatim and keeps the file mode",
   try {
     writeFileSync(join(dir, ".env"), "A=1\nKEY=old\nB=2\n", { mode: 0o644 });
     chmodSync(join(dir, ".env"), 0o644);
-    runShellFunction(functionsSource, `persist_env_file_value KEY 'a/b&c\d#e f'`, dir);
-    assert.equal(readFileSync(join(dir, ".env"), "utf8"), "A=1\nKEY=a/b&c\d#e f\nB=2\n");
+    runShellFunction(functionsSource, `persist_env_file_value KEY 'a/b&c\\d#e f'`, dir);
+    assert.equal(readFileSync(join(dir, ".env"), "utf8"), "A=1\nKEY=a/b&c\\d#e f\nB=2\n");
     assert.equal(statSync(join(dir, ".env")).mode & 0o777, 0o644);
     assert.deepEqual(readdirSync(dir).sort(), [".env"], "no temp file may be left behind");
     runShellFunction(functionsSource, "persist_env_file_value NEWKEY 1,2", dir);
@@ -1038,7 +1038,7 @@ test("self_update_write_status keeps the optional extra line on one line", () =>
       "SELF_UPDATE_STATUS_STARTED_AT=",
       extractShellFunction(source, "self_update_write_status")
     ].join("\n");
-    runShellFunction(functionsSource, `self_update_write_status running stage 5 "message" "" $'extra_a=1\nINJECTED=yes\rmore=2'`, dir);
+    runShellFunction(functionsSource, `self_update_write_status running stage 5 "message" "" $'extra_a=1\\nINJECTED=yes\\rmore=2'`, dir);
     const lines = readFileSync(join(dir, "run1.env"), "utf8").split("\n");
     assert.ok(!lines.includes("INJECTED=yes"), "a newline in the extra line must not start a new status field");
     assert.ok(lines.includes("extra_a=1 INJECTED=yes more=2"));
