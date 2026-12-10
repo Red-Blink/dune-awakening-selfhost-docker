@@ -1072,6 +1072,25 @@ test("migrate_discord_role_ids_env warns and carries on when the copy cannot be 
   }
 });
 
+// Root can read any file, so there is nothing to check when the suite runs as root.
+test("migrate_discord_role_ids_env says so when .env exists but cannot be read", { skip: process.getuid?.() === 0 }, () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-unreadable-"));
+  try {
+    writeFileSync(join(dir, ".env"), "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n");
+    chmodSync(join(dir, ".env"), 0o000);
+    const { stdout, stderr } = runShellWithStderr(ROLE_MIGRATION_FUNCTIONS(source), "migrate_discord_role_ids_env", dir);
+    assert.match(stderr, /role ID migration was skipped because \.env could not be read/);
+    assert.equal(stderr.trim().split("\n").length, 1, "one warning line");
+    assert.doesNotMatch(stdout, /Migrated/);
+    chmodSync(join(dir, ".env"), 0o600);
+    assert.equal(readFileSync(join(dir, ".env"), "utf8"), "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n");
+  } finally {
+    try { chmodSync(join(dir, ".env"), 0o600); } catch { /* already gone */ }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("persist_env_file_value keeps a restrictive file mode such as 0640 when it rewrites an existing key", () => {
   const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
   const functionsSource = extractShellFunction(source, "persist_env_file_value");

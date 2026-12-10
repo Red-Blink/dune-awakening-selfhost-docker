@@ -1283,6 +1283,11 @@ persist_env_file_value() {
 # and DISCORD_OBSERVER_ROLE_IDS has a real, non-empty value to migrate.
 migrate_discord_role_ids_env() {
   [ -f .env ] || return 0
+  # An unreadable .env must not look like "nothing to migrate".
+  if [ ! -r .env ]; then
+    echo "Warning: the Discord role ID migration was skipped because .env could not be read." >&2
+    return 0
+  fi
   grep -q '^DISCORD_PLAYER_ROLE_IDS=' .env && return 0
   local legacy_value
   legacy_value="$(read_env_file_value DISCORD_OBSERVER_ROLE_IDS || true)"
