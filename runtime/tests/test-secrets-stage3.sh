@@ -144,14 +144,14 @@ bash runtime/scripts/secrets-cli.sh cleanup-legacy discord-hosted-bot-oauth-clie
   [ "$out" = "operator-typed-client-secret-value" ] || fail "Test 5: resolver value changed after cleanup-legacy"
 )
 set +e
-bash runtime/scripts/secrets-cli.sh migrate postgres-password >/tmp/scope-out.$$ 2>&1
+bash runtime/scripts/secrets-cli.sh migrate postgres-password >"$test_root/scope-out" 2>&1
 scope_rc=$?
-bash runtime/scripts/secrets-cli.sh migrate discord-oauth-client-secret >/tmp/scope-out2.$$ 2>&1
+bash runtime/scripts/secrets-cli.sh migrate discord-oauth-client-secret >"$test_root/scope-out2" 2>&1
 scope_rc2=$?
 set -e
 [ "$scope_rc" != "0" ] || fail "Test 5: migrate accepted an out-of-scope secret name (postgres-password)"
 [ "$scope_rc2" != "0" ] || fail "Test 5: migrate accepted the UNRELATED console-sign-in Discord secret (discord-oauth-client-secret) -- Stage 3 must not have widened scope beyond the hosted-bot wizard's own secret"
-rm -f /tmp/scope-out.$$ /tmp/scope-out2.$$
+rm -f "$test_root/scope-out" "$test_root/scope-out2"
 echo "PASS: Test 5 (cleanup-legacy, and the allow-list still rejects everything else, including the similarly-named but unrelated console-sign-in secret)"
 
 # --- Test 6: export_discord_hosted_bot_oauth_client_secret() (shared
