@@ -303,3 +303,27 @@ test("the shared api key ceiling stays above the per-key maximum", async () => {
   assert.equal(limiter.record("noisy", MAX_RATE_LIMIT_PER_MINUTE).allowed, false, "the noisy key should hit its own limit");
   assert.equal(limiter.record("victim", 60).allowed, true, "another key was starved by the noisy one");
 });
+
+test("login rate limiter with an infinite global cap keeps only the per-key limit", () => {
+  let currentTime = 1000;
+  const limiter = createLoginRateLimiter({
+    maxAttempts: 3,
+    globalMaxAttempts: Infinity,
+    windowMs: 60000,
+    blockMs: 5000,
+    now: () => currentTime
+  });
+
+  // Many different addresses failing never blocks a fresh address.
+  for (let i = 0; i < 200; i += 1) {
+    assert.equal(limiter.recordFailure(`client-${i}`).allowed, true);
+  }
+  assert.equal(limiter.check("fresh-client").allowed, true);
+
+  // The per-key limit still applies.
+  limiter.recordFailure("same");
+  limiter.recordFailure("same");
+  assert.equal(limiter.recordFailure("same").allowed, false);
+  assert.equal(limiter.check("same").allowed, false);
+  assert.equal(limiter.check("fresh-client").allowed, true);
+});

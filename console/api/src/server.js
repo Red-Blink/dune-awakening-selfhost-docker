@@ -366,12 +366,17 @@ const loginRateLimiter = createLoginRateLimiter();
 // circuits before the limiter and no authenticated route could previously burn
 // login budget at all.
 //
-// Same thresholds, independent accounting. The trade-off, stated plainly: an
-// attacker now gets a separate allowance here instead of one shared pool. That
-// is the right side to err on, because these routes are reachable only WITH a
-// valid session and CSRF token, while /api/auth/login is reachable by anyone --
-// two very different exposures should not share one lockout.
-const credentialProofRateLimiter = createLoginRateLimiter();
+// Same per-key thresholds, independent accounting. The trade-off, stated
+// plainly: an attacker now gets a separate allowance here instead of one shared
+// pool. That is the right side to err on, because these routes are reachable
+// only WITH a valid session and CSRF token, while /api/auth/login is reachable
+// by anyone -- two very different exposures should not share one lockout.
+//
+// There is deliberately no process-wide failure bucket here: a few addresses
+// posting bad passwords could otherwise trip it and block every fresh-proof
+// action for everyone, including password rotation. The per-address limit is
+// the only cap on this limiter.
+const credentialProofRateLimiter = createLoginRateLimiter({ globalMaxAttempts: Infinity });
 const mutationRateLimiter = createMutationRateLimiter();
 const apiKeyRateLimiter = createApiKeyRateLimiter({ globalMaxRequests: GLOBAL_RATE_LIMIT_PER_MINUTE });
 // Failed bearer attempts are bucketed by client address under this cap, on a

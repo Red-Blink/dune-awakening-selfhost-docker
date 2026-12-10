@@ -117,7 +117,9 @@ export function createLoginRateLimiter(options = {}) {
   function recordFailure(key) {
     const timestamp = now();
     increment(key, maxAttempts, timestamp);
-    increment(globalKey, globalMaxAttempts, timestamp);
+    // An infinite global cap means "per-key limits only": skip the shared
+    // bucket entirely so it is never created or tripped.
+    if (globalMaxAttempts !== Infinity) increment(globalKey, globalMaxAttempts, timestamp);
     return check(key);
   }
 
