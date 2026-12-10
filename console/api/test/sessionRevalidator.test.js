@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createSessionRevalidator } from "../src/integrations/discord/sessionRevalidator.js";
 
-function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ tier: "admin", source: "roles" }) } = {}) {
+function rig({ identity = async () => ({ userId: "u1" }), tier = async () => ({ tier: "admin", source: "roles" }), intervalMs = 30000, setTimer } = {}) {
   let clock = 1_000_000;
   const sessions = new Map([["s1", { id: "s1", userId: "u1", tier: "admin", scope: null }]]);
   const events = [];
@@ -126,4 +126,47 @@ test("a failed member-role lookup (Discord outage/rate limit) is transient, then
   assert.ok(sessions.has("s1"));
   advance(6 * 60 * 1000); await rev.sweep();
   assert.ok(!sessions.has("s1"));
+});
+
+test("start() sweeps at once, so a restored session without a token does not wait an interval", async () => {
+  const { rev, sessions, events } = rig({ setTimer: () => ({ unref() {} }) });
+  rev._tokens.clear(); // as after a restart: the session came back from disk, the token did not
+  rev.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(!sessions.has("s1"));
+  assert.deepEqual(events.at(-1), ["auth.session.revoked", "no_token_held"]);
+  rev.stop();
+});
+
+test("start() applies a stored-tier change at once for a session that holds a token", async () => {
+  const { rev, sessions, r } = rig({ setTimer: () => ({ unref() {} }) });
+  r.resolveTier = async () => ({ tier: "player" });
+  rev.start();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sessions.get("s1").tier, "player");
+  rev.stop();
+});
+
+test("no access token is kept when re-validation is off", () => {
+  const { rev } = rig({ intervalMs: 0 });
+  assert.equal(rev._tokens.size, 0);
+  rev.remember("s2", "tok2");
+  assert.equal(rev._tokens.size, 0);
+});
+
+test("forget() and forgetAll() drop held tokens", () => {
+  const { rev } = rig();
+  rev.remember("s2", "tok2");
+  assert.equal(rev._tokens.size, 2);
+  rev.forget("s1");
+  assert.deepEqual([...rev._tokens.keys()], ["s2"]);
+  rev.forgetAll();
+  assert.equal(rev._tokens.size, 0);
+});
+
+test("a revoked session's token is deleted", async () => {
+  const { rev, r } = rig();
+  r.resolveTier = async () => ({ tier: "", reason: "x" });
+  await rev.sweep(); await rev.sweep();
+  assert.equal(rev._tokens.size, 0);
 });

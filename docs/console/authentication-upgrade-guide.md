@@ -643,8 +643,8 @@ are read again, so a change takes effect at the next sign-in at the latest.
 * The console password sign-in is not affected.
 * The first start after updating signs existing Discord users out once, so they
   pick up the cap.
-* The cap is the longest a removed role can keep working if live re-checking
-  (below) is turned off.
+* The cap is the longest a removed role could keep working if a live re-check
+  (below) could not reach Discord.
 
 **Live re-check.** While someone is signed in, the console also asks Discord
 every 30 seconds whether they still hold a console role. If a role was removed,
@@ -653,7 +653,8 @@ minute (two checks in a row, so one Discord hiccup cannot sign people out); if
 they moved to a lower role they are demoted straight away.
 
 * Change the interval with `DISCORD_SESSION_REVALIDATE_SECONDS` in `.env`
-  (default `30`, minimum `5`, `0` turns live re-checking off).
+  (default `30`, minimum `5`). Live re-checking cannot be turned off: `0` or
+  an invalid value keeps the default.
 * The console keeps each person's Discord access token in memory only. It is
   never written to disk, so a console restart signs Discord users out once
   (they sign in again with a quick redirect).

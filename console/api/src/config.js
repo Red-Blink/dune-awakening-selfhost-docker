@@ -208,13 +208,16 @@ function sessionMaxAgeMs(value) {
   return minutes === 0 ? 0 : Math.max(5, minutes) * 60 * 1000;
 }
 
-// #1355: seconds. Unset = 30. "0" turns live re-validation off. Positive values are raised to
-// at least 5 so a typo cannot hammer Discord's API for every signed-in user.
+// #1355: seconds. Unset = 30. Live re-validation cannot be turned off: "0", a negative number
+// or anything that is not a number keeps the default, because with it off a demoted or removed
+// user would keep their tier for the whole session cap. Positive values are raised to at least 5
+// so a typo cannot hammer Discord's API for every signed-in user.
 function sessionRevalidateMs(value) {
-  if (value === undefined || value === null || String(value).trim() === "") return 30 * 1000;
+  const defaultMs = 30 * 1000;
+  if (value === undefined || value === null || String(value).trim() === "") return defaultMs;
   const seconds = Number(value);
-  if (!Number.isFinite(seconds) || seconds < 0) return 30 * 1000;
-  return seconds === 0 ? 0 : Math.max(5, seconds) * 1000;
+  if (!Number.isFinite(seconds) || seconds <= 0) return defaultMs;
+  return Math.max(5, seconds) * 1000;
 }
 
 function portValue(value, fallback) {

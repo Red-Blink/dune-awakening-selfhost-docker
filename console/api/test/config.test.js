@@ -527,3 +527,26 @@ test("the documented restore preview window is forwarded into the console contai
   assert.match(compose, /^\s+ADMIN_RESTORE_PREVIEW_TTL_MS:\s+"\$\{ADMIN_RESTORE_PREVIEW_TTL_MS:-900000\}"$/m);
   assert.match(envExample, /^ADMIN_RESTORE_PREVIEW_TTL_MS=900000$/m);
 });
+
+test("the Discord session re-check interval cannot be turned off", () => {
+  const repoRoot = mkdtempSync(join(tmpdir(), "arrakis-config-"));
+  const saved = { dir: process.env.DUNE_DOCKER_DIR, value: process.env.DISCORD_SESSION_REVALIDATE_SECONDS };
+  process.env.DUNE_DOCKER_DIR = repoRoot;
+  try {
+    const intervalFor = (value) => {
+      if (value === undefined) delete process.env.DISCORD_SESSION_REVALIDATE_SECONDS;
+      else process.env.DISCORD_SESSION_REVALIDATE_SECONDS = value;
+      return loadConfig().discordSessionRevalidateMs;
+    };
+    assert.equal(intervalFor(undefined), 30_000);
+    assert.equal(intervalFor("0"), 30_000, "0 must not switch re-validation off");
+    assert.equal(intervalFor("-5"), 30_000);
+    assert.equal(intervalFor("soon"), 30_000);
+    assert.equal(intervalFor("1"), 5_000, "a positive value is raised to the 5 second floor");
+    assert.equal(intervalFor("60"), 60_000);
+  } finally {
+    if (saved.dir === undefined) delete process.env.DUNE_DOCKER_DIR; else process.env.DUNE_DOCKER_DIR = saved.dir;
+    if (saved.value === undefined) delete process.env.DISCORD_SESSION_REVALIDATE_SECONDS; else process.env.DISCORD_SESSION_REVALIDATE_SECONDS = saved.value;
+    rmSync(repoRoot, { recursive: true, force: true });
+  }
+});

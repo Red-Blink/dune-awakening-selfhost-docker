@@ -11,18 +11,25 @@
 //     session for up to `staleGraceMs`, then revoke. An outage must neither lock everyone out
 //     at once nor let a removed user ride it out indefinitely.
 // Sessions with no token held (e.g. persisted across a restart) cannot be re-checked, so they
-// are revoked at the first sweep: fail closed.
+// are revoked at the first sweep: fail closed. start() runs that first sweep at once, so a
+// restored session does not keep its stored tier for a whole interval after boot.
+// With no interval (re-validation off) no token is kept at all, and a token is dropped as soon
+// as its session ends (sign-out, revoke, Discord sign-in disabled).
 export function createSessionRevalidator({
   auth, fetchIdentity, resolveTier, intervalMs, staleGraceMs = 5 * 60 * 1000,
   now = Date.now, audit = () => {}, setTimer = setInterval, clearTimer = clearInterval
 }) {
   const tokens = new Map(); // session id -> { accessToken, lastOkAt }
+  const enabled = intervalMs > 0;
   let timer = null;
   let running = false;
 
   const remember = (sessionId, accessToken) => {
+    if (!enabled) return; // nothing would ever use it, so do not keep a live Discord token in memory
     if (sessionId && accessToken) tokens.set(sessionId, { accessToken, lastOkAt: now() });
   };
+  const forget = (sessionId) => { tokens.delete(sessionId); };
+  const forgetAll = () => { tokens.clear(); };
 
   // A session re-issued under a new id keeps its token and its denial history.
   const transfer = (fromId, toId) => {
@@ -102,11 +109,12 @@ export function createSessionRevalidator({
   }
 
   function start() {
-    if (timer || !(intervalMs > 0)) return;
+    if (timer || !enabled) return;
     timer = setTimer(() => { sweep(); }, intervalMs);
     timer.unref?.();
+    sweep().catch(() => {}); // sessions restored from disk hold no token: end them now, not one interval from now
   }
   function stop() { if (timer) { clearTimer(timer); timer = null; } }
 
-  return { remember, transfer, sweep, start, stop, _tokens: tokens };
+  return { remember, forget, forgetAll, transfer, sweep, start, stop, _tokens: tokens };
 }

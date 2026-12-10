@@ -469,7 +469,8 @@ const resolveOAuthTier = createOAuthTierResolver({
 });
 // #1355: live re-validation. A Discord session's tier used to be fixed until it expired; this
 // re-checks each signed-in user's Discord identity and roles every DISCORD_SESSION_REVALIDATE_SECONDS
-// (default 30, 0 = off) and revokes or demotes at once. Tokens are held in memory only.
+// (default 30; 0 is refused and keeps the default) and revokes or demotes at once. Tokens are held in memory only.
+// start() also runs one sweep at boot, so sessions restored from disk (which hold no token) end at once.
 const sessionRevalidator = createSessionRevalidator({
   auth,
   fetchIdentity: (accessToken) => fetchDiscordIdentity({ accessToken, homeGuildId: config.discordHomeGuildId, apiBaseUrl: config.discordOAuthApiBaseUrl }),
@@ -1279,6 +1280,7 @@ async function handleApi(req, res) {
     if (!session) return;
     void qaUpdates.logout(session.id);
     auth.invalidateSession(session.id); // destroy server-side, not just the cookie
+    sessionRevalidator.forget(session.id); // and drop the Discord token held for it
     clearSessionCookie(res, config);
     audit(config, req, "auth.logout");
     return json(res, 200, { ok: true });
@@ -4633,6 +4635,7 @@ async function discordOAuthDisableRoute(req, res) {
   // "disabled."
   discordOAuthSoftDisabledInProcess = true;
   auth.invalidateDiscordSessions(); // a Discord session must not outlive "Disable Discord sign-in"
+  sessionRevalidator.forgetAll();
   await updateEnvFileValue("DISCORD_OAUTH_DISABLED", "1");
   audit(config, auditUrl, ACTION, { ok: true, ...actor });
   return json(res, 200, { ok: true, restartRequired: true });
@@ -4718,6 +4721,7 @@ async function discordOAuthForgetRoute(req, res) {
   discordOAuthSoftDisabledInProcess = true;
   discordOAuthForgottenInProcess = true;
   auth.invalidateDiscordSessions();
+  sessionRevalidator.forgetAll();
   // #676 §6.4: log the pre-wipe NON-secret fields (never the secret itself)
   // so a mistaken "Forget" has a recoverable record -- the secret is the only
   // piece an operator can always regenerate from Discord's own portal; the
