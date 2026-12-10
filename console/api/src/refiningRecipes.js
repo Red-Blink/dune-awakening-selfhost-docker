@@ -71,8 +71,9 @@ function deepFreeze(value) {
   return value;
 }
 
-function itemList(value, where, known) {
-  if (!Array.isArray(value) || !value.length) fail(`${where} must be a non-empty list`);
+// allowEmpty is for an outcome with no item: a recipe that only returns water (waterOut above 0).
+function itemList(value, where, known, allowEmpty = false) {
+  if (!Array.isArray(value) || (!value.length && !allowEmpty)) fail(`${where} must be a non-empty list`);
   const items = value.map((entry, index) => {
     if (!entry || typeof entry !== "object" || Array.isArray(entry)) fail(`${where}[${index}] must be an object`);
     if (!isItemId(entry.item)) fail(`${where}[${index}].item is invalid`);
@@ -109,7 +110,7 @@ export function validateRefiningRecipes(file, knownIds) {
       waterIn: row.waterIn,
       waterOut: row.waterOut,
       ingredients: itemList(row.ingredients, `${where}.ingredients`, knownIds),
-      outcome: itemList(row.outcome, `${where}.outcome`, knownIds)
+      outcome: itemList(row.outcome, `${where}.outcome`, knownIds, row.waterOut > 0)
     };
   });
   recipes.sort((a, b) => (a.row < b.row ? -1 : a.row > b.row ? 1 : 0));

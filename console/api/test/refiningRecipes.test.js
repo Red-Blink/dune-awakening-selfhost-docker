@@ -124,6 +124,21 @@ test("the validator accepts a good file and refuses each way it can be wrong", (
   }
 });
 
+test("a recipe may have no item outcome only when it returns water", () => {
+  const waterOnly = good();
+  Object.assign(waterOnly.recipes[0], { waterOut: 25, outcome: [] });
+  assert.deepEqual(validateRefiningRecipes(waterOnly, KNOWN).recipes[0].outcome, []);
+  const noOutput = good();
+  noOutput.recipes[0].outcome = [];
+  assert.throws(() => validateRefiningRecipes(noOutput, KNOWN), /outcome must be a non-empty list/, "no item and no water is refused");
+  const noIngredients = good();
+  Object.assign(noIngredients.recipes[0], { waterOut: 25, outcome: [], ingredients: [] });
+  assert.throws(() => validateRefiningRecipes(noIngredients, KNOWN), /ingredients must be a non-empty list/, "ingredients are always required");
+  const notAList = good();
+  Object.assign(notAList.recipes[0], { waterOut: 25, outcome: "none" });
+  assert.throws(() => validateRefiningRecipes(notAList, KNOWN), /outcome must be a non-empty list/, "an empty outcome is a list, not a string");
+});
+
 test("extra fields on a recipe are not passed through", () => {
   const file = good();
   file.recipes[0].perQuality = [1, 2, 3];
@@ -314,6 +329,6 @@ test("the shipped refining file, when present, loads against the shipped catalog
   assert.equal(new Set(rows).size, rows.length, "no repeated row");
   for (const row of answer.recipes) {
     assert.ok(Number.isFinite(row.craftingTimeSec) && row.craftingTimeSec >= 0, row.row);
-    assert.ok(row.ingredients.length > 0 && row.outcome.length > 0, row.row);
+    assert.ok(row.ingredients.length > 0 && (row.outcome.length > 0 || row.waterOut > 0), row.row);
   }
 });
