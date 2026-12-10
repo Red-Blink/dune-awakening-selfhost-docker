@@ -1261,23 +1261,19 @@ persist_env_file_value() {
   fi
 }
 
-# migrate_discord_role_ids_env: one-time .env migration for Finding 1
-# (CRITICAL, final review). DISCORD_PLAYER_ROLE_IDS superseded the legacy
-# DISCORD_OBSERVER_ROLE_IDS var when this feature shipped, and
+# migrate_discord_role_ids_env: one-time .env migration. DISCORD_PLAYER_ROLE_IDS
+# superseded the legacy DISCORD_OBSERVER_ROLE_IDS var, and
 # discordRoleMappingFromEnv() (console/api/src/integrations/discord/adapter.js)
-# correctly falls back to the legacy var ONLY when DISCORD_PLAYER_ROLE_IDS
-# is genuinely `undefined` in process.env -- but docker-compose.web.yml's
-# own interpolated map-form `environment:` entry for DISCORD_PLAYER_ROLE_IDS
-# ALWAYS sets it in the container (empty string when unset in .env, never
-# actually omitted), so that JS fallback could never fire inside a real
-# deployed container. An existing operator who has DISCORD_OBSERVER_ROLE_IDS
-# set (and no DISCORD_PLAYER_ROLE_IDS, since it didn't exist before this
-# feature) would silently lose that role mapping's bot access on their next
-# `docker compose up`/self-update, with no warning (Requirement 0
-# violation). Copy the legacy value into the new key, once, directly in
-# .env -- a durable, testable-without-Docker belt-and-braces layer
-# alongside docker-compose.web.yml's own nested-default fix
-# ("${DISCORD_PLAYER_ROLE_IDS:-${DISCORD_OBSERVER_ROLE_IDS:-}}"), which
+# falls back to the legacy var ONLY when DISCORD_PLAYER_ROLE_IDS is
+# `undefined` in process.env -- but docker-compose.web.yml's interpolated
+# map-form `environment:` entry for DISCORD_PLAYER_ROLE_IDS always sets it in
+# the container (empty string when unset in .env, never omitted), so that
+# fallback can never fire inside a deployed container. An operator who has
+# DISCORD_OBSERVER_ROLE_IDS set (and no DISCORD_PLAYER_ROLE_IDS) would silently
+# lose that role mapping's bot access on the next `docker compose up` or
+# self-update. Copy the legacy value into the new key, once, directly in
+# .env. This is a second layer alongside docker-compose.web.yml's nested
+# default ("${DISCORD_PLAYER_ROLE_IDS:-${DISCORD_OBSERVER_ROLE_IDS:-}}"), which
 # closes the same gap at the Compose-interpolation layer.
 #
 # Deliberately conservative: only acts when DISCORD_PLAYER_ROLE_IDS is
@@ -1291,10 +1287,11 @@ migrate_discord_role_ids_env() {
   local legacy_value
   legacy_value="$(read_env_file_value DISCORD_OBSERVER_ROLE_IDS || true)"
   [ -n "$legacy_value" ] || return 0
-  # A role ID list is only digits and commas. Anything else (an inline comment,
-  # a stray character) is not safe to copy, so skip the migration and say so;
-  # an update must never stop because of this optional step.
-  if ! printf '%s' "$legacy_value" | grep -Eq '^[0-9,]+$'; then
+  # A role ID list is digits separated by single commas. Anything else (an
+  # inline comment, a stray character, a lone or doubled comma) is not safe to
+  # copy, so skip the migration and say so; an update must never stop because of
+  # this optional step.
+  if ! printf '%s' "$legacy_value" | grep -Eq '^[0-9]+(,[0-9]+)*$'; then
     echo "Warning: DISCORD_OBSERVER_ROLE_IDS in .env is not a plain list of role IDs; set DISCORD_PLAYER_ROLE_IDS by hand." >&2
     return 0
   fi
@@ -1491,17 +1488,14 @@ prepare_web_console_rebuild_env() {
   persist_env_file_value DUNE_HOST_UID "$DUNE_HOST_UID"
   persist_env_file_value DUNE_HOST_GID "$DUNE_HOST_GID"
   restore_local_state_ownership
-  # dune-awakening-selfhost-docker#901 (Layer 2 audit finding on PR
-  # #902): the only other place besides console.sh's own
-  # restart_console() that force-recreates the web console --
-  # rebuild_web_console_now() (the real self-update apply flow) calls
-  # this shared prep function immediately before
-  # `docker compose ... up --force-recreate`. Without this, an operator
-  # who migrated discord-hosted-bot-oauth-client-secret and ran
-  # cleanup-legacy (deleting the plaintext .txt) would have hosted-bot
-  # OAuth silently break on the very next self-update, since the
-  # container's env var would go unset and config.js's
-  # readInlineOrFile() falls back to a now-deleted file.
+  # Besides console.sh's own restart_console(), rebuild_web_console_now() (the
+  # self-update apply flow) is the only other place that force-recreates the
+  # web console, and it calls this shared prep function immediately before
+  # `docker compose ... up --force-recreate`. Without this, an operator who
+  # migrated discord-hosted-bot-oauth-client-secret and ran cleanup-legacy
+  # (deleting the plaintext .txt) would have hosted-bot OAuth silently break on
+  # the next self-update, since the container's env var would go unset and
+  # config.js's readInlineOrFile() falls back to a now-deleted file.
   # This updater keeps running after it replaces the project files. A release
   # from before this library does not have it and has nothing to resolve.
   if [ -f runtime/scripts/lib/console-secrets-env.sh ]; then
@@ -1852,10 +1846,9 @@ case "$cmd" in
     ensure_self_update_preflight
     install_release_tag "$tag"
     install_cli_command_after_update
-    # Finding 1 (CRITICAL, final review): run before the console recreate
-    # below, so a legacy-only DISCORD_OBSERVER_ROLE_IDS config is already
-    # migrated into DISCORD_PLAYER_ROLE_IDS in .env by the time the new
-    # container reads it.
+    # Run before the console recreate below, so a legacy-only
+    # DISCORD_OBSERVER_ROLE_IDS config is already migrated into
+    # DISCORD_PLAYER_ROLE_IDS in .env by the time the new container reads it.
     migrate_discord_role_ids_env
     refresh_shutdown_protection_after_update
     rebuild_web_console_after_update
@@ -1873,16 +1866,10 @@ case "$cmd" in
     ensure_self_update_preflight
     install_qa_commit "$tag"
     install_cli_command_after_update
-    # #1341 (Layer 3 review): this call was present in the install|apply
-    # branch above (Finding 1, CRITICAL) but missing here. A real operator
-    # upgrading via install|apply from a release that predates this
-    # migration runs the OLD, already-running script, which never migrates
-    # DISCORD_OBSERVER_ROLE_IDS -- install-qa's own script invocation is
-    # always fresh (it is downloaded/checked out, then run directly, never
-    # an already-running process), so an operator testing a QA build gets
-    # no belt-and-braces migration either, unlike install|apply's eventual
-    # second call once a release that HAS this fix is installed. Calling it
-    # here too closes that gap for the QA path.
+    # The install|apply branch above runs this migration too. Updating from a
+    # release that predates it runs that release's own older updater, which
+    # never migrates DISCORD_OBSERVER_ROLE_IDS; install-qa always runs the
+    # freshly installed script, so calling it here covers the QA path.
     # Only a script that defines the migration runs it; calling an undefined
     # function would stop the install here under `set -e`.
     if declare -F migrate_discord_role_ids_env >/dev/null; then

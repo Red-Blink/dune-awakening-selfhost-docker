@@ -10,7 +10,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer as createTcpServer } from "node:net";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, readFileSync, writeFileSync, mkdirSync, renameSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -38,7 +38,10 @@ function startConsole(port, tempDir, nodeArgs = []) {
     },
     stdio: ["ignore", "pipe", "pipe"]
   });
-  return { child };
+  let logs = "";
+  child.stdout.on("data", (chunk) => { logs += chunk; });
+  child.stderr.on("data", (chunk) => { logs += chunk; });
+  return { child, logs: () => logs };
 }
 
 async function waitForHealth(port, timeoutMs = 20000) {
@@ -232,6 +235,93 @@ test("POST /api/settings/discord-bot/oauth-secret rejects a secret shorter than 
   }
 });
 
+const SECRET_FILE = ["runtime", "secrets", "discord-hosted-bot-oauth-client-secret.txt"];
+
+test("POST /api/settings/discord-bot/oauth-secret measures the secret after trimming, so blanks and padding are refused", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-secret-blank-"));
+  const console_ = startConsole(port, tempDir);
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+    for (const secret of [" ".repeat(20), "", `   ${"x".repeat(10)}   `, 12345678901234567890]) {
+      const res = await api(port, "/api/settings/discord-bot/oauth-secret", { method: "POST", cookie: session.cookie, csrf: session.csrf, body: { secret } });
+      assert.equal(res.status, 400, JSON.stringify(secret));
+    }
+    assert.equal(existsSync(join(tempDir, ...SECRET_FILE)), false, "a refused secret must not be written");
+    const ok = await api(port, "/api/settings/discord-bot/oauth-secret", { method: "POST", cookie: session.cookie, csrf: session.csrf, body: { secret: `  ${"y".repeat(20)}  ` } });
+    assert.equal(ok.status, 200);
+    assert.equal(readFileSync(join(tempDir, ...SECRET_FILE), "utf8"), `${"y".repeat(20)}\n`, "the trimmed value is what is stored");
+  } finally {
+    await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+test("POST /api/settings/discord-bot/oauth-secret logs a failed save (the secrets directory cannot be created) without the secret and answers with the generic message", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-secret-mkdirfail-"));
+  const console_ = startConsole(port, tempDir);
+  const secret = "a-secret-that-must-never-be-logged";
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+    // Once the console is up, put a file where its secrets directory is so that
+    // creating the directory fails.
+    const secretsDir = join(tempDir, "runtime", "secrets");
+    renameSync(secretsDir, `${secretsDir}.moved`);
+    writeFileSync(secretsDir, "not a directory");
+    const res = await api(port, "/api/settings/discord-bot/oauth-secret", { method: "POST", cookie: session.cookie, csrf: session.csrf, body: { secret } });
+    assert.equal(res.status, 500);
+    assert.equal((await res.json()).error, "Failed to save client secret.");
+    assert.match(console_.logs(), /settings\.discord-bot\.oauth-secret failed: /, "the failure is logged with the operation name");
+    assert.ok(!console_.logs().includes(secret), "the secret is never logged");
+    const rows = auditRows(tempDir).trim().split("\n").filter(Boolean).map((l) => JSON.parse(l));
+    assert.ok(!rows.find((r) => r.action === "settings.discord-bot.oauth-secret-updated"), "a failed save must not be audited as a success");
+  } finally {
+    await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
+// Preloaded into the console: every replacement of .env fails.
+const ENV_WRITES_FAIL = `
+import fs from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+const rename = fs.renameSync;
+fs.renameSync = (from, to) => {
+  if (String(to).endsWith(".env")) throw Object.assign(new Error("read-only file system"), { code: "EROFS" });
+  return rename(from, to);
+};
+syncBuiltinESMExports();
+`;
+
+test("POST /api/settings/discord-bot/oauth-secret says so when the new secret is saved but the old copy in .env cannot be cleared", async () => {
+  const port = await getFreePort();
+  const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-secret-envfail-"));
+  const preload = join(tempDir, "env-writes-fail.mjs");
+  writeFileSync(preload, ENV_WRITES_FAIL);
+  writeFileSync(join(tempDir, ".env"), "DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET=old-secret-copy-in-env\n");
+  const console_ = startConsole(port, tempDir, ["--import", pathToFileURL(preload).href]);
+  try {
+    await waitForHealth(port);
+    const session = await login(port, ADMIN_PASSWORD);
+    const res = await api(port, "/api/settings/discord-bot/oauth-secret", { method: "POST", cookie: session.cookie, csrf: session.csrf, body: { secret: "a-real-looking-client-secret-value" } });
+    assert.equal(res.status, 500);
+    const { error } = await res.json();
+    assert.match(error, /saved to its file/);
+    assert.match(error, /\.env/);
+    assert.notEqual(error, "Failed to save client secret.");
+    assert.equal(readFileSync(join(tempDir, ...SECRET_FILE), "utf8"), "a-real-looking-client-secret-value\n");
+    assert.match(readFileSync(join(tempDir, ".env"), "utf8"), /old-secret-copy-in-env/, ".env is untouched");
+    assert.match(console_.logs(), /settings\.discord-bot\.oauth-secret failed: /);
+    assert.ok(!console_.logs().includes("a-real-looking-client-secret-value"), "the secret is never logged");
+  } finally {
+    await stopProcess(console_.child);
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
 test("POST /api/settings/discord-bot/oauth-secret refuses once the secret is in the encrypted store and writes no plaintext", async () => {
   const port = await getFreePort();
   const tempDir = mkdtempSync(join(tmpdir(), "discordbot-oauth-secret-migrated-"));
@@ -248,7 +338,9 @@ test("POST /api/settings/discord-bot/oauth-secret refuses once the secret is in 
       body: { secret: "a-real-looking-client-secret-value" }
     });
     assert.equal(res.status, 409);
-    assert.match((await res.json()).error, /dune secrets migrate/);
+    const { error } = await res.json();
+    assert.match(error, /dune secrets migrate/);
+    assert.match(error, /restart the console/, "a migrated secret only reaches the running console after a restart");
     assert.equal(existsSync(join(tempDir, "runtime", "secrets", "discord-hosted-bot-oauth-client-secret.txt")), false);
   } finally {
     await stopProcess(console_.child);

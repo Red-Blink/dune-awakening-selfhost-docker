@@ -996,13 +996,93 @@ test("migrate_discord_role_ids_env skips a legacy value that is not a plain role
     extractShellFunction(source, "persist_env_file_value"),
     extractShellFunction(source, "migrate_discord_role_ids_env")
   ].join("\n");
-  for (const legacy of ["123 # mods", "12/34", "12&34", "12;34", "12\\34"]) {
+  for (const legacy of ["123 # mods", "12/34", "12&34", "12;34", "12\\34", ",", ",12", "12,", "12,,34"]) {
     const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-invalid-"));
     try {
       const original = `DISCORD_OBSERVER_ROLE_IDS=${legacy}\nOTHER=kept\n`;
       writeFileSync(join(dir, ".env"), original);
       runShellFunction(functionsSource, "migrate_discord_role_ids_env", dir);
       assert.equal(readFileSync(join(dir, ".env"), "utf8"), original, `a legacy value of "${legacy}" must leave .env untouched`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+const ROLE_MIGRATION_FUNCTIONS = (source) => [
+  extractShellFunction(source, "read_env_file_value"),
+  extractShellFunction(source, "persist_env_file_value"),
+  extractShellFunction(source, "migrate_discord_role_ids_env")
+].join("\n");
+
+function runShellWithStderr(functionsSource, callExpression, cwd) {
+  const script = `#!/usr/bin/env bash\nset -euo pipefail\ncd ${JSON.stringify(cwd)}\n${functionsSource}\n${callExpression}\n`;
+  const result = spawnSync("bash", ["-c", script]);
+  assert.equal(result.status, 0, result.stderr?.toString());
+  return { stdout: result.stdout.toString(), stderr: result.stderr.toString() };
+}
+
+test("migrate_discord_role_ids_env warns about, and skips, a value that is only commas or has an empty entry", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  for (const legacy of [",", ",,", "12,,34", "12,"]) {
+    const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-commas-"));
+    try {
+      const original = `DISCORD_OBSERVER_ROLE_IDS=${legacy}\n`;
+      writeFileSync(join(dir, ".env"), original);
+      const { stderr } = runShellWithStderr(ROLE_MIGRATION_FUNCTIONS(source), "migrate_discord_role_ids_env", dir);
+      assert.match(stderr, /not a plain list of role IDs/, `"${legacy}" must be reported`);
+      assert.equal(readFileSync(join(dir, ".env"), "utf8"), original, `"${legacy}" must leave .env untouched`);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("migrate_discord_role_ids_env copies a comma separated list and a CRLF .env value without the carriage return", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  for (const [written, expected] of [["123,456\n", "123,456"], ["123\r\n", "123"]]) {
+    const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-list-"));
+    try {
+      writeFileSync(join(dir, ".env"), `DISCORD_OBSERVER_ROLE_IDS=${written}`);
+      const { stderr } = runShellWithStderr(ROLE_MIGRATION_FUNCTIONS(source), "migrate_discord_role_ids_env", dir);
+      const migrated = readFileSync(join(dir, ".env"), "utf8");
+      assert.ok(migrated.includes(`\nDISCORD_PLAYER_ROLE_IDS=${expected}\n`), JSON.stringify(migrated));
+      assert.ok(!migrated.includes("DISCORD_PLAYER_ROLE_IDS=" + expected + "\r"), "no carriage return is copied into the new key");
+      assert.doesNotMatch(stderr, /Warning/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+});
+
+test("migrate_discord_role_ids_env warns and carries on when the copy cannot be written", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const dir = mkdtempSync(join(tmpdir(), "arrakis-discord-role-migration-copyfail-"));
+  try {
+    const original = "DISCORD_OBSERVER_ROLE_IDS=123456789012345678\n";
+    writeFileSync(join(dir, ".env"), original);
+    // The real persist_env_file_value is replaced by one that fails.
+    const functionsSource = [ROLE_MIGRATION_FUNCTIONS(source), "persist_env_file_value() { return 1; }"].join("\n");
+    const { stdout, stderr } = runShellWithStderr(functionsSource, "migrate_discord_role_ids_env", dir);
+    assert.match(stderr, /could not copy DISCORD_OBSERVER_ROLE_IDS into DISCORD_PLAYER_ROLE_IDS/);
+    assert.doesNotMatch(stdout, /Migrated/);
+    assert.equal(readFileSync(join(dir, ".env"), "utf8"), original);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("persist_env_file_value keeps a restrictive file mode such as 0640 when it rewrites an existing key", () => {
+  const source = readFileSync(join(repoRoot, "runtime", "scripts", "self-update.sh"), "utf8");
+  const functionsSource = extractShellFunction(source, "persist_env_file_value");
+  for (const mode of [0o640, 0o600]) {
+    const dir = mkdtempSync(join(tmpdir(), "arrakis-persist-env-mode-"));
+    try {
+      writeFileSync(join(dir, ".env"), "A=1\nKEY=old\n", { mode });
+      chmodSync(join(dir, ".env"), mode);
+      runShellFunction(functionsSource, "persist_env_file_value KEY new", dir);
+      assert.equal(readFileSync(join(dir, ".env"), "utf8"), "A=1\nKEY=new\n");
+      assert.equal(statSync(join(dir, ".env")).mode & 0o777, mode);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

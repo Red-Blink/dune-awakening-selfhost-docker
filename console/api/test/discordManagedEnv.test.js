@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync, mkdirSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { applySavedDiscordSettings, readEnvFileSettings } from "../src/integrations/discord/managedEnv.js";
+import { applySavedDiscordSettings, hostedBotClientSecretMigrated, readEnvFileSettings } from "../src/integrations/discord/managedEnv.js";
 
 const SECRET_KEY = "DISCORD_HOSTED_BOT_OAUTH_CLIENT_SECRET";
 const SECRET_FILE = "runtime/secrets/discord-hosted-bot-oauth-client-secret.txt";
@@ -70,4 +70,36 @@ test("never reads the plaintext client secret once it has been migrated", () => 
     applySavedDiscordSettings(repoRoot, env);
     assert.equal(env[SECRET_KEY], "decrypted-by-the-host", artifact);
   }
+});
+
+test("logs one warning, never the secret, when the saved client secret file cannot be read", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const repoRoot = repoWith({});
+  // A directory where the file belongs makes reading it fail with EISDIR.
+  mkdirSync(join(repoRoot, SECRET_FILE));
+  const env = { [SECRET_KEY]: "from-environment" };
+  applySavedDiscordSettings(repoRoot, env);
+  assert.equal(env[SECRET_KEY], "from-environment", "an unreadable file loads nothing");
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /client secret file could not be read \(EISDIR\)/);
+});
+
+test("a missing saved client secret file is not worth a warning", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  applySavedDiscordSettings(repoWith({}), {});
+  assert.equal(warn.mock.callCount(), 0);
+});
+
+test("treats a migration marker that cannot be inspected as migrated, and says why", (t) => {
+  const warn = t.mock.method(console, "warn", () => {});
+  const repoRoot = repoWith({});
+  // A file where the marker directory belongs makes inspecting the marker fail with ENOTDIR.
+  const markerDir = join(repoRoot, "runtime", "generated", ".secrets-migrated");
+  rmSync(markerDir, { recursive: true });
+  writeFileSync(markerDir, "not a directory");
+  assert.equal(hostedBotClientSecretMigrated(repoRoot), true);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /Could not check whether discord-hosted-bot-oauth-client-secret has moved to the encrypted store \(ENOTDIR\)/);
+  assert.equal(hostedBotClientSecretMigrated(repoWith({})), false, "nothing to inspect means not migrated");
+  assert.equal(warn.mock.callCount(), 1, "the ordinary missing case stays silent");
 });

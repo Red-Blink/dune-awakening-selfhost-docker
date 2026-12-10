@@ -10,31 +10,28 @@ import { resolve } from "node:path";
 
 // Global Constraint: this is the server-side hardcoded set of .env keys the
 // adapter settings are ever allowed to write. The env-key name is never derived
-// from a request-body field name (Layer 1 Security Architect audit finding).
+// from a request-body field name.
 export const MANAGED_ENV_KEYS = Object.freeze({
   enabled: "DUNE_DISCORD_ADAPTER_ENABLED",
   tokenFile: "DUNE_DISCORD_ADAPTER_TOKEN_FILE",
   // directToken: readDiscordBotApiToken() (routes.js) checks this direct
   // value BEFORE the token file -- a real, documented manual-setup path.
-  // Audit finding #4 (HIGH): enableDiscordBotAdapter()/
-  // regenerateDiscordBotToken() must clear it whenever they mint a fresh
-  // file-based token, or an operator who set it directly would be shown a
+  // enableDiscordBotAdapter()/regenerateDiscordBotToken() must clear it
+  // whenever they mint a fresh file-based token, or an operator who set it
+  // directly would be shown a
   // fresh, plausible-looking token that the live adapter never actually
   // authenticates against, because the untouched direct var keeps winning.
   directToken: "DUNE_DISCORD_ADAPTER_TOKEN",
   player: "DISCORD_PLAYER_ROLE_IDS",
   moderator: "DISCORD_MODERATOR_ROLE_IDS",
   admin: "DISCORD_ADMIN_ROLE_IDS",
-  // Task 2 (hosted-bot console-initiated OAuth registration plan): the
-  // console's hosted/self-hosted `choice` toggle previously lived only in
-  // browser localStorage -- never sent to or read from the backend. This is
-  // the real, persisted, server-readable source of truth Task 6's /register
-  // route gates against.
+  // The console's hosted/self-hosted `choice` toggle: the persisted,
+  // server-readable source of truth the hosted-bot /register route gates
+  // against.
   deploymentChoice: "DUNE_DISCORD_ADAPTER_DEPLOYMENT_CHOICE",
-  // Final integration review (Important #5): which guild the hosted-bot
-  // /register route last successfully registered, so the "Connected to
-  // hosted bot for {name}" status survives a page reload instead of being
-  // pure in-memory React state (see persistHostedBotConnectedGuild).
+  // Which guild the hosted-bot /register route last successfully registered,
+  // so the "Connected to hosted bot for {name}" status survives a page reload
+  // (see persistHostedBotConnectedGuild).
   hostedBotConnectedGuildId: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_ID",
   hostedBotConnectedGuildName: "DUNE_DISCORD_HOSTED_BOT_CONNECTED_GUILD_NAME",
   // "true" from the moment the current token is sent to the hosted bot
@@ -87,13 +84,18 @@ function parseEnvValue(raw) {
 
 // Once a secret has been moved into the encrypted store, a plaintext file is no
 // longer a source for it (runtime/scripts/lib/secrets.sh applies the same rule).
+// A migration artifact that cannot be inspected (for example EACCES) counts as
+// present, because treating it as absent could write a plaintext copy next to an
+// encrypted one. That case is logged, so the reason is not silent.
 function hasMigrationArtifacts(repoRoot, name) {
   return [`runtime/secrets/${name}.enc`, `runtime/generated/.secrets-migrated/${name}.done`].some((path) => {
     try {
       lstatSync(resolve(repoRoot, path));
       return true;
     } catch (error) {
-      return error.code !== "ENOENT";
+      if (error.code === "ENOENT") return false;
+      console.warn(`[config] Could not check whether ${name} has moved to the encrypted store (${error.code || error.message}); treating it as moved.`);
+      return true;
     }
   });
 }
@@ -108,7 +110,11 @@ function readSavedClientSecret(repoRoot) {
   if (hasMigrationArtifacts(repoRoot, HOSTED_BOT_CLIENT_SECRET_NAME)) return "";
   try {
     return readFileSync(resolve(repoRoot, "runtime/secrets", `${HOSTED_BOT_CLIENT_SECRET_NAME}.txt`), "utf8").trim();
-  } catch {
+  } catch (error) {
+    // A missing file just means no secret was saved; anything else is worth saying.
+    if (error.code !== "ENOENT") {
+      console.warn(`[config] The saved hosted bot client secret file could not be read (${error.code || error.message}); no client secret is loaded from it.`);
+    }
     return "";
   }
 }
