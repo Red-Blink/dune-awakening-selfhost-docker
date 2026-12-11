@@ -38,9 +38,8 @@ async function openSettings() {
   render(<AdminToolsPanel onError={vi.fn()} confirmAction={confirmAction} />);
   // Admin Tools is split into page tabs.
   fireEvent.click(screen.getByRole("tab", { name: "Character Transfer" }));
-  fireEvent.click(screen.getByRole("button", { name: "Expand Character Transfer Settings" }));
   await screen.findByLabelText("Export timeout, seconds");
-  const panel = screen.getByLabelText("Export timeout, seconds").closest(".playerAdmin_toggleBody") as HTMLElement;
+  const panel = screen.getByLabelText("Export timeout, seconds").closest(".admin-tools-section") as HTMLElement;
   return { panel: within(panel), confirmAction };
 }
 

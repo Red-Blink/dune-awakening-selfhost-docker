@@ -20,7 +20,10 @@ cat > "$TEST_ROOT/bin/docker" <<'MOCK'
 #!/usr/bin/env bash
 set -euo pipefail
 if [ "${1:-}" = "ps" ]; then
-  printf '%s\n' dune-postgres dune-director dune-server-overmap
+  # Model a listing that is still being written after the first match.
+  printf '%s\n' dune-postgres
+  sleep 0.05
+  printf '%s\n' dune-director dune-server-overmap
   exit 0
 fi
 if [ "${1:-}" != "exec" ]; then exit 2; fi
