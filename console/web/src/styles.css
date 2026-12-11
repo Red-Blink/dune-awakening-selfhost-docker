@@ -135,6 +135,13 @@ button.refresh-status-button.refreshing:disabled {
 .switch-toggle.disabled, .switch-checkbox.disabled { border-color: var(--danger); color: var(--danger-text); }
 .switch-toggle:hover, .switch-checkbox:hover { border-color: var(--accent); }
 .switch-checkbox:has(input:disabled) { opacity: .45; cursor: not-allowed; }
+/* The ON/OFF pill is a knob that slides --switch-travel across the box; the margin
+   moves from one side to the other, so the box keeps its width in both states. */
+.switch-checkbox { --switch-travel: 22px; }
+.switch-checkbox .switch-state { margin-inline: 0 var(--switch-travel); transition: margin .2s ease, background-color .2s ease, color .2s ease; }
+.switch-checkbox.enabled .switch-state { margin-inline: var(--switch-travel) 0; }
+.switch-checkbox:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .switch-checkbox .switch-state { transition: none; } }
 .settings-title-actions { justify-content: flex-end; }
 .settings-server-listing-toggle .switch-state, .settings-anonymous-count-toggle .switch-state { min-width: 72px; }
 .settings-server-listing-error { margin: 0 0 12px; text-align: right; }
@@ -859,7 +866,7 @@ button.summary-chip-more:hover, button.summary-chip-more:focus-visible { color: 
 .addons-table .service-actions .danger:hover { background: var(--tint-w, rgba(167, 73, 73, .15)); }
 .addons-table .addon-status-toggle { display: inline-flex; width: auto; min-width: 0; max-width: 100%; min-height: 34px; flex-direction: row; justify-content: space-between; padding: 5px 0; gap: 8px; overflow: visible; border: 0; background: transparent; }
 .addons-table .addon-status-toggle .switch-label { flex: 1 1 auto; min-width: 0; font-size: 14px; white-space: normal; line-height: 1.3; }
-.addons-table .addon-status-toggle .switch-state { position: relative; flex: 0 0 30px; width: 30px; min-width: 30px; height: 16px; padding: 0; }
+.addons-table .addon-status-toggle .switch-state { position: relative; flex: 0 0 30px; width: 30px; min-width: 30px; height: 16px; padding: 0; margin: 0; }
 .addons-table .addon-status-toggle .switch-state::after { content: ""; position: absolute; width: 10px; height: 10px; inset-block-start: 3px; inset-inline-start: 3px; border-radius: 50%; background: currentColor; }
 .addons-table .addon-status-toggle.enabled .switch-state::after { inset-inline-start: 17px; }
 .addons-table .switch-checkbox:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
@@ -6893,8 +6900,8 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-announcements { display: grid; gap: 0; }
 .live-announcements > .inline-task-result { margin-bottom: 8px; }
 .live-announcement + .live-announcement { border-top: 1px solid var(--border); }
-.live-announcement-head { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0; }
-.live-announcement-head .switch-checkbox { margin: 0; }
+.live-announcement-head { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0; }
+.live-announcement-head .switch-checkbox { box-sizing: border-box; width: 76px; margin: 0; padding: 3px; }
 .live-announcement-summary { display: grid; justify-content: stretch; justify-items: start; gap: 2px; width: 100%; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
 .live-announcement-summary strong { color: var(--title); font-size: 14px; }
 .live-announcement-summary:hover strong { color: var(--ink-y, #ffd08a); }
@@ -6907,7 +6914,7 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-announcement-body { display: grid; gap: 12px; margin: 0 0 14px 4px; padding: 4px 0 4px 12px; border-left: 2px solid var(--border-strong); }
 .live-announcement-body p { margin: 0; }
 .live-announcement-body .broadcast-message textarea { min-height: 72px; }
-.live-announcement-result { margin: -4px 0 10px 78px; }
+.live-announcement-result { margin: -4px 0 10px 88px; }
 .restart-schedule-rows .live-announcement-body .action-line { margin: 0; }
 .live-field { display: grid; gap: 6px; }
 .live-field-label { color: var(--muted-warm); font-size: 13px; }
@@ -7918,7 +7925,7 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   .live-map-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .live-map-frame { width: 100%; min-width: 0; height: max(320px, 52dvh); }
   .map-message-schedule-heading { align-items: stretch; flex-direction: column; }
-  .live-announcement-head { grid-template-columns: 66px minmax(0, 1fr) auto; }
+  .live-announcement-head { grid-template-columns: 76px minmax(0, 1fr) auto; }
   .live-announcement-status { grid-row: 2; grid-column: 2; justify-self: start; }
   .map-message-schedule-heading button { width: 100%; }
   .map-message-schedule-fields { grid-template-columns: minmax(0, 1fr); }
