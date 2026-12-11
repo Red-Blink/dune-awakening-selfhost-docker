@@ -341,6 +341,8 @@ export const ROUTE_ACTIONS = {
   "GET /api/admin/message-of-the-day":         "admin:motd:read",
   "GET /api/admin/player-login-messages":     "admin:player-login-messages:read",
   "GET /api/admin/player-announcements":       "admin:announcements:read",
+  "GET /api/server-activity":                   "admin:activity:read",
+  "POST /api/server-activity/alerts":            "admin:activity:configure",
   "GET /api/admin/map-chat-schedules":         "admin:map-chat",
   "POST /api/admin/history/clear":             "admin:history:clear",
   "POST /api/admin/character-transfer-settings":"admin:transfer-settings:write",

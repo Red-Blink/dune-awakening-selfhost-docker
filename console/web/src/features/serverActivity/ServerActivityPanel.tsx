@@ -1,0 +1,380 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, Wallet } from "lucide-react";
+import { api } from "../../api/client";
+import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
+import "./serverActivity.css";
+
+const ACTIVITY_TABS: PageTab[] = [
+  { id: "transfers", label: "Transfers", icon: ArrowLeftRight, widgets: [] },
+  { id: "economy", label: "Economy", icon: Wallet, widgets: [] },
+  { id: "sessions", label: "Sessions", icon: Clock3, widgets: [] }
+];
+
+type Player = { id: string; name: string };
+type Grade = { name: string; grade: number | null; rolls: (number | null)[]; review: boolean };
+type Gear = { template: string; augments: Grade[] };
+type Profile = {
+  wallet: { currency: string; balance: string }[];
+  coins: string;
+  augmentedItems: number;
+  gear: Gear[];
+};
+type Receipt = {
+  id: string;
+  recorded_at: string;
+  game_build: string;
+  player_count: number;
+  base_count: number;
+};
+type ReceiptDetail = {
+  players: { character: string; action: string; source: Profile | null; before: Profile | null; after: Profile | null; insertedItems: number | null }[];
+  bases: { name: string; placement: string; coins: string | null }[];
+  next: number | null;
+};
+type TransferView = {
+  entries: Receipt[];
+  next: string | null;
+  ledger: { kind: string; name: string; mode: string | null; target_ref: string | null; transferred_at: string }[];
+  gameCounts: { name: string; count: number }[];
+};
+type Sample = { sampled_at: string; credits: string };
+type EconomyView = {
+  samples: Sample[];
+  alerts: { account_id: string; name?: string | null; sampled_at: string; previous_at: string; delta: string; credits: string; previous: string; recordedTransfer: boolean; admin_adjustment: string | null }[];
+  players: Player[];
+  threshold: string;
+  canConfigure: boolean;
+};
+type SessionsView = {
+  days: { day: string; logins: number; average_seconds: number | null; peak_online: number | null }[];
+  sessions: { account_id: string; name?: string | null; started_at: string; last_seen_at: string; ended_at: string | null; active_seconds: number; active: boolean }[];
+  players: Player[];
+  progression: (Sample & { xp: string | null; level: number | null; xp_change: string | null; credits_change: string | null })[];
+};
+type ActivityData = TransferView | EconomyView | SessionsView;
+
+const numberFormat = new Intl.NumberFormat();
+const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
+const clockFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+const displayAmount = (value: string | number | bigint) => numberFormat.format(typeof value === "string" ? BigInt(value) : value);
+const signedAmount = (value: string) => (BigInt(value) > 0n ? "+" : "") + displayAmount(value);
+const duration = (seconds: number) => `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
+
+function ActivityTime({ value }: { value: string }) {
+  const time = new Date(value);
+  return <time className="activity-time" dateTime={value}>
+    <span>{dateFormat.format(time)},</span>{" "}<span>{clockFormat.format(time)}</span>
+  </time>;
+}
+
+type ActivityColumn = { label: string; numeric?: boolean };
+type ActivityRow = { id: string | number; cells: ReactNode[] };
+
+function ActivityTable({ label, columns, rows }: { label: string; columns: ActivityColumn[]; rows: ActivityRow[] }) {
+  return <div className="table-wrap activity-table-wrap">
+    <table className="activity-table" role="table" aria-label={label}>
+      <thead role="rowgroup"><tr role="row">{columns.map((column) =>
+        <th key={column.label} role="columnheader" scope="col" className={column.numeric ? "activity-number" : undefined}>{column.label}</th>
+      )}</tr></thead>
+      <tbody role="rowgroup">{rows.map((row) => <tr key={row.id} role="row">{columns.map((column, index) =>
+        <td key={column.label} role="cell" className={column.numeric ? "activity-number" : undefined}>
+          <span className="activity-cell-label" aria-hidden="true">{column.label}</span>
+          <div className="activity-cell-value">{row.cells[index]}</div>
+        </td>
+      )}</tr>)}</tbody>
+    </table>
+  </div>;
+}
+
+function currencyName(currency: string) {
+  if (currency === "Solaris") return "Solari Credit";
+  if (currency === "HouseCredit") return "House Credit";
+  if (currency === "1") return "Scrip";
+  return currency;
+}
+
+export function ServerActivityPanel() {
+  const tabs = usePageTabs("dune-console:server-activity", ACTIVITY_TABS);
+  const [refresh, setRefresh] = useState(0);
+  return <section className="panel server-activity">
+    <header className="activity-header">
+      <h2><span>Server Activity</span><span className="addons-title-status">Experimental</span></h2>
+      <button type="button" className="activity-refresh" aria-label="Refresh Activity" title="Refresh Activity" onClick={() => setRefresh((n) => n + 1)}>
+        <RefreshCw size={16} aria-hidden="true" /><span>Refresh Activity</span>
+      </button>
+    </header>
+    <PageTabBar tabs={ACTIVITY_TABS} active={tabs.active} onSelect={tabs.select} label="Server Activity" idPrefix="activity-tab" panelId="activity-panel" />
+    <div id="activity-panel" className="activity-content" role="tabpanel" aria-labelledby={`activity-tab-${tabs.active}`}>
+      <ActivityView key={tabs.active} view={tabs.active} refresh={refresh} />
+    </div>
+  </section>;
+}
+
+function ActivityView({ view, refresh }: { view: string; refresh: number }) {
+  const [account, setAccount] = useState("0");
+  const [search, setSearch] = useState("");
+  const [draft, setDraft] = useState("");
+  const [cursor, setCursor] = useState("");
+  const [data, setData] = useState<ActivityData | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    const params = new URLSearchParams({ view, account, q: search });
+    if (cursor) params.set("before", cursor);
+    setLoading(true);
+    setError("");
+    api<ActivityData>(`/api/server-activity?${params}`, { signal: controller.signal })
+      .then((result) => { if (!controller.signal.aborted) setData(result); })
+      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [view, account, search, cursor, refresh, reload]);
+
+  const players = data && "players" in data ? data.players : [];
+  function filterPlayers(event: FormEvent) {
+    event.preventDefault();
+    setSearch(draft.trim());
+    setAccount("0");
+  }
+  return <>
+    {view !== "transfers" && <div className="activity-filters">
+      <form onSubmit={filterPlayers} className="activity-inline-form">
+        <label>Character Search <input value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)} /></label>
+        <button type="submit" disabled={loading}>Search</button>
+      </form>
+      <label>Character <select disabled={loading} value={account} onChange={(event) => setAccount(event.target.value)}>
+        <option value="0">All Characters</option>
+        {players.map((player) => <option key={`${player.id}-${player.name}`} value={player.id}>{player.name}</option>)}
+      </select></label>
+    </div>}
+    {loading && <p className="muted" role="status">Loading Server Activity…</p>}
+    {!loading && error && <div role="alert" className="result-panel result-fail">{error}</div>}
+    {!loading && !error && data && "entries" in data && <Transfers data={data} cursor={cursor} onPage={setCursor} />}
+    {!loading && !error && data && "samples" in data && <Economy data={data} onSaved={() => setReload((n) => n + 1)} />}
+    {!loading && !error && data && "sessions" in data && <Sessions data={data} selectedCharacter={account !== "0"} />}
+  </>;
+}
+
+function ProfileSummary({ profile }: { profile: Profile | null }) {
+  if (!profile) return <p className="muted">No Snapshot</p>;
+  const values = [
+    ...profile.wallet.map((row) => ({ label: currencyName(row.currency), value: displayAmount(row.balance) })),
+    { label: "Carried Solari Coins", value: displayAmount(profile.coins) },
+    { label: "Augmented Items", value: displayAmount(profile.augmentedItems) }
+  ];
+  return <>
+    <dl className="activity-metrics">{values.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    {profile.gear.length > 0 && <details className="activity-augments">
+      <summary>Augment Rolls</summary>
+      <ul>{profile.gear.map((item, i) => <li key={i}>{item.template}
+        <ul>{item.augments.map((augment, j) => <li key={j}>
+          {augment.name} · {augment.grade ?? "—"} · {augment.rolls.map((roll) => roll ?? "—").join(", ")}
+          {augment.review && <strong className="activity-review">Check Roll Data</strong>}
+        </li>)}</ul>
+      </li>)}</ul>
+    </details>}
+    {profile.augmentedItems > profile.gear.length && <p className="muted">Showing the first 50 augmented items.</p>}
+  </>;
+}
+
+function TransferReceipt({ receipt }: { receipt: Receipt }) {
+  const [open, setOpen] = useState(false);
+  const [offset, setOffset] = useState(0);
+  const [retry, setRetry] = useState(0);
+  const [data, setData] = useState<ReceiptDetail | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    setData(null);
+    setError("");
+    api<ReceiptDetail>(`/api/server-activity?view=receipt&id=${encodeURIComponent(receipt.id)}&offset=${offset}`, { signal: controller.signal })
+      .then((result) => { if (!controller.signal.aborted) setData(result); })
+      .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); });
+    return () => controller.abort();
+  }, [open, receipt.id, offset, retry]);
+  return <details className="activity-disclosure" onToggle={(event) => setOpen(event.currentTarget.open)}>
+    <summary>
+      <strong><ActivityTime value={receipt.recorded_at} /></strong>
+      <span className="activity-receipt-meta">
+        <span>{receipt.player_count} {receipt.player_count === 1 ? "Character" : "Characters"}</span>
+        <span>{receipt.base_count} {receipt.base_count === 1 ? "Base" : "Bases"}</span>
+        {receipt.game_build && <span>{receipt.game_build}</span>}
+      </span>
+      <ChevronDown className="activity-chevron" size={16} aria-hidden="true" />
+    </summary>
+    {open && <div className="activity-disclosure-body">
+      {error && <div role="alert" className="result-panel result-fail">{error} <button type="button" onClick={() => setRetry((n) => n + 1)}>Retry</button></div>}
+      {!data && !error && <p className="muted" role="status">Loading Transfer Receipt…</p>}
+      {data?.players.map((player, i) => <div className="activity-receipt-player" key={i}>
+        <div className="activity-player-heading">
+          <h4>{player.character}</h4>
+          <span className="muted">{player.action === "created" ? "Created" : player.action === "synced" ? "Synced" : "Merged"}</span>
+          {player.insertedItems !== null && <span className="muted">{player.insertedItems} <span>Items Copied</span></span>}
+        </div>
+        <div className="activity-profiles">
+          <div><h5>Source</h5><ProfileSummary profile={player.source} /></div>
+          <div><h5>Before Import</h5><ProfileSummary profile={player.before} /></div>
+          <div><h5>After Import</h5><ProfileSummary profile={player.after} /></div>
+        </div>
+      </div>)}
+      {data && data.bases.length > 0 && <ActivityTable label="Imported Bases" columns={[
+        { label: "Imported Base" }, { label: "Placement" }, { label: "Solari Coins in Export", numeric: true }
+      ]} rows={data.bases.map((base, id) => ({ id, cells: [base.name, base.placement, base.coins === null ? "—" : displayAmount(base.coins)] }))} />}
+      {data && (offset > 0 || data.next !== null) && <div className="activity-pagination">
+        {offset > 0 && <button type="button" onClick={() => setOffset(Math.max(0, offset - 10))}>Previous</button>}
+        {data.next !== null && <button type="button" onClick={() => setOffset(data.next!)}>Next</button>}
+      </div>}
+    </div>}
+  </details>;
+}
+
+function Transfers({ data, cursor, onPage }: { data: TransferView; cursor: string; onPage: (id: string) => void }) {
+  return <>
+    <p className="muted">Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.</p>
+    {!data.entries.length && <p className="activity-empty">No detailed transfer receipts yet.</p>}
+    {data.entries.map((receipt) => <TransferReceipt key={receipt.id} receipt={receipt} />)}
+    {(cursor || data.next) && <div className="activity-pagination">{cursor && <button type="button" onClick={() => onPage("")}>Latest Transfers</button>}
+      {data.next && <button type="button" onClick={() => onPage(data.next!)}>Older Transfers</button>}</div>}
+    {!cursor && data.ledger.length > 0 && <details className="activity-disclosure">
+      <summary><strong>Transfer Ledger</strong><ChevronDown className="activity-chevron" size={16} aria-hidden="true" /></summary>
+      <div className="activity-disclosure-body">
+        <ActivityTable label="Transfer Ledger" columns={[
+          { label: "Recorded" }, { label: "Entry" }, { label: "Character or Base Reference" }
+        ]} rows={data.ledger.map((row, id) => ({ id, cells: [<ActivityTime value={row.transferred_at} />, row.mode || row.kind, row.name || row.target_ref || "—"] }))} />
+      </div>
+    </details>}
+    {!cursor && data.gameCounts.length > 0 && <details className="activity-disclosure">
+      <summary><strong>Game Transfer Counts</strong><ChevronDown className="activity-chevron" size={16} aria-hidden="true" /></summary>
+      <div className="activity-disclosure-body">
+        <p className="muted">The game stores a count per character. Transfer dates and origin are unavailable from this counter.</p>
+        <ActivityTable label="Game Transfer Counts" columns={[{ label: "Character" }, { label: "Recorded Transfers", numeric: true }]}
+          rows={data.gameCounts.map((row, id) => ({ id, cells: [row.name, row.count] }))} />
+      </div>
+    </details>}
+  </>;
+}
+
+function WalletHistory({ samples }: { samples: Sample[] }) {
+  if (!samples.length) return <p className="activity-empty">Wallet history starts with the first successful sample.</p>;
+  const first = Date.parse(samples[0].sampled_at);
+  const span = Date.parse(samples.at(-1)!.sampled_at) - first || 1;
+  const values = samples.map((point) => BigInt(point.credits));
+  const min = values.reduce((a, b) => a < b ? a : b);
+  const max = values.reduce((a, b) => a > b ? a : b);
+  const range = max - min || 1n;
+  const graph = samples.reduce((segments, point, index) => {
+    if (!index || Date.parse(point.sampled_at) - Date.parse(samples[index - 1].sampled_at) > 7200000) segments.push([]);
+    segments.at(-1)!.push([14 + 572 * (Date.parse(point.sampled_at) - first) / span, max === min ? 75 : 138 - Number((values[index] - min) * 126n / range)]);
+    return segments;
+  }, [] as number[][][]);
+  return <>
+    <div className="activity-chart-panel">
+      <div className="activity-chart-header">
+        <div><span>Latest Balance</span><strong className="activity-balance">{displayAmount(samples.at(-1)!.credits)}</strong></div>
+        <div><span>Sampled</span><strong><ActivityTime value={samples.at(-1)!.sampled_at} /></strong></div>
+      </div>
+      <svg className="activity-chart" role="img" aria-label="Solari Credit history" viewBox="0 0 600 150" preserveAspectRatio="none">
+        <path className="activity-chart-guide" d="M 0 12 H 600 M 0 75 H 600 M 0 138 H 600" />
+        {graph.map((points, i) => points.length > 1 ? <polyline key={i} points={points.map((p) => p.join(",")).join(" ")} />
+          : <circle key={i} cx={points[0][0]} cy={points[0][1]} r={4} />)}
+      </svg>
+      <div className="activity-chart-caption">
+        <ActivityTime value={samples[0].sampled_at} />
+        <span>{min === max ? displayAmount(min) : `${displayAmount(min)} – ${displayAmount(max)}`} <span className="activity-chart-unit">Solari Credit</span></span>
+      </div>
+    </div>
+    <details className="activity-disclosure">
+      <summary><strong>Wallet Samples</strong><ChevronDown className="activity-chevron" size={16} aria-hidden="true" /></summary>
+      <div className="activity-disclosure-body">
+        <ActivityTable label="Wallet Samples" columns={[{ label: "Sampled" }, { label: "Solari Credit", numeric: true }]}
+          rows={[...samples].reverse().map((row) => ({ id: row.sampled_at, cells: [<ActivityTime value={row.sampled_at} />, displayAmount(row.credits)] }))} />
+      </div>
+    </details>
+  </>;
+}
+
+function Economy({ data, onSaved }: { data: EconomyView; onSaved: () => void }) {
+  const [threshold, setThreshold] = useState(data.threshold);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    setPending(true);
+    setError("");
+    try {
+      await api("/api/server-activity/alerts", { method: "POST", body: JSON.stringify({ threshold }) });
+      onSaved();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setPending(false);
+    }
+  }
+  return <>
+    <p className="muted">Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.</p>
+    <WalletHistory samples={data.samples} />
+    <section className="activity-section">
+      <h3>Wallet Alerts</h3>
+      {data.canConfigure && <form className="activity-inline-form activity-alert-settings" onSubmit={save}>
+        <label>Alert Threshold <input aria-describedby="activity-threshold-hint" type="number" min="0" max="1000000000000" step="1" required disabled={pending} value={threshold}
+          onChange={(event) => setThreshold(event.target.value)} /></label>
+        <button type="submit" disabled={pending || threshold === data.threshold}>Save Threshold</button>
+        <small id="activity-threshold-hint" className="muted">Set to 0 to disable wallet alerts.</small>
+      </form>}
+      {error && <div role="alert" className="result-panel result-fail">{error}</div>}
+      {!data.alerts.length ? <p className="activity-empty">No wallet changes meet the alert threshold.</p>
+        : <ActivityTable label="Wallet Alerts" columns={[
+          { label: "Wallet" }, { label: "Compared Samples" }, { label: "Before", numeric: true }, { label: "After", numeric: true },
+          { label: "Change", numeric: true }, { label: "Context" }
+        ]} rows={data.alerts.map((row) => ({ id: `${row.account_id}-${row.sampled_at}`, cells: [
+          row.account_id === "0" ? "Server Total" : row.name || row.account_id,
+          <div className="activity-table-lines"><ActivityTime value={row.previous_at} /><ActivityTime value={row.sampled_at} /></div>,
+          displayAmount(row.previous), displayAmount(row.credits), <span className="activity-review">{signedAmount(row.delta)}</span>,
+          <div className="activity-table-lines">
+            {row.recordedTransfer && <span>Console Transfer in Interval</span>}
+            {row.admin_adjustment !== null && <span><span>Admin Adjustments in Interval</span> <strong>{signedAmount(row.admin_adjustment)}</strong></span>}
+            {!row.recordedTransfer && row.admin_adjustment === null && <span>Source Unverified</span>}
+          </div>
+        ] }))} />}
+    </section>
+  </>;
+}
+
+function Sessions({ data, selectedCharacter }: { data: SessionsView; selectedCharacter: boolean }) {
+  const dailyColumns: ActivityColumn[] = [{ label: "Day (UTC)" }, { label: "Observed Logins", numeric: true }];
+  if (!selectedCharacter) dailyColumns.push({ label: "Peak Online", numeric: true });
+  dailyColumns.push({ label: "Average Completed Session", numeric: true });
+  return <>
+    <p className="muted">Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.</p>
+    {data.days.length ? <ActivityTable label="Daily Sessions" columns={dailyColumns}
+      rows={data.days.map((row) => ({ id: row.day, cells: [
+        row.day, row.logins, ...(selectedCharacter ? [] : [row.peak_online ?? "—"]),
+        row.average_seconds === null ? "—" : duration(row.average_seconds)
+      ] }))} /> : <p className="activity-empty">Session history starts with the first successful sample.</p>}
+    {data.sessions.length > 0 && <section className="activity-section">
+      <h3>Recent Sessions</h3>
+      <ActivityTable label="Recent Sessions" columns={[
+        { label: "Character" }, { label: "First Seen" }, { label: "Last Seen" }, { label: "Observed Time", numeric: true }, { label: "Status" }
+      ]} rows={data.sessions.map((row) => ({ id: `${row.account_id}-${row.started_at}`, cells: [
+        row.name || row.account_id, <ActivityTime value={row.started_at} />, <ActivityTime value={row.last_seen_at} />,
+        duration(row.active_seconds), row.active ? <span className="activity-online">Online</span> : row.ended_at ? "Ended" : "Awaiting Reconnect"
+      ] }))} />
+    </section>}
+    {selectedCharacter && <section className="activity-section">
+      <h3>Character Progress</h3>
+      <p className="muted">XP, level, and net Solari Credit changes come from hourly samples over the last seven days.</p>
+      {!data.progression.length ? <p className="activity-empty">No progress samples for this character yet.</p>
+        : <ActivityTable label="Character Progress" columns={[
+          { label: "Sampled" }, { label: "Level", numeric: true }, { label: "XP", numeric: true }, { label: "XP Change", numeric: true },
+          { label: "Solari Credit", numeric: true }, { label: "Wallet Change", numeric: true }
+        ]} rows={data.progression.map((row) => ({ id: row.sampled_at, cells: [
+          <ActivityTime value={row.sampled_at} />, row.level ?? "—", row.xp === null ? "—" : displayAmount(row.xp),
+          row.xp_change === null ? "—" : signedAmount(row.xp_change), displayAmount(row.credits),
+          row.credits_change === null ? "—" : signedAmount(row.credits_change)
+        ] }))} />}
+    </section>}
+  </>;
+}

@@ -446,6 +446,47 @@ test("sync copies only items that were never transferred and records them in the
   assert.equal(entries.find((e) => e.kind === "run").details.mode, "sync");
 });
 
+test("a committed transfer records its before and after activity while dry runs and receipt failures preserve transfer behavior", async () => {
+  const receipts = [];
+  let failReceipt = false;
+  const { source, target, sqlCalls, ledgerWrites } = transferFixture({
+    initialPlayers: [destinationPlayer],
+    readItems: [{ template_id: "SolarisCoin", stack_size: "10" }],
+    write(sql, args) {
+      if (/(savepoint|release savepoint) server_activity/.test(sql)) return { rows: [] };
+      if (sql.includes("from dune.player_state") && sql.includes("account_id::text")) return { rows: [{ account_id: "3" }] };
+      if (sql.includes("i.stats ? 'FAugmentedItemStats'")) return { rows: [{ template_id: "SolarisCoin", stack_size: "5" }] };
+      if (sql.includes("insert into dune.console_activity_transfer")) {
+        if (failReceipt) throw new Error("fixture receipt write error");
+        receipts.push({ build: args[0], players: JSON.parse(args[1]), bases: JSON.parse(args[2]) });
+        return { rows: [] };
+      }
+      assert.fail(sql);
+    }
+  });
+  const query = target.query;
+  target.query = (sql, args) => args?.[0] === "dune.console_activity_wallet" ? { rows: [{ exists: true }] } : query(sql, args);
+  const plan = { players: [{ fls, mode: "sync" }] };
+  const options = { recordActivity: true, serverBuild: "fixture" };
+  assert.equal((await applyServerTransfer(source, target, plan, options)).dryRun, true);
+  assert.deepEqual(receipts, []);
+  assert.equal(sqlCalls.some((sql) => sql.includes("server_activity")), false);
+
+  assert.equal((await applyServerTransfer(source, target, { ...plan, dryRun: false }, options)).ok, true);
+  assert.equal(receipts[0].build, "fixture");
+  const [player] = receipts[0].players;
+  assert.deepEqual([player.accountId, player.source.coins, player.before.coins, player.after.coins], ["3", "10", "5", "5"]);
+
+  failReceipt = true;
+  const previousRuns = ledgerWrites.length;
+  const report = await applyServerTransfer(source, target, { ...plan, dryRun: false }, options);
+  assert.equal(report.ok, true);
+  assert.equal(ledgerWrites.length, previousRuns + 1);
+  assert.match(report.warnings.join("\n"), /could not record the detailed transfer/);
+  assert.equal(receipts.length, 1);
+  assert.ok(sqlCalls.includes("rollback to savepoint server_activity"));
+});
+
 const baseTotem = {
   totem_id: "900", map: "Survival_1", partition_id: "1", dimension_index: 0, partition_map: "Survival_1",
   x: 0, y: 0, z: 0, claim_radius: 0, name: "Home", controller_id: "5", fls, owner_name: "Test",

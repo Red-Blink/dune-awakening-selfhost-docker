@@ -195,6 +195,7 @@
     "Adds an X-DuneDocker-Signature header so the receiver can verify each message.",
     "Adds available Intel while the player is offline and never exceeds the game's spendable cap. It does not purchase or unlock Research entries. The player should join after the grant before spending it.",
     "Admin",
+    "Admin Adjustments in Interval",
     "Admin Grant Items",
     "Admin Panel",
     "Admin Password",
@@ -214,17 +215,20 @@
     "Advertised IP Warning",
     "Afrikaans",
     "After",
+    "After Import",
     "After saving, this page will stop responding on port",
     "After the game files are updated, check RedBlink for a newer Dune Docker release and install it. Without this, the Console is never updated automatically.",
     "Ai.BloodDoors.DisableBlightEcolab",
     "Ai.BloodDoors.Enabled",
     "Airdrop Manager",
     "Albanian",
+    "Alert Threshold",
     "Alignment",
     "All",
     "All Categories",
     "All Categories ({count0})",
     "All Channels",
+    "All Characters",
     "All Content",
     "All Difficulties",
     "All Dungeons",
@@ -331,7 +335,9 @@
     "Aug. Grade",
     "Augment Multiplier",
     "Augment Pricing",
+    "Augment Rolls",
     "Augmentations",
+    "Augmented Items",
     "Augments",
     "Augments:",
     "Auth / Token",
@@ -376,6 +382,8 @@
     "Available once the running save has finished.",
     "Available placeholders:",
     "Available: no token is pending and the character's customization library does not hold every unlock the cosmetic gives.",
+    "Average Completed Session",
+    "Awaiting Reconnect",
     "Awaiting Restart",
     "Award XP",
     "Azerbaijani",
@@ -451,6 +459,8 @@
     "Battlegroup is already running.",
     "Battlegroup restart queued — see the Restart Queue panel in Admin Tools.",
     "Battlegroup stop failed.",
+    "Before",
+    "Before Import",
     "Before You Start",
     "Below Funcom's recommended range. Lower values may produce unsupported gameplay behavior.",
     "Bene Gesserit",
@@ -583,6 +593,7 @@
     "Care Package setup",
     "Cargo Hold · #",
     "Cargo contents are unsupported by the detected schema.",
+    "Carried Solari Coins",
     "Catalan",
     "Catalog Coverage",
     "Catalog Is Up to Date",
@@ -610,6 +621,8 @@
     "Channel / Location",
     "Character",
     "Character Name",
+    "Character Progress",
+    "Character Search",
     "Character State",
     "Character Transfer",
     "Character Transfer Defaults Applied",
@@ -617,7 +630,9 @@
     "Character Transfer Save Failed",
     "Character Transfer Settings",
     "Character Transfer Settings Applied",
+    "Character or Base Reference",
     "Character.WeaponSpecificQuickMelee.Enabled",
+    "Characters",
     "Characters deleted from this server that still hold bases or vehicles. Deleting a character removes its ownership rows, so assets are matched back through the respawn points the character had set.",
     "Chat",
     "Chat Collection",
@@ -631,6 +646,7 @@
     "Check Every (s)",
     "Check Gateway logs if readiness is unhealthy.",
     "Check Now",
+    "Check Roll Data",
     "Check every",
     "Check for updates every",
     "Check interval must be between 1 and 1440 minutes.",
@@ -759,10 +775,12 @@
     "Community Project · Led by RedBlink",
     "Community links",
     "Compare this fingerprint with the one shown by your tool before trusting the connection.",
+    "Compared Samples",
     "Compared With This Server",
     "Complete",
     "Complete Journey Node",
     "Completed",
+    "Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.",
     "Completed-order activity recorded from the game database. Recording begins when this Console version starts; existing historical rows are not presented as new transactions.",
     "Components",
     "Configuration",
@@ -798,6 +816,7 @@
     "Console Password",
     "Console Port",
     "Console Theme",
+    "Console Transfer in Interval",
     "Console Update",
     "Console Update Already Running",
     "Console Update Cancelled",
@@ -818,6 +837,7 @@
     "Content",
     "Contents",
     "Contents view",
+    "Context",
     "Continue",
     "Continue?",
     "Contract",
@@ -922,6 +942,7 @@
     "Daily Contract Bonus",
     "Daily Restart",
     "Daily Restart Time",
+    "Daily Sessions",
     "Daily backup time must be a valid 24-hour time, for example 05:00 or 23:30.",
     "Daily restart time must be a valid 24-hour time, for example 05:00 or 23:30.",
     "Danger Zone",
@@ -951,6 +972,7 @@
     "Database restore failed.",
     "Database restore finished and the Dune console restart completed.",
     "Database sections",
+    "Day (UTC)",
     "Days",
     "Days Ago",
     "Deactivating",
@@ -1193,6 +1215,7 @@
     "Each running Polar Sink world will restart in order. The next world waits until the previous one is ready.",
     "Earthy charcoal with saffron and olive silver.",
     "Ecolabs",
+    "Economy",
     "Edit",
     "Edit Base Backup",
     "Edit Inventory Item",
@@ -1244,6 +1267,7 @@
     "Encrypted DeepL API Key",
     "Encrypted DeepL API Key Vault",
     "Encrypted system backups and one-click updates.",
+    "Ended",
     "Ends",
     "Enforcement",
     "Engine.ini",
@@ -1264,6 +1288,7 @@
     "Enter the server’s SSH password when prompted. Password characters will not appear while typing. A blank terminal after login means the tunnel is active; close it with",
     "Enter unique times from largest to smallest, separated by commas. Example: 15, 10, 5, 1.",
     "Enter your current login password.",
+    "Entry",
     "Entry purchased; {count0} of {count1} pieces",
     "Environment",
     "Equipped and carried gear durability. Relog required.",
@@ -1413,6 +1438,7 @@
     "First Backup Time",
     "First Deployment Can Take a While",
     "First Online",
+    "First Seen",
     "First Task Reveal Delay",
     "Fit Map",
     "Fix Binding",
@@ -1484,6 +1510,7 @@
     "Game Server Checks",
     "Game Server Connections",
     "Game Servers",
+    "Game Transfer Counts",
     "Game UDP ports start at",
     "Game Update",
     "Game Update Blocked",
@@ -1595,7 +1622,9 @@
     "Host Shutdown Protection",
     "Host Swappiness",
     "Host Uptime",
+    "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.",
     "Hours",
+    "House Credit",
     "How it works",
     "How long the banner stays on screen — applies to both message types.",
     "How to Get One",
@@ -1641,6 +1670,8 @@
     "Import timeout, seconds",
     "Important Notice (DeepL API Key)",
     "Imported Backup",
+    "Imported Base",
+    "Imported Bases",
     "Imported blueprints are added to",
     "Importing Backup",
     "Importing Blueprints",
@@ -1715,6 +1746,7 @@
     "Item to fill",
     "Item to give",
     "Items",
+    "Items Copied",
     "Items Retained",
     "Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed.",
     "Items ·",
@@ -1789,8 +1821,10 @@
     "Last delivery attempt:",
     "Last refused request",
     "Latest",
+    "Latest Balance",
     "Latest First",
     "Latest GitHub Pre-Release",
+    "Latest Transfers",
     "Latest activity",
     "Latvian",
     "Launching Console Update",
@@ -1864,6 +1898,8 @@
     "Loading Phrases…",
     "Loading Player Details",
     "Loading Players",
+    "Loading Server Activity",
+    "Loading Server Activity…",
     "Loading Services",
     "Loading Settings",
     "Loading Spice Field settings for",
@@ -1871,6 +1907,7 @@
     "Loading Storage",
     "Loading Themes",
     "Loading Transactions",
+    "Loading Transfer Receipt…",
     "Loading Updates",
     "Loading Vehicles",
     "Loading active Spice Fields...",
@@ -2020,6 +2057,7 @@
     "Mentat starter skills",
     "Mention role (ID, optional)",
     "Mention the role",
+    "Merged",
     "Mesh Enrollment Failed",
     "Mesh Enrollment Secret Saved",
     "Message",
@@ -2149,6 +2187,7 @@
     "No Queued Fuel",
     "No Recent Kills",
     "No Seed Plans",
+    "No Snapshot",
     "No Spice Fields are active right now.",
     "No Spice Fields match this filter.",
     "No access",
@@ -2186,6 +2225,7 @@
     "No database backups have been created yet.",
     "No deleted characters are holding bases or vehicles.",
     "No description was provided.",
+    "No detailed transfer receipts yet.",
     "No dungeon runs recorded.",
     "No eligible players were found for this rule.",
     "No free position was found nearby; import it as a base backup and let the owner place it in-game.",
@@ -2234,6 +2274,7 @@
     "No players matched that search.",
     "No players online",
     "No preview errors reported.",
+    "No progress samples for this character yet.",
     "No public Blueprints match these filters.",
     "No recorded transactions match these filters.",
     "No recoverable deleted character was detected.",
@@ -2264,6 +2305,7 @@
     "No vehicles have been found yet.",
     "No vehicles match this filter.",
     "No vehicles.",
+    "No wallet changes meet the alert threshold.",
     "No water storage at this base.",
     "No webhooks configured yet.",
     "Node",
@@ -2304,6 +2346,9 @@
     "OFF",
     "OK",
     "ON",
+    "Observed Logins",
+    "Observed Time",
+    "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.",
     "Obsolete Docker images can be cleaned",
     "Obsolete Dune images were cleaned. Protected and unrelated images were left intact.",
     "Obsolete Images Cleaned",
@@ -2314,6 +2359,7 @@
     "Offline coordinate teleport can move the player between Hagga Basin and Deep Desert partitions. The saved location is applied on their next login.",
     "Offline copy:",
     "Offline teleport is not supported by this database.",
+    "Older Transfers",
     "On",
     "On another server (SSH tunnel)",
     "On failures",
@@ -2445,6 +2491,7 @@
     "Pause",
     "Paused",
     "Paused after",
+    "Peak Online",
     "Peer Sync Update Failed",
     "Pending",
     "Pending Horizontal",
@@ -2667,6 +2714,7 @@
     "Recent Kills",
     "Recent Kills Rows",
     "Recent Runs",
+    "Recent Sessions",
     "Recipe",
     "Recipe ID",
     "Recipe Repaired",
@@ -2678,6 +2726,7 @@
     "Recommended:",
     "Recorded",
     "Recorded Events",
+    "Recorded Transfers",
     "Recorded Value",
     "Recorded in the character database. The Console cannot verify whether the account entitlement makes this content usable.",
     "Recording",
@@ -2718,6 +2767,7 @@
     "Refill writes water straight to the database. A running game server will not show the new water in-game until the map server restarts. Blood is never touched -- only water.",
     "Refining",
     "Refresh",
+    "Refresh Activity",
     "Refresh Addons",
     "Refresh Backups",
     "Refresh Console",
@@ -3002,6 +3052,7 @@
     "Safety Backups Off",
     "Safety backups are off.",
     "Safety backups are on.",
+    "Sampled",
     "Sandbike",
     "Sandcrawler",
     "Sandstorm",
@@ -3047,6 +3098,7 @@
     "Save Schedule",
     "Save Settings",
     "Save Spice Fields",
+    "Save Threshold",
     "Save Token",
     "Save UserEngine",
     "Save UserGame",
@@ -3229,6 +3281,7 @@
     "Serbian",
     "Server",
     "Server & Game Mode",
+    "Server Activity",
     "Server Broadcast",
     "Server Browser Preview",
     "Server Configurations",
@@ -3253,6 +3306,7 @@
     "Server Startup Saved",
     "Server Status",
     "Server Title",
+    "Server Total",
     "Server Transfer Import",
     "Server Transfer System",
     "Server Transfer System — Guide",
@@ -3274,6 +3328,8 @@
     "Services",
     "Services are loading or unavailable.",
     "Services reported ready once. Confirming they stay ready.",
+    "Session history starts with the first successful sample.",
+    "Sessions",
     "Set",
     "Set All Current Goals",
     "Set Base Permissions",
@@ -3295,6 +3351,7 @@
     "Set every setting on this tab back to its default value",
     "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.",
     "Set the position this trade post's terminals install at",
+    "Set to 0 to disable wallet alerts.",
     "Sets the address your server announces.",
     "Setting Category",
     "Setting Key",
@@ -3323,6 +3380,7 @@
     "Show fewer items",
     "Showing",
     "Showing runs for",
+    "Showing the first 50 augmented items.",
     "Showing the latest {count0} runs.",
     "Showing up to 100 players and 50 recent kills.",
     "Showing {count0}-{count1} of {count2} item ({count3} total).",
@@ -3378,7 +3436,9 @@
     "Soft dark taupe with limestone and sage blue.",
     "Solari",
     "Solari Coin",
+    "Solari Coins in Export",
     "Solari Credit",
+    "Solari Credit history",
     "Solaris and Other Currencies",
     "Some Blueprints Could Not Be Deleted",
     "Some Blueprints Could Not Be Imported",
@@ -3390,6 +3450,7 @@
     "Source",
     "Source Host",
     "Source Phrases",
+    "Source Unverified",
     "Spanish",
     "Spawn",
     "Spawn Vehicle",
@@ -3499,6 +3560,7 @@
     "Sync All Languages",
     "Sync Overview",
     "Sync selected data that is missing or older here",
+    "Synced",
     "Syncing New Strings...",
     "Syncing...",
     "System",
@@ -3613,6 +3675,7 @@
     "The game manages related rewards, schematics, and tags.",
     "The game server update is complete. The server is coming back up now.",
     "The game stored a rank this editor cannot represent. Changing it below replaces it with the rank you pick.",
+    "The game stores a count per character. Transfer dates and origin are unavailable from this counter.",
     "The game update check could not be completed. Try again in a few minutes. No game files were changed.",
     "The game update was cancelled. Review the update log before retrying.",
     "The game writes character positions about once a minute. Capture waits for that write and for the character to hold still across it, so it can take up to two minutes.",
@@ -3785,10 +3848,12 @@
     "Transaction recording is unsupported by the detected database schema.",
     "Transactions",
     "Transfer Interrupted",
+    "Transfer Ledger",
     "Transfer Overview",
     "Transfer Ownership",
     "Transfer to Custodian",
     "Transfer without an owner and assign them manually later",
+    "Transfers",
     "Translate the entire Dune Docker Console into any national language using DeepL.",
     "Translate the entire Dune Docker Console into any national language using DeepL. New UI text is automatically detected, translated via DeepL, and cached in the local translation database to save API traffic.",
     "Translating...",
@@ -3988,6 +4053,11 @@
     "Waiting for map startup.",
     "Waiting for the game to save the character position",
     "Waiting for the update helper to start.",
+    "Wallet",
+    "Wallet Alerts",
+    "Wallet Change",
+    "Wallet Samples",
+    "Wallet history starts with the first successful sample.",
     "Warm charcoal with amber and muted turquoise.",
     "Warm dark stone with sky blue and sand, from the Tabr save editor.",
     "Warming",
@@ -4049,6 +4119,8 @@
     "Write a private message",
     "Write sweeps record purchases and eligible leftovers. Dry-run refreshes classify listings without buying anything or taking a backup. Results are capped at 1,000 rows, with up to 20 batches retained for five days. Codes: 0x0 bought or eligible; 0x1 price too high; 0x2 no reference price; 0x3 invalid price; 0x4 invalid stack; 0x5 sweep limit; 0x6 listing was locked by another sweep.",
     "XP",
+    "XP Change",
+    "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.",
     "Yes",
     "You have the option to enter and use your own personal DeepL API key here if you own one. Otherwise, please leave this setting untouched — the console already includes a pre-populated 53-language database, automatic fallback translation, and Dune-Docker peer synchronization.",
     "You will need your",
@@ -6196,7 +6268,7 @@
     "A system backup with that name is already stored on this host. Keep both by storing the upload under a new name, or replace the stored one.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 216,
+        "line": 217,
         "nearby": [
           "Backup",
           "Backup Already Exists",
@@ -6610,7 +6682,7 @@
     "Action completed after creating a database backup.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1455,
+        "line": 1465,
         "nearby": [
           "Unset",
           "Action completed.",
@@ -6621,7 +6693,7 @@
     "Action completed.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1447,
+        "line": 1457,
         "nearby": [
           "Loading Settings",
           "Unset",
@@ -6630,7 +6702,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1456,
+        "line": 1466,
         "nearby": [
           "Action completed after creating a database backup.",
           "Not Installed"
@@ -7534,7 +7606,7 @@
     "Addon Update Available": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 427,
+        "line": 429,
         "nearby": [
           "Community",
           "Addons",
@@ -7569,7 +7641,7 @@
     "Addons": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 368,
+        "line": 370,
         "nearby": [
           "Care Package",
           "Community",
@@ -7608,7 +7680,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 82,
+        "line": 83,
         "nearby": [
           "Admin Tools",
           "Care Package",
@@ -7618,7 +7690,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 458,
+        "line": 459,
         "nearby": [
           "Chat",
           "Settings"
@@ -7707,6 +7779,18 @@
         ]
       }
     ],
+    "Admin Adjustments in Interval": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 338,
+        "nearby": [
+          "Context",
+          "Console Transfer in Interval",
+          "Source Unverified",
+          "Day (UTC)"
+        ]
+      }
+    ],
     "Admin command": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -7720,7 +7804,7 @@
     "Admin Password": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 832,
+        "line": 841,
         "nearby": [
           "Dune Docker Console logo",
           "Beyond the Dunes, Every Choice Shapes the Future",
@@ -7732,7 +7816,7 @@
     "Admin Tools": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 361,
+        "line": 363,
         "nearby": [
           "Live Map",
           "Landsraad",
@@ -7742,7 +7826,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 74,
+        "line": 75,
         "nearby": [
           "Live Map",
           "Landsraad",
@@ -7752,7 +7836,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 436,
+        "line": 437,
         "nearby": [
           "Landsraad",
           "Exchange",
@@ -7786,7 +7870,7 @@
     "Adopt Backup History": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 190,
+        "line": 191,
         "nearby": [
           "Choose Admin Audit History",
           "This archive and this host each have their own admin audit history. Adopt the backup's history when moving the same server to new hardware. Keep this host's own history when restoring into a different server or rolling back a mistake.",
@@ -7798,7 +7882,7 @@
     "Adopt Backup ID": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 158,
+        "line": 159,
         "nearby": [
           "Choose Battlegroup Identity",
           "This backup belongs to a different Battlegroup. Adopt the backup identity when moving the same server to new hardware. Keep the current identity only when intentionally importing data into this different server.",
@@ -7913,6 +7997,28 @@
           "System Backup Restored",
           "Configuration, credentials and the database were replaced. Dune services are stopped - start them from Server Controls to bring the restored configuration up. The admin password and database credentials may now differ from the ones this session is using."
         ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 330,
+        "nearby": [
+          "Compared Samples",
+          "Before",
+          "Change",
+          "Context"
+        ]
+      }
+    ],
+    "After Import": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 220,
+        "nearby": [
+          "Source",
+          "Before Import",
+          "Imported Bases",
+          "Imported Base"
+        ]
       }
     ],
     "after saving to load the changes.": [
@@ -7947,6 +8053,18 @@
           "Update the Console after a game update",
           "Regis Tanks",
           "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops."
+        ]
+      }
+    ],
+    "Alert Threshold": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 322,
+        "nearby": [
+          "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.",
+          "Wallet Alerts",
+          "Save Threshold",
+          "Set to 0 to disable wallet alerts."
         ]
       }
     ],
@@ -8104,6 +8222,18 @@
           "Chat channel",
           "Map",
           "Guild"
+        ]
+      }
+    ],
+    "All Characters": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 148,
+        "nearby": [
+          "Search",
+          "Character",
+          "Loading Server Activity…",
+          "No Snapshot"
         ]
       }
     ],
@@ -8494,7 +8624,7 @@
     "Already stored": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 222,
+        "line": 223,
         "nearby": [
           "Overwrite",
           "Overwriting destroys the only copy of the credentials inside the stored archive. There is no undo and no other copy on this host.",
@@ -9435,7 +9565,7 @@
     "Arrakis Management": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 351,
+        "line": 353,
         "nearby": [
           "Chat",
           "Settings",
@@ -9757,6 +9887,18 @@
         ]
       }
     ],
+    "Augment Rolls": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 170,
+        "nearby": [
+          "Carried Solari Coins",
+          "Augmented Items",
+          "Check Roll Data",
+          "Showing the first 50 augmented items."
+        ]
+      }
+    ],
     "Augmentations": [
       {
         "file": "console/web/src/features/players/PlayerCategoryIconRail.tsx",
@@ -9766,6 +9908,18 @@
           "Vehicles",
           "Uniques",
           "Trooper"
+        ]
+      }
+    ],
+    "Augmented Items": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 165,
+        "nearby": [
+          "No Snapshot",
+          "Carried Solari Coins",
+          "Augment Rolls",
+          "Check Roll Data"
         ]
       }
     ],
@@ -10440,6 +10594,18 @@
         ]
       }
     ],
+    "Average Completed Session": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 349,
+        "nearby": [
+          "Observed Logins",
+          "Peak Online",
+          "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.",
+          "Daily Sessions"
+        ]
+      }
+    ],
     "Awaiting Restart": [
       {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
@@ -10569,7 +10735,7 @@
     "Backup": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 164,
+        "line": 165,
         "nearby": [
           "Keep Current ID",
           "Choosing the wrong identity can make restored characters unavailable in game. Adoption will be blocked unless the current Funcom token matches the backup Battlegroup.",
@@ -10579,7 +10745,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 196,
+        "line": 197,
         "nearby": [
           "Keep Current History",
           "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
@@ -10611,7 +10777,7 @@
     "Backup Already Exists": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 215,
+        "line": 216,
         "nearby": [
           "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.",
           "Backup",
@@ -10657,7 +10823,7 @@
     "Backup ID": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 166,
+        "line": 167,
         "nearby": [
           "Backup",
           "Current ID",
@@ -10841,10 +11007,10 @@
     "Backups": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 342,
+        "line": 344,
         "nearby": [
-          "Home",
           "Server Control",
+          "Server Activity",
           "Database",
           "Updates"
         ]
@@ -10861,17 +11027,17 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 54,
+        "line": 55,
         "nearby": [
-          "Home",
           "Server Control",
+          "Server Activity",
           "Database",
           "Updates"
         ]
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 448,
+        "line": 449,
         "nearby": [
           "Logs",
           "Database",
@@ -10991,6 +11157,16 @@
           "Permissions",
           "Base Permissions",
           "Generator data is currently unavailable."
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 203,
+        "nearby": [
+          "Character",
+          "Characters",
+          "Bases",
+          "Retry"
         ]
       },
       {
@@ -11243,7 +11419,7 @@
     "Base Builder": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 489,
+        "line": 491,
         "nearby": [
           "Community Contributors",
           "Public Server Directory",
@@ -11358,7 +11534,7 @@
     "Bases": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 356,
+        "line": 358,
         "nearby": [
           "Players",
           "Guilds",
@@ -11378,7 +11554,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 69,
+        "line": 70,
         "nearby": [
           "Players",
           "Guilds",
@@ -11388,7 +11564,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 431,
+        "line": 432,
         "nearby": [
           "Maps",
           "Live Map",
@@ -11681,7 +11857,7 @@
     "Battlegroup Restarted Successfully": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 770,
+        "line": 779,
         "nearby": [
           "Documentation",
           "Battlegroup Stopped",
@@ -11727,7 +11903,7 @@
     "Battlegroup Started Successfully": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 776,
+        "line": 785,
         "nearby": [
           "Battlegroup Stopped",
           "Battlegroup Restarted Successfully",
@@ -11773,12 +11949,36 @@
     "Battlegroup Stopped": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 764,
+        "line": 773,
         "nearby": [
           "Base Builder",
           "Documentation",
           "Battlegroup Restarted Successfully",
           "Battlegroup Started Successfully"
+        ]
+      }
+    ],
+    "Before": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 330,
+        "nearby": [
+          "Wallet",
+          "Compared Samples",
+          "After",
+          "Change"
+        ]
+      }
+    ],
+    "Before Import": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 219,
+        "nearby": [
+          "Items Copied",
+          "Source",
+          "After Import",
+          "Imported Bases"
         ]
       }
     ],
@@ -11857,7 +12057,7 @@
     "Beyond the Dunes, Every Choice Shapes the Future": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 831,
+        "line": 840,
         "nearby": [
           "Dune Docker Console",
           "Dune Docker Console logo",
@@ -13247,7 +13447,7 @@
     "Care Package": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 362,
+        "line": 364,
         "nearby": [
           "Landsraad",
           "Admin Tools",
@@ -13267,7 +13467,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 75,
+        "line": 76,
         "nearby": [
           "Landsraad",
           "Admin Tools",
@@ -13277,7 +13477,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 437,
+        "line": 438,
         "nearby": [
           "Exchange",
           "Admin Tools",
@@ -13395,6 +13595,18 @@
           "Items",
           "Contents view",
           "List"
+        ]
+      }
+    ],
+    "Carried Solari Coins": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 164,
+        "nearby": [
+          "Loading Server Activity…",
+          "No Snapshot",
+          "Augmented Items",
+          "Augment Rolls"
         ]
       }
     ],
@@ -13531,6 +13743,16 @@
           "(online)",
           "Search for the receiving player",
           "An export includes the base's pieces, placeables, land claim and everything stored in it. Importing creates a new backup for the receiving player, who redeploys it with the in-game base backup tool. The original backup is not changed."
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 331,
+        "nearby": [
+          "Before",
+          "After",
+          "Context",
+          "Console Transfer in Interval"
         ]
       },
       {
@@ -13846,6 +14068,45 @@
         ]
       },
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 147,
+        "nearby": [
+          "Character Search",
+          "Search",
+          "All Characters",
+          "Loading Server Activity…"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 202,
+        "nearby": [
+          "Check Roll Data",
+          "Showing the first 50 augmented items.",
+          "Characters",
+          "Base"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 253,
+        "nearby": [
+          "The game stores a count per character. Transfer dates and origin are unavailable from this counter.",
+          "Game Transfer Counts",
+          "Recorded Transfers",
+          "Wallet history starts with the first successful sample."
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 360,
+        "nearby": [
+          "Recent Sessions",
+          "First Seen",
+          "Last Seen"
+        ]
+      },
+      {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
         "line": 3866,
         "nearby": [
@@ -13889,6 +14150,52 @@
           "Actor ID",
           "Account ID",
           "Admin Action ID"
+        ]
+      }
+    ],
+    "Character or Base Reference": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 245,
+        "nearby": [
+          "Recorded",
+          "Entry",
+          "Game Transfer Counts",
+          "The game stores a count per character. Transfer dates and origin are unavailable from this counter."
+        ]
+      }
+    ],
+    "Character Progress": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 367,
+        "nearby": [
+          "Status",
+          "Online",
+          "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.",
+          "No progress samples for this character yet."
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 370,
+        "nearby": [
+          "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.",
+          "No progress samples for this character yet.",
+          "Sampled",
+          "Level"
+        ]
+      }
+    ],
+    "Character Search": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 144,
+        "nearby": [
+          "Refresh Activity",
+          "Server Activity",
+          "Search",
+          "Character"
         ]
       }
     ],
@@ -13964,6 +14271,18 @@
         ]
       }
     ],
+    "Characters": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 202,
+        "nearby": [
+          "Showing the first 50 augmented items.",
+          "Character",
+          "Base",
+          "Bases"
+        ]
+      }
+    ],
     "Characters deleted from this server that still hold bases or vehicles. Deleting a character removes its ownership rows, so assets are matched back through the respawn points the character had set.": [
       {
         "file": "console/web/src/features/players/DeletedCharacterAssets.tsx",
@@ -13991,7 +14310,7 @@
     "Chat": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 346,
+        "line": 348,
         "nearby": [
           "Updates",
           "Logs",
@@ -14011,7 +14330,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 58,
+        "line": 59,
         "nearby": [
           "Updates",
           "Logs",
@@ -14021,7 +14340,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 450,
+        "line": 451,
         "nearby": [
           "Backups",
           "Updates",
@@ -14210,6 +14529,18 @@
           "Save IP Monitor",
           "Clean Stop",
           "Optional Linux host integration. When the host shuts down or reboots, systemd runs the console clean-stop flow before Docker terminates containers. This is not required for Unraid, WSL, or custom environments that manage shutdown another way."
+        ]
+      }
+    ],
+    "Check Roll Data": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 174,
+        "nearby": [
+          "Augmented Items",
+          "Augment Rolls",
+          "Showing the first 50 augmented items.",
+          "Character"
         ]
       }
     ],
@@ -14712,7 +15043,7 @@
     "Choose Admin Audit History": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 188,
+        "line": 189,
         "nearby": [
           "Current ID",
           "Backup ID",
@@ -14734,7 +15065,7 @@
     "Choose Battlegroup Identity": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 156,
+        "line": 157,
         "nearby": [
           "Continue?",
           "Yes",
@@ -14849,7 +15180,7 @@
     "Choosing the wrong identity can make restored characters unavailable in game. Adoption will be blocked unless the current Funcom token matches the backup Battlegroup.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 162,
+        "line": 163,
         "nearby": [
           "Adopt Backup ID",
           "Keep Current ID",
@@ -14861,7 +15192,7 @@
     "Claimed Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1236,
+        "line": 1245,
         "nearby": [
           "Community links",
           "Open Public Server Listing",
@@ -15523,7 +15854,7 @@
     "Close navigation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1167,
+        "line": 1176,
         "nearby": [
           "Open Home",
           "QA Preview",
@@ -16174,7 +16505,7 @@
     "Community": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 366,
+        "line": 368,
         "nearby": [
           "Admin Tools",
           "Care Package",
@@ -16242,7 +16573,7 @@
     "Community Contributors": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 483,
+        "line": 485,
         "nearby": [
           "Addon Update Available",
           "Created with love by RedBlink ·",
@@ -16254,7 +16585,7 @@
     "Community links": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1229,
+        "line": 1238,
         "nearby": [
           "Report Issues",
           "Get Help",
@@ -16283,6 +16614,18 @@
           "Copied",
           "Copy",
           "Created when HTTPS API access is first enabled."
+        ]
+      }
+    ],
+    "Compared Samples": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 330,
+        "nearby": [
+          "Wallet Alerts",
+          "Wallet",
+          "Before",
+          "After"
         ]
       }
     ],
@@ -16361,6 +16704,18 @@
           "Package",
           "Source",
           "Succeeded"
+        ]
+      }
+    ],
+    "Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 236,
+        "nearby": [
+          "Previous",
+          "Next",
+          "No detailed transfer receipts yet.",
+          "Latest Transfers"
         ]
       }
     ],
@@ -16469,7 +16824,7 @@
     "Confirm Action": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 135,
+        "line": 136,
         "nearby": [
           "Home",
           "Continue?",
@@ -16562,7 +16917,7 @@
     "Confirm restart": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 258,
+        "line": 259,
         "nearby": [
           "Overwriting destroys the only copy of the credentials inside the stored archive. There is no undo and no other copy on this host.",
           "Already stored",
@@ -16767,7 +17122,7 @@
     "Console Language": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1240,
+        "line": 1249,
         "nearby": [
           "Claimed Listing",
           "Unclaimed Listing",
@@ -16776,7 +17131,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1241,
+        "line": 1250,
         "nearby": [
           "Unclaimed Listing",
           "Join Discord"
@@ -16826,6 +17181,18 @@
         "line": 15,
         "nearby": [
           "Loading Themes"
+        ]
+      }
+    ],
+    "Console Transfer in Interval": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 337,
+        "nearby": [
+          "Change",
+          "Context",
+          "Admin Adjustments in Interval",
+          "Source Unverified"
         ]
       }
     ],
@@ -17196,6 +17563,18 @@
         ]
       }
     ],
+    "Context": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 331,
+        "nearby": [
+          "After",
+          "Change",
+          "Console Transfer in Interval",
+          "Admin Adjustments in Interval"
+        ]
+      }
+    ],
     "Continue": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -17211,7 +17590,7 @@
     "Continue?": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 135,
+        "line": 136,
         "nearby": [
           "Home",
           "Confirm Action",
@@ -17949,6 +18328,16 @@
           "Name",
           "Rows"
         ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 214,
+        "nearby": [
+          "Retry",
+          "Loading Transfer Receipt…",
+          "Synced",
+          "Merged"
+        ]
       }
     ],
     "Created when HTTPS API access is first enabled.": [
@@ -17964,7 +18353,7 @@
     "Created with love by RedBlink ·": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 482,
+        "line": 484,
         "nearby": [
           "Addon Update Available",
           "Community Contributors",
@@ -18164,7 +18553,7 @@
     "Current ID": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 165,
+        "line": 166,
         "nearby": [
           "Choosing the wrong identity can make restored characters unavailable in game. Adoption will be blocked unless the current Funcom token matches the backup Battlegroup.",
           "Backup",
@@ -18326,7 +18715,7 @@
     "Custom settings": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 315,
+        "line": 316,
         "nearby": [
           "Players online",
           "UserEngine settings",
@@ -18541,6 +18930,18 @@
         ]
       }
     ],
+    "Daily Sessions": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 352,
+        "nearby": [
+          "Average Completed Session",
+          "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.",
+          "Session history starts with the first successful sample.",
+          "Recent Sessions"
+        ]
+      }
+    ],
     "Danger Zone": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -18616,9 +19017,9 @@
     "Database": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 343,
+        "line": 345,
         "nearby": [
-          "Server Control",
+          "Server Activity",
           "Backups",
           "Updates",
           "Logs"
@@ -18636,9 +19037,9 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 55,
+        "line": 56,
         "nearby": [
-          "Server Control",
+          "Server Activity",
           "Backups",
           "Updates",
           "Logs"
@@ -18646,7 +19047,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 447,
+        "line": 448,
         "nearby": [
           "Server Control",
           "Logs",
@@ -18876,6 +19277,18 @@
           "Database",
           "Password",
           "Empty for trust authentication"
+        ]
+      }
+    ],
+    "Day (UTC)": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 347,
+        "nearby": [
+          "Admin Adjustments in Interval",
+          "Source Unverified",
+          "Observed Logins",
+          "Peak Online"
         ]
       }
     ],
@@ -21468,7 +21881,7 @@
     "Documentation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 491,
+        "line": 493,
         "nearby": [
           "Public Server Directory",
           "Base Builder",
@@ -21969,7 +22382,7 @@
     "Dune Docker Console": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 829,
+        "line": 838,
         "nearby": [
           "Battlegroup Restarted Successfully",
           "Battlegroup Started Successfully",
@@ -21979,7 +22392,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 846,
+        "line": 855,
         "nearby": [
           "Your browser login session expired.",
           "Sign in again to continue.",
@@ -21989,7 +22402,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 888,
+        "line": 897,
         "nearby": [
           "Update setup values and redeploy your Dune server.",
           "Run and manage your self-hosted Dune server from the browser.",
@@ -22021,7 +22434,7 @@
     "Dune Docker Console logo": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 830,
+        "line": 839,
         "nearby": [
           "Battlegroup Started Successfully",
           "Dune Docker Console",
@@ -22379,6 +22792,17 @@
           "DLC",
           "Overland Sites",
           "Events"
+        ]
+      }
+    ],
+    "Economy": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 9,
+        "nearby": [
+          "Transfers",
+          "Sessions",
+          "Solari Credit"
         ]
       }
     ],
@@ -23371,6 +23795,18 @@
         ]
       }
     ],
+    "Entry": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 245,
+        "nearby": [
+          "Transfer Ledger",
+          "Recorded",
+          "Character or Base Reference",
+          "Game Transfer Counts"
+        ]
+      }
+    ],
     "Entry purchased; {count0} of {count1} pieces": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
@@ -23703,7 +24139,7 @@
     "Exchange": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 358,
+        "line": 360,
         "nearby": [
           "Bases",
           "Vehicles",
@@ -23723,7 +24159,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 71,
+        "line": 72,
         "nearby": [
           "Bases",
           "Vehicles",
@@ -23733,7 +24169,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 435,
+        "line": 436,
         "nearby": [
           "Guilds",
           "Landsraad",
@@ -24166,6 +24602,15 @@
       }
     ],
     "Experimental": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 101,
+        "nearby": [
+          "Scrip",
+          "Server Activity",
+          "Refresh Activity"
+        ]
+      },
       {
         "file": "console/web/src/features/server/HomeHighlights.tsx",
         "line": 11,
@@ -25414,6 +25859,18 @@
         ]
       }
     ],
+    "First Seen": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 360,
+        "nearby": [
+          "Recent Sessions",
+          "Character",
+          "Last Seen",
+          "Observed Time"
+        ]
+      }
+    ],
     "First Task Reveal Delay": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
@@ -26373,6 +26830,26 @@
         ]
       }
     ],
+    "Game Transfer Counts": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 250,
+        "nearby": [
+          "Entry",
+          "Character or Base Reference",
+          "The game stores a count per character. Transfer dates and origin are unavailable from this counter."
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 253,
+        "nearby": [
+          "The game stores a count per character. Transfer dates and origin are unavailable from this counter.",
+          "Character",
+          "Recorded Transfers"
+        ]
+      }
+    ],
     "Game UDP ports start at": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -26747,7 +27224,7 @@
     "Get Help": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1210,
+        "line": 1219,
         "nearby": [
           "Requests",
           "Report Issues",
@@ -27725,7 +28202,7 @@
     "Guilds": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 355,
+        "line": 357,
         "nearby": [
           "Maps",
           "Players",
@@ -27745,7 +28222,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 68,
+        "line": 69,
         "nearby": [
           "Maps",
           "Players",
@@ -27755,7 +28232,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 433,
+        "line": 434,
         "nearby": [
           "Bases",
           "Vehicles",
@@ -28004,12 +28481,12 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 340,
+        "line": 341,
         "nearby": [
           "Restart later leaves the servers running as-is; the change applies at the next battlegroup restart, manual or automatic.",
           "Server Operations",
           "Server Control",
-          "Backups"
+          "Server Activity"
         ]
       },
       {
@@ -28017,12 +28494,12 @@
         "line": 52,
         "nearby": [
           "Server Control",
-          "Backups"
+          "Server Activity"
         ]
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 444,
+        "line": 445,
         "nearby": [
           "Admin Tools",
           "Care Package",
@@ -28190,6 +28667,18 @@
         ]
       }
     ],
+    "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 317,
+        "nearby": [
+          "Sampled",
+          "Solari Credit",
+          "Wallet Alerts",
+          "Alert Threshold"
+        ]
+      }
+    ],
     "Hours": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -28209,6 +28698,18 @@
           "Repeat Every",
           "Keep Newest",
           "Keep one fewer"
+        ]
+      }
+    ],
+    "House Credit": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 91,
+        "nearby": [
+          "Sessions",
+          "Solari Credit",
+          "Scrip",
+          "Server Activity"
         ]
       }
     ],
@@ -28815,6 +29316,30 @@
           "SQL Safety Backup",
           "Manual Backup",
           "Unknown"
+        ]
+      }
+    ],
+    "Imported Base": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 224,
+        "nearby": [
+          "After Import",
+          "Imported Bases",
+          "Placement",
+          "Solari Coins in Export"
+        ]
+      }
+    ],
+    "Imported Bases": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 223,
+        "nearby": [
+          "Before Import",
+          "After Import",
+          "Imported Base",
+          "Placement"
         ]
       }
     ],
@@ -30223,6 +30748,18 @@
         ]
       }
     ],
+    "Items Copied": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 215,
+        "nearby": [
+          "Synced",
+          "Merged",
+          "Source",
+          "Before Import"
+        ]
+      }
+    ],
     "Items from a game update that the bot leaves out of reseeds and buyback until you include them. Your per-item Bot Items settings are kept either way. Excluding a pack does not remove its existing listings; they go on the next reseed or when NPC listings are removed.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
@@ -30308,7 +30845,7 @@
     "Join Discord": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1251,
+        "line": 1260,
         "nearby": [
           "Console Language",
           "Support Project"
@@ -30435,7 +30972,7 @@
     "Keep Both": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 217,
+        "line": 218,
         "nearby": [
           "Backup Already Exists",
           "A system backup with that name is already stored on this host. Keep both by storing the upload under a new name, or replace the stored one.",
@@ -30447,7 +30984,7 @@
     "Keep Current History": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 191,
+        "line": 192,
         "nearby": [
           "This archive and this host each have their own admin audit history. Adopt the backup's history when moving the same server to new hardware. Keep this host's own history when restoring into a different server or rolling back a mistake.",
           "Adopt Backup History",
@@ -30459,7 +30996,7 @@
     "Keep Current ID": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 159,
+        "line": 160,
         "nearby": [
           "This backup belongs to a different Battlegroup. Adopt the backup identity when moving the same server to new hardware. Keep the current identity only when intentionally importing data into this different server.",
           "Adopt Backup ID",
@@ -30782,7 +31319,7 @@
     "Landsraad": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 360,
+        "line": 362,
         "nearby": [
           "Exchange",
           "Live Map",
@@ -30802,7 +31339,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 73,
+        "line": 74,
         "nearby": [
           "Exchange",
           "Live Map",
@@ -30812,7 +31349,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 434,
+        "line": 435,
         "nearby": [
           "Vehicles",
           "Guilds",
@@ -31136,6 +31673,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 360,
+        "nearby": [
+          "Character",
+          "First Seen",
+          "Observed Time",
+          "Status"
+        ]
+      },
+      {
         "file": "console/web/src/features/carePackage/CarePackagePanel.tsx",
         "line": 423,
         "nearby": [
@@ -31168,6 +31715,18 @@
         ]
       }
     ],
+    "Latest Balance": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 276,
+        "nearby": [
+          "Recorded Transfers",
+          "Wallet history starts with the first successful sample.",
+          "Sampled",
+          "Solari Credit history"
+        ]
+      }
+    ],
     "Latest First": [
       {
         "file": "console/web/src/features/players/CombatPanel.tsx",
@@ -31189,6 +31748,18 @@
           "Patch Notes",
           "Checking...",
           "View Commit"
+        ]
+      }
+    ],
+    "Latest Transfers": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 239,
+        "nearby": [
+          "Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.",
+          "No detailed transfer receipts yet.",
+          "Older Transfers",
+          "Transfer Ledger"
         ]
       }
     ],
@@ -31361,6 +31932,16 @@
       }
     ],
     "Level": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 371,
+        "nearby": [
+          "Character Progress",
+          "Sampled",
+          "XP",
+          "XP Change"
+        ]
+      },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
         "line": 397,
@@ -31577,7 +32158,7 @@
     "Live Map": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 359,
+        "line": 361,
         "nearby": [
           "Vehicles",
           "Exchange",
@@ -31587,7 +32168,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 72,
+        "line": 73,
         "nearby": [
           "Vehicles",
           "Exchange",
@@ -31597,7 +32178,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 430,
+        "line": 431,
         "nearby": [
           "Players",
           "Maps",
@@ -31775,7 +32356,7 @@
     "Loading Addons": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1120,
+        "line": 1129,
         "nearby": [
           "Loading Maps",
           "Loading Care Package",
@@ -31785,7 +32366,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1291,
+        "line": 1301,
         "nearby": [
           "Loading Maps",
           "Loading Care Package",
@@ -31797,7 +32378,7 @@
     "Loading Admin Tools": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1002,
+        "line": 1011,
         "nearby": [
           "Dune Docker Console",
           "Loading Settings",
@@ -31807,12 +32388,12 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1287,
+        "line": 1296,
         "nearby": [
           "Loading Market Board",
           "Loading Landsraad",
-          "Loading Live Map",
-          "Loading Maps"
+          "Loading Server Activity",
+          "Loading Live Map"
         ]
       }
     ],
@@ -31831,7 +32412,7 @@
     "Loading Backups": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1011,
+        "line": 1020,
         "nearby": [
           "Loading Settings",
           "Loading Admin Tools",
@@ -31841,7 +32422,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1295,
+        "line": 1305,
         "nearby": [
           "Loading Database",
           "Loading Storage",
@@ -31901,7 +32482,7 @@
     "Loading Bases": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1080,
+        "line": 1089,
         "nearby": [
           "Loading Player Details",
           "Loading Guilds",
@@ -31911,7 +32492,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1283,
+        "line": 1292,
         "nearby": [
           "Loading Player Details",
           "Loading Guilds",
@@ -31977,7 +32558,7 @@
     "Loading Care Package": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1117,
+        "line": 1126,
         "nearby": [
           "Loading Live Map",
           "Loading Maps",
@@ -31987,7 +32568,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1290,
+        "line": 1300,
         "nearby": [
           "Loading Live Map",
           "Loading Maps",
@@ -31999,7 +32580,7 @@
     "Loading Chat": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1126,
+        "line": 1135,
         "nearby": [
           "Loading Addons",
           "Loading Logs",
@@ -32009,7 +32590,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1315,
+        "line": 1325,
         "nearby": [
           "Loading Backups",
           "Loading Logs",
@@ -32079,7 +32660,7 @@
     "Loading Console": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 847,
+        "line": 856,
         "nearby": [
           "Sign in again to continue.",
           "Dune Docker Console",
@@ -32115,7 +32696,7 @@
     "Loading Database": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1042,
+        "line": 1051,
         "nearby": [
           "Loading Admin Tools",
           "Loading Backups",
@@ -32125,7 +32706,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1293,
+        "line": 1303,
         "nearby": [
           "Loading Addons",
           "Loading Language",
@@ -32223,7 +32804,7 @@
     "Loading Guilds": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1077,
+        "line": 1086,
         "nearby": [
           "Loading Players",
           "Loading Player Details",
@@ -32233,7 +32814,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1282,
+        "line": 1291,
         "nearby": [
           "Loading Players",
           "Loading Player Details",
@@ -32280,7 +32861,7 @@
     "Loading Landsraad": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1089,
+        "line": 1098,
         "nearby": [
           "Loading Vehicles",
           "Loading Market Board",
@@ -32290,12 +32871,12 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1286,
+        "line": 1295,
         "nearby": [
           "Loading Vehicles",
           "Loading Market Board",
           "Loading Admin Tools",
-          "Loading Live Map"
+          "Loading Server Activity"
         ]
       }
     ],
@@ -32314,7 +32895,7 @@
     "Loading Language": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1292,
+        "line": 1302,
         "nearby": [
           "Loading Care Package",
           "Loading Addons",
@@ -32348,7 +32929,7 @@
     "Loading Live Map": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1093,
+        "line": 1102,
         "nearby": [
           "Loading Market Board",
           "Loading Landsraad",
@@ -32358,10 +32939,10 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1288,
+        "line": 1298,
         "nearby": [
-          "Loading Landsraad",
           "Loading Admin Tools",
+          "Loading Server Activity",
           "Loading Maps",
           "Loading Care Package"
         ]
@@ -32370,7 +32951,7 @@
     "Loading Logs": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1123,
+        "line": 1132,
         "nearby": [
           "Loading Care Package",
           "Loading Addons",
@@ -32380,7 +32961,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1314,
+        "line": 1324,
         "nearby": [
           "Loading Storage",
           "Loading Backups",
@@ -32416,7 +32997,7 @@
     "Loading Maps": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1114,
+        "line": 1123,
         "nearby": [
           "Loading Landsraad",
           "Loading Live Map",
@@ -32426,9 +33007,9 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1289,
+        "line": 1299,
         "nearby": [
-          "Loading Admin Tools",
+          "Loading Server Activity",
           "Loading Live Map",
           "Loading Care Package",
           "Loading Addons"
@@ -32448,7 +33029,7 @@
     "Loading Market Board": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1086,
+        "line": 1095,
         "nearby": [
           "Loading Bases",
           "Loading Vehicles",
@@ -32458,7 +33039,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1285,
+        "line": 1294,
         "nearby": [
           "Loading Bases",
           "Loading Vehicles",
@@ -32547,7 +33128,7 @@
     "Loading Player Details": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1061,
+        "line": 1070,
         "nearby": [
           "Loading Database",
           "Loading Players",
@@ -32557,7 +33138,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1281,
+        "line": 1290,
         "nearby": [
           "Loading Services",
           "Loading Players",
@@ -32569,7 +33150,7 @@
     "Loading Players": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1050,
+        "line": 1059,
         "nearby": [
           "Loading Backups",
           "Loading Database",
@@ -32579,7 +33160,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1281,
+        "line": 1290,
         "nearby": [
           "Support Project",
           "Loading Services",
@@ -32624,10 +33205,34 @@
         ]
       }
     ],
+    "Loading Server Activity": [
+      {
+        "file": "console/web/src/App.tsx",
+        "line": 1297,
+        "nearby": [
+          "Loading Landsraad",
+          "Loading Admin Tools",
+          "Loading Live Map",
+          "Loading Maps"
+        ]
+      }
+    ],
+    "Loading Server Activity…": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 152,
+        "nearby": [
+          "Character",
+          "All Characters",
+          "No Snapshot",
+          "Carried Solari Coins"
+        ]
+      }
+    ],
     "Loading Services": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1280,
+        "line": 1289,
         "nearby": [
           "Support Project",
           "Loading Players",
@@ -32650,7 +33255,7 @@
     "Loading Settings": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 989,
+        "line": 998,
         "nearby": [
           "Run and manage your self-hosted Dune server from the browser.",
           "Dune Docker Console",
@@ -32660,7 +33265,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1330,
+        "line": 1340,
         "nearby": [
           "Loading Chat",
           "Loading Updates",
@@ -32707,7 +33312,7 @@
     "Loading Storage": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1294,
+        "line": 1304,
         "nearby": [
           "Loading Language",
           "Loading Database",
@@ -32749,6 +33354,18 @@
         ]
       }
     ],
+    "Loading Transfer Receipt…": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 210,
+        "nearby": [
+          "Bases",
+          "Retry",
+          "Created",
+          "Synced"
+        ]
+      }
+    ],
     "Loading updated game container images.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -32764,7 +33381,7 @@
     "Loading Updates": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1130,
+        "line": 1139,
         "nearby": [
           "Loading Logs",
           "Loading Chat",
@@ -32774,7 +33391,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1316,
+        "line": 1326,
         "nearby": [
           "Loading Logs",
           "Loading Chat",
@@ -32786,7 +33403,7 @@
     "Loading Vehicles": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1083,
+        "line": 1092,
         "nearby": [
           "Loading Guilds",
           "Loading Bases",
@@ -32796,7 +33413,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1284,
+        "line": 1293,
         "nearby": [
           "Loading Guilds",
           "Loading Bases",
@@ -33262,7 +33879,7 @@
     "Logs": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 345,
+        "line": 347,
         "nearby": [
           "Database",
           "Updates",
@@ -33282,7 +33899,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 57,
+        "line": 58,
         "nearby": [
           "Database",
           "Updates",
@@ -33292,7 +33909,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 446,
+        "line": 447,
         "nearby": [
           "Home",
           "Server Control",
@@ -33931,7 +34548,7 @@
     "Maps": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 353,
+        "line": 355,
         "nearby": [
           "Settings",
           "Arrakis Management",
@@ -33970,7 +34587,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 66,
+        "line": 67,
         "nearby": [
           "Chat",
           "Settings",
@@ -33980,7 +34597,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 429,
+        "line": 430,
         "nearby": [
           "Addons",
           "Players",
@@ -34695,6 +35312,18 @@
           "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
           "Mention role (ID, optional)",
           "Events"
+        ]
+      }
+    ],
+    "Merged": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 214,
+        "nearby": [
+          "Created",
+          "Synced",
+          "Items Copied",
+          "Source"
         ]
       }
     ],
@@ -35902,6 +36531,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 228,
+        "nearby": [
+          "Solari Coins in Export",
+          "Previous",
+          "Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.",
+          "No detailed transfer receipts yet."
+        ]
+      },
+      {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
         "line": 106,
         "nearby": [
@@ -35994,15 +36633,6 @@
           "of",
           "Last",
           "Unsaved Change"
-        ]
-      },
-      {
-        "file": "console/web/src/features/players/DungeonRunsPanel.tsx",
-        "line": 288,
-        "nearby": [
-          "Page",
-          "of",
-          "Last"
         ]
       }
     ],
@@ -36503,6 +37133,18 @@
           "No Preview Available",
           "View Full 3D Blueprint",
           "No public Blueprints match these filters."
+        ]
+      }
+    ],
+    "No detailed transfer receipts yet.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 237,
+        "nearby": [
+          "Next",
+          "Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review.",
+          "Latest Transfers",
+          "Older Transfers"
         ]
       }
     ],
@@ -37275,6 +37917,17 @@
         ]
       }
     ],
+    "No progress samples for this character yet.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 369,
+        "nearby": [
+          "Character Progress",
+          "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.",
+          "Sampled"
+        ]
+      }
+    ],
     "No public Blueprints match these filters.": [
       {
         "file": "console/web/src/features/blueprints/CommunityBlueprintBrowser.tsx",
@@ -37498,6 +38151,18 @@
         ]
       }
     ],
+    "No Snapshot": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 161,
+        "nearby": [
+          "All Characters",
+          "Loading Server Activity…",
+          "Carried Solari Coins",
+          "Augmented Items"
+        ]
+      }
+    ],
     "No specialization tracks were found.": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
@@ -37656,6 +38321,18 @@
           "Vehicles",
           "Unattributed Orphans",
           "Asset"
+        ]
+      }
+    ],
+    "No wallet changes meet the alert threshold.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 328,
+        "nearby": [
+          "Save Threshold",
+          "Set to 0 to disable wallet alerts.",
+          "Wallet Alerts",
+          "Wallet"
         ]
       }
     ],
@@ -37954,7 +38631,7 @@
     "Not Installed": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1462,
+        "line": 1472,
         "nearby": [
           "Action completed after creating a database backup.",
           "Action completed."
@@ -38367,6 +39044,42 @@
         ]
       }
     ],
+    "Observed Logins": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 347,
+        "nearby": [
+          "Source Unverified",
+          "Day (UTC)",
+          "Peak Online",
+          "Average Completed Session"
+        ]
+      }
+    ],
+    "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 351,
+        "nearby": [
+          "Peak Online",
+          "Average Completed Session",
+          "Daily Sessions",
+          "Session history starts with the first successful sample."
+        ]
+      }
+    ],
+    "Observed Time": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 360,
+        "nearby": [
+          "First Seen",
+          "Last Seen",
+          "Status",
+          "Online"
+        ]
+      }
+    ],
     "of": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
@@ -38721,6 +39434,17 @@
         ]
       }
     ],
+    "Older Transfers": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 240,
+        "nearby": [
+          "No detailed transfer receipts yet.",
+          "Latest Transfers",
+          "Transfer Ledger"
+        ]
+      }
+    ],
     "on": [
       {
         "file": "console/web/src/features/bases/BasesPanel.tsx",
@@ -38986,6 +39710,16 @@
     ],
     "Online": [
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 363,
+        "nearby": [
+          "Observed Time",
+          "Status",
+          "Character Progress",
+          "XP, level, and net Solari Credit changes come from hourly samples over the last seven days."
+        ]
+      },
+      {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
         "line": 409,
         "nearby": [
@@ -39177,7 +39911,7 @@
     "Open Home": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1156,
+        "line": 1165,
         "nearby": [
           "Loading Chat",
           "Loading Updates",
@@ -39249,7 +39983,7 @@
     "Open navigation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1167,
+        "line": 1176,
         "nearby": [
           "QA Preview",
           "Close navigation",
@@ -39273,7 +40007,7 @@
     "Open Public Server Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1235,
+        "line": 1244,
         "nearby": [
           "Get Help",
           "Community links",
@@ -39816,7 +40550,7 @@
     "Overwrite": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 218,
+        "line": 219,
         "nearby": [
           "A system backup with that name is already stored on this host. Keep both by storing the upload under a new name, or replace the stored one.",
           "Keep Both",
@@ -39828,7 +40562,7 @@
     "Overwriting destroys the only copy of the credentials inside the stored archive. There is no undo and no other copy on this host.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 221,
+        "line": 222,
         "nearby": [
           "Keep Both",
           "Overwrite",
@@ -40940,6 +41674,18 @@
         ]
       }
     ],
+    "Peak Online": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 348,
+        "nearby": [
+          "Day (UTC)",
+          "Observed Logins",
+          "Average Completed Session",
+          "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded."
+        ]
+      }
+    ],
     "pending": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -41422,6 +42168,16 @@
           "Overlaps",
           ": will be moved"
         ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 224,
+        "nearby": [
+          "Imported Bases",
+          "Imported Base",
+          "Solari Coins in Export",
+          "Previous"
+        ]
       }
     ],
     "Plan Name": [
@@ -41881,7 +42637,7 @@
     "Players": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 354,
+        "line": 356,
         "nearby": [
           "Arrakis Management",
           "Maps",
@@ -41901,7 +42657,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 67,
+        "line": 68,
         "nearby": [
           "Settings",
           "Maps",
@@ -41911,7 +42667,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 428,
+        "line": 429,
         "nearby": [
           "Care Package",
           "Addons",
@@ -42002,7 +42758,7 @@
     "Players are online": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 275,
+        "line": 276,
         "nearby": [
           "Confirm restart",
           "Restart Now",
@@ -42026,7 +42782,7 @@
     "Players online": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 285,
+        "line": 286,
         "nearby": [
           "Queue Restart ({count0} min)",
           "Restart Immediately",
@@ -42729,6 +43485,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 227,
+        "nearby": [
+          "Placement",
+          "Solari Coins in Export",
+          "Next",
+          "Completed Console imports show source and destination snapshots. Augment rolls are shown as stored values for review."
+        ]
+      },
+      {
         "file": "console/web/src/features/chat/ChatPanel.tsx",
         "line": 104,
         "nearby": [
@@ -43279,7 +44045,7 @@
     "Public Server Directory": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 487,
+        "line": 489,
         "nearby": [
           "Created with love by RedBlink ·",
           "Community Contributors",
@@ -43439,7 +44205,7 @@
     "QA Preview": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1160,
+        "line": 1169,
         "nearby": [
           "Loading Updates",
           "Open Home",
@@ -43708,7 +44474,7 @@
     "Queue Restart ({count0} min)": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 279,
+        "line": 280,
         "nearby": [
           "Restart Now",
           "Players are online",
@@ -44439,6 +45205,26 @@
         ]
       }
     ],
+    "Recent Sessions": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 358,
+        "nearby": [
+          "Daily Sessions",
+          "Session history starts with the first successful sample.",
+          "Character"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 359,
+        "nearby": [
+          "Session history starts with the first successful sample.",
+          "Character",
+          "First Seen"
+        ]
+      }
+    ],
     "Recipe": [
       {
         "file": "console/web/src/lib/display.ts",
@@ -44534,6 +45320,15 @@
     ],
     "Recorded": [
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 245,
+        "nearby": [
+          "Transfer Ledger",
+          "Entry",
+          "Character or Base Reference"
+        ]
+      },
+      {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
         "line": 179,
         "nearby": [
@@ -44573,6 +45368,18 @@
           "Requires",
           "Already owned. No duplicate token was granted.",
           "Already pending in the player's inventory. No duplicate token was granted."
+        ]
+      }
+    ],
+    "Recorded Transfers": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 253,
+        "nearby": [
+          "Game Transfer Counts",
+          "Character",
+          "Wallet history starts with the first successful sample.",
+          "Latest Balance"
         ]
       }
     ],
@@ -44739,7 +45546,7 @@
     "Redeploy": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 882,
+        "line": 891,
         "nearby": [
           "Dune Docker Console",
           "Loading Console",
@@ -45208,6 +46015,24 @@
           "2 Months",
           "Search Character, FLS ID, Account ID, or Actor ID",
           "Search"
+        ]
+      }
+    ],
+    "Refresh Activity": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 102,
+        "nearby": [
+          "Server Activity",
+          "Experimental"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 103,
+        "nearby": [
+          "Server Activity",
+          "Character Search"
         ]
       }
     ],
@@ -46639,7 +47464,7 @@
     "Report Issues": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1209,
+        "line": 1218,
         "nearby": [
           "Open navigation",
           "Requests",
@@ -46669,7 +47494,7 @@
     "Requests": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1208,
+        "line": 1217,
         "nearby": [
           "Close navigation",
           "Open navigation",
@@ -47347,7 +48172,7 @@
     "Restart Immediately": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 281,
+        "line": 282,
         "nearby": [
           "Players are online",
           "Queue Restart ({count0} min)",
@@ -47359,7 +48184,7 @@
     "Restart later": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 323,
+        "line": 324,
         "nearby": [
           "Custom settings",
           "UserGame settings",
@@ -47371,7 +48196,7 @@
     "Restart later leaves the servers running as-is; the change applies at the next battlegroup restart, manual or automatic.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 324,
+        "line": 325,
         "nearby": [
           "UserGame settings",
           "Restart later",
@@ -47394,7 +48219,7 @@
     "Restart Now": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 264,
+        "line": 265,
         "nearby": [
           "Already stored",
           "Confirm restart",
@@ -48577,6 +49402,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 209,
+        "nearby": [
+          "Base",
+          "Bases",
+          "Loading Transfer Receipt…",
+          "Created"
+        ]
+      },
+      {
         "file": "console/web/src/features/carePackage/CarePackagePanel.tsx",
         "line": 502,
         "nearby": [
@@ -48664,16 +49499,6 @@
       {
         "file": "console/web/src/features/bases/BasePermissionsTab.tsx",
         "line": 209,
-        "nearby": [
-          "New Owner",
-          "Loading permissions…",
-          "Exactly one Owner. Promoting a player demotes the current Owner to Co-Owner. Changes apply to the running map immediately. Transferring to the system custodian parks ownership on a reserved identity and keeps the roster intact.",
-          "Search a player to add"
-        ]
-      },
-      {
-        "file": "console/web/src/features/vehicles/VehiclePermissionsTab.tsx",
-        "line": 214,
         "nearby": [
           "New Owner",
           "Loading permissions…",
@@ -49238,7 +50063,7 @@
     "Run and manage your self-hosted Dune server from the browser.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 887,
+        "line": 896,
         "nearby": [
           "Redeploy",
           "Update setup values and redeploy your Dune server.",
@@ -49665,6 +50490,37 @@
           "Safety Backups",
           "When on, the console takes a full database backup before every Market Bot write: buyback sweeps, reseeds, and NPC listing removals, scheduled or manual. Only the newest Market Bot backups are kept (DUNE_MARKET_BOT_BACKUP_KEEP, default 5). Turning this off skips those backups; existing backups are kept.",
           "Back Up the Database Before Every Write"
+        ]
+      }
+    ],
+    "Sampled": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 277,
+        "nearby": [
+          "Wallet history starts with the first successful sample.",
+          "Latest Balance",
+          "Solari Credit history",
+          "Solari Credit"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 292,
+        "nearby": [
+          "Wallet Samples",
+          "Solari Credit",
+          "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples."
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 371,
+        "nearby": [
+          "No progress samples for this character yet.",
+          "Character Progress",
+          "Level",
+          "XP"
         ]
       }
     ],
@@ -50398,6 +51254,18 @@
           "No message sent since the Console started.",
           "Save your changes first.",
           "Send Test"
+        ]
+      }
+    ],
+    "Save Threshold": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 324,
+        "nearby": [
+          "Wallet Alerts",
+          "Alert Threshold",
+          "Set to 0 to disable wallet alerts.",
+          "No wallet changes meet the alert threshold."
         ]
       }
     ],
@@ -51388,6 +52256,16 @@
           "Repair Landsraad Quests",
           "Repair Quests"
         ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 92,
+        "nearby": [
+          "Solari Credit",
+          "House Credit",
+          "Server Activity",
+          "Experimental"
+        ]
       }
     ],
     "Scrollable data table": [
@@ -51418,6 +52296,16 @@
           "Search ID, name, type, or owner",
           "Clear",
           "Refill is unsupported on this database"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 145,
+        "nearby": [
+          "Server Activity",
+          "Character Search",
+          "Character",
+          "All Characters"
         ]
       },
       {
@@ -51508,16 +52396,6 @@
           "Search Character, FLS ID, Account ID, or Actor ID",
           "Clear",
           "Showing"
-        ]
-      },
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1095,
-        "nearby": [
-          "Filter items…",
-          "Filter containers…",
-          "Clear",
-          "No items match this filter."
         ]
       }
     ],
@@ -52901,6 +53779,47 @@
         ]
       }
     ],
+    "Server Activity": [
+      {
+        "file": "console/web/src/App.tsx",
+        "line": 343,
+        "nearby": [
+          "Home",
+          "Server Control",
+          "Backups",
+          "Database"
+        ]
+      },
+      {
+        "file": "console/web/src/skins/skinDefaults.ts",
+        "line": 54,
+        "nearby": [
+          "Home",
+          "Server Control",
+          "Backups",
+          "Database"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 101,
+        "nearby": [
+          "House Credit",
+          "Scrip",
+          "Experimental",
+          "Refresh Activity"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 106,
+        "nearby": [
+          "Refresh Activity",
+          "Character Search",
+          "Search"
+        ]
+      }
+    ],
     "Server Broadcast": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -52927,12 +53846,12 @@
     "Server Control": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 341,
+        "line": 342,
         "nearby": [
           "Server Operations",
           "Home",
-          "Backups",
-          "Database"
+          "Server Activity",
+          "Backups"
         ]
       },
       {
@@ -52950,13 +53869,13 @@
         "line": 53,
         "nearby": [
           "Home",
-          "Backups",
-          "Database"
+          "Server Activity",
+          "Backups"
         ]
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 445,
+        "line": 446,
         "nearby": [
           "Care Package",
           "Home",
@@ -53158,7 +54077,7 @@
     "Server Operations": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 338,
+        "line": 339,
         "nearby": [
           "Restart later",
           "Restart later leaves the servers running as-is; the change applies at the next battlegroup restart, manual or automatic.",
@@ -53513,6 +54432,29 @@
         ]
       }
     ],
+    "Session history starts with the first successful sample.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 356,
+        "nearby": [
+          "Observed sessions cover the last 30 days. Short map handoffs are grouped into one session. Time between missing samples is excluded.",
+          "Daily Sessions",
+          "Recent Sessions"
+        ]
+      }
+    ],
+    "Sessions": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 10,
+        "nearby": [
+          "Transfers",
+          "Economy",
+          "Solari Credit",
+          "House Credit"
+        ]
+      }
+    ],
     "Set": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
@@ -53692,6 +54634,18 @@
         ]
       }
     ],
+    "Set to 0 to disable wallet alerts.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 325,
+        "nearby": [
+          "Alert Threshold",
+          "Save Threshold",
+          "No wallet changes meet the alert threshold.",
+          "Wallet Alerts"
+        ]
+      }
+    ],
     "Set Up Agent": [
       {
         "file": "console/web/src/features/settings/RealtimeAgentNotice.tsx",
@@ -53789,7 +54743,7 @@
     "Settings": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 347,
+        "line": 349,
         "nearby": [
           "Logs",
           "Chat",
@@ -53799,7 +54753,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 59,
+        "line": 60,
         "nearby": [
           "Logs",
           "Chat",
@@ -53809,7 +54763,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 451,
+        "line": 452,
         "nearby": [
           "Updates",
           "Chat",
@@ -54380,6 +55334,18 @@
         ]
       }
     ],
+    "Showing the first 50 augmented items.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 178,
+        "nearby": [
+          "Augment Rolls",
+          "Check Roll Data",
+          "Character",
+          "Characters"
+        ]
+      }
+    ],
     "Showing the latest {count0} runs.": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
@@ -54638,7 +55604,7 @@
     "Sign In": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 833,
+        "line": 842,
         "nearby": [
           "Beyond the Dunes, Every Choice Shapes the Future",
           "Admin Password",
@@ -54650,7 +55616,7 @@
     "Sign in again to continue.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 835,
+        "line": 844,
         "nearby": [
           "Sign In",
           "Your browser login session expired.",
@@ -55097,6 +56063,18 @@
         ]
       }
     ],
+    "Solari Coins in Export": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 224,
+        "nearby": [
+          "Imported Base",
+          "Placement",
+          "Previous",
+          "Next"
+        ]
+      }
+    ],
     "Solari Credit": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -55109,6 +56087,44 @@
         ]
       },
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 90,
+        "nearby": [
+          "Economy",
+          "Sessions",
+          "House Credit",
+          "Scrip"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 286,
+        "nearby": [
+          "Sampled",
+          "Solari Credit history",
+          "Wallet Samples"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 292,
+        "nearby": [
+          "Wallet Samples",
+          "Sampled",
+          "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.",
+          "Wallet Alerts"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 372,
+        "nearby": [
+          "XP",
+          "XP Change",
+          "Wallet Change"
+        ]
+      },
+      {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
         "line": 196,
         "nearby": [
@@ -55116,6 +56132,18 @@
           "Player State",
           "Solari Coin",
           "Processed Ice"
+        ]
+      }
+    ],
+    "Solari Credit history": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 279,
+        "nearby": [
+          "Latest Balance",
+          "Sampled",
+          "Solari Credit",
+          "Wallet Samples"
         ]
       }
     ],
@@ -55222,6 +56250,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 218,
+        "nearby": [
+          "Merged",
+          "Items Copied",
+          "Before Import",
+          "After Import"
+        ]
+      },
+      {
         "file": "console/web/src/features/carePackage/CarePackageGrantHistory.tsx",
         "line": 82,
         "nearby": [
@@ -55251,6 +56289,18 @@
           "SSH Private Key",
           "Database Port",
           "Automatic"
+        ]
+      }
+    ],
+    "Source Unverified": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 339,
+        "nearby": [
+          "Console Transfer in Interval",
+          "Admin Adjustments in Interval",
+          "Day (UTC)",
+          "Observed Logins"
         ]
       }
     ],
@@ -56019,6 +57069,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 360,
+        "nearby": [
+          "Last Seen",
+          "Observed Time",
+          "Online",
+          "Character Progress"
+        ]
+      },
+      {
         "file": "console/web/src/features/liveMap/LiveMapPanel.tsx",
         "line": 942,
         "nearby": [
@@ -56678,7 +57738,7 @@
     "Support Project": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1252,
+        "line": 1261,
         "nearby": [
           "Join Discord",
           "Loading Services"
@@ -56880,6 +57940,18 @@
           "Action",
           "Give selected data to the existing character",
           "Skip this player"
+        ]
+      }
+    ],
+    "Synced": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 214,
+        "nearby": [
+          "Loading Transfer Receipt…",
+          "Created",
+          "Merged",
+          "Items Copied"
         ]
       }
     ],
@@ -58404,6 +59476,17 @@
         ]
       }
     ],
+    "The game stores a count per character. Transfer dates and origin are unavailable from this counter.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 252,
+        "nearby": [
+          "Character or Base Reference",
+          "Game Transfer Counts",
+          "Character"
+        ]
+      }
+    ],
     "The game update check could not be completed. Try again in a few minutes. No game files were changed.": [
       {
         "file": "console/web/src/features/updates/updateUtils.ts",
@@ -59332,7 +60415,7 @@
     "This archive and this host each have their own admin audit history. Adopt the backup's history when moving the same server to new hardware. Keep this host's own history when restoring into a different server or rolling back a mistake.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 189,
+        "line": 190,
         "nearby": [
           "Backup ID",
           "Choose Admin Audit History",
@@ -59356,7 +60439,7 @@
     "This backup belongs to a different Battlegroup. Adopt the backup identity when moving the same server to new hardware. Keep the current identity only when intentionally importing data into this different server.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 157,
+        "line": 158,
         "nearby": [
           "Yes",
           "Choose Battlegroup Identity",
@@ -60559,6 +61642,26 @@
         ]
       }
     ],
+    "Transfer Ledger": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 242,
+        "nearby": [
+          "Latest Transfers",
+          "Older Transfers",
+          "Recorded"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 244,
+        "nearby": [
+          "Older Transfers",
+          "Recorded",
+          "Entry"
+        ]
+      }
+    ],
     "Transfer Overview": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
@@ -60609,6 +61712,16 @@
           "Assign to the existing character",
           "Transfer Overview",
           "Skills, XP and Intel"
+        ]
+      }
+    ],
+    "Transfers": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 8,
+        "nearby": [
+          "Economy",
+          "Sessions"
         ]
       }
     ],
@@ -61173,7 +62286,7 @@
     "Unclaimed Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1236,
+        "line": 1245,
         "nearby": [
           "Open Public Server Listing",
           "Claimed Listing",
@@ -61870,7 +62983,7 @@
     "Unset": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1411,
+        "line": 1421,
         "nearby": [
           "Loading Updates",
           "Loading Settings",
@@ -62194,7 +63307,7 @@
     "Update setup values and redeploy your Dune server.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 884,
+        "line": 893,
         "nearby": [
           "Loading Console",
           "Redeploy",
@@ -62275,7 +63388,7 @@
     "Updates": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 344,
+        "line": 346,
         "nearby": [
           "Backups",
           "Database",
@@ -62295,7 +63408,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 56,
+        "line": 57,
         "nearby": [
           "Backups",
           "Database",
@@ -62305,7 +63418,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 449,
+        "line": 450,
         "nearby": [
           "Database",
           "Backups",
@@ -62723,7 +63836,7 @@
     "UserEngine settings": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 315,
+        "line": 316,
         "nearby": [
           "Restart Immediately",
           "Players online",
@@ -62790,7 +63903,7 @@
     "UserGame settings": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 315,
+        "line": 316,
         "nearby": [
           "UserEngine settings",
           "Custom settings",
@@ -63016,7 +64129,7 @@
     "Vehicles": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 357,
+        "line": 359,
         "nearby": [
           "Guilds",
           "Bases",
@@ -63035,7 +64148,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 70,
+        "line": 71,
         "nearby": [
           "Guilds",
           "Bases",
@@ -63045,7 +64158,7 @@
       },
       {
         "file": "console/web/src/skins/skinDefaults.ts",
-        "line": 432,
+        "line": 433,
         "nearby": [
           "Live Map",
           "Bases",
@@ -63677,6 +64790,81 @@
         ]
       }
     ],
+    "Wallet": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 330,
+        "nearby": [
+          "No wallet changes meet the alert threshold.",
+          "Wallet Alerts",
+          "Compared Samples",
+          "Before"
+        ]
+      }
+    ],
+    "Wallet Alerts": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 320,
+        "nearby": [
+          "Solari Credit",
+          "Hourly Solari Credit wallet snapshots cover seven days. A change measures the net difference between samples.",
+          "Alert Threshold",
+          "Save Threshold"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 329,
+        "nearby": [
+          "Set to 0 to disable wallet alerts.",
+          "No wallet changes meet the alert threshold.",
+          "Wallet",
+          "Compared Samples"
+        ]
+      }
+    ],
+    "Wallet Change": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 372,
+        "nearby": [
+          "XP Change",
+          "Solari Credit"
+        ]
+      }
+    ],
+    "Wallet history starts with the first successful sample.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 261,
+        "nearby": [
+          "Character",
+          "Recorded Transfers",
+          "Latest Balance",
+          "Sampled"
+        ]
+      }
+    ],
+    "Wallet Samples": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 290,
+        "nearby": [
+          "Solari Credit history",
+          "Solari Credit",
+          "Sampled"
+        ]
+      },
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 292,
+        "nearby": [
+          "Solari Credit",
+          "Sampled"
+        ]
+      }
+    ],
     "Warm charcoal with amber and muted turquoise.": [
       {
         "file": "console/web/src/themes/consolePalettes.ts",
@@ -64180,7 +65368,7 @@
     "Whichever history is not kept is still saved to the pre-restore safety copy, not deleted -- but it stops being the live record.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 194,
+        "line": 195,
         "nearby": [
           "Adopt Backup History",
           "Keep Current History",
@@ -64469,6 +65657,16 @@
     ],
     "XP": [
       {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 371,
+        "nearby": [
+          "Sampled",
+          "Level",
+          "XP Change",
+          "Solari Credit"
+        ]
+      },
+      {
         "file": "console/web/src/features/carePackage/CarePackagePanel.tsx",
         "line": 350,
         "nearby": [
@@ -64499,10 +65697,33 @@
         ]
       }
     ],
+    "XP Change": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 371,
+        "nearby": [
+          "Level",
+          "XP",
+          "Solari Credit",
+          "Wallet Change"
+        ]
+      }
+    ],
+    "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.": [
+      {
+        "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
+        "line": 368,
+        "nearby": [
+          "Online",
+          "Character Progress",
+          "No progress samples for this character yet."
+        ]
+      }
+    ],
     "Yes": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 137,
+        "line": 138,
         "nearby": [
           "Confirm Action",
           "Continue?",
@@ -64543,7 +65764,7 @@
     "Your browser login session expired.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 835,
+        "line": 844,
         "nearby": [
           "Admin Password",
           "Sign In",

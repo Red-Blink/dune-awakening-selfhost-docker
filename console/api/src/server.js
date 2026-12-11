@@ -56,6 +56,7 @@ import { createEncryptedApi, EncryptedApiError } from "./services/encryptedApi.j
 import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgent.js";
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
 import { createConsoleAccess } from "./services/consoleAccess.js";
+import { activityAccount, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, observeActivitySessions, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, validWalletAlert } from "./services/serverActivity.js";
 import { parseMemorySwapStatus } from "./services/memorySwap.js";
 import { createDeathPoller } from "./deathPoller.js";
 import { createCombatHistory, combatScope } from "./services/combatHistory.js";
@@ -462,7 +463,8 @@ const server = createServer(async (req, res) => {
   migrateCoriolisRegionFields().catch((error) => {
     console.warn(`Coriolis cycle start region migration deferred: ${redact(error?.message || "Unexpected error.")}`);
   });
-  runBackgroundTick("Player playtime tracker", () => duneDb.trackPlayerPlaytime(db));
+  runBackgroundTick("Player playtime tracker", trackPlaytimeAndActivity);
+  if (!config.mockMode) runBackgroundTick("Server activity wallets", () => observeActivityWallets(db));
 });
 
 runBackgroundTick("Combat history", () => combatHistory.tick());
@@ -475,11 +477,12 @@ setInterval(() => { void chatHistory.tick(); }, 5000).unref?.();
 // are isolated inside PostgreSQL so they can never reject a game transaction.
 setInterval(() => {
   runBackgroundTick("Market transaction recorder", () => ensureExchangeHistory(db));
+  if (!config.mockMode) runBackgroundTick("Server activity wallets", () => observeActivityWallets(db));
 }, 5 * 60_000).unref?.();
 
 setInterval(() => {
   runBackgroundTick("Player ban enforcement", () => playerBanEnforcer.tick());
-  runBackgroundTick("Player playtime tracker", () => duneDb.trackPlayerPlaytime(db));
+  runBackgroundTick("Player playtime tracker", trackPlaytimeAndActivity);
   runBackgroundTick("Care Package auto-grant", carePackageAutoTick);
   runBackgroundTick("Message of the Day", messageOfTheDayAutoTick);
   runBackgroundTick("Player login messages", () => playerLoginMessages.tick());
@@ -619,6 +622,15 @@ function runBackgroundTick(label, fn) {
       if (/connect|database|relation|container|rabbitmq|docker|ECONNREFUSED|ECONNRESET|Connection terminated/i.test(message)) return;
       console.error(`${label} background task failed: ${redact(message)}`);
     });
+}
+
+async function trackPlaytimeAndActivity() {
+  await duneDb.trackPlayerPlaytime(db);
+  if (!config.mockMode) runBackgroundTick("Server activity sessions", () => observeActivitySessions(db));
+}
+
+function serverActivityAccess(session) {
+  return canOpenServerActivity(session) && evaluate(session, "admin:activity:read");
 }
 
 function scheduleBootAutoStart() {
@@ -779,7 +791,7 @@ async function handleApi(req, res) {
   if (path === "/api/health") return json(res, 200, { ok: true, app: config.appName });
   if (path === "/api/auth/state") {
     const session = auth.readSession(req);
-    return json(res, 200, { authenticated: Boolean(session), csrfToken: session?.csrf || null, config: publicConfig(config) });
+    return json(res, 200, { authenticated: Boolean(session), csrfToken: session?.csrf || null, serverActivity: serverActivityAccess(session), config: publicConfig(config) });
   }
   if (path === "/api/auth/login" && req.method === "POST") {
     const rateKey = loginRateLimitKey(req);
@@ -796,7 +808,7 @@ async function handleApi(req, res) {
     const session = auth.makeSession();
     setSessionCookie(res, session, config);
     audit(config, req, "auth.login");
-    return json(res, 200, { authenticated: true, csrfToken: session.csrf });
+    return json(res, 200, { authenticated: true, csrfToken: session.csrf, serverActivity: serverActivityAccess(session) });
   }
   if (path === "/api/auth/logout" && req.method === "POST") {
     const session = auth.requireAuth(req, res);
@@ -1324,6 +1336,9 @@ async function handleApi(req, res) {
   if (path === "/api/admin/message-of-the-day") return messageOfTheDayRoute(req, res);
   if (path === "/api/admin/player-login-messages") return playerLoginMessagesRoute(req, res);
   if (path === "/api/admin/player-announcements") return playerAnnouncementsRoute(req, res);
+  if (path === "/api/server-activity" || path === "/api/server-activity/alerts") {
+    return serverActivityRoute(req, res, url);
+  }
   if (path === "/api/admin/map-chat-schedules") return scheduledMapMessagesRoute(req, res);
   if (path === "/api/admin/landsraad") return landsraadRoute(req, res, "overview");
   if (path === "/api/admin/landsraad/terms") return landsraadRoute(req, res, "terms", url);
@@ -1390,7 +1405,13 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/spawn-vehicle$/) && req.method === "POST") return playerTask(req, res, path, "adminSpawnVehicle");
   if (path.match(/^\/api\/players\/[^/]+\/clean-inventory$/) && req.method === "POST") return playerTask(req, res, path, "adminCleanInventory", "CLEAN INVENTORY");
   if (path.match(/^\/api\/players\/[^/]+\/reset-progression$/) && req.method === "POST") return playerTask(req, res, path, "adminResetProgression", "RESET PROGRESSION");
-  if (path.match(/^\/api\/players\/[^/]+\/add-currency$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.add-currency", "ADD CURRENCY", (playerId, body) => duneDb.addCurrency(db, playerId, body));
+  if (path.match(/^\/api\/players\/[^/]+\/add-currency$/) && req.method === "POST") {
+    return playerDbMutation(req, res, path, "players.add-currency", "ADD CURRENCY", async (playerId, body) => {
+      const result = await duneDb.addCurrency(db, playerId, body);
+      await recordActivityWalletAdjustment(db, result).catch(() => console.warn("Server Activity could not record a wallet adjustment."));
+      return result;
+    });
+  }
   if (path.match(/^\/api\/players\/[^/]+\/add-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.add-faction-reputation", "ADD FACTION REPUTATION", (playerId, body) => duneDb.addFactionReputation(db, playerId, body, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/repair-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.repair-faction-reputation", "REPAIR FACTION REPUTATION", (playerId) => duneDb.repairFactionReputation(db, playerId, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/repair-landsraad-quests$/) && req.method === "POST") return playerLandsraadQuestRepairRoute(req, res, path);
@@ -3581,6 +3602,52 @@ async function dbJson(res, fn, headers) {
     const payload = apiErrorPayload(error, error.unsupported ? 501 : 500);
     return json(res, payload.status, { supported: false, ...payload.body }, headers);
   }
+}
+
+async function serverActivityRoute(req, res, url) {
+  const headers = { "cache-control": "private, no-store" };
+  if (!serverActivityAccess(req.authSession) || req.authApiKey) {
+    return json(res, 403, { error: "Your account does not have permission to access this resource." }, headers);
+  }
+  if (req.method === "POST") {
+    if (!applyMutationRateLimit(req, res, "admin.activity.configure")) return;
+    const value = validWalletAlert((await readJson(req))?.threshold);
+    if (value === null) return json(res, 400, { error: "Enter a whole number from 0 to 1,000,000,000,000." }, headers);
+    return dbJson(res, async () => {
+      const result = config.mockMode ? { threshold: value } : await saveWalletAlert(db, value);
+      audit(config, req, "admin.activity.configure", { walletAlertThreshold: value });
+      return result;
+    }, headers);
+  }
+  const view = url.searchParams.get("view") ?? "transfers";
+  const account = activityAccount(url.searchParams.get("account") ?? "0");
+  const rawBefore = url.searchParams.get("before");
+  const before = rawBefore === null ? null : activityAccount(rawBefore);
+  const search = (url.searchParams.get("q") || "").trim().slice(0, 80);
+  if (account === null || (rawBefore !== null && (!before || before === "0"))) {
+    return json(res, 400, { error: "Invalid Server Activity filter." }, headers);
+  }
+  const canConfigure = evaluate(req.authSession, "admin:activity:configure");
+  if (view === "economy") return dbJson(res, async () => ({
+    ...(config.mockMode ? { samples: [], alerts: [], players: [], threshold: "1000000" } : await activityEconomyView(db, account, search)), canConfigure
+  }), headers);
+  if (view === "sessions") return dbJson(res, () => config.mockMode
+    ? { days: [], sessions: [], players: [], progression: [] } : activitySessionView(db, account, search), headers);
+  if (view === "receipt") {
+    const id = activityAccount(url.searchParams.get("id"));
+    const offset = Number(url.searchParams.get("offset") ?? "0");
+    if (!id || id === "0" || !Number.isInteger(offset) || offset < 0 || offset >= 500) {
+      return json(res, 400, { error: "Invalid Server Activity filter." }, headers);
+    }
+    return dbJson(res, async () => {
+      const receipt = config.mockMode ? null : await activityTransferReceipt(db, id, offset);
+      if (!receipt) throw Object.assign(new Error("Transfer receipt not found."), { statusCode: 404 });
+      return receipt;
+    }, headers);
+  }
+  if (view === "transfers") return dbJson(res, () => config.mockMode
+    ? { entries: [], next: null, ledger: [], gameCounts: [] } : activityTransfersView(db, before), headers);
+  return json(res, 400, { error: "Invalid Server Activity view." }, headers);
 }
 
 function apiErrorPayload(error, fallbackStatus = 500) {
@@ -6435,6 +6502,7 @@ async function serverTransferApplyRoute(req, res) {
     let backupCreated = false;
     const result = await withTransferSource(body, (source) => applyServerTransfer(source, db, plan, {
       allowVersionMismatch: body?.allowVersionMismatch === true,
+      recordActivity: true,
       serverBuild: gameBuild,
       versionInfo: { gameBuild, consoleVersion: config.version },
       // Only once the plan has been validated and the source read.

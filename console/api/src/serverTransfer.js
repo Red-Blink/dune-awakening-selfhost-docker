@@ -12,6 +12,7 @@
 
 import pg from "pg";
 import { BaseBackupError, exportLiveBase, importBaseBackup } from "./baseBackups.js";
+import { baseTransferCoins, captureTransferProfile, ensureServerActivity, recordTransferActivity } from "./services/serverActivity.js";
 import { inventoryVolumeState, permissionSystemCustodian, quantityThatFitsByVolume, resolvedItemUnitVolume } from "./duneDb.js";
 import { ensureCarePackageServerPersona } from "./carePackage.js";
 import { CARE_PACKAGE_SERVER_PERSONA } from "./systemPersonas.js";
@@ -1032,9 +1033,23 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
   const selectedPlayers = plan.players.filter((p) => p.mode !== "skip");
   const data = await readSource(source, plan, players, bases, options.versionInfo || {});
   const sourceAccounts = await sourceAccountsByController(source);
+  const report = { ok: true, dryRun: plan.dryRun, players: [], bases: [], warnings: [] };
+  const sourceProfiles = new Map();
+  let activityReady = false;
+  if (options.recordActivity && !plan.dryRun) {
+    try {
+      await ensureServerActivity(target);
+      activityReady = true;
+      for (const player of selectedPlayers) {
+        const profile = await captureTransferProfile(source, sourceIdsOf(players.get(player.fls))).catch(() => null);
+        sourceProfiles.set(player.fls, profile);
+      }
+    } catch {
+      report.warnings.push("Server Activity could not record the detailed transfer. The transfer ledger will still be updated.");
+    }
+  }
   if (!plan.dryRun) await options.beforeWrite?.();
 
-  const report = { ok: true, dryRun: plan.dryRun, players: [], bases: [], warnings: [] };
   const sourceOnline = selectedPlayers.filter((p) => players.get(p.fls).online);
   if (sourceOnline.length) {
     report.warnings.push(`Online on the source server: ${sourceOnline.map((p) => p.fls).join(", ")}. Unsaved in-game progress since the last save is not included.`);
@@ -1081,6 +1096,13 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
         // with the ledger lock held before writing any character or base.
         for (const basePlan of plan.bases) {
           guardBaseCopy(bases.get(basePlan.totemId), basePlan, ledger.bases.get(basePlan.totemId));
+        }
+        const destinationProfiles = new Map();
+        if (activityReady) {
+          for (const { fls } of selectedPlayers) {
+            const player = targetPlayers.get(fls);
+            if (player) destinationProfiles.set(fls, await optionalActivity(tx, () => captureTransferProfile(tx, player)));
+          }
         }
         const ledgerEntries = [];
         const runEntry = (fls, mode, extra = {}) => ledgerEntries.push({
@@ -1165,6 +1187,31 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
           });
         }
         await recordLedger(tx, sourceKey, ledgerEntries);
+        if (activityReady) {
+          const receipt = [];
+          for (const player of report.players) {
+            const after = await optionalActivity(tx, () => captureTransferProfile(tx, targetPlayers.get(player.fls)));
+            receipt.push({
+              character: player.characterName,
+              action: player.action,
+              accountId: after?.accountId ?? null,
+              source: sourceProfiles.get(player.fls) ?? null,
+              before: destinationProfiles.get(player.fls) ?? null,
+              after,
+              insertedItems: player.items?.transferred.length ?? null
+            });
+          }
+          const importedBases = report.bases.map((base) => ({
+            name: base.name || bases.get(base.totemId)?.name || "Base",
+            placement: base.placement,
+            coins: baseTransferCoins(data.exports.get(base.totemId))
+          }));
+          const recorded = await optionalActivity(tx, async () => {
+            await recordTransferActivity(tx, options.serverBuild, receipt, importedBases);
+            return true;
+          });
+          if (!recorded) report.warnings.push("Server Activity could not record the detailed transfer. The transfer ledger was updated.");
+        }
         if (plan.dryRun) throw dryRunRollback;
       } catch (error) {
         failure = error;
@@ -1181,4 +1228,18 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
     report.warnings.push("Affected players should log in only after the import finished.");
   }
   return report;
+}
+
+// Telemetry participates in the import transaction, but losing a snapshot
+// must never turn a successful game write into a failed import.
+async function optionalActivity(tx, readOrRecord) {
+  await tx.query("savepoint server_activity");
+  try {
+    return await readOrRecord();
+  } catch {
+    await tx.query("rollback to savepoint server_activity");
+    return null;
+  } finally {
+    await tx.query("release savepoint server_activity");
+  }
 }

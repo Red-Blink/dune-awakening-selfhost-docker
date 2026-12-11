@@ -51,6 +51,7 @@ export const DEFAULT_NAVIGATION_GROUPS: NavGroupConfig[] = [
     items: [
       { tab: "Home" },
       { tab: "Server Control" },
+      { tab: "Server Activity" },
       { tab: "Backups" },
       { tab: "Database" },
       { tab: "Updates" },

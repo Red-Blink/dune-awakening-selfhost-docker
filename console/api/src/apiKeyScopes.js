@@ -16,6 +16,8 @@ import { allKnownActions } from "./policy.js";
 // Community submissions are interactive Console actions, not automation scopes.
 export const KEY_DENIED_NAMESPACES = new Set(["settings", "database", "setup", "community"]);
 
+const INTERACTIVE_ONLY_ACTIONS = new Set(["admin:activity:read", "admin:activity:configure"]);
+
 // Offered at None/Read only. `updates` because apply/fix/repair/write-config
 // self-update the console. `addons` because POST /api/addons/installed/{id}/bridge
 // authorizes against the installed addon's manifest, not the caller — so an
@@ -117,7 +119,7 @@ export function actionsByNamespace() {
   const grouped = new Map();
   for (const action of allKnownActions()) {
     const namespace = namespaceOf(action);
-    if (!namespace || KEY_DENIED_NAMESPACES.has(namespace)) continue;
+    if (!namespace || KEY_DENIED_NAMESPACES.has(namespace) || INTERACTIVE_ONLY_ACTIONS.has(action)) continue;
     const bucket = isReadAction(action) ? "read" : "write";
     // A write-denied namespace's write actions are not part of what a key can
     // be granted, so they are absent from the catalog rather than listed and
@@ -218,6 +220,7 @@ export function normalizeScopes(input) {
 // Does this stored scope value reach this action? The single place the two
 // scope forms are interpreted, so keyAllows() and any UI preview cannot drift.
 export function scopeAllowsAction(namespace, value, action) {
+  if (INTERACTIVE_ONLY_ACTIONS.has(action)) return false;
   if (Array.isArray(value)) {
     if (!value.includes(action)) return false;
     // Defensive, for a hand-edited api-keys.json that lists a write action in
