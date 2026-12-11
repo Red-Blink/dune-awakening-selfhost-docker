@@ -319,6 +319,23 @@
   color: var(--success-text);
 }
 
+.activity-severity {
+  font-weight: 650;
+}
+
+.activity-severity-high {
+  color: var(--danger-text);
+}
+
+.activity-severity-review {
+  color: var(--accent-strong);
+}
+
+.activity-severity-info {
+  color: var(--muted);
+  font-weight: 500;
+}
+
 @container server-activity (min-width: 680px) {
   .activity-disclosure > summary:has(.activity-receipt-meta) {
     grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;

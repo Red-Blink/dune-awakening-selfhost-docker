@@ -56,7 +56,7 @@ import { createEncryptedApi, EncryptedApiError } from "./services/encryptedApi.j
 import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgent.js";
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
 import { createConsoleAccess } from "./services/consoleAccess.js";
-import { activityAccount, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, observeActivitySessions, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, validWalletAlert } from "./services/serverActivity.js";
+import { activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, cheatFlagFilters, observeActivitySessions, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, validWalletAlert } from "./services/serverActivity.js";
 import { parseMemorySwapStatus } from "./services/memorySwap.js";
 import { createDeathPoller } from "./deathPoller.js";
 import { createCombatHistory, combatScope } from "./services/combatHistory.js";
@@ -3644,6 +3644,13 @@ async function serverActivityRoute(req, res, url) {
       if (!receipt) throw Object.assign(new Error("Transfer receipt not found."), { statusCode: 404 });
       return receipt;
     }, headers);
+  }
+  if (view === "cheat-flags") {
+    const filters = cheatFlagFilters(url.searchParams.get("type"), url.searchParams.get("severity"));
+    if (!filters) return json(res, 400, { error: "Invalid Server Activity filter." }, headers);
+    return dbJson(res, () => config.mockMode
+      ? { supported: false, flags: [], types: [], total: 0, next: null, players: [] }
+      : activityCheatFlagsView(db, account, search, filters, before), headers);
   }
   if (view === "transfers") return dbJson(res, () => config.mockMode
     ? { entries: [], next: null, ledger: [], gameCounts: [] } : activityTransfersView(db, before), headers);

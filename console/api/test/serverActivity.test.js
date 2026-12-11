@@ -4,8 +4,8 @@ import { actionForRoute } from "../src/actions.js";
 import { scopeAllowsAction, scopeCatalog } from "../src/apiKeyScopes.js";
 import { pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 import {
-  activityAccount, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, baseTransferCoins,
-  canOpenServerActivity, captureTransferProfile, ensureServerActivity, observeActivitySessions,
+  activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, baseTransferCoins,
+  canOpenServerActivity, captureTransferProfile, cheatFlagFilters, ensureServerActivity, observeActivitySessions,
   observeActivityWallets, recordActivityWalletAdjustment, recordTransferActivity, saveWalletAlert, validWalletAlert
 } from "../src/services/serverActivity.js";
 
@@ -133,5 +133,70 @@ test("Server Activity uses real PostgreSQL observations, retains transfer receip
     assert.equal(receipt.next, null);
     assert.equal(await activityTransferReceipt(db, "999", 0), null);
     assert.equal(prior.next, null);
+  });
+});
+
+test("Server Activity cheat flags validate their filters", () => {
+  assert.deepEqual(cheatFlagFilters(null, null), { type: "", minSeverity: "" });
+  assert.deepEqual(cheatFlagFilters("player_died", "review"), { type: "player_died", minSeverity: "review" });
+  for (const [type, severity] of [["DROP TABLE", null], ["x".repeat(65), null], [null, "critical"], [null, "toString"]]) {
+    assert.equal(cheatFlagFilters(type, severity), null);
+  }
+});
+
+test("Server Activity reads the game's cheat log with minimum severity, character filters and paging", async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "server_activity_flags" }, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    const none = { type: "", minSeverity: "" };
+    await db.query("create schema dune");
+    assert.equal((await activityCheatFlagsView(db, "0", "", none, null)).supported, false);
+
+    await db.query(`
+      create type dune.cheattype as enum ('item_dup_on_store_vbt', 'item_dup_on_restore_vbt', 'exchange_order_dupe',
+        'exchange_negative_solaris', 'negative_solaris', 'item_dup_on_suicide_after_travel', 'forced_respawn',
+        'died_in_no_dying_map', 'item_action_while_persistence_off', 'player_died', 'player_undermeshed');
+      create table dune.cheater_tracking (id serial primary key, event_time timestamptz not null default now(),
+        fls_id text not null, cheat_type dune.cheattype not null);
+      insert into dune.cheater_tracking (fls_id, cheat_type) values
+        ('fls-a', 'player_undermeshed'), ('FLS-A', 'item_dup_on_restore_vbt'), ('FLS-GONE', 'player_died');`);
+    // Without dune.accounts the log still lists, unnamed, and a character filter matches nothing.
+    let view = await activityCheatFlagsView(db, "0", "", none, null);
+    assert.equal(view.total, 3);
+    assert.equal(view.flags[0].name, null);
+    assert.equal((await activityCheatFlagsView(db, "5", "", none, null)).total, 0);
+
+    await db.query(`
+      create table dune.accounts (id bigint primary key, "user" text not null);
+      insert into dune.accounts values (5, 'FLS-A');
+      create table dune.player_state (account_id bigint, character_name text);
+      insert into dune.player_state values (5, 'Chani');`);
+    view = await activityCheatFlagsView(db, "0", "", none, null);
+    assert.deepEqual(view.flags.map((row) => [row.type, row.severity, row.name]), [
+      ["player_died", "info", null], ["item_dup_on_restore_vbt", "high", "Chani"], ["player_undermeshed", "review", "Chani"]
+    ]);
+    assert.deepEqual(view.players, [{ id: "5", name: "Chani" }]);
+    assert.equal(view.next, null);
+
+    const severities = async (minSeverity, type = "") =>
+      (await activityCheatFlagsView(db, "0", "", { type, minSeverity }, null)).flags.map((row) => row.type);
+    assert.deepEqual(await severities("high"), ["item_dup_on_restore_vbt"]);
+    assert.deepEqual(await severities("review"), ["item_dup_on_restore_vbt", "player_undermeshed"]);
+    assert.deepEqual(await severities("info"), ["player_died", "item_dup_on_restore_vbt", "player_undermeshed"]);
+    // A type below the minimum selects nothing rather than everything.
+    assert.deepEqual(await severities("high", "player_died"), []);
+    assert.deepEqual(await severities("", "player_died"), ["player_died"]);
+
+    // The character filter matches FLS ids case-insensitively, and type counts follow it.
+    view = await activityCheatFlagsView(db, "5", "", { type: "", minSeverity: "review" }, null);
+    assert.equal(view.total, 2);
+    assert.deepEqual(view.types.map((row) => row.type).sort(), ["item_dup_on_restore_vbt", "player_undermeshed"]);
+
+    await db.query(`insert into dune.cheater_tracking (fls_id, cheat_type) select 'FLS-GONE', 'player_died' from generate_series(1, 50)`);
+    const first = await activityCheatFlagsView(db, "0", "", none, null);
+    assert.equal(first.flags.length, 50);
+    assert.equal(first.total, 53);
+    const older = await activityCheatFlagsView(db, "0", "", none, first.next);
+    assert.deepEqual(older.flags.map((row) => row.type), ["player_died", "item_dup_on_restore_vbt", "player_undermeshed"]);
+    assert.equal(older.next, null);
   });
 });
