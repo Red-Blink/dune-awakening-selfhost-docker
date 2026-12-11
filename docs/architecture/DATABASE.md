@@ -488,6 +488,7 @@ a fault**.
 | `dune.admin_choam_terminal_positions` | `ensurePositionTable()` in `services/choamTerminals.js` |
 | `dune.player_death_log` (+2 indexes) | `ensureTableSQL()` in `deathPoller.js` |
 | `dune.console_blueprint_pitch_first` | `ensurePlaceableRotationTable()` in `blueprints.js` |
+| `dune.console_character_transfer_ledger` | `ensureLedger()` in `characterSync.js` (first real Server Transfer Import) |
 | `dune.network_address_config` | `runtime/scripts/network-addresses.sh` |
 
 `runtime/scripts/network-addresses.sh` also creates the

@@ -31,6 +31,7 @@
     ", user",
     ", without a password. The defaults below already match it. The port is stored in the AMP instance at",
     ", without a password. The port is stored in the AMP instance at",
+    ", {count0} item(s) transferred",
     ", {count0} skipped",
     ". A file on disk does not confirm what a running map has loaded.",
     ". Dune Docker keeps",
@@ -260,6 +261,7 @@
     "Already stored",
     "Already the guild leader",
     "Already the lowest rank",
+    "Already transferred from this source server on",
     "Already unlocked.",
     "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.",
     "Also requires updating the client's Engine.ini.",
@@ -757,6 +759,7 @@
     "Community Project · Led by RedBlink",
     "Community links",
     "Compare this fingerprint with the one shown by your tool before trusting the connection.",
+    "Compared With This Server",
     "Complete",
     "Complete Journey Node",
     "Completed",
@@ -860,6 +863,7 @@
     "Crafting",
     "Crafting Schematics",
     "Create",
+    "Create A Second Copy",
     "Create API Key",
     "Create Backup",
     "Create Key",
@@ -927,6 +931,7 @@
     "Dark umber with burnished copper and sage.",
     "Dark wine with dusty rose and pearl blue.",
     "DarkDante",
+    "Data",
     "Database",
     "Database Access",
     "Database Browser",
@@ -1050,6 +1055,7 @@
     "Developer raw package item textarea",
     "Diagnostic Note",
     "Diagnostic Warning",
+    "Dialogue",
     "Difficulty",
     "Dimension",
     "Direct Unlocks",
@@ -1090,6 +1096,7 @@
     "Discord Integration",
     "Discord User",
     "Discord: Server Settings → Roles → right-click the role → Copy Role ID (Developer Mode must be on).",
+    "Discovered Map Areas",
     "Disk",
     "Disk Safety Reserve",
     "Disk Usage",
@@ -1340,6 +1347,7 @@
     "Faction Reputation affects rank, but Ranks 1–5 also require faction story progression. The player must be offline so the reputation used by vendors can be updated safely.",
     "Faction Standings",
     "Faction assignment is unavailable in the detected database schema.",
+    "Faction, Reputation and Tags",
     "Failed",
     "Failed to load language dictionary.",
     "False",
@@ -1720,6 +1728,7 @@
     "Journey Browser",
     "Journey Entr",
     "Journey changes require the player to be fully offline and take effect on the next login. Reset keeps rewards already granted and cannot recreate a consumed Contract item.",
+    "Journeys",
     "K/D",
     "Kazakh",
     "Keep",
@@ -1916,6 +1925,7 @@
     "Loopback Only",
     "Loot",
     "Loot.ShouldAlwaysRegeneratePerPlayerLoot",
+    "Lore",
     "Low (1 GB/Server)",
     "Lowercase Letter",
     "Lowest Condition",
@@ -2039,6 +2049,7 @@
     "Missing translations for the installed interface phrases have been saved locally.",
     "Missing translations use DeepL first, with Google Translate as a fallback.",
     "Missing translations use Google Translate. You can optionally configure DeepL in Language Settings.",
+    "Mnemonic Lessons",
     "Mode",
     "Mode and memory settings saved successfully.",
     "Modified",
@@ -2660,6 +2671,7 @@
     "Recipe ID",
     "Recipe Repaired",
     "Recipe unlocks require the player to be offline. The Grade shown is the recipe grade found in the game database.",
+    "Recipes",
     "Recipients",
     "Recognized in Seed Plan",
     "Recommended",
@@ -3161,7 +3173,9 @@
     "Select",
     "Select All",
     "Select All Items",
+    "Select All Progress",
     "Select Items",
+    "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.",
     "Select JSON files",
     "Select Map Or Partition",
     "Select None",
@@ -3193,6 +3207,7 @@
     "Select to unlock the pieces left",
     "Selected Item",
     "Selected player has no Admin action ID, so CLI-backed grants are disabled.",
+    "Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.",
     "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.",
     "Self-Deaths",
     "Self-Host Management Console",
@@ -3364,6 +3379,7 @@
     "Solari",
     "Solari Coin",
     "Solari Credit",
+    "Solaris and Other Currencies",
     "Some Blueprints Could Not Be Deleted",
     "Some Blueprints Could Not Be Imported",
     "Some Translations Are Still Missing",
@@ -3481,6 +3497,8 @@
     "Swordmaster",
     "Swordmaster starter skills",
     "Sync All Languages",
+    "Sync Overview",
+    "Sync selected data that is missing or older here",
     "Syncing New Strings...",
     "Syncing...",
     "System",
@@ -3644,6 +3662,7 @@
     "The source server has no active characters.",
     "The source server has no placed bases.",
     "The standard console look.",
+    "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last",
     "The system backup was restored. This host now carries the archive's configuration, credentials and database.",
     "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
     "The token was saved, but the server restart failed. Check the task details and try again.",
@@ -3793,6 +3812,7 @@
     "Turn off automatic system backups first",
     "Turning Off Schedule",
     "Tutorial",
+    "Tutorials",
     "Type",
     "Type to search fillable items…",
     "Type to search items…",
@@ -4054,6 +4074,7 @@
     "after saving to load the changes.",
     "all customization sets",
     "allowed augment(s).",
+    "already up to date, nothing was copied",
     "and",
     "and Survival_1 commonly uses",
     "and a server with enough CPU, memory, disk, and open game ports.",
@@ -4070,6 +4091,7 @@
     "base(s) on the source server. Who should own them here?",
     "based on",
     "change is",
+    "change(s) found",
     "changes are",
     "character created",
     "character holds",
@@ -4133,6 +4155,7 @@
     "none selected",
     "not Sub-Fief",
     "not been down since.",
+    "nothing on the source",
     "of",
     "of {count0}",
     "on your router.",
@@ -4171,6 +4194,7 @@
     "slots",
     "stalled auto-refill",
     "stored, not applied",
+    "synced:",
     "the Dune Docker Console (",
     "the affected game server",
     "the announced event end",
@@ -4189,6 +4213,7 @@
     "to preserve",
     "tops up one item toward capacity, including filling it in one click.",
     "tracks,",
+    "transfer",
     "unchanged.",
     "unless another application on your computer already uses it. This does not change the server’s database port.",
     "use a VPN address or an SSH-reachable public hostname. Never forward or expose PostgreSQL port",
@@ -4238,6 +4263,7 @@
     "· Ready",
     "· Total Building Pieces:",
     "· Total Placeables:",
+    "· transferred before on",
     "× Uptime Event",
     "— restore it afterwards, with its passphrase.",
     "— sent",
@@ -4606,10 +4632,22 @@
         ]
       }
     ],
+    ", {count0} item(s) transferred": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 547,
+        "nearby": [
+          "No base matches the filter.",
+          "already up to date, nothing was copied",
+          "Dry Run Result",
+          "Import Result"
+        ]
+      }
+    ],
     ", {count0} skipped": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 488,
+        "line": 565,
         "nearby": [
           "character created",
           "item(s) transferred",
@@ -4621,7 +4659,7 @@
     ", AMP instance": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 192,
+        "line": 207,
         "nearby": [
           "Analyze Source Server",
           "Connected over SSH to",
@@ -4645,7 +4683,7 @@
     ", building sets added": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 491,
+        "line": 568,
         "nearby": [
           ", skills and XP replaced",
           ", specializations replaced",
@@ -4669,7 +4707,7 @@
     ", database port": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 192,
+        "line": 207,
         "nearby": [
           "Connected over SSH to",
           ", AMP instance",
@@ -4692,7 +4730,7 @@
     ", skills and XP replaced": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 489,
+        "line": 566,
         "nearby": [
           "item(s) transferred",
           ", {count0} skipped",
@@ -4704,7 +4742,7 @@
     ", specializations replaced": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 490,
+        "line": 567,
         "nearby": [
           ", {count0} skipped",
           ", skills and XP replaced",
@@ -4727,7 +4765,7 @@
     ", this server": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 267,
+        "line": 284,
         "nearby": [
           "patches).",
           "The servers run different game database patch levels (source",
@@ -4785,7 +4823,7 @@
     ": will be moved": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 443,
+        "line": 504,
         "nearby": [
           "Placement",
           "Overlaps",
@@ -4928,7 +4966,7 @@
     ". The height is kept.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 443,
+        "line": 504,
         "nearby": [
           ": will be moved",
           "m to",
@@ -4940,7 +4978,7 @@
     ". The source character is not created again; choose below what is given to the existing character.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 312,
+        "line": 331,
         "nearby": [
           "A player with the same FLS ID already exists on this server:",
           "(online — must log out before the import)",
@@ -5069,6 +5107,18 @@
         ]
       }
     ],
+    "· transferred before on": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 452,
+        "nearby": [
+          "Will be created",
+          "Skipped",
+          "No player matches the search.",
+          "Bases"
+        ]
+      }
+    ],
     "'s backpack as Solido Replicator items. The player must relog to see them in-game, and must unlock every building piece and placeable included in a blueprint before it can be placed.": [
       {
         "file": "console/web/src/features/blueprints/BlueprintsPanel.tsx",
@@ -5096,7 +5146,7 @@
     "(level XP": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 323,
+        "line": 344,
         "nearby": [
           "Transfer Overview",
           "Skills, XP and Intel",
@@ -5108,9 +5158,9 @@
     "(online — must log out before the import)": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 312,
+        "line": 331,
         "nearby": [
-          "Skip this player",
+          "transfer",
           "A player with the same FLS ID already exists on this server:",
           ". The source character is not created again; choose below what is given to the existing character.",
           "This player owns"
@@ -5214,12 +5264,12 @@
     "). Update both to the same game build before importing.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 267,
+        "line": 284,
         "nearby": [
           "The servers run different game database patch levels (source",
           ", this server",
           "Action",
-          "Give selected data to the existing character"
+          "Sync selected data that is missing or older here"
         ]
       }
     ],
@@ -5900,7 +5950,7 @@
     "A database safety backup was created before the import.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 481,
+        "line": 558,
         "nearby": [
           "Import Result",
           "Nothing was saved. This is what the import would do.",
@@ -6074,10 +6124,10 @@
     "A player with the same FLS ID already exists on this server:": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 312,
+        "line": 331,
         "nearby": [
-          "Give selected data to the existing character",
-          "Skip this player",
+          "Already transferred from this source server on",
+          "transfer",
           "(online — must log out before the import)",
           ". The source character is not created again; choose below what is given to the existing character."
         ]
@@ -6519,12 +6569,12 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 304,
+        "line": 321,
         "nearby": [
           ", this server",
           "). Update both to the same game build before importing.",
-          "Give selected data to the existing character",
-          "Skip this player"
+          "Sync selected data that is missing or older here",
+          "Give selected data to the existing character"
         ]
       },
       {
@@ -6972,6 +7022,16 @@
     ],
     "Add": [
       {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 694,
+        "nearby": [
+          "Removing",
+          "Add Item to Container",
+          "Base",
+          "Container"
+        ]
+      },
+      {
         "file": "console/web/src/features/exchange/BotItemsTab.tsx",
         "line": 102,
         "nearby": [
@@ -6998,16 +7058,6 @@
           "Actions",
           "Grant Max",
           "Reset"
-        ]
-      },
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 694,
-        "nearby": [
-          "Removing",
-          "Add Item to Container",
-          "Base",
-          "Container"
         ]
       }
     ],
@@ -7116,16 +7166,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/exchange/BotItemsTab.tsx",
-        "line": 436,
-        "nearby": [
-          "All Content",
-          "Base Game",
-          "Showing {count0}-{count1} of {count2} item ({count3} total).",
-          "Showing {count0}-{count1} of {count2} items ({count3} total)."
-        ]
-      },
-      {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
         "line": 1468,
         "nearby": [
@@ -7142,6 +7182,16 @@
           "Add an item to this container",
           "Adding items is unavailable for this container.",
           "Close"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/BotItemsTab.tsx",
+        "line": 436,
+        "nearby": [
+          "All Content",
+          "Base Game",
+          "Showing {count0}-{count1} of {count2} item ({count3} total).",
+          "Showing {count0}-{count1} of {count2} items ({count3} total)."
         ]
       }
     ],
@@ -7925,7 +7975,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 376,
+        "line": 435,
         "nearby": [
           "Search new players",
           "Select all visible players",
@@ -7935,7 +7985,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 430,
+        "line": 491,
         "nearby": [
           "Only with notes",
           "Select all visible bases",
@@ -8477,6 +8527,40 @@
         ]
       }
     ],
+    "Already transferred from this source server on": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 328,
+        "nearby": [
+          "Give selected data to the existing character",
+          "Skip this player",
+          "transfer",
+          "A player with the same FLS ID already exists on this server:"
+        ]
+      },
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 511,
+        "nearby": [
+          "No map partition for",
+          "here: only as a base backup.",
+          "Create A Second Copy",
+          "Owner's character"
+        ]
+      }
+    ],
+    "already up to date, nothing was copied": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 546,
+        "nearby": [
+          "As base backup",
+          "No base matches the filter.",
+          ", {count0} item(s) transferred",
+          "Dry Run Result"
+        ]
+      }
+    ],
     "Also possible: Docker Desktop on Windows/WSL2 or a virtual machine.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -8572,19 +8656,19 @@
     "Amount": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 336,
+        "line": 357,
         "nearby": [
           "of",
           "items selected",
           "Quality",
-          "New players"
+          "Sync Overview"
         ]
       }
     ],
     "AMP Instance": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 160,
+        "line": 175,
         "nearby": [
           "SSH Port",
           "SSH User",
@@ -8620,7 +8704,7 @@
     "AMP server IP or hostname": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 157,
+        "line": 172,
         "nearby": [
           "The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The password or private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically.",
           "SSH Host",
@@ -8656,7 +8740,7 @@
     "Analyze Source Server": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 186,
+        "line": 201,
         "nearby": [
           "Password",
           "Empty for trust authentication",
@@ -8726,7 +8810,7 @@
     "and no free spot was found nearby: import it as a base backup.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 444,
+        "line": 505,
         "nearby": [
           ". The height is kept.",
           "Overlaps",
@@ -9363,12 +9447,12 @@
     "As base backup": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 463,
+        "line": 528,
         "nearby": [
           "No owner yet",
           "In the world",
           "No base matches the filter.",
-          "Dry Run Result"
+          "already up to date, nothing was copied"
         ]
       }
     ],
@@ -9435,7 +9519,7 @@
     "Assign to the existing character": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 316,
+        "line": 335,
         "nearby": [
           "This player owns",
           "base(s) on the source server. Who should own them here?",
@@ -9613,6 +9697,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1513,
+        "nearby": [
+          "Grade",
+          "Augments",
+          "Enter a quantity between 1 and 1,000,000.",
+          "Adding…"
+        ]
+      },
+      {
         "file": "console/web/src/features/players/PlayerDetailTab.tsx",
         "line": 291,
         "nearby": [
@@ -9630,16 +9724,6 @@
           "Augments",
           "Selected",
           "of"
-        ]
-      },
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1513,
-        "nearby": [
-          "Grade",
-          "Augments",
-          "Enter a quantity between 1 and 1,000,000.",
-          "Adding…"
         ]
       }
     ],
@@ -9716,25 +9800,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
-        "line": 292,
-        "nearby": [
-          "Template",
-          "Aug. Grade",
-          "Edit Inventory Item",
-          "Grade"
-        ]
-      },
-      {
-        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
-        "line": 413,
-        "nearby": [
-          "No matching augments for this item type.",
-          "Aug. Grade",
-          "Selected"
-        ]
-      },
-      {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
         "line": 700,
         "nearby": [
@@ -9752,6 +9817,25 @@
           "Grade",
           "Aug. Grade",
           "Enter a quantity between 1 and 1,000,000."
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
+        "line": 292,
+        "nearby": [
+          "Template",
+          "Aug. Grade",
+          "Edit Inventory Item",
+          "Grade"
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
+        "line": 413,
+        "nearby": [
+          "No matching augments for this item type.",
+          "Aug. Grade",
+          "Selected"
         ]
       }
     ],
@@ -10053,7 +10137,7 @@
     "Automatic": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 179,
+        "line": 194,
         "nearby": [
           "Source Host",
           "Database Port",
@@ -10892,7 +10976,7 @@
     "Base": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 436,
+        "line": 497,
         "nearby": [
           "Deselect all visible bases",
           "None",
@@ -11229,7 +11313,7 @@
     "base(s) on the source server. Who should own them here?": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 315,
+        "line": 334,
         "nearby": [
           ". The source character is not created again; choose below what is given to the existing character.",
           "This player owns",
@@ -11314,7 +11398,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 102,
+        "line": 117,
         "nearby": [
           "Import Now",
           "Players",
@@ -11324,7 +11408,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 383,
+        "line": 442,
         "nearby": [
           "Character",
           "FLS ID",
@@ -11334,9 +11418,9 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 426,
+        "line": 487,
         "nearby": [
-          "Skipped",
+          "· transferred before on",
           "No player matches the search.",
           "of",
           "selected"
@@ -12179,7 +12263,7 @@
     "Both servers run the same game database patch level (": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 265,
+        "line": 282,
         "nearby": [
           "The SSH connection works, but the AMP database does not answer. Check that the AMP instance is running, or enter its database port by hand.",
           "Not reachable.",
@@ -12353,7 +12437,7 @@
     "Building pieces": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 436,
+        "line": 497,
         "nearby": [
           "Owner",
           "Map",
@@ -12447,6 +12531,16 @@
           "Research",
           "Customizations",
           "Skills"
+        ]
+      },
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 77,
+        "nearby": [
+          "Faction, Reputation and Tags",
+          "Specializations",
+          "Solaris and Other Currencies",
+          "Mnemonic Lessons"
         ]
       },
       {
@@ -13582,6 +13676,18 @@
         ]
       }
     ],
+    "change(s) found": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 393,
+        "nearby": [
+          "Select All Progress",
+          "Clear",
+          "Data",
+          "Compared With This Server"
+        ]
+      }
+    ],
     "Changes apply to every map after a battlegroup restart.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
@@ -13713,10 +13819,10 @@
     "Character": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 383,
+        "line": 442,
         "nearby": [
           "None",
-          "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.",
+          "Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.",
           "FLS ID",
           "Bases"
         ]
@@ -13753,7 +13859,7 @@
     "character created": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 487,
+        "line": 564,
         "nearby": [
           "Nothing was saved. This is what the import would do.",
           "A database safety backup was created before the import.",
@@ -14968,6 +15074,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 392,
+        "nearby": [
+          "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.",
+          "Select All Progress",
+          "change(s) found",
+          "Data"
+        ]
+      },
+      {
         "file": "console/web/src/features/bases/BaseBackupsView.tsx",
         "line": 149,
         "nearby": [
@@ -15065,16 +15181,6 @@
           "Retry Grant",
           "Retry"
         ]
-      },
-      {
-        "file": "console/web/src/features/exchange/ExchangePanel.tsx",
-        "line": 282,
-        "nearby": [
-          "Search Item Name, Category, or Template",
-          "Search",
-          "Category",
-          "All Categories"
-        ]
       }
     ],
     "Clear All": [
@@ -15113,7 +15219,7 @@
     "Clear Items": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 329,
+        "line": 350,
         "nearby": [
           "sets — added to the current ones)",
           "Select All Items",
@@ -16180,6 +16286,18 @@
         ]
       }
     ],
+    "Compared With This Server": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 397,
+        "nearby": [
+          "change(s) found",
+          "Data",
+          "New players",
+          "of"
+        ]
+      }
+    ],
     "Complete": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -16526,7 +16644,7 @@
     "Connected over SSH to": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 192,
+        "line": 207,
         "nearby": [
           "Empty for trust authentication",
           "Analyze Source Server",
@@ -16866,14 +16984,6 @@
     ],
     "Container": [
       {
-        "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 145,
-        "nearby": [
-          "Treadwheel",
-          "Manual Template"
-        ]
-      },
-      {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
         "line": 639,
         "nearby": [
@@ -16931,6 +17041,14 @@
           "Base",
           "Loading base inventory…",
           "Retry"
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/playerAdminUtils.ts",
+        "line": 145,
+        "nearby": [
+          "Treadwheel",
+          "Manual Template"
         ]
       }
     ],
@@ -17705,6 +17823,18 @@
         ]
       }
     ],
+    "Create A Second Copy": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 512,
+        "nearby": [
+          "here: only as a base backup.",
+          "Already transferred from this source server on",
+          "Owner's character",
+          "No owner yet"
+        ]
+      }
+    ],
     "Create API Key": [
       {
         "file": "console/web/src/features/settings/ApiKeysSection.tsx",
@@ -18309,6 +18439,16 @@
         ]
       },
       {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 69,
+        "nearby": [
+          "Research",
+          "Recipes",
+          "Journeys",
+          "Discovered Map Areas"
+        ]
+      },
+      {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
         "line": 187,
         "nearby": [
@@ -18461,6 +18601,18 @@
         ]
       }
     ],
+    "Data": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 397,
+        "nearby": [
+          "Clear",
+          "change(s) found",
+          "Compared With This Server",
+          "New players"
+        ]
+      }
+    ],
     "Database": [
       {
         "file": "console/web/src/App.tsx",
@@ -18504,7 +18656,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 181,
+        "line": 196,
         "nearby": [
           "Automatic",
           "Port",
@@ -18594,7 +18746,7 @@
     "Database Port": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 179,
+        "line": 194,
         "nearby": [
           "SSH Private Key",
           "Source Host",
@@ -18718,7 +18870,7 @@
     "Database User": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 182,
+        "line": 197,
         "nearby": [
           "Port",
           "Database",
@@ -20143,7 +20295,7 @@
     "Deselect all visible bases": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 431,
+        "line": 492,
         "nearby": [
           "Select all visible bases",
           "All",
@@ -20155,12 +20307,12 @@
     "Deselect all visible players": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 377,
+        "line": 436,
         "nearby": [
           "Select all visible players",
           "All",
           "None",
-          "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out."
+          "Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out."
         ]
       }
     ],
@@ -20383,6 +20535,18 @@
           "Clean Build Cache removes unused build cache. Docker protects active builds, containers, images, volumes, databases, game files, and backups.",
           "Open the relevant service logs for recent context.",
           "Token Mismatch Detected"
+        ]
+      }
+    ],
+    "Dialogue": [
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 73,
+        "nearby": [
+          "Discovered Map Areas",
+          "Lore",
+          "Tutorials",
+          "Faction, Reputation and Tags"
         ]
       }
     ],
@@ -21024,6 +21188,18 @@
           "Remove signing secret",
           "Mention role (ID, optional)",
           "Mention the role"
+        ]
+      }
+    ],
+    "Discovered Map Areas": [
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 71,
+        "nearby": [
+          "Customizations",
+          "Journeys",
+          "Lore",
+          "Dialogue"
         ]
       }
     ],
@@ -21725,10 +21901,10 @@
     "Dry Run Result": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 479,
+        "line": 556,
         "nearby": [
-          "As base backup",
-          "No base matches the filter.",
+          "already up to date, nothing was copied",
+          ", {count0} item(s) transferred",
           "Import Result",
           "Nothing was saved. This is what the import would do."
         ]
@@ -22565,7 +22741,7 @@
     "Empty for trust authentication": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 183,
+        "line": 198,
         "nearby": [
           "Database User",
           "Password",
@@ -24253,6 +24429,18 @@
         ]
       }
     ],
+    "Faction, Reputation and Tags": [
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 75,
+        "nearby": [
+          "Dialogue",
+          "Tutorials",
+          "Specializations",
+          "Building Sets"
+        ]
+      }
+    ],
     "failed": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -25377,9 +25565,9 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 383,
+        "line": 442,
         "nearby": [
-          "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.",
+          "Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.",
           "Character",
           "Bases",
           "Status"
@@ -26786,12 +26974,12 @@
     "Give selected data to the existing character": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 306,
+        "line": 324,
         "nearby": [
-          "). Update both to the same game build before importing.",
           "Action",
+          "Sync selected data that is missing or older here",
           "Skip this player",
-          "A player with the same FLS ID already exists on this server:"
+          "Already transferred from this source server on"
         ]
       }
     ],
@@ -26972,35 +27160,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
-        "line": 328,
-        "nearby": [
-          "Augments",
-          "Edit Inventory Item",
-          "Max Durability (Read-only)",
-          "N/A"
-        ]
-      },
-      {
-        "file": "console/web/src/features/exchange/ExchangeTable.tsx",
-        "line": 10,
-        "nearby": [
-          "Item",
-          "Category",
-          "Tier"
-        ]
-      },
-      {
-        "file": "console/web/src/features/exchange/ExchangeTable.tsx",
-        "line": 77,
-        "nearby": [
-          "Price",
-          "Qty",
-          "Listing",
-          "Loading listings…"
-        ]
-      },
-      {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
         "line": 699,
         "nearby": [
@@ -27028,6 +27187,35 @@
           "held",
           "Augments:",
           "Remove"
+        ]
+      },
+      {
+        "file": "console/web/src/features/players/PlayerDetailTab.tsx",
+        "line": 328,
+        "nearby": [
+          "Augments",
+          "Edit Inventory Item",
+          "Max Durability (Read-only)",
+          "N/A"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/ExchangeTable.tsx",
+        "line": 10,
+        "nearby": [
+          "Item",
+          "Category",
+          "Tier"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/ExchangeTable.tsx",
+        "line": 77,
+        "nearby": [
+          "Price",
+          "Qty",
+          "Listing",
+          "Loading listings…"
         ]
       }
     ],
@@ -27725,12 +27913,12 @@
     "here: only as a base backup.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 447,
+        "line": 508,
         "nearby": [
           "and no free spot was found nearby: import it as a base backup.",
           "No map partition for",
-          "Owner's character",
-          "No owner yet"
+          "Already transferred from this source server on",
+          "Create A Second Copy"
         ]
       }
     ],
@@ -28538,9 +28726,9 @@
     "Import Now": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 98,
+        "line": 113,
         "nearby": [
-          "Not every database is available. See the status of both databases below.",
+          "nothing on the source",
           "Run Server Transfer Import?",
           "Players",
           "Bases"
@@ -28550,9 +28738,9 @@
     "Import Result": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 479,
+        "line": 556,
         "nearby": [
-          "No base matches the filter.",
+          ", {count0} item(s) transferred",
           "Dry Run Result",
           "Nothing was saved. This is what the import would do.",
           "A database safety backup was created before the import."
@@ -28609,7 +28797,7 @@
     "imported as base backup": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 496,
+        "line": 573,
         "nearby": [
           ", building sets added",
           "placed in the world at",
@@ -28725,7 +28913,7 @@
     "In the world": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 462,
+        "line": 527,
         "nearby": [
           "Owner's character",
           "No owner yet",
@@ -29312,7 +29500,7 @@
     "Intel — replaces the current values)": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 323,
+        "line": 344,
         "nearby": [
           "skill points,",
           "skills,",
@@ -29645,24 +29833,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/exchange/BotItemsTab.tsx",
-        "line": 458,
-        "nearby": [
-          "What Enabling and Disabling Does",
-          "Enabling includes matching items in future Market Bot reseeds and uses their configured prices when calculating buyback limits. Disabling excludes them from future reseeds and buyback calculations. It does not immediately remove existing bot listings; those update on the next reseed or when bot listings are cleared. Match actions include all filtered pages and take effect only after Save Changes.",
-          "Category",
-          "Quality"
-        ]
-      },
-      {
-        "file": "console/web/src/features/exchange/ExchangeTable.tsx",
-        "line": 9,
-        "nearby": [
-          "Grade",
-          "Category"
-        ]
-      },
-      {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
         "line": 642,
         "nearby": [
@@ -29700,6 +29870,24 @@
           "no place in the grid — a duplicate or out-of-range slot number.",
           "Slot",
           "Qty"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/BotItemsTab.tsx",
+        "line": 458,
+        "nearby": [
+          "What Enabling and Disabling Does",
+          "Enabling includes matching items in future Market Bot reseeds and uses their configured prices when calculating buyback limits. Disabling excludes them from future reseeds and buyback calculations. It does not immediately remove existing bot listings; those update on the next reseed or when bot listings are cleared. Match actions include all filtered pages and take effect only after Save Changes.",
+          "Category",
+          "Quality"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/ExchangeTable.tsx",
+        "line": 9,
+        "nearby": [
+          "Grade",
+          "Category"
         ]
       }
     ],
@@ -29914,7 +30102,7 @@
     "item(s) transferred": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 488,
+        "line": 565,
         "nearby": [
           "A database safety backup was created before the import.",
           "character created",
@@ -29952,6 +30140,14 @@
           "Volume Used",
           "Distinct",
           "Loading Contents…"
+        ]
+      },
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 65,
+        "nearby": [
+          "Skills, XP and Intel",
+          "Research"
         ]
       },
       {
@@ -30076,7 +30272,7 @@
     "items selected": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 330,
+        "line": 351,
         "nearby": [
           "Clear Items",
           "of",
@@ -30175,6 +30371,18 @@
           "Clear",
           "ies",
           "Detected"
+        ]
+      }
+    ],
+    "Journeys": [
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 70,
+        "nearby": [
+          "Recipes",
+          "Customizations",
+          "Discovered Map Areas",
+          "Lore"
         ]
       }
     ],
@@ -30404,7 +30612,7 @@
     "keystones — replaces the current values)": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 324,
+        "line": 345,
         "nearby": [
           "Specializations",
           "tracks,",
@@ -31074,7 +31282,7 @@
     "Learned building sets": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 325,
+        "line": 346,
         "nearby": [
           "tracks,",
           "keystones — replaces the current values)",
@@ -33109,6 +33317,18 @@
         ]
       }
     ],
+    "Lore": [
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 72,
+        "nearby": [
+          "Journeys",
+          "Discovered Map Areas",
+          "Dialogue",
+          "Tutorials"
+        ]
+      }
+    ],
     "Low (1 GB/Server)": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -33196,7 +33416,7 @@
     "m to": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 443,
+        "line": 504,
         "nearby": [
           "Overlaps",
           ": will be moved",
@@ -33341,7 +33561,7 @@
     "Map": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 436,
+        "line": 497,
         "nearby": [
           "Base",
           "Owner",
@@ -34741,6 +34961,16 @@
         ]
       }
     ],
+    "Mnemonic Lessons": [
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 79,
+        "nearby": [
+          "Building Sets",
+          "Solaris and Other Currencies"
+        ]
+      }
+    ],
     "Mode": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -34954,7 +35184,7 @@
     "Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 146,
+        "line": 161,
         "nearby": [
           "Source",
           "Server Transfer Import",
@@ -35628,10 +35858,10 @@
     "New players": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 373,
+        "line": 432,
         "nearby": [
-          "Amount",
-          "Quality",
+          "Data",
+          "Compared With This Server",
           "of",
           "selected"
         ]
@@ -35937,12 +36167,12 @@
     "No base matches the filter.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 471,
+        "line": 536,
         "nearby": [
           "In the world",
           "As base backup",
-          "Dry Run Result",
-          "Import Result"
+          "already up to date, nothing was copied",
+          ", {count0} item(s) transferred"
         ]
       }
     ],
@@ -36453,12 +36683,12 @@
     "No map partition for": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 447,
+        "line": 508,
         "nearby": [
           "Overlaps",
           "and no free spot was found nearby: import it as a base backup.",
           "here: only as a base backup.",
-          "Owner's character"
+          "Already transferred from this source server on"
         ]
       }
     ],
@@ -36777,7 +37007,7 @@
     "no owner yet": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 496,
+        "line": 573,
         "nearby": [
           "imported as base backup",
           "owned by the player"
@@ -36787,9 +37017,9 @@
     "No owner yet": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 459,
+        "line": 524,
         "nearby": [
-          "here: only as a base backup.",
+          "Create A Second Copy",
           "Owner's character",
           "In the world",
           "As base backup"
@@ -36878,10 +37108,10 @@
     "No player matches the search.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 397,
+        "line": 457,
         "nearby": [
-          "Will be created",
           "Skipped",
+          "· transferred before on",
           "Bases",
           "of"
         ]
@@ -37384,7 +37614,7 @@
     "No usable AMP Dune instance was found on the SSH host.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 237,
+        "line": 254,
         "nearby": [
           "Reachable",
           "The SSH connection to the AMP server failed.",
@@ -37500,17 +37730,17 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 377,
+        "line": 436,
         "nearby": [
           "All",
           "Deselect all visible players",
-          "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.",
+          "Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.",
           "Character"
         ]
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 431,
+        "line": 492,
         "nearby": [
           "All",
           "Deselect all visible bases",
@@ -37694,8 +37924,8 @@
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
         "line": 28,
         "nearby": [
-          "Run Server Transfer Import?",
-          "Import Now"
+          "nothing on the source",
+          "Run Server Transfer Import?"
         ]
       }
     ],
@@ -37854,7 +38084,7 @@
     "Not reachable.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 243,
+        "line": 260,
         "nearby": [
           "No usable AMP Dune instance was found on the SSH host.",
           "The SSH connection works, but the AMP database does not answer. Check that the AMP instance is running, or enter its database port by hand.",
@@ -37899,7 +38129,7 @@
     "Not running. Start Dune Docker under Server Control: the import writes into this database.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 231,
+        "line": 248,
         "nearby": [
           "Run Import",
           "Running and reachable",
@@ -37998,6 +38228,17 @@
         ]
       }
     ],
+    "nothing on the source": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 47,
+        "nearby": [
+          "Not every database is available. See the status of both databases below.",
+          "Run Server Transfer Import?",
+          "Import Now"
+        ]
+      }
+    ],
     "Nothing to unlock: every piece that can be unlocked here is done already.": [
       {
         "file": "console/web/src/features/players/researchTabCards.ts",
@@ -38023,7 +38264,7 @@
     "Nothing was saved. This is what the import would do.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 480,
+        "line": 557,
         "nearby": [
           "Dry Run Result",
           "Import Result",
@@ -38129,7 +38370,7 @@
     "of": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 330,
+        "line": 351,
         "nearby": [
           "Select All Items",
           "Clear Items",
@@ -38139,9 +38380,9 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 373,
+        "line": 432,
         "nearby": [
-          "Quality",
+          "Compared With This Server",
           "New players",
           "selected",
           "Search name or FLS ID"
@@ -38149,7 +38390,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 426,
+        "line": 487,
         "nearby": [
           "No player matches the search.",
           "Bases",
@@ -38628,7 +38869,7 @@
     "On another server (SSH tunnel)": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 151,
+        "line": 166,
         "nearby": [
           "Where does the AMP server run?",
           "On this server (direct connection)",
@@ -38652,7 +38893,7 @@
     "On this server (direct connection)": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 150,
+        "line": 165,
         "nearby": [
           "Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import.",
           "Where does the AMP server run?",
@@ -38815,7 +39056,7 @@
     "Only if there are several": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 160,
+        "line": 175,
         "nearby": [
           "SSH User",
           "AMP Instance",
@@ -38851,7 +39092,7 @@
     "Only with notes": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 429,
+        "line": 490,
         "nearby": [
           "Search base or owner",
           "Search bases",
@@ -39435,7 +39676,7 @@
     "Overlaps": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 443,
+        "line": 504,
         "nearby": [
           "Owner here",
           "Placement",
@@ -39445,7 +39686,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 444,
+        "line": 505,
         "nearby": [
           "m to",
           ". The height is kept.",
@@ -39649,7 +39890,7 @@
     "owned by the player": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 496,
+        "line": 573,
         "nearby": [
           "placed in the world at",
           "imported as base backup",
@@ -39660,7 +39901,7 @@
     "Owner": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 436,
+        "line": 497,
         "nearby": [
           "None",
           "Base",
@@ -39746,7 +39987,7 @@
     "Owner here": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 436,
+        "line": 497,
         "nearby": [
           "Building pieces",
           "Status",
@@ -39800,10 +40041,10 @@
     "Owner's character": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 458,
+        "line": 523,
         "nearby": [
-          "No map partition for",
-          "here: only as a base backup.",
+          "Already transferred from this source server on",
+          "Create A Second Copy",
           "No owner yet",
           "In the world"
         ]
@@ -40378,7 +40619,7 @@
     "Password": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 164,
+        "line": 179,
         "nearby": [
           "Only if there are several",
           "SSH login",
@@ -40388,7 +40629,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 183,
+        "line": 198,
         "nearby": [
           "Database",
           "Database User",
@@ -40644,7 +40885,7 @@
     "patches).": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 265,
+        "line": 282,
         "nearby": [
           "Not reachable.",
           "Both servers run the same game database patch level (",
@@ -40712,14 +40953,6 @@
     ],
     "Pending": [
       {
-        "file": "console/web/src/features/adminTools/PlayerLoginMessages.tsx",
-        "line": 8,
-        "nearby": [
-          "Sending",
-          "Sent"
-        ]
-      },
-      {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
         "line": 188,
         "nearby": [
@@ -40737,6 +40970,14 @@
           "Grant",
           "Unlocked",
           "Delivered"
+        ]
+      },
+      {
+        "file": "console/web/src/features/adminTools/PlayerLoginMessages.tsx",
+        "line": 8,
+        "nearby": [
+          "Sending",
+          "Sent"
         ]
       }
     ],
@@ -41162,7 +41403,7 @@
     "placed in the world at": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 496,
+        "line": 573,
         "nearby": [
           ", specializations replaced",
           ", building sets added",
@@ -41174,7 +41415,7 @@
     "Placement": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 436,
+        "line": 497,
         "nearby": [
           "Status",
           "Owner here",
@@ -41680,7 +41921,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 101,
+        "line": 116,
         "nearby": [
           "Run Server Transfer Import?",
           "Import Now",
@@ -41690,7 +41931,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 202,
+        "line": 219,
         "nearby": [
           ", AMP instance",
           ", database port",
@@ -41934,7 +42175,7 @@
     "Port": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 180,
+        "line": 195,
         "nearby": [
           "Database Port",
           "Automatic",
@@ -42694,7 +42935,7 @@
     "Private key": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 165,
+        "line": 180,
         "nearby": [
           "SSH login",
           "Password",
@@ -43243,16 +43484,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/exchange/ExchangeTable.tsx",
-        "line": 76,
-        "nearby": [
-          "Seller",
-          "Price",
-          "Grade",
-          "Listing"
-        ]
-      },
-      {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
         "line": 1105,
         "nearby": [
@@ -43271,17 +43502,27 @@
           "Delete this stack",
           "Add Item"
         ]
+      },
+      {
+        "file": "console/web/src/features/exchange/ExchangeTable.tsx",
+        "line": 76,
+        "nearby": [
+          "Seller",
+          "Price",
+          "Grade",
+          "Listing"
+        ]
       }
     ],
     "Quality": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 336,
+        "line": 357,
         "nearby": [
           "items selected",
           "Amount",
-          "New players",
-          "of"
+          "Sync Overview",
+          "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last"
         ]
       },
       {
@@ -43834,7 +44075,7 @@
     "Reachable": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 235,
+        "line": 252,
         "nearby": [
           "Running and reachable",
           "Not running. Start Dune Docker under Server Control: the import writes into this database.",
@@ -44230,6 +44471,18 @@
           "Crafting Schematics",
           "Filter by name, recipe ID, source, or category",
           "Filter Crafting Schematics"
+        ]
+      }
+    ],
+    "Recipes": [
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 68,
+        "nearby": [
+          "Skills, XP and Intel",
+          "Research",
+          "Customizations",
+          "Journeys"
         ]
       }
     ],
@@ -45672,16 +45925,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/exchange/BotItemsTab.tsx",
-        "line": 506,
-        "nearby": [
-          "Enable or disable all items on this page",
-          "No bot items match this filter.",
-          "Unsafe — Excluded",
-          "New"
-        ]
-      },
-      {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
         "line": 635,
         "nearby": [
@@ -45699,6 +45942,16 @@
           "Augments:",
           "Delete stack",
           "Enter an amount between 1 and"
+        ]
+      },
+      {
+        "file": "console/web/src/features/exchange/BotItemsTab.tsx",
+        "line": 506,
+        "nearby": [
+          "Enable or disable all items on this page",
+          "No bot items match this filter.",
+          "Unsafe — Excluded",
+          "New"
         ]
       }
     ],
@@ -46528,6 +46781,16 @@
           "Repair Unlock",
           "Name",
           "Type"
+        ]
+      },
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 67,
+        "nearby": [
+          "Items",
+          "Skills, XP and Intel",
+          "Recipes",
+          "Customizations"
         ]
       }
     ],
@@ -48354,14 +48617,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/carePackage/CarePackageGrantHistory.tsx",
-        "line": 96,
-        "nearby": [
-          "Failed",
-          "Close"
-        ]
-      },
-      {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
         "line": 1004,
         "nearby": [
@@ -48379,6 +48634,14 @@
           "Loading slots…",
           "That container is no longer at this base.",
           "Inventory #"
+        ]
+      },
+      {
+        "file": "console/web/src/features/carePackage/CarePackageGrantHistory.tsx",
+        "line": 96,
+        "nearby": [
+          "Failed",
+          "Close"
         ]
       },
       {
@@ -49053,7 +49316,7 @@
     "Run Import": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 220,
+        "line": 237,
         "nearby": [
           "The source server has no placed bases.",
           "Start Dry Run",
@@ -49148,9 +49411,10 @@
     "Run Server Transfer Import?": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 97,
+        "line": 112,
         "nearby": [
           "Not every database is available. See the status of both databases below.",
+          "nothing on the source",
           "Import Now",
           "Players"
         ]
@@ -49218,7 +49482,7 @@
     "Running and reachable": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 230,
+        "line": 247,
         "nearby": [
           "Start Dry Run",
           "Run Import",
@@ -51247,13 +51511,13 @@
         ]
       },
       {
-        "file": "console/web/src/features/database/DatabasePanel.tsx",
-        "line": 552,
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1095,
         "nearby": [
-          "Preview failed:",
-          "Search columns, or column='value' and/or ...",
+          "Filter items…",
+          "Filter containers…",
           "Clear",
-          "Showing"
+          "No items match this filter."
         ]
       }
     ],
@@ -51294,7 +51558,7 @@
     "Search base or owner": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 428,
+        "line": 489,
         "nearby": [
           "of",
           "selected",
@@ -51306,7 +51570,7 @@
     "Search bases": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 428,
+        "line": 489,
         "nearby": [
           "selected",
           "Search base or owner",
@@ -51561,7 +51825,7 @@
     "Search name or FLS ID": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 375,
+        "line": 434,
         "nearby": [
           "of",
           "selected",
@@ -51597,7 +51861,7 @@
     "Search new players": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 375,
+        "line": 434,
         "nearby": [
           "selected",
           "Search name or FLS ID",
@@ -52013,12 +52277,24 @@
     "Select All Items": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 328,
+        "line": 349,
         "nearby": [
           "Learned building sets",
           "sets — added to the current ones)",
           "Clear Items",
           "of"
+        ]
+      }
+    ],
+    "Select All Progress": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 391,
+        "nearby": [
+          "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last",
+          "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.",
+          "Clear",
+          "change(s) found"
         ]
       }
     ],
@@ -52036,7 +52312,7 @@
     "Select all visible bases": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 430,
+        "line": 491,
         "nearby": [
           "Search bases",
           "Only with notes",
@@ -52048,7 +52324,7 @@
     "Select all visible players": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 376,
+        "line": 435,
         "nearby": [
           "Search name or FLS ID",
           "Search new players",
@@ -52113,6 +52389,18 @@
           "Expand Select Items",
           "Selected Item",
           "Quantity"
+        ]
+      }
+    ],
+    "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 389,
+        "nearby": [
+          "Sync Overview",
+          "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last",
+          "Select All Progress",
+          "Clear"
         ]
       }
     ],
@@ -52294,7 +52582,7 @@
     "selected": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 373,
+        "line": 432,
         "nearby": [
           "New players",
           "of",
@@ -52304,7 +52592,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 426,
+        "line": 487,
         "nearby": [
           "Bases",
           "of",
@@ -52376,10 +52664,10 @@
         ]
       }
     ],
-    "Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.": [
+    "Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 380,
+        "line": 439,
         "nearby": [
           "Deselect all visible players",
           "None",
@@ -53034,7 +53322,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 145,
+        "line": 160,
         "nearby": [
           "Bases",
           "Source",
@@ -53429,7 +53717,7 @@
     "sets — added to the current ones)": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 325,
+        "line": 346,
         "nearby": [
           "keystones — replaces the current values)",
           "Learned building sets",
@@ -54504,7 +54792,7 @@
     "skill points,": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 323,
+        "line": 344,
         "nearby": [
           "Skills, XP and Intel",
           "(level XP",
@@ -54528,7 +54816,7 @@
     "skills,": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 323,
+        "line": 344,
         "nearby": [
           "(level XP",
           "skill points,",
@@ -54540,36 +54828,45 @@
     "Skills, XP and Intel": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 323,
+        "line": 344,
         "nearby": [
           "Transfer without an owner and assign them manually later",
           "Transfer Overview",
           "(level XP",
           "skill points,"
         ]
+      },
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 66,
+        "nearby": [
+          "Items",
+          "Research",
+          "Recipes"
+        ]
       }
     ],
     "Skip this player": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 307,
+        "line": 325,
         "nearby": [
-          "Action",
+          "Sync selected data that is missing or older here",
           "Give selected data to the existing character",
-          "A player with the same FLS ID already exists on this server:",
-          "(online — must log out before the import)"
+          "Already transferred from this source server on",
+          "transfer"
         ]
       }
     ],
     "Skipped": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 392,
+        "line": 451,
         "nearby": [
           "Status",
           "Will be created",
-          "No player matches the search.",
-          "Bases"
+          "· transferred before on",
+          "No player matches the search."
         ]
       }
     ],
@@ -54822,6 +55119,17 @@
         ]
       }
     ],
+    "Solaris and Other Currencies": [
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 78,
+        "nearby": [
+          "Specializations",
+          "Building Sets",
+          "Mnemonic Lessons"
+        ]
+      }
+    ],
     "Some Blueprints Could Not Be Deleted": [
       {
         "file": "console/web/src/features/blueprints/BlueprintsPanel.tsx",
@@ -54905,7 +55213,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 103,
+        "line": 118,
         "nearby": [
           "Players",
           "Bases",
@@ -54937,7 +55245,7 @@
     "Source Host": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 177,
+        "line": 192,
         "nearby": [
           "SSH Password",
           "SSH Private Key",
@@ -55041,12 +55349,22 @@
     "Specializations": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 324,
+        "line": 345,
         "nearby": [
           "skills,",
           "Intel — replaces the current values)",
           "tracks,",
           "keystones — replaces the current values)"
+        ]
+      },
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 76,
+        "nearby": [
+          "Tutorials",
+          "Faction, Reputation and Tags",
+          "Building Sets",
+          "Solaris and Other Currencies"
         ]
       }
     ],
@@ -55147,7 +55465,7 @@
     "SSH Host": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 157,
+        "line": 172,
         "nearby": [
           "On another server (SSH tunnel)",
           "The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The password or private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically.",
@@ -55159,7 +55477,7 @@
     "SSH login": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 163,
+        "line": 178,
         "nearby": [
           "AMP Instance",
           "Only if there are several",
@@ -55171,7 +55489,7 @@
     "SSH Password": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 169,
+        "line": 184,
         "nearby": [
           "Password",
           "Private key",
@@ -55183,7 +55501,7 @@
     "SSH Port": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 158,
+        "line": 173,
         "nearby": [
           "SSH Host",
           "AMP server IP or hostname",
@@ -55195,7 +55513,7 @@
     "SSH Private Key": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 171,
+        "line": 186,
         "nearby": [
           "Private key",
           "SSH Password",
@@ -55251,7 +55569,7 @@
     "SSH User": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 159,
+        "line": 174,
         "nearby": [
           "AMP server IP or hostname",
           "SSH Port",
@@ -55376,7 +55694,7 @@
     "Start Dry Run": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 219,
+        "line": 236,
         "nearby": [
           "The source server has no active characters.",
           "The source server has no placed bases.",
@@ -55672,7 +55990,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 383,
+        "line": 442,
         "nearby": [
           "FLS ID",
           "Bases",
@@ -55682,7 +56000,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 436,
+        "line": 497,
         "nearby": [
           "Map",
           "Building pieces",
@@ -56538,6 +56856,30 @@
           "Bene Gesserit starter skills",
           "Restore Starter Skills",
           "Restore"
+        ]
+      }
+    ],
+    "Sync Overview": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 387,
+        "nearby": [
+          "Amount",
+          "Quality",
+          "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last",
+          "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped."
+        ]
+      }
+    ],
+    "Sync selected data that is missing or older here": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 323,
+        "nearby": [
+          "). Update both to the same game build before importing.",
+          "Action",
+          "Give selected data to the existing character",
+          "Skip this player"
         ]
       }
     ],
@@ -57724,7 +58066,7 @@
     "The console opens an SSH tunnel to the AMP server for the analysis and the import and closes it afterwards. AMP's database stays closed to the outside. The password or private key is only used for this request and is never stored. Leave the database port empty to read it from the AMP instance automatically.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 155,
+        "line": 170,
         "nearby": [
           "On this server (direct connection)",
           "On another server (SSH tunnel)",
@@ -58570,7 +58912,7 @@
     "The servers run different game database patch levels (source": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 267,
+        "line": 284,
         "nearby": [
           "Both servers run the same game database patch level (",
           "patches).",
@@ -58594,7 +58936,7 @@
     "The source server has no active characters.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 203,
+        "line": 220,
         "nearby": [
           ", database port",
           "Players",
@@ -58606,7 +58948,7 @@
     "The source server has no placed bases.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 214,
+        "line": 231,
         "nearby": [
           "Players",
           "The source server has no active characters.",
@@ -58618,7 +58960,7 @@
     "The SSH connection to the AMP server failed.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 236,
+        "line": 253,
         "nearby": [
           "Not running. Start Dune Docker under Server Control: the import writes into this database.",
           "Reachable",
@@ -58630,7 +58972,7 @@
     "The SSH connection works, but the AMP database does not answer. Check that the AMP instance is running, or enter its database port by hand.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 240,
+        "line": 257,
         "nearby": [
           "The SSH connection to the AMP server failed.",
           "No usable AMP Dune instance was found on the SSH host.",
@@ -58652,6 +58994,18 @@
         "file": "console/web/src/skins/SkinStudioModal.tsx",
         "line": 204,
         "nearby": []
+      }
+    ],
+    "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 388,
+        "nearby": [
+          "Quality",
+          "Sync Overview",
+          "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.",
+          "Select All Progress"
+        ]
       }
     ],
     "The system backup was restored. This host now carries the archive's configuration, credentials and database.": [
@@ -59439,7 +59793,7 @@
     "This player owns": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 315,
+        "line": 334,
         "nearby": [
           "(online — must log out before the import)",
           ". The source character is not created again; choose below what is given to the existing character.",
@@ -60089,7 +60443,7 @@
     "tracks,": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 324,
+        "line": 345,
         "nearby": [
           "Intel — replaces the current values)",
           "Specializations",
@@ -60181,6 +60535,18 @@
         ]
       }
     ],
+    "transfer": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 328,
+        "nearby": [
+          "Skip this player",
+          "Already transferred from this source server on",
+          "A player with the same FLS ID already exists on this server:",
+          "(online — must log out before the import)"
+        ]
+      }
+    ],
     "Transfer Interrupted": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
@@ -60196,7 +60562,7 @@
     "Transfer Overview": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 321,
+        "line": 342,
         "nearby": [
           "Assign to the existing character",
           "Transfer without an owner and assign them manually later",
@@ -60237,7 +60603,7 @@
     "Transfer without an owner and assign them manually later": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 317,
+        "line": 336,
         "nearby": [
           "base(s) on the source server. Who should own them here?",
           "Assign to the existing character",
@@ -60466,6 +60832,18 @@
           "Codex",
           "Type:",
           "Trooper starter skills"
+        ]
+      }
+    ],
+    "Tutorials": [
+      {
+        "file": "console/web/src/api/serverTransfer.ts",
+        "line": 74,
+        "nearby": [
+          "Lore",
+          "Dialogue",
+          "Faction, Reputation and Tags",
+          "Specializations"
         ]
       }
     ],
@@ -63790,7 +64168,7 @@
     "Where does the AMP server run?": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 149,
+        "line": 164,
         "nearby": [
           "Server Transfer Import",
           "Move players and bases from a CubeCoders AMP Dune: Awakening server (or another Dune server database) into this server. The source database is only read. Run an analysis first, review conflicts, then start a dry run before the real import.",
@@ -63848,12 +64226,12 @@
     "Will be created": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 392,
+        "line": 451,
         "nearby": [
           "Bases",
           "Status",
           "Skipped",
-          "No player matches the search."
+          "· transferred before on"
         ]
       }
     ],
