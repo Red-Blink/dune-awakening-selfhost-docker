@@ -4,16 +4,13 @@
 // No Postgres and no gpg: none of these routes touch either.
 
 import test from "node:test";
+import { startTestConsole } from "../test-support/consoleHttp.js";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
-const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PORT = 21000 + ((process.pid + 11) % 20000);
-const BASE = `http://127.0.0.1:${PORT}`;
 const PASSPHRASE = "correct horse battery staple 42";
 
 function makeRepoRoot() {
@@ -26,49 +23,13 @@ function makeRepoRoot() {
 }
 
 function startServer(repoRoot) {
-  const child = spawn(process.execPath, ["src/server.js"], {
-    cwd: API_ROOT,
-    env: {
-      ...process.env,
-      DUNE_DOCKER_DIR: repoRoot,
-      ADMIN_AUTH_DISABLED: "1",
-      ADMIN_BIND_HOST: "127.0.0.1",
-      ADMIN_BIND_PORT: String(PORT),
-      ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist")
-    },
-    stdio: ["ignore", "pipe", "pipe"]
+  return startTestConsole({
+    DUNE_DOCKER_DIR: repoRoot,
+    ADMIN_AUTH_DISABLED: "1",
+    ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist")
   });
-  let output = "";
-  child.stdout.on("data", (chunk) => { output += chunk.toString(); });
-  child.stderr.on("data", (chunk) => { output += chunk.toString(); });
-  const ready = new Promise((resolveReady, rejectReady) => {
-    const timeout = setTimeout(() => rejectReady(new Error(`API did not start listening.\n${output}`)), 20000);
-    const poll = setInterval(async () => {
-      try {
-        const response = await fetch(`${BASE}/api/health`);
-        if (response.ok) {
-          clearTimeout(timeout);
-          clearInterval(poll);
-          resolveReady();
-        }
-      } catch {
-        // Not listening yet.
-      }
-    }, 150);
-    child.on("exit", (code) => {
-      clearTimeout(timeout);
-      clearInterval(poll);
-      rejectReady(new Error(`API exited with code ${code} before listening.\n${output}`));
-    });
-  });
-  return { child, ready, getOutput: () => output };
 }
 
-async function stopServer(child) {
-  if (!child || child.killed || child.exitCode !== null || child.signalCode !== null) return;
-  child.kill("SIGTERM");
-  await new Promise((resolveExit) => child.once("exit", resolveExit));
-}
 
 function flockAvailable() {
   try {
@@ -103,8 +64,8 @@ async function waitForLockFree(lockPath) {
   throw new Error("the test lock holder never released the lock");
 }
 
-async function call(method, path, body) {
-  const response = await fetch(`${BASE}${path}`, {
+async function call(base, method, path, body) {
+  const response = await fetch(`${base}${path}`, {
     method,
     headers: { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body)
@@ -115,25 +76,25 @@ async function call(method, path, body) {
 
 test("the saved passphrase is write-only, private, never audited, and guarded on removal", { timeout: 60000 }, async () => {
   const repoRoot = makeRepoRoot();
-  const { child, ready, getOutput } = startServer(repoRoot);
+  const { ready, stop, getOutput } = startServer(repoRoot);
   const passphraseFile = join(repoRoot, "runtime/system-backup/passphrase");
   try {
-    await ready;
+    const base = await ready;
 
     // Refused before anything is written.
-    let result = await call("PUT", "/api/backups/system/passphrase", { passphrase: PASSPHRASE, passphraseConfirm: `${PASSPHRASE}x` });
+    let result = await call(base, "PUT", "/api/backups/system/passphrase", { passphrase: PASSPHRASE, passphraseConfirm: `${PASSPHRASE}x` });
     assert.equal(result.status, 400, result.text);
-    result = await call("PUT", "/api/backups/system/passphrase", { passphrase: "aaaaaaaaaaaaaaaa", passphraseConfirm: "aaaaaaaaaaaaaaaa" });
+    result = await call(base, "PUT", "/api/backups/system/passphrase", { passphrase: "aaaaaaaaaaaaaaaa", passphraseConfirm: "aaaaaaaaaaaaaaaa" });
     assert.equal(result.status, 400, result.text);
     assert.equal(existsSync(passphraseFile), false);
 
     // Enabling and saved-passphrase create both need a saved passphrase.
-    result = await call("POST", "/api/backups/system/auto", { enabled: true, time: "04:30", intervalHours: 24, keep: 7 });
+    result = await call(base, "POST", "/api/backups/system/auto", { enabled: true, time: "04:30", intervalHours: 24, keep: 7 });
     assert.equal(result.status, 400, result.text);
-    result = await call("POST", "/api/backups/system/create", { useSavedPassphrase: true });
+    result = await call(base, "POST", "/api/backups/system/create", { useSavedPassphrase: true });
     assert.equal(result.status, 400, result.text);
 
-    result = await call("PUT", "/api/backups/system/passphrase", { passphrase: PASSPHRASE, passphraseConfirm: PASSPHRASE });
+    result = await call(base, "PUT", "/api/backups/system/passphrase", { passphrase: PASSPHRASE, passphraseConfirm: PASSPHRASE });
     assert.equal(result.status, 200, `${result.text}\n${getOutput()}`);
     assert.equal(result.json.saved, true);
     assert.equal(result.json.replaced, false);
@@ -147,7 +108,7 @@ test("the saved passphrase is write-only, private, never audited, and guarded on
     assert.deepEqual(Object.keys(meta), ["savedAt"]);
 
     // Status says it is saved, and no response ever carries it back.
-    const status = await call("GET", "/api/backups/system/auto");
+    const status = await call(base, "GET", "/api/backups/system/auto");
     assert.equal(status.status, 200, status.text);
     assert.equal(status.json.status.passphraseSaved, true);
     assert.equal(status.json.status.passphraseSavedAt, meta.savedAt);
@@ -164,9 +125,9 @@ test("the saved passphrase is write-only, private, never audited, and guarded on
       const holder = spawn("flock", [lockPath, "sleep", "30"], { stdio: "ignore", detached: true });
       try {
         await waitForLockHeld(lockPath);
-        result = await call("PUT", "/api/backups/system/passphrase", { passphrase: `${PASSPHRASE}?`, passphraseConfirm: `${PASSPHRASE}?` });
+        result = await call(base, "PUT", "/api/backups/system/passphrase", { passphrase: `${PASSPHRASE}?`, passphraseConfirm: `${PASSPHRASE}?` });
         assert.equal(result.status, 409, result.text);
-        result = await call("DELETE", "/api/backups/system/passphrase");
+        result = await call(base, "DELETE", "/api/backups/system/passphrase");
         assert.equal(result.status, 409, result.text);
         assert.equal(readFileSync(passphraseFile, "utf8"), PASSPHRASE);
       } finally {
@@ -177,18 +138,18 @@ test("the saved passphrase is write-only, private, never audited, and guarded on
       }
     }
 
-    result = await call("PUT", "/api/backups/system/passphrase", { passphrase: `${PASSPHRASE}!`, passphraseConfirm: `${PASSPHRASE}!` });
+    result = await call(base, "PUT", "/api/backups/system/passphrase", { passphrase: `${PASSPHRASE}!`, passphraseConfirm: `${PASSPHRASE}!` });
     assert.equal(result.status, 200, result.text);
     assert.equal(result.json.replaced, true);
 
     // A schedule that is on keeps its key.
     writeFileSync(join(repoRoot, "runtime/generated/system-backup-auto.env"), "SYSTEM_AUTO_ENABLED=1\nSYSTEM_AUTO_TIME=04:30\n");
-    result = await call("DELETE", "/api/backups/system/passphrase");
+    result = await call(base, "DELETE", "/api/backups/system/passphrase");
     assert.equal(result.status, 409, result.text);
     assert.equal(existsSync(passphraseFile), true);
 
     writeFileSync(join(repoRoot, "runtime/generated/system-backup-auto.env"), "SYSTEM_AUTO_ENABLED=0\nSYSTEM_AUTO_TIME=04:30\n");
-    result = await call("DELETE", "/api/backups/system/passphrase");
+    result = await call(base, "DELETE", "/api/backups/system/passphrase");
     assert.equal(result.status, 200, result.text);
     assert.equal(result.json.removed, true);
     assert.equal(existsSync(passphraseFile), false);
@@ -199,7 +160,7 @@ test("the saved passphrase is write-only, private, never audited, and guarded on
     assert.match(auditLog, /backup\.system-passphrase\.remove/);
     assert.doesNotMatch(auditLog, /correct horse/);
   } finally {
-    await stopServer(child);
+    await stop();
     rmSync(repoRoot, { recursive: true, force: true });
   }
 });

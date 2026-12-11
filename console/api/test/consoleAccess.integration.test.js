@@ -1,43 +1,28 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { get } from "node:http";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
-import { setTimeout as delay } from "node:timers/promises";
+import { join } from "node:path";
+import { startTestConsole } from "../test-support/consoleHttp.js";
 
 test("real Console upgrade preserves login and activates restrictions only after a safe authenticated review", { timeout: 30000 }, async () => {
   const root = await mkdtemp(join(tmpdir(), "dune-console-access-"));
-  const child = spawn(process.execPath, ["src/server.js"], {
-    cwd: resolve(import.meta.dirname, ".."), stdio: ["ignore", "pipe", "pipe"],
-    env: { ...process.env, NODE_ENV: "test", DUNE_DOCKER_DIR: root,
-      ADMIN_MOCK_MODE: "1", ADMIN_PASSWORD: "Dummy-Console-Password-123",
-      ADMIN_AUTH_DISABLED: "0", ADMIN_ALLOWED_IPS: "", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: "127.0.0.1",
-      ADMIN_BIND_HOST: "127.0.0.1", ADMIN_BIND_PORT: "0", ADMIN_SECURE_COOKIES: "0" }
+  const { ready, stop } = startTestConsole({
+    NODE_ENV: "test", DUNE_DOCKER_DIR: root,
+    ADMIN_MOCK_MODE: "1", ADMIN_PASSWORD: "Dummy-Console-Password-123",
+    ADMIN_AUTH_DISABLED: "0", ADMIN_ALLOWED_IPS: "", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: "127.0.0.1",
+    ADMIN_SECURE_COOKIES: "0"
   });
-  const exited = once(child, "exit");
-  let stdout = "";
-  let stderr = "";
-  child.stdout.on("data", (chunk) => { stdout += chunk; });
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
-  let base;
-  async function otherClientStatus() {
-    return await new Promise((resolveStatus, reject) => {
-      get(`${base}/api/health`, { localAddress: "127.0.0.2" }, (res) => {
-        res.resume(); res.on("end", () => resolveStatus(res.statusCode));
-      }).on("error", reject);
-    });
-  }
   try {
-    // Read the address from this child so the test never probes another listener.
-    for (let i = 0; i < 100; i++) {
-      base = stdout.match(/API listening on (http:\/\/127\.0\.0\.1:\d+)\s/)?.[1];
-      if (base || child.exitCode !== null || child.signalCode !== null) break;
-      await delay(100);
+    const base = await ready;
+    function otherClientStatus() {
+      return new Promise((resolveStatus, reject) => {
+        get(`${base}/api/health`, { localAddress: "127.0.0.2" }, (res) => {
+          res.resume(); res.on("end", () => resolveStatus(res.statusCode));
+        }).on("error", reject);
+      });
     }
-    assert.ok(base, `Console did not report a listening address.\n${stdout}${stderr}`);
     assert.equal((await fetch(`${base}/api/health`)).status, 200);
     assert.equal(await otherClientStatus(), 200); // old effective access preserved
     assert.equal((await fetch(`${base}/api/auth/state`).then((r) => r.json())).config.consoleAccessReviewRequired, true);
@@ -60,6 +45,7 @@ test("real Console upgrade preserves login and activates restrictions only after
     assert.equal((await fetch(`${base}/api/health`)).status, 200);
     assert.equal(await otherClientStatus(), 403);
   } finally {
-    child.kill("SIGTERM"); await exited; await rm(root, { recursive: true, force: true });
+    await stop();
+    await rm(root, { recursive: true, force: true });
   }
 });

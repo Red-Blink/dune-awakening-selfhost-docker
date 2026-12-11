@@ -1,7 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +8,7 @@ import { createApiKeyStore } from "../src/apiKeys.js";
 import { scopeAllowsAction } from "../src/apiKeyScopes.js";
 import { evaluate } from "../src/policy.js";
 import { createPlayerLoginMessages } from "../src/services/playerLoginMessages.js";
+import { startTestConsole } from "../test-support/consoleHttp.js";
 
 const TARGET = { actor_id: "42", character_name: "Fixture Player", funcom_id: "Fixture#1001", fls_id: "123456789ABCDEF0", online_status: "Offline" };
 const SENT_BY = { funcomId: "Server#0001", hexFlsId: "A5C0DE5E12A00001", displayName: "Server" };
@@ -189,7 +188,7 @@ test("the queue routes are restricted to administrative roles by default", () =>
   }
 });
 
-test("a write-only API key can cancel a queued message without reading the other private messages", { timeout: 15_000 }, async () => {
+test("a write-only API key can cancel a queued message without reading the other private messages", { timeout: 30_000 }, async () => {
   const root = mkdtempSync(join(tmpdir(), "dune-login-messages-http-"));
   const generatedDir = join(root, "runtime", "generated");
   mkdirSync(generatedDir, { recursive: true });
@@ -201,25 +200,13 @@ test("a write-only API key can cancel a queued message without reading the other
   const store = createApiKeyStore({ file: join(root, "runtime", "secrets", "api-keys.json") });
   const { secret: writer } = await store.create({ name: "Fixture Writer", scopes: { admin: ["admin:player-login-messages:write"] } });
   const { secret: reader } = await store.create({ name: "Fixture Reader", scopes: { admin: ["admin:player-login-messages:read"] } });
-  const port = 43_000 + process.pid % 5_000;
-  const base = `http://127.0.0.1:${port}`;
-  const endpoint = `${base}/api/admin/player-login-messages`;
-  const child = spawn(process.execPath, ["src/server.js"], {
-    cwd: new URL("..", import.meta.url), stdio: "ignore",
-    env: { ...process.env, NODE_ENV: "test", DUNE_DOCKER_DIR: root, ADMIN_MOCK_MODE: "1",
-      ADMIN_AUTH_DISABLED: "0", ADMIN_PASSWORD: "Fixture Console Password 42", ADMIN_BIND_HOST: "127.0.0.1",
-      ADMIN_BIND_PORT: String(port), ADMIN_ALLOWED_IPS: "", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: "",
-      ADMIN_DATABASE_URL: "postgres://fixture:fixture@127.0.0.1:1/fixture" }
+  const { ready, stop } = startTestConsole({
+    NODE_ENV: "test", DUNE_DOCKER_DIR: root, ADMIN_MOCK_MODE: "1",
+    ADMIN_AUTH_DISABLED: "0", ADMIN_PASSWORD: "Fixture Console Password 42", ADMIN_ALLOWED_IPS: "", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: "",
+    ADMIN_DATABASE_URL: "postgres://fixture:fixture@127.0.0.1:1/fixture"
   });
-  const exited = once(child, "exit");
   try {
-    let ready = false;
-    for (let attempt = 0; attempt < 80; attempt++) {
-      ready = await fetch(`${base}/api/health`).then((response) => response.ok).catch(() => false);
-      if (ready || child.exitCode !== null) break;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-    assert.equal(ready, true);
+    const endpoint = `${await ready}/api/admin/player-login-messages`;
     const authorization = { authorization: `Bearer ${writer}` };
     assert.equal((await fetch(endpoint)).status, 401);
     assert.equal((await fetch(endpoint, { headers: authorization })).status, 403);
@@ -232,8 +219,7 @@ test("a write-only API key can cancel a queued message without reading the other
     assert.equal(readBack.status, 200);
     assert.equal((await readBack.json()).messages.find((entry) => entry.id === "private").message, "Message private");
   } finally {
-    child.kill("SIGTERM");
-    await exited;
+    await stop();
     rmSync(root, { recursive: true, force: true });
   }
 });
