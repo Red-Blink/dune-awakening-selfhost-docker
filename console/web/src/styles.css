@@ -6995,7 +6995,7 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .checkbox-line { display: inline-flex; align-items: center; gap: 10px; color: var(--ink-q, #f0ddba); min-height: 30px; }
 .checkbox-line input { width: 18px; height: 18px; accent-color: var(--accent); }
 .broadcast-controls-row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
-.admin-history-toggle-panel { margin-top: 0; }
+.admin-history-panel { margin-top: 0; }
 .admin-history-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .admin-history-actions button { width: auto; flex: 0 0 auto; }
 .admin-history-content { display: grid; gap: 10px; padding: 12px; }
