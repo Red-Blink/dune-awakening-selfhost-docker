@@ -6890,6 +6890,26 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-tools-group { display: grid; gap: 12px; min-width: 0; }
 .live-tools-group[hidden] { display: none; }
 .live-tools-group > section { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel-soft); }
+.live-announcements { display: grid; gap: 0; }
+.live-announcements > .inline-task-result { margin-bottom: 8px; }
+.live-announcement + .live-announcement { border-top: 1px solid var(--border); }
+.live-announcement-head { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 10px 0; }
+.live-announcement-head .switch-checkbox { margin: 0; }
+.live-announcement-summary { display: grid; justify-content: stretch; justify-items: start; gap: 2px; width: 100%; min-width: 0; min-height: 0; padding: 0; border: 0; background: none; color: inherit; text-align: start; cursor: pointer; }
+.live-announcement-summary strong { color: var(--title); font-size: 14px; }
+.live-announcement-summary:hover strong { color: var(--ink-y, #ffd08a); }
+.live-announcement-summary span { max-width: 100%; overflow: hidden; color: var(--muted-warm); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.live-announcement-status { padding: 3px 9px; border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.live-announcement-status.tone-ok { border-color: color-mix(in srgb, var(--success) 45%, transparent); color: var(--success-text); }
+.live-announcement-status.tone-warn { border-color: color-mix(in srgb, var(--warning) 45%, transparent); color: var(--warning); }
+.live-announcement-status.tone-fail { border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger-text); }
+.live-announcement-chevron { display: inline-grid; place-items: center; width: 32px; min-width: 32px; height: 32px; min-height: 32px; padding: 0; }
+.live-announcement-body { display: grid; gap: 12px; margin: 0 0 14px 4px; padding: 4px 0 4px 12px; border-left: 2px solid var(--border-strong); }
+.live-announcement-body p { margin: 0; }
+.live-announcement-body .broadcast-message textarea { min-height: 72px; }
+.live-field { display: grid; gap: 6px; }
+.live-field-label { color: var(--muted-warm); font-size: 13px; }
+.live-field .segmented-control, .live-compose > .segmented-control { justify-self: start; width: auto; }
 .admin-tools-panel .global-live-tools .action-line { margin: 0; padding: 0; }
 .global-live-tools .danger-note { margin: 0; }
 .global-live-tools .dirty-note { margin: 0; padding: 10px 12px; }
@@ -6898,7 +6918,6 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .admin-tools-panel .broadcast-line { display: grid; grid-template-columns: minmax(260px, 560px); align-items: end; }
 .admin-tools-panel .live-tools-group .broadcast-line { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
 .live-tool-section-title { margin: 0 0 2px; color: var(--title); font-size: 1rem; font-weight: 700; }
-.admin-tools-panel .motd-line { grid-template-columns: minmax(0, 1fr); }
 .login-message-panel { display: grid; gap: 12px; }
 .login-message-recipients { display: grid; gap: 6px; width: min(560px, 100%); min-width: 0; }
 .login-recipient-picker, .login-recipient-input { position: relative; }
@@ -6930,8 +6949,6 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 }
 .admin-tools-panel .map-chat-line { width: 100%; margin-top: 0; grid-template-columns: minmax(0, 1fr); }
 .map-chat-line > * { min-width: 0; }
-.map-message-tabs { width: min(360px, 100%); margin: 2px 0 4px; }
-.map-message-send-now { display: grid; gap: 12px; }
 .map-message-schedules { display: grid; gap: 12px; width: 100%; max-width: none; }
 .map-message-schedule-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 1px solid var(--tint-c, rgba(214, 185, 140, .12)); }
 .map-message-schedule-heading > div, .map-message-schedule-editor-title { display: grid; gap: 3px; }
@@ -6972,15 +6989,9 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .map-message-schedule-error { color: var(--danger-text); font-size: 12px; overflow-wrap: anywhere; }
 .map-message-schedule-actions { padding-top: 2px; }
 .map-message-schedule-actions button { width: auto; }
-.admin-tools-panel .motd-line .muted { margin: 0; }
-.motd-delivery-field { width: min(260px, 100%); }
-.admin-tools-panel .player-announcements-line .panel-title { margin: 0 0 2px; }
 .admin-tools-panel .broadcast-title { width: min(360px, 100%); min-width: 0; flex: 0 1 360px; }
 .admin-tools-panel .broadcast-message { width: min(560px, 100%); min-width: 0; flex: 0 1 560px; }
 .admin-tools-panel .broadcast-message textarea { min-height: 96px; }
-.admin-tools-panel .player-announcements-line .broadcast-message textarea { min-height: 72px; }
-.admin-tools-panel .motd-panel-title { width: 100%; max-width: none; }
-.admin-tools-panel .motd-panel-title .switch-checkbox { margin-left: auto; }
 .checkbox-line { display: inline-flex; align-items: center; gap: 10px; color: var(--ink-q, #f0ddba); min-height: 30px; }
 .checkbox-line input { width: 18px; height: 18px; accent-color: var(--accent); }
 .broadcast-controls-row { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
@@ -7905,7 +7916,8 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   .live-map-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .live-map-frame { width: 100%; min-width: 0; height: max(320px, 52dvh); }
   .map-message-schedule-heading { align-items: stretch; flex-direction: column; }
-  .map-message-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .live-announcement-head { grid-template-columns: 66px minmax(0, 1fr) auto; }
+  .live-announcement-status { grid-row: 2; grid-column: 2; justify-self: start; }
   .map-message-schedule-heading button { width: 100%; }
   .map-message-schedule-fields { grid-template-columns: minmax(0, 1fr); }
   .map-message-weekdays > div { grid-template-columns: repeat(4, minmax(0, 1fr)); }

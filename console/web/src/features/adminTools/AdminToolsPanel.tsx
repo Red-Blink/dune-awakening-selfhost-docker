@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowLeftRight, Bell, CalendarClock, ChevronDown, ChevronUp, History, Megaphone, MessageSquare, Radio } from "lucide-react";
+import { SegmentedControl } from "../../components/common/SegmentedControl";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { adminApi } from "../../api/admin";
 import { liveMapApi } from "../../api/liveMap";
@@ -99,7 +100,8 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   const [mapChatOptions, setMapChatOptions] = useState<MapChatOption[]>(defaultMapChatOptions());
   const [mapChatTarget, setMapChatTarget] = useState(defaultMapChatOptions()[0]?.key || "HaggaBasin|0");
   const [mapChatBody, setMapChatBody] = useState("");
-  const [mapChatMode, setMapChatMode] = useState<"send" | "schedules">("send");
+  const [composeStyle, setComposeStyle] = useState<"broadcast" | "mapChat">("broadcast");
+  const [openAnnouncement, setOpenAnnouncement] = useState<"motd" | "join" | "leave" | null>(null);
   const [history, setHistory] = useState("");
   const [actionResult, setActionResult] = useState<InlineResult | null>(null);
   const resultTimer = useRef<number | null>(null);
@@ -697,6 +699,21 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     }, "Player announcements were saved successfully.");
   }
 
+  // Toggling saves only the enabled flag; unsaved message edits stay as a draft.
+  async function togglePlayerAnnouncement(key: "joinEnabled" | "leaveEnabled", nextEnabled: boolean) {
+    const previous = playerAnnouncements;
+    setPlayerAnnouncements((current) => ({ ...current, [key]: nextEnabled }));
+    await runAdminAction("player-announcements", nextEnabled ? "Enabling player announcements" : "Disabling player announcements", async () => {
+      const result = await adminApi.savePlayerAnnouncements({ ...playerAnnouncementsOriginal, [key]: nextEnabled });
+      setPlayerAnnouncements((current) => ({ ...current, [key]: result.settings[key] }));
+      setPlayerAnnouncementsOriginal(result.settings);
+      await loadHistory(true);
+    }, nextEnabled ? "Player announcements enabled." : "Player announcements disabled.", "success", (error) => {
+      setPlayerAnnouncements(previous);
+      return friendlyInlineError(error);
+    });
+  }
+
   async function restorePlayerAnnouncements() {
     if (!(await confirmAction("Restore the join and leave announcement defaults?", { title: "Restore Player Announcements", confirmLabel: "Restore Defaults" }))) return;
     await runAdminAction("player-announcements", "Restoring player announcements", async () => {
@@ -733,6 +750,32 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     </label>;
   };
 
+  type AnnouncementStatus = { label: string; tone: "ok" | "off" | "warn" | "fail" };
+  const announcementRow = (id: "motd" | "join" | "leave", title: string, summary: string, status: AnnouncementStatus, toggle: { checked: boolean; label: string; onChange: (next: boolean) => void }, body: ReactNode) => {
+    const open = openAnnouncement === id;
+    const toggleOpen = () => setOpenAnnouncement(open ? null : id);
+    return <div className={`live-announcement ${open ? "open" : ""}`}>
+      <div className="live-announcement-head">
+        <label className={`switch-checkbox ${toggle.checked ? "enabled" : "disabled"}`}><input type="checkbox" aria-label={toggle.label} checked={toggle.checked} onChange={(event) => toggle.onChange(event.target.checked)} /><strong className="switch-state">{toggle.checked ? "ON" : "OFF"}</strong></label>
+        <button type="button" className="live-announcement-summary" aria-expanded={open} aria-controls={`live-announcement-${id}`} onClick={toggleOpen}>
+          <strong>{title}</strong>
+          <span data-no-translate>{summary}</span>
+        </button>
+        <span className={`live-announcement-status tone-${status.tone}`}>{status.label}</span>
+        <button type="button" className="live-announcement-chevron" aria-label={open ? "Collapse" : "Edit"} aria-expanded={open} aria-controls={`live-announcement-${id}`} onClick={toggleOpen}>{open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>
+      </div>
+      {open && <div className="live-announcement-body" id={`live-announcement-${id}`}>{body}</div>}
+    </div>;
+  };
+  const motdStatus: AnnouncementStatus = messageOfTheDayDirty ? { label: "Unsaved", tone: "warn" }
+    : messageOfTheDayStatus.lastScanError ? { label: "Failed", tone: "fail" }
+    : !messageOfTheDay.enabled ? { label: "Disabled", tone: "off" }
+    : messageOfTheDayStatus.lastAttemptAt ? (messageOfTheDayStatus.lastFailed > 0 ? { label: "Failed", tone: "fail" } : { label: "Sent", tone: "ok" })
+    : { label: "Enabled", tone: "ok" };
+  const announcementStatus = (enabled: boolean, messageKey: "joinMessage" | "leaveMessage"): AnnouncementStatus =>
+    playerAnnouncements[messageKey] !== playerAnnouncementsOriginal[messageKey] ? { label: "Unsaved", tone: "warn" }
+    : enabled ? { label: "Enabled", tone: "ok" } : { label: "Disabled", tone: "off" };
+
   const adminTabs = usePageTabs("arrakis.adminToolsTab", ADMIN_TOOLS_TABS);
   const shows = adminTabs.shows;
   return <LayoutZone page="Admin Tools" className="panel admin-tools-panel">
@@ -761,58 +804,58 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
           <PlayerLoginMessages active={liveTool === "private"} onAccessDenied={hidePrivateMessages} />
         </div>
         <div className="live-tools-group" id="live-tools-announcements" hidden={liveTool !== "announcements"}>
-          <section className="broadcast-line motd-line">
-            <div className="panel-title schedule-panel-title motd-panel-title">
-              <h4>Message of the Day</h4>
-              <label className={`switch-checkbox ${messageOfTheDay.enabled ? "enabled" : "disabled"}`}><input type="checkbox" checked={messageOfTheDay.enabled} onChange={(event) => run(() => toggleMessageOfTheDay(event.target.checked))} /><span className="switch-label">MOTD</span><strong className="switch-state">{messageOfTheDay.enabled ? "ON" : "OFF"}</strong></label>
-            </div>
-            {messageOfTheDayDirty && <p className="dirty-note">Unsaved changes: Message of the Day</p>}
-            <p className="muted">Private message shown {messageOfTheDayDeliveryDescription(messageOfTheDay.deliveryMode)}. Use <code>{"{playerName}"}</code> for the character's name.</p>
-            {messageOfTheDayStatus.lastScanError && <p className="danger-note">Last MOTD scan was interrupted: {messageOfTheDayStatus.lastScanAt ? new Date(messageOfTheDayStatus.lastScanAt).toLocaleString() : "time unavailable"} ({messageOfTheDayStatus.lastScanError}). It will retry automatically.</p>}
-            {messageOfTheDayStatus.lastAttemptAt && <p className={messageOfTheDayStatus.lastFailed > 0 ? "danger-note" : "muted"}>Last delivery attempt: {new Date(messageOfTheDayStatus.lastAttemptAt).toLocaleString()} — sent {messageOfTheDayStatus.lastSent}, failed {messageOfTheDayStatus.lastFailed}{messageOfTheDayStatus.lastError ? ` (${messageOfTheDayStatus.lastError})` : ""}.</p>}
-            <label className="compact-select motd-delivery-field">Delivery<select value={messageOfTheDay.deliveryMode} onChange={(event) => setMessageOfTheDay((current) => ({ ...current, deliveryMode: event.target.value as MessageOfTheDaySettings["deliveryMode"] }))}><option value="login">Once Per Login</option><option value="daily">Once Per Day</option><option value="map">Every Map Transfer</option></select></label>
-            <label className="broadcast-message">Message<textarea rows={3} value={messageOfTheDay.message} onChange={(event) => setMessageOfTheDay((current) => ({ ...current, message: event.target.value }))} placeholder="Message shown to players" /></label>
-            <div className="broadcast-controls-row">
-              <button disabled={!messageOfTheDayDirty} onClick={() => run(saveMessageOfTheDay)}>Save MOTD</button>
-              <button onClick={() => run(restoreMessageOfTheDay)}>Restore Defaults</button>
-              <InlineActionResult result={actionResult} resultKey="message-of-the-day" />
-            </div>
-          </section>
-          <section className="broadcast-line player-announcements-line">
-            <h4 className="live-tool-section-title">Join & Leave Announcements</h4>
-            {playerAnnouncementsDirty && <p className="dirty-note">Unsaved changes: Player announcements</p>}
-            <label className="checkbox-line">
-              <input type="checkbox" checked={playerAnnouncements.joinEnabled} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, joinEnabled: event.target.checked }))} />
-              <span>Enable Join Announcements</span>
-            </label>
-            <label className="broadcast-message">Join Message<textarea rows={2} value={playerAnnouncements.joinMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, joinMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_JOIN_MESSAGE} /></label>
-            <label className="checkbox-line">
-              <input type="checkbox" checked={playerAnnouncements.leaveEnabled} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, leaveEnabled: event.target.checked }))} />
-              <span>Enable Leave Announcements</span>
-            </label>
-            <label className="broadcast-message">Leave Message<textarea rows={2} value={playerAnnouncements.leaveMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, leaveMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_LEAVE_MESSAGE} /></label>
-            <div className="broadcast-controls-row">
-              <button disabled={!playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button>
-              <button onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button>
-              <InlineActionResult result={actionResult} resultKey="player-announcements" />
-            </div>
+          <section className="live-announcements" aria-label="Announcements">
+            <InlineActionResult result={actionResult} resultKey="message-of-the-day" />
+            <InlineActionResult result={actionResult} resultKey="player-announcements" />
+            {announcementRow("motd", "Message of the Day", messageOfTheDay.message, motdStatus,
+              { checked: messageOfTheDay.enabled, label: "Message of the Day", onChange: (next) => run(() => toggleMessageOfTheDay(next)) },
+              <>
+                <p className="muted">Private message shown {messageOfTheDayDeliveryDescription(messageOfTheDay.deliveryMode)}. Use <code>{"{playerName}"}</code> for the character's name.</p>
+                {messageOfTheDayStatus.lastScanError && <p className="danger-note">Last MOTD scan was interrupted: {messageOfTheDayStatus.lastScanAt ? new Date(messageOfTheDayStatus.lastScanAt).toLocaleString() : "time unavailable"} ({messageOfTheDayStatus.lastScanError}). It will retry automatically.</p>}
+                {messageOfTheDayStatus.lastAttemptAt && <p className={messageOfTheDayStatus.lastFailed > 0 ? "danger-note" : "muted"}>Last delivery attempt: {new Date(messageOfTheDayStatus.lastAttemptAt).toLocaleString()} — sent {messageOfTheDayStatus.lastSent}, failed {messageOfTheDayStatus.lastFailed}{messageOfTheDayStatus.lastError ? ` (${messageOfTheDayStatus.lastError})` : ""}.</p>}
+                <div className="live-field">
+                  <span className="live-field-label">Delivery</span>
+                  <SegmentedControl name="live-motd-delivery" ariaLabel="Delivery" value={messageOfTheDay.deliveryMode} onChange={(value) => setMessageOfTheDay((current) => ({ ...current, deliveryMode: value }))} options={[{ value: "login", label: "Once Per Login" }, { value: "daily", label: "Once Per Day" }, { value: "map", label: "Every Map Transfer" }]} />
+                </div>
+                <label className="broadcast-message">Message<textarea rows={3} value={messageOfTheDay.message} onChange={(event) => setMessageOfTheDay((current) => ({ ...current, message: event.target.value }))} placeholder="Message shown to players" /></label>
+                <div className="broadcast-controls-row">
+                  <button disabled={!messageOfTheDayDirty} onClick={() => run(saveMessageOfTheDay)}>Save MOTD</button>
+                  <button onClick={() => run(restoreMessageOfTheDay)}>Restore Defaults</button>
+                </div>
+              </>)}
+            {announcementRow("join", "Join Message", playerAnnouncements.joinMessage, announcementStatus(playerAnnouncements.joinEnabled, "joinMessage"),
+              { checked: playerAnnouncements.joinEnabled, label: "Enable Join Announcements", onChange: (next) => run(() => togglePlayerAnnouncement("joinEnabled", next)) },
+              <>
+                <label className="broadcast-message">Join Message<textarea rows={2} value={playerAnnouncements.joinMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, joinMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_JOIN_MESSAGE} /></label>
+                <div className="broadcast-controls-row">
+                  <button disabled={!playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button>
+                  <button onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button>
+                </div>
+              </>)}
+            {announcementRow("leave", "Leave Message", playerAnnouncements.leaveMessage, announcementStatus(playerAnnouncements.leaveEnabled, "leaveMessage"),
+              { checked: playerAnnouncements.leaveEnabled, label: "Enable Leave Announcements", onChange: (next) => run(() => togglePlayerAnnouncement("leaveEnabled", next)) },
+              <>
+                <label className="broadcast-message">Leave Message<textarea rows={2} value={playerAnnouncements.leaveMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, leaveMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_LEAVE_MESSAGE} /></label>
+                <div className="broadcast-controls-row">
+                  <button disabled={!playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button>
+                  <button onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button>
+                </div>
+              </>)}
           </section>
         </div>
         <div className="live-tools-group" id="live-tools-broadcasts" hidden={liveTool !== "broadcasts"}>
-          <section className="broadcast-line">
-            <h4 className="live-tool-section-title">Server Broadcast</h4>
-            <label className="broadcast-title">Broadcast Title<input value={broadcastTitle} onChange={(event) => setBroadcastTitle(event.target.value)} placeholder="Title shown in-game" /></label>
-            <label className="broadcast-message">Broadcast Body<textarea rows={3} value={broadcastBody} onChange={(event) => setBroadcastBody(event.target.value)} placeholder="Message shown to online players" /></label>
-            <div className="broadcast-controls-row">
-              <label className="inline-field">Duration Seconds<input type="number" min="1" max="3600" value={broadcastDuration} onChange={(event) => setBroadcastDuration(event.target.value)} /></label>
-              <button onClick={() => run(sendBroadcast)}>Send Broadcast</button>
-              <InlineActionResult result={actionResult} resultKey="broadcast" />
-            </div>
-          </section>
-          <section className="broadcast-line map-chat-line">
-            <h4 className="live-tool-section-title">Map Chat</h4>
-            <div className="settings-tabs map-message-tabs"><button className={mapChatMode === "send" ? "active" : ""} onClick={() => setMapChatMode("send")}>Send Now</button><button className={mapChatMode === "schedules" ? "active" : ""} onClick={() => setMapChatMode("schedules")}>Schedules</button></div>
-            {mapChatMode === "send" ? <div className="map-message-send-now">
+          <section className="broadcast-line live-compose">
+            <h4 className="live-tool-section-title">Send Now</h4>
+            <SegmentedControl name="live-compose-style" ariaLabel="Send Now" value={composeStyle} onChange={setComposeStyle} options={[{ value: "broadcast", label: "Server Broadcast" }, { value: "mapChat", label: "Map Chat" }]} />
+            {composeStyle === "broadcast" ? <>
+              <label className="broadcast-title">Broadcast Title<input value={broadcastTitle} onChange={(event) => setBroadcastTitle(event.target.value)} placeholder="Title shown in-game" /></label>
+              <label className="broadcast-message">Broadcast Body<textarea rows={3} value={broadcastBody} onChange={(event) => setBroadcastBody(event.target.value)} placeholder="Message shown to online players" /></label>
+              <div className="broadcast-controls-row">
+                <label className="inline-field">Duration Seconds<input type="number" min="1" max="3600" value={broadcastDuration} onChange={(event) => setBroadcastDuration(event.target.value)} /></label>
+                <button onClick={() => run(sendBroadcast)}>Send Broadcast</button>
+                <InlineActionResult result={actionResult} resultKey="broadcast" />
+              </div>
+            </> : <>
               <label className="broadcast-title">Choose Map<select value={mapChatTarget} onChange={(event) => setMapChatTarget(event.target.value)}>
                 {mapChatOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
               </select></label>
@@ -821,7 +864,10 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
                 <button onClick={() => run(sendMapChat)}>Send Message</button>
                 <InlineActionResult result={actionResult} resultKey="map-chat" />
               </div>
-            </div> : <ScheduledMapMessages mapOptions={mapChatOptions} confirmAction={confirmAction} onDelivery={() => loadHistory(true)} />}
+            </>}
+          </section>
+          <section className="broadcast-line map-chat-line">
+            <ScheduledMapMessages mapOptions={mapChatOptions} confirmAction={confirmAction} onDelivery={() => loadHistory(true)} />
           </section>
         </div>
       </div>
