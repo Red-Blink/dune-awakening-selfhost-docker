@@ -45,11 +45,11 @@ describe("ServerTransferImport", () => {
     vi.mocked(serverTransferApi.apply).mockResolvedValue({ ok: true, dryRun: true, players: [], bases: [], warnings: [] });
   });
 
-  it("proposes create for new players, a full sync for existing ones, and the world for placeable bases", () => {
+  it("proposes create for new players, progress sync for existing ones, and the world for placeable bases", () => {
     const plan = defaultPlan(analysis);
     expect(plan.dryRun).toBe(true);
     expect(plan.players.map((p) => p.mode)).toEqual(["sync", "create"]);
-    expect(plan.players[0].sync.categories).toEqual([...SYNC_CATEGORIES]);
+    expect(plan.players[0].sync.categories).toEqual(SYNC_CATEGORIES.filter((category) => category !== "items"));
     expect(plan.players[0].merge.itemIds).toEqual([]);
     expect(plan.bases).toEqual([{ totemId: "23", owner: "player", placement: "world" }]);
   });
@@ -72,7 +72,7 @@ describe("ServerTransferImport", () => {
     expect(screen.getByText(/Overlaps Old Base: will be moved 100 m/)).toBeTruthy();
     expect(screen.getByLabelText("Import Chani")).toBeTruthy();
 
-    fireEvent.change(screen.getByDisplayValue("Sync everything that is missing or older here"), { target: { value: "merge" } });
+    fireEvent.change(screen.getByDisplayValue("Sync selected data that is missing or older here"), { target: { value: "merge" } });
     fireEvent.click(screen.getByLabelText("Transfer Stone"));
     fireEvent.click(screen.getByLabelText(/Skills, XP and Intel/));
     fireEvent.click(screen.getByLabelText(/Transfer without an owner/));
@@ -84,7 +84,7 @@ describe("ServerTransferImport", () => {
     expect(plan.players[0]).toEqual({
       fls: "A1B2C3D4E5F60718", mode: "merge",
       merge: { itemIds: ["100"], progression: true, specializations: false, buildingSets: false },
-      sync: { categories: [...SYNC_CATEGORIES] }
+      sync: { categories: SYNC_CATEGORIES.filter((category) => category !== "items") }
     });
     expect(plan.players[1].mode).toBe("create");
     expect(plan.bases).toEqual([{ totemId: "23", owner: "unassigned", placement: "world" }]);
@@ -108,6 +108,11 @@ describe("ServerTransferImport", () => {
     expect(screen.getByText("3 new, 1 older here, 20 up to date")).toBeTruthy();
     expect(screen.getByText("12 up to date")).toBeTruthy();
     expect(screen.getByText("4 change(s) found")).toBeTruthy();
+    const items = screen.getByLabelText("Sync Items");
+    expect(items).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select All Progress" }));
+    expect(items).not.toBeChecked();
 
     fireEvent.click(screen.getByRole("button", { name: "Clear" }));
     fireEvent.click(screen.getByLabelText("Sync Journeys"));

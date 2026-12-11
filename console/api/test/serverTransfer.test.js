@@ -125,7 +125,7 @@ function transferFixture({ initialPlayers = [], readItems, write, ledgerRows = n
       return write(sql, args);
     } })
   };
-  return { source, target, sqlCalls, ledgerWrites, setDestination: (rows) => { destination = rows; } };
+  return { source, target, sqlCalls, ledgerWrites, setDestination: (rows) => { destination = rows; }, setLedger: (rows) => { ledgerRows = rows; } };
 }
 
 test("character transfer dry runs roll back and write failures leave no partial import", async () => {
@@ -308,7 +308,7 @@ test("normalizePlan defaults to a dry run and validates every entry", () => {
   assert.equal(plan.dryRun, true);
   assert.deepEqual(plan.players[0].merge, { itemIds: ["12", "13"], progression: true, specializations: false, buildingSets: false });
   assert.deepEqual(plan.bases[0], { totemId: "23", owner: "unassigned", placement: "world", repeat: false });
-  assert.deepEqual(plan.players[0].sync.categories, [...SYNC_CATEGORIES]);
+  assert.deepEqual(plan.players[0].sync.categories, SYNC_CATEGORIES.filter((category) => category !== "items"));
   assert.deepEqual(normalizePlan({ players: [{ fls: "ABCDEF12", mode: "sync", sync: { categories: ["lore", "items"] } }] }).players[0].sync.categories, ["items", "lore"]);
   assert.throws(() => normalizePlan({ players: [{ fls: "ABCDEF12", mode: "sync", sync: { categories: ["guilds"] } }] }), /sync categories/);
   assert.throws(() => normalizePlan({ players: [{ fls: "ABCDEF12", mode: "sync", sync: { categories: [] } }] }), /at least one category/);
@@ -434,7 +434,10 @@ test("sync copies only items that were never transferred and records them in the
       assert.fail(sql);
     }
   });
-  const report = await applyServerTransfer(source, target, { players: [{ fls, mode: "sync" }] });
+  const defaultReport = await applyServerTransfer(source, target, { players: [{ fls, mode: "sync" }] });
+  assert.equal(defaultReport.players[0].items, undefined);
+  assert.equal(inserts.length, 0);
+  const report = await applyServerTransfer(source, target, { players: [{ fls, mode: "sync", sync: { categories: ["items"] } }] });
   assert.equal(report.players[0].action, "synced");
   assert.deepEqual(report.players[0].items.transferred.map((i) => i.sourceId), ["102"]);
   assert.equal(inserts.length, 1);
@@ -443,17 +446,54 @@ test("sync copies only items that were never transferred and records them in the
   assert.equal(entries.find((e) => e.kind === "run").details.mode, "sync");
 });
 
+const baseTotem = {
+  totem_id: "900", map: "Survival_1", partition_id: "1", dimension_index: 0, partition_map: "Survival_1",
+  x: 0, y: 0, z: 0, claim_radius: 0, name: "Home", controller_id: "5", fls, owner_name: "Test",
+  building_id: "77", pieces: 1, extent: 0, placeables: 0
+};
+const baseLedger = [{ fls, kind: "base", source_ref: "900", transferred_at: "2026-12-01", target_ref: "12" }];
+const basePlan = { bases: [{ totemId: "900", owner: "player", placement: "backup" }] };
+
 test("a base that was already transferred is refused unless a second copy is confirmed", async () => {
-  const totem = {
-    totem_id: "900", map: "Survival_1", partition_id: "1", dimension_index: 0, partition_map: "Survival_1",
-    x: 0, y: 0, z: 0, claim_radius: 0, name: "Home", controller_id: "5", fls, owner_name: "Test",
-    building_id: "77", pieces: 1, extent: 0, placeables: 0
-  };
   const { source, target } = transferFixture({
     initialPlayers: [destinationPlayer],
-    totems: [totem],
-    ledgerRows: [{ fls, kind: "base", source_ref: "900", transferred_at: "2026-12-01", target_ref: "12" }],
+    totems: [baseTotem],
+    ledgerRows: baseLedger,
     write: assert.fail
   });
-  await assert.rejects(applyServerTransfer(source, target, { bases: [{ totemId: "900", owner: "player", placement: "backup" }] }), { statusCode: 409, code: "base_already_transferred" });
+  await assert.rejects(applyServerTransfer(source, target, basePlan), { statusCode: 409, code: "base_already_transferred" });
+});
+
+test("base import revalidates the ledger under its transaction lock after preparing the backup", async () => {
+  const { source, target, setLedger, sqlCalls, ledgerWrites } = transferFixture({
+    initialPlayers: [destinationPlayer],
+    totems: [baseTotem],
+    write: assert.fail
+  });
+  const query = source.query;
+  const base = { ...baseTotem, owner_id: "5", state: "Default" };
+  source.query = async (sql) => {
+    if (/to_regclass|to_regprocedure/.test(sql)) return { rows: [{ exists: true }] };
+    if (sql.includes("to_regtype")) return { rows: [{ kinds: [
+      "act", "fgl", "inv", "itm", "bbp", "PermissionActor", "PermissionActorRank", "ActorInventory", "Building",
+      "BuildingInstance", "Placeable", "Totem", "BaseBackup", "BaseBackupLinkedActor", "LandclaimSegment",
+      "TaxInvoice", "Sinkchart", "BuildingBlueprintInstance", "BuildingBlueprintPlaceable", "BuildingBlueprintPentashield", "Character"
+    ] }] };
+    if (sql.includes("with base as")) return { rows: [base] };
+    return query(sql);
+  };
+  source.transaction = async (fn) => fn({ query: async (sql) => {
+    if (sql.includes("select totem_id, owner_id, state")) return { rows: [base] };
+    if (sql.includes("returning transfer_id")) return { rows: [{ transfer_id: 1 }] };
+    if (sql.includes("filter (where kind = 'BuildingInstance')")) return { rows: [{ pieces: 1, placeables: 0, items: 0 }] };
+    if (sql.includes("jsonb_pretty")) return { rows: [{ text: "{}" }] };
+    return { rows: [] };
+  } });
+  await assert.rejects(applyServerTransfer(source, target, { ...basePlan, dryRun: false }, {
+    beforeWrite: async () => setLedger(baseLedger)
+  }), { statusCode: 409, code: "base_already_transferred" });
+  const lock = sqlCalls.findIndex((sql) => sql.includes("pg_advisory_xact_lock"));
+  const lookup = sqlCalls.findIndex((sql) => sql.includes("from dune.console_character_transfer_ledger"));
+  assert.ok(lock >= 0 && lookup > lock);
+  assert.deepEqual(ledgerWrites, []);
 });

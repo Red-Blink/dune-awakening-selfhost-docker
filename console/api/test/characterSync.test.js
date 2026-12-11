@@ -160,7 +160,7 @@ test("the sync plan skips ledgered items and keeps higher XP here", () => {
 });
 
 test("sync categories are validated and kept in canonical order", () => {
-  assert.deepEqual(normalizeSyncCategories(undefined), [...SYNC_CATEGORIES]);
+  assert.deepEqual(normalizeSyncCategories(undefined), SYNC_CATEGORIES.filter((category) => category !== "items"));
   assert.deepEqual(normalizeSyncCategories(["lore", "items"]), ["items", "lore"]);
   assert.equal(normalizeSyncCategories(["guilds"]), null);
   assert.equal(normalizeSyncCategories("items"), null);

@@ -633,7 +633,7 @@ export async function recordLedger(tx, sourceKey, entries) {
 }
 
 export function normalizeSyncCategories(value) {
-  if (value == null) return [...SYNC_CATEGORIES];
+  if (value == null) return SYNC_CATEGORIES.filter((category) => category !== "items");
   if (!Array.isArray(value)) return null;
   const unknown = value.filter((c) => !SYNC_CATEGORIES.includes(String(c)));
   if (unknown.length) return null;

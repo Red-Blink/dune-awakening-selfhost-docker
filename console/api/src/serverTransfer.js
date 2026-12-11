@@ -606,8 +606,15 @@ export function normalizePlan(input = {}) {
   };
 }
 
-// Every refusal the plan can earn is raised here, before the safety backup
-// and before anything is read for the import.
+function guardBaseCopy(base, plan, previousTransfer) {
+  if (previousTransfer && !plan.repeat) {
+    throw new ServerTransferError(`Base "${base.name}" was already transferred from this source server on ${previousTransfer.at}. Skip it, or confirm a second copy.`, {
+      statusCode: 409, code: "base_already_transferred", details: { totemId: plan.totemId, previousTransfer }
+    });
+  }
+}
+
+// Refuse invalid plans before the safety backup or a source export.
 function validatePlan(plan, analysis, allowVersionMismatch) {
   if (!analysis.compatibility.compatible && !allowVersionMismatch) {
     throw new ServerTransferError("Source and target run different game database patch levels. Update both servers to the same game build first.", {
@@ -630,11 +637,7 @@ function validatePlan(plan, analysis, allowVersionMismatch) {
     const base = bases.get(b.totemId);
     if (!base) throw new ServerTransferError(`Base ${b.totemId} was not found on the source server.`, { statusCode: 404, code: "not_found" });
     if (!base.buildingId) throw new ServerTransferError(`Base "${base.name}" has no building pieces and cannot be exported.`, { statusCode: 409, code: "base_empty" });
-    if (base.previousTransfer && !b.repeat) {
-      throw new ServerTransferError(`Base "${base.name}" was already transferred from this source server on ${base.previousTransfer.at}. Skip it, or confirm a second copy.`, {
-        statusCode: 409, code: "base_already_transferred", details: { totemId: b.totemId, previousTransfer: base.previousTransfer }
-      });
-    }
+    guardBaseCopy(base, b, base.previousTransfer);
     if (!base.owner) throw new ServerTransferError(`Base "${base.name}" has no owner on the source server, so the game cannot export it. Claim it on the source server first, or copy it as a blueprint.`, { statusCode: 409, code: "base_no_owner" });
     const ownerFls = base.owner?.fls;
     if (b.owner === "player" && !(ownerFls && (players.get(ownerFls)?.existing || created.has(ownerFls)))) {
@@ -1074,6 +1077,11 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
         await ensureLedger(tx);
         const sourceKey = analysis.sourceKey;
         const ledger = await readLedger(tx, sourceKey);
+        // The backup and source reads run before the transaction. Check again
+        // with the ledger lock held before writing any character or base.
+        for (const basePlan of plan.bases) {
+          guardBaseCopy(bases.get(basePlan.totemId), basePlan, ledger.bases.get(basePlan.totemId));
+        }
         const ledgerEntries = [];
         const runEntry = (fls, mode, extra = {}) => ledgerEntries.push({
           fls, kind: "run", source_ref: "last",
@@ -1140,13 +1148,14 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
         const obstacles = analysis.targetBases.map((b) => ({ ...b, origin: "target" }));
         for (const b of plan.bases) {
           const base = bases.get(b.totemId);
+          const previousTransfer = ledger.bases.get(b.totemId);
           const owner = b.owner === "player"
             ? targetPlayers.get(base.owner.fls)
             : { pawnId: null, controllerId: (custodian ??= await resolveCustodian(tx)) };
           if (!owner?.pawnId && !owner?.controllerId) throw new ServerTransferError(`Base "${base.name}" has no owner on this server.`, { statusCode: 409, code: "owner_missing" });
           const baseReport = await transferBase(tx, b, base, data.exports.get(b.totemId), owner, obstacles, analysis.bases, controllerMap, options);
-          if (base.previousTransfer) {
-            baseReport.warnings.push(`This base was already transferred from this source server on ${base.previousTransfer.at}; it now exists twice here.`);
+          if (previousTransfer) {
+            baseReport.warnings.push(`This base was already transferred from this source server on ${previousTransfer.at}; it now exists twice here.`);
           }
           report.bases.push(baseReport);
           ledgerEntries.push({

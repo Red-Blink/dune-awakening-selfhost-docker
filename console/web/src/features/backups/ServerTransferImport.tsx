@@ -320,12 +320,12 @@ function PlayerCard({ player, playerPlan, ownedBases, plan, busy, onChange, onOw
 
     <label className="server-transfer-inline">Action
       <select value={playerPlan.mode} disabled={busy} onChange={(e) => onChange((p) => ({ ...p, mode: e.target.value as PlayerPlan["mode"] }))}>
-        <option value="sync" disabled={player.online}>Sync everything that is missing or older here</option>
+        <option value="sync" disabled={player.online}>Sync selected data that is missing or older here</option>
         <option value="merge">Give selected data to the existing character</option>
         <option value="skip">Skip this player</option>
       </select>
     </label>
-    {player.previousTransfer && <p className="backup-group-note">Already transferred from this source server on {when(player.previousTransfer.at)} ({player.previousTransfer.mode || "transfer"}{player.transferredItems ? `, ${player.transferredItems} item(s) recorded` : ""}). A sync copies only what changed since then.</p>}
+    {player.previousTransfer && <p className="backup-group-note">Already transferred from this source server on {when(player.previousTransfer.at)} ({player.previousTransfer.mode || "transfer"}{player.transferredItems ? `, ${player.transferredItems} item(s) recorded` : ""}).</p>}
 
     {existing && <>
       <p className="backup-group-note backup-note-warning">A player with the same FLS ID already exists on this server: <strong>{existing.characterName || existing.pawnId}</strong>{existing.online ? " (online — must log out before the import)" : ""}. The source character is not created again; choose below what is given to the existing character.</p>
@@ -382,11 +382,13 @@ function SyncPanel({ player, playerPlan, busy, onChange }: SyncPanelProps) {
   const setCategories = (categories: SyncCategory[]) => onChange((p) => ({ ...p, sync: { categories: SYNC_CATEGORIES.filter((c) => categories.includes(c)) } }));
   const toggle = (category: SyncCategory, checked: boolean) => setCategories(checked ? [...chosen, category] : [...chosen].filter((c) => c !== category));
   const preview = player.sync;
+  const progressCategories = SYNC_CATEGORIES.filter((category) => category !== "items");
   return <div className="server-transfer-merge">
     <div className="panel-title"><h5>Sync Overview</h5></div>
-    <p className="muted server-transfer-hint">Progress is never lost: missing entries are added and an entry is updated only when the source has more progress (a completed journey, purchased research, more XP). Intel and currencies follow the character that logged in last{preview ? `: ${preview.sourceNewer ? "the source server" : "this server"}` : ""}. Items and bases transferred before are not copied again.</p>
+    <p className="muted server-transfer-hint">The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last{preview ? `: ${preview.sourceNewer ? "the source server" : "this server"}` : ""}.</p>
+    <p className="muted server-transfer-hint">Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.</p>
     <div className="action-row">
-      <button disabled={busy || chosen.size === SYNC_CATEGORIES.length} onClick={() => setCategories([...SYNC_CATEGORIES])}>Select All</button>
+      <button disabled={busy || progressCategories.every((category) => chosen.has(category))} onClick={() => setCategories([...chosen, ...progressCategories])}>Select All Progress</button>
       <button disabled={busy || !chosen.size} onClick={() => setCategories([])}>Clear</button>
       {preview && <span className="muted">{preview.changes} change(s) found</span>}
     </div>

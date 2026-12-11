@@ -220,7 +220,7 @@ export function defaultPlan(analysis: TransferAnalysis): TransferPlan {
       // merged by hand instead.
       mode: p.existing ? (p.online ? "merge" : "sync") : p.online ? "skip" : "create",
       merge: { itemIds: [], progression: false, specializations: false, buildingSets: false },
-      sync: { categories: [...SYNC_CATEGORIES] }
+      sync: { categories: SYNC_CATEGORIES.filter((category) => category !== "items") }
     })),
     bases: analysis.bases.filter((b) => b.exportable && !b.previousTransfer).map(defaultBasePlan)
   };

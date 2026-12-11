@@ -11,7 +11,6 @@
     "(refreshing...)",
     "(whole numbers)",
     ") and changes when AMP restarts the instance.",
-    "). A sync copies only what changed since then.",
     "). It will retry automatically.",
     "). Saving here overrides it.",
     "). Update both to the same game build before importing.",
@@ -37,7 +36,6 @@
     ". A file on disk does not confirm what a running map has loaded.",
     ". Dune Docker keeps",
     ". It is",
-    ". Items and bases transferred before are not copied again.",
     ". Leave empty to use inherited or game defaults.",
     ". Nothing is applied until you confirm.",
     ". Open the new address shown in the result message.",
@@ -2581,7 +2579,6 @@
     "Procedures",
     "Processed Ice",
     "Product Group",
-    "Progress is never lost: missing entries are added and an entry is updated only when the source has more progress (a completed journey, purchased research, more XP). Intel and currencies follow the character that logged in last",
     "Progression, Landsraad & Social",
     "Project updates include saved machine translations and new interface phrases. Fill Missing Translations only completes missing entries in the installed phrase catalog. Live server and player data stays local.",
     "Promote",
@@ -3176,7 +3173,9 @@
     "Select",
     "Select All",
     "Select All Items",
+    "Select All Progress",
     "Select Items",
+    "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.",
     "Select JSON files",
     "Select Map Or Partition",
     "Select None",
@@ -3499,7 +3498,7 @@
     "Swordmaster starter skills",
     "Sync All Languages",
     "Sync Overview",
-    "Sync everything that is missing or older here",
+    "Sync selected data that is missing or older here",
     "Syncing New Strings...",
     "Syncing...",
     "System",
@@ -3663,6 +3662,7 @@
     "The source server has no active characters.",
     "The source server has no placed bases.",
     "The standard console look.",
+    "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last",
     "The system backup was restored. This host now carries the archive's configuration, credentials and database.",
     "The token was saved, but the server did not become fully ready. Check Server Control status and logs.",
     "The token was saved, but the server restart failed. Check the task details and try again.",
@@ -4635,7 +4635,7 @@
     ", {count0} item(s) transferred": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 545,
+        "line": 547,
         "nearby": [
           "No base matches the filter.",
           "already up to date, nothing was copied",
@@ -4647,7 +4647,7 @@
     ", {count0} skipped": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 563,
+        "line": 565,
         "nearby": [
           "character created",
           "item(s) transferred",
@@ -4683,7 +4683,7 @@
     ", building sets added": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 566,
+        "line": 568,
         "nearby": [
           ", skills and XP replaced",
           ", specializations replaced",
@@ -4731,7 +4731,7 @@
     ", skills and XP replaced": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 564,
+        "line": 566,
         "nearby": [
           "item(s) transferred",
           ", {count0} skipped",
@@ -4743,7 +4743,7 @@
     ", specializations replaced": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 565,
+        "line": 567,
         "nearby": [
           ", {count0} skipped",
           ", skills and XP replaced",
@@ -4824,7 +4824,7 @@
     ": will be moved": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 502,
+        "line": 504,
         "nearby": [
           "Placement",
           "Overlaps",
@@ -4865,18 +4865,6 @@
           "a download produced, or a bare",
           "stored, not applied",
           "— restore it afterwards, with its passphrase."
-        ]
-      }
-    ],
-    ". Items and bases transferred before are not copied again.": [
-      {
-        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 387,
-        "nearby": [
-          "Sync Overview",
-          "Progress is never lost: missing entries are added and an entry is updated only when the source has more progress (a completed journey, purchased research, more XP). Intel and currencies follow the character that logged in last",
-          "Select All",
-          "Clear"
         ]
       }
     ],
@@ -4979,7 +4967,7 @@
     ". The height is kept.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 502,
+        "line": 504,
         "nearby": [
           ": will be moved",
           "m to",
@@ -5123,7 +5111,7 @@
     "· transferred before on": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 450,
+        "line": 452,
         "nearby": [
           "Will be created",
           "Skipped",
@@ -5173,7 +5161,7 @@
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
         "line": 331,
         "nearby": [
-          "). A sync copies only what changed since then.",
+          "transfer",
           "A player with the same FLS ID already exists on this server:",
           ". The source character is not created again; choose below what is given to the existing character.",
           "This player owns"
@@ -5250,18 +5238,6 @@
         ]
       }
     ],
-    "). A sync copies only what changed since then.": [
-      {
-        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 328,
-        "nearby": [
-          "Already transferred from this source server on",
-          "transfer",
-          "A player with the same FLS ID already exists on this server:",
-          "(online — must log out before the import)"
-        ]
-      }
-    ],
     "). It will retry automatically.": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -5294,7 +5270,7 @@
           "The servers run different game database patch levels (source",
           ", this server",
           "Action",
-          "Sync everything that is missing or older here"
+          "Sync selected data that is missing or older here"
         ]
       }
     ],
@@ -5975,7 +5951,7 @@
     "A database safety backup was created before the import.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 556,
+        "line": 558,
         "nearby": [
           "Import Result",
           "Nothing was saved. This is what the import would do.",
@@ -6151,8 +6127,8 @@
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
         "line": 331,
         "nearby": [
+          "Already transferred from this source server on",
           "transfer",
-          "). A sync copies only what changed since then.",
           "(online — must log out before the import)",
           ". The source character is not created again; choose below what is given to the existing character."
         ]
@@ -6598,7 +6574,7 @@
         "nearby": [
           ", this server",
           "). Update both to the same game build before importing.",
-          "Sync everything that is missing or older here",
+          "Sync selected data that is missing or older here",
           "Give selected data to the existing character"
         ]
       },
@@ -8000,7 +7976,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 433,
+        "line": 435,
         "nearby": [
           "Search new players",
           "Select all visible players",
@@ -8010,7 +7986,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 489,
+        "line": 491,
         "nearby": [
           "Only with notes",
           "Select all visible bases",
@@ -8560,12 +8536,12 @@
           "Give selected data to the existing character",
           "Skip this player",
           "transfer",
-          "). A sync copies only what changed since then."
+          "A player with the same FLS ID already exists on this server:"
         ]
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 509,
+        "line": 511,
         "nearby": [
           "No map partition for",
           "here: only as a base backup.",
@@ -8577,7 +8553,7 @@
     "already up to date, nothing was copied": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 544,
+        "line": 546,
         "nearby": [
           "As base backup",
           "No base matches the filter.",
@@ -8835,7 +8811,7 @@
     "and no free spot was found nearby: import it as a base backup.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 503,
+        "line": 505,
         "nearby": [
           ". The height is kept.",
           "Overlaps",
@@ -9462,7 +9438,7 @@
     "As base backup": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 526,
+        "line": 528,
         "nearby": [
           "No owner yet",
           "In the world",
@@ -10991,7 +10967,7 @@
     "Base": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 495,
+        "line": 497,
         "nearby": [
           "Deselect all visible bases",
           "None",
@@ -11423,7 +11399,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 440,
+        "line": 442,
         "nearby": [
           "Character",
           "FLS ID",
@@ -11433,7 +11409,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 485,
+        "line": 487,
         "nearby": [
           "· transferred before on",
           "No player matches the search.",
@@ -12452,7 +12428,7 @@
     "Building pieces": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 495,
+        "line": 497,
         "nearby": [
           "Owner",
           "Map",
@@ -13694,9 +13670,9 @@
     "change(s) found": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 391,
+        "line": 393,
         "nearby": [
-          "Select All",
+          "Select All Progress",
           "Clear",
           "Data",
           "Compared With This Server"
@@ -13834,7 +13810,7 @@
     "Character": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 440,
+        "line": 442,
         "nearby": [
           "None",
           "Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.",
@@ -13874,7 +13850,7 @@
     "character created": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 562,
+        "line": 564,
         "nearby": [
           "Nothing was saved. This is what the import would do.",
           "A database safety backup was created before the import.",
@@ -15101,10 +15077,10 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 390,
+        "line": 392,
         "nearby": [
-          ". Items and bases transferred before are not copied again.",
-          "Select All",
+          "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.",
+          "Select All Progress",
           "change(s) found",
           "Data"
         ]
@@ -16351,7 +16327,7 @@
     "Compared With This Server": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 395,
+        "line": 397,
         "nearby": [
           "change(s) found",
           "Data",
@@ -17888,7 +17864,7 @@
     "Create A Second Copy": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 510,
+        "line": 512,
         "nearby": [
           "here: only as a base backup.",
           "Already transferred from this source server on",
@@ -18678,7 +18654,7 @@
     "Data": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 395,
+        "line": 397,
         "nearby": [
           "Clear",
           "change(s) found",
@@ -20361,7 +20337,7 @@
     "Deselect all visible bases": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 490,
+        "line": 492,
         "nearby": [
           "Select all visible bases",
           "All",
@@ -20373,7 +20349,7 @@
     "Deselect all visible players": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 434,
+        "line": 436,
         "nearby": [
           "Select all visible players",
           "All",
@@ -21967,7 +21943,7 @@
     "Dry Run Result": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 554,
+        "line": 556,
         "nearby": [
           "already up to date, nothing was copied",
           ", {count0} item(s) transferred",
@@ -25634,7 +25610,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 440,
+        "line": 442,
         "nearby": [
           "Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.",
           "Character",
@@ -27046,7 +27022,7 @@
         "line": 324,
         "nearby": [
           "Action",
-          "Sync everything that is missing or older here",
+          "Sync selected data that is missing or older here",
           "Skip this player",
           "Already transferred from this source server on"
         ]
@@ -27982,7 +27958,7 @@
     "here: only as a base backup.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 506,
+        "line": 508,
         "nearby": [
           "and no free spot was found nearby: import it as a base backup.",
           "No map partition for",
@@ -28819,7 +28795,7 @@
     "Import Result": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 554,
+        "line": 556,
         "nearby": [
           ", {count0} item(s) transferred",
           "Dry Run Result",
@@ -28878,7 +28854,7 @@
     "imported as base backup": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 571,
+        "line": 573,
         "nearby": [
           ", building sets added",
           "placed in the world at",
@@ -28994,7 +28970,7 @@
     "In the world": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 525,
+        "line": 527,
         "nearby": [
           "Owner's character",
           "No owner yet",
@@ -30183,7 +30159,7 @@
     "item(s) transferred": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 563,
+        "line": 565,
         "nearby": [
           "A database safety backup was created before the import.",
           "character created",
@@ -33511,7 +33487,7 @@
     "m to": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 502,
+        "line": 504,
         "nearby": [
           "Overlaps",
           ": will be moved",
@@ -33656,7 +33632,7 @@
     "Map": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 495,
+        "line": 497,
         "nearby": [
           "Base",
           "Owner",
@@ -35965,7 +35941,7 @@
     "New players": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 430,
+        "line": 432,
         "nearby": [
           "Data",
           "Compared With This Server",
@@ -36274,7 +36250,7 @@
     "No base matches the filter.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 534,
+        "line": 536,
         "nearby": [
           "In the world",
           "As base backup",
@@ -36790,7 +36766,7 @@
     "No map partition for": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 506,
+        "line": 508,
         "nearby": [
           "Overlaps",
           "and no free spot was found nearby: import it as a base backup.",
@@ -37114,7 +37090,7 @@
     "no owner yet": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 571,
+        "line": 573,
         "nearby": [
           "imported as base backup",
           "owned by the player"
@@ -37124,7 +37100,7 @@
     "No owner yet": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 522,
+        "line": 524,
         "nearby": [
           "Create A Second Copy",
           "Owner's character",
@@ -37215,7 +37191,7 @@
     "No player matches the search.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 455,
+        "line": 457,
         "nearby": [
           "Skipped",
           "· transferred before on",
@@ -37837,7 +37813,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 434,
+        "line": 436,
         "nearby": [
           "All",
           "Deselect all visible players",
@@ -37847,7 +37823,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 490,
+        "line": 492,
         "nearby": [
           "All",
           "Deselect all visible bases",
@@ -38371,7 +38347,7 @@
     "Nothing was saved. This is what the import would do.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 555,
+        "line": 557,
         "nearby": [
           "Dry Run Result",
           "Import Result",
@@ -38487,7 +38463,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 430,
+        "line": 432,
         "nearby": [
           "Compared With This Server",
           "New players",
@@ -38497,7 +38473,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 485,
+        "line": 487,
         "nearby": [
           "No player matches the search.",
           "Bases",
@@ -39200,7 +39176,7 @@
     "Only with notes": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 488,
+        "line": 490,
         "nearby": [
           "Search base or owner",
           "Search bases",
@@ -39784,7 +39760,7 @@
     "Overlaps": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 502,
+        "line": 504,
         "nearby": [
           "Owner here",
           "Placement",
@@ -39794,7 +39770,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 503,
+        "line": 505,
         "nearby": [
           "m to",
           ". The height is kept.",
@@ -39998,7 +39974,7 @@
     "owned by the player": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 571,
+        "line": 573,
         "nearby": [
           "placed in the world at",
           "imported as base backup",
@@ -40009,7 +39985,7 @@
     "Owner": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 495,
+        "line": 497,
         "nearby": [
           "None",
           "Base",
@@ -40095,7 +40071,7 @@
     "Owner here": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 495,
+        "line": 497,
         "nearby": [
           "Building pieces",
           "Status",
@@ -40149,7 +40125,7 @@
     "Owner's character": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 521,
+        "line": 523,
         "nearby": [
           "Already transferred from this source server on",
           "Create A Second Copy",
@@ -41511,7 +41487,7 @@
     "placed in the world at": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 571,
+        "line": 573,
         "nearby": [
           ", specializations replaced",
           ", building sets added",
@@ -41523,7 +41499,7 @@
     "Placement": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 495,
+        "line": 497,
         "nearby": [
           "Status",
           "Owner here",
@@ -43134,18 +43110,6 @@
         ]
       }
     ],
-    "Progress is never lost: missing entries are added and an entry is updated only when the source has more progress (a completed journey, purchased research, more XP). Intel and currencies follow the character that logged in last": [
-      {
-        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 387,
-        "nearby": [
-          "Quality",
-          "Sync Overview",
-          ". Items and bases transferred before are not copied again.",
-          "Select All"
-        ]
-      }
-    ],
     "Progression, Landsraad & Social": [
       {
         "file": "console/web/src/features/maps/modifierTopics.ts",
@@ -43642,7 +43606,7 @@
           "items selected",
           "Amount",
           "Sync Overview",
-          "Progress is never lost: missing entries are added and an entry is updated only when the source has more progress (a completed journey, purchased research, more XP). Intel and currencies follow the character that logged in last"
+          "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last"
         ]
       },
       {
@@ -51697,7 +51661,7 @@
     "Search base or owner": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 487,
+        "line": 489,
         "nearby": [
           "of",
           "selected",
@@ -51709,7 +51673,7 @@
     "Search bases": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 487,
+        "line": 489,
         "nearby": [
           "selected",
           "Search base or owner",
@@ -51964,7 +51928,7 @@
     "Search name or FLS ID": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 432,
+        "line": 434,
         "nearby": [
           "of",
           "selected",
@@ -52000,7 +51964,7 @@
     "Search new players": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 432,
+        "line": 434,
         "nearby": [
           "selected",
           "Search name or FLS ID",
@@ -52392,16 +52356,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 389,
-        "nearby": [
-          "Progress is never lost: missing entries are added and an entry is updated only when the source has more progress (a completed journey, purchased research, more XP). Intel and currencies follow the character that logged in last",
-          ". Items and bases transferred before are not copied again.",
-          "Clear",
-          "change(s) found"
-        ]
-      },
-      {
         "file": "console/web/src/features/bases/BaseChildPermissionsTab.tsx",
         "line": 314,
         "nearby": [
@@ -52435,6 +52389,18 @@
         ]
       }
     ],
+    "Select All Progress": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 391,
+        "nearby": [
+          "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last",
+          "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.",
+          "Clear",
+          "change(s) found"
+        ]
+      }
+    ],
     "Select all system backups": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -52449,7 +52415,7 @@
     "Select all visible bases": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 489,
+        "line": 491,
         "nearby": [
           "Search bases",
           "Only with notes",
@@ -52461,7 +52427,7 @@
     "Select all visible players": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 433,
+        "line": 435,
         "nearby": [
           "Search name or FLS ID",
           "Search new players",
@@ -52526,6 +52492,18 @@
           "Expand Select Items",
           "Selected Item",
           "Quantity"
+        ]
+      }
+    ],
+    "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 389,
+        "nearby": [
+          "Sync Overview",
+          "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last",
+          "Select All Progress",
+          "Clear"
         ]
       }
     ],
@@ -52707,7 +52685,7 @@
     "selected": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 430,
+        "line": 432,
         "nearby": [
           "New players",
           "of",
@@ -52717,7 +52695,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 485,
+        "line": 487,
         "nearby": [
           "Bases",
           "of",
@@ -52792,7 +52770,7 @@
     "Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 437,
+        "line": 439,
         "nearby": [
           "Deselect all visible players",
           "None",
@@ -54959,7 +54937,7 @@
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
         "line": 325,
         "nearby": [
-          "Sync everything that is missing or older here",
+          "Sync selected data that is missing or older here",
           "Give selected data to the existing character",
           "Already transferred from this source server on",
           "transfer"
@@ -54969,7 +54947,7 @@
     "Skipped": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 449,
+        "line": 451,
         "nearby": [
           "Status",
           "Will be created",
@@ -56098,7 +56076,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 440,
+        "line": 442,
         "nearby": [
           "FLS ID",
           "Bases",
@@ -56108,7 +56086,7 @@
       },
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 495,
+        "line": 497,
         "nearby": [
           "Map",
           "Building pieces",
@@ -56967,7 +56945,19 @@
         ]
       }
     ],
-    "Sync everything that is missing or older here": [
+    "Sync Overview": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 387,
+        "nearby": [
+          "Amount",
+          "Quality",
+          "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last",
+          "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped."
+        ]
+      }
+    ],
+    "Sync selected data that is missing or older here": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
         "line": 323,
@@ -56976,18 +56966,6 @@
           "Action",
           "Give selected data to the existing character",
           "Skip this player"
-        ]
-      }
-    ],
-    "Sync Overview": [
-      {
-        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 386,
-        "nearby": [
-          "Amount",
-          "Quality",
-          "Progress is never lost: missing entries are added and an entry is updated only when the source has more progress (a completed journey, purchased research, more XP). Intel and currencies follow the character that logged in last",
-          ". Items and bases transferred before are not copied again."
         ]
       }
     ],
@@ -59104,6 +59082,18 @@
         "nearby": []
       }
     ],
+    "The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last": [
+      {
+        "file": "console/web/src/features/backups/ServerTransferImport.tsx",
+        "line": 388,
+        "nearby": [
+          "Quality",
+          "Sync Overview",
+          "Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.",
+          "Select All Progress"
+        ]
+      }
+    ],
     "The system backup was restored. This host now carries the archive's configuration, credentials and database.": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -60638,8 +60628,8 @@
         "nearby": [
           "Skip this player",
           "Already transferred from this source server on",
-          "). A sync copies only what changed since then.",
-          "A player with the same FLS ID already exists on this server:"
+          "A player with the same FLS ID already exists on this server:",
+          "(online — must log out before the import)"
         ]
       }
     ],
@@ -64298,7 +64288,7 @@
     "Will be created": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
-        "line": 449,
+        "line": 451,
         "nearby": [
           "Bases",
           "Status",

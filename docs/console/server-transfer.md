@@ -116,7 +116,7 @@ The analysis shows, per category, how many entries are new, older here, or up to
 
 | Category | Rule |
 |---|---|
-| Items | Backpack, worn gear, loadout, unique schematics and emotes. Only items never transferred before (see the ledger below); the same capacity rules as the manual merge apply. |
+| Items | Select this category to copy eligible backpack items, worn gear, loadout, unique schematics and emotes. The sync skips source items recorded in the ledger and uses the capacity rules of a manual merge. |
 | Skills, XP and Intel | The skill tree and XP are taken when the source has more total XP. Intel follows the character that logged in last. |
 | Research | Missing entries are added; an entry is upgraded only to a higher state (`ManuallyLocked` → `Purchased`). The tech tree index never goes down. |
 | Recipes, Customizations | Missing ones are added. A limited-use recipe here becomes unlimited when the source knows it unlimited. |
@@ -148,8 +148,8 @@ of the first source accounts is used instead.
 - **Bases:** a base transferred before is marked *Transferred before* and left out of the
   proposed plan. Importing it again is refused (`409 base_already_transferred`) unless
   *Create A Second Copy* is ticked (`"repeat": true` in the plan).
-- A dry run writes nothing to the ledger. Items merged before this ledger existed are not
-  known to it; the first sync of such a character may copy them again.
+- A dry run writes nothing to the ledger. Previous imports made before the ledger existed
+  have no records. Check earlier imports before selecting **Items** to avoid copying them again.
 
 ## Placement options per base
 
