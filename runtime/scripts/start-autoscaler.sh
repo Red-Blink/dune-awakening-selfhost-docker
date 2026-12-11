@@ -21,10 +21,17 @@ DOCKER_SOCK_GID="${DOCKER_SOCKET_GID:-}"
 AUTOSCALER_CONTAINER_REPO_ROOT="/repo"
 HOST_REPO_ROOT="$(host_path "$PWD")"
 
-if [ "$HOST_UID" = "0" ] && [ "$REPO_UID" != "0" ]; then
+# Run as the checkout owner only when the permission repair above left
+# runtime/ to that owner too. start-all.sh and the dune CLI export .env, so a
+# DUNE_HOST_UID=0 there makes the repair hand runtime/ to root; promoting the
+# container to the checkout owner anyway left it unable to write
+# runtime/generated, and Docker's restart policy then looped it forever.
+RUNTIME_UID="$(stat -c '%u' runtime 2>/dev/null || echo "$REPO_UID")"
+RUNTIME_GID="$(stat -c '%g' runtime 2>/dev/null || echo "$REPO_GID")"
+if [ "$HOST_UID" = "0" ] && [ "$REPO_UID" != "0" ] && [ "$RUNTIME_UID" = "$REPO_UID" ]; then
   HOST_UID="$REPO_UID"
 fi
-if [ "$HOST_GID" = "0" ] && [ "$REPO_GID" != "0" ]; then
+if [ "$HOST_GID" = "0" ] && [ "$REPO_GID" != "0" ] && [ "$RUNTIME_GID" = "$REPO_GID" ]; then
   HOST_GID="$REPO_GID"
 fi
 

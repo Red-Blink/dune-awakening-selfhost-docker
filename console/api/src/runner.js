@@ -71,6 +71,10 @@ const simpleOperations = {
   adminItemList: ["admin", "item-list"],
   adminVehicleList: ["admin", "vehicle-list"],
   experimentalTanksStatus: ["experimental-tanks", "status"],
+  gmConsoleStatus: ["gm-console", "status"],
+  gmConsoleWhitelistList: ["gm-console", "whitelist-list"],
+  gmConsoleClientStatus: ["gm-console", "client-status"],
+  gmConsolePack: ["gm-console", "pack"],
   adminSkillModules: ["admin", "skill-modules"]
 };
 
@@ -101,6 +105,12 @@ export function buildDuneArgs(operation, payload = {}) {
         throw new Error("Confirm the Hagga restart before changing Experimental Tanks.");
       }
       return ["experimental-tanks", "apply", String(payload.enabled)];
+    case "gmConsolePlayerLookup":
+      return ["gm-console", "player-lookup", validateFlsId(payload.fls)];
+    case "gmConsoleWhitelistAdd":
+      return ["gm-console", payload.force === true ? "whitelist-add-force" : "whitelist-add", validateFlsId(payload.fls)];
+    case "gmConsoleWhitelistRemove":
+      return ["gm-console", "whitelist-remove", validateFlsId(payload.fls)];
     case "selfUpdateQaApply":
       return ["self-update", "install-qa", validateCommitSha(payload.sha)];
     case "restartService":
@@ -444,6 +454,14 @@ function validateCommitSha(value) {
   const sha = String(value || "").trim().toLowerCase();
   if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error("Invalid QA build identifier.");
   return sha;
+}
+
+// GM Ingame Console argument validation (defence in depth; gm-console.sh
+// re-validates). An FLS id is exactly 16 hex characters.
+function validateFlsId(value) {
+  const fls = String(value || "").trim().toUpperCase();
+  if (!/^[0-9A-F]{16}$/.test(fls)) throw new Error("FLS id must be 16 hexadecimal characters.");
+  return fls;
 }
 
 function encodeJsonArg(value) {

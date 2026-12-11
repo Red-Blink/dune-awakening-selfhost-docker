@@ -1,0 +1,5 @@
+# The client payload (UE4SS + proxy DLL) is operator-supplied / licence-bundled
+# third-party content and is NOT committed. Stage it locally before players
+# can download it from the GM Ingame Console tab.
+client-files/*
+!client-files/.gitignore-note
