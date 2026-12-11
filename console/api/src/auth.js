@@ -17,6 +17,15 @@ export const SECURITY_HEADERS = {
   "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 };
 
+// Constant-time comparison for the CSRF token header against the session token.
+// Returns false for anything that is not a string or whose length differs.
+export function csrfTokenMatches(provided, expected) {
+  if (typeof provided !== "string" || typeof expected !== "string") return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
 export function withSecurityHeaders(headers = {}) {
   return { ...SECURITY_HEADERS, ...headers };
 }
@@ -38,6 +47,20 @@ export function createAuth(config) {
   let lastPersistAt = 0;
   let persistenceCredential, persistenceSecret, persistenceKey;
 
+  // Integrity tag over an opaque session id -- NOT password storage.
+  //
+  // CodeQL flags this as js/insufficient-password-hash, which fires when a
+  // credential is hashed with a fast hash instead of a slow KDF. There is no
+  // password here and no stored digest for anyone to crack: `value` is a
+  // server-generated random id, `config.sessionSecret` is an HMAC KEY, and the
+  // output authenticates the cookie rather than standing in for a secret. A KDF
+  // would be the wrong primitive -- it is not a verifier for a low-entropy,
+  // human-chosen input.
+  //
+  // The id's unguessability comes from randomBytes(32), and the server-side
+  // store is the real authority regardless of the signature -- both proven in
+  // test/sessionFixation.test.js.
+  // codeql[js/insufficient-password-hash]
   function sign(value) {
     return createHmac("sha256", config.sessionSecret).update(value).digest("base64url");
   }
@@ -139,6 +162,10 @@ export function createAuth(config) {
           sessions.delete(id);
           continue;
         }
+        // Enrollment / resetup sessions (scope set) are short-lived, non-renewable and
+        // memory-only: restoring one after a restart without its scope would hand back
+        // a full session, so they are never written to the store.
+        if (session.scope || session.renewable === false) continue;
         active.push({
           id: session.id,
           csrf: session.csrf,
@@ -159,18 +186,30 @@ export function createAuth(config) {
 
   loadPersistedSessions();
 
-  function makeSession({ tier = "owner", userId = "", username = "", guildId = "" } = {}) {
+  const DEFAULT_TTL_MS = SESSION_TTL_MS;
+
+  // scope: null for a normal session; "enroll" for the short-lived, non-renewable
+  // second-factor enrollment session (RFC §4) that the route gate restricts to
+  // the enrollment endpoints only. renewable:false keeps the enrollment window
+  // fixed so it can't be extended by activity.
+  // expectedFactorVersion: only set on a recovery-login resetup session
+  // (scope:"resetup") -- the second-factor store's factorVersion (see
+  // secondFactorStore.js) as of the recovery code that minted this session,
+  // re-checked by commit() at confirm time so a stale/concurrent resetup
+  // session can't overwrite an authenticator a different session already
+  // replaced (review finding, upstream PR #201, 2026-09-06).
+  function makeSession({ tier = "owner", userId = "", username = "", guildId = "", scope = null, ttlMs = DEFAULT_TTL_MS, renewable = true, expectedFactorVersion = null } = {}) {
     const id = randomBytes(32).toString("base64url");
     const csrf = randomBytes(24).toString("base64url");
-    const expiresAt = now() + SESSION_TTL_MS;
-    const session = { id, csrf, expiresAt, tier, userId, username, guildId };
+    const expiresAt = now() + ttlMs;
+    const session = { id, csrf, expiresAt, tier, userId, username, guildId, scope, renewable, expectedFactorVersion };
     sessions.set(id, session);
-    persistSessions(true);
+    if (!scope) persistSessions(true);
     return { ...session, cookie: `${id}.${sign(id)}` };
   }
 
   function readSession(req) {
-    if (config.authDisabled) return { id: "dev", csrf: "dev", expiresAt: Number.MAX_SAFE_INTEGER, tier: "owner" };
+    if (config.authDisabled) return { id: "dev", csrf: "dev", expiresAt: Number.MAX_SAFE_INTEGER, tier: "owner", scope: null, renewable: true };
     const raw = parseCookies(req.headers.cookie || "").get("asc_session");
     if (!raw) return null;
     const [id, sig] = raw.split(".");
@@ -180,8 +219,8 @@ export function createAuth(config) {
       if (sessions.delete(id)) persistSessions(true);
       return null;
     }
-    session.expiresAt = now() + SESSION_TTL_MS;
-    persistSessions(false);
+    if (session.renewable !== false) session.expiresAt = now() + DEFAULT_TTL_MS;
+    if (!session.scope) persistSessions(false);
     return session;
   }
 
@@ -209,6 +248,84 @@ export function createAuth(config) {
     return session && session.expiresAt >= now() ? session : null;
   }
 
+  function readSessionById(id) {
+    const session = sessions.get(id);
+    if (!session || session.expiresAt < now()) {
+      sessions.delete(id);
+      return null;
+    }
+    return session;
+  }
+
+  function invalidateSession(id) {
+    const session = sessions.get(id);
+    const removed = sessions.delete(id);
+    // Ordinary sessions are persisted, so removing one must reach the store too.
+    if (removed && session && !session.scope) persistSessions(true);
+    return removed;
+  }
+
+  // Invalidate every OTHER password/TOTP-authenticated session (RFC §2.3/§5:
+  // credential rotation clears sessions of the rotated credential type only).
+  // Discord- (and future passkey-) authenticated sessions always carry a
+  // non-empty userId and are left untouched; this fork has not yet adopted
+  // upstream's explicit `local-owner` principal for the password/TOTP tier
+  // (deferred, meta), so an empty userId is what currently marks
+  // this credential type.
+  //
+  // `session.scope` must ALSO be excluded (review finding, upstream PR #201,
+  // 2026-09-08): an enroll/resetup-scope session (RFC §4) carries no userId
+  // either -- the same marker a normal password/TOTP session uses -- so
+  // without this check, calling this from inside the 2FA confirm route to
+  // fix the finding above would kill a DIFFERENT, still-legitimate concurrent
+  // enrollment session's cookie before it ever gets to make its own request,
+  // turning its expected 409 (already_configured) into an opaque 403
+  // (session/CSRF invalid). Caught by the existing
+  // "a second enrollment that loses the race gets 409" test going red on the
+  // very first version of that fix. Returns the number of sessions
+  // invalidated.
+  function invalidatePasswordSessions(exceptId) {
+    let count = 0;
+    for (const [id, session] of sessions) {
+      if (id === exceptId || session.userId || session.scope) continue;
+      sessions.delete(id);
+      count++;
+    }
+    // These are ordinary (scope-less) sessions, which are persisted.
+    if (count) persistSessions(true);
+    return count;
+  }
+
+  // Invalidate every OTHER outstanding recovery (resetup-scope) session --
+  // called when one resetup session successfully replaces the authenticator
+  // (review finding, upstream PR #201, 2026-09-06). commit()'s
+  // expectedFactorVersion check already stops a stale sibling from
+  // overwriting the newly-committed factor; this additionally ends the
+  // sibling's session outright so returning to it surfaces an immediate,
+  // unambiguous "your session expired, sign in again" via the normal
+  // readSession() expiry path, rather than a confusing generation-mismatch
+  // error at the very end of a full re-enrollment flow. Returns the number of
+  // sessions invalidated.
+  function invalidateResetupSessions(exceptId) {
+    let count = 0;
+    for (const [id, session] of sessions) {
+      if (id === exceptId || session.scope !== "resetup") continue;
+      sessions.delete(id);
+      count++;
+    }
+    return count;
+  }
+
+  // Merged during the 2026-09-21 upstream rebase: upstream/main independently
+  // added scrypt-file-password support (async, verifyPassword()) while this
+  // fork's tier3-upstream branch was in flight -- kept async and delegating
+  // to verifyPassword()/constantTimeStringEqual() (upstream's newer, more
+  // capable implementation, understands both the legacy plaintext and the
+  // newer scrypt on-disk password formats) rather than reverting to the
+  // simpler timingSafeEqual-only version this branch had, which would have
+  // been a real regression for any operator already on a scrypt-hashed
+  // password file. See server.js's own merge for the matching await-site
+  // fixes this made necessary.
   async function passwordMatches(value) {
     // ADMIN_PASSWORD is an operator-supplied literal. Password files may be
     // either the legacy plaintext format or the scrypt format written by a
@@ -225,7 +342,7 @@ export function createAuth(config) {
     }
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method || "")) {
       const csrf = req.headers["x-csrf-token"];
-      if (!config.authDisabled && csrf !== session.csrf) {
+      if (!config.authDisabled && !csrfTokenMatches(csrf, session.csrf)) {
         json(res, 403, { error: "Your browser login session expired. Refresh the page, then sign in again." });
         return null;
       }
@@ -233,12 +350,12 @@ export function createAuth(config) {
     return session;
   }
 
-  return { makeSession, readSession, revokeSession, peekSession, peekSessionById, passwordMatches, requireAuth, readQaGrant, writeQaGrant };
+  return { makeSession, readSession, revokeSession, peekSession, peekSessionById, readSessionById, passwordMatches, requireAuth, invalidateSession, invalidatePasswordSessions, invalidateResetupSessions, readQaGrant, writeQaGrant };
 }
 
-export function setSessionCookie(res, session, config = {}) {
+export function setSessionCookie(res, session, config = {}, { maxAgeSeconds = 43200 } = {}) {
   const secure = config.secureCookies ? "; Secure" : "";
-  res.setHeader("Set-Cookie", `asc_session=${encodeURIComponent(session.cookie)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=43200${secure}`);
+  res.setHeader("Set-Cookie", `asc_session=${encodeURIComponent(session.cookie)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAgeSeconds}${secure}`);
 }
 
 export function clearSessionCookie(res, config = {}) {

@@ -43,9 +43,16 @@ Complete reference for all HTTP API endpoints in the Dune Docker Console. All en
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| GET | `/api/auth/state` | Get authentication state and CSRF token | None |
-| POST | `/api/auth/login` | Login with password | `password` (string) |
+| GET | `/api/auth/state` | Authentication state, CSRF token and — for a two-factor enrollment or re-setup session — `scope` (`enroll`/`resetup`), so a reloaded page resumes the setup screen instead of the console | None |
+| POST | `/api/auth/login` | Login with password; also carries the second factor when one is enrolled | `password` (string), optionally `totpCode` or `recoveryCode` |
 | POST | `/api/auth/logout` | Logout current session | None |
+| GET | `/api/auth/me` | The signed-in principal — `user{id,username,tier,guildId}`, `scope`, `allowedActions` (what the policy engine will allow this session) — plus second-factor state (`secondFactorEnrolled`, `secondFactorUnavailable`) | None |
+| POST | `/api/auth/2fa/setup` | Begin TOTP enrollment; returns secret, otpauth URI and QR | None (enrollment-scope session) |
+| POST | `/api/auth/2fa/confirm` | Confirm enrollment; returns the one-time recovery codes | `code` (string) |
+| POST | `/api/auth/2fa/enable` | Owner-initiated start of two-factor setup. Proves the current password, then replaces the session with a short-lived enrollment-scope session (new CSRF token returned as `csrfToken`, `enrollmentRequired: true`) that continues through `/api/auth/2fa/setup` and `/api/auth/2fa/confirm`. 400 when two-factor is unavailable or authentication is disabled; 409 when a second factor is already enabled | `currentPassword` (string). Signed-in session and CSRF token |
+| POST | `/api/auth/2fa/disable` | Turn two-factor off: removes the stored second factor. Every other password session is signed out (`sessionsRevoked` in the response). Returns `{ ok: true, sessionsRevoked }` | `currentPassword`, `totpCode`. Signed-in session and CSRF token |
+| POST | `/api/auth/2fa/cancel` | Abandon an in-progress setup started with `/api/auth/2fa/enable` and return to the signed-in session that started it (new `csrfToken`). 409 if the setup changed in the meantime | None (enrollment-scope session and its CSRF token) |
+| POST | `/api/auth/2fa/recovery-codes/regenerate` | Issue a fresh recovery-code set, invalidating the old one | `currentPassword`, `totpCode` |
 | GET | `/api/health` | Health check | None |
 | GET | `/api/setup/state` | Get setup completion state | None |
 | POST | `/api/setup/preflight` | Run preflight checks | None |
@@ -1400,7 +1407,7 @@ Opt-in Map, Guild and Proximity chat history; see [CHAT-HISTORY-RESEARCH.md](../
 
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
-| POST | `/api/settings/admin-password` | Change admin password. `newPassword` needs at least 13 characters with a lowercase letter, an uppercase letter, a digit and a symbol. Returns 400 when `ADMIN_PASSWORD` manages the password or admin authentication is disabled | `currentPassword`, `newPassword` |
+| POST | `/api/settings/admin-password` | Change admin password. `newPassword` needs at least 13 characters with a lowercase letter, an uppercase letter, a digit and a symbol. Returns 400 when `ADMIN_PASSWORD` manages the password or admin authentication is disabled | `currentPassword`, `newPassword`, plus `totpCode` when a second factor is enrolled |
 | POST | `/api/settings/web-port` | Change web console port | `port` (number 1-65535) |
 | POST | `/api/settings` | Write config | Config object |
 | GET | `/api/settings` | Get setup state | None |
@@ -1622,7 +1629,14 @@ Poll status with `GET /api/setup/tasks/{id}` or stream with `GET /api/setup/task
 - Write SQL (anything that needs `database:execute`) takes a full-database safety backup (origin `destructive-sql`) before it runs. The query response carries no `backupCreated` field.
 
 ### Authentication
-- All endpoints except `/api/health`, `/api/auth/login`, and `/api/auth/state` require:
+- `/api/auth/2fa/setup`, `/api/auth/2fa/confirm` and `/api/auth/2fa/cancel` are
+  reachable only with the short-lived enrollment-scope session issued by
+  `/api/auth/2fa/enable` (owner-initiated setup) or by `/api/auth/login` after a
+  recovery-code sign-in (re-setup). Besides those three routes that session can
+  reach only `/api/auth/me` and `/api/auth/logout`.
+- All endpoints except `/api/health`, `/api/auth/login`, and `/api/auth/state`
+  require either a bearer API key (`Authorization: Bearer …`, no cookie and no
+  CSRF token — see [api-keys.md](api-keys.md)) or:
   - Session cookie: `asc_session`
   - CSRF token header: `x-csrf-token`
 - Obtain CSRF token from `GET /api/auth/state`

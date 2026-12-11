@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 
 test("shows the saved automatic Battlegroup startup choice", async () => {
-  render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={vi.fn()} />);
+  render(<SettingsPanel onPasswordChanged={vi.fn()} onTotpEnrollmentStarted={vi.fn()} confirmAction={vi.fn()} />);
   // Sections are open by default on their tab; General is the first tab.
   await screen.findByRole("button", { name: "Collapse Server Startup" });
   expect(screen.getByText("Start Battlegroup Automatically")).toBeVisible();
@@ -39,7 +39,7 @@ test("shows the saved automatic Battlegroup startup choice", async () => {
 
 test("persists the choice immediately and leaves the Console available", async () => {
   mockedPost.mockResolvedValue({ ok: true, ...settings(false).serverStartup });
-  render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={vi.fn()} />);
+  render(<SettingsPanel onPasswordChanged={vi.fn()} onTotpEnrollmentStarted={vi.fn()} confirmAction={vi.fn()} />);
   // Sections are open by default on their tab; General is the first tab.
   await screen.findByRole("button", { name: "Collapse Server Startup" });
   fireEvent.click(screen.getByRole("checkbox", { name: /automatic startup/i }));
@@ -52,7 +52,7 @@ test("persists the choice immediately and leaves the Console available", async (
 
 test("keeps the previous choice when saving fails", async () => {
   mockedPost.mockRejectedValue(new Error("Could not save the setting."));
-  render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={vi.fn()} />);
+  render(<SettingsPanel onPasswordChanged={vi.fn()} onTotpEnrollmentStarted={vi.fn()} confirmAction={vi.fn()} />);
   // Sections are open by default on their tab; General is the first tab.
   await screen.findByRole("button", { name: "Collapse Server Startup" });
   fireEvent.click(screen.getByRole("checkbox", { name: /automatic startup/i }));
@@ -66,7 +66,7 @@ test("settings are grouped into tabs, and the chosen tab is remembered", async (
   mockedApi.mockImplementation(async (path: string) => (path === "/api/settings/webhooks"
     ? { updateCheckMinutes: 60, webhooks: [], limits: { maxWebhooks: 5, updateCheckMinutes: { min: 30, max: 1440 } }, mapCategories: [] }
     : settings(true)) as never);
-  const { unmount } = render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={vi.fn()} />);
+  const { unmount } = render(<SettingsPanel onPasswordChanged={vi.fn()} onTotpEnrollmentStarted={vi.fn()} confirmAction={vi.fn()} />);
   expect(await screen.findByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
   expect(screen.getByRole("button", { name: "Collapse Server Startup" })).toBeVisible();
   expect(screen.queryByRole("button", { name: /Login Password/ })).toBeNull();
@@ -81,6 +81,6 @@ test("settings are grouped into tabs, and the chosen tab is remembered", async (
   expect(screen.getByRole("button", { name: "Collapse Web Console Port" })).toBeVisible();
 
   unmount();
-  render(<SettingsPanel onPasswordChanged={vi.fn()} confirmAction={vi.fn()} />);
+  render(<SettingsPanel onPasswordChanged={vi.fn()} onTotpEnrollmentStarted={vi.fn()} confirmAction={vi.fn()} />);
   expect(await screen.findByRole("tab", { name: "Security" })).toHaveAttribute("aria-selected", "true");
 });
