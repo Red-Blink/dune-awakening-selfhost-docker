@@ -81,10 +81,13 @@ they run in a transaction that is **always rolled back**.
 
 - **Players are matched by FLS ID** (`dune.accounts.user`).
   - **New player:** the whole character is created with the game's character transfer:
-    inventory, progression, vehicles and picked-up bases.
+    inventory, progression, research, recipes, customizations, journeys, discovered map
+    areas, lore, dialogue, tutorials, faction and reputation, tags, specializations,
+    building sets, currencies, vehicles and picked-up bases. Mnemonic lessons, which the
+    game's export leaves out, are added right after the import.
   - **Player already exists here:** a notice is shown, and the source character is **not**
-    created a second time. Instead, a transfer overview lets you choose what the existing
-    character receives:
+    created a second time. The default action is a **sync** (see below). Alternatively,
+    a transfer overview lets you choose by hand what the existing character receives:
     - items from the backpack, worn gear, loadout, unique schematics and emotes, chosen one by one;
     - skills, XP and Intel (replace the current values);
     - specializations (replace the current values);
@@ -103,6 +106,50 @@ they run in a transaction that is **always rolled back**.
     added together. An overlapping base is flagged, and the nearest free position is computed
     on rings 20 m apart (up to 1.5 km), also avoiding bases imported earlier in the same run.
   - The height is kept when a base is moved, so check it in-game.
+
+## Sync of an existing character
+
+A sync compares the source character with the character of the same FLS ID here and
+copies only what is **missing or older here**. Nothing that is newer here is overwritten,
+so a sync can be repeated at any time; a second sync of an unchanged source does nothing.
+The analysis shows, per category, how many entries are new, older here, or up to date.
+
+| Category | Rule |
+|---|---|
+| Items | Backpack, worn gear, loadout, unique schematics and emotes. Only items never transferred before (see the ledger below); the same capacity rules as the manual merge apply. |
+| Skills, XP and Intel | The skill tree and XP are taken when the source has more total XP. Intel follows the character that logged in last. |
+| Research | Missing entries are added; an entry is upgraded only to a higher state (`ManuallyLocked` → `Purchased`). The tech tree index never goes down. |
+| Recipes, Customizations | Missing ones are added. A limited-use recipe here becomes unlimited when the source knows it unlimited. |
+| Journeys | Missing story nodes are added; an open node becomes completed when it is completed on the source. A node completed here is never reopened. Landsraad-cycle nodes belong to the world's term and are not copied. |
+| Discovered Map Areas | Missing areas are added; an area becomes discovered when it is discovered on the source, keeping the survey progress here. Deep Desert areas are skipped, as in the game's own export. |
+| Lore | Combined (bitwise OR of the consumed lore entries). |
+| Dialogue, Tags, Building Sets, Keystones | Missing entries are added. |
+| Tutorials | Upgraded only to a later state (`Revealed` → `Active` → `Completed`); `Canceled` never replaces a tutorial here. |
+| Faction | The faction chosen later wins (`utc_time_faction_change`). |
+| Reputation, Specializations | Per faction or track, the higher value wins. |
+| Solaris and Other Currencies | Missing balances are added; an existing balance follows the character that logged in last. |
+| Mnemonic Lessons | Missing lessons are added; a lesson moves to a later state or more progress. |
+
+Tutorials, factions and keystones are matched by name, because their ids differ between
+servers. A name unknown here is skipped and reported. A sync requires the source character
+to be offline, because it compares saved progress.
+
+## Transfer ledger: what was already transferred
+
+Every run records what came from which source server in the Console-owned table
+`dune.console_character_transfer_ledger` on this server. The source server is identified by
+its database cluster id (`pg_control_system().system_identifier`), so an SSH tunnel with a
+different local port is still the same source. Without permission for that function, a hash
+of the first source accounts is used instead.
+
+- **Players:** the date and kind of the last transfer are shown on the player. Items created
+  by a character import, merged by hand or synced are recorded with their source item id
+  and are not copied again by a later sync.
+- **Bases:** a base transferred before is marked *Transferred before* and left out of the
+  proposed plan. Importing it again is refused (`409 base_already_transferred`) unless
+  *Create A Second Copy* is ticked (`"repeat": true` in the plan).
+- A dry run writes nothing to the ledger. Items merged before this ledger existed are not
+  known to it; the first sync of such a character may copy them again.
 
 ## Placement options per base
 
@@ -147,7 +194,9 @@ password is never stored, audited or returned. The apply body accepts
 - Both servers must have the same patch level; a different game build is refused.
 - A plan holds at most 500 players and 500 bases, and each player (FLS ID) and base may
   appear only once.
-- Guild membership, Landsraad state, the exchange and world state are not transferred.
+- Guild membership, parties, Landsraad state (term contributions, votes, cycle journeys),
+  the exchange, dungeon completion records, journey cooldowns, vendor stock and world state
+  are not transferred.
 - A moved base keeps its original height; uneven terrain may need a manual fix (or use the
   base backup option and let the owner place it).
 - Placeables that do not stand on the base (for example a free-standing respawn beacon) are

@@ -54,15 +54,50 @@ export type TransferProgression = {
   buildingSets: number;
 };
 
+// Everything a sync can copy, in the order the API reports it.
+export const SYNC_CATEGORIES = [
+  "items", "progression", "research", "recipes", "customizations", "journeys", "mapAreas", "lore",
+  "dialogue", "tutorials", "factions", "specializations", "buildingSets", "currency", "lessons"
+] as const;
+export type SyncCategory = typeof SYNC_CATEGORIES[number];
+
+export const SYNC_CATEGORY_LABELS: Record<SyncCategory, string> = {
+  items: "Items",
+  progression: "Skills, XP and Intel",
+  research: "Research",
+  recipes: "Recipes",
+  customizations: "Customizations",
+  journeys: "Journeys",
+  mapAreas: "Discovered Map Areas",
+  lore: "Lore",
+  dialogue: "Dialogue",
+  tutorials: "Tutorials",
+  factions: "Faction, Reputation and Tags",
+  specializations: "Specializations",
+  buildingSets: "Building Sets",
+  currency: "Solaris and Other Currencies",
+  lessons: "Mnemonic Lessons"
+};
+
+export type SyncCount = { added: number; updated: number; kept: number };
+
+// What was already transferred from this source server (transfer ledger).
+export type PreviousTransfer = { at: string; mode?: "create" | "merge" | "sync"; sourceLastLogin?: string | null; categories?: SyncCategory[] };
+
 export type TransferPlayer = {
   fls: string;
   characterName: string;
   controllerId: string;
   pawnId: string;
   online: boolean;
-  existing: { characterName: string; pawnId: string; controllerId: string; online: boolean } | null;
+  lastLogin?: string | null;
+  existing: { characterName: string; pawnId: string; controllerId: string; online: boolean; lastLogin?: string | null } | null;
+  previousTransfer?: PreviousTransfer | null;
+  transferredItems?: number;
   items?: TransferItem[];
   progression?: TransferProgression;
+  // Players on both servers: what a sync of every category would change here.
+  sync?: { changes: number; summary: Partial<Record<SyncCategory, SyncCount>>; sourceNewer: boolean };
 };
 
 export type TransferOverlap = { totemId: string; name: string; origin: "target" | "import"; distance: number; required: number };
@@ -85,6 +120,7 @@ export type TransferBase = {
   targetPartition: { partitionId: string; map: string; dimensionIndex: number } | null;
   ownerOnTarget: { characterName: string; pawnId: string } | null;
   exportable: boolean;
+  previousTransfer?: { at: string; fls: string | null; targetRef: string | null } | null;
 };
 
 export type TransferAnalysis = {
@@ -94,7 +130,15 @@ export type TransferAnalysis = {
     source: { patchesChecksum: string; appliedPatches: number };
     target: { patchesChecksum: string; appliedPatches: number };
   };
-  summary: { players: number; existingPlayers: number; newPlayers: number; bases: number; overlappingBases: number };
+  summary: {
+    players: number;
+    existingPlayers: number;
+    newPlayers: number;
+    previouslyTransferredPlayers?: number;
+    bases: number;
+    overlappingBases: number;
+    previouslyTransferredBases?: number;
+  };
   players: TransferPlayer[];
   bases: TransferBase[];
   connection?: TransferConnection;
@@ -103,11 +147,13 @@ export type TransferAnalysis = {
 
 export type PlayerPlan = {
   fls: string;
-  mode: "skip" | "create" | "merge";
+  mode: "skip" | "create" | "merge" | "sync";
   merge: { itemIds: string[]; progression: boolean; specializations: boolean; buildingSets: boolean };
+  sync: { categories: SyncCategory[] };
 };
 
-export type BasePlan = { totemId: string; owner: "player" | "unassigned"; placement: "world" | "backup" };
+// repeat: a base that was already transferred is copied a second time.
+export type BasePlan = { totemId: string; owner: "player" | "unassigned"; placement: "world" | "backup"; repeat?: boolean };
 
 export type TransferPlan = { dryRun: boolean; players: PlayerPlan[]; bases: BasePlan[] };
 
@@ -118,8 +164,11 @@ export type TransferReport = {
   mock?: boolean;
   players: {
     fls: string;
-    action: "created" | "merged";
+    action: "created" | "merged" | "synced";
     characterName?: string;
+    sourceNewer?: boolean;
+    sync?: { changes: number; summary: Partial<Record<SyncCategory, SyncCount>>; notes: string[] };
+    supplement?: { summary: Partial<Record<SyncCategory, SyncCount>>; notes: string[] };
     items?: { transferred: { templateId: string; stackSize: string; inventory: string }[]; skipped: { templateId?: string; reason: string }[] };
     progression?: { skills: boolean; intel: boolean };
     specializations?: { tracks: number; keystones: number };
@@ -147,9 +196,10 @@ export const serverTransferApi = {
     post<TransferReport>("/api/backups/transfer/apply", { source, plan, ssh, allowVersionMismatch })
 };
 
-// The proposal the UI starts from: new players are created, existing ones get
-// nothing until the operator ticks what to merge; bases go to their owner when
-// the owner is known, and into the world when the target has the map.
+// The proposal the UI starts from: new players are created, existing ones are
+// synced (everything missing or older here); bases go to their owner when the
+// owner is known, and into the world when the target has the map. Bases that
+// were already transferred from this source are left out.
 export function defaultBasePlan(base: TransferBase): BasePlan {
   return {
     totemId: base.totemId,
@@ -166,10 +216,13 @@ export function defaultPlan(analysis: TransferAnalysis): TransferPlan {
     players: analysis.players.map((p) => ({
       fls: p.fls,
       // The game exports only offline characters.
-      mode: p.existing ? "merge" : p.online ? "skip" : "create",
-      merge: { itemIds: [], progression: false, specializations: false, buildingSets: false }
+      // A sync compares saved progress, so an online source character is
+      // merged by hand instead.
+      mode: p.existing ? (p.online ? "merge" : "sync") : p.online ? "skip" : "create",
+      merge: { itemIds: [], progression: false, specializations: false, buildingSets: false },
+      sync: { categories: [...SYNC_CATEGORIES] }
     })),
-    bases: analysis.bases.filter((b) => b.exportable).map(defaultBasePlan)
+    bases: analysis.bases.filter((b) => b.exportable && !b.previousTransfer).map(defaultBasePlan)
   };
 }
 

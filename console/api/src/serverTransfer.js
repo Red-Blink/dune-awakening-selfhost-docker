@@ -17,6 +17,19 @@ import { ensureCarePackageServerPersona } from "./carePackage.js";
 import { CARE_PACKAGE_SERVER_PERSONA } from "./systemPersonas.js";
 import { redactDbError } from "./db.js";
 import { clampInt } from "./jsonStore.js";
+import {
+  CREATE_SUPPLEMENT_CATEGORIES,
+  ensureLedger,
+  normalizeSyncCategories,
+  planCharacterSync,
+  readCharacterState,
+  readLedger,
+  recordLedger,
+  sourceIdentity,
+  sourceIsNewer,
+  SYNC_CATEGORIES,
+  writeCharacterSync
+} from "./characterSync.js";
 
 const { Pool } = pg;
 
@@ -419,14 +432,34 @@ function isOnline(status) {
   return String(status).toLowerCase() !== "offline";
 }
 
+function loginText(value) {
+  if (value == null) return null;
+  return value instanceof Date ? value.toISOString() : String(value);
+}
+
 function destinationCharacter(row) {
   return {
     characterName: row.character_name,
     characterId: row.character_id,
     pawnId: row.pawn_id,
     controllerId: row.controller_id,
-    online: isOnline(row.online_status)
+    online: isOnline(row.online_status),
+    lastLogin: loginText(row.last_login_time)
   };
+}
+
+// Sync preview for a player that exists on both servers: what a sync of all
+// categories would add or update here, per category.
+async function syncPreview(source, target, sourceIds, existing, ledgerItems, sourceLastLogin) {
+  const [src, dst] = await Promise.all([
+    readCharacterState(source, sourceIds, { items: true, inventoryTypes: TRANSFERABLE_INVENTORY_TYPES }),
+    readCharacterState(target, existing)
+  ]);
+  const plan = planCharacterSync(src, dst, SYNC_CATEGORIES, {
+    ledgerItems,
+    sourceNewer: sourceIsNewer(sourceLastLogin, existing.lastLogin)
+  });
+  return { changes: plan.changes, summary: plan.summary, sourceNewer: sourceIsNewer(sourceLastLogin, existing.lastLogin) };
 }
 
 // Both servers, players matched by FLS id (upper-cased by the SQL) and bases
@@ -434,9 +467,10 @@ function destinationCharacter(row) {
 // `details` adds the transferable inventory/progression of players that
 // already exist here; apply does not need it.
 export async function analyzeServerTransfer(source, target, { details = true } = {}) {
-  const [src, dst] = await Promise.all([readServer(source), readTargetServer(target)]);
+  const [src, dst, sourceKey] = await Promise.all([readServer(source), readTargetServer(target), sourceIdentity(source)]);
   const compatible = Boolean(src.patches.checksum) && src.patches.checksum === dst.patches.checksum;
   const targetByFls = new Map(dst.players.map((p) => [p.fls, p]));
+  const ledger = await readLedger(target, sourceKey);
 
   const players = await Promise.all(src.players.map(async (p) => {
     const existing = targetByFls.get(p.fls) || null;
@@ -448,9 +482,16 @@ export async function analyzeServerTransfer(source, target, { details = true } =
       pawnId: p.pawn_id,
       dimensionIndex: Number(p.dimension_index) || 0,
       online: isOnline(p.online_status),
-      existing: existing ? destinationCharacter(existing) : null
+      lastLogin: loginText(p.last_login_time),
+      existing: existing ? destinationCharacter(existing) : null,
+      previousTransfer: ledger.runs.get(p.fls) || null,
+      transferredItems: ledger.items.get(p.fls)?.size || 0
     };
-    if (existing && details) Object.assign(entry, await sourceCharacterDetails(source, p.pawn_id, p.controller_id, p.character_id));
+    if (existing && details) {
+      Object.assign(entry, await sourceCharacterDetails(source, p.pawn_id, p.controller_id, p.character_id));
+      const sourceIds = { characterId: p.character_id, controllerId: p.controller_id, pawnId: p.pawn_id };
+      entry.sync = await syncPreview(source, target, sourceIds, entry.existing, ledger.items.get(p.fls) || new Set(), entry.lastLogin);
+    }
     return entry;
   }));
 
@@ -470,12 +511,14 @@ export async function analyzeServerTransfer(source, target, { details = true } =
       overlaps,
       suggested,
       targetPartition: targetPartitionFor(base, src.partitions, dst.partitions),
-      ownerOnTarget: ownerOnTarget ? { characterName: ownerOnTarget.character_name, pawnId: ownerOnTarget.pawn_id } : null
+      ownerOnTarget: ownerOnTarget ? { characterName: ownerOnTarget.character_name, pawnId: ownerOnTarget.pawn_id } : null,
+      previousTransfer: ledger.bases.get(base.totemId) || null
     };
   });
 
   return {
     ok: true,
+    sourceKey,
     compatibility: {
       compatible,
       source: { patchesChecksum: src.patches.checksum, appliedPatches: src.patches.count },
@@ -485,8 +528,10 @@ export async function analyzeServerTransfer(source, target, { details = true } =
       players: players.length,
       existingPlayers: players.filter((p) => p.existing).length,
       newPlayers: players.filter((p) => !p.existing).length,
+      previouslyTransferredPlayers: players.filter((p) => p.previousTransfer).length,
       bases: bases.length,
-      overlappingBases: bases.filter((b) => b.overlaps.length).length
+      overlappingBases: bases.filter((b) => b.overlaps.length).length,
+      previouslyTransferredBases: bases.filter((b) => b.previousTransfer).length
     },
     players,
     bases,
@@ -497,7 +542,10 @@ export async function analyzeServerTransfer(source, target, { details = true } =
 // ---------------------------------------------------------------------------
 // Plan validation
 
-const PLAYER_MODES = new Set(["skip", "create", "merge"]);
+// create: new character with the game's transfer; merge: chosen items and
+// progression; sync: everything that is missing or older here (repeatable).
+const PLAYER_MODES = new Set(["skip", "create", "merge", "sync"]);
+const EXISTING_MODES = new Set(["merge", "sync"]);
 const BASE_OWNER_MODES = new Set(["player", "unassigned"]);
 const BASE_PLACEMENTS = new Set(["world", "backup"]);
 const ID_PATTERN = /^[1-9][0-9]{0,18}$/;
@@ -528,6 +576,9 @@ export function normalizePlan(input = {}) {
       const mode = String(p?.mode || "skip");
       if (!PLAYER_MODES.has(mode)) throw new ServerTransferError(`Invalid player mode "${mode}".`);
       const merge = p?.merge || {};
+      const categories = normalizeSyncCategories(p?.sync?.categories);
+      if (!categories) throw new ServerTransferError(`Invalid sync categories. Allowed: ${SYNC_CATEGORIES.join(", ")}.`);
+      if (mode === "sync" && !categories.length) throw new ServerTransferError("Choose at least one category to sync.");
       return {
         fls,
         mode,
@@ -536,7 +587,8 @@ export function normalizePlan(input = {}) {
           progression: merge.progression === true,
           specializations: merge.specializations === true,
           buildingSets: merge.buildingSets === true
-        }
+        },
+        sync: { categories }
       };
     }),
     bases: bases.map((b) => {
@@ -548,7 +600,7 @@ export function normalizePlan(input = {}) {
       const placement = String(b?.placement || "world");
       if (!BASE_OWNER_MODES.has(owner)) throw new ServerTransferError(`Invalid base owner mode "${owner}".`);
       if (!BASE_PLACEMENTS.has(placement)) throw new ServerTransferError(`Invalid base placement "${placement}".`);
-      return { totemId, owner, placement };
+      return { totemId, owner, placement, repeat: b?.repeat === true };
     }),
     dryRun: input.dryRun !== false
   };
@@ -570,13 +622,19 @@ function validatePlan(plan, analysis, allowVersionMismatch) {
     if (!info) throw new ServerTransferError(`Player ${p.fls} was not found on the source server.`, { statusCode: 404, code: "not_found" });
     if (p.mode === "create" && info.existing) throw new ServerTransferError(`${p.fls} already exists on this server; choose "merge" for this player.`, { statusCode: 409, code: "player_exists" });
     if (p.mode === "create" && info.online) throw new ServerTransferError(`${info.characterName || p.fls} is online on the source server. The game only exports offline characters; skip this player or wait until they log out.`, { statusCode: 409, code: "source_online" });
-    if (p.mode === "merge" && !info.existing) throw new ServerTransferError(`${p.fls} does not exist on this server; choose "create" for this player.`, { statusCode: 409, code: "player_missing" });
-    if (p.mode === "merge" && info.existing.online) throw new ServerTransferError(`${info.existing.characterName || p.fls} is online on this server. They must log out before their character can be changed.`, { statusCode: 409, code: "player_online" });
+    if (EXISTING_MODES.has(p.mode) && !info.existing) throw new ServerTransferError(`${p.fls} does not exist on this server; choose "create" for this player.`, { statusCode: 409, code: "player_missing" });
+    if (p.mode === "sync" && info.online) throw new ServerTransferError(`${info.characterName || p.fls} is online on the source server. A sync compares saved progress; wait until they log out.`, { statusCode: 409, code: "source_online" });
+    if (EXISTING_MODES.has(p.mode) && info.existing.online) throw new ServerTransferError(`${info.existing.characterName || p.fls} is online on this server. They must log out before their character can be changed.`, { statusCode: 409, code: "player_online" });
   }
   for (const b of plan.bases) {
     const base = bases.get(b.totemId);
     if (!base) throw new ServerTransferError(`Base ${b.totemId} was not found on the source server.`, { statusCode: 404, code: "not_found" });
     if (!base.buildingId) throw new ServerTransferError(`Base "${base.name}" has no building pieces and cannot be exported.`, { statusCode: 409, code: "base_empty" });
+    if (base.previousTransfer && !b.repeat) {
+      throw new ServerTransferError(`Base "${base.name}" was already transferred from this source server on ${base.previousTransfer.at}. Skip it, or confirm a second copy.`, {
+        statusCode: 409, code: "base_already_transferred", details: { totemId: b.totemId, previousTransfer: base.previousTransfer }
+      });
+    }
     if (!base.owner) throw new ServerTransferError(`Base "${base.name}" has no owner on the source server, so the game cannot export it. Claim it on the source server first, or copy it as a blueprint.`, { statusCode: 409, code: "base_no_owner" });
     const ownerFls = base.owner?.fls;
     if (b.owner === "player" && !(ownerFls && (players.get(ownerFls)?.existing || created.has(ownerFls)))) {
@@ -633,20 +691,37 @@ async function readMergeSource(source, info, merge) {
   };
 }
 
+function sourceIdsOf(info) {
+  return { characterId: info.characterId, controllerId: info.controllerId, pawnId: info.pawnId };
+}
+
 async function readSource(source, plan, players, bases, versionInfo) {
   const characters = new Map();
   const merges = new Map();
+  const syncs = new Map();
   const exports = new Map();
   for (const p of plan.players) {
-    if (p.mode === "create") characters.set(p.fls, await exportCharacter(source, p.fls));
-    if (p.mode === "merge") merges.set(p.fls, await readMergeSource(source, players.get(p.fls), p.merge));
+    const info = players.get(p.fls);
+    if (p.mode === "create") {
+      characters.set(p.fls, await exportCharacter(source, p.fls));
+      // Items are recorded in the ledger (the game import copies them) and the
+      // categories the game export lacks are added after the import.
+      syncs.set(p.fls, await readCharacterState(source, sourceIdsOf(info), { items: true, inventoryTypes: TRANSFERABLE_INVENTORY_TYPES }));
+    }
+    if (p.mode === "merge") merges.set(p.fls, await readMergeSource(source, info, p.merge));
+    if (p.mode === "sync") {
+      syncs.set(p.fls, await readCharacterState(source, sourceIdsOf(info), {
+        items: p.sync.categories.includes("items"),
+        inventoryTypes: TRANSFERABLE_INVENTORY_TYPES
+      }));
+    }
   }
   for (const b of plan.bases) {
     const base = bases.get(b.totemId);
     const exported = await exportLiveBase(source, base.buildingId, versionInfo, { includeWorldPermissions: b.placement === "world" });
     exports.set(b.totemId, exported);
   }
-  return { characters, merges, exports };
+  return { characters, merges, syncs, exports };
 }
 
 // ---------------------------------------------------------------------------
@@ -984,7 +1059,7 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
           if (mode === "create" && destination) {
             throw new ServerTransferError("A destination character appeared while preparing the import. Analyze the servers again and choose Merge.", { statusCode: 409, code: "player_exists" });
           }
-          if (mode === "merge") {
+          if (EXISTING_MODES.has(mode)) {
             const expected = players.get(fls).existing;
             if (!destination || destination.characterId !== expected.characterId || destination.pawnId !== expected.pawnId || destination.controllerId !== expected.controllerId) {
               throw new ServerTransferError("The destination character changed while preparing the import. Analyze the servers again.", { statusCode: 409, code: "player_changed" });
@@ -994,21 +1069,67 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
             }
           }
         }
+        // The ledger remembers what came from this source server, so a later
+        // run does not copy the same items or bases again.
+        await ensureLedger(tx);
+        const sourceKey = analysis.sourceKey;
+        const ledger = await readLedger(tx, sourceKey);
+        const ledgerEntries = [];
+        const runEntry = (fls, mode, extra = {}) => ledgerEntries.push({
+          fls, kind: "run", source_ref: "last",
+          details: { mode, sourceLastLogin: players.get(fls).lastLogin, ...extra }
+        });
+        const itemEntries = (fls, itemReport) => {
+          for (const item of itemReport.transferred) ledgerEntries.push({ fls, kind: "item", source_ref: item.sourceId, target_ref: item.targetId });
+          // An unlock the character already has counts as transferred.
+          for (const item of itemReport.skipped) {
+            if (/Already unlocked/.test(item.reason)) ledgerEntries.push({ fls, kind: "item", source_ref: item.id });
+          }
+        };
+
         for (const p of selectedPlayers) {
           const info = players.get(p.fls);
           if (p.mode === "create") {
             const created = await createCharacter(tx, p.fls, info.characterName, data.characters.get(p.fls));
             targetPlayers.set(p.fls, created);
-            report.players.push({ fls: p.fls, action: "created", characterName: info.characterName, characterId: created.characterId });
+            const entry = { fls: p.fls, action: "created", characterName: info.characterName, characterId: created.characterId };
+            // The game import already copied the items; record them. Then
+            // add what the game's export does not contain.
+            const sourceState = data.syncs.get(p.fls);
+            for (const item of sourceState.items) ledgerEntries.push({ fls: p.fls, kind: "item", source_ref: item.id });
+            const supplement = planCharacterSync(sourceState, await readCharacterState(tx, created), CREATE_SUPPLEMENT_CATEGORIES);
+            if (supplement.changes) entry.supplement = await writeCharacterSync(tx, created, supplement);
+            runEntry(p.fls, "create");
+            report.players.push(entry);
+            continue;
+          }
+          const destination = targetPlayers.get(p.fls);
+          if (p.mode === "sync") {
+            const sourceState = data.syncs.get(p.fls);
+            const sourceNewer = sourceIsNewer(info.lastLogin, destination.lastLogin);
+            const syncPlan = planCharacterSync(sourceState, await readCharacterState(tx, destination), p.sync.categories, {
+              ledgerItems: ledger.items.get(p.fls) || new Set(),
+              sourceNewer
+            });
+            const entry = { fls: p.fls, action: "synced", characterName: destination.characterName, sourceNewer, previousTransfer: info.previousTransfer };
+            if (syncPlan.writes.items) {
+              entry.items = await mergeItems(tx, destination, { items: syncPlan.writes.items, missingItems: [] });
+              itemEntries(p.fls, entry.items);
+            }
+            const written = await writeCharacterSync(tx, destination, syncPlan);
+            entry.sync = { changes: syncPlan.changes, summary: written.summary, notes: written.notes };
+            runEntry(p.fls, "sync", { categories: p.sync.categories });
+            report.players.push(entry);
             continue;
           }
           const merge = data.merges.get(p.fls);
-          const destination = targetPlayers.get(p.fls);
           const entry = { fls: p.fls, action: "merged", characterName: destination.characterName };
           entry.items = await mergeItems(tx, destination, merge);
+          itemEntries(p.fls, entry.items);
           if (p.merge.progression) entry.progression = await mergeProgression(tx, destination, merge);
           if (p.merge.specializations) entry.specializations = await mergeSpecializations(tx, destination, merge);
           if (p.merge.buildingSets) entry.buildingSets = await mergeBuildingSets(tx, destination, merge.buildingSets);
+          runEntry(p.fls, "merge");
           report.players.push(entry);
         }
         const controllerMap = new Map([...sourceAccounts]
@@ -1023,8 +1144,18 @@ export async function applyServerTransfer(source, target, rawPlan, options = {})
             ? targetPlayers.get(base.owner.fls)
             : { pawnId: null, controllerId: (custodian ??= await resolveCustodian(tx)) };
           if (!owner?.pawnId && !owner?.controllerId) throw new ServerTransferError(`Base "${base.name}" has no owner on this server.`, { statusCode: 409, code: "owner_missing" });
-          report.bases.push(await transferBase(tx, b, base, data.exports.get(b.totemId), owner, obstacles, analysis.bases, controllerMap, options));
+          const baseReport = await transferBase(tx, b, base, data.exports.get(b.totemId), owner, obstacles, analysis.bases, controllerMap, options);
+          if (base.previousTransfer) {
+            baseReport.warnings.push(`This base was already transferred from this source server on ${base.previousTransfer.at}; it now exists twice here.`);
+          }
+          report.bases.push(baseReport);
+          ledgerEntries.push({
+            fls: base.owner?.fls || "", kind: "base", source_ref: b.totemId,
+            target_ref: baseReport.backupId == null ? null : String(baseReport.backupId),
+            details: { placement: b.placement, owner: b.owner }
+          });
         }
+        await recordLedger(tx, sourceKey, ledgerEntries);
         if (plan.dryRun) throw dryRunRollback;
       } catch (error) {
         failure = error;
