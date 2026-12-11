@@ -246,7 +246,7 @@ function buildCategories(repoRoot) {
           flag01("no_building_costs", "No Building Costs", "SetNoBuildingCostsCheat", "Building is free."),
           flag01("building_test_sets", "Show Test Building Sets", "SetShowBuildingTestSetsCheat", "Shows developer building sets."),
           panelSwitch("building_stabilization", "Building Stabilization", "BuildingStabilizationCheckBoxChanged", "Structural stabilization (the classic admin panel's switch).", true),
-          
+
         ] },
         { title: "Blueprints & stabilization", commands: [
           action("spawn_building", "Spawn Building Blueprint", "SpawnBuildingBlueprint {name}", "Places a building blueprint (e.g. DA_BB_AutomationTest_DoorInteractionBuilding).", { params: [text("name", "Blueprint name", "Blueprint name")] }),
