@@ -101,6 +101,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   const [mapChatBody, setMapChatBody] = useState("");
   const [composeStyle, setComposeStyle] = useState<"broadcast" | "mapChat">("broadcast");
   const [openAnnouncement, setOpenAnnouncement] = useState<"motd" | "join" | "leave" | null>(null);
+  const [openScheduleRow, setOpenScheduleRow] = useState<ScheduleRowId | null | undefined>(undefined);
   const [history, setHistory] = useState("");
   const [actionResult, setActionResult] = useState<InlineResult | null>(null);
   const resultTimer = useRef<number | null>(null);
@@ -748,22 +749,61 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   };
 
   type AnnouncementStatus = { label: string; tone: "ok" | "off" | "warn" | "fail" };
-  const announcementRow = (id: "motd" | "join" | "leave", title: string, summary: string, status: AnnouncementStatus, toggle: { checked: boolean; label: string; onChange: (next: boolean) => void }, body: ReactNode) => {
-    const open = openAnnouncement === id;
-    const toggleOpen = () => setOpenAnnouncement(open ? null : id);
-    return <div className={`live-announcement ${open ? "open" : ""}`}>
+  type RowToggle = { checked: boolean; label: string; disabled?: boolean; onChange: (next: boolean) => void };
+  const settingsRow = (domId: string, open: boolean, onToggleOpen: () => void, title: string, summary: string, status: AnnouncementStatus, toggle: RowToggle, body: ReactNode, result?: ReactNode) =>
+    <div className={`live-announcement ${open ? "open" : ""}`}>
       <div className="live-announcement-head">
-        <label className={`switch-checkbox ${toggle.checked ? "enabled" : "disabled"}`}><input type="checkbox" aria-label={toggle.label} checked={toggle.checked} onChange={(event) => toggle.onChange(event.target.checked)} /><strong className="switch-state">{toggle.checked ? "ON" : "OFF"}</strong></label>
-        <button type="button" className="live-announcement-summary" aria-expanded={open} aria-controls={`live-announcement-${id}`} onClick={toggleOpen}>
+        <label className={`switch-checkbox ${toggle.checked ? "enabled" : "disabled"}`}><input type="checkbox" aria-label={toggle.label} disabled={toggle.disabled} checked={toggle.checked} onChange={(event) => toggle.onChange(event.target.checked)} /><strong className="switch-state">{toggle.checked ? "ON" : "OFF"}</strong></label>
+        <button type="button" className="live-announcement-summary" aria-expanded={open} aria-controls={domId} onClick={onToggleOpen}>
           <strong>{title}</strong>
           <span data-no-translate>{summary}</span>
         </button>
         <span className={`live-announcement-status tone-${status.tone}`}>{status.label}</span>
-        <button type="button" className="live-announcement-chevron" aria-label={open ? "Collapse" : "Edit"} aria-expanded={open} aria-controls={`live-announcement-${id}`} onClick={toggleOpen}>{open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>
+        <button type="button" className="live-announcement-chevron" aria-label={open ? "Collapse" : "Edit"} aria-expanded={open} aria-controls={domId} onClick={onToggleOpen}>{open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</button>
       </div>
-      {open && <div className="live-announcement-body" id={`live-announcement-${id}`}>{body}</div>}
+      {open && <div className="live-announcement-body" id={domId}>{body}</div>}
+      {result && <div className="live-announcement-result">{result}</div>}
     </div>;
+  const announcementRow = (id: "motd" | "join" | "leave", title: string, summary: string, status: AnnouncementStatus, toggle: RowToggle, body: ReactNode) =>
+    settingsRow(`live-announcement-${id}`, openAnnouncement === id, () => setOpenAnnouncement(openAnnouncement === id ? null : id), title, summary, status, toggle, body);
+  // Rows start closed, except one whose last check failed, until the admin opens or closes one.
+  const scheduleRowError: Record<ScheduleRowId, boolean> = {
+    daily: Boolean(commandStatusSummary(restartSchedule).reason),
+    queue: false,
+    ipChange: Boolean(commandStatusSummary(ipChangeRestart).reason),
+    shutdown: Boolean(commandStatusSummary(shutdownProtection).reason),
   };
+  const openScheduleRowId = openScheduleRow !== undefined ? openScheduleRow : (SCHEDULE_ROW_IDS.find((id) => scheduleRowError[id]) ?? null);
+  const scheduleRow = (id: ScheduleRowId, title: string, summary: string, status: AnnouncementStatus, toggle: RowToggle, body: ReactNode, result?: ReactNode) =>
+    settingsRow(`restart-schedule-${id}`, openScheduleRowId === id, () => setOpenScheduleRow(openScheduleRowId === id ? null : id), title, summary, status, toggle, body, result);
+  const savedRestartTime = restartScheduleValues.restart_time && restartScheduleValues.restart_time !== "unset" ? toHourMinuteTime(restartScheduleValues.restart_time) : "";
+  const savedRestartNotify = String(restartScheduleValues.notify_players_before || "").match(/\d+/)?.[0] || "";
+  const dailyDirty = scheduleLoaded && ((savedRestartTime !== "" && restartTime !== savedRestartTime) || (savedRestartNotify !== "" && restartNotifyMinutes !== savedRestartNotify));
+  const dailySummary = `Daily at ${savedRestartTime || restartTime} · ${savedRestartNotify || restartNotifyMinutes} min notice`;
+  const dailyStatus: AnnouncementStatus = dailyDirty ? { label: "Unsaved", tone: "warn" }
+    : scheduleRowError.daily ? { label: "Failed", tone: "fail" }
+    : !scheduleLoaded ? { label: "Checking", tone: "off" }
+    : scheduleDisplayActive ? { label: "Enabled", tone: "ok" } : { label: "Disabled", tone: "off" };
+  const savedCheckpoints = queueSettings ? queueSettings.broadcastCheckpoints.join(", ") : "";
+  const queueDirty = Boolean(queueSettings) && (queueCountdownMinutes !== String(Math.round(queueSettings?.defaultCountdownMinutes ?? 0)) || normalizeCheckpointList(queueCheckpoints) !== savedCheckpoints);
+  const queueSummary = queueSettings ? `${Math.round(queueSettings.defaultCountdownMinutes)} min countdown · warnings at ${savedCheckpoints || "none"}${savedCheckpoints ? " min" : ""}` : "";
+  const queueRowStatus: AnnouncementStatus = queueDirty ? { label: "Unsaved", tone: "warn" }
+    : queueEntries.some((entry) => entry.status === "restarting") ? { label: "Restarting", tone: "warn" }
+    : queueEntries.length ? { label: "Queued", tone: "warn" }
+    : !queueLoaded ? { label: "Checking", tone: "off" }
+    : queueEnabled ? { label: "Enabled", tone: "ok" } : { label: "Disabled", tone: "off" };
+  const savedIpInterval = String(ipChangeValues.check_interval || "").match(/\d+/)?.[0] || "";
+  const savedIpNotify = String(ipChangeValues.in_game_notice || "").match(/\d+/)?.[0] || "";
+  const ipChangeDirty = ipChangeLoaded && ((savedIpInterval !== "" && ipChangeIntervalMinutes !== savedIpInterval) || (savedIpNotify !== "" && ipChangeNotifyMinutes !== savedIpNotify));
+  const ipChangeSummary = `Every ${savedIpInterval || ipChangeIntervalMinutes} min · last IP ${ipChangeValues.last_known_public_ip || "unavailable"}`;
+  const ipChangeRowStatus: AnnouncementStatus = ipChangeDirty ? { label: "Unsaved", tone: "warn" }
+    : scheduleRowError.ipChange ? { label: "Failed", tone: "fail" }
+    : !ipChangeLoaded ? { label: "Checking", tone: "off" }
+    : ipChangeDisplayActive ? { label: "Enabled", tone: "ok" } : { label: "Disabled", tone: "off" };
+  const shutdownSummary = `systemd ${shutdownProtectionServiceLabel.toLowerCase()} · ${shutdownProtectionValues.timeout || "240 seconds"} timeout`;
+  const shutdownRowStatus: AnnouncementStatus = scheduleRowError.shutdown ? { label: "Failed", tone: "fail" }
+    : !shutdownProtectionLoaded ? { label: "Checking", tone: "off" }
+    : shutdownProtectionDisplayActive ? { label: "Enabled", tone: "ok" } : { label: "Disabled", tone: "off" };
   const motdStatus: AnnouncementStatus = messageOfTheDayDirty ? { label: "Unsaved", tone: "warn" }
     : messageOfTheDayStatus.lastScanError ? { label: "Failed", tone: "fail" }
     : !messageOfTheDay.enabled ? { label: "Disabled", tone: "off" }
@@ -870,61 +910,83 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     </LayoutWidget>}
     {shows("admin.schedule") && <LayoutWidget id="admin.schedule" widgetTitle="Schedule Server Restart & Queue">
     <div className="playerAdmin_box admin-tools-section">
-        <div className="panel-title schedule-panel-title">
-          <h4>Daily Restart</h4>
-          <label className={`switch-checkbox ${restartEnabled ? "enabled" : "disabled"}`}><input type="checkbox" disabled={scheduleLoading || scheduleSaving} checked={restartEnabled} onChange={(event) => run(() => saveSchedule(event.target.checked))} /><span className="switch-label">Service Status</span><strong className="switch-state">{restartEnabled ? "ON" : "OFF"}</strong></label>
-        </div>
-        <KeyValueGrid items={[["Current Status", scheduleStatusLabel], ["Restart Time (Local Server Time)", toHourMinuteTime(restartScheduleValues.restart_time || restartTime)], ["In-Game Notice Before", `${restartNotifyMinutes} minutes`], ["Timer", scheduleDisplayTimerLabel]]} />
-        {commandStatusSummary(restartSchedule).reason && <p className="danger-note">{commandStatusSummary(restartSchedule).reason}</p>}
-        <div className="action-line schedule-action-line">
-          <label className="compact-select">Daily Restart Time<input type="time" step="60" pattern="[0-2][0-9]:[0-5][0-9]" disabled={scheduleSaving} value={restartTime} onChange={(event) => setRestartTime(sanitizeTimeInput(event.target.value))} placeholder="05:00" /></label>
-          <label className="compact-select schedule-notify-field">In-Game Notice Before (Min)<input type="number" min="1" max="1440" step="1" disabled={scheduleSaving} value={restartNotifyMinutes} onChange={(event) => setRestartNotifyMinutes(event.target.value)} /></label>
-          <button disabled={scheduleSaving || scheduleLoading} onClick={() => saveSchedule()}>Save Schedule</button>
-          {scheduleResult && <span className={`inline-task-result result-${scheduleResult.status === "succeeded" ? "ok" : scheduleResult.status === "failed" ? "fail" : "running"}`}>
-            <strong className={scheduleResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(scheduleResult.title, scheduleResult.status === "running")}</strong>
-          </span>}
-        </div>
-        <div className="section-divider" />
-        <div className="panel-title schedule-panel-title">
-          <h4>Restart Queue</h4>
-          <label className={`switch-checkbox ${queueEnabled ? "enabled" : "disabled"}`}><input type="checkbox" disabled={queueLoading || queueSaving} checked={queueEnabled} onChange={(event) => run(() => saveRestartQueue(event.target.checked))} /><span className="switch-label">Queue Status</span><strong className="switch-state">{queueEnabled ? "ON" : "OFF"}</strong></label>
-        </div>
-        <p className="muted">When enabled and players are online, restart requests hold in a countdown queue with in-game warnings before the server cycles. Restarts requested while no players are online run immediately.</p>
-        {queueEntries.length
-          ? <div className="restart-queue-active">{queueEntries.map((entry) => {
-              const restartAtMs = Number(entry.restartAt) || (queueNow + Math.max(0, Number(entry.remainingSeconds) || 0) * 1000);
-              const remainingSeconds = entry.status === "restarting" ? 0 : Math.max(0, Math.round((restartAtMs - queueNow) / 1000));
-              const nextCheckpoint = nextQueueCheckpoint(queueSettings?.broadcastCheckpoints || [], entry.sentCheckpoints || [], remainingSeconds);
-              const header = entry.target === "battlegroup"
-                ? "Battlegroup Restart · All Maps"
-                : entry.target === "service"
-                  ? `Service Restart · ${entry.mapLabel}`
-                  : `Map Restart · ${entry.mapLabel}`;
-              const subtext = entry.status === "restarting"
-                ? "Restart in progress · maps are cycling."
-                : nextCheckpoint != null
-                  ? `Next in-game warning at ${nextCheckpoint} min remaining.`
-                  : "All warnings sent · restart imminent.";
-              const warningsSent = (entry.sentCheckpoints || []).length ? `${entry.sentCheckpoints.join(", ")} min` : "None";
-              return <div key={entry.id} className="restart-queue-banner">
-                <div className="panel-title schedule-panel-title"><h4>{header}</h4><strong className="switch-state" style={{ marginLeft: "auto", fontVariantNumeric: "tabular-nums", fontSize: "1.05rem" }}>{entry.status === "restarting" ? "Restarting" : formatCountdownClock(remainingSeconds)}</strong></div>
-                <p className="muted">{subtext}</p>
-                <KeyValueGrid items={[["Players Online", queuePlayersLabel], ["Warnings Sent", warningsSent], ["Requested By", entry.requestedBy || "Unknown"]]} />
-                <div className="action-line schedule-action-line">
-                  <button disabled={entry.status === "restarting"} onClick={() => restartQueueEntryNow(entry.id)}>Restart Now</button>
-                  <button className="danger" disabled={entry.status === "restarting"} onClick={() => cancelQueueEntry(entry.id)}>Cancel Restart</button>
-                </div>
-              </div>;
-            })}</div>
-          : <KeyValueGrid items={[["Current Status", queueStatusLabel], ["Players Online", queuePlayersLabel], ["Active Queue", "None"], ["Default Countdown", queueDefaultCountdownLabel], ["Broadcast At", queueCheckpointsLabel], ["Settings Pending", deferredRestartPending.pending ? `Yes — ${deferredRestartPending.label || "settings"} awaiting restart` : "No"]]} />}
-        <div className="action-line schedule-action-line">
-          <label className="compact-select schedule-notify-field">Default Countdown (Min)<input type="number" min="1" max="1440" step="1" disabled={queueSaving} value={queueCountdownMinutes} onChange={(event) => setQueueCountdownMinutes(event.target.value)} /></label>
-          <label className="compact-select schedule-checkpoints-field">Broadcast Checkpoints (Min)<input type="text" disabled={queueSaving} value={queueCheckpoints} onChange={(event) => setQueueCheckpoints(event.target.value)} placeholder="15, 10, 5, 1" /></label>
-          <button disabled={queueSaving || queueLoading} onClick={() => saveRestartQueue()}>Save Queue</button>
-          <button disabled={queueLoading || !queueSettings} onClick={() => setQueueMessagesOpen(true)}>Edit Messages</button>
-          {queueResult && <span className={`inline-task-result result-${queueResult.status === "succeeded" ? "ok" : queueResult.status === "failed" ? "fail" : "running"}`}>
-            <strong className={queueResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(queueResult.title, queueResult.status === "running")}</strong>
-          </span>}
+        {queueEntries.length > 0 && <div className="restart-queue-active">{queueEntries.map((entry) => {
+          const restartAtMs = Number(entry.restartAt) || (queueNow + Math.max(0, Number(entry.remainingSeconds) || 0) * 1000);
+          const remainingSeconds = entry.status === "restarting" ? 0 : Math.max(0, Math.round((restartAtMs - queueNow) / 1000));
+          const nextCheckpoint = nextQueueCheckpoint(queueSettings?.broadcastCheckpoints || [], entry.sentCheckpoints || [], remainingSeconds);
+          const header = entry.target === "battlegroup"
+            ? "Battlegroup Restart · All Maps"
+            : entry.target === "service"
+              ? `Service Restart · ${entry.mapLabel}`
+              : `Map Restart · ${entry.mapLabel}`;
+          const subtext = entry.status === "restarting"
+            ? "Restart in progress · maps are cycling."
+            : nextCheckpoint != null
+              ? `Next in-game warning at ${nextCheckpoint} min remaining.`
+              : "All warnings sent · restart imminent.";
+          const warningsSent = (entry.sentCheckpoints || []).length ? `${entry.sentCheckpoints.join(", ")} min` : "None";
+          return <div key={entry.id} className="restart-queue-banner">
+            <div className="panel-title schedule-panel-title"><h4>{header}</h4><strong className="switch-state" style={{ marginLeft: "auto", fontVariantNumeric: "tabular-nums", fontSize: "1.05rem" }}>{entry.status === "restarting" ? "Restarting" : formatCountdownClock(remainingSeconds)}</strong></div>
+            <p className="muted">{subtext}</p>
+            <KeyValueGrid items={[["Players Online", queuePlayersLabel], ["Warnings Sent", warningsSent], ["Requested By", entry.requestedBy || "Unknown"]]} />
+            <div className="action-line schedule-action-line">
+              <button disabled={entry.status === "restarting"} onClick={() => restartQueueEntryNow(entry.id)}>Restart Now</button>
+              <button className="danger" disabled={entry.status === "restarting"} onClick={() => cancelQueueEntry(entry.id)}>Cancel Restart</button>
+            </div>
+          </div>;
+        })}</div>}
+        <div className="live-announcements restart-schedule-rows">
+          {scheduleRow("daily", "Daily Restart", dailySummary, dailyStatus,
+            { checked: restartEnabled, label: "Service Status", disabled: scheduleLoading || scheduleSaving, onChange: (next) => run(() => saveSchedule(next)) },
+            <>
+              <KeyValueGrid items={[["Current Status", scheduleStatusLabel], ["Restart Time (Local Server Time)", toHourMinuteTime(restartScheduleValues.restart_time || restartTime)], ["In-Game Notice Before", `${restartNotifyMinutes} minutes`], ["Timer", scheduleDisplayTimerLabel]]} />
+              {commandStatusSummary(restartSchedule).reason && <p className="danger-note">{commandStatusSummary(restartSchedule).reason}</p>}
+              <div className="action-line schedule-action-line">
+                <label className="compact-select">Daily Restart Time<input type="time" step="60" pattern="[0-2][0-9]:[0-5][0-9]" disabled={scheduleSaving} value={restartTime} onChange={(event) => setRestartTime(sanitizeTimeInput(event.target.value))} placeholder="05:00" /></label>
+                <label className="compact-select schedule-notify-field">In-Game Notice Before (Min)<input type="number" min="1" max="1440" step="1" disabled={scheduleSaving} value={restartNotifyMinutes} onChange={(event) => setRestartNotifyMinutes(event.target.value)} /></label>
+                <button disabled={scheduleSaving || scheduleLoading} onClick={() => saveSchedule()}>Save Schedule</button>
+              </div>
+            </>,
+            scheduleResult && <span className={`inline-task-result result-${scheduleResult.status === "succeeded" ? "ok" : scheduleResult.status === "failed" ? "fail" : "running"}`}><strong className={scheduleResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(scheduleResult.title, scheduleResult.status === "running")}</strong></span>)}
+          {scheduleRow("queue", "Restart Queue", queueSummary, queueRowStatus,
+            { checked: queueEnabled, label: "Queue Status", disabled: queueLoading || queueSaving, onChange: (next) => run(() => saveRestartQueue(next)) },
+            <>
+              <p className="muted">When enabled and players are online, restart requests hold in a countdown queue with in-game warnings before the server cycles. Restarts requested while no players are online run immediately.</p>
+              {!queueEntries.length && <KeyValueGrid items={[["Current Status", queueStatusLabel], ["Players Online", queuePlayersLabel], ["Active Queue", "None"], ["Default Countdown", queueDefaultCountdownLabel], ["Broadcast At", queueCheckpointsLabel], ["Settings Pending", deferredRestartPending.pending ? `Yes — ${deferredRestartPending.label || "settings"} awaiting restart` : "No"]]} />}
+              <div className="action-line schedule-action-line">
+                <label className="compact-select schedule-notify-field">Default Countdown (Min)<input type="number" min="1" max="1440" step="1" disabled={queueSaving} value={queueCountdownMinutes} onChange={(event) => setQueueCountdownMinutes(event.target.value)} /></label>
+                <label className="compact-select schedule-checkpoints-field">Broadcast Checkpoints (Min)<input type="text" disabled={queueSaving} value={queueCheckpoints} onChange={(event) => setQueueCheckpoints(event.target.value)} placeholder="15, 10, 5, 1" /></label>
+                <button disabled={queueSaving || queueLoading} onClick={() => saveRestartQueue()}>Save Queue</button>
+                <button disabled={queueLoading || !queueSettings} onClick={() => setQueueMessagesOpen(true)}>Edit Messages</button>
+              </div>
+            </>,
+            queueResult && <span className={`inline-task-result result-${queueResult.status === "succeeded" ? "ok" : queueResult.status === "failed" ? "fail" : "running"}`}><strong className={queueResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(queueResult.title, queueResult.status === "running")}</strong></span>)}
+          {scheduleRow("ipChange", "Restart On Public IP Change", ipChangeSummary, ipChangeRowStatus,
+            { checked: ipChangeEnabled, label: "IP Monitor", disabled: ipChangeLoading || ipChangeSaving, onChange: (next) => run(() => saveIpChangeRestart(next)) },
+            <>
+              <KeyValueGrid items={[["Current Status", ipChangeStatusLabel], ["Check Interval", `${ipChangeIntervalMinutes} minutes`], ["In-Game Notice", `${ipChangeNotifyMinutes} minutes`], ["Last Public IP", ipChangeValues.last_known_public_ip || "Unavailable"], ["Last Check", ipChangeValues.last_check || "Unavailable"], ["Last Restart", ipChangeValues.last_restart || "Unavailable"], ["Timer", ipChangeDisplayTimerLabel]]} />
+              {commandStatusSummary(ipChangeRestart).reason && <p className="danger-note">{commandStatusSummary(ipChangeRestart).reason}</p>}
+              <p className="muted">For public servers on dynamic IPs. When the public IP changes, the console updates SERVER_IP and restarts the console so the new address is advertised.</p>
+              <div className="action-line schedule-action-line">
+                <label className="compact-select schedule-notify-field">Check Every (Min)<input type="number" min="1" max="1440" step="1" disabled={ipChangeSaving} value={ipChangeIntervalMinutes} onChange={(event) => setIpChangeIntervalMinutes(event.target.value)} /></label>
+                <label className="compact-select schedule-notify-field">In-Game Notice (Min)<input type="number" min="0" max="60" step="1" disabled={ipChangeSaving} value={ipChangeNotifyMinutes} onChange={(event) => setIpChangeNotifyMinutes(event.target.value)} /></label>
+                <button disabled={ipChangeSaving || ipChangeLoading} onClick={() => saveIpChangeRestart()}>Save IP Monitor</button>
+                <button disabled={ipChangeSaving || ipChangeLoading} onClick={() => checkIpChangeNow()}>Check Now</button>
+              </div>
+            </>,
+            ipChangeResult && <span className={`inline-task-result result-${ipChangeResult.status === "succeeded" ? "ok" : ipChangeResult.status === "failed" ? "fail" : "running"}`}><strong className={ipChangeResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(ipChangeResult.title, ipChangeResult.status === "running")}</strong></span>)}
+          {scheduleRow("shutdown", "Host Shutdown Protection", shutdownSummary, shutdownRowStatus,
+            { checked: shutdownProtectionEnabled, label: "Clean Stop", disabled: shutdownProtectionLoading || shutdownProtectionSaving, onChange: (next) => run(() => saveShutdownProtection(next)) },
+            <>
+              <KeyValueGrid items={[["Current Status", shutdownProtectionStatusLabel], ["Systemd Service", shutdownProtectionServiceLabel], ["Systemd Enabled", shutdownProtectionEnabledValue ? formatTimerStatus(shutdownProtectionEnabledValue) : "Not Installed"], ["Timeout", shutdownProtectionValues.timeout || "240 seconds"]]} />
+              {commandStatusSummary(shutdownProtection).reason && <p className="danger-note">{commandStatusSummary(shutdownProtection).reason}</p>}
+              <p className="muted">Optional Linux host integration. When the host shuts down or reboots, systemd runs the console clean-stop flow before Docker terminates containers. This is not required for Unraid, WSL, or custom environments that manage shutdown another way.</p>
+              {shutdownProtectionInstalled && <div className="action-line schedule-action-line">
+                <button className="danger" disabled={shutdownProtectionSaving || shutdownProtectionLoading} onClick={() => removeShutdownProtection()}>Remove Service</button>
+              </div>}
+              {shutdownProtectionResult?.status === "failed" && shutdownProtectionValues.manual_install_command && <p className="danger-note">If automatic install is not available in this environment, run this on the Linux host: <code>{shutdownProtectionValues.manual_install_command}</code></p>}
+            </>,
+            shutdownProtectionResult && <span className={`inline-task-result result-${shutdownProtectionResult.status === "succeeded" ? "ok" : shutdownProtectionResult.status === "failed" ? "fail" : "running"}`}><strong className={shutdownProtectionResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(shutdownProtectionResult.title, shutdownProtectionResult.status === "running")}</strong></span>)}
         </div>
         {queueMessagesOpen && queueSettings && restartQueue?.defaults && <RestartMessagesModal
           messages={queueSettings.messages}
@@ -936,38 +998,6 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
           onSave={saveRestartMessages}
           onClose={() => { setQueueMessagesOpen(false); setQueueMessagesError(""); }}
         />}
-        <div className="section-divider" />
-        <div className="panel-title schedule-panel-title">
-          <h4>Restart On Public IP Change</h4>
-          <label className={`switch-checkbox ${ipChangeEnabled ? "enabled" : "disabled"}`}><input type="checkbox" disabled={ipChangeLoading || ipChangeSaving} checked={ipChangeEnabled} onChange={(event) => run(() => saveIpChangeRestart(event.target.checked))} /><span className="switch-label">IP Monitor</span><strong className="switch-state">{ipChangeEnabled ? "ON" : "OFF"}</strong></label>
-        </div>
-        <KeyValueGrid items={[["Current Status", ipChangeStatusLabel], ["Check Interval", `${ipChangeIntervalMinutes} minutes`], ["In-Game Notice", `${ipChangeNotifyMinutes} minutes`], ["Last Public IP", ipChangeValues.last_known_public_ip || "Unavailable"], ["Last Check", ipChangeValues.last_check || "Unavailable"], ["Last Restart", ipChangeValues.last_restart || "Unavailable"], ["Timer", ipChangeDisplayTimerLabel]]} />
-        {commandStatusSummary(ipChangeRestart).reason && <p className="danger-note">{commandStatusSummary(ipChangeRestart).reason}</p>}
-        <p className="muted">For public servers on dynamic IPs. When the public IP changes, the console updates SERVER_IP and restarts the console so the new address is advertised.</p>
-        <div className="action-line schedule-action-line">
-          <label className="compact-select schedule-notify-field">Check Every (Min)<input type="number" min="1" max="1440" step="1" disabled={ipChangeSaving} value={ipChangeIntervalMinutes} onChange={(event) => setIpChangeIntervalMinutes(event.target.value)} /></label>
-          <label className="compact-select schedule-notify-field">In-Game Notice (Min)<input type="number" min="0" max="60" step="1" disabled={ipChangeSaving} value={ipChangeNotifyMinutes} onChange={(event) => setIpChangeNotifyMinutes(event.target.value)} /></label>
-          <button disabled={ipChangeSaving || ipChangeLoading} onClick={() => saveIpChangeRestart()}>Save IP Monitor</button>
-          <button disabled={ipChangeSaving || ipChangeLoading} onClick={() => checkIpChangeNow()}>Check Now</button>
-          {ipChangeResult && <span className={`inline-task-result result-${ipChangeResult.status === "succeeded" ? "ok" : ipChangeResult.status === "failed" ? "fail" : "running"}`}>
-            <strong className={ipChangeResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(ipChangeResult.title, ipChangeResult.status === "running")}</strong>
-          </span>}
-        </div>
-        <div className="section-divider" />
-        <div className="panel-title schedule-panel-title">
-          <h4>Host Shutdown Protection</h4>
-          <label className={`switch-checkbox ${shutdownProtectionEnabled ? "enabled" : "disabled"}`}><input type="checkbox" disabled={shutdownProtectionLoading || shutdownProtectionSaving} checked={shutdownProtectionEnabled} onChange={(event) => run(() => saveShutdownProtection(event.target.checked))} /><span className="switch-label">Clean Stop</span><strong className="switch-state">{shutdownProtectionEnabled ? "ON" : "OFF"}</strong></label>
-        </div>
-        <KeyValueGrid items={[["Current Status", shutdownProtectionStatusLabel], ["Systemd Service", shutdownProtectionServiceLabel], ["Systemd Enabled", shutdownProtectionEnabledValue ? formatTimerStatus(shutdownProtectionEnabledValue) : "Not Installed"], ["Timeout", shutdownProtectionValues.timeout || "240 seconds"]]} />
-        {commandStatusSummary(shutdownProtection).reason && <p className="danger-note">{commandStatusSummary(shutdownProtection).reason}</p>}
-        <p className="muted">Optional Linux host integration. When the host shuts down or reboots, systemd runs the console clean-stop flow before Docker terminates containers. This is not required for Unraid, WSL, or custom environments that manage shutdown another way.</p>
-        <div className="action-line schedule-action-line">
-          {shutdownProtectionInstalled && <button className="danger" disabled={shutdownProtectionSaving || shutdownProtectionLoading} onClick={() => removeShutdownProtection()}>Remove Service</button>}
-          {shutdownProtectionResult && <span className={`inline-task-result result-${shutdownProtectionResult.status === "succeeded" ? "ok" : shutdownProtectionResult.status === "failed" ? "fail" : "running"}`}>
-            <strong className={shutdownProtectionResult.status === "running" ? "loading-dots" : ""}>{formatResultTitle(shutdownProtectionResult.title, shutdownProtectionResult.status === "running")}</strong>
-          </span>}
-        </div>
-        {shutdownProtectionResult?.status === "failed" && shutdownProtectionValues.manual_install_command && <p className="danger-note">If automatic install is not available in this environment, run this on the Linux host: <code>{shutdownProtectionValues.manual_install_command}</code></p>}
     </div>
     </LayoutWidget>}
     {shows("admin.transfer") && <LayoutWidget id="admin.transfer" widgetTitle="Character Transfer Settings">
@@ -1022,6 +1052,13 @@ function parseKeyValueText(text: string) {
     out[match[1].trim().toLowerCase().replace(/\s+/g, "_")] = match[2].trim();
   }
   return out;
+}
+
+type ScheduleRowId = "daily" | "queue" | "ipChange" | "shutdown";
+const SCHEDULE_ROW_IDS: ScheduleRowId[] = ["daily", "queue", "ipChange", "shutdown"];
+
+function normalizeCheckpointList(value: string) {
+  return value.split(",").map((part) => part.trim()).filter(Boolean).join(", ");
 }
 
 function commandStatusSummary(result: { stdout?: string; stderr?: string; exitCode?: number } | null) {

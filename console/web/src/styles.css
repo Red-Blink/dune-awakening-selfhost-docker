@@ -6907,6 +6907,8 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .live-announcement-body { display: grid; gap: 12px; margin: 0 0 14px 4px; padding: 4px 0 4px 12px; border-left: 2px solid var(--border-strong); }
 .live-announcement-body p { margin: 0; }
 .live-announcement-body .broadcast-message textarea { min-height: 72px; }
+.live-announcement-result { margin: -4px 0 10px 78px; }
+.restart-schedule-rows .live-announcement-body .action-line { margin: 0; }
 .live-field { display: grid; gap: 6px; }
 .live-field-label { color: var(--muted-warm); font-size: 13px; }
 .live-field .segmented-control, .live-compose > .segmented-control { justify-self: start; width: auto; }
