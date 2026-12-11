@@ -96,6 +96,8 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   const [messageOfTheDayStatus, setMessageOfTheDayStatus] = useState<MessageOfTheDayStatus>({ lastAttemptAt: "", lastSent: 0, lastFailed: 0, lastError: "", lastScanAt: "", lastScanError: "" });
   const [playerAnnouncements, setPlayerAnnouncements] = useState<PlayerAnnouncementSettings>({ joinEnabled: false, joinMessage: DEFAULT_PLAYER_JOIN_MESSAGE, leaveEnabled: false, leaveMessage: DEFAULT_PLAYER_LEAVE_MESSAGE });
   const [playerAnnouncementsOriginal, setPlayerAnnouncementsOriginal] = useState<PlayerAnnouncementSettings>({ joinEnabled: false, joinMessage: DEFAULT_PLAYER_JOIN_MESSAGE, leaveEnabled: false, leaveMessage: DEFAULT_PLAYER_LEAVE_MESSAGE });
+  const [playerAnnouncementsSaving, setPlayerAnnouncementsSaving] = useState(false);
+  const playerAnnouncementsSaveInFlight = useRef(false);
   const [mapChatOptions, setMapChatOptions] = useState<MapChatOption[]>(defaultMapChatOptions());
   const [mapChatTarget, setMapChatTarget] = useState(defaultMapChatOptions()[0]?.key || "HaggaBasin|0");
   const [mapChatBody, setMapChatBody] = useState("");
@@ -688,37 +690,44 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     }, "Message of the Day defaults were restored.");
   }
 
+  async function runPlayerAnnouncementsAction(pendingText: string, save: () => Promise<void>, successText: string) {
+    if (playerAnnouncementsSaveInFlight.current) return;
+    playerAnnouncementsSaveInFlight.current = true;
+    setPlayerAnnouncementsSaving(true);
+    try {
+      await runAdminAction("player-announcements", pendingText, async () => {
+        await save();
+        await loadHistory().catch(() => undefined);
+      }, successText);
+    } finally {
+      playerAnnouncementsSaveInFlight.current = false;
+      setPlayerAnnouncementsSaving(false);
+    }
+  }
+
   async function savePlayerAnnouncements() {
-    await runAdminAction("player-announcements", "Saving player announcements", async () => {
+    await runPlayerAnnouncementsAction("Saving player announcements", async () => {
       const result = await adminApi.savePlayerAnnouncements(playerAnnouncements);
       setPlayerAnnouncements(result.settings);
       setPlayerAnnouncementsOriginal(result.settings);
-      await loadHistory();
     }, "Player announcements were saved successfully.");
   }
 
   // Toggling saves only the enabled flag; unsaved message edits stay as a draft.
   async function togglePlayerAnnouncement(key: "joinEnabled" | "leaveEnabled", nextEnabled: boolean) {
-    const previous = playerAnnouncements;
-    setPlayerAnnouncements((current) => ({ ...current, [key]: nextEnabled }));
-    await runAdminAction("player-announcements", nextEnabled ? "Enabling player announcements" : "Disabling player announcements", async () => {
+    await runPlayerAnnouncementsAction(nextEnabled ? "Enabling player announcements" : "Disabling player announcements", async () => {
       const result = await adminApi.savePlayerAnnouncements({ ...playerAnnouncementsOriginal, [key]: nextEnabled });
       setPlayerAnnouncements((current) => ({ ...current, [key]: result.settings[key] }));
       setPlayerAnnouncementsOriginal(result.settings);
-      await loadHistory();
-    }, nextEnabled ? "Player announcements enabled." : "Player announcements disabled.", "success", (error) => {
-      setPlayerAnnouncements(previous);
-      return friendlyInlineError(error);
-    });
+    }, nextEnabled ? "Player announcements enabled." : "Player announcements disabled.");
   }
 
   async function restorePlayerAnnouncements() {
     if (!(await confirmAction("Restore the join and leave announcement defaults?", { title: "Restore Player Announcements", confirmLabel: "Restore Defaults" }))) return;
-    await runAdminAction("player-announcements", "Restoring player announcements", async () => {
+    await runPlayerAnnouncementsAction("Restoring player announcements", async () => {
       const result = await adminApi.restorePlayerAnnouncements();
       setPlayerAnnouncements(result.settings);
       setPlayerAnnouncementsOriginal(result.settings);
-      await loadHistory();
     }, "Player announcement defaults were restored.");
   }
 
@@ -860,21 +869,21 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
                 </div>
               </>)}
             {announcementRow("join", "Join Message", playerAnnouncements.joinMessage, announcementStatus(playerAnnouncements.joinEnabled, "joinMessage"),
-              { checked: playerAnnouncements.joinEnabled, label: "Enable Join Announcements", onChange: (next) => run(() => togglePlayerAnnouncement("joinEnabled", next)) },
+              { checked: playerAnnouncements.joinEnabled, label: "Enable Join Announcements", disabled: playerAnnouncementsSaving, onChange: (next) => run(() => togglePlayerAnnouncement("joinEnabled", next)) },
               <>
-                <label className="broadcast-message">Join Message<textarea rows={2} value={playerAnnouncements.joinMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, joinMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_JOIN_MESSAGE} /></label>
+                <label className="broadcast-message">Join Message<textarea rows={2} disabled={playerAnnouncementsSaving} value={playerAnnouncements.joinMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, joinMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_JOIN_MESSAGE} /></label>
                 <div className="broadcast-controls-row">
-                  <button disabled={!playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button>
-                  <button onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button>
+                  <button disabled={playerAnnouncementsSaving || !playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button>
+                  <button disabled={playerAnnouncementsSaving} onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button>
                 </div>
               </>)}
             {announcementRow("leave", "Leave Message", playerAnnouncements.leaveMessage, announcementStatus(playerAnnouncements.leaveEnabled, "leaveMessage"),
-              { checked: playerAnnouncements.leaveEnabled, label: "Enable Leave Announcements", onChange: (next) => run(() => togglePlayerAnnouncement("leaveEnabled", next)) },
+              { checked: playerAnnouncements.leaveEnabled, label: "Enable Leave Announcements", disabled: playerAnnouncementsSaving, onChange: (next) => run(() => togglePlayerAnnouncement("leaveEnabled", next)) },
               <>
-                <label className="broadcast-message">Leave Message<textarea rows={2} value={playerAnnouncements.leaveMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, leaveMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_LEAVE_MESSAGE} /></label>
+                <label className="broadcast-message">Leave Message<textarea rows={2} disabled={playerAnnouncementsSaving} value={playerAnnouncements.leaveMessage} onChange={(event) => setPlayerAnnouncements((current) => ({ ...current, leaveMessage: event.target.value }))} placeholder={DEFAULT_PLAYER_LEAVE_MESSAGE} /></label>
                 <div className="broadcast-controls-row">
-                  <button disabled={!playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button>
-                  <button onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button>
+                  <button disabled={playerAnnouncementsSaving || !playerAnnouncementsDirty} onClick={() => run(savePlayerAnnouncements)}>Save</button>
+                  <button disabled={playerAnnouncementsSaving} onClick={() => run(restorePlayerAnnouncements)}>Restore Defaults</button>
                 </div>
               </>)}
           </section>

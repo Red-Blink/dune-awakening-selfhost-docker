@@ -65,6 +65,30 @@ test("a failed toggle puts the switch back", async () => {
   await waitFor(() => expect(leave).toBeChecked());
 });
 
+test("join and leave switches save settings in order", async () => {
+  let finishFirstSave!: () => void;
+  const firstSave = new Promise<void>((resolve) => { finishFirstSave = resolve; });
+  const save = vi.mocked(adminApi.savePlayerAnnouncements);
+  save.mockImplementationOnce(async (settings) => {
+    await firstSave;
+    return { settings } as never;
+  }).mockImplementation(async (settings) => ({ settings }) as never);
+
+  const group = await openAnnouncements();
+  const join = within(group).getByRole("checkbox", { name: "Enable Join Announcements" });
+  const leave = within(group).getByRole("checkbox", { name: "Enable Leave Announcements" });
+  fireEvent.click(join);
+  expect(join).toBeDisabled();
+  expect(leave).toBeDisabled();
+  expect(save).toHaveBeenCalledTimes(1);
+  finishFirstSave();
+  await waitFor(() => expect(leave).toBeEnabled());
+  fireEvent.click(leave);
+  await waitFor(() => expect(leave).not.toBeChecked());
+  expect(save).toHaveBeenLastCalledWith({ ...saved, joinEnabled: false, leaveEnabled: false });
+  expect(join).not.toBeChecked();
+});
+
 test("the Send Now form switches between a server broadcast and map chat", async () => {
   render(<AdminToolsPanel onError={vi.fn()} confirmAction={vi.fn(async () => true)} />);
   fireEvent.click(screen.getByRole("button", { name: "Broadcasts" }));
