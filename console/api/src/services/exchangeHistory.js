@@ -1,4 +1,4 @@
-import { adminItemMetadata } from "../duneDb.js";
+import { adminItemMetadata, columnsFor, tableExists } from "../duneDb.js";
 import { itemImagePath } from "../adminCatalog.js";
 import { intParam } from "../db.js";
 
@@ -175,6 +175,68 @@ function bigintText(value) {
   return value === null || value === undefined ? "0" : String(value);
 }
 
+function visibleTransactionsSql(blacklistParam) {
+  return ["owner_id", "source_owner_id", "original_owner_id"].map((column) =>
+    `(h.${column} is null or h.${column} <> all(${blacklistParam}::bigint[]))`
+  ).join(" and ");
+}
+
+function transactionsForAccountSql(account) {
+  return `(${account} = 0 or exists (
+    select 1 from dune.actors participant
+    where participant.id in (h.owner_id, h.source_owner_id, h.original_owner_id)
+      and participant.owner_account_id = ${account}
+  ))`;
+}
+
+const alertTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+const invalidInterval = () => Object.assign(new Error("Invalid Exchange transaction interval."), { statusCode: 400 });
+
+function validateInterval({ account, from, to }) {
+  if (!/^\d{1,19}$/.test(account ?? "") || BigInt(account) > 9223372036854775807n || !alertTimestamp.test(from ?? "") || !alertTimestamp.test(to ?? "")) {
+    throw invalidInterval();
+  }
+  const start = new Date(from);
+  const end = new Date(to);
+  if (!Number.isFinite(+start) || !Number.isFinite(+end) || from >= to || +end - +start > 2 * 60 * 60_000 ||
+    start.toISOString().slice(0, 19) !== from.slice(0, 19) || end.toISOString().slice(0, 19) !== to.slice(0, 19)) {
+    throw invalidInterval();
+  }
+  return { account, from, to };
+}
+
+export async function exchangeActivityForWalletAlerts(db, alerts, blacklist) {
+  if (!alerts.length || !(await tableExists(db, HISTORY_TABLE, HISTORY_SCHEMA)) ||
+    !(await columnsFor(db, "actors")).has("owner_account_id")) return [];
+
+  // Market history captures completed-order quantities and prices. Wallet
+  // settlement or collection can happen later, so this is only order value.
+  const intervals = alerts.map((row) => ({
+    account_id: row.account_id, from_at: row.previous_at, to_at: row.sampled_at
+  }));
+  try {
+    const result = await db.query(`
+      select activity.events, activity.value
+      from rows from (jsonb_to_recordset($1::jsonb)
+        as (account_id bigint, from_at timestamptz, to_at timestamptz)) with ordinality
+        as w(account_id, from_at, to_at, position)
+      cross join lateral (
+        select count(*)::int as events,
+               coalesce(sum(h.stack_size::numeric * h.unit_price), 0)::text as value
+        from ${HISTORY_SCHEMA}.${HISTORY_TABLE} h
+        where h.captured_at >= w.from_at and h.captured_at < w.to_at
+          and ${visibleTransactionsSql("$2")} and ${transactionsForAccountSql("w.account_id")}
+      ) activity
+      order by w.position`, [JSON.stringify(intervals), blacklist.map(String)]);
+    return result.rows;
+  } catch (error) {
+    // The optional Exchange recorder may be out of date during a game
+    // migration. Keep the wallet alerts available without that context.
+    if (["42P01", "42703", "42501"].includes(error.code)) return [];
+    throw error;
+  }
+}
+
 export async function listExchangeTransactions(db, {
   q = "",
   page = 0,
@@ -184,8 +246,10 @@ export async function listExchangeTransactions(db, {
   exchangeId = "",
   botOwnerIds = [],
   blacklist = [],
-  repoRoot = ""
+  repoRoot = "",
+  interval = null
 } = {}) {
+  const walletInterval = interval && validateInterval(interval);
   const capability = await ensureExchangeHistory(db);
   if (!capability.supported) {
     return {
@@ -218,12 +282,12 @@ export async function listExchangeTransactions(db, {
   const params = [botOwnerIds.map(String), blacklist.map(String)];
   const botParam = "$1";
   const blockedParam = "$2";
-  const where = [
-    `(h.owner_id is null or h.owner_id <> all(${blockedParam}::bigint[]))`,
-    `(h.source_owner_id is null or h.source_owner_id <> all(${blockedParam}::bigint[]))`,
-    `(h.original_owner_id is null or h.original_owner_id <> all(${blockedParam}::bigint[]))`
-  ];
-  if (safeHours > 0) {
+  const where = [visibleTransactionsSql(blockedParam)];
+  if (walletInterval) {
+    params.push(walletInterval.account, walletInterval.from, walletInterval.to);
+    where.push(transactionsForAccountSql(`$${params.length - 2}::bigint`));
+    where.push(`h.captured_at >= $${params.length - 1}::timestamptz and h.captured_at < $${params.length}::timestamptz`);
+  } else if (safeHours > 0) {
     params.push(safeHours);
     where.push(`h.captured_at >= current_timestamp - make_interval(hours => $${params.length})`);
   }
@@ -245,7 +309,10 @@ export async function listExchangeTransactions(db, {
   const from = `
     from ${HISTORY_SCHEMA}.${HISTORY_TABLE} h
     left join dune.actors a on a.id = h.owner_id
-    left join dune.player_state ps on ps.account_id = a.owner_account_id`;
+    left join lateral (
+      select min(nullif(p.character_name, '')) as character_name
+      from dune.player_state p where p.account_id = a.owner_account_id
+    ) ps on true`;
   const whereSql = `where ${where.join(" and ")}`;
 
   const summaryResult = await db.query(`

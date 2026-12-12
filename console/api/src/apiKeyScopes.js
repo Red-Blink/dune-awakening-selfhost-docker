@@ -16,7 +16,7 @@ import { allKnownActions } from "./policy.js";
 // Community submissions are interactive Console actions, not automation scopes.
 export const KEY_DENIED_NAMESPACES = new Set(["settings", "database", "setup", "community"]);
 
-const INTERACTIVE_ONLY_ACTIONS = new Set(["admin:activity:read", "admin:activity:configure"]);
+const INTERACTIVE_ONLY_ACTIONS = new Set(["admin:activity:read", "admin:activity:configure", "admin:restart-history:clear"]);
 
 // Offered at None/Read only. `updates` because apply/fix/repair/write-config
 // self-update the console. `addons` because POST /api/addons/installed/{id}/bridge

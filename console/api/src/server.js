@@ -57,7 +57,8 @@ import { createEncryptedApi, EncryptedApiError } from "./services/encryptedApi.j
 import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgent.js";
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
 import { createConsoleAccess } from "./services/consoleAccess.js";
-import { activityAccount, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, observeActivitySessions, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, validWalletAlert } from "./services/serverActivity.js";
+import { activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, cheatFlagFilters, observeActivitySessions, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, searchPlayers as searchActivityPlayers, validWalletAlert } from "./services/serverActivity.js";
+import { readMapIdleState, validMapIdleDelay } from "./services/mapIdleState.js";
 import { parseMemorySwapStatus } from "./services/memorySwap.js";
 import { createDeathPoller } from "./deathPoller.js";
 import { createCombatHistory, combatScope } from "./services/combatHistory.js";
@@ -129,7 +130,7 @@ import { createPlayerLoginMessages } from "./services/playerLoginMessages.js";
 import { createDockerCleanupSchedule } from "./services/dockerCleanupSchedule.js";
 import { createQaUpdates } from "./services/qaUpdates.js";
 import { SETUP_CONFIG_KEYS, validHostDatacenterId } from "./services/setupConfig.js";
-import { readRestartHistory } from "./services/restartHistory.js";
+import { clearRestartHistory, readRestartHistory } from "./services/restartHistory.js";
 import { playerListSettingsView, resolvePlayerInactiveWeeks, savePlayerListSettings } from "./services/playerListSettings.js";
 import { resolveAutoStartBattlegroup, saveServerStartupSettings, serverStartupSettingsView } from "./services/serverStartupSettings.js";
 
@@ -909,7 +910,24 @@ async function handleApi(req, res) {
 
   if (path === "/api/server/status") return serverStatusRoute(res, url);
   if (path === "/api/server/performance") return json(res, 200, await collectPerformanceSnapshot(config.repoRoot));
-  if (path === "/api/server/restart-history") return json(res, 200, readRestartHistory(config));
+  if (path === "/api/server/restart-history" && req.method === "GET") {
+    const scope = url.searchParams.get("scope") ?? "all";
+    const page = Number(url.searchParams.get("page") ?? 1);
+    const limit = Number(url.searchParams.get("pageSize") ?? 100);
+    if (!["all", "battlegroup", "map", "service"].includes(scope) || !Number.isSafeInteger(page) || page < 1 || ![25, 50, 100].includes(limit)) {
+      return json(res, 400, { error: "Invalid restart history filters." });
+    }
+    return json(res, 200, { ...readRestartHistory(config, { page, limit, scope }),
+      canClear: !bearer && evaluate(session, "admin:restart-history:clear") }, { "cache-control": "private, no-store" });
+  }
+  if (path === "/api/server/restart-history" && req.method === "DELETE") {
+    if (!applyMutationRateLimit(req, res, "server.restart-history.clear")) return;
+    const body = await readJson(req);
+    if (body?.confirmation !== "CLEAR RESTART HISTORY") return json(res, 400, { error: "Please confirm clearing restart history." });
+    await clearRestartHistory(config);
+    audit(config, req, "server.restart-history.clear", { ok: true });
+    return json(res, 200, { ok: true });
+  }
   if (path === "/api/server/readiness") return readinessRoute(res, url);
   if (path === "/api/server/ports") return commandJson(res, "ports");
   if (path === "/api/server/services") return commandJson(res, "services");
@@ -1533,6 +1551,14 @@ async function handleApi(req, res) {
   if (path === "/api/maps/settings" && req.method === "POST") return mapSettingsRoute(req, res);
   if (path === "/api/maps/runtime-settings" && req.method === "POST") return mapsRuntimeSettingsRoute(req, res);
   if (path === "/api/maps/runtime-settings") return json(res, 200, readMapsRuntimeSettings());
+  if (path === "/api/maps/idle" && req.method === "GET") {
+    const setting = (key) => readEnvFileValue(key) || process.env[key];
+    return json(res, 200, readMapIdleState(config.repoRoot, {
+      defaultValue: setting("DUNE_AUTOSCALER_IDLE_SECONDS"),
+      policyPath: setting("DUNE_MAP_MODES_FILE"),
+      countdownPath: setting("DUNE_AUTOSCALER_STATE_FILE")
+    }), { "cache-control": "private, no-store" });
+  }
   if (path === "/api/maps") return mapsListRoute(res, url);
   if (path === "/api/maps/mode") return commandJson(res, "mapsMode", { map: url.searchParams.get("map") || "" });
   if (path === "/api/maps/reconcile" && req.method === "POST") return confirmedTask(req, res, "maps", "mapsReconcile", {}, "RECONCILE MAPS");
@@ -1591,6 +1617,14 @@ async function handleApi(req, res) {
     return exchangeStats(db, { botOwnerIds: exchangeConfig.botOwnerIds, blacklist: exchangeConfig.blacklistedOwnerIds, includeNpcBroker: exchangeConfig.includeNpcBroker });
   });
   if (path === "/api/exchange/transactions") return dbJson(res, () => {
+    const interval = url.searchParams.has("from") || url.searchParams.has("to") || url.searchParams.has("account") ? {
+      from: url.searchParams.get("from"), to: url.searchParams.get("to"), account: url.searchParams.get("account")
+    } : null;
+    // Matching source and original owners can reveal participant context
+    // beyond the primary party shown in ordinary Exchange history.
+    if (interval && (!serverActivityAccess(req.authSession) || req.authApiKey)) {
+      throw Object.assign(new Error("Your account does not have permission to access this resource."), { statusCode: 403 });
+    }
     const exchangeConfig = readExchangeConfig(config.repoRoot);
     return listExchangeTransactions(db, {
       q: url.searchParams.get("q") || "",
@@ -1599,6 +1633,7 @@ async function handleApi(req, res) {
       hours: url.searchParams.get("hours") || 168,
       party: url.searchParams.get("party") || "all",
       exchangeId: url.searchParams.get("exchangeId") || "",
+      interval,
       botOwnerIds: exchangeConfig.botOwnerIds,
       blacklist: exchangeConfig.blacklistedOwnerIds,
       repoRoot: config.repoRoot
@@ -3815,9 +3850,12 @@ async function serverActivityRoute(req, res, url) {
     return json(res, 400, { error: "Invalid Server Activity filter." }, headers);
   }
   const canConfigure = evaluate(req.authSession, "admin:activity:configure");
-  if (view === "economy") return dbJson(res, async () => ({
-    ...(config.mockMode ? { samples: [], alerts: [], players: [], threshold: "1000000" } : await activityEconomyView(db, account, search)), canConfigure
-  }), headers);
+  if (view === "economy") return dbJson(res, async () => {
+    const exchangeBlacklist = evaluate(req.authSession, "exchange:read") ? readExchangeConfig(config.repoRoot).blacklistedOwnerIds : null;
+    const data = config.mockMode ? { samples: [], alerts: [], players: [], threshold: "1000000" }
+      : await activityEconomyView(db, account, search, { exchangeBlacklist });
+    return { ...data, canConfigure };
+  }, headers);
   if (view === "sessions") return dbJson(res, () => config.mockMode
     ? { days: [], sessions: [], players: [], progression: [] } : activitySessionView(db, account, search), headers);
   if (view === "receipt") {
@@ -3832,6 +3870,14 @@ async function serverActivityRoute(req, res, url) {
       return receipt;
     }, headers);
   }
+  if (view === "cheat-flags") {
+    const filters = cheatFlagFilters(url.searchParams.get("type"), url.searchParams.get("severity"));
+    if (!filters) return json(res, 400, { error: "Invalid Server Activity filter." }, headers);
+    return dbJson(res, () => config.mockMode
+      ? { supported: false, flags: [], types: [], total: 0, next: null, players: [] }
+      : activityCheatFlagsView(db, account, search, filters, before), headers);
+  }
+  if (view === "characters") return dbJson(res, async () => ({ players: config.mockMode ? [] : await searchActivityPlayers(db, search) }), headers);
   if (view === "transfers") return dbJson(res, () => config.mockMode
     ? { entries: [], next: null, ledger: [], gameCounts: [] } : activityTransfersView(db, before), headers);
   return json(res, 400, { error: "Invalid Server Activity view." }, headers);
@@ -4446,11 +4492,15 @@ async function mapSettingsRoute(req, res) {
   const partitionId = String(body.partitionId || "").trim();
   const memoryChanged = Boolean(body.memoryChanged);
   const modeChanged = Boolean(body.modeChanged);
+  const idleChanged = Object.hasOwn(body, "idleSeconds");
   if (!map) return json(res, 400, { error: "Map is required." });
   if (memoryChanged && partitionId && map.trim().toLowerCase() === "polarcap_1") {
     return json(res, 400, { error: "Set Memory per World on Polar Sink to update all its worlds." });
   }
-  if (!memoryChanged && !modeChanged) return json(res, 400, { error: "No map setting changes were submitted." });
+  if (idleChanged && (partitionId || !validMapIdleDelay(body.idleSeconds))) {
+    return json(res, 400, { error: "Set the map's idle unload delay to 30–3,600 seconds, or use the server default." });
+  }
+  if (!memoryChanged && !modeChanged && !idleChanged) return json(res, 400, { error: "No map setting changes were submitted." });
   const restart = false;
   const payload = {
     map,
@@ -4459,9 +4509,10 @@ async function mapSettingsRoute(req, res) {
     memory: String(body.memory || ""),
     modeChanged,
     memoryChanged,
+    ...(idleChanged ? { idleSeconds: body.idleSeconds } : {}),
     ...(restart ? restartPayload("map", map, partitionId) : { restartMode: "none", restartLabel: map })
   };
-  audit(config, req, "maps.settings.save", { map, partitionId, modeChanged, memoryChanged, restartMode: payload.restartMode });
+  audit(config, req, "maps.settings.save", { map, partitionId, modeChanged, memoryChanged, idleChanged, restartMode: payload.restartMode });
   return json(res, 202, { task: tasks.create("maps", "mapsApplySettings", payload) });
 }
 

@@ -1,5 +1,7 @@
 import { columnsFor, currencyStorageMode, tableExists } from "../duneDb.js";
 import { xpToLevel } from "../duneDb/presentation.js";
+import { exchangeActivityForWalletAlerts } from "./exchangeHistory.js";
+import { cheatFlagDeathContext } from "./cheatFlagContext.js";
 
 const DEFAULT_LIMIT = "1000000";
 const ROLES = new Set(["owner", "admin"]);
@@ -196,7 +198,7 @@ async function hasCharacterNames(db) {
   return columns.has("account_id") && columns.has("character_name");
 }
 
-async function searchPlayers(db, query) {
+export async function searchPlayers(db, query) {
   if (!(await hasCharacterNames(db))) return [];
   return (await db.query(`
     select account_id::text as id, min(character_name) as name
@@ -260,39 +262,66 @@ export async function activitySessionView(db, account, query) {
   };
 }
 
-export async function activityEconomyView(db, account, query) {
+export async function activityEconomyView(db, account, query, { exchangeBlacklist = [] } = {}) {
   await ensureServerActivity(db);
+  // Check all accounts in each compared snapshot pair, including changes
+  // below the alert threshold, before assigning a server change to one player.
   const [samples, alertRows, players, threshold] = await Promise.all([
     db.query(`select observed_at as sampled_at, credits::text from dune.console_activity_wallet
       where account_id = $1::bigint order by sampled_at`, [account]),
     db.query(`
       with steps as (
-        select account_id, observed_at as sampled_at, credits,
+        select account_id, sampled_at as sample_bucket, observed_at as sampled_at, credits,
+          lag(sampled_at) over by_account as previous_bucket,
           lag(credits) over by_account as previous, lag(observed_at) over by_account as previous_at
         from dune.console_activity_wallet where ($1::bigint = 0 or account_id = $1::bigint)
         window by_account as (partition by account_id order by sampled_at)
       ), setting as (
         select coalesce((select wallet_alert from dune.console_activity_settings where singleton), $2::bigint) as threshold
       ), alerts as (
-        select account_id, sampled_at, previous_at, credits, previous, credits - previous as delta
+        select account_id, sampled_at, previous_at, sample_bucket, previous_bucket, credits, previous, credits - previous as delta
         from steps cross join setting
         where threshold > 0 and abs(credits - previous) >= threshold
           and sampled_at - previous_at <= interval '2 hours'
         order by sampled_at desc, abs(credits - previous) desc, account_id limit 100
       )
-      select a.account_id::text, sampled_at, previous_at, delta::text,
+      select a.account_id::text,
+        to_char(a.sampled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as sampled_at,
+        to_char(a.previous_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as previous_at,
+        delta::text,
         credits::text, previous::text,
+        contributor.account_id::text as "soleAccountId",
         (select sum(e.amount)::text from dune.console_activity_wallet_event e
           where (a.account_id = 0 or e.account_id = a.account_id)
             and e.recorded_at >= previous_at and e.recorded_at < sampled_at) as admin_adjustment,
         exists (select 1 from dune.console_activity_transfer t
           where t.recorded_at >= previous_at and t.recorded_at < sampled_at
             and (a.account_id = 0 or t.players @> jsonb_build_array(jsonb_build_object('accountId', a.account_id::text)))) as "recordedTransfer"
-      from alerts a order by sampled_at desc, abs(a.delta) desc, a.account_id`, [account, DEFAULT_LIMIT]),
+      from alerts a
+      left join lateral (
+        select min(changes.account_id) as account_id
+        from (
+          select w.account_id,
+            sum(case when w.sampled_at = a.sample_bucket then w.credits else -w.credits end) as delta
+          from dune.console_activity_wallet w
+          where a.account_id = 0 and w.account_id > 0 and w.sampled_at in (a.previous_bucket, a.sample_bucket)
+          group by w.account_id
+        ) changes
+        where changes.delta <> 0
+        having count(*) = 1 and min(changes.delta) = a.delta
+      ) contributor on a.account_id = 0
+      order by a.sampled_at desc, abs(a.delta) desc, a.account_id`, [account, DEFAULT_LIMIT]),
     searchPlayers(db, query),
     walletAlertSetting(db)
   ]);
-  return { samples: samples.rows, alerts: await nameAccounts(db, alertRows.rows), players, threshold };
+  const alerts = await nameAccounts(db, alertRows.rows);
+  const exchange = exchangeBlacklist === null ? [] : await exchangeActivityForWalletAlerts(db, alerts, exchangeBlacklist);
+  return {
+    samples: samples.rows,
+    alerts: alerts.map((row, index) => ({ ...row, exchange: exchange[index]?.events ? exchange[index] : null })),
+    players,
+    threshold
+  };
 }
 
 export async function activityTransfersView(db, before) {
@@ -333,6 +362,78 @@ export async function activityTransferReceipt(db, id, offset) {
     where id = $1::bigint`, [id, offset, RECEIPT_PAGE_SIZE]);
   const row = result.rows[0];
   return row ? { players: row.players, bases: row.bases, next: row.more ? offset + RECEIPT_PAGE_SIZE : null } : null;
+}
+
+// The game's own cheat log (dune.cheater_tracking, written by dune.log_cheating).
+// Severity is the Console's grouping; a type added by a newer game build is
+// shown under its raw name as "review".
+const CHEAT_FLAG_SEVERITY = {
+  item_dup_on_store_vbt: "high",
+  item_dup_on_restore_vbt: "high",
+  item_dup_on_suicide_after_travel: "high",
+  exchange_order_dupe: "high",
+  exchange_negative_solaris: "high",
+  negative_solaris: "high",
+  item_action_while_persistence_off: "review",
+  player_undermeshed: "review",
+  forced_respawn: "review",
+  died_in_no_dying_map: "review",
+  player_died: "info"
+};
+const SEVERITY_RANK = { info: 0, review: 1, high: 2 };
+const CHEAT_FLAG_PAGE_SIZE = 50;
+
+const cheatFlagSeverity = (type) => Object.hasOwn(CHEAT_FLAG_SEVERITY, type) ? CHEAT_FLAG_SEVERITY[type] : "review";
+
+export function cheatFlagFilters(type, minSeverity) {
+  const cleanType = type ?? "";
+  const cleanSeverity = minSeverity ?? "";
+  if (cleanType && !/^[a-zA-Z0-9_-]{1,64}$/.test(cleanType)) return null;
+  if (cleanSeverity && !Object.hasOwn(SEVERITY_RANK, cleanSeverity)) return null;
+  return { type: cleanType, minSeverity: cleanSeverity };
+}
+
+export async function activityCheatFlagsView(db, account, query, filters, before) {
+  const players = await searchPlayers(db, query);
+  if (!(await tableExists(db, "cheater_tracking"))) return { supported: false, flags: [], types: [], total: 0, next: null, players };
+  const [hasAccounts, hasNames] = await Promise.all([tableExists(db, "accounts"), hasCharacterNames(db)]);
+  // A character filter matches the account's FLS id; without dune.accounts it matches nothing.
+  const forAccount = hasAccounts
+    ? `($1::bigint = 0 or upper(ct.fls_id) in (select upper(a."user") from dune.accounts a where a.id = $1::bigint))`
+    : "$1::bigint = 0";
+  const counts = await db.query(`select ct.cheat_type::text as type, count(*)::int as count
+    from dune.cheater_tracking ct where ${forAccount} group by 1 order by 2 desc, 1`, [account]);
+  const types = counts.rows.map((row) => ({ ...row, severity: cheatFlagSeverity(row.type) }));
+  // Severity lives here, not in the game, so both filters resolve to a list of types.
+  const selected = types.filter((row) => (!filters.type || row.type === filters.type)
+    && (!filters.minSeverity || SEVERITY_RANK[row.severity] >= SEVERITY_RANK[filters.minSeverity]));
+  const filtered = Boolean(filters.type || filters.minSeverity);
+  const rows = await db.query(`
+    select ct.id::text, ct.event_time, ct.fls_id, ct.cheat_type::text as type,
+      ${hasAccounts ? "who.account_id, who.name" : "null::text as account_id, null::text as name"}
+    from dune.cheater_tracking ct
+    ${hasAccounts ? `left join lateral (
+      select a.id::text as account_id, ${hasNames ? "nullif(p.character_name, '')" : "null::text"} as name
+      from dune.accounts a ${hasNames ? "left join dune.player_state p on p.account_id = a.id" : ""}
+      where upper(a."user") = upper(ct.fls_id)
+      order by name nulls last, a.id limit 1
+    ) who on true` : ""}
+    where ${forAccount}
+      and (not $2::boolean or ct.cheat_type::text = any($3::text[]))
+      and ($4::bigint is null or ct.id < $4::bigint)
+    order by ct.id desc limit ${CHEAT_FLAG_PAGE_SIZE + 1}`,
+  [account, filtered, selected.map((row) => row.type), before]);
+  const page = rows.rows.slice(0, CHEAT_FLAG_PAGE_SIZE);
+  const context = await cheatFlagDeathContext(db, page);
+  const flags = page.map((row) => ({ ...row, severity: cheatFlagSeverity(row.type), death: context.get(row.id) ?? null }));
+  return {
+    supported: true,
+    flags,
+    types,
+    total: selected.reduce((sum, row) => sum + row.count, 0),
+    next: rows.rows.length > CHEAT_FLAG_PAGE_SIZE ? flags.at(-1).id : null,
+    players
+  };
 }
 
 function addStack(total, value) {

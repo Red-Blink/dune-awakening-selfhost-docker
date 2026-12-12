@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, ChevronUp, LockKeyhole, Search, SquareTerminal, Table } from "lucide-react";
+import { LockKeyhole, Search, SquareTerminal, Table } from "lucide-react";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { databaseApi, type ColumnFilterTerm, type ColumnFilterTree } from "../../api/database";
 import { setupApi, type Task } from "../../api/setup";
@@ -182,8 +182,6 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
   const [search, setSearch] = useState("");
   const [searchRows, setSearchRows] = useState<Record<string, unknown>[]>([]);
   const [searchRan, setSearchRan] = useState(false);
-  const [schemaBrowserOpen, setSchemaBrowserOpen] = useState(false);
-  const [advancedSqlOpen, setAdvancedSqlOpen] = useState(false);
   const [editRow, setEditRow] = useState<Record<string, unknown> | null>(null);
   const [editValues, setEditValues] = useState<Record<string, string>>({});
   const [editResult, setEditResult] = useState<HomeTaskResult | null>(null);
@@ -414,7 +412,6 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
   }
   function createSqlQuery(query: string) {
     setSql(query);
-    setAdvancedSqlOpen(true);
     window.requestAnimationFrame(() => {
       sqlEditorRef.current?.focus();
       const cursor = query.length;
@@ -614,22 +611,20 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     {searchRan && (searchRows.length ? <DataTable rows={searchSort.sortedRows} sortColumn={searchSort.sortColumn} sortDirection={searchSort.sortDirection} onSort={searchSort.onSort} /> : <div className="empty database-empty">No matching tables or columns found.</div>)}
     </LayoutWidget>}
     {shows("database.sql") && <LayoutWidget id="database.sql" widgetTitle="Database Objects & SQL Console">
-    <div className={`playerAdmin_toggle database-schema-section ${schemaBrowserOpen ? "open" : ""}`}>
-      <button className="playerAdmin_toggleHeader" aria-label={schemaBrowserOpen ? "Collapse Database Objects" : "Expand Database Objects"} onClick={() => setSchemaBrowserOpen(!schemaBrowserOpen)}>{schemaBrowserOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Database Objects</span></button>
-      {schemaBrowserOpen && <div className="playerAdmin_toggleBody">
-        <DatabaseSchemaBrowser schema={schema} tables={tables} onCreateQuery={createSqlQuery} />
-      </div>}
-    </div>
-    <div className={`playerAdmin_toggle database-advanced-section ${advancedSqlOpen ? "open" : ""}`}>
-      <button className="playerAdmin_toggleHeader" aria-label={advancedSqlOpen ? "Collapse Advanced SQL Console" : "Expand Advanced SQL Console"} onClick={() => setAdvancedSqlOpen(!advancedSqlOpen)}>{advancedSqlOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Advanced SQL Console</span></button>
-      {advancedSqlOpen && <div className="playerAdmin_toggleBody">
-        <textarea ref={sqlEditorRef} value={sql} onChange={(event) => setSql(event.target.value)} rows={5} />
+    <div className="database-sql-layout">
+      <section className="action-section database-advanced-section">
+        <h3>SQL Console</h3>
+        <textarea aria-label="SQL Query" ref={sqlEditorRef} value={sql} onChange={(event) => setSql(event.target.value)} rows={5} />
         <div className="action-row"><button onClick={runQuery}>Run Query</button><button onClick={exportQueryJson}>Export Query JSON</button></div>
         {queryRan && queryError && <div className="empty database-empty danger-note">{formatResultMessage(`Query failed: ${queryError}`)}</div>}
         {queryRan && !queryError && queryResult && (queryRows.length
           ? <DataTable rows={querySort.sortedRows} columns={queryColumns} sortColumn={querySort.sortColumn} sortDirection={querySort.sortDirection} onSort={querySort.onSort} />
           : <div className="result-panel transient-result result-ok database-query-result">Query completed. Rows affected: {queryAffectedRows}.</div>)}
-      </div>}
+      </section>
+      <section className="action-section database-schema-section">
+        <h3>Database Objects</h3>
+        <DatabaseSchemaBrowser schema={schema} tables={tables} onCreateQuery={createSqlQuery} />
+      </section>
     </div>
     </LayoutWidget>}
   </LayoutZone>;

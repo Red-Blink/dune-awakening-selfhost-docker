@@ -84,6 +84,7 @@ function stubMapsApi() {
   const api = mapsApi as unknown as Record<string, ReturnType<typeof vi.fn>>;
   api.memory.mockResolvedValue({ stdout: "" });
   api.liveMemory.mockResolvedValue({ rows: [] });
+  api.idle.mockResolvedValue({ defaultSeconds: 300, overrides: {}, countdowns: [], now: Math.floor(Date.now() / 1000) });
   api.status.mockResolvedValue({
     maps: { stdout: MAPS_JSON },
     services: { stdout: "" },
@@ -150,6 +151,51 @@ function saveButton() {
 function restartButton() {
   return document.querySelector(".inline-edit-panel .action-line button[title='Restart only this Sietch']") as HTMLButtonElement;
 }
+
+it("shows the observed idle countdown and saves or clears a map-level delay without a restart", async () => {
+  const api = stubMapsApi();
+  const now = Math.floor(Date.now() / 1000);
+  api.idle.mockResolvedValue({
+    defaultSeconds: 300, overrides: {}, now,
+    countdowns: [{ map: "CB_Overland_S_08", partitionId: "45", deadline: now + 75, observedAt: now }]
+  });
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [
+      { map: "CB_Overland_S_08", status: "Ready", mode: "Dynamic", memory: "8 GB", partitionId: "45" }
+    ] }) },
+    services: { stdout: "" }, readiness: { stdout: "" }
+  });
+  api.saveMapSettings.mockResolvedValue({ task: { id: "idle-1", status: "succeeded" } });
+  const props = renderMapsPanel();
+  const row = (await screen.findByText("Unloads in")).closest("tr") as HTMLElement;
+  expect(within(row).getByText("0 Players")).toBeVisible();
+  fireEvent.click(within(row).getByRole("button", { name: "Edit" }));
+  const field = await screen.findByRole("spinbutton", { name: "Idle Unload Delay" });
+  expect(field).toHaveAttribute("placeholder", "300");
+  const save = screen.getByRole("button", { name: "Save Map Settings" });
+  expect(save).toBeDisabled();
+  fireEvent.change(field, { target: { value: "20" } });
+  fireEvent.click(save);
+  expect(props.onError).toHaveBeenCalledWith("Enter an idle unload delay between 30 and 3600 seconds.");
+
+  fireEvent.change(field, { target: { value: "60" } });
+  api.idle.mockResolvedValue({ defaultSeconds: 300, overrides: { CB_Overland_S_08: 60 }, countdowns: [], now });
+  fireEvent.click(save);
+  await waitFor(() => expect(api.saveMapSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+    map: "CB_Overland_S_08", idleSeconds: 60, modeChanged: false, memoryChanged: false
+  })));
+  await waitFor(() => expect(screen.queryByText("Unloads in")).toBeNull());
+  await waitFor(() => expect(save).toHaveTextContent("Save Map Settings"));
+  expect(save).toBeDisabled();
+
+  fireEvent.change(field, { target: { value: "" } });
+  api.idle.mockResolvedValue({ defaultSeconds: 300, overrides: {}, countdowns: [], now });
+  fireEvent.click(save);
+  await waitFor(() => expect(api.saveMapSettings).toHaveBeenLastCalledWith(expect.objectContaining({ idleSeconds: null })));
+  await waitFor(() => expect(save).toHaveTextContent("Save Map Settings"));
+  expect(save).toBeDisabled();
+  expect(props.restartGate).not.toHaveBeenCalled();
+});
 
 it("shows the pinned Polar Sink world count only in Always On mode and registers new worlds on save", async () => {
   const api = stubMapsApi();

@@ -273,6 +273,8 @@ export function buildDuneArgs(operation, payload = {}) {
       return payload.map ? ["maps", "mode", validateMapName(payload.map)] : ["maps", "mode"];
     case "mapsSetMode":
       return ["maps", "set", validateMapName(payload.map), validateMapMode(payload.mode)];
+    case "mapsSetIdleDelay":
+      return ["maps", "set-idle-delay", validateMapName(payload.map), payload.idleSeconds === null ? "default" : String(payload.idleSeconds)];
     case "mapsApplySettings":
       return ["true"];
     case "mapsReconcile":

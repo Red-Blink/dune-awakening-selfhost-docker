@@ -1,13 +1,17 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, Wallet } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, ShieldAlert, Wallet, X } from "lucide-react";
 import { api } from "../../api/client";
+import { ExchangeTransactionsTab } from "../exchange/ExchangeTransactionsTab";
+import { friendlyMapName } from "../maps/mapNames";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
+import { ActivityCharacterFilter, type ActivityCharacter } from "./ActivityCharacterFilter";
 import "./serverActivity.css";
 
 const ACTIVITY_TABS: PageTab[] = [
   { id: "transfers", label: "Transfers", icon: ArrowLeftRight, widgets: [] },
   { id: "economy", label: "Economy", icon: Wallet, widgets: [] },
-  { id: "sessions", label: "Sessions", icon: Clock3, widgets: [] }
+  { id: "sessions", label: "Sessions", icon: Clock3, widgets: [] },
+  { id: "cheat-flags", label: "Cheat Flags", icon: ShieldAlert, widgets: [] }
 ];
 
 type Player = { id: string; name: string };
@@ -38,9 +42,22 @@ type TransferView = {
   gameCounts: { name: string; count: number }[];
 };
 type Sample = { sampled_at: string; credits: string };
+type WalletAlert = {
+  account_id: string;
+  name?: string | null;
+  sampled_at: string;
+  previous_at: string;
+  delta: string;
+  credits: string;
+  previous: string;
+  recordedTransfer: boolean;
+  admin_adjustment: string | null;
+  soleAccountId?: string | null;
+  exchange?: { events: number; value: string } | null;
+};
 type EconomyView = {
   samples: Sample[];
-  alerts: { account_id: string; name?: string | null; sampled_at: string; previous_at: string; delta: string; credits: string; previous: string; recordedTransfer: boolean; admin_adjustment: string | null }[];
+  alerts: WalletAlert[];
   players: Player[];
   threshold: string;
   canConfigure: boolean;
@@ -51,13 +68,45 @@ type SessionsView = {
   players: Player[];
   progression: (Sample & { xp: string | null; level: number | null; xp_change: string | null; credits_change: string | null })[];
 };
-type ActivityData = TransferView | EconomyView | SessionsView;
+type FlagSeverity = "info" | "review" | "high";
+type FlagDeathContext = {
+  source: "game" | "combat";
+  time: string;
+  map: string | null;
+  partitionId: string | null;
+  coordinates: { x: number; y: number; z: number } | null;
+  cause: string | null;
+  damage: string | null;
+  killer: string | null;
+  victim: string | null;
+};
+type FlagRow = {
+  id: string;
+  event_time: string;
+  fls_id: string;
+  type: string;
+  severity: FlagSeverity;
+  account_id: string | null;
+  name: string | null;
+  death?: FlagDeathContext | null;
+};
+type CheatFlagsView = {
+  supported: boolean;
+  flags: FlagRow[];
+  types: { type: string; count: number; severity: FlagSeverity }[];
+  total: number;
+  next: string | null;
+  players: Player[];
+};
+type ActivityData = TransferView | EconomyView | SessionsView | CheatFlagsView;
 
 const numberFormat = new Intl.NumberFormat();
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const clockFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+const eventTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+const coordinateFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, useGrouping: false });
 const displayAmount = (value: string | number | bigint) => numberFormat.format(typeof value === "string" ? BigInt(value) : value);
-const signedAmount = (value: string) => (BigInt(value) > 0n ? "+" : "") + displayAmount(value);
+const signedAmount = (value: string | bigint) => (BigInt(value) > 0n ? "+" : "") + displayAmount(value);
 const duration = (seconds: number) => `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
 
 function ActivityTime({ value }: { value: string }) {
@@ -119,10 +168,17 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
+  const [flagType, setFlagType] = useState("");
+  const [minSeverity, setMinSeverity] = useState("");
+  const [flagCharacter, setFlagCharacter] = useState<ActivityCharacter | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ view, account, q: search });
     if (cursor) params.set("before", cursor);
+    if (view === "cheat-flags") {
+      if (flagType) params.set("type", flagType);
+      if (minSeverity) params.set("severity", minSeverity);
+    }
     setLoading(true);
     setError("");
     api<ActivityData>(`/api/server-activity?${params}`, { signal: controller.signal })
@@ -130,30 +186,168 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
       .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [view, account, search, cursor, refresh, reload]);
+  }, [view, account, search, cursor, refresh, reload, flagType, minSeverity]);
 
   const players = data && "players" in data ? data.players : [];
   function filterPlayers(event: FormEvent) {
     event.preventDefault();
     setSearch(draft.trim());
-    setAccount("0");
+    chooseAccount("0");
+  }
+  function chooseAccount(value: string) {
+    setAccount(value);
+    setFlagType("");
+    setCursor("");
+  }
+  function chooseSeverity(value: string) {
+    // Keep the chosen type only while it still meets the new minimum.
+    const current = data && "flags" in data ? data.types.find((row) => row.type === flagType) : undefined;
+    if (current && value && !atLeast(current.severity, value)) setFlagType("");
+    setMinSeverity(value);
+    setCursor("");
   }
   return <>
-    {view !== "transfers" && <div className="activity-filters">
+    {view !== "transfers" && view !== "cheat-flags" && <div className="activity-filters">
       <form onSubmit={filterPlayers} className="activity-inline-form">
         <label>Character Search <input value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)} /></label>
         <button type="submit" disabled={loading}>Search</button>
       </form>
-      <label>Character <select disabled={loading} value={account} onChange={(event) => setAccount(event.target.value)}>
+      <label>Character <select disabled={loading} value={account} onChange={(event) => chooseAccount(event.target.value)}>
         <option value="0">All Characters</option>
         {players.map((player) => <option key={`${player.id}-${player.name}`} value={player.id}>{player.name}</option>)}
       </select></label>
+    </div>}
+    {view === "cheat-flags" && data && "flags" in data && data.supported && <div className="activity-cheat-filters">
+        <ActivityCharacterFilter players={players} selected={flagCharacter} onSelect={(player) => {
+          setFlagCharacter(player);
+          chooseAccount(player?.id ?? "0");
+        }} />
+        <label>Severity <select disabled={loading} value={minSeverity} onChange={(event) => chooseSeverity(event.target.value)}>
+          <option value="">All Severities</option>
+          {MIN_SEVERITY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select></label>
+        <label>Flag Type <select disabled={loading} value={flagType} onChange={(event) => { setFlagType(event.target.value); setCursor(""); }}>
+          <option value="">All Flag Types</option>
+          {data.types.filter((row) => !minSeverity || atLeast(row.severity, minSeverity)).map((row) =>
+            <option key={row.type} value={row.type}>{flagName(row.type)} ({displayAmount(row.count)})</option>)}
+        </select></label>
     </div>}
     {loading && <p className="muted" role="status">Loading Server Activity…</p>}
     {!loading && error && <div role="alert" className="result-panel result-fail">{error}</div>}
     {!loading && !error && data && "entries" in data && <Transfers data={data} cursor={cursor} onPage={setCursor} />}
     {!loading && !error && data && "samples" in data && <Economy data={data} onSaved={() => setReload((n) => n + 1)} />}
     {!loading && !error && data && "sessions" in data && <Sessions data={data} selectedCharacter={account !== "0"} />}
+    {!loading && !error && data && "flags" in data && <CheatFlags data={data} cursor={cursor} onPage={setCursor} />}
+  </>;
+}
+
+const SEVERITY_RANK: Record<string, number> = { info: 0, review: 1, high: 2 };
+const MIN_SEVERITY_OPTIONS = [{ value: "review", label: "Review and Higher" }, { value: "high", label: "High Only" }];
+const SEVERITY_LABEL: Record<FlagSeverity, string> = { info: "Info", review: "Review", high: "High" };
+const atLeast = (severity: string, minimum: string) => (SEVERITY_RANK[severity] ?? 1) >= (SEVERITY_RANK[minimum] ?? 0);
+const FLAG_LABELS: Record<string, string> = {
+  item_dup_on_store_vbt: "Item Duplicated on Vehicle Store",
+  item_dup_on_restore_vbt: "Item Duplicated on Vehicle Restore",
+  item_dup_on_suicide_after_travel: "Item Duplicated by Suicide After Travel",
+  exchange_order_dupe: "Duplicated Exchange Order",
+  exchange_negative_solaris: "Negative Solari on the Exchange",
+  negative_solaris: "Negative Solari Balance",
+  item_action_while_persistence_off: "Item Action While Saving Was Off",
+  player_undermeshed: "Fell Under the Map",
+  forced_respawn: "Forced Respawn",
+  died_in_no_dying_map: "Died Where Death Is Disabled",
+  player_died: "Player Died"
+};
+// A type from a newer game build has no label yet; show its raw name untranslated.
+const flagName = (type: string) => Object.hasOwn(FLAG_LABELS, type) ? FLAG_LABELS[type] : type;
+
+const DEATH_CAUSES: Record<string, string> = {
+  Player: "Player",
+  NPC: "NPC",
+  Environment: "Environment",
+  ShaiHulud: "Sandworm",
+  Sandstorm: "Sandstorm",
+  Quicksand: "Quicksand"
+};
+
+function CheatFlagDetails({ row, death, onClose }: { row: FlagRow; death: FlagDeathContext; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const nearby = row.type === "player_undermeshed";
+  const map = death.map ? friendlyMapName(death.map) : null;
+  const cause = death.cause && Object.hasOwn(DEATH_CAUSES, death.cause) ? DEATH_CAUSES[death.cause] : death.cause;
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+
+  function dismiss() {
+    dialog.current?.close();
+    onClose();
+  }
+
+  return <dialog ref={dialog} className="confirm-modal activity-flag-dialog" aria-label="Flag Details"
+    onCancel={(event) => { event.preventDefault(); dismiss(); }}>
+    <div className="confirm-modal-title">
+      <h3>Flag Details</h3>
+      <button type="button" className="icon-action" aria-label="Close dialog" onClick={dismiss}><X size={18} /></button>
+    </div>
+    <div className="activity-flag-dialog-header">
+      <strong>{flagName(row.type)}</strong>
+      <span className={`activity-severity activity-severity-${row.severity}`}>{SEVERITY_LABEL[row.severity]}</span>
+    </div>
+    <dl>
+      <dt>Character</dt><dd data-no-translate>{(!nearby && death.victim) || row.name || row.fls_id}</dd>
+      <dt>Recorded</dt><dd><time dateTime={row.event_time}>{eventTimeFormat.format(new Date(row.event_time))}</time></dd>
+    </dl>
+    <h4>{nearby ? "Nearby Death" : "Matched Death Record"}</h4>
+    <dl>
+      <dt>Death Recorded</dt><dd><time dateTime={death.time}>{eventTimeFormat.format(new Date(death.time))}</time></dd>
+      {nearby && death.victim && <><dt>Victim</dt><dd data-no-translate>{death.victim}</dd></>}
+      <dt>Map</dt><dd><span title={death.map ?? undefined}>{map || "Unknown Map"}</span>{death.partitionId && <small className="muted"> · <span>Partition</span> {death.partitionId}</small>}</dd>
+      <dt>Death Coordinates</dt><dd>{death.coordinates
+        ? <code dir="ltr">X {coordinateFormat.format(death.coordinates.x)} · Y {coordinateFormat.format(death.coordinates.y)} · Z {coordinateFormat.format(death.coordinates.z)}</code>
+        : <span className="muted">Unavailable</span>}</dd>
+      <dt>Cause</dt><dd>{cause || "Unknown"}{death.killer && <strong data-no-translate> · {death.killer}</strong>}</dd>
+      {death.damage && <><dt>Damage Type</dt><dd data-no-translate>{death.damage}</dd></>}
+      <dt>Source</dt><dd>{death.source === "game" ? "Game Death Events" : "Retained Combat History"}</dd>
+    </dl>
+    {nearby && <small className="muted">This location is from the nearby death record. The game flag has no location.</small>}
+  </dialog>;
+}
+
+function CheatFlags({ data, cursor, onPage }: { data: CheatFlagsView; cursor: string; onPage: (id: string) => void }) {
+  const [selectedFlag, setSelectedFlag] = useState<FlagRow | null>(null);
+  if (!data.supported) return <p className="activity-empty">This game database has no cheat log.</p>;
+  return <>
+    <p className="muted">The game records these flags itself. A flag marks an event for review and is not proof of cheating.</p>
+    <p className="muted"><span>Matching Flags</span> <strong>{displayAmount(data.total)}</strong></p>
+    {!data.flags.length ? <p className="activity-empty">No cheat flags match these filters.</p>
+      : <ActivityTable label="Cheat Flags" columns={[{ label: "Recorded" }, { label: "Character" }, { label: "Flag Type" }, { label: "Severity" }, { label: "Context" }]}
+        rows={data.flags.map((row) => {
+          const name = (row.type === "player_undermeshed" ? null : row.death?.victim) || row.name;
+          return {
+            id: row.id,
+            cells: [
+              <ActivityTime value={row.event_time} />,
+              <div className="activity-table-lines">
+                {name ? <span data-no-translate>{name}</span> : <>
+                  <span>Unknown Character</span>
+                  <small className="muted" data-no-translate>{row.fls_id}</small>
+                </>}
+              </div>,
+              Object.hasOwn(FLAG_LABELS, row.type) ? flagName(row.type) : <span data-no-translate>{row.type}</span>,
+              <span className={"activity-severity activity-severity-" + row.severity}>{SEVERITY_LABEL[row.severity]}</span>,
+              row.death
+                ? <button type="button" className="secondary activity-flag-context-button" aria-haspopup="dialog" onClick={() => setSelectedFlag(row)}>View Details</button>
+                : <small className="muted">
+                  {row.type === "player_undermeshed" || row.type === "player_died" || row.type === "died_in_no_dying_map"
+                    ? "No Matching Death Record" : "No Details Recorded"}
+                </small>
+            ]
+          };
+        })} />}
+    {(cursor || data.next) && <div className="activity-pagination">{cursor && <button type="button" onClick={() => onPage("")}>Latest Flags</button>}
+      {data.next && <button type="button" onClick={() => onPage(data.next!)}>Older Flags</button>}</div>}
+    {selectedFlag?.death && <CheatFlagDetails row={selectedFlag} death={selectedFlag.death} onClose={() => setSelectedFlag(null)} />}
   </>;
 }
 
@@ -296,10 +490,43 @@ function WalletHistory({ samples }: { samples: Sample[] }) {
   </>;
 }
 
+function walletAlertId(row: WalletAlert, account = row.account_id) {
+  return `${account}|${row.previous_at}|${row.sampled_at}`;
+}
+
+function WalletExchangeDetails({ alert, onClose }: { alert: WalletAlert; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [error, setError] = useState("");
+  const interval = useMemo(() => ({ account: alert.account_id, from: alert.previous_at, to: alert.sampled_at }), [alert]);
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+  return <dialog ref={dialog} className="confirm-modal wallet-exchange-modal" aria-label="Exchange Activity in Interval"
+    onCancel={(event) => { event.preventDefault(); onClose(); }}>
+      <div className="confirm-modal-title">
+        <h3>Exchange Activity in Interval</h3>
+        <button type="button" className="icon-action" aria-label="Close dialog" onClick={onClose}><X size={18} /></button>
+      </div>
+      <p className="muted"><strong>{alert.account_id === "0" ? "Server Total" : alert.name || alert.account_id}</strong> · <ActivityTime value={alert.previous_at} /> – <ActivityTime value={alert.sampled_at} /></p>
+      {error && <div role="alert" className="result-panel result-fail">{error}</div>}
+      <ExchangeTransactionsTab interval={interval} onError={setError} />
+  </dialog>;
+}
+
 function Economy({ data, onSaved }: { data: EconomyView; onSaved: () => void }) {
   const [threshold, setThreshold] = useState(data.threshold);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [exchangeAlert, setExchangeAlert] = useState<WalletAlert | null>(null);
+  const alertsById = new Map(data.alerts.map((row) => [walletAlertId(row), row]));
+  const groupedPlayers = new Set<string>();
+  const alerts = data.alerts.filter((row) => {
+    if (row.account_id !== "0" || !row.soleAccountId) return true;
+    const playerId = walletAlertId(row, row.soleAccountId);
+    if (alertsById.get(playerId)?.delta !== row.delta) return true;
+    groupedPlayers.add(playerId);
+    return false;
+  });
   async function save(event: FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -325,21 +552,33 @@ function Economy({ data, onSaved }: { data: EconomyView; onSaved: () => void }) 
         <small id="activity-threshold-hint" className="muted">Set to 0 to disable wallet alerts.</small>
       </form>}
       {error && <div role="alert" className="result-panel result-fail">{error}</div>}
-      {!data.alerts.length ? <p className="activity-empty">No wallet changes meet the alert threshold.</p>
+      {!alerts.length ? <p className="activity-empty">No wallet changes meet the alert threshold.</p>
         : <ActivityTable label="Wallet Alerts" columns={[
           { label: "Wallet" }, { label: "Compared Samples" }, { label: "Before", numeric: true }, { label: "After", numeric: true },
           { label: "Change", numeric: true }, { label: "Context" }
-        ]} rows={data.alerts.map((row) => ({ id: `${row.account_id}-${row.sampled_at}`, cells: [
-          row.account_id === "0" ? "Server Total" : row.name || row.account_id,
+        ]} rows={alerts.map((row) => ({ id: walletAlertId(row), cells: [
+          <div className="activity-table-lines">
+            <span>{row.account_id === "0" ? "Server Total" : row.name || row.account_id}</span>
+            {groupedPlayers.has(walletAlertId(row)) && <small className="muted">Also Server Total</small>}
+          </div>,
           <div className="activity-table-lines"><ActivityTime value={row.previous_at} /><ActivityTime value={row.sampled_at} /></div>,
           displayAmount(row.previous), displayAmount(row.credits), <span className="activity-review">{signedAmount(row.delta)}</span>,
           <div className="activity-table-lines">
             {row.recordedTransfer && <span>Console Transfer in Interval</span>}
-            {row.admin_adjustment !== null && <span><span>Admin Adjustments in Interval</span> <strong>{signedAmount(row.admin_adjustment)}</strong></span>}
+            {row.admin_adjustment !== null && <>
+              <span><span>Admin Adjustments in Interval</span> <strong>{signedAmount(row.admin_adjustment)}</strong></span>
+              <span><span>Change After Admin Adjustments</span> <strong>{signedAmount(BigInt(row.delta) - BigInt(row.admin_adjustment))}</strong></span>
+            </>}
+            {row.exchange && <div className="activity-wallet-exchange">
+              <span>Exchange Activity in Interval</span>
+              <small className="muted"><span>Recorded Order Value</span> <strong>{displayAmount(row.exchange.value)} Solari</strong></small>
+              <button type="button" className="secondary" onClick={() => setExchangeAlert(row)}>View Transactions <span>({displayAmount(row.exchange.events)})</span></button>
+            </div>}
             {!row.recordedTransfer && row.admin_adjustment === null && <span>Source Unverified</span>}
           </div>
         ] }))} />}
     </section>
+    {exchangeAlert && <WalletExchangeDetails key={walletAlertId(exchangeAlert)} alert={exchangeAlert} onClose={() => setExchangeAlert(null)} />}
   </>;
 }
 

@@ -38,6 +38,8 @@ IDLE_SECONDS="${DUNE_AUTOSCALER_IDLE_SECONDS:-300}"
 DESPAWN_GRACE_SECONDS="${DUNE_AUTOSCALER_DESPAWN_GRACE_SECONDS:-$IDLE_SECONDS}"
 TRAVEL_GRACE_SECONDS="${DUNE_AUTOSCALER_TRAVEL_GRACE_SECONDS:-120}"
 STATE_FILE="${DUNE_AUTOSCALER_STATE_FILE:-runtime/generated/autoscaler-idle.tsv}"
+MAP_MODES_FILE="${DUNE_MAP_MODES_FILE:-runtime/generated/map-runtime-modes.json}"
+declare -A MAP_IDLE_OVERRIDES=()
 SERVER_ID_MAP_FILE="${DUNE_AUTOSCALER_SERVER_ID_MAP_FILE:-runtime/generated/autoscaler-server-ids.tsv}"
 DEMAND_FILE="${DUNE_AUTOSCALER_DEMAND_FILE:-runtime/generated/autoscaler-demand.tsv}"
 DEMAND_EVENT_FILE="${DUNE_AUTOSCALER_DEMAND_EVENT_FILE:-runtime/generated/autoscaler-demand-events.tsv}"
@@ -557,25 +559,29 @@ get_idle_since() {
   awk -F '\t' -v key="$key" '$1 == key { print $2; found=1; exit } END { if (!found) exit 1 }' "$STATE_FILE"
 }
 
-set_idle_since() {
+set_idle_since() (
   local key="$1"
   local ts="$2"
+  local partition="$3" deadline="$4" observed="$5"
   local tmp
-  tmp="$(mktemp)"
+  flock -w 5 8 || exit 1
+  tmp="$(mktemp "${STATE_FILE}.tmp.XXXXXX")"
 
   awk -F '\t' -v key="$key" '$1 != key { print }' "$STATE_FILE" > "$tmp"
-  printf '%s\t%s\n' "$key" "$ts" >> "$tmp"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$key" "$ts" "$partition" "$deadline" "$observed" >> "$tmp"
   mv "$tmp" "$STATE_FILE"
-}
+) 8>"${STATE_FILE}.lock"
 
-clear_idle_since() {
+clear_idle_since() (
   local key="$1"
   local tmp
-  tmp="$(mktemp)"
+  get_idle_since "$key" >/dev/null || exit 0
+  flock -w 5 8 || exit 1
+  tmp="$(mktemp "${STATE_FILE}.tmp.XXXXXX")"
 
   awk -F '\t' -v key="$key" '$1 != key { print }' "$STATE_FILE" > "$tmp"
   mv "$tmp" "$STATE_FILE"
-}
+) 8>"${STATE_FILE}.lock"
 
 director_heal_get() {
   local key="$1"
@@ -1700,15 +1706,42 @@ map_requires_fresh_process() {
 }
 
 idle_seconds_for_map() {
-  local map="$1"
+  local map="$1" allow_override="${2:-1}"
   if map_requires_fresh_process "$map"; then
     # Hyper-V scales this activity down once it has no players.  Keep inbound
     # travel/reconnect protection in handle_idle_row, but add no idle timer
     # after those state checks say the process is genuinely empty.
     printf '0\n'
+  elif [ "$allow_override" = "1" ]; then
+    printf '%s\n' "${MAP_IDLE_OVERRIDES[$map]:-$IDLE_SECONDS}"
   else
     printf '%s\n' "$IDLE_SECONDS"
   fi
+}
+
+load_map_idle_overrides() {
+  local map seconds
+  MAP_IDLE_OVERRIDES=()
+  while IFS=$'\t' read -r map seconds; do
+    [[ "$map" =~ ^[[:alnum:]_:-]{1,80}$ ]] || continue
+    MAP_IDLE_OVERRIDES["$map"]="$seconds"
+  done < <(python3 - "$MAP_MODES_FILE" <<'PY'
+import json
+import re
+import sys
+from pathlib import Path
+
+try:
+    maps = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8")).get("maps", {})
+except (OSError, ValueError, AttributeError):
+    maps = {}
+if isinstance(maps, dict):
+    for name, policy in maps.items():
+        seconds = policy.get("idle_seconds") if isinstance(policy, dict) else None
+        if re.fullmatch(r"[A-Za-z0-9_:-]{1,80}", name) and type(seconds) is int and 30 <= seconds <= 3600:
+            print(f"{name}\t{seconds}")
+PY
+  )
 }
 
 overmap_active_maps() {
@@ -2031,19 +2064,21 @@ handle_idle_row() {
       ;;
   esac
 
-  local key idle_seconds
+  local key idle_seconds allow_override=1
   key="$(state_key "$map" "$server_id")"
-  idle_seconds="$(idle_seconds_for_map "$map")"
 
   # Always On maps are owned by the reconciler, not the idle lifecycle.  The
   # old path allowed the idle scanner to tear down empty Always On dimensions
   # after the grace period while the reconciler tried to put them back.
-  if ! map_is_dynamic "$map" && ! map_is_overmap_active "$map"; then
-    if [ "$map" != "PolarCap_1" ] || ! map_is_always_on "$map" || polar_world_is_pinned "$partition_id"; then
+  if ! map_is_dynamic "$map"; then
+    if map_is_overmap_active "$map"; then
+      allow_override=0
+    elif [ "$map" != "PolarCap_1" ] || ! map_is_always_on "$map" || polar_world_is_pinned "$partition_id"; then
       clear_idle_since "$key"
       return 0
     fi
   fi
+  idle_seconds="$(idle_seconds_for_map "$map" "$allow_override")"
 
   if [ "$connected_players" != "0" ] || [ "$effective_players" != "0" ] || ! [[ "${ready,,}" =~ ^(t|true|1|yes|y)$ ]] || ! [[ "${alive,,}" =~ ^(t|true|1|yes|y)$ ]]; then
     # Once the destination has observed its player, the inbound allocation
@@ -2077,42 +2112,47 @@ handle_idle_row() {
     fi
   fi
 
-  local now since age
-  now="$(date +%s)"
-
-  if ! map_requires_fresh_process "$map"; then
-    local remaining mode_elapsed
-    remaining="$(map_dynamic_grace_remaining "$map" | tr -d '[:space:]')"
-    if [ "${remaining:-0}" -gt 0 ] 2>/dev/null; then
-      # Count an already-empty map's idle time from the mode change.  Clearing
-      # this state here made an Always On -> Dynamic transition wait the mode
-      # grace and then a second full idle grace before it could despawn.
-      if ! get_idle_since "$key" >/dev/null 2>&1; then
-        mode_elapsed=$((DESPAWN_GRACE_SECONDS - remaining))
-        set_idle_since "$key" $((now - mode_elapsed))
-      fi
-      return 0
-    fi
-  fi
-
   if map_is_overmap_active "$map" && map_has_active_presence "Overmap"; then
     clear_idle_since "$key"
     return 0
   fi
 
-  if since="$(get_idle_since "$key" 2>/dev/null)"; then
-    age=$((now - since))
-  else
+  local now since age deadline
+  now="$(date +%s)"
+  since="$(get_idle_since "$key" 2>/dev/null || true)"
+  [[ "$since" =~ ^[1-9][0-9]*$ ]] || since=""
+
+  if ! map_requires_fresh_process "$map"; then
+    local remaining mode_elapsed mode_deadline
+    remaining="$(map_dynamic_grace_remaining "$map" | tr -d '[:space:]')"
+    if [ "${remaining:-0}" -gt 0 ] 2>/dev/null; then
+      # Count an already-empty map's idle time from the mode change.  Clearing
+      # this state here made an Always On -> Dynamic transition wait the mode
+      # grace and then a second full idle grace before it could despawn.
+      if [ -z "$since" ]; then
+        mode_elapsed=$((DESPAWN_GRACE_SECONDS - remaining))
+        since=$((now - mode_elapsed))
+      fi
+      deadline=$((since + idle_seconds))
+      mode_deadline=$((now + remaining))
+      [ "$deadline" -ge "$mode_deadline" ] || deadline="$mode_deadline"
+      set_idle_since "$key" "$since" "$partition_id" "$deadline" "$now"
+      return 0
+    fi
+  fi
+
+  if [ -z "$since" ]; then
     since="$now"
-    age=0
-    set_idle_since "$key" "$since"
     echo "IDLE map=$map server=$server_id players=0 effective=0 grace=${idle_seconds}s"
   fi
+  age=$((now - since))
 
   if [ "$age" -ge "$idle_seconds" ]; then
     echo "DESPAWN idle map=$map server=$server_id idle=${age}s"
     runtime/scripts/despawn-server.sh "$partition_id" --idle-confirmed || true
     clear_idle_since "$key"
+  else
+    set_idle_since "$key" "$since" "$partition_id" "$((since + idle_seconds))" "$now"
   fi
 }
 
@@ -2820,6 +2860,7 @@ scan_idle_servers() {
     standard) map_filter="and fs.map not in ('CB_Overland_S_06', 'CB_Story_DestroyedZanovar', 'CB_Story_OrbitalMonitor')" ;;
     *) echo "WARN invalid idle scan scope: $scope" >&2; return 1 ;;
   esac
+  if [ "$scope" = "standard" ]; then load_map_idle_overrides; fi
 
   dune_psql -At -F '|' -c "
     select

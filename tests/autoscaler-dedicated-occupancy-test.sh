@@ -166,6 +166,7 @@ SQL
 dune_psql() { docker exec "$CONTAINER" psql -U postgres -d postgres "$@"; }
 remember_server_id_map() { :; }
 ensure_isolated_story_spare() { :; }
+load_map_idle_overrides() { :; }
 handle_idle_row() { printf '%s|%s|%s|%s\n' "$1" "$2" "$8" "$9"; }
 scan_output="$(scan_idle_servers standard)"
 for partition in 27 43 44 45; do
