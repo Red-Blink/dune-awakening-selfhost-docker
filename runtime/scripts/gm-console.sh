@@ -290,7 +290,7 @@ newest = 0.0; files = []
 for root, _dirs, fnames in os.walk(src):
     for f in fnames:
         p = os.path.join(root, f)
-        if os.path.relpath(p, src).replace(os.sep, "/") == INI_ARC:
+        if os.path.relpath(p, src).replace(os.sep, "/") == INI_ARC or f.startswith(".gitignore"):
             continue
         try:
             newest = max(newest, os.stat(p).st_mtime); files.append(p)
