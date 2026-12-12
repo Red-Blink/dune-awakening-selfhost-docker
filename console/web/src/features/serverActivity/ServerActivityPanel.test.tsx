@@ -69,10 +69,25 @@ describe("Server Activity cheat flags", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Older Flags" }));
     await waitFor(() => expect(lastQuery().get("before")).toBe("2"));
     await screen.findByText("Item Duplicated on Vehicle Restore");
-    fireEvent.change(screen.getByLabelText("Character"), { target: { value: "5" } });
+    fireEvent.focus(screen.getByRole("combobox", { name: "Character" }));
+    fireEvent.click(screen.getByRole("option", { name: "Chani" }));
     await waitFor(() => expect(lastQuery().get("account")).toBe("5"));
     expect(lastQuery().get("before")).toBeNull();
     expect(lastQuery().get("type")).toBeNull();
+  });
+
+  it("searches from the character picker and applies the selected search result", async () => {
+    vi.mocked(api).mockImplementation(async (path) => {
+      if (String(path).includes("view=characters")) return { players: [{ id: "75", name: "Stilgar" }] } as never;
+      return flags as never;
+    });
+    render(<ServerActivityPanel />);
+    const picker = await screen.findByRole("combobox", { name: "Character" });
+    fireEvent.focus(picker);
+    fireEvent.change(picker, { target: { value: "stil" } });
+    fireEvent.click(await screen.findByRole("option", { name: "Stilgar" }));
+    await waitFor(() => expect(lastQuery().get("account")).toBe("75"));
+    expect(picker).toHaveValue("Stilgar");
   });
 
   it("explains when the game database has no cheat log", async () => {

@@ -196,7 +196,7 @@ async function hasCharacterNames(db) {
   return columns.has("account_id") && columns.has("character_name");
 }
 
-async function searchPlayers(db, query) {
+export async function searchPlayers(db, query) {
   if (!(await hasCharacterNames(db))) return [];
   return (await db.query(`
     select account_id::text as id, min(character_name) as name

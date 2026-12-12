@@ -2,11 +2,14 @@
 // (restart-history.jsonl, map-instance-history.jsonl). The scripts append from
 // outside this process, so following the file is the one mechanism that sees
 // every entry.
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 
 export function readJournalRows(file, normalize) {
-  if (!existsSync(file)) return [];
-  return readFileSync(file, "utf8").split(/\r?\n/).filter(Boolean).flatMap((line) => {
+  if (!file) return [];
+  let text;
+  try { text = readFileSync(file, "utf8"); }
+  catch (error) { if (error.code === "ENOENT") return []; throw error; }
+  return text.split(/\r?\n/).filter(Boolean).flatMap((line) => {
     try { return [normalize(JSON.parse(line))]; } catch { return []; }
   });
 }

@@ -82,6 +82,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/server/status":                    "server:read",
   "GET /api/server/performance":               "server:read",
   "GET /api/server/restart-history":           "server:read",
+  "DELETE /api/server/restart-history":        "admin:restart-history:clear",
   "GET /api/server/readiness":                 "server:read",
   "GET /api/server/ports":                     "server:read",
   "GET /api/server/services":                  "server:read",

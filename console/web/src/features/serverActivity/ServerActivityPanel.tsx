@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, ShieldAlert, Wallet } from "lucide-react";
 import { api } from "../../api/client";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
+import { ActivityCharacterFilter, type ActivityCharacter } from "./ActivityCharacterFilter";
 import "./serverActivity.css";
 
 const ACTIVITY_TABS: PageTab[] = [
@@ -131,6 +132,7 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
   const [reload, setReload] = useState(0);
   const [flagType, setFlagType] = useState("");
   const [minSeverity, setMinSeverity] = useState("");
+  const [flagCharacter, setFlagCharacter] = useState<ActivityCharacter | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ view, account, q: search });
@@ -167,7 +169,7 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
     setCursor("");
   }
   return <>
-    {view !== "transfers" && <div className="activity-filters">
+    {view !== "transfers" && view !== "cheat-flags" && <div className="activity-filters">
       <form onSubmit={filterPlayers} className="activity-inline-form">
         <label>Character Search <input value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)} /></label>
         <button type="submit" disabled={loading}>Search</button>
@@ -176,7 +178,12 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
         <option value="0">All Characters</option>
         {players.map((player) => <option key={`${player.id}-${player.name}`} value={player.id}>{player.name}</option>)}
       </select></label>
-      {view === "cheat-flags" && data && "flags" in data && data.supported && <>
+    </div>}
+    {view === "cheat-flags" && data && "flags" in data && data.supported && <div className="activity-cheat-filters">
+        <ActivityCharacterFilter players={players} selected={flagCharacter} onSelect={(player) => {
+          setFlagCharacter(player);
+          chooseAccount(player?.id ?? "0");
+        }} />
         <label>Severity <select disabled={loading} value={minSeverity} onChange={(event) => chooseSeverity(event.target.value)}>
           <option value="">All Severities</option>
           {MIN_SEVERITY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -186,7 +193,6 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
           {data.types.filter((row) => !minSeverity || atLeast(row.severity, minSeverity)).map((row) =>
             <option key={row.type} value={row.type}>{flagName(row.type)} ({displayAmount(row.count)})</option>)}
         </select></label>
-      </>}
     </div>}
     {loading && <p className="muted" role="status">Loading Server Activity…</p>}
     {!loading && error && <div role="alert" className="result-panel result-fail">{error}</div>}

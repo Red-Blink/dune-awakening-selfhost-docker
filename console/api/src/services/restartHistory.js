@@ -1,9 +1,13 @@
-import { appendFileSync, chmodSync, mkdirSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { execFile, execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
 import { readJournalRows, readJournalRowsSince } from "./jsonlJournal.js";
 
-const MAX_ROWS = 500;
-const MAX_FILE_BYTES = 2 * 1024 * 1024;
+const MAX_ROWS = 5000; // Shared with runtime/scripts/restart-history.sh.
+const DEFAULT_REPO = fileURLToPath(new URL("../../../../", import.meta.url));
+const execFileAsync = promisify(execFile);
 
 export function restartDescriptor(operation, payload = {}) {
   if (operation === "restartAll" || payload.restartMode === "stack") {
@@ -39,26 +43,43 @@ export function recordTaskRestart(config, task, payload = {}) {
     source: "Console",
     result: task.status === "succeeded" ? "Succeeded" : "Failed"
   };
-  appendRestartHistory(config.restartHistoryFile, row);
+  appendRestartHistory(config.restartHistoryFile, row, config.repoRoot);
   return row;
 }
 
-export function appendRestartHistory(file, row) {
-  mkdirSync(dirname(file), { recursive: true });
-  appendFileSync(file, `${JSON.stringify(normalizeRow(row))}\n`, { mode: 0o600 });
-  try { chmodSync(file, 0o600); } catch {}
-  if (statSync(file).size <= MAX_FILE_BYTES) return;
-  const rows = readRows(file).slice(-MAX_ROWS);
-  const temp = `${file}.tmp-${process.pid}`;
-  writeFileSync(temp, rows.map((entry) => JSON.stringify(entry)).join("\n") + (rows.length ? "\n" : ""), { mode: 0o600 });
-  renameSync(temp, file);
+function historyCommand(file, repoRoot, args) {
+  const script = resolve(repoRoot || DEFAULT_REPO, "runtime/scripts/restart-history.sh");
+  return ["bash", [existsSync(script) ? script : resolve(DEFAULT_REPO, "runtime/scripts/restart-history.sh"), ...args], {
+    env: { ...process.env, DUNE_RESTART_HISTORY_FILE: resolve(file) }, timeout: 7000
+  }];
 }
 
-export function readRestartHistory(config, { limit = 100 } = {}) {
+export function appendRestartHistory(file, row, repoRoot) {
+  try {
+    execFileSync(...historyCommand(file, repoRoot, ["append", JSON.stringify(normalizeRow(row))]));
+  } catch (error) {
+    throw new Error(error.stderr?.toString().trim() || "Could not update the restart history file.");
+  }
+}
+
+export async function clearRestartHistory(config) {
+  try {
+    await execFileAsync(...historyCommand(config.restartHistoryFile, config.repoRoot, ["clear"]));
+  } catch (error) {
+    throw new Error(error.stderr?.toString().trim() || "Could not clear the restart history file.");
+  }
+}
+
+export function readRestartHistory(config, { limit = 100, page = 1, scope = "all" } = {}) {
   const allRows = readRows(config.restartHistoryFile).slice(-MAX_ROWS).reverse();
-  const rows = allRows.slice(0, Math.max(1, Math.min(MAX_ROWS, Number(limit) || 100)));
+  const filtered = scope === "all" ? allRows : allRows.filter((row) => row.scope === scope);
+  const pageSize = Math.max(1, Math.min(MAX_ROWS, Math.trunc(Number(limit)) || 100));
+  const currentPage = Math.min(Math.max(1, Math.trunc(Number(page)) || 1), Math.max(1, Math.ceil(filtered.length / pageSize)));
   return {
-    rows,
+    rows: filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+    total: filtered.length,
+    page: currentPage,
+    pageSize,
     lastBattlegroupRestart: allRows.find((row) => row.scope === "battlegroup" && row.result === "Succeeded") || null
   };
 }

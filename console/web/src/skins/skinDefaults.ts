@@ -155,7 +155,7 @@ export const DEFAULT_PAGE_WIDGET_LAYOUTS: Record<string, PageWidgetLayoutConfig>
       { id: "database.controls", title: String("Database Access"), span: 12, hidden: false },
       { id: "database.tables", title: String("Tables & Row Preview"), span: 12, hidden: false },
       { id: "database.search", title: String("Global Column Search"), span: 6, hidden: false },
-      { id: "database.sql", title: String("Database Objects & SQL Console"), span: 6, hidden: false },
+      { id: "database.sql", title: String("Database Objects & SQL Console"), span: 12, hidden: false },
     ],
   },
   Players: {
