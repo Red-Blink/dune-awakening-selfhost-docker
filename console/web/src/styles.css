@@ -7159,6 +7159,12 @@ td .inline-action-result-wrap { flex: 1 0 100%; justify-content: flex-start; min
 .backups-loading, .backups-empty { color: var(--text-strong); padding-bottom: 16px; }
 .backup-table-actions { text-align: center; }
 .backup-table-actions .service-actions { justify-content: center; }
+/* Restore, download and delete always sit side by side: the column sizes to
+   its buttons and the other columns give way, whatever the skin or width. */
+.data-table th.backup-table-actions,
+.data-table td.backup-table-actions { width: 1%; white-space: nowrap; }
+.data-table td.backup-table-actions .service-actions { flex-wrap: nowrap; width: max-content; max-width: none; margin-inline: auto; }
+.data-table td.backup-table-actions .service-actions > * { flex: 0 0 auto; }
 .backup-table th, .backup-table td { vertical-align: middle; }
 .backup-select-column { width: 44px; min-width: 44px; text-align: center; }
 .backup-select-checkbox { display: inline-flex; align-items: center; justify-content: center; margin: 0; cursor: pointer; }
@@ -8965,8 +8971,9 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 
 .skin-preset-card {
   display: grid;
-  gap: 10px;
-  align-content: space-between;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 10px;
   padding: 14px;
   border: 1px solid var(--border-strong);
   border-radius: var(--skin-radius-md, 8px);
@@ -8991,11 +8998,28 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
   font-size: 15px;
 }
 
+.skin-preset-card-heading {
+  min-width: 0;
+}
+
 .skin-preset-card-top small {
   display: block;
   margin-top: 3px;
   color: var(--muted);
   font-size: 11px;
+}
+
+.skin-preset-card-top small.skin-preset-card-meta {
+  display: grid;
+  gap: 2px;
+}
+
+.skin-preset-card-meta > span {
+  overflow-wrap: anywhere;
+}
+
+.skin-preset-card-meta code {
+  white-space: nowrap;
 }
 
 .skin-preset-card p {
