@@ -63,12 +63,16 @@ describe("Server Activity cheat flags", () => {
 
   it("pages older flags and returns to the first page when a filter changes", async () => {
     render(<ServerActivityPanel />);
+    await screen.findByText("Item Duplicated on Vehicle Restore");
+    fireEvent.change(screen.getByLabelText("Flag Type"), { target: { value: "player_undermeshed" } });
+    await waitFor(() => expect(lastQuery().get("type")).toBe("player_undermeshed"));
     fireEvent.click(await screen.findByRole("button", { name: "Older Flags" }));
     await waitFor(() => expect(lastQuery().get("before")).toBe("2"));
     await screen.findByText("Item Duplicated on Vehicle Restore");
     fireEvent.change(screen.getByLabelText("Character"), { target: { value: "5" } });
     await waitFor(() => expect(lastQuery().get("account")).toBe("5"));
     expect(lastQuery().get("before")).toBeNull();
+    expect(lastQuery().get("type")).toBeNull();
   });
 
   it("explains when the game database has no cheat log", async () => {

@@ -139,6 +139,7 @@ test("Server Activity uses real PostgreSQL observations, retains transfer receip
 test("Server Activity cheat flags validate their filters", () => {
   assert.deepEqual(cheatFlagFilters(null, null), { type: "", minSeverity: "" });
   assert.deepEqual(cheatFlagFilters("player_died", "review"), { type: "player_died", minSeverity: "review" });
+  assert.deepEqual(cheatFlagFilters("Future_Flag-v2", "review"), { type: "Future_Flag-v2", minSeverity: "review" });
   for (const [type, severity] of [["DROP TABLE", null], ["x".repeat(65), null], [null, "critical"], [null, "toString"]]) {
     assert.equal(cheatFlagFilters(type, severity), null);
   }
@@ -167,7 +168,13 @@ test("Server Activity reads the game's cheat log with minimum severity, characte
 
     await db.query(`
       create table dune.accounts (id bigint primary key, "user" text not null);
-      insert into dune.accounts values (5, 'FLS-A');
+      insert into dune.accounts values (5, 'FLS-A');`);
+    const unnamed = await activityCheatFlagsView(db, "5", "", none, null);
+    assert.equal(unnamed.total, 2);
+    assert.equal(unnamed.flags[0].account_id, "5");
+    assert.equal(unnamed.flags[0].name, null);
+
+    await db.query(`
       create table dune.player_state (account_id bigint, character_name text);
       insert into dune.player_state values (5, 'Chani');`);
     view = await activityCheatFlagsView(db, "0", "", none, null);
@@ -198,5 +205,10 @@ test("Server Activity reads the game's cheat log with minimum severity, characte
     const older = await activityCheatFlagsView(db, "0", "", none, first.next);
     assert.deepEqual(older.flags.map((row) => row.type), ["player_died", "item_dup_on_restore_vbt", "player_undermeshed"]);
     assert.equal(older.next, null);
+
+    await db.query("alter type dune.cheattype add value 'constructor'");
+    await db.query("insert into dune.cheater_tracking (fls_id, cheat_type) values ('FLS-A', 'constructor')");
+    const future = await activityCheatFlagsView(db, "5", "", cheatFlagFilters("constructor", "review"), null);
+    assert.deepEqual(future.flags.map(({ type, severity }) => [type, severity]), [["constructor", "review"]]);
   });
 });

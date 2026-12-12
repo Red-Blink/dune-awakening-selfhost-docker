@@ -354,20 +354,20 @@ const CHEAT_FLAG_SEVERITY = {
 const SEVERITY_RANK = { info: 0, review: 1, high: 2 };
 const CHEAT_FLAG_PAGE_SIZE = 50;
 
-const cheatFlagSeverity = (type) => CHEAT_FLAG_SEVERITY[type] ?? "review";
+const cheatFlagSeverity = (type) => Object.hasOwn(CHEAT_FLAG_SEVERITY, type) ? CHEAT_FLAG_SEVERITY[type] : "review";
 
 export function cheatFlagFilters(type, minSeverity) {
   const cleanType = type ?? "";
   const cleanSeverity = minSeverity ?? "";
-  if (cleanType && !/^[a-z_]{1,64}$/.test(cleanType)) return null;
+  if (cleanType && !/^[a-zA-Z0-9_-]{1,64}$/.test(cleanType)) return null;
   if (cleanSeverity && !Object.hasOwn(SEVERITY_RANK, cleanSeverity)) return null;
   return { type: cleanType, minSeverity: cleanSeverity };
 }
 
 export async function activityCheatFlagsView(db, account, query, filters, before) {
   const players = await searchPlayers(db, query);
-  if (!(await tableExists(db, "cheater_tracking"))) return { supported: false, flags: [], types: [], next: null, players };
-  const hasAccounts = await tableExists(db, "accounts");
+  if (!(await tableExists(db, "cheater_tracking"))) return { supported: false, flags: [], types: [], total: 0, next: null, players };
+  const [hasAccounts, hasNames] = await Promise.all([tableExists(db, "accounts"), hasCharacterNames(db)]);
   // A character filter matches the account's FLS id; without dune.accounts it matches nothing.
   const forAccount = hasAccounts
     ? `($1::bigint = 0 or upper(ct.fls_id) in (select upper(a."user") from dune.accounts a where a.id = $1::bigint))`
@@ -384,10 +384,10 @@ export async function activityCheatFlagsView(db, account, query, filters, before
       ${hasAccounts ? "who.account_id, who.name" : "null::text as account_id, null::text as name"}
     from dune.cheater_tracking ct
     ${hasAccounts ? `left join lateral (
-      select a.id::text as account_id, nullif(p.character_name, '') as name
-      from dune.accounts a left join dune.player_state p on p.account_id = a.id
+      select a.id::text as account_id, ${hasNames ? "nullif(p.character_name, '')" : "null::text"} as name
+      from dune.accounts a ${hasNames ? "left join dune.player_state p on p.account_id = a.id" : ""}
       where upper(a."user") = upper(ct.fls_id)
-      order by p.character_name is null, p.character_name limit 1
+      order by name nulls last, a.id limit 1
     ) who on true` : ""}
     where ${forAccount}
       and (not $2::boolean or ct.cheat_type::text = any($3::text[]))

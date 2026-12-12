@@ -152,7 +152,11 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
   function filterPlayers(event: FormEvent) {
     event.preventDefault();
     setSearch(draft.trim());
-    setAccount("0");
+    chooseAccount("0");
+  }
+  function chooseAccount(value: string) {
+    setAccount(value);
+    setFlagType("");
     setCursor("");
   }
   function chooseSeverity(value: string) {
@@ -168,7 +172,7 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
         <label>Character Search <input value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)} /></label>
         <button type="submit" disabled={loading}>Search</button>
       </form>
-      <label>Character <select disabled={loading} value={account} onChange={(event) => { setAccount(event.target.value); setCursor(""); }}>
+      <label>Character <select disabled={loading} value={account} onChange={(event) => chooseAccount(event.target.value)}>
         <option value="0">All Characters</option>
         {players.map((player) => <option key={`${player.id}-${player.name}`} value={player.id}>{player.name}</option>)}
       </select></label>
@@ -180,7 +184,7 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
         <label>Flag Type <select disabled={loading} value={flagType} onChange={(event) => { setFlagType(event.target.value); setCursor(""); }}>
           <option value="">All Flag Types</option>
           {data.types.filter((row) => !minSeverity || atLeast(row.severity, minSeverity)).map((row) =>
-            <option key={row.type} value={row.type}>{FLAG_LABELS[row.type] ?? row.type} ({displayAmount(row.count)})</option>)}
+            <option key={row.type} value={row.type}>{flagName(row.type)} ({displayAmount(row.count)})</option>)}
         </select></label>
       </>}
     </div>}
@@ -211,7 +215,7 @@ const FLAG_LABELS: Record<string, string> = {
   player_died: "Player Died"
 };
 // A type from a newer game build has no label yet; show its raw name untranslated.
-const flagLabel = (type: string) => FLAG_LABELS[type] ?? <span data-no-translate>{type}</span>;
+const flagName = (type: string) => Object.hasOwn(FLAG_LABELS, type) ? FLAG_LABELS[type] : type;
 
 function CheatFlags({ data, cursor, onPage }: { data: CheatFlagsView; cursor: string; onPage: (id: string) => void }) {
   if (!data.supported) return <p className="activity-empty">This game database has no cheat log.</p>;
@@ -223,10 +227,12 @@ function CheatFlags({ data, cursor, onPage }: { data: CheatFlagsView; cursor: st
         rows={data.flags.map((row) => ({ id: row.id, cells: [
           <ActivityTime value={row.event_time} />,
           <div className="activity-table-lines">
-            {row.name ? <span data-no-translate>{row.name}</span> : <span>Unknown Character</span>}
-            <small className="muted" data-no-translate>{row.fls_id}</small>
+            {row.name ? <span data-no-translate>{row.name}</span> : <>
+              <span>Unknown Character</span>
+              <small className="muted" data-no-translate>{row.fls_id}</small>
+            </>}
           </div>,
-          flagLabel(row.type),
+          Object.hasOwn(FLAG_LABELS, row.type) ? flagName(row.type) : <span data-no-translate>{row.type}</span>,
           <span className={"activity-severity activity-severity-" + row.severity}>{SEVERITY_LABEL[row.severity]}</span>
         ] }))} />}
     {(cursor || data.next) && <div className="activity-pagination">{cursor && <button type="button" onClick={() => onPage("")}>Latest Flags</button>}
