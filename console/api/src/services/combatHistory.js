@@ -21,11 +21,13 @@ const SCHEMA_SQL = `
   );
   INSERT INTO dune_console_combat.combat_recorder_state(singleton) VALUES(true) ON CONFLICT DO NOTHING;`;
 
+export const DEATH_EVENT_KEY_SQL = `encode(sha256(convert_to(jsonb_build_array(
+  e.actor_id::text,extract(epoch FROM e.universe_time),e.map,e.partition_id,e.event_type,e.custom_data
+)::text,'UTF8')),'hex')`;
+
 const CAPTURE_SQL = `
   WITH raw AS (
-    SELECT encode(sha256(convert_to(jsonb_build_array(
-             e.actor_id::text,extract(epoch FROM e.universe_time),e.map,e.partition_id,e.event_type,e.custom_data
-           )::text,'UTF8')),'hex') AS event_key,
+    SELECT ${DEATH_EVENT_KEY_SQL} AS event_key,
            e.universe_time AS happened_at,left(coalesce(e.map,''),128) AS map,
            e.actor_id::text AS victim_id,
            substring(e.custom_data->>'m_KillerPlayerId' FROM '^!!act#([1-9][0-9]*)$') AS raw_killer_id,

@@ -7,6 +7,7 @@ import { actionForRoute } from "../src/actions.js";
 import { createApiKeyStore } from "../src/apiKeys.js";
 import { scopeAllowsAction, scopeCatalog } from "../src/apiKeyScopes.js";
 import { startTestConsole } from "../test-support/consoleHttp.js";
+import { createCombatHistory } from "../src/services/combatHistory.js";
 import { pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 import {
   activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, baseTransferCoins,
@@ -224,6 +225,67 @@ test("Server Activity cheat flags validate their filters", () => {
   for (const [type, severity] of [["DROP TABLE", null], ["x".repeat(65), null], [null, "critical"], [null, "toString"]]) {
     assert.equal(cheatFlagFilters(type, severity), null);
   }
+});
+
+test("Cheat Flags attach only unique account-matched deaths and preserve archived context when native events expire", async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "cheat_flag_context" }, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await db.query(`
+      create schema dune;
+      create table dune.accounts (id bigint primary key, "user" text);
+      insert into dune.accounts values (5, 'FLS-A'), (7, 'FLS-B');
+      create table dune.player_state (id bigint, player_controller_id bigint, account_id bigint, character_name text);
+      insert into dune.player_state values (1, 101, 5, 'Chani'), (2, 102, 7, 'Stilgar');
+      create table dune.cheater_tracking (
+        id serial primary key, event_time timestamptz not null, fls_id text not null, cheat_type text not null
+      );
+      create table dune.game_events (
+        actor_id bigint, universe_time timestamptz, map text, partition_id bigint, event_type integer,
+        custom_data jsonb, x float8, y float8, z float8
+      );
+      insert into dune.cheater_tracking (event_time, fls_id, cheat_type) values
+        ('2026-12-12T05:00:01Z', 'fls-a', 'player_died'),
+        ('2026-12-12T05:00:01Z', 'FLS-A', 'player_undermeshed'),
+        ('2026-12-12T05:10:00Z', 'FLS-A', 'died_in_no_dying_map'),
+        ('2026-12-12T05:20:00Z', 'FLS-A', 'player_died'),
+        ('2026-12-12T05:30:00Z', 'FLS-A', 'player_died'),
+        ('2026-12-12T05:30:01Z', 'FLS-A', 'player_died'),
+        ('2026-12-12T05:00:01Z', 'FLS-A', 'exchange_order_dupe'),
+        ('2026-12-12T05:40:00Z', 'FLS-A', 'player_undermeshed');
+      insert into dune.game_events values
+        (101, '2026-12-12T05:00:00.65Z', 'Survival_1', 11, 0,
+          '{"m_KillerType":"Player","m_KillerPlayerId":"!!act#102","m_DamageType":"Projectile"}', 11.25, -22, 33),
+        (102, '2026-12-12T05:00:01Z', 'Overmap', 22, 0,
+          '{"m_KillerType":"NPC"}', 1, 2, 3),
+        (101, '2026-12-12T05:10:01Z', 'PolarCap_1', 33, 0,
+          '{"m_KillerType":"Environment","m_DamageType":"None"}', 1, 2, 3),
+        (101, '2026-12-12T05:19:59Z', 'Survival_1', 11, 0, '{"m_KillerType":"NPC"}', 1, 2, 3),
+        (101, '2026-12-12T05:20:01Z', 'Survival_1', 11, 0, '{"m_KillerType":"Environment"}', 1, 2, 3),
+        (101, '2026-12-12T05:30:00Z', 'Survival_1', 11, 0, '{"m_KillerType":"NPC"}', 1, 2, 3),
+        (101, '2026-12-12T05:40:01Z', 'Survival_1', 11, 5, '{"m_KillerType":"NPC"}', 1, 2, 3),
+        (101, '2026-12-12T05:40:03Z', 'Survival_1', 11, 0, '{"m_KillerType":"NPC"}', 1, 2, 3);`);
+    const history = createCombatHistory(db);
+    await history.tick();
+    const getFlags = async () => new Map((await activityCheatFlagsView(db, "0", "", cheatFlagFilters(null, null), null))
+      .flags.map(({ id, death }) => [id, death]));
+    const flags = await getFlags();
+    assert.deepEqual(flags.get("1"), {
+      source: "game", time: new Date("2026-12-12T05:00:00.65Z"), map: "Survival_1", partitionId: "11",
+      coordinates: { x: 11.25, y: -22, z: 33 }, cause: "Player", damage: "Projectile", killer: "Stilgar", victim: "Chani"
+    });
+    assert.deepEqual(flags.get("2"), flags.get("1"));
+    assert.equal(flags.get("3").map, "PolarCap_1");
+    assert.equal(flags.get("3").damage, null);
+    for (const id of ["4", "5", "6", "7", "8"]) assert.equal(flags.get(id), null);
+
+    await db.query("delete from dune.game_events where event_type = 0 and actor_id = 101");
+    const archived = (await getFlags()).get("1");
+    assert.deepEqual(archived, { ...flags.get("1"), source: "combat", partitionId: null, coordinates: null, damage: null });
+
+    await db.query(`insert into dune.game_events values
+      (101, '2026-12-12T05:00:01Z', 'Overmap', 22, 0, '{"m_KillerType":"NPC"}', 1, 2, 3)`);
+    assert.equal((await getFlags()).get("1"), null, "conflicting native and archived deaths must stay unlinked");
+  });
 });
 
 test("Server Activity reads the game's cheat log with minimum severity, character filters and paging", async (t) => {

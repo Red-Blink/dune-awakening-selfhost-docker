@@ -122,6 +122,34 @@
 .activity-character-options li svg { flex-shrink: 0; color: var(--accent); }
 .activity-character-options p { padding: 8px 12px; color: var(--muted); font-size: .85rem; }
 
+.activity-flag-context-button { white-space: nowrap; }
+
+.activity-flag-dialog {
+  width: min(480px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+.activity-flag-dialog:not([open]) { display: none; }
+.activity-flag-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+.activity-flag-dialog-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .35rem .65rem;
+}
+.activity-flag-dialog h4 {
+  border-top: 1px solid var(--border);
+  padding-top: .75rem;
+}
+.activity-flag-dialog dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+  gap: .45rem .85rem;
+}
+.activity-flag-dialog dt { color: var(--muted); }
+.activity-flag-dialog dd { margin: 0; overflow-wrap: anywhere; }
+.activity-flag-dialog code { font-size: .82rem; white-space: normal; }
+
 @container server-activity (max-width: 570px) {
   .activity-cheat-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .activity-character-filter { grid-column: 1 / -1; }

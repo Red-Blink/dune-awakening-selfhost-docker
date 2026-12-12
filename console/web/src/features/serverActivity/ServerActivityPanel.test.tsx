@@ -24,6 +24,16 @@ const flags = {
 
 const lastQuery = () => new URLSearchParams(String(vi.mocked(api).mock.calls.at(-1)![0]).split("?")[1]);
 
+function mockNativeDialog() {
+  // jsdom does not implement the native dialog top layer.
+  const prototype = HTMLDialogElement.prototype;
+  for (const [name, open] of [["showModal", true], ["close", false]] as const) {
+    const original = Object.getOwnPropertyDescriptor(prototype, name);
+    Object.defineProperty(prototype, name, { configurable: true, value(this: HTMLDialogElement) { this.open = open; } });
+    onTestFinished(() => { if (original) Object.defineProperty(prototype, name, original); else Reflect.deleteProperty(prototype, name); });
+  }
+}
+
 describe("Server Activity wallet alerts", () => {
   beforeEach(() => {
     vi.resetAllMocks();
@@ -31,11 +41,7 @@ describe("Server Activity wallet alerts", () => {
   });
 
   it("links the exact interval to its recorded transactions and groups a sole contributor", async () => {
-    // jsdom does not implement the native dialog top layer.
-    const prototype = HTMLDialogElement.prototype;
-    const original = Object.getOwnPropertyDescriptor(prototype, "showModal");
-    Object.defineProperty(prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.open = true; } });
-    onTestFinished(() => { if (original) Object.defineProperty(prototype, "showModal", original); else Reflect.deleteProperty(prototype, "showModal"); });
+    mockNativeDialog();
     const from = "2026-12-12T04:03:00.123456Z";
     const to = "2026-12-12T05:03:00.123456Z";
     const player = {
@@ -99,6 +105,52 @@ describe("Server Activity cheat flags", () => {
     const unknown = screen.getByText("FLS-GONE").closest("tr") as HTMLElement;
     expect(within(unknown).getByText("Unknown Character")).toBeInTheDocument();
     expect(within(unknown).getByText("brand_new_flag").closest("[data-no-translate]")).not.toBeNull();
+  });
+
+  it("opens flag context in one dialog outside the table and preserves the distinct death sources", async () => {
+    mockNativeDialog();
+    const death = {
+      source: "game", time: "2026-12-11T17:00:00.500Z", map: "Survival_1", partitionId: "11",
+      coordinates: { x: 11.25, y: -22, z: 33 }, cause: "Player", damage: "Projectile", killer: "<b>Stilgar</b>", victim: "Chani"
+    };
+    vi.mocked(api).mockResolvedValue({ ...flags, flags: [
+      { ...flags.flags[0], id: "5", type: "player_died", death },
+      { ...flags.flags[0], id: "6", type: "player_undermeshed", death },
+      { ...flags.flags[0], id: "7", type: "died_in_no_dying_map", death: { ...death, source: "combat", coordinates: null, cause: "NPC", killer: null } },
+      { ...flags.flags[0], id: "8", type: "player_undermeshed" }
+    ] });
+    const { container } = render(<ServerActivityPanel />);
+    const table = await screen.findByRole("table", { name: "Cheat Flags" });
+    const deathRow = within(table).getByRole("cell", { name: /^Player Died$/ }).closest("tr")!;
+    const nativeButton = within(deathRow).getByRole("button", { name: "View Details" });
+    expect(nativeButton).toHaveAttribute("aria-haspopup", "dialog");
+    fireEvent.click(nativeButton);
+    const detail = await screen.findByRole("dialog", { name: "Flag Details" });
+    expect(detail).toHaveAttribute("open");
+    expect(table).not.toContainElement(detail);
+    expect(deathRow).not.toHaveTextContent("Death Coordinates");
+    expect(within(detail).getByText("Matched Death Record")).toBeVisible();
+    expect(within(detail).getByText("Death Coordinates")).toBeVisible();
+    expect(within(detail).getByText("X 11.25 · Y -22 · Z 33")).toBeVisible();
+    expect(within(detail).getByText("Projectile")).toBeVisible();
+    expect(within(detail).getByText("· <b>Stilgar</b>").closest("[data-no-translate]")).not.toBeNull();
+    expect(container.querySelector("b")).toBeNull();
+    fireEvent.click(within(detail).getByRole("button", { name: "Close dialog" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const nearby = within(table).getAllByRole("cell", { name: /^Fell Under the Map$/ })[0].closest("tr")!;
+    fireEvent.click(within(nearby).getByRole("button", { name: "View Details" }));
+    const nearbyDialog = await screen.findByRole("dialog", { name: "Flag Details" });
+    expect(within(nearbyDialog).getByText("Nearby Death")).toBeVisible();
+    expect(within(nearbyDialog).getByText("This location is from the nearby death record. The game flag has no location.")).toBeVisible();
+    fireEvent(nearbyDialog, new Event("cancel", { cancelable: true }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const archived = screen.getByText("Died Where Death Is Disabled").closest("tr")!;
+    fireEvent.click(within(archived).getByRole("button", { name: "View Details" }));
+    const archiveDialog = await screen.findByRole("dialog", { name: "Flag Details" });
+    expect(within(archiveDialog).getByText("Retained Combat History")).toBeVisible();
+    expect(within(archiveDialog).getByText("Unavailable")).toBeVisible();
+    const noMatch = within(table).getByText("No Matching Death Record").closest("tr")!;
+    expect(within(noMatch).queryByRole("button")).toBeNull();
   });
 
   it("treats severity as a minimum and narrows the flag types to match", async () => {

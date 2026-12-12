@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, ShieldAlert, Wallet, X } from "lucide-react";
 import { api } from "../../api/client";
 import { ExchangeTransactionsTab } from "../exchange/ExchangeTransactionsTab";
+import { friendlyMapName } from "../maps/mapNames";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { ActivityCharacterFilter, type ActivityCharacter } from "./ActivityCharacterFilter";
 import "./serverActivity.css";
@@ -68,9 +69,30 @@ type SessionsView = {
   progression: (Sample & { xp: string | null; level: number | null; xp_change: string | null; credits_change: string | null })[];
 };
 type FlagSeverity = "info" | "review" | "high";
+type FlagDeathContext = {
+  source: "game" | "combat";
+  time: string;
+  map: string | null;
+  partitionId: string | null;
+  coordinates: { x: number; y: number; z: number } | null;
+  cause: string | null;
+  damage: string | null;
+  killer: string | null;
+  victim: string | null;
+};
+type FlagRow = {
+  id: string;
+  event_time: string;
+  fls_id: string;
+  type: string;
+  severity: FlagSeverity;
+  account_id: string | null;
+  name: string | null;
+  death?: FlagDeathContext | null;
+};
 type CheatFlagsView = {
   supported: boolean;
-  flags: { id: string; event_time: string; fls_id: string; type: string; severity: FlagSeverity; account_id: string | null; name: string | null }[];
+  flags: FlagRow[];
   types: { type: string; count: number; severity: FlagSeverity }[];
   total: number;
   next: string | null;
@@ -81,6 +103,8 @@ type ActivityData = TransferView | EconomyView | SessionsView | CheatFlagsView;
 const numberFormat = new Intl.NumberFormat();
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const clockFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+const eventTimeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "medium" });
+const coordinateFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, useGrouping: false });
 const displayAmount = (value: string | number | bigint) => numberFormat.format(typeof value === "string" ? BigInt(value) : value);
 const signedAmount = (value: string | bigint) => (BigInt(value) > 0n ? "+" : "") + displayAmount(value);
 const duration = (seconds: number) => `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
@@ -237,26 +261,93 @@ const FLAG_LABELS: Record<string, string> = {
 // A type from a newer game build has no label yet; show its raw name untranslated.
 const flagName = (type: string) => Object.hasOwn(FLAG_LABELS, type) ? FLAG_LABELS[type] : type;
 
+const DEATH_CAUSES: Record<string, string> = {
+  Player: "Player",
+  NPC: "NPC",
+  Environment: "Environment",
+  ShaiHulud: "Sandworm",
+  Sandstorm: "Sandstorm",
+  Quicksand: "Quicksand"
+};
+
+function CheatFlagDetails({ row, death, onClose }: { row: FlagRow; death: FlagDeathContext; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const nearby = row.type === "player_undermeshed";
+  const map = death.map ? friendlyMapName(death.map) : null;
+  const cause = death.cause && Object.hasOwn(DEATH_CAUSES, death.cause) ? DEATH_CAUSES[death.cause] : death.cause;
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+
+  function dismiss() {
+    dialog.current?.close();
+    onClose();
+  }
+
+  return <dialog ref={dialog} className="confirm-modal activity-flag-dialog" aria-label="Flag Details"
+    onCancel={(event) => { event.preventDefault(); dismiss(); }}>
+    <div className="confirm-modal-title">
+      <h3>Flag Details</h3>
+      <button type="button" className="icon-action" aria-label="Close dialog" onClick={dismiss}><X size={18} /></button>
+    </div>
+    <div className="activity-flag-dialog-header">
+      <strong>{flagName(row.type)}</strong>
+      <span className={`activity-severity activity-severity-${row.severity}`}>{SEVERITY_LABEL[row.severity]}</span>
+    </div>
+    <dl>
+      <dt>Character</dt><dd data-no-translate>{(!nearby && death.victim) || row.name || row.fls_id}</dd>
+      <dt>Recorded</dt><dd><time dateTime={row.event_time}>{eventTimeFormat.format(new Date(row.event_time))}</time></dd>
+    </dl>
+    <h4>{nearby ? "Nearby Death" : "Matched Death Record"}</h4>
+    <dl>
+      <dt>Death Recorded</dt><dd><time dateTime={death.time}>{eventTimeFormat.format(new Date(death.time))}</time></dd>
+      {nearby && death.victim && <><dt>Victim</dt><dd data-no-translate>{death.victim}</dd></>}
+      <dt>Map</dt><dd><span title={death.map ?? undefined}>{map || "Unknown Map"}</span>{death.partitionId && <small className="muted"> · <span>Partition</span> {death.partitionId}</small>}</dd>
+      <dt>Death Coordinates</dt><dd>{death.coordinates
+        ? <code dir="ltr">X {coordinateFormat.format(death.coordinates.x)} · Y {coordinateFormat.format(death.coordinates.y)} · Z {coordinateFormat.format(death.coordinates.z)}</code>
+        : <span className="muted">Unavailable</span>}</dd>
+      <dt>Cause</dt><dd>{cause || "Unknown"}{death.killer && <strong data-no-translate> · {death.killer}</strong>}</dd>
+      {death.damage && <><dt>Damage Type</dt><dd data-no-translate>{death.damage}</dd></>}
+      <dt>Source</dt><dd>{death.source === "game" ? "Game Death Events" : "Retained Combat History"}</dd>
+    </dl>
+    {nearby && <small className="muted">This location is from the nearby death record. The game flag has no location.</small>}
+  </dialog>;
+}
+
 function CheatFlags({ data, cursor, onPage }: { data: CheatFlagsView; cursor: string; onPage: (id: string) => void }) {
+  const [selectedFlag, setSelectedFlag] = useState<FlagRow | null>(null);
   if (!data.supported) return <p className="activity-empty">This game database has no cheat log.</p>;
   return <>
     <p className="muted">The game records these flags itself. A flag marks an event for review and is not proof of cheating.</p>
     <p className="muted"><span>Matching Flags</span> <strong>{displayAmount(data.total)}</strong></p>
     {!data.flags.length ? <p className="activity-empty">No cheat flags match these filters.</p>
-      : <ActivityTable label="Cheat Flags" columns={[{ label: "Recorded" }, { label: "Character" }, { label: "Flag Type" }, { label: "Severity" }]}
-        rows={data.flags.map((row) => ({ id: row.id, cells: [
-          <ActivityTime value={row.event_time} />,
-          <div className="activity-table-lines">
-            {row.name ? <span data-no-translate>{row.name}</span> : <>
-              <span>Unknown Character</span>
-              <small className="muted" data-no-translate>{row.fls_id}</small>
-            </>}
-          </div>,
-          Object.hasOwn(FLAG_LABELS, row.type) ? flagName(row.type) : <span data-no-translate>{row.type}</span>,
-          <span className={"activity-severity activity-severity-" + row.severity}>{SEVERITY_LABEL[row.severity]}</span>
-        ] }))} />}
+      : <ActivityTable label="Cheat Flags" columns={[{ label: "Recorded" }, { label: "Character" }, { label: "Flag Type" }, { label: "Severity" }, { label: "Context" }]}
+        rows={data.flags.map((row) => {
+          const name = (row.type === "player_undermeshed" ? null : row.death?.victim) || row.name;
+          return {
+            id: row.id,
+            cells: [
+              <ActivityTime value={row.event_time} />,
+              <div className="activity-table-lines">
+                {name ? <span data-no-translate>{name}</span> : <>
+                  <span>Unknown Character</span>
+                  <small className="muted" data-no-translate>{row.fls_id}</small>
+                </>}
+              </div>,
+              Object.hasOwn(FLAG_LABELS, row.type) ? flagName(row.type) : <span data-no-translate>{row.type}</span>,
+              <span className={"activity-severity activity-severity-" + row.severity}>{SEVERITY_LABEL[row.severity]}</span>,
+              row.death
+                ? <button type="button" className="secondary activity-flag-context-button" aria-haspopup="dialog" onClick={() => setSelectedFlag(row)}>View Details</button>
+                : <small className="muted">
+                  {row.type === "player_undermeshed" || row.type === "player_died" || row.type === "died_in_no_dying_map"
+                    ? "No Matching Death Record" : "No Details Recorded"}
+                </small>
+            ]
+          };
+        })} />}
     {(cursor || data.next) && <div className="activity-pagination">{cursor && <button type="button" onClick={() => onPage("")}>Latest Flags</button>}
       {data.next && <button type="button" onClick={() => onPage(data.next!)}>Older Flags</button>}</div>}
+    {selectedFlag?.death && <CheatFlagDetails row={selectedFlag} death={selectedFlag.death} onClose={() => setSelectedFlag(null)} />}
   </>;
 }
 

@@ -1,6 +1,7 @@
 import { columnsFor, currencyStorageMode, tableExists } from "../duneDb.js";
 import { xpToLevel } from "../duneDb/presentation.js";
 import { exchangeActivityForWalletAlerts } from "./exchangeHistory.js";
+import { cheatFlagDeathContext } from "./cheatFlagContext.js";
 
 const DEFAULT_LIMIT = "1000000";
 const ROLES = new Set(["owner", "admin"]);
@@ -422,7 +423,9 @@ export async function activityCheatFlagsView(db, account, query, filters, before
       and ($4::bigint is null or ct.id < $4::bigint)
     order by ct.id desc limit ${CHEAT_FLAG_PAGE_SIZE + 1}`,
   [account, filtered, selected.map((row) => row.type), before]);
-  const flags = rows.rows.slice(0, CHEAT_FLAG_PAGE_SIZE).map((row) => ({ ...row, severity: cheatFlagSeverity(row.type) }));
+  const page = rows.rows.slice(0, CHEAT_FLAG_PAGE_SIZE);
+  const context = await cheatFlagDeathContext(db, page);
+  const flags = page.map((row) => ({ ...row, severity: cheatFlagSeverity(row.type), death: context.get(row.id) ?? null }));
   return {
     supported: true,
     flags,
