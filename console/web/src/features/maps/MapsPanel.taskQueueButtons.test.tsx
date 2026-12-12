@@ -569,6 +569,67 @@ it("filters to running maps and shows group values only while a group is collaps
   expect(screen.queryByRole("button", { name: "About status Ready" })).toBeNull();
 });
 
+it("counts Wind Pass once in Overland Sites when two of its server instances are running", async () => {
+  const api = stubMapsApi();
+  const stopped = ["CB_Overland_M_01", "CB_Overland_S_04", "CB_Overland_S_06", "CB_Overland_S_07"];
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [
+      ...stopped.map((map) => ({ map, status: "Not Running", mode: "Dynamic" })),
+      { map: "CB_Overland_S_08", status: "Ready", mode: "Dynamic" }
+    ] }) },
+    services: { stdout: [
+      "45 | CB_Overland_S_08 | 0 | Wind Pass | wind-pass-45 | 7780 | 7890 | t | t",
+      "46 | CB_Overland_S_08 | 1 | Wind Pass | wind-pass-46 | 7781 | 7891 | t | t"
+    ].join("\n") },
+    readiness: { stdout: "" }
+  });
+  api.liveMemory.mockResolvedValue({ rows: [45, 46].map((id) => ({
+    container: `dune-server-cb-overland-s-08-${id}`, map: "CB_Overland_S_08",
+    usedBytes: 1024 ** 3, limitBytes: 4 * 1024 ** 3, percent: 25, raw: ""
+  })) });
+  renderMapsPanel();
+
+  const header = await screen.findByRole("button", { name: /Overland Sites/ });
+  const group = header.closest("tr") as HTMLElement;
+  const windPass = screen.getByText("Wind Pass").closest("tr") as HTMLElement;
+  expect(within(windPass).getByText(/^Ready$/i)).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "About status Not Running" })).toHaveLength(4);
+  await waitFor(() => expect(screen.getByText("Server Instances Running").parentElement).toHaveTextContent("2across 1 map"));
+  expect(within(group).getByText("1 running")).toBeVisible();
+
+  fireEvent.click(header);
+  expect(within(group).getByText("1 running")).toBeVisible();
+  expect(within(group).getByText("2.0 GB / 8.0 GB")).toBeVisible();
+});
+
+it("counts a visible Polar Sink world that is loading before its first memory sample", async () => {
+  const api = stubMapsApi();
+  api.status.mockResolvedValue({
+    maps: { stdout: JSON.stringify({ maps: [{ map: "PolarCap_1", status: "Loading", mode: "Dynamic" }] }) },
+    services: { stdout: [
+      "69 | PolarCap_1 | 0 | PolarCap_1_0 | | | | f | f",
+      "71 | PolarCap_1 | 1 | PolarCap_1_1 | a2 | 7780 | 7890 | f | t"
+    ].join("\n") },
+    readiness: { stdout: "" }
+  });
+  api.sietches.mockResolvedValue({ stdout: "PolarCap_1 2 1 6Gi Shared Worlds", exitCode: 0 });
+  renderMapsPanel();
+
+  const parent = (await screen.findByText("Polar Sink")).closest("tr") as HTMLElement;
+  const child = screen.getByText("Polar Sink World 2").closest("tr") as HTMLElement;
+  const header = screen.getByRole("button", { name: /Large Worlds/ });
+  const group = header.closest("tr") as HTMLElement;
+  expect(within(parent).getByRole("button", { name: "About status Not Running" })).toBeVisible();
+  expect(within(child).getByRole("button", { name: "About status Loading" })).toBeVisible();
+  expect(within(group).getByText("1 running")).toBeVisible();
+
+  fireEvent.click(header);
+  expect(within(group).getByText("Waiting for Sample")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: /^Running Only/ }));
+  expect(screen.getByText("Polar Sink World 2")).toBeVisible();
+  expect(within(group).getByText("1 running")).toBeVisible();
+});
+
 it("finds a map by the name of one of its Sietches", async () => {
   stubMapsApi();
   renderMapsPanel();
