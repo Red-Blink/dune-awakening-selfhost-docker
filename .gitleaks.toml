@@ -29,6 +29,10 @@
   # key name next to a high-entropy value. The file holds game identifiers only, no credentials. Anchored to this one path.
   paths = [
     '''(^|/)console/web/src/features/players/researchRowPictures\.json$''',
+    # Preview fixture of the GM Ingame Console command catalog. Its "key" fields are command and option ids such as
+    # coriolis_stage2, which the generic-api-key rule reads as a key name next to a value. The file holds made-up
+    # preview data only, no credentials. Anchored to this one path.
+    '''(^|/)console/web/preview/data/gmConsoleCatalog\.json$''',
   ]
 
 # NOTE: tests/db-system-backup-test.sh's synthetic secret fixtures

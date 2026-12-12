@@ -1,5 +1,5 @@
 import { Fragment, lazy, useCallback, useEffect, useRef, useState } from "react";
-import { Activity, Archive, Bug, Building2, Car, CircleHelp, Database, Download, ExternalLink, FileText, Gift, Globe, Heart, Home, Landmark, LayoutDashboard, Map as MapIcon, Menu, MessageCircle, PackagePlus, RefreshCw, Server, Settings, Shield, Sparkles, Store, Users, X } from "lucide-react";
+import { Activity, Archive, Bug, Building2, Car, CircleHelp, Database, Download, ExternalLink, FileText, FlaskConical, Gift, Globe, Heart, Home, Landmark, LayoutDashboard, Map as MapIcon, Menu, MessageCircle, PackagePlus, RefreshCw, Server, Settings, Shield, Sparkles, Store, Users, X } from "lucide-react";
 import { api, AUTH_SESSION_EXPIRED_EVENT, AUTH_SESSION_EXPIRED_MESSAGE, post, setCsrfToken } from "./api/client";
 import { setServerPorts, setAdminPort, type ServerPorts } from "./api/serverPorts";
 import { serverApi, type RestartQueueTarget } from "./api/server";
@@ -46,7 +46,7 @@ import { ConsoleLanguageObserver } from "./features/language/ConsoleLanguageObse
 // The array is the source of truth (not just a type-level union) so restoring
 // a persisted tab (see loadPersistedTab below) can validate against the real,
 // current list at runtime instead of a hand-duplicated copy that could drift.
-export const ALL_TABS = ["Home", "Server Control", "Services", "Players", "Guilds", "Bases", "Vehicles", "Exchange", "Landsraad", "Admin Tools", "Server Activity", "Live Map", "Maps", "Care Package", "Addons", "Language", "Database", "Storage", "Backups", "Logs", "Chat", "Updates", "Settings"] as const;
+export const ALL_TABS = ["Home", "Server Control", "Services", "Players", "Guilds", "Bases", "Vehicles", "Exchange", "Landsraad", "Admin Tools", "Server Activity", "Live Map", "Maps", "Care Package", "Addons", "Language", "Database", "Storage", "Backups", "Logs", "Chat", "Updates", "Settings", "Experimental Features"] as const;
 // Exported so a panel routing to another tab types its destination against the
 // real list rather than `string`. Type-only, so a panel importing it back does
 // not create a runtime cycle.
@@ -109,6 +109,7 @@ const ServerActivityPanel = lazy(() => import("./features/serverActivity/ServerA
 const BasesPage = lazy(() => import("./features/bases/BasesPage").then((module) => ({ default: module.BasesPage })));
 const BackupsPanel = lazy(() => import("./features/backups/BackupsPanel").then((module) => ({ default: module.BackupsPanel })));
 const CarePackagePanel = lazy(() => import("./features/carePackage/CarePackagePanel").then((module) => ({ default: module.CarePackagePanel })));
+const ExperimentalFeaturesPanel = lazy(() => import("./features/experimental/ExperimentalFeaturesPanel").then((module) => ({ default: module.ExperimentalFeaturesPanel })));
 const DatabasePanel = lazy(() => import("./features/database/DatabasePanel").then((module) => ({ default: module.DatabasePanel })));
 const GuildsPanel = lazy(() => import("./features/guilds/GuildsPanel").then((module) => ({ default: module.GuildsPanel })));
 const LogsPanel = lazy(() => import("./features/logs/LogsPanel").then((module) => ({ default: module.LogsPanel })));
@@ -346,7 +347,8 @@ const navGroups: { title: string; items: { tab: Tab; icon: React.ReactNode }[] }
       { tab: "Updates", icon: <RefreshCw size={18} /> },
       { tab: "Logs", icon: <FileText size={18} /> },
       { tab: "Chat", icon: <MessageCircle size={18} /> },
-      { tab: "Settings", icon: <Settings size={18} /> }
+      { tab: "Settings", icon: <Settings size={18} /> },
+      { tab: "Experimental Features", icon: <FlaskConical size={18} /> }
     ]
   },
   {
@@ -1005,6 +1007,15 @@ export function App() {
         </div>
       );
     }
+    if (prefix === "experimental") {
+      return (
+        <div className={`skin-embedded-source skin-embedded-single-${widgetId.replace(".", "-")}`}>
+          <LazyTabBoundary label="Loading Experimental Features">
+            <ExperimentalFeaturesPanel confirmAction={confirmDialog} />
+          </LazyTabBoundary>
+        </div>
+      );
+    }
     if (prefix === "admin") {
       return (
         <div className={`skin-embedded-source skin-embedded-single-${widgetId.replace(".", "-")}`}>
@@ -1342,6 +1353,7 @@ export function App() {
           publicListingUrl={publicDirectoryStatus?.serverId ? publicServerListingUrl(publicDirectoryStatus.serverId) : undefined}
           confirmAction={confirmDialog}
         /></LazyTabBoundary>}
+        {!redeploySetupOpen && !activeCustomDashboard && tab === "Experimental Features" && <LazyTabBoundary label="Loading Experimental Features"><ExperimentalFeaturesPanel confirmAction={confirmDialog} /></LazyTabBoundary>}
         </CrossPageWidgetRendererContext.Provider>
         {!redeploySetupOpen && tab !== "Maps" && <TaskProgress task={task} onDismiss={() => setTask(null)} />}
         <AppFooter />
