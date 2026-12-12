@@ -27,7 +27,8 @@ chmod 0755 "$VAULT"
 install -m 0755 "$SO_FILE" "$VAULT/libdune_fls_gm_gate.so"
 install -m 0644 "$SCRIPT_DIR/fls_gm_gate.c"          "$VAULT/fls_gm_gate.c"
 install -m 0755 "$SCRIPT_DIR/build-and-stage.sh"     "$VAULT/build-and-stage.sh"
-install -m 0644 "$SCRIPT_DIR/fls-gm-whitelist.txt"   "$VAULT/fls-gm-whitelist.txt"
+# The vault copy mirrors the live allow-list; seed it only on the first install.
+[ -e "$VAULT/fls-gm-whitelist.txt" ] || install -m 0644 "$SCRIPT_DIR/fls-gm-whitelist.txt" "$VAULT/fls-gm-whitelist.txt"
 if [ -f "$SCRIPT_DIR/offsets.conf" ]; then
     install -m 0644 "$SCRIPT_DIR/offsets.conf"       "$VAULT/offsets.conf"
     sed -i 's/\r$//' "$VAULT/offsets.conf"

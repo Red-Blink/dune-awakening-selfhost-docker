@@ -80,7 +80,7 @@ export type GmRelayEntry = {
 
 // A player's relay helper that recently polled the console. fls is null when
 // the client could not be matched to a whitelisted player.
-export type GmRelayClient = { fls: string | null; name: string | null; via: "fls" | "name" | null; at: number; secondsAgo: number };
+export type GmRelayClient = { fls: string | null; name: string | null; via: "token" | "rejected" | null; at: number; secondsAgo: number };
 
 export const gmConsoleApi = {
   status: () => api<GmConsoleStatus>("/api/gm-console/status"),
@@ -97,5 +97,5 @@ export const gmConsoleApi = {
   relayRecent: () => api<{ ok: boolean; entries: GmRelayEntry[]; clients?: GmRelayClient[] }>("/api/gm-console/relay/recent"),
   relay: (target: string, key: string, action: "on" | "off", params: GmRelayParamValues = {}) =>
     post<{ ok: boolean; entry?: GmRelayEntry; message?: string; error?: string }>("/api/gm-console/relay", { target, key, action, params }),
-  downloadClient: () => apiDownload("/api/gm-console/client-files.zip"),
+  downloadClient: (fls: string) => apiDownload(`/api/gm-console/client-files.zip?fls=${encodeURIComponent(fls)}`),
 };

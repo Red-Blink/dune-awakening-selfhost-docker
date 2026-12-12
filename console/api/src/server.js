@@ -36,7 +36,7 @@ import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantGroups,
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, readRawBody, streamRequestToFile } from "./httpSafety.js";
-import { ackRelay, getRelayCatalog, publicCatalog, clientIni, createWindowLimiter, enqueueRelay, flsForCharacterName, listRelayClients, normalizeFls, noteRelayClient, parseAckBody, pollRelay, recentRelays, relayToken, relayUrlFromRequest, serverTaskFor, tokenMatches } from "./gmRelay.js";
+import { ackRelay, getRelayCatalog, publicCatalog, clientIni, createWindowLimiter, enqueueRelay, listRelayClients, normalizeFls, noteRelayClient, parseAckBody, playerRelayToken, pollRelay, readWhitelist, recentRelays, relayFlsFromToken, relayUrlFromRequest, serverTaskFor } from "./gmRelay.js";
 import { buildMapStatusResponse, buildMapsListResponse, buildServerStatusResponse, parseBackupAutoStatus, parseBackupListRows, parseSystemBackupAutoStatus } from "./statusParsers.js";
 import { assertInstalledAddonPermission, fetchCommunityAddons, installCommunityAddon, installedAddonContentPath, listInstalledAddons, removeInstalledAddon, setInstalledAddonEnabled, syncInstalledAddonLifecycle, updateCommunityAddon } from "./addons.js";
 import { ADDON_TEST_PREVIEW_PATH, createAddonTesting, TEST_ADDON_ACTIONS } from "./services/addonTesting.js";
@@ -1702,7 +1702,7 @@ async function handleApi(req, res) {
   if (path === "/api/gm-console/whitelist" && req.method === "GET") return gmConsoleJson(res, "gmConsoleWhitelistList");
   if (path === "/api/gm-console/client-status" && req.method === "GET") return gmConsoleJson(res, "gmConsoleClientStatus");
   if (path === "/api/gm-console/client-setup" && req.method === "GET") return gmConsoleClientSetupRoute(res);
-  if (path === "/api/gm-console/client-files.zip" && req.method === "GET") return gmConsoleClientDownloadRoute(req, res);
+  if (path === "/api/gm-console/client-files.zip" && req.method === "GET") return gmConsoleClientDownloadRoute(req, res, url);
   if (path === "/api/gm-console/player-lookup" && req.method === "GET") {
     return gmConsoleJson(res, "gmConsolePlayerLookup", { fls: url.searchParams.get("fls") || "" });
   }
@@ -2297,6 +2297,13 @@ async function commandJson(res, operation, payload = {}) {
 // gm-console.sh always exits 0 and prints exactly one JSON object whose "ok"
 // flag carries logical success; no secret ever appears in that output, so we
 // skip output redaction (it would otherwise risk mangling the JSON).
+// gm-console.sh prints exactly one JSON object and never a secret, so output
+// redaction stays off (it could otherwise mangle the JSON).
+async function runGmConsoleJson(args, env) {
+  const result = await runDune(config, args, { redactOutput: false, ...(env ? { env } : {}) });
+  return JSON.parse(String(result.stdout || "").trim() || "{}");
+}
+
 async function gmConsoleJson(res, operation, payload = {}, req = null, auditAction = null) {
   if (config.mockMode) return json(res, 200, { ok: true, mock: true, operation });
   let args;
@@ -2307,8 +2314,7 @@ async function gmConsoleJson(res, operation, payload = {}, req = null, auditActi
   }
   let parsed;
   try {
-    const result = await runDune(config, args, { redactOutput: false });
-    parsed = JSON.parse(String(result.stdout || "").trim() || "{}");
+    parsed = await runGmConsoleJson(args);
   } catch (err) {
     parsed = { ok: false, error: err instanceof Error ? err.message : "GM console command failed." };
   }
@@ -2328,7 +2334,9 @@ function gmConsoleClientSetupRoute(res) {
   }
 }
 
-// Client relay routes (no session; per-server token in x-gm-relay-token).
+// Client relay routes (no session; per-player token in x-gm-relay-token).
+// The player's identity comes from the token alone; the FLS id and character
+// name the client sends are only shown in the connection list.
 // Plain text in both directions so the native client helper needs no JSON.
 const gmRelayRequestLimiter = createWindowLimiter(240);
 const gmRelayFailureLimiter = createWindowLimiter(20);
@@ -2340,24 +2348,17 @@ async function gmRelayClientRoute(req, res, path, url) {
     res.end(body);
   };
   if (!gmRelayRequestLimiter(`req:${ip}`)) return text(429, "rate limited\n");
-  if (!tokenMatches(config.repoRoot, req.headers["x-gm-relay-token"])) {
+  const fls = relayFlsFromToken(config.repoRoot, req.headers["x-gm-relay-token"]);
+  if (!fls) {
     if (!gmRelayFailureLimiter(`fail:${ip}`)) return text(429, "rate limited\n");
+    noteRelayClient({ fls: null, name: url.searchParams.get("name"), ip, via: "rejected" });
     audit(config, req, "gm-relay.auth-failed", { ok: false });
     return text(401, "invalid relay token\n");
   }
-  // The client sends its FLS id when it can read it, and its character name
-  // as a fallback; the name is matched against the whitelisted characters.
   const name = String(url.searchParams.get("name") || "").trim().slice(0, 64);
-  let fls = normalizeFls(url.searchParams.get("fls"));
-  let via = fls ? "fls" : null;
-  if (!fls && name) {
-    fls = flsForCharacterName(await gmRelayWhitelistNames(), name);
-    via = fls ? "name" : null;
-  }
   if (path === "/api/gm-relay/poll" && req.method === "GET") {
-    noteRelayClient({ fls, name, ip, via });
-    const commands = fls ? pollRelay(config.repoRoot, fls) : [];
-    return text(200, commands.map((command) => `${command.id}\t${command.command}\n`).join(""));
+    noteRelayClient({ fls, name, ip, via: "token" });
+    return text(200, pollRelay(config.repoRoot, fls).map((command) => `${command.id}\t${command.command}\n`).join(""));
   }
   if (path === "/api/gm-relay/ack" && req.method === "POST") {
     let body;
@@ -2372,27 +2373,17 @@ async function gmRelayClientRoute(req, res, path, url) {
   return text(405, "method not allowed\n");
 }
 
-// Whitelisted FLS ids with their character names, cached briefly because the
-// lookup goes through Postgres and clients poll every two seconds.
-let gmRelayNameCache = { at: 0, entries: [] };
-async function gmRelayWhitelistNames() {
-  if (Date.now() - gmRelayNameCache.at < 30_000) return gmRelayNameCache.entries;
-  try {
-    const result = await runDune(config, buildDuneArgs("gmConsoleWhitelistList"), { redactOutput: false });
-    const parsed = JSON.parse(String(result.stdout || "").trim() || "{}");
-    gmRelayNameCache = { at: Date.now(), entries: Array.isArray(parsed.entries) ? parsed.entries : [] };
-  } catch {
-    gmRelayNameCache = { at: Date.now(), entries: gmRelayNameCache.entries };
-  }
-  return gmRelayNameCache.entries;
-}
-
-// Every downloaded package gets a gm-relay.ini with the address it was
-// downloaded from and this server's relay token. The pack step builds one
+// Every downloaded package is made for one allow-listed player: its
+// gm-relay.ini holds the address it was downloaded from and that player's
+// relay token. The pack step builds one
 // archive per address (the ini is handed over in the environment, never on a
 // command line), so concurrent downloads through different addresses cannot
 // mix up their configuration.
-async function gmConsoleClientDownloadRoute(req, res) {
+async function gmConsoleClientDownloadRoute(req, res, url) {
+  const fls = normalizeFls(url.searchParams.get("fls"));
+  if (!fls || !readWhitelist(config.repoRoot).has(fls)) {
+    return json(res, 400, { ok: false, error: "Choose a player from the allow-list; each package only works for that player." });
+  }
   const relayUrl = relayUrlFromRequest({
     host: req.headers.host,
     encrypted: Boolean(req.socket?.encrypted),
@@ -2403,11 +2394,10 @@ async function gmConsoleClientDownloadRoute(req, res) {
   if (!relayUrl) {
     return json(res, 400, { ok: false, error: "Open the console through the server's public address (not localhost) to download the client files, so the package can reach this server." });
   }
-  const relayIni = clientIni(relayUrl, relayToken(config.repoRoot));
+  const relayIni = clientIni(relayUrl, playerRelayToken(config.repoRoot, fls));
   let pack;
   try {
-    const result = await runDune(config, buildDuneArgs("gmConsolePack"), { redactOutput: false, env: { GM_RELAY_INI: relayIni } });
-    pack = JSON.parse(String(result.stdout || "").trim() || "{}");
+    pack = await runGmConsoleJson(buildDuneArgs("gmConsolePack"), { GM_RELAY_INI: relayIni });
   } catch (err) {
     return json(res, 503, { ok: false, error: err instanceof Error ? err.message : "Could not build the client archive." });
   }
@@ -2425,7 +2415,7 @@ async function gmConsoleClientDownloadRoute(req, res) {
   res.writeHead(200, withSecurityHeaders({
     "Content-Type": "application/zip",
     "Content-Length": String(stats.size),
-    "Content-Disposition": 'attachment; filename="dune-gm-ingame-console-client.zip"',
+    "Content-Disposition": `attachment; filename="dune-gm-ingame-console-client-${fls}.zip"`,
     "Cache-Control": "no-store"
   }));
   createReadStream(zipPath).pipe(res);

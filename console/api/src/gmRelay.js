@@ -2,7 +2,7 @@
 //
 // The console queues a safelisted GM command for one authorized player (or for
 // every authorized player). The player's own client mod (DuneGmRelay.dll +
-// DuneDevModMenu main.lua) polls /api/gm-relay/poll with a per-server token,
+// DuneDevModMenu main.lua) polls /api/gm-relay/poll with a per-player token,
 // runs the command through the same ServerExecRPC path the in-game GM overlay
 // uses, and reports the outcome to /api/gm-relay/ack.
 //
@@ -15,17 +15,20 @@
 // admin API; gmRelayCatalog.js validates them and builds the console commands
 // the client receives.
 
-import { randomBytes, timingSafeEqual } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { getRelayCatalog, resolveRelayCommand } from "./gmRelayCatalog.js";
+import { writeJsonAtomic } from "./jsonStore.js";
 
 export { getRelayCatalog, publicCatalog, resolveRelayCommand } from "./gmRelayCatalog.js";
 
 export const GM_RELAY_TTL_MS = 5 * 60 * 1000;
 const MAX_ENTRIES = 100;
 const QUEUE_FILE = "runtime/generated/gm-relay-queue.json";
-const TOKEN_FILE = "runtime/secrets/gm-relay-token.txt";
+// A new file on purpose: earlier packages shipped the old token file's value,
+// so it must never become the HMAC key.
+const SECRET_FILE = "runtime/secrets/gm-relay-secret.txt";
 const WHITELIST_FILE = "runtime/container/fls-gm-whitelist.txt";
 
 export function normalizeFls(value) {
@@ -36,30 +39,49 @@ export function normalizeFls(value) {
 export function readWhitelist(repoRoot) {
   try {
     const text = readFileSync(join(repoRoot, WHITELIST_FILE), "utf8");
-    return new Set(text.split(/\r?\n/).map((line) => line.trim().toUpperCase()).filter((line) => /^[0-9A-F]{16}$/.test(line)));
+    return new Set(text.split(/\r?\n/).map(normalizeFls).filter(Boolean));
   } catch {
     return new Set();
   }
 }
 
 // --- token ------------------------------------------------------------------
-export function relayToken(repoRoot) {
-  const file = join(repoRoot, TOKEN_FILE);
+// The server keeps one random secret that never leaves it. Each downloaded
+// client package carries a token bound to ONE player: "<FLS>.<HMAC(secret, FLS)>".
+// The relay takes the player's identity from that token, never from what the
+// client claims, so a package cannot pick up or acknowledge another player's
+// commands. Deleting the secret file invalidates every package at once.
+function relaySecret(repoRoot) {
+  const file = join(repoRoot, SECRET_FILE);
   try {
     const existing = readFileSync(file, "utf8").trim();
     if (/^[0-9a-f]{64}$/.test(existing)) return existing;
   } catch { /* create below */ }
-  const token = randomBytes(32).toString("hex");
+  const secret = randomBytes(32).toString("hex");
   mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, `${token}\n`, { mode: 0o600 });
+  writeFileSync(file, `${secret}\n`, { mode: 0o600 });
   try { chmodSync(file, 0o600); } catch { /* best effort */ }
-  return token;
+  return secret;
 }
 
-export function tokenMatches(repoRoot, provided) {
-  const expected = Buffer.from(relayToken(repoRoot));
-  const given = Buffer.from(String(provided || "").trim());
-  return given.length === expected.length && timingSafeEqual(given, expected);
+function playerMac(repoRoot, fls) {
+  return createHmac("sha256", relaySecret(repoRoot)).update(`gm-relay:${fls}`).digest("hex");
+}
+
+export function playerRelayToken(repoRoot, fls) {
+  const id = normalizeFls(fls);
+  if (!id) throw new Error("A valid FLS ID is required.");
+  return `${id}.${playerMac(repoRoot, id)}`;
+}
+
+// Returns the FLS id a relay token was issued for, or null.
+export function relayFlsFromToken(repoRoot, provided) {
+  const match = /^([0-9A-Fa-f]{16})\.([0-9a-f]{64})$/.exec(String(provided || "").trim());
+  if (!match) return null;
+  const fls = match[1].toUpperCase();
+  const expected = Buffer.from(playerMac(repoRoot, fls));
+  const given = Buffer.from(match[2]);
+  return given.length === expected.length && timingSafeEqual(given, expected) ? fls : null;
 }
 
 // The console URL a downloaded client package must call: the address the
@@ -100,9 +122,7 @@ function readQueue(repoRoot) {
 function writeQueue(repoRoot, entries) {
   const file = join(repoRoot, QUEUE_FILE);
   mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ entries: entries.slice(-MAX_ENTRIES) }));
-  renameSync(tmp, file);
+  writeJsonAtomic(file, { entries: entries.slice(-MAX_ENTRIES) }, 0o600, { pretty: false });
 }
 
 function isOpen(entry, now) {
@@ -171,9 +191,7 @@ export function pollRelay(repoRoot, fls, now = Date.now()) {
     if (entry.target !== "*" && entry.target !== id) continue;
     if (entry.deliveries[id]) continue;
     entry.deliveries[id] = { status: "delivered", at: now, message: "" };
-    // Older queue entries carried a single "command" string.
-    const lines = Array.isArray(entry.commands) ? entry.commands : [entry.command];
-    for (const line of lines) if (line) out.push({ id: entry.id, command: line });
+    for (const line of entry.commands || []) if (line) out.push({ id: entry.id, command: line });
   }
   if (out.length) writeQueue(repoRoot, entries);
   return out;
@@ -183,7 +201,7 @@ const ACK_STATUSES = new Set(["executed", "denied", "failed"]);
 
 export function ackRelay(repoRoot, fls, acks, now = Date.now()) {
   const id = normalizeFls(fls);
-  if (!id) return 0;
+  if (!id || !readWhitelist(repoRoot).has(id)) return 0;
   const entries = readQueue(repoRoot);
   let updated = 0;
   for (const ack of acks) {
@@ -233,7 +251,10 @@ export function createWindowLimiter(maxPerMinute) {
     }
     list.push(now);
     hits.set(key, list);
-    if (hits.size > 5000) hits.clear();
+    if (hits.size > 5000) {
+      for (const [entryKey, at] of hits) if (!at.length || at[at.length - 1] <= windowStart) hits.delete(entryKey);
+      for (const entryKey of hits.keys()) { if (hits.size <= 5000) break; hits.delete(entryKey); }
+    }
     return true;
   };
 }
@@ -256,17 +277,4 @@ export function noteRelayClient({ fls, name, ip, via }, now = Date.now()) {
 export function listRelayClients(now = Date.now(), maxAgeMs = 10 * 60 * 1000) {
   return [...relayClients.values()].filter((entry) => now - entry.at <= maxAgeMs)
     .map((entry) => ({ ...entry, secondsAgo: Math.round((now - entry.at) / 1000) }));
-}
-
-// Resolves a character name to a whitelisted FLS id using the whitelist
-// listing (fls + character name). Used when the client cannot read its FLS id.
-export function flsForCharacterName(entries, name) {
-  const wanted = String(name || "").trim().toLowerCase();
-  if (!wanted) return null;
-  const match = (entries || []).find((entry) => entry && entry.found && String(entry.name || "").trim().toLowerCase() === wanted);
-  return match ? normalizeFls(match.fls) : null;
-}
-
-export function relayPayloadExists(repoRoot) {
-  return existsSync(join(repoRoot, "runtime/gm-console/client-files"));
 }

@@ -31,6 +31,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 #include <unistd.h>
 
 typedef struct {
@@ -1060,31 +1061,119 @@ static int patch_vtable_slot(uintptr_t slot_off, uintptr_t expected_off, void *h
     return 1;
 }
 
-static int is_fls_whitelisted(const char *fls_id) {
+/* ----------------------------------------------------------------------------
+ * Whitelist: parsed once and re-read only when the file changes (inode, size or
+ * mtime), so it can be checked on every GM command without file I/O. A missing
+ * or unreadable file means "nobody is authorized" (fail closed).
+ * ------------------------------------------------------------------------- */
+#define WL_MAX_IDS 256
+static char g_wl_ids[WL_MAX_IDS][17];
+static int g_wl_count = 0;
+static struct stat g_wl_stat;
+static int g_wl_loaded = 0;
+
+static int same_file_state(const struct stat *a, const struct stat *b) {
+    return a->st_ino == b->st_ino && a->st_size == b->st_size &&
+           a->st_mtim.tv_sec == b->st_mtim.tv_sec && a->st_mtim.tv_nsec == b->st_mtim.tv_nsec;
+}
+
+static void reload_whitelist_if_changed(void) {
     const char *path = getenv("DUNE_FLS_WHITELIST");
     if (!path || !path[0]) path = DEFAULT_WHITELIST_PATH;
 
-    FILE *fp = fopen(path, "r");
-    if (!fp) {
-        fprintf(stderr, "[FLS-GM-Gate] Whitelist file not readable: %s\n", path);
-        return 0;
+    struct stat st;
+    if (stat(path, &st) != 0) {
+        if (g_wl_loaded) fprintf(stderr, "[FLS-GM-Gate] Whitelist file not readable: %s (nobody is authorized)\n", path);
+        g_wl_count = 0;
+        g_wl_loaded = 0;
+        return;
     }
+    if (g_wl_loaded && same_file_state(&st, &g_wl_stat)) return;
 
+    FILE *fp = fopen(path, "r");
+    g_wl_count = 0;
+    g_wl_loaded = 0;
+    if (!fp) {
+        fprintf(stderr, "[FLS-GM-Gate] Whitelist file not readable: %s (nobody is authorized)\n", path);
+        return;
+    }
     char line[128];
-    int allowed = 0;
     while (fgets(line, sizeof(line), fp)) {
-        char *p = line;
-        while (*p && isspace((unsigned char)*p)) p++;
-        if (*p == '#' || *p == '\0') continue;
-        char *end = p + strlen(p);
-        while (end > p && isspace((unsigned char)end[-1])) *--end = '\0';
-        if (strcasecmp(p, fls_id) == 0) {
-            allowed = 1;
+        if (g_wl_count == WL_MAX_IDS) {
+            fprintf(stderr, "[FLS-GM-Gate] WARNING: whitelist has more than %d ids; the rest are ignored\n", WL_MAX_IDS);
             break;
         }
+        char *p = line;
+        while (*p && isspace((unsigned char)*p)) p++;
+        char *end = p + strlen(p);
+        while (end > p && isspace((unsigned char)end[-1])) *--end = '\0';
+        if (end - p != 16) continue;               /* comments, blanks, junk */
+        int hex = 1;
+        for (int i = 0; i < 16; i++) if (!isxdigit((unsigned char)p[i])) { hex = 0; break; }
+        if (!hex) continue;
+        for (int i = 0; i < 16; i++) g_wl_ids[g_wl_count][i] = (char)toupper((unsigned char)p[i]);
+        g_wl_ids[g_wl_count][16] = '\0';
+        g_wl_count++;
     }
     fclose(fp);
-    return allowed;
+    g_wl_stat = st;
+    g_wl_loaded = 1;
+    fprintf(stderr, "[FLS-GM-Gate] Whitelist loaded: %d FLS id(s)\n", g_wl_count);
+}
+
+static int is_fls_whitelisted(const char *fls_id) {
+    reload_whitelist_if_changed();
+    for (int i = 0; i < g_wl_count; i++) {
+        if (strcasecmp(g_wl_ids[i], fls_id) == 0) return 1;
+    }
+    return 0;
+}
+
+/* Copies the PlayerController's server-side FLS id into out[65] as ASCII.
+ * Returns 0 when the id is missing or malformed. */
+static int pc_fls_ascii(void *PlayerController, char out[65]) {
+    if (!PlayerController || !g_build) return 0;
+    const FString *fls = (const FString *)((const uint8_t *)PlayerController + g_build->pc_fls_id_fstring);
+    if (!fls->Data || fls->ArrayNum < 2 || fls->ArrayNum > 64) return 0;
+    int len = fls->ArrayNum - 1;
+    for (int i = 0; i < len; i++) {
+        uint16_t ch = fls->Data[i];
+        out[i] = (ch >= 0x20 && ch <= 0x7e) ? (char)ch : '?';
+    }
+    out[len] = '\0';
+    return 1;
+}
+
+static uint8_t *pc_privilege_byte(void *PlayerController) {
+    if (!PlayerController || !g_build) return NULL;
+    void *priv_comp = *(void * const *)((const uint8_t *)PlayerController + g_build->pc_priv_component);
+    return priv_comp ? (uint8_t *)priv_comp + g_build->priv_comp_privileges : NULL;
+}
+
+/* True when the controller holds GM privileges AND its FLS id is still on the
+ * whitelist. A controller that holds privileges without being whitelisted
+ * (removed from the list after elevating, or elevated by any other path) is
+ * demoted on the spot, so revoking takes effect with its next command. */
+static int pc_is_authorized_admin(void *PlayerController) {
+    uint8_t *priv = pc_privilege_byte(PlayerController);
+    if (!priv || *priv == DUNE_PRIV_USER) return 0;
+
+    char fls[65];
+    if (pc_fls_ascii(PlayerController, fls) && is_fls_whitelisted(fls)) {
+        return *priv == DUNE_PRIV_ADMIN;
+    }
+    fprintf(stderr, "[FLS-GM-Gate] REVOKED privileges (0x%02x) for FLS=%s: not on the whitelist\n",
+            (unsigned)*priv, pc_fls_ascii(PlayerController, fls) ? fls : "?");
+    /* Only the server-side byte is reset: the game session is not at hand here,
+     * and every GM check reads this byte. */
+    *priv = DUNE_PRIV_USER;
+    if (g_set_cheat_mode) {
+        g_set_cheat_mode(PlayerController, ECHEAT_DISABLE_STAMINA, 0);
+        g_set_cheat_mode(PlayerController, ECHEAT_DISABLE_POWER, 0);
+        g_set_cheat_mode(PlayerController, ECHEAT_INFINITE_AMMO, 0);
+        g_set_cheat_mode(PlayerController, ECHEAT_INFINITE_AMMO_RELOAD, 0);
+    }
+    return 0;
 }
 
 static uint8_t get_grant_privilege_level(void) {
@@ -1096,6 +1185,9 @@ static uint8_t get_grant_privilege_level(void) {
     return DUNE_PRIV_ADMIN;
 }
 
+/* This check only receives the privilege level, not the player, so it cannot
+ * consult the whitelist. Revocation is enforced by the hooks above, which do
+ * see the player (ServerExec and the cheat manager). */
 static uint8_t Hook_CanPlayerExecuteCommand(void *GameSession, uint8_t Privileges, const FString *Command) {
     if (Privileges == DUNE_PRIV_ADMIN) {
         return 1;
@@ -1107,15 +1199,7 @@ static uint8_t Hook_CanPlayerExecuteCommand(void *GameSession, uint8_t Privilege
 }
 
 static uint8_t Hook_CanServerExec(void *PlayerController, const FString *Command) {
-    if (PlayerController && g_build) {
-        void *priv_comp = *(void * const *)((const uint8_t *)PlayerController + g_build->pc_priv_component);
-        if (priv_comp) {
-            uint8_t priv = *(const uint8_t *)((const uint8_t *)priv_comp + g_build->priv_comp_privileges);
-            if (priv == DUNE_PRIV_ADMIN) {
-                return 1;
-            }
-        }
-    }
+    if (pc_is_authorized_admin(PlayerController)) return 1;
     if (g_orig_can_server_exec) {
         return g_orig_can_server_exec(PlayerController, Command);
     }
@@ -1276,72 +1360,46 @@ static int parse_utf16_bool_cmd(const uint16_t *cmd, const char *prefix, uint8_t
     return 1;
 }
 
+/* Cheat toggles the gate implements itself; "clear" is switched off when the
+ * toggle is switched on (infinite ammo and no-reload exclude each other). */
+static const struct { const char *cmd; uint8_t mode; int clear; } k_gate_cheats[] = {
+    { "SetStaminaConsumption",    ECHEAT_DISABLE_STAMINA,      -1 },
+    { "SetPowerConsumption",      ECHEAT_DISABLE_POWER,        -1 },
+    { "WeaponInfiniteAmmo",       ECHEAT_INFINITE_AMMO,        ECHEAT_INFINITE_AMMO_RELOAD },
+    { "WeaponInfiniteAmmoReload", ECHEAT_INFINITE_AMMO_RELOAD, ECHEAT_INFINITE_AMMO },
+};
+
 static uint8_t Hook_CheatManager_ProcessConsoleExec(void *CheatManager, const uint16_t *Cmd, void *Ar, void *Executor) {
-    if (CheatManager && g_build && g_super_cm_process_exec) {
-        uint32_t obj_flags = *(const uint32_t *)((const uint8_t *)CheatManager + 0x08ULL);
-        if ((obj_flags & 0x10U) == 0) {
-            void *pc = *(void * const *)((const uint8_t *)CheatManager + OFF_UOBJ_OUTER_PRIVATE);
-            if (pc) {
-                void *priv_comp = *(void * const *)((const uint8_t *)pc + g_build->pc_priv_component);
-                if (priv_comp) {
-                    uint8_t priv = *(const uint8_t *)((const uint8_t *)priv_comp + g_build->priv_comp_privileges);
-                    if (priv == DUNE_PRIV_ADMIN) {
-                        uint8_t flag_val = 1;
-                        if (g_set_cheat_mode && parse_utf16_bool_cmd(Cmd, "SetStaminaConsumption", &flag_val)) {
-                            g_set_cheat_mode(pc, ECHEAT_DISABLE_STAMINA, flag_val);
-                            fprintf(stderr, "[FLS-GM-Gate] Cheat Stamina (DisableStamina) = %u\n", (unsigned)flag_val);
-                            return 1;
-                        }
-                        if (g_set_cheat_mode && parse_utf16_bool_cmd(Cmd, "SetPowerConsumption", &flag_val)) {
-                            g_set_cheat_mode(pc, ECHEAT_DISABLE_POWER, flag_val);
-                            fprintf(stderr, "[FLS-GM-Gate] Cheat Power (DisablePower) = %u\n", (unsigned)flag_val);
-                            return 1;
-                        }
-                        if (g_set_cheat_mode && parse_utf16_bool_cmd(Cmd, "WeaponInfiniteAmmo", &flag_val)) {
-                            g_set_cheat_mode(pc, ECHEAT_INFINITE_AMMO, flag_val);
-                            if (flag_val) g_set_cheat_mode(pc, ECHEAT_INFINITE_AMMO_RELOAD, 0);
-                            int32_t cnt = g_build->pc_cheats_num ? *(const int32_t *)((const uint8_t *)pc + g_build->pc_cheats_num) : -1;
-                            fprintf(stderr, "[FLS-GM-Gate] WeaponInfiniteAmmo (NoReload) = %u (m_PlayerCheats=%d)\n",
-                                    (unsigned)flag_val, cnt);
-                            return 1;
-                        }
-                        if (g_set_cheat_mode && parse_utf16_bool_cmd(Cmd, "WeaponInfiniteAmmoReload", &flag_val)) {
-                            g_set_cheat_mode(pc, ECHEAT_INFINITE_AMMO_RELOAD, flag_val);
-                            if (flag_val) g_set_cheat_mode(pc, ECHEAT_INFINITE_AMMO, 0);
-                            int32_t cnt = g_build->pc_cheats_num ? *(const int32_t *)((const uint8_t *)pc + g_build->pc_cheats_num) : -1;
-                            fprintf(stderr, "[FLS-GM-Gate] WeaponInfiniteAmmoReload = %u (m_PlayerCheats=%d)\n",
-                                    (unsigned)flag_val, cnt);
-                            return 1;
-                        }
-                        return g_super_cm_process_exec(CheatManager, Cmd, Ar, Executor);
-                    }
-                }
-            }
-        }
+    void *pc = NULL;
+    if (CheatManager && g_build && g_super_cm_process_exec &&
+        (*(const uint32_t *)((const uint8_t *)CheatManager + 0x08ULL) & 0x10U) == 0) {
+        pc = *(void * const *)((const uint8_t *)CheatManager + OFF_UOBJ_OUTER_PRIVATE);
     }
-    if (g_orig_cm_process_exec) return g_orig_cm_process_exec(CheatManager, Cmd, Ar, Executor);
-    return 0;
+    if (!pc || !pc_is_authorized_admin(pc)) {
+        return g_orig_cm_process_exec ? g_orig_cm_process_exec(CheatManager, Cmd, Ar, Executor) : 0;
+    }
+
+    uint8_t flag_val = 1;
+    for (size_t i = 0; g_set_cheat_mode && i < sizeof(k_gate_cheats) / sizeof(k_gate_cheats[0]); i++) {
+        if (!parse_utf16_bool_cmd(Cmd, k_gate_cheats[i].cmd, &flag_val)) continue;
+        g_set_cheat_mode(pc, k_gate_cheats[i].mode, flag_val);
+        if (flag_val && k_gate_cheats[i].clear >= 0) g_set_cheat_mode(pc, (uint8_t)k_gate_cheats[i].clear, 0);
+        fprintf(stderr, "[FLS-GM-Gate] %s = %u\n", k_gate_cheats[i].cmd, (unsigned)flag_val);
+        return 1;
+    }
+    return g_super_cm_process_exec(CheatManager, Cmd, Ar, Executor);
 }
 
 static uint8_t Hook_TryElevatePlayerPermissions(void *GameSession, void *PlayerController, const FString *Password) {
-    (void)Password;
+    (void)Password;   /* the game's admin password is never accepted: only the whitelist counts */
 
     if (!GameSession || !PlayerController || !g_build || !g_set_privs) return 4;
 
-    const FString *fls = (const FString *)((const uint8_t *)PlayerController + g_build->pc_fls_id_fstring);
-    if (!fls->Data || fls->ArrayNum < 2 || fls->ArrayNum > 64) {
+    char fls_ascii[65];
+    if (!pc_fls_ascii(PlayerController, fls_ascii)) {
         fprintf(stderr, "[FLS-GM-Gate] DENIED: invalid or empty FLS ID on PlayerController=%p\n", PlayerController);
         return 4;
     }
-
-    char fls_ascii[65];
-    int len = fls->ArrayNum - 1;
-    for (int i = 0; i < len; i++) {
-        uint16_t ch = fls->Data[i];
-        fls_ascii[i] = (ch >= 0x20 && ch <= 0x7e) ? (char)ch : '?';
-    }
-    fls_ascii[len] = '\0';
-
     if (!is_fls_whitelisted(fls_ascii)) {
         fprintf(stderr, "[FLS-GM-Gate] DENIED elevation for FLS=%s\n", fls_ascii);
         return 4;

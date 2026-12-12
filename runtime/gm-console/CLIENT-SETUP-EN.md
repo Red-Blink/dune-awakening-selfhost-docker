@@ -12,7 +12,8 @@ allow-list — without that, pressing the menu key does nothing.
 
 ## 1. Download & unzip
 
-1. Click **Download Client Files** in the GM Ingame Console tab. You get a ZIP.
+1. The server admin picks your name in the GM Ingame Console tab and clicks
+   **Download Client Files**. You get a ZIP made for your account only.
 2. Unzip it into a new, empty folder first (so you can see what is inside):
    `dwmapi.dll` and a `ue4ss\` folder.
 
@@ -63,8 +64,9 @@ start while BattlEye is active.
 The package includes a small helper (`DuneGmRelay.dll` + `gm-relay.ini`) that lets
 the server admin switch GM effects on or off for you from the Dune Docker Console.
 It only talks to the console of the server you downloaded the package from and
-only runs commands for your own account. If you play on several servers, use the
-package from the server you are currently on.
+only runs commands for your own account. The package is bound to your account:
+do not pass it on. If you play on several servers, use the package from the
+server you are currently on.
 
 ## How to find your own FLS ID
 

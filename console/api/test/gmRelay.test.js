@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   GM_RELAY_TTL_MS, ackRelay, enqueueRelay, parseAckBody, pollRelay, recentRelays,
-  relayToken, resolveRelayCommand, tokenMatches, flsForCharacterName, listRelayClients, noteRelayClient,
+  playerRelayToken, relayFlsFromToken, resolveRelayCommand, listRelayClients, noteRelayClient,
   getRelayCatalog, publicCatalog, serverTaskFor, relayUrlFromRequest, clientIni,
 } from "../src/gmRelay.js";
 
@@ -165,14 +165,30 @@ test("an FLS removed from the allow-list stops receiving commands", () => {
   assert.deepEqual(pollRelay(root, ADMIN, 1), []);
 });
 
-test("relay token is generated once and compared safely", () => {
-  const root = repo();
-  const token = relayToken(root);
-  assert.match(token, /^[0-9a-f]{64}$/);
-  assert.equal(relayToken(root), token);
-  assert.equal(tokenMatches(root, token), true);
-  assert.equal(tokenMatches(root, "x"), false);
-  assert.equal(tokenMatches(root, undefined), false);
+test("relay tokens are bound to one player and checked against the server secret", () => {
+  const root = repo([ADMIN, OTHER]);
+  const token = playerRelayToken(root, ADMIN.toLowerCase());
+  assert.match(token, new RegExp(`^${ADMIN}\\.[0-9a-f]{64}$`));
+  assert.equal(playerRelayToken(root, ADMIN), token, "stable for the same player");
+  assert.equal(relayFlsFromToken(root, token), ADMIN);
+  assert.notEqual(playerRelayToken(root, OTHER), token);
+  // A package cannot claim another player's identity by editing the FLS part.
+  assert.equal(relayFlsFromToken(root, `${OTHER}.${token.split(".")[1]}`), null);
+  assert.equal(relayFlsFromToken(root, "x"), null);
+  assert.equal(relayFlsFromToken(root, undefined), null);
+  assert.equal(relayFlsFromToken(root, readFileSync(join(root, "runtime/secrets/gm-relay-secret.txt"), "utf8")), null,
+    "the server secret itself is not a client token");
+  // Another server (different secret) does not accept the token.
+  assert.equal(relayFlsFromToken(repo([ADMIN]), token), null);
+  assert.throws(() => playerRelayToken(root, "nope"), /valid FLS/);
+});
+
+test("a removed player can no longer acknowledge commands", () => {
+  const root = repo([ADMIN]);
+  const entry = enqueueRelay(root, { target: ADMIN, key: "god" }, 0);
+  pollRelay(root, ADMIN, 1);
+  writeFileSync(join(root, "runtime/container/fls-gm-whitelist.txt"), "# nobody\n");
+  assert.equal(ackRelay(root, ADMIN, [{ id: entry.id, status: "executed" }], 2), 0);
 });
 
 test("ack parser ignores malformed lines and unknown statuses", () => {
@@ -182,21 +198,11 @@ test("ack parser ignores malformed lines and unknown statuses", () => {
   assert.equal(ackRelay(root, ADMIN, parseAckBody(`garbage\n${entry.id}\thacked\tx\n`), 2), 0);
 });
 
-test("matches a client's character name to a whitelisted FLS id", () => {
-  const entries = [
-    { fls: ADMIN, found: true, name: "aster-vale", online: "Online" },
-    { fls: OTHER, found: false, name: null, online: "Unknown" },
-  ];
-  assert.equal(flsForCharacterName(entries, "Aster-Vale "), ADMIN);
-  assert.equal(flsForCharacterName(entries, "someone-else"), null);
-  assert.equal(flsForCharacterName(entries, ""), null);
-});
-
 test("records connected relay clients, including unidentified ones", () => {
-  noteRelayClient({ fls: ADMIN, name: "aster-vale", ip: "1.2.3.4", via: "name" }, 1_000);
+  noteRelayClient({ fls: ADMIN, name: "aster-vale", ip: "1.2.3.4", via: "token" }, 1_000);
   noteRelayClient({ fls: null, name: "", ip: "5.6.7.8", via: null }, 2_000);
   const clients = listRelayClients(3_000);
-  assert.ok(clients.some((c) => c.fls === ADMIN && c.via === "name" && c.secondsAgo === 2));
+  assert.ok(clients.some((c) => c.fls === ADMIN && c.via === "token" && c.secondsAgo === 2));
   assert.ok(clients.some((c) => c.fls === null && c.name === null));
   assert.equal(listRelayClients(3_000 + 11 * 60 * 1000).length, 0, "stale clients drop out");
 });

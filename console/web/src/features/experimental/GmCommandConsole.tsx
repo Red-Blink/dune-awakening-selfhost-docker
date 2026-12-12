@@ -194,10 +194,10 @@ export function CommandConsole({ whitelist, active, confirmAction }: { whitelist
         </select>
       </label>
       {target && target !== "*" && (targetClient
-        ? <p className="gm-relay-conn ok" role="status">Relay connected — the player’s client checked in {targetClient.secondsAgo}s ago{targetClient.via === "name" ? " (matched by character name)" : ""}.</p>
+        ? <p className="gm-relay-conn ok" role="status">Relay connected — the player’s client checked in {targetClient.secondsAgo}s ago.</p>
         : <p className="gm-relay-conn bad" role="status">No relay client from this player right now. Start the game with the latest client package (download above) and join the server; it checks in every two seconds.</p>)}
       {unidentified.map((client, index) => (
-        <p key={`u${index}`} className="gm-relay-conn warn">A relay client is connected but could not be matched to an authorized player{client.name ? ` (character “${client.name}”)` : " (no character name reported yet — is the player in the game world?)"}.</p>
+        <p key={`u${index}`} className="gm-relay-conn warn">An outdated or invalid client package is polling{client.name ? ` (character “${client.name}”)` : ""}. Download a new package for this player above.</p>
       ))}
       {error && <p role="alert" className="attention-text">{error}</p>}
       {notice && <p role="status" className="muted">{notice}</p>}

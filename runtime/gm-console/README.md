@@ -24,7 +24,8 @@ runtime/gm-console/client-files/
 └── ue4ss/ …
 ```
 
-Then the **Download Client Files** button serves it (the API calls
+Then the **Download Client Files** button serves it, one package per
+allow-listed player (the API calls
 `dune gm-console pack` to build the ZIP). Without a staged payload the button
 reports "not staged".
 

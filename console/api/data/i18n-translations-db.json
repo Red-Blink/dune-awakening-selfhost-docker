@@ -4466,7 +4466,6 @@
     "(matched by character name)",
     "(no character name reported yet — is the player in the game world?)",
     "(offline)",
-    "A relay client is connected but could not be matched to an authorized player",
     "Affects the world or other players",
     "Apply GM command",
     "Apply GM command to everyone",
@@ -4514,7 +4513,6 @@
     "Enlarged GM Interface panel",
     "GM Interface",
     "GM System Status",
-    "Give players this package so the in-game overlay can open on their PC. It only works once their FLS ID is on the allow-list below.",
     "How access is gated",
     "Installed but not active on the running server",
     "Integrated and active",
@@ -4543,7 +4541,6 @@
     "The client payload is not staged on this server yet (see the operator README).",
     "The nine GM Interface panels",
     "The server must run the optional elevation gate, and the player installs a small client mod (download below). BattlEye must be off, so this is for self-hosted servers only.",
-    "The server verifies each request against its own authoritative whitelist on every attempt. Access can be granted or revoked instantly, with no restart.",
     "These are the panels a whitelisted player sees in-game once the feature is active.",
     "This grants powerful game-master abilities to the people you authorize. Only add FLS IDs you trust, and only use it on servers you operate.",
     "Unnamed",
@@ -4559,7 +4556,14 @@
     "e.g. A1B2C3D4E5F60718",
     "files ·",
     "unknown on this server",
-    "· already on the allow-list"
+    "· already on the allow-list",
+    "Add a player first",
+    "Each package is made for one player on the allow-list below and only works for that player. Do not pass it on.",
+    "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. Each client package is bound to one player.",
+    ". Download a new package for this player above.",
+    "An outdated or invalid client package is polling",
+    "s ago.",
+    "This console is open over plain HTTP, so the package will talk to it unencrypted: anyone on the network path could read the player's relay token or alter commands. Open the console through HTTPS before downloading."
   ],
   "translations": {
     "FR": {

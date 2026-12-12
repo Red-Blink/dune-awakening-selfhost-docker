@@ -86,12 +86,12 @@ test("shows the client's execution result for a relayed command", async () => {
 
 test("shows whether the selected player's relay client is connected", async () => {
   vi.mocked(gmConsoleApi.relayRecent).mockResolvedValue({ ok: true, entries: [], clients: [
-    { fls: "A1B2C3D4E5F60718", name: "aster-vale", via: "name", at: 1, secondsAgo: 3 },
-    { fls: null, name: "Stranger", via: null, at: 1, secondsAgo: 4 },
+    { fls: "A1B2C3D4E5F60718", name: "aster-vale", via: "token", at: 1, secondsAgo: 3 },
+    { fls: null, name: "Stranger", via: "rejected", at: 1, secondsAgo: 4 },
   ] });
   render(<GmIngameConsole confirmAction={vi.fn().mockResolvedValue(true)} />);
-  expect(await screen.findByText(/Relay connected — the player’s client checked in 3s ago \(matched by character name\)/)).toBeInTheDocument();
-  expect(screen.getByText(/could not be matched to an authorized player \(character “Stranger”\)/)).toBeInTheDocument();
+  expect(await screen.findByText(/Relay connected — the player’s client checked in 3s ago\./)).toBeInTheDocument();
+  expect(screen.getByText(/outdated or invalid client package is polling \(character “Stranger”\)/)).toBeInTheDocument();
 });
 
 test("explains when no relay client is connected", async () => {
@@ -120,4 +120,18 @@ test("sends parameter values with the command", async () => {
   fireEvent.change(screen.getByLabelText(/Health \(10–2000\)/), { target: { value: "700" } });
   fireEvent.click(run);
   await waitFor(() => expect(gmConsoleApi.relay).toHaveBeenCalledWith("A1B2C3D4E5F60718", "set_health", "on", { value: "700" }));
+});
+
+test("downloads a client package for the chosen allow-listed player only", async () => {
+  vi.mocked(gmConsoleApi.downloadClient).mockResolvedValue({
+    headers: new Headers({ "content-disposition": 'attachment; filename="x.zip"' }),
+    blob: async () => new Blob(["zip"]),
+  } as unknown as Response);
+  const createObjectURL = vi.fn(() => "blob:x");
+  Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() });
+  render(<GmIngameConsole confirmAction={vi.fn().mockResolvedValue(true)} />);
+  const select = await screen.findByLabelText("Player");
+  await waitFor(() => expect((select as HTMLSelectElement).value).toBe("A1B2C3D4E5F60718"));
+  fireEvent.click(screen.getByRole("button", { name: /Download Client Files/ }));
+  await waitFor(() => expect(gmConsoleApi.downloadClient).toHaveBeenCalledWith("A1B2C3D4E5F60718"));
 });

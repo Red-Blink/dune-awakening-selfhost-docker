@@ -43,9 +43,12 @@ The elevation gate itself is `patches/fls-gm-gate/` (loaded via
 2. The command waits in `runtime/generated/gm-relay-queue.json` for up to five
    minutes.
 3. The target's client package (`DuneGmRelay.dll`) polls
-   `GET /api/gm-relay/poll?fls=…` every two seconds with the per-server relay
-   token (`runtime/secrets/gm-relay-token.txt`, embedded in the downloaded
-   package as `gm-relay.ini`). Only FLS ids on the whitelist receive commands.
+   `GET /api/gm-relay/poll` every two seconds with its relay token. Each
+   downloaded package is made for one allow-listed player and carries a token
+   bound to that player's FLS id (`<FLS>.<HMAC>`, keyed by the server secret
+   `runtime/secrets/gm-relay-secret.txt`, embedded as `gm-relay.ini`). The
+   console takes the player's identity from the token, never from what the
+   client claims, and only serves players who are still on the whitelist.
 4. `main.lua` runs the command through `ServerExecRPC`. If the player has not
    pressed the GM key yet this session, it requests authorization silently
    (without opening the menu) first. The result (`executed` / `denied` /
@@ -102,10 +105,19 @@ Captured from the static console preview (fictional sample players).
 
 ## Security
 
-* Every elevation is checked against the authoritative server whitelist on each
-  attempt; access can be revoked instantly with no restart.
+* The server-side gate checks the player's FLS id (as the server knows it, not
+  as the client reports it) against the whitelist when the player unlocks the
+  interface and again on every GM command. A player who was removed is demoted
+  with their next command and the gate's own cheat toggles are switched off;
+  no restart is needed. Effects the game itself already applied (for example
+  an active god mode) stay until they are switched off or the player
+  reconnects.
+* The game's admin password is never accepted; only the whitelist counts.
+* An empty whitelist is a valid state; the self-healing guard restores the
+  file only when it is missing, so removed ids do not come back.
 * The web endpoints are owner-only Settings scopes — never reachable with an API
   key or an addon.
 * The admin API only accepts a safelisted command **key**; the key→command
-  map lives in the console. The client endpoints need the per-server relay
-  token, are rate-limited, and only serve whitelisted FLS ids.
+  map lives in the console. The client endpoints need a per-player relay
+  token, are rate-limited, and only serve whitelisted FLS ids. Deleting
+  `runtime/secrets/gm-relay-secret.txt` invalidates every package at once.

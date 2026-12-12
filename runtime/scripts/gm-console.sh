@@ -49,30 +49,73 @@ normalize_fls() { printf '%s' "$1" | tr '[:lower:]' '[:upper:]' | tr -d '[:space
 
 postgres_running() { docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$POSTGRES_CONTAINER"; }
 
-# Resolve one FLS id to character name + online status via the local player
-# tables (same join admin-tools uses). Prints "name|status" or empty.
-player_name_status_for_fls() {
-  local fls="$1"
+# Validates and normalizes an FLS id argument into $FLS, or fails the command.
+require_fls() {
+  [ -n "${1:-}" ] || fail_json "FLS id is required."
+  FLS="$(normalize_fls "$1")"
+  is_valid_fls "$FLS" || fail_json "FLS id must be 16 hexadecimal characters."
+}
+
+# Resolves FLS ids (validated hex, one per argument) to character name + online
+# status via the local player tables (same join admin-tools uses), in a single
+# query. Prints "fls<US>name<US>status" (US = 0x1f, never part of a name) for every id that has an account; returns 2
+# when the database is not reachable.
+players_for_fls() {
+  [ "$#" -gt 0 ] || return 0
   postgres_running || return 2
-  docker exec "$POSTGRES_CONTAINER" psql -U postgres -d dune -At -F '|' -c "
-    with matched_accounts as (
-      select a.id
-      from dune.accounts a
-      where lower(coalesce(nullif(a.\"user\", ''), '')) = lower('${fls//\'/\'\'}')
-         or lower(coalesce(nullif(a.funcom_id, ''), '')) = lower('${fls//\'/\'\'}')
+  local values="" fls
+  for fls in "$@"; do values+="${values:+,}('${fls}')"; done
+  docker exec "$POSTGRES_CONTAINER" psql -U postgres -d dune -At -F $'\x1f' -c "
+    with wanted(fls) as (values ${values}),
+    matched as (
+      select w.fls, a.id
+      from wanted w
+      join dune.accounts a
+        on lower(coalesce(a.\"user\", '')) = lower(w.fls)
+        or lower(coalesce(a.funcom_id, '')) = lower(w.fls)
       union
-      select e.id
-      from dune.encrypted_accounts e
-      where lower(convert_from(e.encrypted_funcom_id, 'UTF8')) = lower('${fls//\'/\'\'}')
+      select w.fls, e.id
+      from wanted w
+      join dune.encrypted_accounts e
+        on lower(convert_from(e.encrypted_funcom_id, 'UTF8')) = lower(w.fls)
     )
-    select
+    select distinct on (m.fls)
+      m.fls,
       coalesce(nullif(ps.character_name, ''), ''),
       coalesce(ps.online_status::text, 'Unknown')
-    from matched_accounts m
+    from matched m
     left join dune.player_state ps on ps.account_id = m.id
-    order by ps.online_status desc nulls last
-    limit 1;
+    order by m.fls, ps.online_status desc nulls last;
   " 2>/dev/null | tr -d '\r' || true
+}
+
+# Prints one JSON object per requested id: {fls, found, name, online} plus the
+# extra key=value pairs given after "--" (true/false become booleans). With
+# LIST=1 the objects are printed as {"ok":true,"entries":[...]}.
+players_json() {
+  python3 -c '
+import json, sys
+args = sys.argv[1:]
+cut = args.index("--") if "--" in args else len(args)
+ids, extra = args[:cut], args[cut + 1:]
+rows = {}
+for line in sys.stdin.read().splitlines():
+    parts = line.split("\x1f")
+    if len(parts) == 3: rows[parts[0].upper()] = parts
+def val(v): return {"true": True, "false": False}.get(v, v)
+out = []
+for fls in ids:
+    row = rows.get(fls)
+    obj = {"fls": fls, "found": row is not None, "name": (row[1] or None) if row else None,
+           "online": row[2] if row else "Unknown"}
+    for kv in extra:
+        k, _, v = kv.partition("="); obj[k] = val(v)
+    out.append(obj)
+if __import__("os").environ.get("LIST") == "1":
+    print(json.dumps({"ok": True, "entries": out}, separators=(",", ":")))
+else:
+    print(json.dumps(out[0], separators=(",", ":")))
+' "$@"
 }
 
 # ----------------------------------------------------------------------------
@@ -131,29 +174,13 @@ PY
 # player-lookup <fls>: does this account exist on the server? what name?
 # ----------------------------------------------------------------------------
 cmd_player_lookup() {
-  local raw="${1:-}"; [ -n "$raw" ] || fail_json "FLS id is required."
-  local fls; fls="$(normalize_fls "$raw")"
-  is_valid_fls "$fls" || fail_json "FLS id must be 16 hexadecimal characters."
-  local row name status found=false
-  set +e
-  row="$(player_name_status_for_fls "$fls")"; local rc=$?
-  set -e
-  if [ "$rc" -eq 2 ]; then fail_json "The player database is not reachable right now."; fi
-  if [ -n "$row" ]; then
-    IFS='|' read -r name status <<< "$row"
-    found=true
-  fi
+  require_fls "${1:-}"
+  local rows rc=0
+  rows="$(players_for_fls "$FLS")" || rc=$?
+  [ "$rc" -eq 2 ] && fail_json "The player database is not reachable right now."
   local whitelisted=false
-  if [ -s "$WHITELIST_FILE" ] && grep -qi "^[[:space:]]*${fls}[[:space:]]*$" "$WHITELIST_FILE"; then whitelisted=true; fi
-  python3 - "$fls" "$found" "${name:-}" "${status:-Unknown}" "$whitelisted" <<'PY'
-import json, sys
-fls, found, name, status, wl = sys.argv[1:6]
-print(json.dumps({
-  "ok": True, "fls": fls, "found": found == "true",
-  "name": name or None, "online": status,
-  "whitelisted": wl == "true",
-}, separators=(",", ":")))
-PY
+  whitelist_entries | grep -qx "$FLS" && whitelisted=true
+  printf '%s\n' "$rows" | players_json "$FLS" -- ok=true "whitelisted=$whitelisted"
 }
 
 # ----------------------------------------------------------------------------
@@ -165,28 +192,13 @@ whitelist_entries() {
 }
 
 cmd_whitelist_list() {
-  local entries fls row name status found rows_json="["
-  entries="$(whitelist_entries || true)"
-  local first=1
-  while IFS= read -r fls; do
-    [ -n "$fls" ] || continue
-    name=""; status="Unknown"; found=false
-    set +e
-    row="$(player_name_status_for_fls "$fls")"
-    set -e
-    if [ -n "$row" ]; then IFS='|' read -r name status <<< "$row"; found=true; fi
-    local entry
-    entry="$(python3 - "$fls" "$found" "${name:-}" "${status:-Unknown}" <<'PY'
-import json, sys
-fls, found, name, status = sys.argv[1:5]
-print(json.dumps({"fls": fls, "found": found == "true", "name": name or None, "online": status}, separators=(",", ":")))
-PY
-)"
-    if [ "$first" -eq 1 ]; then first=0; else rows_json+=","; fi
-    rows_json+="$entry"
-  done <<< "$entries"
-  rows_json+="]"
-  printf '{"ok":true,"entries":%s}\n' "$rows_json"
+  local -a ids=()
+  mapfile -t ids < <(whitelist_entries || true)
+  if [ "${#ids[@]}" -eq 0 ]; then printf '{"ok":true,"entries":[]}\n'; return 0; fi
+  # Without the database the ids are still listed (found=false).
+  local rows
+  rows="$(players_for_fls "${ids[@]}")" || true
+  printf '%s\n' "$rows" | LIST=1 players_json "${ids[@]}"
 }
 
 append_to_whitelist() {
@@ -202,37 +214,22 @@ append_to_whitelist() {
 }
 
 cmd_whitelist_add() {
-  local raw="${1:-}" require_found="${2:-1}"
-  [ -n "$raw" ] || fail_json "FLS id is required."
-  local fls; fls="$(normalize_fls "$raw")"
-  is_valid_fls "$fls" || fail_json "FLS id must be 16 hexadecimal characters."
-  local row name status found=false
-  set +e
-  row="$(player_name_status_for_fls "$fls")"; local rc=$?
-  set -e
-  if [ -n "$row" ]; then IFS='|' read -r name status <<< "$row"; found=true; fi
-  if [ "$found" != true ] && [ "$require_found" = "1" ]; then
-    python3 - "$fls" <<'PY'
-import json, sys
-print(json.dumps({"ok": False, "found": False, "fls": sys.argv[1],
-  "error": "No account with this FLS id has ever joined this server. Add it anyway with force if you are sure."},
-  separators=(",", ":")))
-PY
+  local require_found="${2:-1}"
+  require_fls "${1:-}"
+  local rows rc=0
+  rows="$(players_for_fls "$FLS")" || rc=$?
+  if [ "$rc" -eq 2 ] && [ "$require_found" = "1" ]; then fail_json "The player database is not reachable right now."; fi
+  if [ -z "$rows" ] && [ "$require_found" = "1" ]; then
+    printf '{"ok":false,"found":false,"fls":"%s","error":"No account with this FLS id has ever joined this server. Add it anyway with force if you are sure."}\n' "$FLS"
     exit 0
   fi
-  append_to_whitelist "$fls"
-  python3 - "$fls" "$found" "${name:-}" "${status:-Unknown}" <<'PY'
-import json, sys
-fls, found, name, status = sys.argv[1:5]
-print(json.dumps({"ok": True, "added": True, "fls": fls, "found": found == "true",
-  "name": name or None, "online": status}, separators=(",", ":")))
-PY
+  append_to_whitelist "$FLS"
+  printf '%s\n' "$rows" | players_json "$FLS" -- ok=true added=true
 }
 
 cmd_whitelist_remove() {
-  local raw="${1:-}"; [ -n "$raw" ] || fail_json "FLS id is required."
-  local fls; fls="$(normalize_fls "$raw")"
-  is_valid_fls "$fls" || fail_json "FLS id must be 16 hexadecimal characters."
+  require_fls "${1:-}"
+  local fls="$FLS"
   [ -f "$WHITELIST_FILE" ] || fail_json "No whitelist file is present yet."
   local tmp; tmp="$(mktemp)"
   grep -vi "^[[:space:]]*${fls}[[:space:]]*$" "$WHITELIST_FILE" > "$tmp" || true
@@ -274,7 +271,7 @@ PY
 # (the console image has no `zip` binary). Prints JSON with path + size.
 #
 # With GM_RELAY_INI in the environment (the console sets it per download: the
-# address the package was downloaded from + this server's relay token), the
+# address the package was downloaded from + that player's relay token), the
 # archive gets that file as ue4ss/Mods/DuneDevModMenu/gm-relay.ini. One archive
 # is kept per distinct ini (a hash in the name), so downloads through different
 # addresses never share one; a gm-relay.ini staged in the payload is ignored.

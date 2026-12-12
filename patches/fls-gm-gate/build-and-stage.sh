@@ -13,7 +13,8 @@ docker run --rm \
   bash -c "apt-get update -qq && apt-get install -y -qq --no-install-recommends gcc libc6-dev >/dev/null && gcc -shared -fPIC -O2 -Wall -Wextra -o /out/libdune_fls_gm_gate.so /src/fls_gm_gate.c -ldl"
 
 echo "[2/2] Staging whitelist to $OUT_DIR/fls-gm-whitelist.txt..."
-cp "$SCRIPT_DIR/fls-gm-whitelist.txt" "$OUT_DIR/fls-gm-whitelist.txt"
+# Never overwrite the live allow-list: the console edits it.
+[ -e "$OUT_DIR/fls-gm-whitelist.txt" ] || cp "$SCRIPT_DIR/fls-gm-whitelist.txt" "$OUT_DIR/fls-gm-whitelist.txt"
 chmod 644 "$OUT_DIR/libdune_fls_gm_gate.so" "$OUT_DIR/fls-gm-whitelist.txt"
 
 echo "Done! Staged:"

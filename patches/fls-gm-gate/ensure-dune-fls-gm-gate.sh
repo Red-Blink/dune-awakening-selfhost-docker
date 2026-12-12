@@ -29,8 +29,10 @@ if [ ! -f "$RUNTIME/libdune_fls_gm_gate.so" ] || ! cmp -s "$VAULT/libdune_fls_gm
     repaired=1
 fi
 
-# 2. Bidirectional safe sync for fls-gm-whitelist.txt
-if [ ! -s "$RUNTIME/fls-gm-whitelist.txt" ] || ! grep -Eqi '^[[:space:]]*[0-9A-Fa-f]{16}[[:space:]]*$' "$RUNTIME/fls-gm-whitelist.txt"; then
+# 2. Whitelist: the runtime copy (edited by the console) is authoritative. It is
+# restored from the vault only when the file is gone; a list without any FLS id
+# is a valid "nobody is authorized" state and must not bring removed ids back.
+if [ ! -e "$RUNTIME/fls-gm-whitelist.txt" ]; then
     install -m 0644 -o dune -g dune "$VAULT/fls-gm-whitelist.txt" "$RUNTIME/fls-gm-whitelist.txt"
     log "Restored $RUNTIME/fls-gm-whitelist.txt from persistent vault"
     repaired=1
@@ -75,7 +77,9 @@ fi
 # 3. Keep patches/fls-gm-gate populated for convenience
 if [ -d "$STACK/patches" ]; then
     mkdir -p "$PATCHES"
-    for f in fls_gm_gate.c build-and-stage.sh fls-gm-whitelist.txt; do
+    # The whitelist is deliberately not copied here: patches/ is tracked by Git,
+    # and real FLS ids must not end up in the checkout.
+    for f in fls_gm_gate.c build-and-stage.sh; do
         if [ -f "$VAULT/$f" ] && { [ ! -f "$PATCHES/$f" ] || ! cmp -s "$VAULT/$f" "$PATCHES/$f"; }; then
             install -m 0644 -o dune -g dune "$VAULT/$f" "$PATCHES/$f"
         fi
