@@ -51,8 +51,8 @@ test("restart features are closed rows that open one at a time", async () => {
 
 test("an edited but unsaved schedule is flagged on its row", async () => {
   openScheduleTab();
-  await screen.findByText("Daily at 05:00 · 15 min notice");
-  expect(within(row("Daily Restart")).getByText("Enabled")).toBeInTheDocument();
+  // The default time and notice can render before the enabled state loads.
+  expect(await within(row("Daily Restart")).findByText("Enabled")).toBeInTheDocument();
 
   fireEvent.click(within(row("Daily Restart")).getByRole("button", { name: "Edit" }));
   fireEvent.change(screen.getByLabelText("In-Game Notice Before (Min)"), { target: { value: "30" } });
