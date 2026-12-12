@@ -149,10 +149,9 @@ from pathlib import Path
 source = Path("runtime/scripts/autoscaler.sh").read_text(encoding="utf-8")
 body = source.split("handle_idle_row() {", 1)[1].split("ensure_overmap_travel_maps_prewarmed() {", 1)[0]
 
-mode_guard = 'if ! map_is_dynamic "$map" && ! map_is_overmap_active "$map"; then'
+mode_guard = 'if ! map_is_dynamic "$map"; then'
 player_guard = 'if [ "$connected_players" != "0" ] || [ "$effective_players" != "0" ]'
 assert body.index(mode_guard) < body.index(player_guard), "Always On maps must leave idle handling before timers run"
-assert 'set_idle_since "$key" $((now - mode_elapsed))' in body
 assert 'runtime/scripts/despawn-server.sh "$partition_id"' in body
 assert 'runtime/scripts/despawn-server.sh "$map"' not in body
 
@@ -201,23 +200,25 @@ chmod +x "$test_root/runtime/scripts/despawn-server.sh"
 AUTOSCALER_DESPAWN_LOG="$despawn_log" TEST_ROOT="$test_root" bash <<'SH'
 set -euo pipefail
 
-declare -A idle_state=()
+declare -A idle_state=() deadlines=()
 MODE="always-on"
 REMAINING=0
 NOW=1000
+IDLE_OVERRIDE=300
+RECENT_DEMAND=0
 DESPAWN_GRACE_SECONDS=300
 
 state_key() { printf '%s|%s\n' "$1" "$2"; }
-idle_seconds_for_map() { echo 300; }
-clear_idle_since() { unset 'idle_state[$1]'; }
+idle_seconds_for_map() { if [ "$2" = "1" ]; then echo "$IDLE_OVERRIDE"; else echo 300; fi; }
+clear_idle_since() { unset 'idle_state[$1]' 'deadlines[$1]'; }
 get_idle_since() { [ -n "${idle_state[$1]+x}" ] && echo "${idle_state[$1]}"; }
-set_idle_since() { idle_state[$1]="$2"; }
+set_idle_since() { idle_state[$1]="$2"; deadlines[$1]="$4"; }
 map_is_dynamic() { [ "$MODE" = "dynamic" ]; }
 map_is_overmap_active() { [ "$MODE" = "overmap-active" ]; }
 map_is_always_on() { [ "$MODE" = "always-on" ]; }
 polar_world_is_pinned() { [ "$1" = 70 ]; }
 map_requires_fresh_process() { return 1; }
-map_has_recent_demand() { return 1; }
+map_has_recent_demand() { [ "$RECENT_DEMAND" = 1 ]; }
 map_dynamic_grace_remaining() { echo "$REMAINING"; }
 map_has_active_presence() { return 1; }
 forget_map_demand() { :; }
@@ -233,8 +234,10 @@ handle_idle_row CB_Overland_S_08 29 server-29 0 0 true true
 
 MODE="dynamic"
 REMAINING=300
+IDLE_OVERRIDE=30
 handle_idle_row CB_Overland_S_08 29 server-29 0 0 true true
 [ "${idle_state[CB_Overland_S_08|server-29]}" = "1000" ]
+[ "${deadlines[CB_Overland_S_08|server-29]}" = "1300" ]
 
 NOW=1300
 REMAINING=0
@@ -245,10 +248,38 @@ handle_idle_row CB_Overland_S_08 29 server-29 0 0 true true
 MODE="always-on"
 handle_idle_row PolarCap_1 70 primary-polar 0 0 true true
 handle_idle_row PolarCap_1 71 overflow-polar 0 0 true true
-NOW=1600
+[ -z "${deadlines[PolarCap_1|primary-polar]+x}" ]
+[ "${deadlines[PolarCap_1|overflow-polar]}" = "1330" ]
+NOW=1330
 handle_idle_row PolarCap_1 70 primary-polar 0 0 true true
 handle_idle_row PolarCap_1 71 overflow-polar 0 0 true true
 [ "$(cat "$AUTOSCALER_DESPAWN_LOG")" = "71" ]
+
+: >"$AUTOSCALER_DESPAWN_LOG"
+MODE="dynamic"
+handle_idle_row CB_Overland_S_08 29 server-29 0 0 true true
+handle_idle_row CB_Overland_S_08 30 server-30 0 0 true true
+NOW=1340
+handle_idle_row CB_Overland_S_08 29 server-29 0 1 true true
+[ -z "${deadlines[CB_Overland_S_08|server-29]+x}" ]
+[ "${deadlines[CB_Overland_S_08|server-30]}" = "1360" ]
+handle_idle_row CB_Overland_S_08 29 server-29 0 0 true true
+[ "${deadlines[CB_Overland_S_08|server-29]}" = "1370" ]
+RECENT_DEMAND=1
+NOW=1365
+handle_idle_row CB_Overland_S_08 30 server-30 0 0 true true
+[ ! -s "$AUTOSCALER_DESPAWN_LOG" ]
+[ -z "${deadlines[CB_Overland_S_08|server-30]+x}" ]
+RECENT_DEMAND=0
+handle_idle_row CB_Overland_S_08 30 server-30 0 0 true true
+[ "${deadlines[CB_Overland_S_08|server-30]}" = "1395" ]
+IDLE_OVERRIDE=60
+handle_idle_row CB_Overland_S_08 30 server-30 0 0 true true
+[ "${deadlines[CB_Overland_S_08|server-30]}" = "1425" ]
+
+MODE="overmap-active"
+handle_idle_row CB_Overland_S_08 30 server-30 0 0 true true
+[ "${deadlines[CB_Overland_S_08|server-30]}" = "1665" ]
 SH
 
 echo "map despawn drains every requested dimension and idle cleanup stays partition-scoped"

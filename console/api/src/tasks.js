@@ -595,6 +595,7 @@ export function taskOperations(operation, payload = {}) {
     return [
       ...(payload.memoryChanged ? ["memorySetNoRestart"] : []),
       ...(payload.modeChanged ? ["mapsSetMode"] : []),
+      ...(payload.idleSeconds !== undefined ? ["mapsSetIdleDelay"] : []),
       ...(payload.modeChanged ? restartOperations(payload) : [])
     ];
   }

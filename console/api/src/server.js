@@ -57,6 +57,7 @@ import { createRealtimeAgent, RealtimeAgentError } from "./services/realtimeAgen
 import { tlsClientAddress } from "./services/tlsClientAddress.js";
 import { createConsoleAccess } from "./services/consoleAccess.js";
 import { activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, canOpenServerActivity, cheatFlagFilters, observeActivitySessions, observeActivityWallets, recordActivityWalletAdjustment, saveWalletAlert, searchPlayers as searchActivityPlayers, validWalletAlert } from "./services/serverActivity.js";
+import { readMapIdleState, validMapIdleDelay } from "./services/mapIdleState.js";
 import { parseMemorySwapStatus } from "./services/memorySwap.js";
 import { createDeathPoller } from "./deathPoller.js";
 import { createCombatHistory, combatScope } from "./services/combatHistory.js";
@@ -1543,6 +1544,14 @@ async function handleApi(req, res) {
   if (path === "/api/maps/settings" && req.method === "POST") return mapSettingsRoute(req, res);
   if (path === "/api/maps/runtime-settings" && req.method === "POST") return mapsRuntimeSettingsRoute(req, res);
   if (path === "/api/maps/runtime-settings") return json(res, 200, readMapsRuntimeSettings());
+  if (path === "/api/maps/idle" && req.method === "GET") {
+    const setting = (key) => readEnvFileValue(key) || process.env[key];
+    return json(res, 200, readMapIdleState(config.repoRoot, {
+      defaultValue: setting("DUNE_AUTOSCALER_IDLE_SECONDS"),
+      policyPath: setting("DUNE_MAP_MODES_FILE"),
+      countdownPath: setting("DUNE_AUTOSCALER_STATE_FILE")
+    }), { "cache-control": "private, no-store" });
+  }
   if (path === "/api/maps") return mapsListRoute(res, url);
   if (path === "/api/maps/mode") return commandJson(res, "mapsMode", { map: url.searchParams.get("map") || "" });
   if (path === "/api/maps/reconcile" && req.method === "POST") return confirmedTask(req, res, "maps", "mapsReconcile", {}, "RECONCILE MAPS");
@@ -4296,11 +4305,15 @@ async function mapSettingsRoute(req, res) {
   const partitionId = String(body.partitionId || "").trim();
   const memoryChanged = Boolean(body.memoryChanged);
   const modeChanged = Boolean(body.modeChanged);
+  const idleChanged = Object.hasOwn(body, "idleSeconds");
   if (!map) return json(res, 400, { error: "Map is required." });
   if (memoryChanged && partitionId && map.trim().toLowerCase() === "polarcap_1") {
     return json(res, 400, { error: "Set Memory per World on Polar Sink to update all its worlds." });
   }
-  if (!memoryChanged && !modeChanged) return json(res, 400, { error: "No map setting changes were submitted." });
+  if (idleChanged && (partitionId || !validMapIdleDelay(body.idleSeconds))) {
+    return json(res, 400, { error: "Set the map's idle unload delay to 30–3,600 seconds, or use the server default." });
+  }
+  if (!memoryChanged && !modeChanged && !idleChanged) return json(res, 400, { error: "No map setting changes were submitted." });
   const restart = false;
   const payload = {
     map,
@@ -4309,9 +4322,10 @@ async function mapSettingsRoute(req, res) {
     memory: String(body.memory || ""),
     modeChanged,
     memoryChanged,
+    ...(idleChanged ? { idleSeconds: body.idleSeconds } : {}),
     ...(restart ? restartPayload("map", map, partitionId) : { restartMode: "none", restartLabel: map })
   };
-  audit(config, req, "maps.settings.save", { map, partitionId, modeChanged, memoryChanged, restartMode: payload.restartMode });
+  audit(config, req, "maps.settings.save", { map, partitionId, modeChanged, memoryChanged, idleChanged, restartMode: payload.restartMode });
   return json(res, 202, { task: tasks.create("maps", "mapsApplySettings", payload) });
 }
 

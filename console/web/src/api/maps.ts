@@ -203,11 +203,20 @@ export type MapStatusResponse = {
   };
 };
 
+export type MapIdleObservation = { map: string; partitionId: string; deadline: number; observedAt: number };
+export type MapIdleState = {
+  defaultSeconds: number;
+  overrides: Record<string, number | undefined>;
+  countdowns: MapIdleObservation[];
+  now: number;
+};
+
 export const mapsApi = {
   maps: () => api<{ stdout: string }>("/api/maps"),
   status: () => api<MapStatusResponse>("/api/map/status"),
   mode: (map = "") => api<{ stdout: string }>(`/api/maps/mode${map ? `?map=${encodeURIComponent(map)}` : ""}`),
-  saveMapSettings: (body: { map: string; partitionId?: string; mode?: string; memory?: string; modeChanged: boolean; memoryChanged: boolean; running: boolean; confirmation: string }) => post<{ task: Task }>("/api/maps/settings", body),
+  idle: () => api<MapIdleState>("/api/maps/idle"),
+  saveMapSettings: (body: { map: string; partitionId?: string; mode?: string; memory?: string; idleSeconds?: number | null; modeChanged: boolean; memoryChanged: boolean; running: boolean; confirmation: string }) => post<{ task: Task }>("/api/maps/settings", body),
   runtimeSettings: () => api<MapRuntimeSettings>("/api/maps/runtime-settings"),
   saveRuntimeSettings: (body: { alwaysOnStartupParallelism: number; hostMemoryProtectionEnabled: boolean; hostMemoryReserveGiB: number | null }) => post<MapRuntimeSettings>("/api/maps/runtime-settings", body),
   spawn: (target: string, confirmation: string) => post<{ task: Task }>("/api/maps/spawn", { target, confirmation }),

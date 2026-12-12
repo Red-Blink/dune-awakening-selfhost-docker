@@ -28,6 +28,7 @@ import { DEFAULT_OPEN_MAP_GROUPS, MAP_GROUPS, MAP_MODE_OPTIONS, countMapModes, g
 import { invalidateInstanceNames } from "./instanceNames";
 import { settingSliderRange, sliderFraction, sliderPosition, sliderValueText } from "./settingSlider";
 import { formatSecondsDuration, isSecondsField } from "./settingDuration";
+import { MapIdleCountdown, useMapIdleState } from "./mapIdle";
 import { COMBAT_SETTING_IDS, fieldCategory, groupFieldsByTopic, modifierTopicFor, type ModifierTopicId } from "./modifierTopics";
 // Re-exported so existing importers (and MapsPanel.sietchNames.test.ts) keep working.
 export { parseSietchRows, type SietchRow } from "./sietchRows";
@@ -877,6 +878,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   const [memory, setMemory] = useState("8");
   const mapsTabs = usePageTabs("arrakis.mapsTab", MAPS_TABS);
   const showMapsTab = (id: string) => mapsTabs.layoutEditMode || mapsTabs.active === id;
+  const { state: mapIdle, applySavedDelay } = useMapIdleState(showMapsTab("overview"));
+  const [idleDelayDraft, setIdleDelayDraft] = useState<{ map: string; value: string } | null>(null);
   const [mapModeFilter, setMapModeFilter] = useState<MapModeFilter>("all");
   const [mapQuery, setMapQuery] = useState("");
   const [runningOnly, setRunningOnly] = useState(false);
@@ -2167,6 +2170,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
   }
   function selectMap(row: Record<string, unknown>) {
     const name = String(row.map || "");
+    setIdleDelayDraft(null);
     if (selectedMapName === name) {
       setSelectedMapName("");
       setSelectedPartitionId("");
@@ -2314,6 +2318,12 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const originalMemory = memoryInputValue(String(row.memory || ""));
     const modeChanged = modeDraft !== originalMode && String(row.mode) !== "Core Map";
     const memoryChanged = memory !== originalMemory;
+    const idleDraft = idleDelayDraft?.map === rowName ? idleDelayDraft : null;
+    const idleChanged = Boolean(idleDraft && allowsIdleDelay(rowName, modeDraft) && idleDraft.value !== String(mapIdle?.overrides[rowName] ?? ""));
+    const idleSeconds = idleDraft?.value ? Number(idleDraft.value) : null;
+    if (idleChanged && idleSeconds !== null && (!Number.isInteger(idleSeconds) || idleSeconds < 30 || idleSeconds > 3600)) {
+      return onError("Enter an idle unload delay between 30 and 3600 seconds.");
+    }
     const partitionId = "";
     const activeChanged = rowName === "Survival_1" && activeSietchesDirty;
     const requestedActiveSietches = Number(activeSietches);
@@ -2321,7 +2331,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
     const activeSietchesDecreased = activeChanged && Number.isFinite(requestedActiveSietches) && requestedActiveSietches < currentActiveCount;
     const primaryChanged = rowName === "Survival_1" && primarySietchDirty;
     const polarChanged = rowName === "PolarCap_1" && polarWorldsDirty;
-    if (!modeChanged && !memoryChanged && !activeChanged && !primaryChanged && !polarChanged) return;
+    if (!modeChanged && !memoryChanged && !activeChanged && !primaryChanged && !polarChanged && !idleChanged) return;
     // This save carries the primary sietch's name and password alongside the
     // map settings, so it refuses on the same terms as the sietch Save.
     if (rowName === "Survival_1" && primarySurvivalSietch
@@ -2352,7 +2362,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         run: () => updateSietches({ action: "set-active", map: rowName, count: polarAlwaysOn, confirmation: "UPDATE SIETCHES" })
       });
     }
-    if (modeChanged || memoryChanged) {
+    if (modeChanged || memoryChanged || idleChanged) {
       actions.push({
         label: `Saving ${rowName}${partitionId ? ` partition ${partitionId}` : ""} map settings`,
         run: () => mapsApi.saveMapSettings({
@@ -2362,6 +2372,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
           memory: memoryCliValue(memory),
           modeChanged,
           memoryChanged,
+          ...(idleChanged ? { idleSeconds } : {}),
           running,
           confirmation: "SAVE MAP SETTINGS"
         })
@@ -2416,6 +2427,8 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             : "Sietch changes saved successfully. The sietch is starting and may take a few minutes to appear in-game after it is running."
         : primaryChanged
           ? "Sietch settings saved successfully. Changes may take a short time to appear in-game."
+          : idleChanged
+          ? modeChanged || memoryChanged ? undefined : "Idle unload delay saved."
           : modeChanged && memoryChanged
           ? "Mode and memory settings saved successfully."
           : modeChanged
@@ -2431,9 +2444,15 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
           taskKind: "save",
           memoryUpdates: memoryChanged ? [{ map: rowName, memory: memoryCliValue(memory) }] : [],
           resultTarget: mapResultTarget(rowName),
-          onSettled: polarChanged ? async (succeeded) => {
-            await loadCombatState(rowName);
-            if (succeeded) setPolarCombatDraft({});
+          onSettled: idleChanged || polarChanged ? async (succeeded) => {
+            if (succeeded && idleChanged) {
+              applySavedDelay(rowName, idleSeconds);
+              setIdleDelayDraft((current) => current === idleDraft ? null : current);
+            }
+            if (polarChanged) {
+              await loadCombatState(rowName);
+              if (succeeded) setPolarCombatDraft({});
+            }
           } : undefined,
           // This form only carries the primary sietch's fields, so that is the
           // only partition whose draft the refresh may replace.
@@ -3119,7 +3138,10 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         const isPolarRow = rowName === "PolarCap_1";
         const requiresFreshProcess = isFreshProcessMap(rowName);
         const isSelected = selectedMapName === rowName && (!(isSurvivalRow || isDeepDesertRow || isPolarRow) || !selectedPartitionId);
-        const mapSettingsDirty = isSelected && ((modeDraft !== modeInputValue(String(row.mode || "")) && String(row.mode) !== "Core Map") || memory !== memoryInputValue(String(row.memory || "")) || (isSurvivalRow && (activeSietchesDirty || primarySietchDirty)) || (isPolarRow && polarWorldsDirty));
+        const savedIdleDelay = String(mapIdle?.overrides[rowName] ?? "");
+        const idleDelay = idleDelayDraft?.map === rowName ? idleDelayDraft.value : savedIdleDelay;
+        const idleDelayEditable = isSelected && allowsIdleDelay(rowName, modeDraft) ? mapIdle : null;
+        const mapSettingsDirty = isSelected && ((modeDraft !== modeInputValue(String(row.mode || "")) && String(row.mode) !== "Core Map") || memory !== memoryInputValue(String(row.memory || "")) || (idleDelayEditable && idleDelay !== savedIdleDelay) || (isSurvivalRow && (activeSietchesDirty || primarySietchDirty)) || (isPolarRow && polarWorldsDirty));
         const primaryDraft = primarySurvivalSietch ? sietchDrafts[primarySurvivalSietch.partitionId] || { displayName: primarySurvivalSietch.displayName, password: primarySurvivalSietch.password } : undefined;
         const primaryDeepDesertPartition = isDeepDesertRow ? deepDesertPartitionRows.find(isPrimaryDeepDesertPartition) || deepDesertPartitionRows[0] : undefined;
         const polarWorlds = isPolarRow ? polarPartitionRows.map((world, index) => {
@@ -3172,7 +3194,21 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
         const instanceName = primaryDeepDesertPartition
           ? deepDesertRowName(primaryDeepDesertName, primaryDeepDesertPartition)
           : isPolarRow && polarHasChildren ? "World 1" : undefined;
-        return <Fragment key={rowName}><tr className={isSelected ? "map-row-selected" : pendingModeMaps.has(rowName) ? "map-row-pending" : undefined}><td><div className="map-name-cell"><MapDisplayName mapId={rowName} hideMapId={isPolarRow} instanceName={instanceName} sietch={isSurvivalRow ? primarySurvivalSietch : null} draft={isSurvivalRow ? primaryDraft : undefined} combatState={primaryCombat?.configuredState || (isSurvivalRow || isDeepDesertRow || primaryPolarWorld ? "UNKNOWN" : undefined)} combatRestartRequired={Boolean(primaryCombat?.configurationDrift)} /></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={displayStatus} detail={row.statusDetail} />{canForceDespawn ? <MapPlayerCount count={(isSurvivalRow || isDeepDesertRow || (isPolarRow && polarHasChildren)) && primaryPartitionId ? playersOnPartition(primaryPartitionId) : playersOnMap(rowName)} /> : null}</div></td><td><MapModeMenu mapId={rowName} mapLabel={friendlyMapName(rowName)} mode={row.mode} draft={mapModeDrafts[rowName]} allowed={requiresFreshProcess ? ["dynamic", "disabled"] : undefined} busy={Boolean(rowTaskQueueState) || polarChildBusy || modeSaveRunning} onSelect={(next) => setMapModeDraft(rowName, row.mode, next)} /></td><td><MemoryUsageBar row={memoryRow} fallback={isPolarRow ? (canForceDespawn ? "Waiting for Sample" : "Unallocated") : liveMemoryFallback(row)} configuredLimit={isPolarRow ? undefined : row.memory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMap(row)}>{isSelected ? "Close" : "Edit"}</button></td></tr>
+        const mode = mapModeValue(row.mode);
+        const idleObservations = allowsIdleDelay(rowName, mode) || mode === "overmap-active"
+          ? mapIdle?.countdowns.filter(({ map, partitionId }) =>
+            map === rowName && (playersOnPartition(partitionId) ?? 0) === 0 &&
+            !polarWorlds.some((world) => world.partitionId === partitionId && world.pinned)
+          ) || [] : [];
+        function renderMapOccupancy(count: number | null, partitionId?: string) {
+          const observations = partitionId ? idleObservations.filter((sample) => sample.partitionId === partitionId) : idleObservations;
+          const showPartition = !partitionId && (observations.length > 1 || Boolean(count) || observations[0]?.partitionId !== primaryPartitionId);
+          return <>
+            {(!observations.length || showPartition) && <MapPlayerCount count={count} />}
+            {observations.map((observation) => <MapIdleCountdown key={observation.partitionId} observation={observation} clockOffset={mapIdle?.clockOffset ?? 0} showPartition={showPartition} />)}
+          </>;
+        }
+        return <Fragment key={rowName}><tr className={isSelected ? "map-row-selected" : pendingModeMaps.has(rowName) ? "map-row-pending" : undefined}><td><div className="map-name-cell"><MapDisplayName mapId={rowName} hideMapId={isPolarRow} instanceName={instanceName} sietch={isSurvivalRow ? primarySurvivalSietch : null} draft={isSurvivalRow ? primaryDraft : undefined} combatState={primaryCombat?.configuredState || (isSurvivalRow || isDeepDesertRow || primaryPolarWorld ? "UNKNOWN" : undefined)} combatRestartRequired={Boolean(primaryCombat?.configurationDrift)} /></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={displayStatus} detail={row.statusDetail} />{canForceDespawn ? renderMapOccupancy((isSurvivalRow || isDeepDesertRow || (isPolarRow && polarHasChildren)) && primaryPartitionId ? playersOnPartition(primaryPartitionId) : playersOnMap(rowName), (isSurvivalRow || isDeepDesertRow || isPolarRow) ? primaryPartitionId || undefined : undefined) : null}</div></td><td><MapModeMenu mapId={rowName} mapLabel={friendlyMapName(rowName)} mode={row.mode} draft={mapModeDrafts[rowName]} allowed={requiresFreshProcess ? ["dynamic", "disabled"] : undefined} busy={Boolean(rowTaskQueueState) || polarChildBusy || modeSaveRunning} onSelect={(next) => setMapModeDraft(rowName, row.mode, next)} /></td><td><MemoryUsageBar row={memoryRow} fallback={isPolarRow ? (canForceDespawn ? "Waiting for Sample" : "Unallocated") : liveMemoryFallback(row)} configuredLimit={isPolarRow ? undefined : row.memory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMap(row)}>{isSelected ? "Close" : "Edit"}</button></td></tr>
           {isSelected && <tr className="inline-edit-row" key={`${rowName}-edit`}><td colSpan={5}>
             <section className="inline-edit-panel">
               <KeyValueGrid items={[["Last Restart", mapRestartReading(restartHistory, rowName, primaryPartitionId, true)], ...(isSurvivalRow && primarySurvivalSietch ? [["Password", primarySurvivalSietch.passwordSet ? "Set" : "Not Set"] as [string, unknown]] : [])]} />
@@ -3186,6 +3222,18 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
                     every map); this editor saves memory and map-specific settings. */}
                 <label className="memory-number-field">{isPolarRow ? "Memory per World" : "Memory"}<input type="number" min="0.01" step="0.01" inputMode="decimal" value={memory} onChange={(event) => setMemory(event.target.value)} placeholder="8" /></label>
                 <span className="unit-label">GB</span>
+                {idleDelayEditable && <div className="polar-world-field map-idle-field">
+                  <div className="polar-world-field-heading">
+                    <label htmlFor={`${worldFieldId}-idle`}>Idle Unload Delay</label>
+                    <InfoTooltip id={`${worldFieldId}-idle-help`} label="About Idle Unload Delay" portal>
+                      Leave blank to use the server default. {isPolarRow && modeDraft === "always-on" && "This delay applies to extra worlds."}
+                    </InfoTooltip>
+                  </div>
+                  <div className="map-idle-input">
+                    <input id={`${worldFieldId}-idle`} type="number" min="30" max="3600" step="1" inputMode="numeric" value={idleDelay} placeholder={String(idleDelayEditable.defaultSeconds)} onChange={(event) => setIdleDelayDraft({ map: rowName, value: event.target.value })} />
+                    <span className="unit-label">Seconds</span>
+                  </div>
+                </div>}
                 {isSurvivalRow && <label className="memory-number-field">Active Sietches<input type="number" min="1" max="64" step="1" value={activeSietches} onChange={(event) => setActiveSietches(event.target.value)} /></label>}
                 {isPolarRow && polarWorldCounts && <>
                   <div className="polar-world-field">
@@ -3292,7 +3340,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             const running = mapCanForceDespawn({ status });
             return <tr key={partitionId} className="sietch-child-row">
                 <td><div className="map-name-cell"><div><span className="map-display-name-primary">{name}<CombatStatusBadge state={combat?.configuredState || "UNKNOWN"} restartRequired={combat?.configurationDrift} /></span><span className="sietch-child-meta">Partition {partitionId}</span></div></div></td>
-                <td><div className="map-status-cell"><MapRuntimeStatus value={status} />{running ? <MapPlayerCount count={playersOnPartition(partitionId)} /> : null}</div></td>
+                <td><div className="map-status-cell"><MapRuntimeStatus value={status} />{running ? renderMapOccupancy(playersOnPartition(partitionId), partitionId) : null}</div></td>
                 <td>{pinned ? "Always On" : row.mode === "Always On" ? "Dynamic" : String(row.mode || "Dynamic")}</td>
                 <td><MemoryUsageBar row={measuredMemory} fallback={running ? "Waiting for Sample" : "Unallocated"} swapEnabled={Boolean(memorySwap?.enabled)} /></td>
                 <td className="actions-column"><div className="action-line">
@@ -3322,7 +3370,7 @@ export function MapsPanel({ onError, confirmAction, restartGate, confirmSettings
             const resolvedChildCombatRow = combatStateByMap["DeepDesert_1"]?.partitions.find((p) => p.partitionId === String(deepRow.partitionId || "")) || null;
             const childCombatRow = deepDesertLayoutCombatRow(deepRow, resolvedChildCombatRow, deepDesertLayoutConfiguring, deepDesertThirdRoleDraft);
             const childName = deepDesertPartitionName(deepRow, childCombatRow);
-            return <Fragment key={`deepdesert-${String(deepRow.partitionId || deepRow.dimension || "")}`}><tr className="sietch-child-row"><td><div className="map-name-cell"><div><MapDisplayName mapId="DeepDesert_1" instanceName={deepDesertRowName(childName, deepRow)} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {String(deepRow.partitionId || "Unknown")} / Dimension {String(deepRow.dimension || "Unknown")}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></div></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={childStatus} />{childCanForceDespawn ? <MapPlayerCount count={playersOnPartition(String(deepRow.partitionId || ""))} /> : null}</div></td><td><span className="map-mode-follows">{followsModeLabel(row.mode)}</span></td><td><MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback({ ...row, status: childStatus })} configuredLimit={deepMemory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMapPartition("DeepDesert_1", deepRow)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
+            return <Fragment key={`deepdesert-${String(deepRow.partitionId || deepRow.dimension || "")}`}><tr className="sietch-child-row"><td><div className="map-name-cell"><div><MapDisplayName mapId="DeepDesert_1" instanceName={deepDesertRowName(childName, deepRow)} combatState={childCombatRow?.configuredState || "UNKNOWN"} combatRestartRequired={Boolean(childCombatRow?.configurationDrift)} /><span className="sietch-child-meta">Partition {String(deepRow.partitionId || "Unknown")} / Dimension {String(deepRow.dimension || "Unknown")}{childCombatRow?.configurationDrift ? " / Restart required to apply saved PvP-PvE settings" : ""}</span></div></div></td><td><div className="map-status-cell"><MapRuntimeStatus value={childStatus} />{childCanForceDespawn ? renderMapOccupancy(playersOnPartition(String(deepRow.partitionId || "")), String(deepRow.partitionId || "")) : null}</div></td><td><span className="map-mode-follows">{followsModeLabel(row.mode)}</span></td><td><MemoryUsageBar row={childMemoryRow} fallback={liveMemoryFallback({ ...row, status: childStatus })} configuredLimit={deepMemory} swapEnabled={Boolean(memorySwap?.enabled)} /></td><td className="actions-column"><button className="stable-action-button" onClick={() => selectMapPartition("DeepDesert_1", deepRow)}>{childSelected ? "Close" : "Edit"}</button></td></tr>
               {childSelected && <tr className="inline-edit-row"><td colSpan={5}><section className="inline-edit-panel">
                 <KeyValueGrid items={[["Last Restart", mapRestartReading(restartHistory, "DeepDesert_1", String(deepRow.partitionId || ""))]]} />
                 <div className="action-line">
@@ -4948,6 +4996,11 @@ function isFreshProcessMap(value: string) {
     "CB_Story_DestroyedZanovar",
     "CB_Story_OrbitalMonitor",
   ].includes(String(value || "").trim());
+}
+
+function allowsIdleDelay(map: string, mode: MapModeValue) {
+  return !isCoreMapId(map) && !isFreshProcessMap(map) &&
+    (mode === "dynamic" || (map === "PolarCap_1" && mode === "always-on"));
 }
 
 function modeInputValue(value: string) {

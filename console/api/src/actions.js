@@ -411,6 +411,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/maps":                             "maps:read",
   "GET /api/maps/mode":                        "maps:read",
   "GET /api/maps/runtime-settings":            "maps:read",
+  "GET /api/maps/idle":                        "maps:read",
   "GET /api/maps/autoscaler":                  "maps:read",
   "GET /api/maps/memory":                      "maps:read",
   "GET /api/maps/memory/live":                 "maps:read",

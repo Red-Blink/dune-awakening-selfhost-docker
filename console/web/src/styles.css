@@ -10015,6 +10015,10 @@ td :where(.service-actions, .action-row, .map-action-buttons) { max-width: 100%;
 .map-player-count { display: inline-flex; align-items: center; gap: 4px; flex: 0 0 auto; padding: 2px 8px; border-radius: 999px; background: var(--panel-soft); border: 1px solid var(--border); color: var(--text); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .map-player-count svg { color: var(--muted-warm); }
 .map-player-count.empty { color: var(--text-faint); background: transparent; }
+.map-player-count.map-idle-countdown { color: var(--muted-warm); }
+.map-idle-field { min-width: 150px; }
+.map-idle-input { display: flex; gap: 6px; align-items: center; }
+.map-idle-input input { min-width: 0; }
 
 /* Group rows use the table columns. */
 .maps-overview-table .maps-group-row > td { width: auto; max-width: none; overflow: visible; padding: 10px; vertical-align: middle; background: var(--panel-muted); }
