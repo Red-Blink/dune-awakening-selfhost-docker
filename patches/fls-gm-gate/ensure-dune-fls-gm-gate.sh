@@ -20,11 +20,16 @@ log() {
 [ -d "$VAULT" ] || { log "ERROR: Vault $VAULT missing"; exit 1; }
 [ -d "$RUNTIME" ] || { log "Runtime dir $RUNTIME not present yet, skipping"; exit 0; }
 
+# Restored files belong to whoever owns the stack's runtime folder (a "dune"
+# user on some hosts, root on others).
+OWNER_U="$(stat -c '%U' "$RUNTIME")"
+OWNER_G="$(stat -c '%G' "$RUNTIME")"
+
 repaired=0
 
 # 1. Ensure libdune_fls_gm_gate.so exists in runtime/container
 if [ ! -f "$RUNTIME/libdune_fls_gm_gate.so" ] || ! cmp -s "$VAULT/libdune_fls_gm_gate.so" "$RUNTIME/libdune_fls_gm_gate.so"; then
-    install -m 0755 -o dune -g dune "$VAULT/libdune_fls_gm_gate.so" "$RUNTIME/libdune_fls_gm_gate.so"
+    install -m 0755 -o "$OWNER_U" -g "$OWNER_G" "$VAULT/libdune_fls_gm_gate.so" "$RUNTIME/libdune_fls_gm_gate.so"
     log "Restored $RUNTIME/libdune_fls_gm_gate.so from persistent vault"
     repaired=1
 fi
@@ -33,7 +38,7 @@ fi
 # restored from the vault only when the file is gone; a list without any FLS id
 # is a valid "nobody is authorized" state and must not bring removed ids back.
 if [ ! -e "$RUNTIME/fls-gm-whitelist.txt" ]; then
-    install -m 0644 -o dune -g dune "$VAULT/fls-gm-whitelist.txt" "$RUNTIME/fls-gm-whitelist.txt"
+    install -m 0644 -o "$OWNER_U" -g "$OWNER_G" "$VAULT/fls-gm-whitelist.txt" "$RUNTIME/fls-gm-whitelist.txt"
     log "Restored $RUNTIME/fls-gm-whitelist.txt from persistent vault"
     repaired=1
 else
@@ -70,7 +75,7 @@ if [ -s "$RUNTIME/offsets.conf" ] && { [ ! -f "$VAULT/offsets.conf" ] || [ "$RUN
     install -m 0644 "$RUNTIME/offsets.conf" "$VAULT/offsets.conf"
     log "Backed up updated $RUNTIME/offsets.conf to persistent vault"
 elif [ -s "$VAULT/offsets.conf" ] && { [ ! -f "$RUNTIME/offsets.conf" ] || ! cmp -s "$VAULT/offsets.conf" "$RUNTIME/offsets.conf"; }; then
-    install -m 0644 -o dune -g dune "$VAULT/offsets.conf" "$RUNTIME/offsets.conf"
+    install -m 0644 -o "$OWNER_U" -g "$OWNER_G" "$VAULT/offsets.conf" "$RUNTIME/offsets.conf"
     log "Synced $RUNTIME/offsets.conf from persistent vault"
 fi
 
@@ -81,7 +86,7 @@ if [ -d "$STACK/patches" ]; then
     # and real FLS ids must not end up in the checkout.
     for f in fls_gm_gate.c build-and-stage.sh; do
         if [ -f "$VAULT/$f" ] && { [ ! -f "$PATCHES/$f" ] || ! cmp -s "$VAULT/$f" "$PATCHES/$f"; }; then
-            install -m 0644 -o dune -g dune "$VAULT/$f" "$PATCHES/$f"
+            install -m 0644 -o "$OWNER_U" -g "$OWNER_G" "$VAULT/$f" "$PATCHES/$f"
         fi
     done
     [ -f "$PATCHES/build-and-stage.sh" ] && chmod 0755 "$PATCHES/build-and-stage.sh"
@@ -102,7 +107,7 @@ if [ -f "$RUN_SH" ] && ! grep -q "libdune_fls_gm_gate.so" "$RUN_SH"; then
         cat "$tmp_sh" > "$RUN_SH"
         rm -f "$tmp_sh"
         chmod 0755 "$RUN_SH"
-        chown dune:dune "$RUN_SH" 2>/dev/null || true
+        chown "$OWNER_U:$OWNER_G" "$RUN_SH" 2>/dev/null || true
         log "Injected guarded LD_PRELOAD into $RUN_SH"
         repaired=1
     else
