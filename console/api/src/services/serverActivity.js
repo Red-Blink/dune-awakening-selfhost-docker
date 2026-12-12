@@ -335,6 +335,76 @@ export async function activityTransferReceipt(db, id, offset) {
   return row ? { players: row.players, bases: row.bases, next: row.more ? offset + RECEIPT_PAGE_SIZE : null } : null;
 }
 
+// The game's own cheat log (dune.cheater_tracking, written by dune.log_cheating).
+// Severity is the Console's grouping; a type added by a newer game build is
+// shown under its raw name as "review".
+const CHEAT_FLAG_SEVERITY = {
+  item_dup_on_store_vbt: "high",
+  item_dup_on_restore_vbt: "high",
+  item_dup_on_suicide_after_travel: "high",
+  exchange_order_dupe: "high",
+  exchange_negative_solaris: "high",
+  negative_solaris: "high",
+  item_action_while_persistence_off: "review",
+  player_undermeshed: "review",
+  forced_respawn: "review",
+  died_in_no_dying_map: "review",
+  player_died: "info"
+};
+const SEVERITY_RANK = { info: 0, review: 1, high: 2 };
+const CHEAT_FLAG_PAGE_SIZE = 50;
+
+const cheatFlagSeverity = (type) => Object.hasOwn(CHEAT_FLAG_SEVERITY, type) ? CHEAT_FLAG_SEVERITY[type] : "review";
+
+export function cheatFlagFilters(type, minSeverity) {
+  const cleanType = type ?? "";
+  const cleanSeverity = minSeverity ?? "";
+  if (cleanType && !/^[a-zA-Z0-9_-]{1,64}$/.test(cleanType)) return null;
+  if (cleanSeverity && !Object.hasOwn(SEVERITY_RANK, cleanSeverity)) return null;
+  return { type: cleanType, minSeverity: cleanSeverity };
+}
+
+export async function activityCheatFlagsView(db, account, query, filters, before) {
+  const players = await searchPlayers(db, query);
+  if (!(await tableExists(db, "cheater_tracking"))) return { supported: false, flags: [], types: [], total: 0, next: null, players };
+  const [hasAccounts, hasNames] = await Promise.all([tableExists(db, "accounts"), hasCharacterNames(db)]);
+  // A character filter matches the account's FLS id; without dune.accounts it matches nothing.
+  const forAccount = hasAccounts
+    ? `($1::bigint = 0 or upper(ct.fls_id) in (select upper(a."user") from dune.accounts a where a.id = $1::bigint))`
+    : "$1::bigint = 0";
+  const counts = await db.query(`select ct.cheat_type::text as type, count(*)::int as count
+    from dune.cheater_tracking ct where ${forAccount} group by 1 order by 2 desc, 1`, [account]);
+  const types = counts.rows.map((row) => ({ ...row, severity: cheatFlagSeverity(row.type) }));
+  // Severity lives here, not in the game, so both filters resolve to a list of types.
+  const selected = types.filter((row) => (!filters.type || row.type === filters.type)
+    && (!filters.minSeverity || SEVERITY_RANK[row.severity] >= SEVERITY_RANK[filters.minSeverity]));
+  const filtered = Boolean(filters.type || filters.minSeverity);
+  const rows = await db.query(`
+    select ct.id::text, ct.event_time, ct.fls_id, ct.cheat_type::text as type,
+      ${hasAccounts ? "who.account_id, who.name" : "null::text as account_id, null::text as name"}
+    from dune.cheater_tracking ct
+    ${hasAccounts ? `left join lateral (
+      select a.id::text as account_id, ${hasNames ? "nullif(p.character_name, '')" : "null::text"} as name
+      from dune.accounts a ${hasNames ? "left join dune.player_state p on p.account_id = a.id" : ""}
+      where upper(a."user") = upper(ct.fls_id)
+      order by name nulls last, a.id limit 1
+    ) who on true` : ""}
+    where ${forAccount}
+      and (not $2::boolean or ct.cheat_type::text = any($3::text[]))
+      and ($4::bigint is null or ct.id < $4::bigint)
+    order by ct.id desc limit ${CHEAT_FLAG_PAGE_SIZE + 1}`,
+  [account, filtered, selected.map((row) => row.type), before]);
+  const flags = rows.rows.slice(0, CHEAT_FLAG_PAGE_SIZE).map((row) => ({ ...row, severity: cheatFlagSeverity(row.type) }));
+  return {
+    supported: true,
+    flags,
+    types,
+    total: selected.reduce((sum, row) => sum + row.count, 0),
+    next: rows.rows.length > CHEAT_FLAG_PAGE_SIZE ? flags.at(-1).id : null,
+    players
+  };
+}
+
 function addStack(total, value) {
   const text = String(value ?? "");
   return /^\d{1,30}$/.test(text) && (typeof value !== "number" || Number.isSafeInteger(value)) ? total + BigInt(text) : total;

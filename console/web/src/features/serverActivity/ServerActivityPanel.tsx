@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, Wallet } from "lucide-react";
+import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, ShieldAlert, Wallet } from "lucide-react";
 import { api } from "../../api/client";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import "./serverActivity.css";
@@ -7,7 +7,8 @@ import "./serverActivity.css";
 const ACTIVITY_TABS: PageTab[] = [
   { id: "transfers", label: "Transfers", icon: ArrowLeftRight, widgets: [] },
   { id: "economy", label: "Economy", icon: Wallet, widgets: [] },
-  { id: "sessions", label: "Sessions", icon: Clock3, widgets: [] }
+  { id: "sessions", label: "Sessions", icon: Clock3, widgets: [] },
+  { id: "cheat-flags", label: "Cheat Flags", icon: ShieldAlert, widgets: [] }
 ];
 
 type Player = { id: string; name: string };
@@ -51,7 +52,16 @@ type SessionsView = {
   players: Player[];
   progression: (Sample & { xp: string | null; level: number | null; xp_change: string | null; credits_change: string | null })[];
 };
-type ActivityData = TransferView | EconomyView | SessionsView;
+type FlagSeverity = "info" | "review" | "high";
+type CheatFlagsView = {
+  supported: boolean;
+  flags: { id: string; event_time: string; fls_id: string; type: string; severity: FlagSeverity; account_id: string | null; name: string | null }[];
+  types: { type: string; count: number; severity: FlagSeverity }[];
+  total: number;
+  next: string | null;
+  players: Player[];
+};
+type ActivityData = TransferView | EconomyView | SessionsView | CheatFlagsView;
 
 const numberFormat = new Intl.NumberFormat();
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
@@ -119,10 +129,16 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [reload, setReload] = useState(0);
+  const [flagType, setFlagType] = useState("");
+  const [minSeverity, setMinSeverity] = useState("");
   useEffect(() => {
     const controller = new AbortController();
     const params = new URLSearchParams({ view, account, q: search });
     if (cursor) params.set("before", cursor);
+    if (view === "cheat-flags") {
+      if (flagType) params.set("type", flagType);
+      if (minSeverity) params.set("severity", minSeverity);
+    }
     setLoading(true);
     setError("");
     api<ActivityData>(`/api/server-activity?${params}`, { signal: controller.signal })
@@ -130,13 +146,25 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
       .catch((failure: Error) => { if (!controller.signal.aborted) setError(failure.message); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [view, account, search, cursor, refresh, reload]);
+  }, [view, account, search, cursor, refresh, reload, flagType, minSeverity]);
 
   const players = data && "players" in data ? data.players : [];
   function filterPlayers(event: FormEvent) {
     event.preventDefault();
     setSearch(draft.trim());
-    setAccount("0");
+    chooseAccount("0");
+  }
+  function chooseAccount(value: string) {
+    setAccount(value);
+    setFlagType("");
+    setCursor("");
+  }
+  function chooseSeverity(value: string) {
+    // Keep the chosen type only while it still meets the new minimum.
+    const current = data && "flags" in data ? data.types.find((row) => row.type === flagType) : undefined;
+    if (current && value && !atLeast(current.severity, value)) setFlagType("");
+    setMinSeverity(value);
+    setCursor("");
   }
   return <>
     {view !== "transfers" && <div className="activity-filters">
@@ -144,16 +172,71 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
         <label>Character Search <input value={draft} maxLength={80} onChange={(event) => setDraft(event.target.value)} /></label>
         <button type="submit" disabled={loading}>Search</button>
       </form>
-      <label>Character <select disabled={loading} value={account} onChange={(event) => setAccount(event.target.value)}>
+      <label>Character <select disabled={loading} value={account} onChange={(event) => chooseAccount(event.target.value)}>
         <option value="0">All Characters</option>
         {players.map((player) => <option key={`${player.id}-${player.name}`} value={player.id}>{player.name}</option>)}
       </select></label>
+      {view === "cheat-flags" && data && "flags" in data && data.supported && <>
+        <label>Severity <select disabled={loading} value={minSeverity} onChange={(event) => chooseSeverity(event.target.value)}>
+          <option value="">All Severities</option>
+          {MIN_SEVERITY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select></label>
+        <label>Flag Type <select disabled={loading} value={flagType} onChange={(event) => { setFlagType(event.target.value); setCursor(""); }}>
+          <option value="">All Flag Types</option>
+          {data.types.filter((row) => !minSeverity || atLeast(row.severity, minSeverity)).map((row) =>
+            <option key={row.type} value={row.type}>{flagName(row.type)} ({displayAmount(row.count)})</option>)}
+        </select></label>
+      </>}
     </div>}
     {loading && <p className="muted" role="status">Loading Server Activity…</p>}
     {!loading && error && <div role="alert" className="result-panel result-fail">{error}</div>}
     {!loading && !error && data && "entries" in data && <Transfers data={data} cursor={cursor} onPage={setCursor} />}
     {!loading && !error && data && "samples" in data && <Economy data={data} onSaved={() => setReload((n) => n + 1)} />}
     {!loading && !error && data && "sessions" in data && <Sessions data={data} selectedCharacter={account !== "0"} />}
+    {!loading && !error && data && "flags" in data && <CheatFlags data={data} cursor={cursor} onPage={setCursor} />}
+  </>;
+}
+
+const SEVERITY_RANK: Record<string, number> = { info: 0, review: 1, high: 2 };
+const MIN_SEVERITY_OPTIONS = [{ value: "review", label: "Review and Higher" }, { value: "high", label: "High Only" }];
+const SEVERITY_LABEL: Record<FlagSeverity, string> = { info: "Info", review: "Review", high: "High" };
+const atLeast = (severity: string, minimum: string) => (SEVERITY_RANK[severity] ?? 1) >= (SEVERITY_RANK[minimum] ?? 0);
+const FLAG_LABELS: Record<string, string> = {
+  item_dup_on_store_vbt: "Item Duplicated on Vehicle Store",
+  item_dup_on_restore_vbt: "Item Duplicated on Vehicle Restore",
+  item_dup_on_suicide_after_travel: "Item Duplicated by Suicide After Travel",
+  exchange_order_dupe: "Duplicated Exchange Order",
+  exchange_negative_solaris: "Negative Solari on the Exchange",
+  negative_solaris: "Negative Solari Balance",
+  item_action_while_persistence_off: "Item Action While Saving Was Off",
+  player_undermeshed: "Fell Under the Map",
+  forced_respawn: "Forced Respawn",
+  died_in_no_dying_map: "Died Where Death Is Disabled",
+  player_died: "Player Died"
+};
+// A type from a newer game build has no label yet; show its raw name untranslated.
+const flagName = (type: string) => Object.hasOwn(FLAG_LABELS, type) ? FLAG_LABELS[type] : type;
+
+function CheatFlags({ data, cursor, onPage }: { data: CheatFlagsView; cursor: string; onPage: (id: string) => void }) {
+  if (!data.supported) return <p className="activity-empty">This game database has no cheat log.</p>;
+  return <>
+    <p className="muted">The game records these flags itself. A flag marks an event for review and is not proof of cheating.</p>
+    <p className="muted"><span>Matching Flags</span> <strong>{displayAmount(data.total)}</strong></p>
+    {!data.flags.length ? <p className="activity-empty">No cheat flags match these filters.</p>
+      : <ActivityTable label="Cheat Flags" columns={[{ label: "Recorded" }, { label: "Character" }, { label: "Flag Type" }, { label: "Severity" }]}
+        rows={data.flags.map((row) => ({ id: row.id, cells: [
+          <ActivityTime value={row.event_time} />,
+          <div className="activity-table-lines">
+            {row.name ? <span data-no-translate>{row.name}</span> : <>
+              <span>Unknown Character</span>
+              <small className="muted" data-no-translate>{row.fls_id}</small>
+            </>}
+          </div>,
+          Object.hasOwn(FLAG_LABELS, row.type) ? flagName(row.type) : <span data-no-translate>{row.type}</span>,
+          <span className={"activity-severity activity-severity-" + row.severity}>{SEVERITY_LABEL[row.severity]}</span>
+        ] }))} />}
+    {(cursor || data.next) && <div className="activity-pagination">{cursor && <button type="button" onClick={() => onPage("")}>Latest Flags</button>}
+      {data.next && <button type="button" onClick={() => onPage(data.next!)}>Older Flags</button>}</div>}
   </>;
 }
 
