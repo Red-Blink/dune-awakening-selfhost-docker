@@ -57,6 +57,26 @@
   margin: 0;
 }
 
+.activity-wallet-exchange {
+  display: grid;
+  justify-items: start;
+  gap: .25rem;
+}
+
+.activity-wallet-exchange button {
+  margin-block: .2rem;
+}
+
+.wallet-exchange-modal {
+  width: min(940px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+}
+
+.wallet-exchange-modal::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
 .activity-filters,
 .activity-inline-form {
   display: grid;

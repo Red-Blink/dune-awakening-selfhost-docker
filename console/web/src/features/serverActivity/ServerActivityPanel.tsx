@@ -1,6 +1,7 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, ShieldAlert, Wallet } from "lucide-react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowLeftRight, ChevronDown, Clock3, RefreshCw, ShieldAlert, Wallet, X } from "lucide-react";
 import { api } from "../../api/client";
+import { ExchangeTransactionsTab } from "../exchange/ExchangeTransactionsTab";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { ActivityCharacterFilter, type ActivityCharacter } from "./ActivityCharacterFilter";
 import "./serverActivity.css";
@@ -40,9 +41,22 @@ type TransferView = {
   gameCounts: { name: string; count: number }[];
 };
 type Sample = { sampled_at: string; credits: string };
+type WalletAlert = {
+  account_id: string;
+  name?: string | null;
+  sampled_at: string;
+  previous_at: string;
+  delta: string;
+  credits: string;
+  previous: string;
+  recordedTransfer: boolean;
+  admin_adjustment: string | null;
+  soleAccountId?: string | null;
+  exchange?: { events: number; value: string } | null;
+};
 type EconomyView = {
   samples: Sample[];
-  alerts: { account_id: string; name?: string | null; sampled_at: string; previous_at: string; delta: string; credits: string; previous: string; recordedTransfer: boolean; admin_adjustment: string | null }[];
+  alerts: WalletAlert[];
   players: Player[];
   threshold: string;
   canConfigure: boolean;
@@ -68,7 +82,7 @@ const numberFormat = new Intl.NumberFormat();
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 const clockFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
 const displayAmount = (value: string | number | bigint) => numberFormat.format(typeof value === "string" ? BigInt(value) : value);
-const signedAmount = (value: string) => (BigInt(value) > 0n ? "+" : "") + displayAmount(value);
+const signedAmount = (value: string | bigint) => (BigInt(value) > 0n ? "+" : "") + displayAmount(value);
 const duration = (seconds: number) => `${Math.floor(seconds / 3600)}h ${Math.floor(seconds % 3600 / 60)}m`;
 
 function ActivityTime({ value }: { value: string }) {
@@ -385,10 +399,43 @@ function WalletHistory({ samples }: { samples: Sample[] }) {
   </>;
 }
 
+function walletAlertId(row: WalletAlert, account = row.account_id) {
+  return `${account}|${row.previous_at}|${row.sampled_at}`;
+}
+
+function WalletExchangeDetails({ alert, onClose }: { alert: WalletAlert; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [error, setError] = useState("");
+  const interval = useMemo(() => ({ account: alert.account_id, from: alert.previous_at, to: alert.sampled_at }), [alert]);
+  useEffect(() => {
+    if (dialog.current && !dialog.current.open) dialog.current.showModal();
+  }, []);
+  return <dialog ref={dialog} className="confirm-modal wallet-exchange-modal" aria-label="Exchange Activity in Interval"
+    onCancel={(event) => { event.preventDefault(); onClose(); }}>
+      <div className="confirm-modal-title">
+        <h3>Exchange Activity in Interval</h3>
+        <button type="button" className="icon-action" aria-label="Close dialog" onClick={onClose}><X size={18} /></button>
+      </div>
+      <p className="muted"><strong>{alert.account_id === "0" ? "Server Total" : alert.name || alert.account_id}</strong> · <ActivityTime value={alert.previous_at} /> – <ActivityTime value={alert.sampled_at} /></p>
+      {error && <div role="alert" className="result-panel result-fail">{error}</div>}
+      <ExchangeTransactionsTab interval={interval} onError={setError} />
+  </dialog>;
+}
+
 function Economy({ data, onSaved }: { data: EconomyView; onSaved: () => void }) {
   const [threshold, setThreshold] = useState(data.threshold);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [exchangeAlert, setExchangeAlert] = useState<WalletAlert | null>(null);
+  const alertsById = new Map(data.alerts.map((row) => [walletAlertId(row), row]));
+  const groupedPlayers = new Set<string>();
+  const alerts = data.alerts.filter((row) => {
+    if (row.account_id !== "0" || !row.soleAccountId) return true;
+    const playerId = walletAlertId(row, row.soleAccountId);
+    if (alertsById.get(playerId)?.delta !== row.delta) return true;
+    groupedPlayers.add(playerId);
+    return false;
+  });
   async function save(event: FormEvent) {
     event.preventDefault();
     setPending(true);
@@ -414,21 +461,33 @@ function Economy({ data, onSaved }: { data: EconomyView; onSaved: () => void }) 
         <small id="activity-threshold-hint" className="muted">Set to 0 to disable wallet alerts.</small>
       </form>}
       {error && <div role="alert" className="result-panel result-fail">{error}</div>}
-      {!data.alerts.length ? <p className="activity-empty">No wallet changes meet the alert threshold.</p>
+      {!alerts.length ? <p className="activity-empty">No wallet changes meet the alert threshold.</p>
         : <ActivityTable label="Wallet Alerts" columns={[
           { label: "Wallet" }, { label: "Compared Samples" }, { label: "Before", numeric: true }, { label: "After", numeric: true },
           { label: "Change", numeric: true }, { label: "Context" }
-        ]} rows={data.alerts.map((row) => ({ id: `${row.account_id}-${row.sampled_at}`, cells: [
-          row.account_id === "0" ? "Server Total" : row.name || row.account_id,
+        ]} rows={alerts.map((row) => ({ id: walletAlertId(row), cells: [
+          <div className="activity-table-lines">
+            <span>{row.account_id === "0" ? "Server Total" : row.name || row.account_id}</span>
+            {groupedPlayers.has(walletAlertId(row)) && <small className="muted">Also Server Total</small>}
+          </div>,
           <div className="activity-table-lines"><ActivityTime value={row.previous_at} /><ActivityTime value={row.sampled_at} /></div>,
           displayAmount(row.previous), displayAmount(row.credits), <span className="activity-review">{signedAmount(row.delta)}</span>,
           <div className="activity-table-lines">
             {row.recordedTransfer && <span>Console Transfer in Interval</span>}
-            {row.admin_adjustment !== null && <span><span>Admin Adjustments in Interval</span> <strong>{signedAmount(row.admin_adjustment)}</strong></span>}
+            {row.admin_adjustment !== null && <>
+              <span><span>Admin Adjustments in Interval</span> <strong>{signedAmount(row.admin_adjustment)}</strong></span>
+              <span><span>Change After Admin Adjustments</span> <strong>{signedAmount(BigInt(row.delta) - BigInt(row.admin_adjustment))}</strong></span>
+            </>}
+            {row.exchange && <div className="activity-wallet-exchange">
+              <span>Exchange Activity in Interval</span>
+              <small className="muted"><span>Recorded Order Value</span> <strong>{displayAmount(row.exchange.value)} Solari</strong></small>
+              <button type="button" className="secondary" onClick={() => setExchangeAlert(row)}>View Transactions <span>({displayAmount(row.exchange.events)})</span></button>
+            </div>}
             {!row.recordedTransfer && row.admin_adjustment === null && <span>Source Unverified</span>}
           </div>
         ] }))} />}
     </section>
+    {exchangeAlert && <WalletExchangeDetails key={walletAlertId(exchangeAlert)} alert={exchangeAlert} onClose={() => setExchangeAlert(null)} />}
   </>;
 }
 

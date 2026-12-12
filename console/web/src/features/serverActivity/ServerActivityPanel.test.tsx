@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { api } from "../../api/client";
 import { ServerActivityPanel } from "./ServerActivityPanel";
 
@@ -23,6 +23,64 @@ const flags = {
 };
 
 const lastQuery = () => new URLSearchParams(String(vi.mocked(api).mock.calls.at(-1)![0]).split("?")[1]);
+
+describe("Server Activity wallet alerts", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    window.localStorage.setItem("dune-console:server-activity", "economy");
+  });
+
+  it("links the exact interval to its recorded transactions and groups a sole contributor", async () => {
+    // jsdom does not implement the native dialog top layer.
+    const prototype = HTMLDialogElement.prototype;
+    const original = Object.getOwnPropertyDescriptor(prototype, "showModal");
+    Object.defineProperty(prototype, "showModal", { configurable: true, value(this: HTMLDialogElement) { this.open = true; } });
+    onTestFinished(() => { if (original) Object.defineProperty(prototype, "showModal", original); else Reflect.deleteProperty(prototype, "showModal"); });
+    const from = "2026-12-12T04:03:00.123456Z";
+    const to = "2026-12-12T05:03:00.123456Z";
+    const player = {
+      account_id: "5", name: "Chani", previous_at: from, sampled_at: to,
+      previous: "10000000", credits: "16818200", delta: "6818200",
+      recordedTransfer: false, admin_adjustment: null, exchange: { events: 15, value: "6750000" }
+    };
+    vi.mocked(api).mockImplementation(async (path) => String(path).startsWith("/api/exchange/transactions")
+      ? { capabilities: { exchangeHistory: true }, rows: [], totalCount: 0, retentionDays: 0 } as never
+      : { samples: [], alerts: [{ ...player, account_id: "0", soleAccountId: "5" }, player], players: [], threshold: "1000000" } as never);
+    render(<ServerActivityPanel />);
+    const alerts = await screen.findByRole("table", { name: "Wallet Alerts" });
+    expect(within(alerts).getAllByRole("row")).toHaveLength(2);
+    expect(within(alerts).getByText("Also Server Total")).toBeVisible();
+    expect(within(alerts).getByText("+6,818,200")).toBeVisible();
+    expect(within(alerts).getByText("6,750,000 Solari")).toBeVisible();
+    expect(within(alerts).getByText("Source Unverified")).toBeVisible();
+    fireEvent.click(within(alerts).getByRole("button", { name: "View Transactions (15)" }));
+    const dialog = await screen.findByRole("dialog", { name: "Exchange Activity in Interval" });
+    await waitFor(() => expect(lastQuery().get("account")).toBe("5"));
+    expect(lastQuery().get("from")).toBe(from);
+    expect(lastQuery().get("to")).toBe(to);
+    expect(within(dialog).queryByLabelText("Transaction Period")).toBeNull();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close dialog" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps independent server changes and accounts for verified admin adjustments separately", async () => {
+    const player = {
+      account_id: "5", name: "Chani", previous_at: "2026-12-12T04:03:00Z", sampled_at: "2026-12-12T05:03:00Z",
+      previous: "10000000", credits: "16818200", delta: "6818200",
+      recordedTransfer: false, admin_adjustment: "200000", exchange: { events: 15, value: "6750000" }
+    };
+    vi.mocked(api).mockResolvedValue({
+      samples: [], alerts: [{ ...player, account_id: "0", soleAccountId: null }, player], players: [], threshold: "1000000"
+    });
+    render(<ServerActivityPanel />);
+    const alerts = await screen.findByRole("table", { name: "Wallet Alerts" });
+    expect(within(alerts).getAllByRole("row")).toHaveLength(3);
+    const playerRow = within(alerts).getByText("Chani").closest("tr")!;
+    expect(within(playerRow).getByText("Change After Admin Adjustments")).toBeVisible();
+    expect(within(playerRow).getByText("+6,618,200")).toBeVisible();
+    expect(within(playerRow).getByText("6,750,000 Solari")).toBeVisible();
+  });
+});
 
 describe("Server Activity cheat flags", () => {
   beforeEach(() => {

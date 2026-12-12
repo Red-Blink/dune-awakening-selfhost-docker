@@ -1601,6 +1601,14 @@ async function handleApi(req, res) {
     return exchangeStats(db, { botOwnerIds: exchangeConfig.botOwnerIds, blacklist: exchangeConfig.blacklistedOwnerIds, includeNpcBroker: exchangeConfig.includeNpcBroker });
   });
   if (path === "/api/exchange/transactions") return dbJson(res, () => {
+    const interval = url.searchParams.has("from") || url.searchParams.has("to") || url.searchParams.has("account") ? {
+      from: url.searchParams.get("from"), to: url.searchParams.get("to"), account: url.searchParams.get("account")
+    } : null;
+    // Matching source and original owners can reveal participant context
+    // beyond the primary party shown in ordinary Exchange history.
+    if (interval && (!serverActivityAccess(req.authSession) || req.authApiKey)) {
+      throw Object.assign(new Error("Your account does not have permission to access this resource."), { statusCode: 403 });
+    }
     const exchangeConfig = readExchangeConfig(config.repoRoot);
     return listExchangeTransactions(db, {
       q: url.searchParams.get("q") || "",
@@ -1609,6 +1617,7 @@ async function handleApi(req, res) {
       hours: url.searchParams.get("hours") || 168,
       party: url.searchParams.get("party") || "all",
       exchangeId: url.searchParams.get("exchangeId") || "",
+      interval,
       botOwnerIds: exchangeConfig.botOwnerIds,
       blacklist: exchangeConfig.blacklistedOwnerIds,
       repoRoot: config.repoRoot
@@ -3645,9 +3654,12 @@ async function serverActivityRoute(req, res, url) {
     return json(res, 400, { error: "Invalid Server Activity filter." }, headers);
   }
   const canConfigure = evaluate(req.authSession, "admin:activity:configure");
-  if (view === "economy") return dbJson(res, async () => ({
-    ...(config.mockMode ? { samples: [], alerts: [], players: [], threshold: "1000000" } : await activityEconomyView(db, account, search)), canConfigure
-  }), headers);
+  if (view === "economy") return dbJson(res, async () => {
+    const exchangeBlacklist = evaluate(req.authSession, "exchange:read") ? readExchangeConfig(config.repoRoot).blacklistedOwnerIds : null;
+    const data = config.mockMode ? { samples: [], alerts: [], players: [], threshold: "1000000" }
+      : await activityEconomyView(db, account, search, { exchangeBlacklist });
+    return { ...data, canConfigure };
+  }, headers);
   if (view === "sessions") return dbJson(res, () => config.mockMode
     ? { days: [], sessions: [], players: [], progression: [] } : activitySessionView(db, account, search), headers);
   if (view === "receipt") {

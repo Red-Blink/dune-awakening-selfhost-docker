@@ -1,5 +1,6 @@
 import { columnsFor, currencyStorageMode, tableExists } from "../duneDb.js";
 import { xpToLevel } from "../duneDb/presentation.js";
+import { exchangeActivityForWalletAlerts } from "./exchangeHistory.js";
 
 const DEFAULT_LIMIT = "1000000";
 const ROLES = new Set(["owner", "admin"]);
@@ -260,39 +261,66 @@ export async function activitySessionView(db, account, query) {
   };
 }
 
-export async function activityEconomyView(db, account, query) {
+export async function activityEconomyView(db, account, query, { exchangeBlacklist = [] } = {}) {
   await ensureServerActivity(db);
+  // Check all accounts in each compared snapshot pair, including changes
+  // below the alert threshold, before assigning a server change to one player.
   const [samples, alertRows, players, threshold] = await Promise.all([
     db.query(`select observed_at as sampled_at, credits::text from dune.console_activity_wallet
       where account_id = $1::bigint order by sampled_at`, [account]),
     db.query(`
       with steps as (
-        select account_id, observed_at as sampled_at, credits,
+        select account_id, sampled_at as sample_bucket, observed_at as sampled_at, credits,
+          lag(sampled_at) over by_account as previous_bucket,
           lag(credits) over by_account as previous, lag(observed_at) over by_account as previous_at
         from dune.console_activity_wallet where ($1::bigint = 0 or account_id = $1::bigint)
         window by_account as (partition by account_id order by sampled_at)
       ), setting as (
         select coalesce((select wallet_alert from dune.console_activity_settings where singleton), $2::bigint) as threshold
       ), alerts as (
-        select account_id, sampled_at, previous_at, credits, previous, credits - previous as delta
+        select account_id, sampled_at, previous_at, sample_bucket, previous_bucket, credits, previous, credits - previous as delta
         from steps cross join setting
         where threshold > 0 and abs(credits - previous) >= threshold
           and sampled_at - previous_at <= interval '2 hours'
         order by sampled_at desc, abs(credits - previous) desc, account_id limit 100
       )
-      select a.account_id::text, sampled_at, previous_at, delta::text,
+      select a.account_id::text,
+        to_char(a.sampled_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as sampled_at,
+        to_char(a.previous_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as previous_at,
+        delta::text,
         credits::text, previous::text,
+        contributor.account_id::text as "soleAccountId",
         (select sum(e.amount)::text from dune.console_activity_wallet_event e
           where (a.account_id = 0 or e.account_id = a.account_id)
             and e.recorded_at >= previous_at and e.recorded_at < sampled_at) as admin_adjustment,
         exists (select 1 from dune.console_activity_transfer t
           where t.recorded_at >= previous_at and t.recorded_at < sampled_at
             and (a.account_id = 0 or t.players @> jsonb_build_array(jsonb_build_object('accountId', a.account_id::text)))) as "recordedTransfer"
-      from alerts a order by sampled_at desc, abs(a.delta) desc, a.account_id`, [account, DEFAULT_LIMIT]),
+      from alerts a
+      left join lateral (
+        select min(changes.account_id) as account_id
+        from (
+          select w.account_id,
+            sum(case when w.sampled_at = a.sample_bucket then w.credits else -w.credits end) as delta
+          from dune.console_activity_wallet w
+          where a.account_id = 0 and w.account_id > 0 and w.sampled_at in (a.previous_bucket, a.sample_bucket)
+          group by w.account_id
+        ) changes
+        where changes.delta <> 0
+        having count(*) = 1 and min(changes.delta) = a.delta
+      ) contributor on a.account_id = 0
+      order by a.sampled_at desc, abs(a.delta) desc, a.account_id`, [account, DEFAULT_LIMIT]),
     searchPlayers(db, query),
     walletAlertSetting(db)
   ]);
-  return { samples: samples.rows, alerts: await nameAccounts(db, alertRows.rows), players, threshold };
+  const alerts = await nameAccounts(db, alertRows.rows);
+  const exchange = exchangeBlacklist === null ? [] : await exchangeActivityForWalletAlerts(db, alerts, exchangeBlacklist);
+  return {
+    samples: samples.rows,
+    alerts: alerts.map((row, index) => ({ ...row, exchange: exchange[index]?.events ? exchange[index] : null })),
+    players,
+    threshold
+  };
 }
 
 export async function activityTransfersView(db, before) {

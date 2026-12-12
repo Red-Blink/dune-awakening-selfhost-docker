@@ -96,6 +96,19 @@ test("real PostgreSQL records inserts and only the positive delta of partial-sal
     ]);
     const hidden = await listExchangeTransactions(db, { hours: 0, botOwnerIds: [], blacklist: ["100"] });
     assert.equal(hidden.totalCount, 0, "a blacklisted participant must hide the captured event");
+
+    await pool.query(`update console_market_history.transactions
+      set captured_at = case when event_kind = 'insert' then '2026-12-12T04:03:00.123456Z'::timestamptz
+                             else '2026-12-12T05:03:00.123456Z'::timestamptz end,
+          source_owner_id = 200`);
+    const interval = { account: "2000", from: "2026-12-12T04:03:00.123456Z", to: "2026-12-12T05:03:00.123456Z" };
+    const scoped = await listExchangeTransactions(db, { interval });
+    assert.equal(scoped.totalCount, 1);
+    assert.equal(scoped.summary.solari, "300");
+    assert.equal(scoped.rows[0].ownerId, "100");
+    assert.equal((await listExchangeTransactions(db, { interval, blacklist: ["200"] })).totalCount, 0);
+    assert.equal((await listExchangeTransactions(db, { interval: { ...interval, account: "3000" } })).totalCount, 0);
+    await assert.rejects(listExchangeTransactions(db, { interval: { ...interval, to: "2026-12-12T08:03:00.123456Z" } }), /Invalid Exchange transaction interval/);
   });
 });
 

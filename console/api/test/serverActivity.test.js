@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { actionForRoute } from "../src/actions.js";
+import { createApiKeyStore } from "../src/apiKeys.js";
 import { scopeAllowsAction, scopeCatalog } from "../src/apiKeyScopes.js";
+import { startTestConsole } from "../test-support/consoleHttp.js";
 import { pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 import {
   activityAccount, activityCheatFlagsView, activityEconomyView, activitySessionView, activityTransferReceipt, activityTransfersView, baseTransferCoins,
@@ -134,6 +139,82 @@ test("Server Activity uses real PostgreSQL observations, retains transfer receip
     assert.equal(await activityTransferReceipt(db, "999", 0), null);
     assert.equal(prior.next, null);
   });
+});
+
+test("wallet alerts show matching Exchange value and identify only genuinely single-player server changes", async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "wallet_exchange_activity" }, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await db.query(`
+      create schema dune;
+      create table dune.player_state (account_id bigint, character_name text);
+      insert into dune.player_state values (5, 'Chani'), (7, 'Stilgar'), (9, 'Irulan');
+      create table dune.actors (id bigint primary key, owner_account_id bigint);
+      insert into dune.actors values (50, 5), (70, 7), (90, 9), (99, null);`);
+    await ensureServerActivity(db);
+    await db.query(`
+      insert into dune.console_activity_wallet (sampled_at, observed_at, account_id, credits)
+      select bucket, bucket + interval '3 minutes 0.123456 seconds', account_id, credits
+      from (values
+        ('2026-12-12 04:00Z'::timestamptz, 0, 30000000), ('2026-12-12 04:00Z', 5, 10000000),
+        ('2026-12-12 04:00Z', 7, 10000000), ('2026-12-12 04:00Z', 9, 10000000),
+        ('2026-12-12 05:00Z', 0, 36818200), ('2026-12-12 05:00Z', 5, 16818200),
+        ('2026-12-12 05:00Z', 7, 10000000), ('2026-12-12 05:00Z', 9, 10000000),
+        ('2026-12-12 06:00Z', 0, 43636400), ('2026-12-12 06:00Z', 5, 23636400),
+        ('2026-12-12 06:00Z', 7, 10000001), ('2026-12-12 06:00Z', 9, 9999999)
+      ) as samples(bucket, account_id, credits);`);
+    const withoutMarket = await activityEconomyView(db, "0", "");
+    assert.equal(withoutMarket.alerts.length, 4);
+    assert.ok(withoutMarket.alerts.every((alert) => alert.exchange === null));
+
+    await db.query(`
+      create schema console_market_history;
+      create table console_market_history.transactions (
+        captured_at timestamptz, owner_id bigint, source_owner_id bigint, original_owner_id bigint,
+        stack_size bigint, unit_price bigint
+      );
+      insert into console_market_history.transactions
+      select '2026-12-12 04:48:03Z', 50, null, 50, 1, 450000 from generate_series(1, 15);
+      insert into console_market_history.transactions values
+        ('2026-12-12 04:03:00.123455Z', 50, null, null, 1, 123),
+        ('2026-12-12 05:03:00.123456Z', 50, null, null, 1, 456),
+        ('2026-12-12 04:48:03Z', 70, null, null, 1, 1000),
+        ('2026-12-12 04:48:03Z', 50, 99, null, 1, 10000000);`);
+
+    const economy = await activityEconomyView(db, "0", "", { exchangeBlacklist: ["99"] });
+    const [secondServer, secondPlayer, firstServer, firstPlayer] = economy.alerts;
+    assert.equal(firstServer.soleAccountId, "5");
+    assert.equal(secondServer.soleAccountId, null, "offsetting account changes must keep the server alert separate");
+    assert.equal(firstPlayer.delta, "6818200", "gross order value never reduces the alert");
+    assert.deepEqual(firstPlayer.exchange, { events: 15, value: "6750000" });
+    assert.deepEqual(firstServer.exchange, { events: 16, value: "6751000" });
+    assert.deepEqual(secondPlayer.exchange, { events: 1, value: "456" });
+    assert.ok((await activityEconomyView(db, "5", "", { exchangeBlacklist: null })).alerts.every((row) => row.exchange === null));
+  });
+});
+
+test("wallet-scoped Exchange history requires an interactive Server Activity session", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "wallet-interval-access-"));
+  const password = "Fixture-Wallet-Interval-Password";
+  const secrets = join(root, "runtime/secrets");
+  mkdirSync(secrets, { recursive: true });
+  const keys = createApiKeyStore({ file: join(secrets, "api-keys.json") });
+  const { secret } = await keys.create({ name: "Fixture Exchange Client", scopes: { exchange: "read" } });
+  const { ready, stop } = startTestConsole({
+    DUNE_DOCKER_DIR: root, ADMIN_MOCK_MODE: "1", ADMIN_AUTH_DISABLED: "0", ADMIN_PASSWORD: password,
+    ADMIN_ALLOWED_IPS: "", DUNE_CONFIGURED_ADMIN_ALLOWED_IPS: ""
+  });
+  t.after(async () => { await stop(); rmSync(root, { recursive: true, force: true }); });
+  const base = await ready;
+  const url = `${base}/api/exchange/transactions?account=5`;
+  const denied = await fetch(url, { headers: { authorization: `Bearer ${secret}` } });
+  assert.equal(denied.status, 403);
+  const login = await fetch(`${base}/api/auth/login`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ password })
+  });
+  const cookie = login.headers.get("set-cookie").split(";", 1)[0];
+  const invalid = await fetch(url, { headers: { cookie } });
+  assert.equal(invalid.status, 400);
+  assert.match((await invalid.json()).error, /Invalid Exchange transaction interval/);
 });
 
 test("Server Activity cheat flags validate their filters", () => {
