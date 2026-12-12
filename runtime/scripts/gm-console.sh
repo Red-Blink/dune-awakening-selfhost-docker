@@ -132,7 +132,9 @@ cmd_status() {
     build_id="$(grep -E '^build_name=' "$OFFSETS_FILE" 2>/dev/null | head -n1 | cut -d= -f2 | tr -d '[:space:]' || true)"
   fi
   if [ -s "$WHITELIST_FILE" ]; then
-    wl_count="$(grep -Ec '^[[:space:]]*[0-9A-Fa-f]{16}[[:space:]]*$' "$WHITELIST_FILE" 2>/dev/null || echo 0)"
+    # grep -c already prints 0 when nothing matches (and then exits 1).
+    wl_count="$(grep -Ec '^[[:space:]]*[0-9A-Fa-f]{16}[[:space:]]*$' "$WHITELIST_FILE" 2>/dev/null || true)"
+    wl_count="${wl_count:-0}"
   fi
   # Confirm the preload is actually loaded by the live survival process.
   if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$SURVIVAL_CONTAINER"; then

@@ -133,6 +133,9 @@ if [ "$repaired" = "1" ] || [ "$FORCE_RESTART" = "--force-restart" ]; then
             fi
         ' 2>/dev/null || echo "UNREADABLE")"
 
+        if [ "$env_check" = "UNREADABLE" ]; then
+            log "Could not tell whether the live server loaded the gate (no readable server PID); restart dune-server-survival-1 if 'docker logs' shows no [FLS-GM-Gate] line."
+        fi
         if [ "$env_check" = "MISSING" ]; then
             now="$(date +%s)"
             last=0
