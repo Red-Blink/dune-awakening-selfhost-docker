@@ -16574,7 +16574,7 @@ function requireOfflinePlayer(player, actionName) {
   }
 }
 
-async function currencyStorageMode(db) {
+export async function currencyStorageMode(db) {
   if (!(await tableExists(db, "player_virtual_currency_balances"))) return null;
   if (await functionExists(db, "dune.adjust_player_virtual_currency_balance(bigint,dune.virtualwallettype,bigint)")) return "enum";
   if (await functionExists(db, "dune.adjust_player_virtual_currency_balance(bigint,smallint,bigint)")) return "smallint";

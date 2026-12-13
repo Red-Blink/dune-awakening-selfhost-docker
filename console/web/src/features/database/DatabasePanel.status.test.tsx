@@ -53,6 +53,9 @@ describe("Database Browser", () => {
     expect(databaseApi.status).toHaveBeenCalledOnce();
 
     fireEvent.click(tabs[3]);
+    expect(screen.getByRole("textbox", { name: "SQL Query" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Run Query" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Database Objects" })).toBeVisible();
     await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
     expect(status).toBeVisible();
     expect(within(status).getByText("Connected")).toBeVisible();

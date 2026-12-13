@@ -4,9 +4,9 @@ import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
 import { useSkinConfig } from "../../skins/useSkinConfig";
 import type { Dispatch, SetStateAction } from "react";
 import type { Tab } from "../../App";
-import { Activity, ChevronDown, History, Play, Settings2, Stethoscope, Trash2 } from "lucide-react";
+import { Activity, History, Play, Settings2, Stethoscope, Trash2 } from "lucide-react";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
-import { serverApi, type DockerCleanupSchedule, type PerformanceSnapshot, type RestartHistoryResponse, type RestartHistoryRow } from "../../api/server";
+import { serverApi, type DockerCleanupSchedule, type PerformanceSnapshot, type RestartHistoryPage, type RestartHistoryResponse, type RestartHistoryRow } from "../../api/server";
 import { ServerHostnameSetting, useServerHostname } from "./ServerHostnameSetting";
 import { getServerPorts } from "../../api/serverPorts";
 import { runGatedRestart, serviceRestartTarget, type RestartGate } from "./restartQueueGuard";
@@ -1567,7 +1567,7 @@ export function ServerPanel(props: {
         </section>
       </LayoutWidget>}
       {shows("server.history") && <LayoutWidget id="server.history" widgetTitle="Restart History">
-        <RestartHistoryPanel refreshKey={`${taskResult?.status || ""}:${serviceRestartResult?.status || ""}`} />
+        <RestartHistoryPanel refreshKey={`${taskResult?.status || ""}:${serviceRestartResult?.status || ""}`} confirmAction={confirmAction} />
       </LayoutWidget>}
       {shows("server.readiness") && <LayoutWidget id="server.readiness" widgetTitle="Readiness Timeline">
         <ReadinessTimeline text={props.readiness} statusText={props.status} />
@@ -1612,41 +1612,78 @@ export function ServerPanel(props: {
   );
 }
 
-export function RestartHistoryPanel({ refreshKey }: { refreshKey: string }) {
-  const [history, setHistory] = useState<RestartHistoryResponse | null>(null);
+export function RestartHistoryPanel({ refreshKey, confirmAction }: { refreshKey: string; confirmAction: ConfirmAction }) {
+  const [history, setHistory] = useState<RestartHistoryPage | null>(null);
   const [filter, setFilter] = useState<"all" | RestartHistoryRow["scope"]>("all");
-  const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const [refresh, setRefresh] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [clearing, setClearing] = useState(false);
+  const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
-  async function load() {
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true);
     setError("");
-    try { setHistory(await serverApi.restartHistory()); }
-    catch (loadError) { setError(loadError instanceof Error ? loadError.message : String(loadError)); }
-    finally { setLoading(false); }
+    serverApi.restartHistoryPage(filter, page, pageSize, controller.signal)
+      .then((result) => { if (!controller.signal.aborted) setHistory(result); })
+      .catch((cause) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : String(cause)); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [filter, page, pageSize, refresh, refreshKey]);
+
+  async function clearHistory() {
+    const accepted = await confirmAction("Permanently delete all restart records and their history file?", {
+      title: "Clear Restart History?", confirmLabel: "Clear Restart History", danger: true
+    });
+    if (!accepted) return;
+    setClearing(true);
+    setError("");
+    setNotice("");
+    try {
+      await serverApi.clearRestartHistory();
+      setHistory(null);
+      setPage(1);
+      setNotice("Restart History Cleared");
+      setRefresh((value) => value + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setClearing(false);
+    }
   }
 
-  useEffect(() => { void load(); }, [refreshKey]);
-  const rows = (history?.rows || []).filter((row) => filter === "all" || row.scope === filter);
+  const rows = history?.rows ?? [];
+  const currentPage = history?.page ?? 1;
+  const totalPages = Math.max(1, Math.ceil((history?.total ?? 0) / (history?.pageSize ?? pageSize)));
+  const busy = loading || clearing;
 
-  return <details className="restart-history-panel">
-    <summary>
-      <History size={18} aria-hidden="true" />
-      <span><strong>Restart History</strong><small>{history?.lastBattlegroupRestart ? <><span>Last Battlegroup Restart</span> {formatRestartTime(history.lastBattlegroupRestart.finishedAt)}</> : "Tracking begins after this update"}</small></span>
-      <ChevronDown className="restart-history-chevron" size={18} aria-hidden="true" />
-    </summary>
+  return <section className="restart-history-panel" aria-label="Restart History">
+    <header className="restart-history-heading">
+      <h3>Restart History</h3>
+      {history?.lastBattlegroupRestart && <small><span>Last Battlegroup Restart</span> {formatRestartTime(history.lastBattlegroupRestart.finishedAt)}</small>}
+    </header>
     <div className="restart-history-content">
       <div className="restart-history-toolbar">
-        <label>Show<select value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
+        <label>Show<select disabled={clearing} value={filter} onChange={(event) => { setFilter(event.target.value as typeof filter); setPage(1); setNotice(""); }}>
           <option value="all">All Restarts</option>
           <option value="battlegroup">Battlegroup</option>
           <option value="map">Maps</option>
           <option value="service">Services</option>
         </select></label>
-        <button className="secondary" disabled={loading} onClick={() => void load()}>{loading ? "Refreshing" : "Refresh"}</button>
+        <div className="restart-history-actions">
+          <button type="button" className="secondary" disabled={busy} onClick={() => { setNotice(""); setRefresh((value) => value + 1); }}>Refresh</button>
+          {history?.canClear && <button type="button" className="danger" disabled={busy} onClick={() => void clearHistory()}>
+            <Trash2 size={15} aria-hidden="true" /> <span>Clear History</span>
+          </button>}
+        </div>
       </div>
-      {error && <p className="restart-history-message restart-history-error">{error}</p>}
-      {!error && !rows.length && <div className="restart-history-empty"><strong>No Matching Restarts</strong><span>No matching restarts have been recorded yet.</span></div>}
+      {error && <p role="alert" className="restart-history-message restart-history-error">{error}</p>}
+      {notice && <p role="status" className="restart-history-message">{notice}</p>}
+      {loading && <p role="status" className="restart-history-message">Loading Restart History…</p>}
+      {!loading && !error && !rows.length && <div className="restart-history-empty"><strong>No Matching Restarts</strong><span>No matching restarts have been recorded yet.</span></div>}
       {rows.length > 0 && <div className="restart-history-table-wrap"><table className="restart-history-table">
         <thead><tr><th>Completed</th><th>Type</th><th>Target</th><th>Source</th><th>Reason</th><th>Duration</th><th>Result</th></tr></thead>
         <tbody>{rows.map((row) => <tr key={row.id}>
@@ -1659,8 +1696,19 @@ export function RestartHistoryPanel({ refreshKey }: { refreshKey: string }) {
           <td data-label="Result"><StatusPill value={row.result} /></td>
         </tr>)}</tbody>
       </table></div>}
+      {history && <div className="restart-history-footer">
+        <p className="muted">Showing {rows.length ? (currentPage - 1) * history.pageSize + 1 : 0}–{(currentPage - 1) * history.pageSize + rows.length} of {history.total.toLocaleString()}</p>
+        <div className="database-pagination-controls">
+          <label className="compact-select">Rows<select disabled={busy} value={pageSize} onChange={(event) => { setPageSize(Number(event.target.value)); setPage(1); }}>
+            {[25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+          </select></label>
+          <button type="button" disabled={busy || currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Previous</button>
+          <span className="muted database-page-indicator">Page {currentPage} of {totalPages}</span>
+          <button type="button" disabled={busy || currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>Next</button>
+        </div>
+      </div>}
     </div>
-  </details>;
+  </section>;
 }
 
 function formatRestartTime(value: string) {

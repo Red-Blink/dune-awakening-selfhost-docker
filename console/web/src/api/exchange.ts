@@ -47,6 +47,7 @@ export type ExchangeConfig = {
 };
 
 export type ExchangeTransactionParty = "all" | "player" | "bot" | "npc";
+export type ExchangeTransactionInterval = { account: string; from: string; to: string };
 
 export type ExchangeTransaction = {
   id: string;
@@ -110,7 +111,7 @@ export const exchangeApi = {
     return api<ExchangeListingsResponse>(`/api/exchange/listings?${search.toString()}`);
   },
   stats: () => api<{ totalListings: number; botListings: number; playerListings: number; uniqueItems: number; capabilities: { exchange?: boolean }; reason?: string }>("/api/exchange/stats"),
-  transactions: (params: { q?: string; page?: number; pageSize?: number; hours?: number; party?: ExchangeTransactionParty; exchangeId?: string } = {}) => {
+  transactions: (params: { q?: string; page?: number; pageSize?: number; hours?: number; party?: ExchangeTransactionParty; exchangeId?: string; interval?: ExchangeTransactionInterval } = {}) => {
     const search = new URLSearchParams();
     if (params.q) search.set("q", params.q);
     if (params.page) search.set("page", String(params.page));
@@ -118,6 +119,11 @@ export const exchangeApi = {
     if (params.hours !== undefined) search.set("hours", String(params.hours));
     if (params.party && params.party !== "all") search.set("party", params.party);
     if (params.exchangeId) search.set("exchangeId", params.exchangeId);
+    if (params.interval) {
+      search.set("account", params.interval.account);
+      search.set("from", params.interval.from);
+      search.set("to", params.interval.to);
+    }
     const qs = search.toString();
     return api<ExchangeTransactionsResponse>(`/api/exchange/transactions${qs ? `?${qs}` : ""}`);
   },

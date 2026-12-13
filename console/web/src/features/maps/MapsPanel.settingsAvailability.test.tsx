@@ -386,6 +386,12 @@ describe("MapsPanel modifier availability", () => {
     expect(within(worms).getByText("Sandworms Enabled")).toBeVisible();
     expect(within(worms).getByText("Hunt Speed")).toBeVisible();
     expect(within(worms).getByText("UserEngine.ini · UserGame.ini")).toBeVisible();
+    expect(within(worms).getByText("How fast a sandworm closes in.")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "List view" }));
+    expect(within(worms).getByText("Hunt Speed")).toBeVisible();
+    expect(within(worms).getByText("How fast a sandworm closes in.")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Grid view" }));
 
     // Search matches the description too, across files.
     fireEvent.change(screen.getByLabelText("Search Modifiers"), { target: { value: "closes in" } });

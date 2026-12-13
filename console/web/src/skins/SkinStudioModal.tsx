@@ -390,11 +390,12 @@ export function SkinStudioModal({ onClose }: { onClose: () => void }) {
                         className={`skin-preset-card ${isSelected ? "selected" : ""}`}
                       >
                         <div className="skin-preset-card-top">
-                          <div>
+                          <div className="skin-preset-card-heading">
                             <strong>{preset.name}</strong>
-                            <small>
-                              by {preset.author} · Shell: <code>{preset.shell.position}</code> · Density:{" "}
-                              <code>{preset.shell.density}</code>
+                            <small className="skin-preset-card-meta">
+                              <span>by {preset.author}</span>
+                              <span>Shell: <code>{preset.shell.position}</code></span>
+                              <span>Density: <code>{preset.shell.density}</code></span>
                             </small>
                           </div>
                           <span className="theme-swatches" aria-hidden="true">

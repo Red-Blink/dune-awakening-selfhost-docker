@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { exchangeApi, type ExchangeTransaction, type ExchangeTransactionParty } from "../../api/exchange";
+import { exchangeApi, type ExchangeTransaction, type ExchangeTransactionInterval, type ExchangeTransactionParty } from "../../api/exchange";
 import { exchangeDisplayLabel } from "./display";
 
 const PAGE_SIZES = [25, 50, 100, 200] as const;
@@ -17,7 +17,7 @@ const PARTY_OPTIONS: { value: ExchangeTransactionParty; label: string }[] = [
   { value: "npc", label: "NPC Broker" }
 ];
 
-type Props = { onError: (text: string) => void };
+type Props = { onError: (text: string) => void; interval?: ExchangeTransactionInterval };
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -42,7 +42,7 @@ function partyLabel(row: ExchangeTransaction) {
   return row.partyType === "npc" ? "NPC Broker" : "Unknown";
 }
 
-export function ExchangeTransactionsTab({ onError }: Props) {
+export function ExchangeTransactionsTab({ onError, interval }: Props) {
   const [q, setQ] = useState("");
   const [submittedQ, setSubmittedQ] = useState("");
   const [hours, setHours] = useState(168);
@@ -67,7 +67,7 @@ export function ExchangeTransactionsTab({ onError }: Props) {
     const currentRequest = ++requestId.current;
     setLoading(true);
     onError("");
-    exchangeApi.transactions({ q: submittedQ, exchangeId: submittedExchangeId, hours, party, page, pageSize })
+    exchangeApi.transactions({ q: submittedQ, exchangeId: submittedExchangeId, hours, party, page, pageSize, interval })
       .then((result) => {
         if (requestId.current !== currentRequest) return;
         setRows(result.rows || []);
@@ -83,7 +83,8 @@ export function ExchangeTransactionsTab({ onError }: Props) {
       .finally(() => {
         if (requestId.current === currentRequest) setLoading(false);
       });
-  }, [submittedQ, submittedExchangeId, hours, party, page, pageSize, refreshToken, onError]);
+    return () => { requestId.current += 1; };
+  }, [submittedQ, submittedExchangeId, hours, party, page, pageSize, refreshToken, onError, interval]);
 
   function submitFilters() {
     setSubmittedQ(q.trim());
@@ -107,10 +108,10 @@ export function ExchangeTransactionsTab({ onError }: Props) {
 
   return (
     <div className="exchange-transactions">
-      <p className="action-help-note">
+      {interval ? <p className="action-help-note">Recorded order values can differ from wallet proceeds.</p> : <p className="action-help-note">
         Completed-order activity recorded from the game database. Recording begins when this Console version starts; existing historical rows are not presented as new transactions.
         {retentionDays > 0 ? ` Records older than ${retentionDays.toLocaleString()} days are removed automatically.` : " Records are retained until the database is restored or manually managed."}
-      </p>
+      </p>}
 
       <div className="exchange-transaction-summary" aria-label="Transaction Summary">
         <div><span>Recorded Events</span><strong>{summary.events.toLocaleString()}</strong></div>
@@ -126,9 +127,9 @@ export function ExchangeTransactionsTab({ onError }: Props) {
           placeholder="Search Item or Owner"
           aria-label="Search Transactions"
         />
-        <select aria-label="Transaction Period" value={hours} onChange={(event) => setHours(Number(event.target.value))}>
+        {!interval && <select aria-label="Transaction Period" value={hours} onChange={(event) => setHours(Number(event.target.value))}>
           {TIME_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
+        </select>}
         <select aria-label="Transaction Party" value={party} onChange={(event) => setParty(event.target.value as ExchangeTransactionParty)}>
           {PARTY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>

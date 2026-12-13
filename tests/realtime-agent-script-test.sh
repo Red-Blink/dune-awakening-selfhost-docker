@@ -41,7 +41,8 @@ else
 fi
 
 grep -Fq 'git -C /src rev-parse HEAD' "$repo_root/runtime/realtime-agent/Dockerfile" || fail "Dockerfile does not verify the source commit"
-grep -Eq '@sha256:[0-9a-f]{64}' "$repo_root/runtime/realtime-agent/Dockerfile" || fail "base images are not pinned by digest"
+grep -Eq '^ARG GO_IMAGE=.+@sha256:[0-9a-f]{64}$' "$repo_root/runtime/realtime-agent/Dockerfile" || fail "builder is not pinned by digest"
+grep -Fxq 'FROM scratch AS agent' "$repo_root/runtime/realtime-agent/Dockerfile" || fail "agent runtime depends on a second registry image"
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -61,6 +62,7 @@ case "$1" in
     ;;
   compose)
     case " $* " in
+      *" build "*) [ ! -e "$MOCK_BUILD_FAIL" ] || exit 1 ;;
       *" up "*) : >"$MOCK_RUNNING" ;;
       *" down "*) rm -f "$MOCK_RUNNING" ;;
     esac
@@ -77,12 +79,22 @@ cat >"$work/bin/curl" <<'MOCK'
 MOCK
 chmod +x "$work/bin/docker" "$work/bin/curl"
 export MOCK_CALLS="$calls" MOCK_RUNNING="$running" MOCK_EXITED="$work/container-exited" MOCK_AGENT_DOWN="$work/agent-down"
+export MOCK_BUILD_FAIL="$work/build-failed"
 export PATH="$work/bin:$PATH"
 
 run() { (cd "$work" && ./runtime/scripts/realtime-agent.sh "$@"); }
 
 out="$(run status)"
 grep -Fq 'State: disabled' <<<"$out" || fail "fresh status is not 'disabled': $out"
+
+# If a registry denies the image build, the first install must stay disabled.
+: >"$MOCK_BUILD_FAIL"
+if run enable; then fail "enable reported success although the build failed"; fi
+if grep -Fq ' up -d' "$calls"; then fail "enable tried to start the agent after the build failed"; fi
+if [ -e "$work/runtime/generated/realtime-agent.env" ]; then fail "enable saved a setting after the build failed"; fi
+out="$(run status)"
+grep -Fq 'State: disabled' <<<"$out" || fail "failed first install changed the status: $out"
+rm -f "$MOCK_BUILD_FAIL"
 
 out="$(run enable)"
 grep -Fq 'DUNE_REALTIME_AGENT_ENABLED=true' "$work/runtime/generated/realtime-agent.env" || fail "enable did not persist the choice"
