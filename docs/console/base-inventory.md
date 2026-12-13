@@ -144,6 +144,14 @@ path deliberately places exactly one row in one slot, an item with catalogued st
 oversized quantity **clamped to one full stack** (reported via `requested`/`clamped` and named in the
 response message) rather than split across rows the way Give/Fill splits.
 
+**Volume is enforced like Give (issue #439).** When the container has a `max_item_volume` above 0 and the item has
+a catalogued volume, a quantity that does not fit the remaining volume is **clamped to what fits** (reported via
+`requested`/`clamped`, `clampReason: "volume"` and the response message), and a container with no room for even
+one unit refuses the add. `volume_override` is per unit, so every resident row counts its volume times its stack,
+and a resident item of unknown volume refuses the add rather than being guessed at. A `max_item_volume` of 0, a
+schema without the column, or an item with no catalogued volume means no volume check, as for Give. When both
+limits apply the volume clamp wins the reported `clampReason`; a stack-limit clamp alone reports `"stack-limit"`.
+
 **Durability is left alone.** The insert calls `buildItemStats` without a durability argument, so clothing
 and weapons get the usual 100/100 fallback while ore, spice and salvage get an empty stat block — which is
 what real resource rows look like. Stamping `MaxDurability` onto a stack of ScrapMetal would invent state
