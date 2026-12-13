@@ -111,7 +111,7 @@ describe("Blood and Ice unique gear coverage", () => {
   });
 });
 
-// Issue 1578: the API grant check reads the same itemAliases table (console/api/test/augmentAliasParity.test.js walks
+// Issue #436: the API grant check reads the same itemAliases table (console/api/test/augmentAliasParity.test.js walks
 // it too). Every alias row must give the picker exactly the augments whose tags match, so a row one layer cannot
 // resolve fails in that layer's test.
 describe("item alias coverage", () => {
