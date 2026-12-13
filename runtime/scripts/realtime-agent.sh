@@ -85,7 +85,6 @@ status_agent() {
 
 case "${1:-status}" in
   enable)
-    write_env true
     start_agent
     # A start that never becomes healthy is a failure, not a success: the Console
     # and the CLI must not report the agent as set up when it is not answering.
@@ -94,6 +93,7 @@ case "${1:-status}" in
       echo "Inspect it with: docker logs $CONTAINER" >&2
       exit 1
     fi
+    write_env true
     status_agent
     ;;
   disable)
