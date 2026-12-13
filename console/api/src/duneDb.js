@@ -14882,6 +14882,7 @@ export async function deleteBaseContainerItem(db, baseId, placeableId, itemId, {
 // inventory is genuinely uncapped), and there is no merging into a matching
 // stack, so one add is always exactly one new row in one new slot. Both are
 // contracts the UI states out loud -- see the placement note in the add panel.
+// The quantity is also bounded by the container's remaining volume, like Give.
 //
 // No `set local search_path` here, unlike its sibling above. That line exists
 // there because the shipped dune.delete_item/dune.delete_inventory_item carry
@@ -14890,7 +14891,7 @@ export async function deleteBaseContainerItem(db, baseId, placeableId, itemId, {
 // would be cargo-culted noise. Its absence is meaningful.
 export async function addBaseContainerItem(db, baseId, placeableId, {
   itemName = "", itemId = "", templateId = "",
-  quantity = 1, quality = 0, augments = [], augmentQuality = 1
+  quantity = 1, quality = 0, augments = [], augmentQuality = 1, itemVolume
 } = {}) {
   await requireCapability(
     await supportsBaseContainerItemAdd(db),
@@ -14908,6 +14909,10 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
   const maxStack = maxStackSizeForTemplate(resolvedTemplate);
   const stackSize = maxStack > 0 ? Math.min(requestedQuantity, maxStack) : requestedQuantity;
   const stackClamped = stackSize < requestedQuantity;
+  // Per-unit volume, the same convention Give and Fill use: the route's
+  // catalogued value, else the catalog here; 0 means "no catalogued volume",
+  // which skips the volume check exactly as it does for Give.
+  const itemVolumeNum = Number(itemVolume ?? resolvedItemUnitVolume(resolvedTemplate, null)) || 0;
   // 0-5, not giveItemToStorage's 0-1000000. That range is an outlier -- every
   // other path and the entire UI treat grade as 0-5 -- and widening it here
   // would let the console write a grade the game has no meaning for.
@@ -14918,6 +14923,11 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
   const [groups, buildingTypes, typeNames] = baseInventoryTypeParams();
 
   return db.transaction(async (tx) => {
+    // Older schemas have no max_item_volume; there is then no volume limit to
+    // enforce, the same as a container whose limit is 0.
+    const maxVolumeSelect = (await columnsFor(tx, "inventories")).has("max_item_volume")
+      ? "coalesce(inv.max_item_volume, 0)::real as max_item_volume"
+      : "0::real as max_item_volume";
     // Ownership is re-proved from the base id, never trusted from the
     // placeable id the caller sent. The inventory_types join is what keeps
     // this off generator fuel and windtrap filter inventories, which the Power tab
@@ -14955,7 +14965,8 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       )
       select c.placeable_id::text as placeable_id, c.inventory_id,
              c.group_key, c.type_name, c.building_type,
-             coalesce(inv.max_item_count, 0)::int as max_item_count
+             coalesce(inv.max_item_count, 0)::int as max_item_count,
+             ${maxVolumeSelect}
       from containers c
       join dune.inventories inv on inv.id = c.inventory_id
       order by c.inventory_id
@@ -15006,6 +15017,29 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       throw new Error(`This container is full: ${currentCount} of ${maxItemCount} slots are used. Delete an item to make room.`);
     }
 
+    // Volume, the same rule Give applies: a quantity that does not fit the
+    // remaining volume is cut to what does, and a container with no room for
+    // even one unit refuses the add. volume_override is per unit, so each
+    // resident row counts volume * stack_size, and a resident item of unknown
+    // volume refuses the add rather than being guessed at. A max_item_volume of
+    // 0, or an item with no catalogued volume, means no volume check. Read
+    // after the inventory lock above, like the slot below.
+    const maxVolume = Number(containerRow.max_item_volume) || 0;
+    let placedQuantity = stackSize;
+    let volumeClamped = false;
+    if (maxVolume > 0 && itemVolumeNum > 0) {
+      const volume = await inventoryVolumeState(tx, inventoryId);
+      requireCompleteInventoryVolume(volume);
+      const maxFit = quantityThatFitsByVolume(maxVolume, volume.currentVolume, itemVolumeNum);
+      if (placedQuantity > maxFit) {
+        if (maxFit < 1) {
+          throw new Error(`Storage is full by volume (${volume.currentVolume.toFixed(1)}/${maxVolume.toFixed(1)} used, no room for even 1 unit of ${resolvedTemplate})`);
+        }
+        placedQuantity = maxFit;
+        volumeClamped = true;
+      }
+    }
+
     // Safe against a concurrent add despite there being no unique constraint
     // on (inventory_id, position_index): db.transaction issues a bare `begin`,
     // so this runs at READ COMMITTED, where the FOR UPDATE above makes a second
@@ -15041,7 +15075,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
     const itemColumns = await columnsFor(tx, "items");
     const insert = itemInsertShape(
       ["inventory_id", "template_id", "stack_size", "quality_level", "position_index", "stats"],
-      [inventoryId, resolvedTemplate, stackSize, qualityLevel, positionIndex, JSON.stringify(stats)],
+      [inventoryId, resolvedTemplate, placedQuantity, qualityLevel, positionIndex, JSON.stringify(stats)],
       itemColumns
     );
     const inserted = await tx.query(`
@@ -15072,8 +15106,9 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       },
       capacity: { usedSlots: currentCount + 1, maxSlots: maxItemCount },
       requested: requestedQuantity,
-      clamped: stackClamped,
-      message: `${label} x${stackSize} was added to ${containerRow.type_name} in slot #${positionIndex}.${stackClamped ? ` The requested ${requestedQuantity} exceeded this item's ${maxStack}-per-stack limit, so one full stack was placed.` : ""}`
+      clamped: stackClamped || volumeClamped,
+      clampReason: volumeClamped ? "volume" : stackClamped ? "stack-limit" : null,
+      message: `${label} x${placedQuantity} was added to ${containerRow.type_name} in slot #${positionIndex}.${volumeClamped ? ` The requested ${requestedQuantity} did not fit the container's remaining volume, so ${placedQuantity} was placed.` : stackClamped ? ` The requested ${requestedQuantity} exceeded this item's ${maxStack}-per-stack limit, so one full stack was placed.` : ""}`
     };
   });
 }
