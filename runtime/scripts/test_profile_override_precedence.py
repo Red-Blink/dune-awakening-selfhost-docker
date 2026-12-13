@@ -76,6 +76,21 @@ class GameFieldOverridePrecedenceTests(ProfilePathTestCase):
 
     FIELD_ID = "default_reconnect_grace_period_seconds"
 
+    def test_spice_addiction_modifier_warns_about_food_and_the_third_ability_slot(self):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(usersettings.metadata(), 0)
+        payload = json.loads(output.getvalue())
+
+        for scope in ("game", "partition"):
+            with self.subTest(scope=scope):
+                field = next(row for row in payload[scope] if row["id"] == "spice_addiction_enabled")
+                self.assertEqual((field["key"], field["type"], field["default"]), ("m_bIsSpiceAddictionEnabled", "boolean", "True"))
+                self.assertEqual(
+                    field["description"],
+                    "Turning this off prevents players from eating spiced food and disables the third ability slot.",
+                )
+
     def test_concurrent_usergame_and_spice_saves_keep_both_changes(self):
         usersettings.write_profile(usersettings.empty_profile())
         read_profile = usersettings.read_profile
