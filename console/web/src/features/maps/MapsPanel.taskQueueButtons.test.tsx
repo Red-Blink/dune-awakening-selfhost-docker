@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { mapsApi } from "../../api/maps";
 import { MapsPanel } from "./MapsPanel";
 import { invalidateInstanceNames } from "./instanceNames";
@@ -361,6 +361,8 @@ it("folds a single Polar Sink world into the map row and saves only edited comba
 });
 
 it("keeps the Polar Sink save visible until every queued world starts loading", async () => {
+  vi.useFakeTimers();
+  onTestFinished(() => { vi.useRealTimers(); });
   const api = stubMapsApi();
   const maps = { stdout: JSON.stringify({ maps: [{ map: "PolarCap_1", status: "Not Running", mode: "Always On", memory: "14 GB" }] }) };
   function runtime(firstAlive: boolean, secondAssigned: boolean, secondAlive: boolean) {
@@ -384,27 +386,34 @@ it("keeps the Polar Sink save visible until every queued world starts loading", 
     await taskCompletion;
     return { ...task, status: "succeeded" };
   });
-  const parent = (await screen.findByText("Polar Sink")).closest("tr") as HTMLElement;
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  const parent = screen.getByText("Polar Sink").closest("tr") as HTMLElement;
   fireEvent.click(within(parent).getByRole("button", { name: "Edit" }));
   fireEvent.change(screen.getByLabelText("Always On Worlds"), { target: { value: "2" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" }));
-  expect(await screen.findByText("Saving Polar Sink Settings")).toBeVisible();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Save Map Settings" })); });
+  expect(screen.getByText("Saving Polar Sink Settings")).toBeVisible();
   expect(screen.queryByText("Map Settings Saved.")).toBeNull();
-  finishTask();
+  await act(async () => { finishTask(); });
   const waitingMessage = "Waiting for map startup.";
-  expect(await screen.findByText(waitingMessage)).toBeVisible();
+  expect(screen.getByText(waitingMessage)).toBeVisible();
+  expect(JSON.parse(localStorage.getItem("dune.maps.result") || "{}").result?.startupTargets).toHaveLength(2);
 
   fireEvent.click(within(parent).getByRole("button", { name: "Close" }));
   expect(screen.getByText(waitingMessage).closest(".home-task-result")).toBeVisible();
   runtime(true, true, false);
-  fireEvent(window, new Event("focus"));
-  await waitFor(() => expect(JSON.parse(localStorage.getItem("dune.maps.result") || "{}").result?.startupTargets).toHaveLength(1));
+  // Drive the warmup poll after the save's initial refresh has settled.
+  await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+  expect(JSON.parse(localStorage.getItem("dune.maps.result") || "{}").result?.startupTargets).toEqual([
+    expect.objectContaining({ map: "PolarCap_1", worldIndex: 1 })
+  ]);
   expect(screen.getByText(waitingMessage).closest(".map-result-fading")).toBeNull();
 
   runtime(true, true, true);
-  fireEvent(window, new Event("focus"));
-  await waitFor(() => expect(screen.getByText(waitingMessage).closest(".map-result-fading")).toBeTruthy());
-  await waitFor(() => expect(screen.queryByText(waitingMessage)).toBeNull());
+  await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+  expect(screen.getByText(waitingMessage).closest(".map-result-fading")).toBeTruthy();
+  expect(localStorage.getItem("dune.maps.result")).toBeNull();
+  await act(async () => { await vi.advanceTimersByTimeAsync(450); });
+  expect(screen.queryByText(waitingMessage)).toBeNull();
 });
 
 it("waits for the selected map to start after switching it to Always On", async () => {
