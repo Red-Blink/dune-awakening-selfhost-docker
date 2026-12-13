@@ -148,8 +148,8 @@ response message) rather than split across rows the way Give/Fill splits.
 a catalogued volume, a quantity that does not fit the remaining volume is **clamped to what fits** (reported via
 `requested`/`clamped`, `clampReason: "volume"` and the response message), and a container with no room for even
 one unit refuses the add. `volume_override` is per unit, so every resident row counts its volume times its stack,
-and a resident item of unknown volume refuses the add rather than being guessed at. A `max_item_volume` of 0, a
-schema without the column, or an item with no catalogued volume means no volume check, as for Give. When both
+and a resident item of unknown volume refuses the add rather than being guessed at. A `max_item_volume` of 0 or an item with no catalogued volume means no volume check, as for Give; a
+schema without the `max_item_volume` column (Add only; Give expects it) also means no volume check. When both
 limits apply the volume clamp wins the reported `clampReason`; a stack-limit clamp alone reports `"stack-limit"`.
 
 **Durability is left alone.** The insert calls `buildItemStats` without a durability argument, so clothing
