@@ -318,3 +318,131 @@ test("real PostgreSQL: a Mineral Vault refuses an item off its list and takes on
     assert.equal((await itemsIn(pool, CHEST_INVENTORY)).length, before.length + 1);
   });
 });
+
+// Issue #439: the add checked the row COUNT against the slot count but never
+// the container's volume limit.
+
+async function withVolumeColumns(pool, maxVolume) {
+  // The shared fixture's minimal schema omits the volume columns; production
+  // has both. Created here so the suite also keeps covering the no-column path.
+  await pool.query("alter table dune.items add column if not exists volume_override real");
+  await pool.query("alter table dune.inventories add column if not exists max_item_volume real");
+  await pool.query("update dune.inventories set max_item_volume = $2 where id = $1", [CHEST_INVENTORY, maxVolume]);
+}
+
+// The seed chest holds ScrapMetal 500 (0.15 each), MagnetiteOre 200 (0.3 each)
+// and ScrapMetal 400: 75 + 60 + 60 = 195 volume.
+const SEED_CHEST_VOLUME = 195;
+
+test("real PostgreSQL (439): an add that fits the remaining volume is written whole", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await withVolumeColumns(pool, SEED_CHEST_VOLUME + 3);
+    // 20 x 0.15 = 3.0 exactly fills the container.
+    const result = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "ScrapMetal", quantity: 20 });
+    assert.equal(result.added.quantity, 20);
+    assert.equal(result.clamped, false);
+    assert.equal((await itemsIn(pool, CHEST_INVENTORY)).length, 4);
+  });
+});
+
+test("real PostgreSQL (439): an add larger than the remaining volume is clamped to what fits and says so", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await withVolumeColumns(pool, SEED_CHEST_VOLUME + 3);
+    // 3.0 volume left at 0.15 each = 20 units.
+    const result = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "ScrapMetal", quantity: 100 });
+    assert.equal(result.added.quantity, 20);
+    assert.equal(result.requested, 100);
+    assert.equal(result.clamped, true);
+    assert.equal(result.clampReason, "volume");
+    assert.match(result.message, /remaining volume/);
+    const rows = await itemsIn(pool, CHEST_INVENTORY);
+    assert.equal(rows.length, 4);
+    assert.equal(Number(rows[3].stack_size), 20);
+    // The container is now exactly full by volume: one more unit is refused.
+    await assert.rejects(
+      () => addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "ScrapMetal", quantity: 1 }),
+      /full by volume/
+    );
+    assert.equal((await itemsIn(pool, CHEST_INVENTORY)).length, 4, "the refused add inserted nothing");
+  });
+});
+
+test("real PostgreSQL (439): an add with no room for even one unit is refused and writes nothing", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await withVolumeColumns(pool, SEED_CHEST_VOLUME);
+    const before = await itemsIn(pool, CHEST_INVENTORY);
+    await assert.rejects(
+      () => addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "ScrapMetal", quantity: 1 }),
+      /full by volume/
+    );
+    assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before);
+  });
+});
+
+test("real PostgreSQL (439): an explicit per-unit volume_override on a resident row counts times its stack", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await withVolumeColumns(pool, 10);
+    await pool.query("delete from dune.items where inventory_id = $1", [CHEST_INVENTORY]);
+    // 8 units at 1.0 each = 8 of 10 used; 2 left = 13 ScrapMetal at 0.15.
+    await pool.query(`
+      insert into dune.items (inventory_id, template_id, stack_size, position_index, stats, volume_override)
+      values ($1, 'ScrapMetal', 8, 0, '{}'::jsonb, 1.0)`, [CHEST_INVENTORY]);
+    const result = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "ScrapMetal", quantity: 50 });
+    assert.equal(result.added.quantity, 13);
+    assert.equal(result.clampReason, "volume");
+  });
+});
+
+test("real PostgreSQL (439): a max_item_volume of zero means no volume limit", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await withVolumeColumns(pool, 0);
+    const result = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "ScrapMetal", quantity: 500 });
+    assert.equal(result.added.quantity, 500);
+    assert.equal(result.clamped, false);
+  });
+});
+
+test("real PostgreSQL (439): an item with no catalogued volume skips the volume check, as Give does", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await withVolumeColumns(pool, 1);
+    // The seed already exceeds 1.0, and a never-catalogued id has no volume.
+    const result = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "TotallyUncataloguedTestItem", quantity: 3 });
+    assert.equal(result.added.quantity, 3);
+    assert.equal(result.clamped, false);
+  });
+});
+
+test("real PostgreSQL (439): a container holding an item of unknown volume refuses a volume-tracked add rather than guessing", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await withVolumeColumns(pool, 1000);
+    await pool.query(`
+      insert into dune.items (inventory_id, template_id, stack_size, position_index, stats)
+      values ($1, 'TotallyUncataloguedTestItem', 5, 10, '{}'::jsonb)`, [CHEST_INVENTORY]);
+    const before = await itemsIn(pool, CHEST_INVENTORY);
+    await assert.rejects(
+      () => addBaseContainerItem(db, BUILDING_ACTOR, CHEST, SCRAP),
+      /volume cannot be calculated safely/
+    );
+    assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before);
+  });
+});
+
+test("real PostgreSQL (439): a stack-limit clamp and a volume clamp report the volume reason", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await withVolumeColumns(pool, SEED_CHEST_VOLUME + 3);
+    // ScrapMetal stacks to 500; asking for 1200 is cut to 500 by the stack limit
+    // and then to 20 by the volume.
+    const result = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "ScrapMetal", quantity: 1200 });
+    assert.equal(result.added.quantity, 20);
+    assert.equal(result.requested, 1200);
+    assert.equal(result.clampReason, "volume");
+  });
+});

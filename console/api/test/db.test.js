@@ -5429,7 +5429,9 @@ function fakeContainerAddDb(calls, fixtures = {}) {
     augmentRollRows = [],
     insertedRows = null,
     itemColumns = ["id", "inventory_id", "stack_size", "position_index", "template_id", "stats", "quality_level"],
-    tables = null
+    tables = null,
+    // Rows the volume total is summed from (issue #439).
+    volumeRows = []
   } = fixtures;
   const run = async (text, values = []) => {
     calls.push({ text, values });
@@ -5459,6 +5461,7 @@ function fakeContainerAddDb(calls, fixtures = {}) {
       return { rows: positions.map((position_index) => ({ position_index })) };
     }
     if (text.includes("max(position_index)")) return { rows: [{ position_index: maxPositionIndex + 1 }] };
+    if (text.includes("select template_id, stack_size, volume_override from dune.items")) return { rows: volumeRows };
     if (text.includes("FAugmentItemStats")) return { rows: augmentRollRows };
     if (text.includes("FAugmentedItemStats")) return { rows: [] };
     if (text.includes("insert into dune.items")) {
@@ -5703,6 +5706,102 @@ test("container item add starts an empty container at slot zero", async () => {
   const db = fakeContainerAddDb(calls, { containerRows: [CONTAINER_ADD_ROW], count: 0, maxPositionIndex: -1 });
   await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 });
   assert.equal(insertCalls(calls)[0].values[4], 0);
+});
+
+// Issue #439: the add had no volume limit at all.
+test("container item add clamps the quantity to the container's remaining volume", async () => {
+  const calls = [];
+  // ScrapMetal is 0.15 each: 40 resident = 6.0 of 9, so 3.0 left = 20 units.
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 9 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "ScrapMetal", stack_size: 40, volume_override: null }]
+  });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 100 });
+  assert.equal(insertCalls(calls)[0].values[2], 20);
+  assert.equal(result.clamped, true);
+  assert.equal(result.clampReason, "volume");
+  assert.equal(result.requested, 100);
+  assert.match(result.message, /remaining volume/);
+});
+
+test("container item add refuses when not even one unit fits the remaining volume", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 7.05 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "ScrapMetal", stack_size: 47, volume_override: null }]
+  });
+  await assert.rejects(
+    () => addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 }),
+    /full by volume/
+  );
+  assert.equal(insertCalls(calls).length, 0);
+});
+
+test("container item add counts an explicit per-unit volume_override times the stack", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 10 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "ScrapMetal", stack_size: 8, volume_override: 1 }]
+  });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 50 });
+  assert.equal(result.added.quantity, 13);
+});
+
+test("container item add takes the volume limit from the route's itemVolume when one is given", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 10 }], count: 0, maxPositionIndex: -1
+  });
+  // 2.5 per unit overrides the catalog's 0.15: 4 fit in 10.
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 9, itemVolume: 2.5 });
+  assert.equal(result.added.quantity, 4);
+  assert.equal(result.clampReason, "volume");
+});
+
+test("container item add applies no volume limit when the container has none or the item has no volume", async () => {
+  for (const [row, itemId] of [
+    [{ ...CONTAINER_ADD_ROW, max_item_volume: 0 }, "ScrapMetal"],
+    [{ ...CONTAINER_ADD_ROW }, "ScrapMetal"],
+    [{ ...CONTAINER_ADD_ROW, max_item_volume: 1 }, "TotallyUncataloguedTestItem"]
+  ]) {
+    const calls = [];
+    const db = fakeContainerAddDb(calls, { containerRows: [row], count: 1, maxPositionIndex: 0 });
+    const result = await addBaseContainerItem(db, 16836, 42, { itemId, quantity: 400 });
+    assert.equal(result.added.quantity, 400);
+    assert.equal(result.clamped, false);
+  }
+});
+
+test("container item add refuses to guess the volume of a container holding an unknown-volume item", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 100 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "TotallyUncataloguedTestItem", stack_size: 3, volume_override: null }]
+  });
+  await assert.rejects(
+    () => addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 }),
+    /volume cannot be calculated safely/
+  );
+  assert.equal(insertCalls(calls).length, 0);
+});
+
+test("container item add reports a stack-limit clamp as such", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, { containerRows: [CONTAINER_ADD_ROW], count: 0, maxPositionIndex: -1 });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "MelangeSpice", quantity: 1200 });
+  assert.equal(result.clamped, true);
+  assert.equal(result.clampReason, "stack-limit");
+});
+
+test("container item add reads the volume only after taking the inventory lock", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 10 }], count: 0, maxPositionIndex: -1
+  });
+  await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 });
+  const lockAt = calls.findIndex((call) => call.text.includes("for update of inv"));
+  const volumeAt = calls.findIndex((call) => call.text.includes("select template_id, stack_size, volume_override from dune.items"));
+  assert.ok(lockAt >= 0 && volumeAt > lockAt, "volume read must follow the lock");
 });
 
 test("container item add never merges into an existing stack of the same template", async () => {
