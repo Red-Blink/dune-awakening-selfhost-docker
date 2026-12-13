@@ -61,7 +61,7 @@ const packageTable = () => document.querySelector(".package-items-table");
 beforeEach(() => {
   vi.spyOn(adminApi, "itemCatalog").mockResolvedValue({ rows: catalogRows } as never);
   vi.spyOn(carePackageApi, "history").mockResolvedValue({ rows: [] });
-  vi.spyOn(playersApi, "listAll").mockResolvedValue({ rows: [{ actor_id: "a1", action_player_id: "76561190000000001", character_name: "Test Player", online_status: "Online" }] } as never);
+  vi.spyOn(playersApi, "listAll").mockResolvedValue({ rows: [{ actor_id: "a1", action_player_id: "test-player-1", character_name: "Test Player", online_status: "Online" }] } as never);
 });
 
 afterEach(() => {
@@ -202,7 +202,7 @@ describe("Care Package manual grant (issue #435)", () => {
     fireEvent.click(button());
     await waitFor(() => expect(grant).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(select.value).toBe(""));
-    expect(grant).toHaveBeenLastCalledWith("76561190000000001", "GRANT CARE PACKAGE", "kit-1");
+    expect(grant).toHaveBeenLastCalledWith("test-player-1", "GRANT CARE PACKAGE", "kit-1");
   });
 
   it("keeps the chosen player when the server answers a grant whose items failed (ok: false)", async () => {
