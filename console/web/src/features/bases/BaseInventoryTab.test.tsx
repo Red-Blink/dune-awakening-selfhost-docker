@@ -2565,6 +2565,22 @@ describe("BaseInventoryTab", () => {
       expect(giveQuantity().value).toBe("1");
     });
 
+    it("Give: keeps the next item and quantity prepared while the first give was still running", async () => {
+      const gate = deferred<unknown>();
+      vi.mocked(basesApi.giveContainerItem).mockReturnValue(gate.promise as never);
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "20" } });
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(basesApi.giveContainerItem).toHaveBeenCalledTimes(1));
+      await pickItem("Item to give", "PlantFiber");
+      fireEvent.change(giveQuantity(), { target: { value: "3" } });
+      gate.resolve({ supported: true, result: { ok: true, requested: 20, given: 20, clamped: false } });
+      await waitFor(() => expect(giveButton().disabled).toBe(false));
+      expect(giveItemBox().value).toBe("PlantFiber");
+      expect(giveQuantity().value).toBe("3");
+    });
+
     it("Give: the values stay after a failed give so it can be retried", async () => {
       vi.mocked(basesApi.giveContainerItem).mockRejectedValue(new Error("database is unreachable"));
       await openGive();

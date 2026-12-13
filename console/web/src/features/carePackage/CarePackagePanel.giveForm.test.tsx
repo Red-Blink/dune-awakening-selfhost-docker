@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { carePackageApi, type CarePackageConfig } from "../../api/carePackage";
@@ -11,14 +11,14 @@ const catalogRows = [
   { id: "Mystery", itemId: "Mystery", name: "Mystery Item", category: "misc", source: "Misc" }
 ];
 
-function config(kitIds: string[] = ["kit-1"]): CarePackageConfig {
+function config(kitIds: string[] = ["kit-1"], itemsByKit: Record<string, Record<string, unknown>[]> = {}): CarePackageConfig {
   return {
     enabled: true,
     version: kitIds[0],
     activeKitId: kitIds[0],
     autoGrantKitId: kitIds[0],
-    kits: kitIds.map((id) => ({ id, name: `Package ${id}`, items: [], xp: 0, sendMessage: "" })),
-    items: [],
+    kits: kitIds.map((id) => ({ id, name: `Package ${id}`, items: (itemsByKit[id] || []) as never, xp: 0, sendMessage: "" })),
+    items: (itemsByKit[kitIds[0]] || []) as never,
     xp: 0,
     allowRepeatGrants: false,
     autoGrantEnabled: false,
@@ -36,8 +36,8 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-async function renderPanel(kitIds: string[] = ["kit-1"], confirmAction: Confirm = vi.fn().mockResolvedValue(true)) {
-  vi.spyOn(carePackageApi, "config").mockResolvedValue(config(kitIds));
+async function renderPanel(kitIds: string[] = ["kit-1"], confirmAction: Confirm = vi.fn().mockResolvedValue(true), itemsByKit: Record<string, Record<string, unknown>[]> = {}) {
+  vi.spyOn(carePackageApi, "config").mockResolvedValue(config(kitIds, itemsByKit));
   render(<CarePackagePanel onError={vi.fn()} confirmAction={confirmAction} />);
   await screen.findByLabelText("Select Package");
   return confirmAction;
@@ -170,6 +170,38 @@ describe("Care Package item form (issue #435)", () => {
     expect(packageTable()?.textContent).toContain("501");
   });
 
+  it("asks before saving a large quantity for an item that is stored by name only", async () => {
+    const confirmAction = vi.fn<Confirm>().mockResolvedValue(false);
+    await renderPanel(["kit-1"], confirmAction, { "kit-1": [{ itemName: "Sword", quantity: 1, quality: 0, augments: [] }] });
+    await waitFor(() => expect(packageTable()?.textContent).toContain("Sword"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(packageTable()!.querySelector("input") as HTMLInputElement, { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    expect(confirmAction.mock.calls[0][0]).toContain("Sword");
+    expect(confirmAction.mock.calls[0][0]).toContain("2");
+  });
+
+  it("saves an edit into the package it was started for, even when another package is chosen while the question is open", async () => {
+    const answer = deferred<boolean>();
+    const confirmAction = vi.fn<Confirm>().mockReturnValue(answer.promise);
+    await renderPanel(["kit-1", "kit-2"], confirmAction, { "kit-1": [{ itemId: "CopperIngot", itemName: "Copper Ingot", quantity: 40, quality: 0, augments: [] }], "kit-2": [{ itemId: "Sword", itemName: "Sword", quantity: 1, quality: 0, augments: [] }] });
+    await waitFor(() => expect(packageTable()?.textContent).toContain("Copper Ingot"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.change(packageTable()!.querySelector("input") as HTMLInputElement, { target: { value: "501" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText("Select Package"), { target: { value: "kit-2" } });
+    await waitFor(() => expect(packageTable()?.textContent).toContain("Sword"));
+    answer.resolve(true);
+    await act(async () => { await Promise.resolve(); await Promise.resolve(); });
+    expect((screen.getByLabelText("Select Package") as HTMLSelectElement).value).toBe("kit-2");
+    expect(packageTable()?.textContent).toContain("Sword");
+    expect(packageTable()?.textContent).not.toContain("501");
+    fireEvent.change(screen.getByLabelText("Select Package"), { target: { value: "kit-1" } });
+    await waitFor(() => expect(packageTable()?.textContent).toContain("501"));
+  });
+
   it("clears a half-filled form when another package is chosen", async () => {
     await renderPanel(["kit-1", "kit-2"]);
     await openItems();
@@ -214,6 +246,33 @@ describe("Care Package manual grant (issue #435)", () => {
     await waitFor(() => expect(grant).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(button().disabled).toBe(false));
     expect(select.value).toBe("a1");
+  });
+
+  it("keeps the chosen player when the server skips the grant and writes nothing (ok: true, status skipped)", async () => {
+    const grant = vi.spyOn(carePackageApi, "grant").mockResolvedValueOnce({ ok: true, status: "skipped", reason: "Already received first-online Care Package", results: [] });
+    const select = await openManual();
+    const button = () => screen.getByRole("button", { name: "Grant Package" }) as HTMLButtonElement;
+    fireEvent.click(button());
+    await waitFor(() => expect(grant).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(button().disabled).toBe(false));
+    expect(select.value).toBe("a1");
+  });
+
+  it("does not clear a different player chosen while the grant was running", async () => {
+    vi.spyOn(playersApi, "listAll").mockResolvedValue({ rows: [
+      { actor_id: "a1", action_player_id: "test-player-1", character_name: "Test Player", online_status: "Online" },
+      { actor_id: "a2", action_player_id: "test-player-2", character_name: "Other Player", online_status: "Online" }
+    ] } as never);
+    const gate = deferred<Record<string, unknown>>();
+    const grant = vi.spyOn(carePackageApi, "grant").mockReturnValue(gate.promise);
+    const select = await openManual();
+    await waitFor(() => expect(screen.getByRole("option", { name: /Other Player/ })).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Grant Package" }));
+    await waitFor(() => expect(grant).toHaveBeenCalledTimes(1));
+    fireEvent.change(select, { target: { value: "a2" } });
+    gate.resolve({ ok: true });
+    await waitFor(() => expect((screen.getByRole("button", { name: "Grant Package" }) as HTMLButtonElement).disabled).toBe(false));
+    expect(select.value).toBe("a2");
   });
 
   it("asks only once when the button is clicked twice while the question is open", async () => {

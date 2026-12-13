@@ -96,6 +96,23 @@ describe("Give Items form (issue #435)", () => {
     expect(giveButton().disabled).toBe(true);
   });
 
+  it("keeps the next item and quantity prepared while the first give was still running", async () => {
+    const gate = deferred<{ ok: boolean; results: unknown[] }>();
+    const give = vi.spyOn(playersApi, "giveItems").mockReturnValue(gate.promise as never);
+    await openGiveItems();
+    await pick(/Copper Ingot/);
+    typeQuantity("40");
+    fireEvent.click(giveButton());
+    await waitFor(() => expect(give).toHaveBeenCalledTimes(1));
+    await pick(/Sword/);
+    typeQuantity("1");
+    gate.resolve({ ok: true, results: [] });
+    await waitFor(() => expect(giveButton().disabled).toBe(false));
+    expect(tile(/Sword/).className).toMatch(/active/);
+    expect(tile(/Copper Ingot/).className).not.toMatch(/active/);
+    expect(quantityInput().value).toBe("1");
+  });
+
   it("keeps the values after a failed give so it can be retried", async () => {
     const give = vi.spyOn(playersApi, "giveItems").mockRejectedValue(new Error("server said no"));
     await openGiveItems();

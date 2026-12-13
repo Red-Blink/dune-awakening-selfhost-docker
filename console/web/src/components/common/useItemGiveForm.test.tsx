@@ -163,4 +163,52 @@ describe("useItemGiveForm", () => {
       expect(result.current.needsConfirm).toBe(true);
     });
   });
+
+  describe("a draft that changes while a request is running (Copilot review of #1593)", () => {
+    it("keeps the next item and quantity the user prepared while the request was pending", async () => {
+      const { result } = renderHook(() => useItemGiveForm());
+      act(() => result.current.setItem(ingot));
+      act(() => result.current.setQuantity("40"));
+      const gate = deferred();
+      let outcome!: Promise<boolean>;
+      act(() => { outcome = result.current.submit(() => gate.promise); });
+      act(() => result.current.setItem(sword));
+      act(() => result.current.setQuantity("3"));
+      await act(async () => { gate.resolve(true); await outcome; });
+      await expect(outcome).resolves.toBe(true);
+      expect(result.current.item).toBe(sword);
+      expect(result.current.quantity).toBe("3");
+    });
+
+    it("tells the run whether the draft is still the one it started with", async () => {
+      const { result } = renderHook(() => useItemGiveForm());
+      act(() => result.current.setItem(ingot));
+      const gate = deferred();
+      const seen: boolean[] = [];
+      let outcome!: Promise<boolean>;
+      act(() => {
+        outcome = result.current.submit(async (isCurrent) => {
+          seen.push(isCurrent());
+          const ok = await gate.promise;
+          seen.push(isCurrent());
+          return ok;
+        });
+      });
+      act(() => result.current.setQuantity("7"));
+      await act(async () => { gate.resolve(true); await outcome; });
+      expect(seen).toEqual([true, false]);
+    });
+
+    it("still resets when nothing was touched while the request ran", async () => {
+      const { result } = renderHook(() => useItemGiveForm());
+      act(() => result.current.setItem(ingot));
+      act(() => result.current.setQuantity("40"));
+      const gate = deferred();
+      let outcome!: Promise<boolean>;
+      act(() => { outcome = result.current.submit(() => gate.promise); });
+      await act(async () => { gate.resolve(true); await outcome; });
+      expect(result.current.item).toBeNull();
+      expect(result.current.quantity).toBe("1");
+    });
+  });
 });
