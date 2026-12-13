@@ -53,6 +53,10 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
   const packageForm = useItemGiveForm();
   const selectedPackageItem = packageForm.item;
   const manualGrantInFlight = useRef(false);
+  // The latest configuration and chosen player, for work that finishes after an await (a confirmation, a catalog
+  // fetch, a grant): it must apply to what is on screen now, not to what was on screen when it started.
+  const configRef = useRef<CarePackageConfig | null>(null);
+  const manualTargetRef = useRef({ selectedPlayer: "", manualPlayerId: "" });
   const [editingPackageIndex, setEditingPackageIndex] = useState<number | null>(null);
   const [packageEditDraft, setPackageEditDraft] = useState({ quantity: "1" });
   const [players, setPlayers] = useState<Record<string, unknown>[]>([]);
@@ -293,17 +297,31 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
     // setItem puts the quantity back to the new item default.
     packageForm.setItem(item);
   }
+  // Changes the items of one package after an await. The package is found again by its id in the latest
+  // configuration, so a package chosen or an edit made meanwhile is neither switched back nor overwritten.
+  // Returns false when the package is gone or `change` declines (returns null).
+  function changeKitItems(kitId: string, change: (items: CarePackageEntry["items"]) => CarePackageEntry["items"] | null): boolean {
+    const latest = configRef.current;
+    const kit = latest?.kits.find((entry) => entry.id === kitId);
+    if (!latest || !kit) return false;
+    const nextItems = change(kit.items || []);
+    if (!nextItems) return false;
+    const kits = latest.kits.map((entry) => entry.id === kitId ? { ...entry, items: nextItems } : entry);
+    const next = latest.activeKitId === kitId ? { ...latest, kits, items: nextItems } : { ...latest, kits };
+    configRef.current = next;
+    setConfig(next);
+    if (latest.activeKitId === kitId) setItemsText(nextItems.map(carePackageItemTextLine).join("\n"));
+    return true;
+  }
   async function addPackageItem() {
     if (!selectedPackageItem || packageForm.quantityValue === null) return;
     const quantity = packageForm.quantityValue;
+    const kitId = activeKit.id;
     // One add at a time, also while the large-quantity question is open; the form resets after the add.
     await packageForm.submit(async () => {
       if (!(await confirmLargeQuantities(confirmAction, [{ name: selectedPackageItem.name, quantity, stackSize: selectedPackageItem.stackSize }], "Add"))) return false;
       const item = selectedPackageItem.id ? { itemId: selectedPackageItem.id, itemName: selectedPackageItem.name, image: selectedPackageItem.image } : { itemName: selectedPackageItem.name, image: selectedPackageItem.image };
-      const nextItems = [...(activeKit.items || []), { ...item, quantity, quality: 0, durability: grantItemDurability(), augments: [] }];
-      updateActiveKit({ items: nextItems });
-      setItemsText(nextItems.map(carePackageItemTextLine).join("\n"));
-      return true;
+      return changeKitItems(kitId, (items) => [...items, { ...item, quantity, quality: 0, durability: grantItemDurability(), augments: [] }]);
     });
   }
   function editPackageItem(index: number) {
@@ -317,17 +335,24 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
     const edited = parseGiveQuantity(packageEditDraft.quantity);
     const current = activeKit.items?.[index];
     if (!edited.ok || !current) return;
-    const catalogRow = current.itemId ? (await loadFullCatalog().catch(() => [])).find((row) => row.id === current.itemId) : undefined;
+    const kitId = activeKit.id;
+    // An entry may be stored by id, by name only, or both: look it up by whichever it has.
+    const wanted = catalogItemName(current).trim().toLowerCase();
+    const catalogRows = await loadFullCatalog().catch(() => []);
+    const catalogRow = (current.itemId ? catalogRows.find((row) => row.id === current.itemId) : undefined)
+      ?? (wanted ? catalogRows.find((row) => row.name.trim().toLowerCase() === wanted || row.id.trim().toLowerCase() === wanted) : undefined);
     if (!(await confirmLargeQuantities(confirmAction, [{ name: catalogItemName(current), quantity: edited.value, stackSize: catalogRow?.stackSize }], "Save"))) return;
-    const nextItems = (activeKit.items || []).map((item, itemIndex) => {
-      if (itemIndex !== index) return item;
-      return { ...item, quantity: edited.value, quality: 0, durability: grantItemDurability(), augments: [] };
+    const saved = changeKitItems(kitId, (items) => {
+      const at = items.indexOf(current);
+      // The entry changed or was removed while the question was open: nothing is overwritten.
+      if (at < 0) return null;
+      return items.map((item, itemIndex) => itemIndex === at ? { ...item, quantity: edited.value, quality: 0, durability: grantItemDurability(), augments: [] } : item);
     });
-    updateActiveKit({ items: nextItems });
-    setItemsText(nextItems.map(carePackageItemTextLine).join("\n"));
-    setEditingPackageIndex(null);
+    if (saved && configRef.current?.activeKitId === kitId) setEditingPackageIndex(null);
   }
   const activeKit = carePackageActiveKit(config);
+  configRef.current = config;
+  manualTargetRef.current = { selectedPlayer, manualPlayerId };
   const manualKit = config.kits.find((kit) => kit.id === manualKitId) || activeKit;
   const packageItemCount = activeKit.items?.length || 0;
   const selected = players.find((player) => String(player.actor_id || player.player_pawn_id || "") === selectedPlayer) || null;
@@ -474,6 +499,7 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
               // One grant at a time, also while the confirmation is open.
               if (manualGrantInFlight.current) return;
               manualGrantInFlight.current = true;
+              const startedWith = { ...manualTargetRef.current };
               try {
               if (!(await confirmAction("This package will be sent to the selected player.", {
                 title: "Grant Package",
@@ -490,7 +516,10 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
                 // The package was sent: the target goes back to its defaults so the next grant is chosen again.
                 // After a failure the player stays selected so it can be retried. The server answers a grant whose items
                 // failed with ok: false and a success-class HTTP status, so that is a failure here too.
-                if (grantResult.ok !== false) {
+                // A grant the server skipped (ok with status "skipped", nothing written) is not a grant either, and a
+                // player chosen while the request was running is a new choice that stays.
+                const sameTarget = manualTargetRef.current.selectedPlayer === startedWith.selectedPlayer && manualTargetRef.current.manualPlayerId === startedWith.manualPlayerId;
+                if (grantResult.ok !== false && grantResult.status !== "skipped" && sameTarget) {
                   setSelectedPlayer("");
                   setManualPlayerId("");
                 }
