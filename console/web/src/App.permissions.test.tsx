@@ -35,7 +35,8 @@ describe("page and component permissions", () => {
     window.sessionStorage.setItem("dune-console:active-tab", "Admin Tools");
     const { fetch } = session(["admin:broadcast"], "moderator");
     render(<App />);
-    expect(await screen.findByRole("heading", { name: "Server Broadcast" }, { timeout: 5000 })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Send Now" }, { timeout: 5000 })).toBeVisible();
+    expect(screen.getByLabelText("Broadcast Title")).toBeVisible();
     for (const text of ["Map Chat", "Message of the Day", "Character Transfer Settings", "Schedule Server Restart", "Hydrate All", "Kick All"]) expect(screen.queryByText(text)).toBeNull();
     const calls = fetch.mock.calls.map(([path]) => String(path));
     for (const path of ["/api/admin/character-transfer-settings", "/api/admin/message-of-the-day", "/api/admin/history", "/api/settings", "/api/server/restart-schedule"]) expect(calls).not.toContain(path);
