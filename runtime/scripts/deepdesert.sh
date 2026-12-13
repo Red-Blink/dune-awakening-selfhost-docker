@@ -54,7 +54,9 @@ dual_configured() {
 }
 
 require_postgres() {
-  if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -qx dune-postgres; then
+  # Read the whole listing. Exiting on the first match can interrupt Docker's
+  # output and make a successful match fail under pipefail.
+  if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -Fx dune-postgres >/dev/null; then
     echo "dune-postgres is not running."
     exit 1
   fi
@@ -92,9 +94,9 @@ clear_stale_deepdesert_assignments() {
     # A live process owns its assignment and must remain untouched. Remove an
     # exited container through the normal lifecycle path; if Docker no longer
     # has the container at all, clear only the orphaned database assignment.
-    if docker ps --format '{{.Names}}' | grep -qx "$container"; then
+    if docker ps --format '{{.Names}}' | grep -Fx "$container" >/dev/null; then
       continue
-    elif docker ps -a --format '{{.Names}}' | grep -qx "$container"; then
+    elif docker ps -a --format '{{.Names}}' | grep -Fx "$container" >/dev/null; then
       runtime/scripts/despawn-server.sh "$partition_id" --force >/dev/null
     else
       echo "Clearing stale Deep Desert assignment for dormant partition $partition_id."
@@ -116,7 +118,7 @@ commit;
 }
 
 restart_director_if_running() {
-  if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx dune-director; then
+  if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fx dune-director >/dev/null; then
     echo "Reloading dune-director so DeepDesert_1 config changes take effect..."
     # Deep Desert instances are recycled below and therefore register with the
     # replacement Director themselves. Do not use restart-director.sh here: its
@@ -130,7 +132,7 @@ restart_director_if_running() {
 }
 
 restart_overmap_if_running() {
-  if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx dune-server-overmap; then
+  if docker ps --format '{{.Names}}' 2>/dev/null | grep -Fx dune-server-overmap >/dev/null; then
     echo "Restarting Overland so Kanly loads the updated Deep Desert PvP/PvE layout..."
     runtime/scripts/start-server-overmap.sh >/dev/null
     echo "Overland restarted. Hagga Basin was not restarted."
@@ -269,7 +271,7 @@ wait_for_deepdesert_partition_ready() {
     if [ "$ready" = "true" -o "$ready" = "t" ]; then
       return 0
     fi
-    if [ "$alive" != "true" -a "$alive" != "t" ] && ! docker ps --format '{{.Names}}' | grep -qx "dune-server-deepdesert-1-$partition_id"; then
+    if [ "$alive" != "true" -a "$alive" != "t" ] && ! docker ps --format '{{.Names}}' | grep -Fx "dune-server-deepdesert-1-$partition_id" >/dev/null; then
       return 1
     fi
     sleep 5
@@ -316,13 +318,13 @@ prime_changed_dynamic_deepdesert_roles() {
     # A stopped partition changing back to PvE will load the new role on its
     # next demand start and does not need to be started merely for this edit.
     if [ "$role_changed" = "1" ] && [ "$third_role" = "pve" ] \
-      && ! docker ps --format '{{.Names}}' | grep -qx "dune-server-deepdesert-1-$partition_id"; then
+      && ! docker ps --format '{{.Names}}' | grep -Fx "dune-server-deepdesert-1-$partition_id" >/dev/null; then
       continue
     fi
 
     container="dune-server-deepdesert-1-$partition_id"
     started_here=0
-    if docker ps --format '{{.Names}}' | grep -qx "$container"; then
+    if docker ps --format '{{.Names}}' | grep -Fx "$container" >/dev/null; then
       if [ "$role_changed" = "1" ]; then
         echo "Restarting changed Deep Desert partition $partition_id so its new role takes effect..."
         runtime/scripts/despawn-server.sh "$partition_id" --force >/dev/null
@@ -1044,8 +1046,8 @@ bootstrap_dual() {
   primary="$(primary_partition_id)"
   [ -n "$primary" ] || { echo "DeepDesert_1 dimension 0 not found."; exit 1; }
   container="dune-server-deepdesert-1-$primary"
-  if ! docker ps -a --format '{{.Names}}' | grep -qx "$container"; then
-    container="$(docker ps -a --format '{{.Names}}' | grep -E "^dune-server-deepdesert-1-${primary}$" | head -n1 || true)"
+  if ! docker ps -a --format '{{.Names}}' | grep -Fx "$container" >/dev/null; then
+    container="$(docker ps -a --format '{{.Names}}' | grep -Fx "$container" || true)"
   fi
   [ -n "$container" ] || { echo "No running dimension 0 DeepDesert_1 container found for partition $primary."; return 0; }
   echo "This removes only $container once. Survival_1 and Overmap are untouched."

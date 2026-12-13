@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from "react";
-import { DEFAULT_SOURCE, baseOwnerAvailable, defaultBasePlan, defaultPlan, metres, serverTransferApi } from "../../api/serverTransfer";
-import type { BasePlan, PlayerPlan, TransferAnalysis, TransferBase, TransferDatabases, TransferDatabaseState, TransferPlan, TransferPlayer, TransferReport, TransferSource, TransferSsh } from "../../api/serverTransfer";
+import { DEFAULT_SOURCE, SYNC_CATEGORIES, SYNC_CATEGORY_LABELS, baseOwnerAvailable, defaultBasePlan, defaultPlan, metres, serverTransferApi } from "../../api/serverTransfer";
+import type { BasePlan, PlayerPlan, SyncCategory, SyncCount, TransferAnalysis, TransferBase, TransferDatabases, TransferDatabaseState, TransferPlan, TransferPlayer, TransferReport, TransferSource, TransferSsh } from "../../api/serverTransfer";
 import { ApiError, friendlyApiError } from "../../api/client";
 import { KeyValueGrid, StatusPill } from "../../components/common/DisplayPrimitives";
 import { InlineActionResult, type InlineActionResultState } from "../../components/common/InlineActionResult";
@@ -31,6 +31,21 @@ function transferError(error: unknown) {
   return friendlyApiError(error);
 }
 const status = (tone: InlineActionResultState["tone"], text: string, pending = false): InlineActionResultState => ({ key: STATUS_KEY, tone, text, pending });
+
+function when(value: string | null | undefined) {
+  if (!value) return "unknown";
+  const date = new Date(String(value).replace(" ", "T"));
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+}
+
+function countText(count: SyncCount | undefined) {
+  if (!count) return "—";
+  const parts = [];
+  if (count.added) parts.push(`${count.added} new`);
+  if (count.updated) parts.push(`${count.updated} older here`);
+  if (count.kept) parts.push(`${count.kept} up to date`);
+  return parts.length ? parts.join(", ") : "nothing on the source";
+}
 
 function position(point: { x: number; y: number; z: number }) {
   return <code>{`${Math.round(point.x)}, ${Math.round(point.y)}, ${Math.round(point.z)}`}</code>;
@@ -195,8 +210,10 @@ export function ServerTransferImport({ confirmAction, disabled = false }: Server
           ["Players on source", analysis.summary.players],
           ["Already on this server", analysis.summary.existingPlayers],
           ["New players", analysis.summary.newPlayers],
+          ["Players transferred before", analysis.summary.previouslyTransferredPlayers ?? 0],
           ["Bases on source", analysis.summary.bases],
-          ["Bases with overlap", analysis.summary.overlappingBases]
+          ["Bases with overlap", analysis.summary.overlappingBases],
+          ["Bases transferred before", analysis.summary.previouslyTransferredBases ?? 0]
         ]} />
 
         <div className="panel-title"><h4>Players</h4></div>
@@ -303,10 +320,12 @@ function PlayerCard({ player, playerPlan, ownedBases, plan, busy, onChange, onOw
 
     <label className="server-transfer-inline">Action
       <select value={playerPlan.mode} disabled={busy} onChange={(e) => onChange((p) => ({ ...p, mode: e.target.value as PlayerPlan["mode"] }))}>
+        <option value="sync" disabled={player.online}>Sync selected data that is missing or older here</option>
         <option value="merge">Give selected data to the existing character</option>
         <option value="skip">Skip this player</option>
       </select>
     </label>
+    {player.previousTransfer && <p className="backup-group-note">Already transferred from this source server on {when(player.previousTransfer.at)} ({player.previousTransfer.mode || "transfer"}{player.transferredItems ? `, ${player.transferredItems} item(s) recorded` : ""}).</p>}
 
     {existing && <>
       <p className="backup-group-note backup-note-warning">A player with the same FLS ID already exists on this server: <strong>{existing.characterName || existing.pawnId}</strong>{existing.online ? " (online — must log out before the import)" : ""}. The source character is not created again; choose below what is given to the existing character.</p>
@@ -316,6 +335,8 @@ function PlayerCard({ player, playerPlan, ownedBases, plan, busy, onChange, onOw
         <label><input type="radio" name={`owner-${player.fls}`} checked={ownedOwner === "player"} onChange={() => onOwnedBasesOwner("player")} /> Assign to the existing character {existing.characterName}</label>
         <label><input type="radio" name={`owner-${player.fls}`} checked={ownedOwner === "unassigned"} onChange={() => onOwnedBasesOwner("unassigned")} /> Transfer without an owner and assign them manually later</label>
       </fieldset>}
+
+      {playerPlan.mode === "sync" && <SyncPanel player={player} playerPlan={playerPlan} busy={busy} onChange={onChange} />}
 
       {playerPlan.mode === "merge" && <div className="server-transfer-merge">
         <div className="panel-title"><h5>Transfer Overview</h5></div>
@@ -343,6 +364,44 @@ function PlayerCard({ player, playerPlan, ownedBases, plan, busy, onChange, onOw
         </div>)}
       </div>}
     </>}
+  </div>;
+}
+
+type SyncPanelProps = {
+  player: TransferPlayer;
+  playerPlan: PlayerPlan;
+  busy: boolean;
+  onChange: (change: (p: PlayerPlan) => PlayerPlan) => void;
+};
+
+// Sync: one row per category with what the analysis found. Nothing newer on
+// this server is overwritten, and items or bases transferred before are not
+// copied again.
+function SyncPanel({ player, playerPlan, busy, onChange }: SyncPanelProps) {
+  const chosen = new Set(playerPlan.sync.categories);
+  const setCategories = (categories: SyncCategory[]) => onChange((p) => ({ ...p, sync: { categories: SYNC_CATEGORIES.filter((c) => categories.includes(c)) } }));
+  const toggle = (category: SyncCategory, checked: boolean) => setCategories(checked ? [...chosen, category] : [...chosen].filter((c) => c !== category));
+  const preview = player.sync;
+  const progressCategories = SYNC_CATEGORIES.filter((category) => category !== "items");
+  return <div className="server-transfer-merge">
+    <div className="panel-title"><h5>Sync Overview</h5></div>
+    <p className="muted server-transfer-hint">The sync adds missing progress and applies more advanced progress from the source. Intel and currencies follow the character that logged in last{preview ? `: ${preview.sourceNewer ? "the source server" : "this server"}` : ""}.</p>
+    <p className="muted server-transfer-hint">Select Items after checking previous imports. Only items recorded by the transfer ledger are skipped.</p>
+    <div className="action-row">
+      <button disabled={busy || progressCategories.every((category) => chosen.has(category))} onClick={() => setCategories([...chosen, ...progressCategories])}>Select All Progress</button>
+      <button disabled={busy || !chosen.size} onClick={() => setCategories([])}>Clear</button>
+      {preview && <span className="muted">{preview.changes} change(s) found</span>}
+    </div>
+    <div className="table-wrap server-transfer-items">
+      <table>
+        <thead><tr><th className="col-check" /><th>Data</th><th>Compared With This Server</th></tr></thead>
+        <tbody>{SYNC_CATEGORIES.map((category) => <tr key={category} className={chosen.has(category) ? "" : "is-skipped"}>
+          <td className="col-check"><input type="checkbox" aria-label={`Sync ${SYNC_CATEGORY_LABELS[category]}`} disabled={busy} checked={chosen.has(category)} onChange={(e) => toggle(category, e.target.checked)} /></td>
+          <td>{SYNC_CATEGORY_LABELS[category]}</td>
+          <td>{countText(preview?.summary[category])}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
   </div>;
 }
 
@@ -377,7 +436,7 @@ function NewPlayersTable({ players, bases, plan, busy, onModes }: NewPlayersTabl
         <button disabled={busy} title="Deselect all visible players" onClick={() => onModes(visible.map((p) => p.fls), "skip")}>None</button>
       </div>
     </div>
-    <p className="muted server-transfer-hint">Selected players are created with the game's own character transfer: inventory, progression, vehicles and picked-up bases. Players who are online on the source can be imported after they log out.</p>
+    <p className="muted server-transfer-hint">Selected players are created with the game's own character transfer: inventory, progression, research, recipes, journeys, map areas, lore, dialogue, faction, specializations, vehicles and picked-up bases. Mnemonic lessons are added afterwards. Players who are online on the source can be imported after they log out.</p>
     <div className="table-wrap server-transfer-table">
       <table>
         <thead><tr><th className="col-check" /><th>Character</th><th>FLS ID</th><th>Bases</th><th>Status</th></tr></thead>
@@ -389,7 +448,8 @@ function NewPlayersTable({ players, bases, plan, busy, onModes }: NewPlayersTabl
             <td data-no-translate>{player.characterName || "—"}</td>
             <td><code>{player.fls}</code></td>
             <td>{basesOf(player.fls) || "—"}</td>
-            <td>{player.online ? <StatusPill value="Online on source" /> : mode === "create" ? <span className="muted">Will be created</span> : <span className="muted">Skipped</span>}</td>
+            <td>{player.online ? <StatusPill value="Online on source" /> : mode === "create" ? <span className="muted">Will be created</span> : <span className="muted">Skipped</span>}
+              {player.previousTransfer && <span className="muted"> · transferred before on {when(player.previousTransfer.at)}</span>}</td>
           </tr>;
         })}</tbody>
       </table>
@@ -408,6 +468,7 @@ type BasesTableProps = {
 };
 
 function baseStatus(base: TransferBase) {
+  if (base.previousTransfer) return <StatusPill value="Transferred before" />;
   if (!base.exportable) return <StatusPill value="No owner" />;
   if (base.overlaps.length) return base.suggested ? <StatusPill value="Overlap" /> : <StatusPill value="No free spot" />;
   return <StatusPill value="Free" />;
@@ -427,7 +488,7 @@ function BasesTable({ bases, plan, players, busy, onToggle, onChange }: BasesTab
       <div className="server-transfer-toolbar">
         <input type="search" placeholder="Search base or owner" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search bases" />
         <label className="server-transfer-toggle"><input type="checkbox" checked={onlyIssues} onChange={(e) => setOnlyIssues(e.target.checked)} /> Only with notes</label>
-        <button disabled={busy} title="Select all visible bases" onClick={() => visible.filter((b) => b.exportable && !planOf(b.totemId)).forEach((b) => onToggle(b, true))}>All</button>
+        <button disabled={busy} title="Select all visible bases" onClick={() => visible.filter((b) => b.exportable && !b.previousTransfer && !planOf(b.totemId)).forEach((b) => onToggle(b, true))}>All</button>
         <button disabled={busy} title="Deselect all visible bases" onClick={() => visible.filter((b) => planOf(b.totemId)).forEach((b) => onToggle(b, false))}>None</button>
       </div>
     </div>
@@ -446,6 +507,10 @@ function BasesTable({ bases, plan, players, busy, onToggle, onChange }: BasesTab
           if (!base.exportable) notes.push("No owner on the source server, so the game cannot export it.");
           if (!base.targetPartition) notes.push(<>No map partition for {base.partitionMap || base.map} here: only as a base backup.</>);
           if (basePlan?.owner === "player" && !ownerAvailable) notes.push("The owner is not on this server: select the owner's character too, or choose no owner.");
+          if (base.previousTransfer) {
+            notes.push(<>Already transferred from this source server on {when(base.previousTransfer.at)}.{basePlan && <> <label className="server-transfer-toggle"><input type="checkbox" checked={Boolean(basePlan.repeat)} disabled={busy}
+              onChange={(e) => onChange(base.totemId, { repeat: e.target.checked })} /> Create A Second Copy</label></>}</>);
+          }
           return <Fragment key={base.totemId}>
             <tr className={basePlan ? "" : "is-skipped"}>
               <td className="col-check"><input type="checkbox" aria-label={`Import base ${base.name}`} checked={Boolean(basePlan)} disabled={busy || !base.exportable} onChange={(e) => onToggle(base, e.target.checked)} /></td>
@@ -472,6 +537,18 @@ function BasesTable({ bases, plan, players, busy, onToggle, onChange }: BasesTab
   </div>;
 }
 
+function SyncReportText({ entry, prefix = "synced:" }: { entry: TransferReport["players"][number]; prefix?: string }) {
+  const summary = entry.sync?.summary || {};
+  const changed = SYNC_CATEGORIES.filter((c) => (summary[c]?.added || 0) + (summary[c]?.updated || 0) > 0);
+  return <>
+    {changed.length
+      ? <>{prefix} {changed.map((c) => `${SYNC_CATEGORY_LABELS[c]} (${countText({ ...summary[c]!, kept: 0 })})`).join(", ")}</>
+      : "already up to date, nothing was copied"}
+    {entry.items?.transferred.length ? `, ${entry.items.transferred.length} item(s) transferred` : ""}
+    {entry.sync?.notes.length ? <ul>{entry.sync.notes.map((note, i) => <li key={i}>{note}</li>)}</ul> : null}
+  </>;
+}
+
 function TransferReportCard({ report }: { report: TransferReport }) {
   return <section className={`result-panel backup-result result-persistent ${report.dryRun ? "warning-panel result-attention" : "result-ok"}`}>
     <div className="panel-title backup-result-title">
@@ -484,7 +561,7 @@ function TransferReportCard({ report }: { report: TransferReport }) {
     </div>
     <ul className="server-transfer-report">
       {report.players.map((p) => <li key={p.fls}>
-        <strong>{p.characterName || p.fls}</strong>: {p.action === "created" ? "character created" : <>
+        <strong>{p.characterName || p.fls}</strong>: {p.action === "created" ? <>character created{p.supplement ? <SyncReportText entry={{ ...p, sync: { changes: 0, ...p.supplement } }} prefix=", then added" /> : null}</> : p.action === "synced" ? <SyncReportText entry={p} /> : <>
           {p.items?.transferred.length || 0} item(s) transferred{p.items?.skipped.length ? `, ${p.items.skipped.length} skipped` : ""}
           {p.progression ? ", skills and XP replaced" : ""}
           {p.specializations ? ", specializations replaced" : ""}

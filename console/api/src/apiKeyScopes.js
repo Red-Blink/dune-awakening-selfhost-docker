@@ -35,6 +35,7 @@ export const KEY_DENIED_ACTIONS = new Set([
   "backups:import",
   "backups:delete",
 ]);
+const INTERACTIVE_ONLY_ACTIONS = new Set(["admin:activity:read", "admin:activity:configure", "admin:restart-history:clear"]);
 
 // Offered at None/Read only. `updates` because apply/fix/repair/write-config
 // self-update the console. `addons` because POST /api/addons/installed/{id}/bridge
@@ -137,7 +138,7 @@ export function actionsByNamespace() {
   const grouped = new Map();
   for (const action of allKnownActions()) {
     const namespace = namespaceOf(action);
-    if (!namespace || KEY_DENIED_NAMESPACES.has(namespace)) continue;
+    if (!namespace || KEY_DENIED_NAMESPACES.has(namespace) || INTERACTIVE_ONLY_ACTIONS.has(action)) continue;
     if (KEY_DENIED_ACTIONS.has(action)) continue; // action-level deny (credential/identity)
     // Policy.js's CROWN_JEWEL_DENY_ACTIONS is the owner-only backstop for
     // tiered/Discord sessions. A key scoped e.g. players:"write" must not reach
@@ -251,6 +252,7 @@ export function scopeAllowsAction(namespace, value, action) {
   // filtering (that only stops normalizeScopes() at save time), so this is
   // the one place both callers (keyAllows() and any UI preview) cannot drift.
   if (isCrownJewelAction(action)) return false;
+  if (INTERACTIVE_ONLY_ACTIONS.has(action)) return false;
   if (Array.isArray(value)) {
     if (!value.includes(action)) return false;
     // Defensive, for a hand-edited api-keys.json that lists a write action in

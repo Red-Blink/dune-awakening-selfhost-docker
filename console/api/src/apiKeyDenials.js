@@ -4,7 +4,7 @@
 // A refused key used to leave no trace -- the operator could not tell which
 // action was missing, what the key's grant looked like at the time, or which
 // console process said no. Every refusal now writes the response here, and
-// a throttled audit row plus a stdout line say who, what and where.
+// a throttled audit row records details for the operator.
 //
 // Throttled per key and action, not per request: an automated caller retrying
 // a refused route would otherwise append a synchronous audit row every time.
@@ -12,7 +12,6 @@
 
 import { hostname } from "node:os";
 import { namespaceOf } from "./apiKeyScopes.js";
-import { redact } from "./redact.js";
 
 export const SCOPE_REFUSAL_MESSAGE = "This API key is not permitted to use this endpoint.";
 export const UNKNOWN_ROUTE_MESSAGE = "This endpoint does not exist or cannot be called with an API key.";
@@ -25,11 +24,6 @@ export function processInstance(config, at = Date.now()) {
   let host = "";
   try { host = hostname(); } catch { host = ""; }
   return { host, pid: process.pid, startedAt: new Date(at).toISOString(), version: config?.version || null };
-}
-
-// Control characters stripped so neither can forge a second stdout line.
-function printable(value) {
-  return String(value ?? "").replace(/[\u0000-\u001f\u007f]/g, " ");
 }
 
 function grantedFor(key, action) {
@@ -67,10 +61,6 @@ export function createApiKeyDenialRecorder({
     return entry ? entry.suppressed : 0;
   }
 
-  function suffix(suppressed) {
-    return suppressed ? ` (${suppressed} more suppressed)` : "";
-  }
-
   function auditDecision(req, key, event, detail) {
     // Request targets may include user input or credentials, including in
     // unknown paths. Record the method and the resolved action instead.
@@ -92,18 +82,17 @@ export function createApiKeyDenialRecorder({
     const suppressed = note(`${key.id}|${unknown ? "unknown-route" : action}`, now());
     if (suppressed !== null) {
       const changedOnDisk = Boolean(apiKeys?.changedOnDisk?.());
-      const detail = { keyId: key.id, keyName: key.name, action: action || null };
+      const detail = { keyId: key.id, action: action || null };
       if (unknown) detail.reason = "unknown_route";
       else detail.granted = grantedFor(key, action);
       detail.suppressed = suppressed;
       if (changedOnDisk) detail.storeChangedOnDisk = true;
       detail.instance = instance;
       auditDecision(req, key, "auth.api-key-denied", detail);
-      const what = unknown ? "an unknown route" : action;
-      const hint = changedOnDisk
-        ? "; the API key file changed on disk since this console loaded it, restart the console to apply it"
-        : "";
-      log(`API key "${redact(printable(key.name))}" (${key.id}) refused ${what}${suffix(suppressed)}${hint}`);
+      // Keep values from the authenticated key out of the process log.
+      log(changedOnDisk
+        ? "API key request refused. The API key file changed on disk. Restart the Console to load it."
+        : "API key request refused. See the admin audit log for details.");
     }
 
     if (unknown) return json(res, 403, { error: UNKNOWN_ROUTE_MESSAGE, code: "api_key_unknown_route" });
@@ -114,13 +103,14 @@ export function createApiKeyDenialRecorder({
   function rateLimited(req, key, rate) {
     const suppressed = note(`${key.id}|rate-limit`, now());
     if (suppressed === null) return;
-    const detail = { keyId: key.id, keyName: key.name, limitPerMinute: key.rateLimitPerMinute };
+    const detail = { keyId: key.id, limitPerMinute: key.rateLimitPerMinute };
     if (rate?.ceiling) detail.ceiling = rate.ceiling;
     detail.suppressed = suppressed;
     detail.instance = instance;
     auditDecision(req, key, "auth.api-key-rate-limited", detail);
-    const which = rate?.ceiling === "global" ? "the shared API key limit" : `its limit of ${key.rateLimitPerMinute}/min`;
-    log(`API key "${redact(printable(key.name))}" (${key.id}) hit ${which}${suffix(suppressed)}`);
+    log(rate?.ceiling === "global"
+      ? "The shared API key rate limit was reached. See the admin audit log for details."
+      : "An API key rate limit was reached. See the admin audit log for details.");
   }
 
   return { refuse, rateLimited, instance };

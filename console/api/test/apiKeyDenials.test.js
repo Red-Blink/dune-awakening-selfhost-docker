@@ -58,7 +58,7 @@ test("the audit row records the grant the key held at the time", () => {
   assert.equal(h.rows.length, 2);
   assert.equal(h.rows[0].action, "auth.api-key-denied");
   assert.deepEqual(h.rows[0].detail, {
-    keyId: "a1b2c3d4", keyName: "Exporter", action: "bases:export-backup",
+    keyId: "a1b2c3d4", action: "bases:export-backup",
     granted: "write", suppressed: 0, instance: INSTANCE
   });
   assert.deepEqual(h.rows[1].detail.granted, ["bases:read"]);
@@ -86,7 +86,6 @@ test("repeats are throttled per key and action, and the next row counts them", (
   h.recorder.refuse(exportReq, {}, h.json, levelKey, "bases:export-backup");
   assert.equal(h.rows.length, 4);
   assert.equal(h.rows[3].detail.suppressed, 3);
-  assert.match(h.lines[3], /\(3 more suppressed\)$/);
 
   h.advance(60_000);
   h.recorder.refuse(exportReq, {}, h.json, levelKey, "bases:export-backup");
@@ -102,7 +101,7 @@ test("every refusal updates the Settings denial, throttled or not", () => {
 test("diagnostics identify the key and action and omit the raw request target", () => {
   const h = harness();
   h.recorder.refuse(exportReq, {}, h.json, levelKey, "bases:export-backup");
-  assert.deepEqual(h.lines, ['API key "Exporter" (a1b2c3d4) refused bases:export-backup']);
+  assert.deepEqual(h.lines, ["API key request refused. See the admin audit log for details."]);
   assert.equal(h.rows[0].req.url, undefined);
   assert.equal(h.rows[0].req.method, "GET");
   assert.deepEqual(h.rows[0].req.authSession, { apiKeyId: "a1b2c3d4" });
@@ -115,19 +114,27 @@ test("an unavailable audit log preserves the scope response", () => {
   assert.match(h.lines[0], /Could not write API key diagnostics/);
 });
 
-test("control characters cannot forge a second stdout line", () => {
+test("scope and rate-limit diagnostics omit free-form labels, credential fields and raw requests", () => {
   const h = harness();
-  const sneaky = { ...levelKey, name: "evil\nAPI key \"admin\" refused nothing" };
-  h.recorder.refuse(exportReq, {}, h.json, sneaky, "bases:export-backup");
-  assert.equal(h.lines.length, 1);
-  assert.ok(!h.lines[0].includes("\n"));
+  const key = { ...levelKey, name: "private-key-label\nsecond-line", hash: "private-key-hash" };
+  const req = { ...exportReq, authApiKey: key, headers: { authorization: "private-request-credential" } };
+  h.recorder.refuse(req, {}, h.json, key, "bases:export-backup");
+  h.recorder.rateLimited(req, key, { ceiling: "key" });
+  assert.equal(h.lines.length, 2);
+  assert.equal(h.rows.length, 2);
+  const diagnostics = JSON.stringify({ lines: h.lines, rows: h.rows });
+  for (const value of [key.name, "private-key-label", key.hash, req.headers.authorization, req.url]) {
+    assert.equal(diagnostics.includes(value), false);
+  }
+  assert.equal(h.lines.some((line) => line.includes(key.id)), false);
+  assert.deepEqual(h.rows.map((row) => row.detail.keyId), [key.id, key.id]);
 });
 
 test("a key file changed on disk is flagged on the row and the line", () => {
   const h = harness({ changedOnDisk: true });
   h.recorder.refuse(exportReq, {}, h.json, levelKey, "bases:export-backup");
   assert.equal(h.rows[0].detail.storeChangedOnDisk, true);
-  assert.match(h.lines[0], /changed on disk since this console loaded it, restart the console to apply it$/);
+  assert.match(h.lines[0], /changed on disk\. Restart the Console to load it\.$/);
 
   const clean = harness();
   clean.recorder.refuse(exportReq, {}, clean.json, levelKey, "bases:export-backup");
@@ -143,9 +150,9 @@ test("an unknown route gets its own body and no Settings denial", () => {
   assert.deepEqual(h.denials, []);
   assert.equal(h.rows.length, 1, "unknown-route repeats are throttled too");
   assert.deepEqual(h.rows[0].detail, {
-    keyId: "a1b2c3d4", keyName: "Exporter", action: null, reason: "unknown_route", suppressed: 0, instance: INSTANCE
+    keyId: "a1b2c3d4", action: null, reason: "unknown_route", suppressed: 0, instance: INSTANCE
   });
-  assert.match(h.lines[0], /refused an unknown route$/);
+  assert.deepEqual(h.lines, ["API key request refused. See the admin audit log for details."]);
 
   h.recorder.refuse({ method: "GET", url: "/api/also-missing" }, {}, h.json, levelKey, null);
   assert.equal(h.rows.length, 1, "unknown routes share one throttle per key");
@@ -158,15 +165,15 @@ test("a rate-limited key writes one throttled row with the ceiling", () => {
   assert.equal(h.rows.length, 1);
   assert.equal(h.rows[0].action, "auth.api-key-rate-limited");
   assert.deepEqual(h.rows[0].detail, {
-    keyId: "e5f6a7b8", keyName: "Lister", limitPerMinute: 2, ceiling: "key", suppressed: 0, instance: INSTANCE
+    keyId: "e5f6a7b8", limitPerMinute: 2, ceiling: "key", suppressed: 0, instance: INSTANCE
   });
-  assert.deepEqual(h.lines, ['API key "Lister" (e5f6a7b8) hit its limit of 2/min']);
+  assert.deepEqual(h.lines, ["An API key rate limit was reached. See the admin audit log for details."]);
   assert.deepEqual(h.responses, [], "the caller writes the 429, not the recorder");
 
   h.advance(60_000);
   h.recorder.rateLimited(req, listKey, { allowed: false, ceiling: "global" });
   assert.equal(h.rows[1].detail.suppressed, 2);
-  assert.match(h.lines[1], /hit the shared API key limit \(2 more suppressed\)$/);
+  assert.match(h.lines[1], /The shared API key rate limit was reached/);
 });
 
 test("a rate limit without a ceiling omits the field", () => {

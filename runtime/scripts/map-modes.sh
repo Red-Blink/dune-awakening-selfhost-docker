@@ -82,6 +82,7 @@ Usage:
   dune maps set <map> always-on
   dune maps set <map> overmap-active
   dune maps set <map> disabled
+  dune maps set-idle-delay <map> <seconds|default>
   dune maps reconcile
   dune maps always-on-maps
 
@@ -132,8 +133,13 @@ canonical_map() {
   " 2>/dev/null | tr -d '\r' || printf '%s' "$input"
 }
 
-ensure_state_file() {
+ensure_state_file() (
   mkdir -p "$(dirname "$STATE_FILE")"
+  if [ -s "$STATE_FILE" ] && grep -Eq '"version"[[:space:]]*:[[:space:]]*3([,[:space:]}]|$)' "$STATE_FILE"; then
+    return 0
+  fi
+  exec 8>"${STATE_FILE}.lock"
+  flock -w 10 8 || exit 1
   if [ ! -s "$STATE_FILE" ]; then
     python3 - "$STATE_FILE" "$STATE_VERSION" <<'PY'
 import json
@@ -195,7 +201,7 @@ tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-
 tmp.replace(path)
 PY
   fi
-}
+)
 
 mode_for_map() {
   local map="$1"
@@ -250,54 +256,79 @@ except Exception:
 PY
 }
 
-set_mode() {
-  local map="$1"
-  local mode="$2"
-  local canonical
-
-  require_postgres
-  canonical="$(canonical_map "$map")"
-  if [ -z "$canonical" ] || protected_map "$canonical"; then
-    echo "Map is protected or unknown and cannot be configured here: $map"
-    exit 1
-  fi
-
-  case "$mode" in
-    dynamic|always-on|overmap-active|disabled) ;;
-    *) echo "Mode must be dynamic, always-on, overmap-active, or disabled."; exit 2 ;;
-  esac
-
-  if requires_fresh_process "$canonical" && [ "$mode" != "dynamic" ] && [ "$mode" != "disabled" ]; then
-    echo "$canonical must use Dynamic mode so each completed or empty instance is deallocated before its next use." >&2
-    echo "Always On and Overmap Active can reuse a Funcom process that is no longer safe to accept players." >&2
-    exit 1
-  fi
-
+write_map_policy() (
+  local map="$1" field="$2" value="$3"
   ensure_state_file
-  python3 - "$STATE_FILE" "$canonical" "$mode" "$STATE_VERSION" <<'PY'
+  exec 8>"${STATE_FILE}.lock"
+  flock -w 10 8 || { echo "Map settings are busy. Try again." >&2; exit 1; }
+  python3 - "$STATE_FILE" "$map" "$field" "$value" "$STATE_VERSION" <<'PY'
 import json
 import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
-path = Path(sys.argv[1])
-target = sys.argv[2]
-mode = sys.argv[3]
-state_version = int(sys.argv[4])
-try:
-    data = json.loads(path.read_text(encoding="utf-8"))
-except Exception:
-    data = {}
+filename, target, field, value, version = sys.argv[1:]
+path = Path(filename)
+state_version = int(version)
+data = json.loads(path.read_text(encoding="utf-8"))
 data["version"] = state_version
-data.setdefault("maps", {})
+entry = data.setdefault("maps", {}).setdefault(target, {})
 now = datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 data["updated_at"] = now
-data["maps"][target] = {"mode": mode, "last_mode_change_at": now}
+if field == "mode":
+    entry["mode"] = value
+    entry["last_mode_change_at"] = now
+else:
+    current_mode = entry.get("mode", "dynamic")
+    if current_mode != "dynamic" and not (target == "PolarCap_1" and current_mode == "always-on"):
+        sys.exit("Idle unload delay is available for Dynamic maps and extra Polar Sink worlds.")
+    if value == "default":
+        entry.pop("idle_seconds", None)
+    else:
+        entry["idle_seconds"] = int(value)
+    if not entry:
+        del data["maps"][target]
 tmp = path.with_name(f".{path.name}.tmp.{os.getpid()}")
 tmp.write_text(json.dumps(data, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 tmp.replace(path)
 PY
+)
+
+set_idle_delay() {
+  local map="$1" value="$2" canonical
+  if [ "$value" != "default" ] && { ! [[ "$value" =~ ^[1-9][0-9]{1,3}$ ]] || [ "$value" -lt 30 ] || [ "$value" -gt 3600 ]; }; then
+    echo "Enter an idle unload delay from 30 to 3,600 seconds, or use the server default." >&2
+    return 2
+  fi
+  require_postgres
+  canonical="$(canonical_map "$map")"
+  if [ -z "$canonical" ] || protected_map "$canonical" || requires_fresh_process "$canonical"; then
+    echo "This map does not support a custom idle unload delay." >&2
+    return 1
+  fi
+  write_map_policy "$canonical" idle_seconds "$value" || return
+  echo "Idle unload delay saved."
+}
+
+set_mode() {
+  local map="$1" mode="$2" canonical
+  require_postgres
+  canonical="$(canonical_map "$map")"
+  if [ -z "$canonical" ] || protected_map "$canonical"; then
+    echo "Map is protected or unknown and cannot be configured here: $map"
+    exit 1
+  fi
+  case "$mode" in
+    dynamic|always-on|overmap-active|disabled) ;;
+    *) echo "Mode must be dynamic, always-on, overmap-active, or disabled."; exit 2 ;;
+  esac
+  if requires_fresh_process "$canonical" && [ "$mode" != "dynamic" ] && [ "$mode" != "disabled" ]; then
+    echo "$canonical must use Dynamic mode so each completed or empty instance is deallocated before its next use." >&2
+    echo "Always On and Overmap Active can reuse a Funcom process that is no longer safe to accept players." >&2
+    exit 1
+  fi
+  write_map_policy "$canonical" mode "$mode" || return
 
   echo "Map mode saved: $canonical -> $mode"
   if [ "$mode" = "always-on" ]; then
@@ -873,6 +904,7 @@ case "$cmd" in
     if [ $# -ne 3 ]; then usage; exit 2; fi
     set_mode "$2" "$3"
     ;;
+  set-idle-delay) [ "$#" -eq 3 ] || exit 2; set_idle_delay "$2" "$3" ;;
   reconcile) shift || true; with_reconcile_lock "$@" ;;
   running-polar-worlds) running_polar_worlds ;;
   spawn-polar-world) [ "$#" -eq 2 ] || exit 2; spawn_polar_world "$2" ;;

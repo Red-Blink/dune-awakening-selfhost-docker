@@ -494,6 +494,7 @@ ENGINE_FIELD_CATEGORIES = {
 # Free-text field descriptions shown in the console UI. Only populated for
 # fields as they're documented; metadata() falls back to "" for the rest.
 FIELD_DESCRIPTIONS = {
+    "spice_addiction_enabled": "Turning this off prevents players from eating spiced food and disables the third ability slot.",
     "instanced_map_return_grace_period_seconds": "Seconds the game holds a player's place in an instanced map (such as a dungeon) after they leave it, so they can return. Funcom added this setting in game build 1.6.0.1 with a stock value of 1800 (30 minutes). The game's stock config also lists a separate 2400-second value for The Facility, which this setting does not change. Earlier builds do not read it. Apply globally and restart the Battlegroup.",
     "partition_pvp_enabled": "Adds this selected partition to UserGame's PvP list. This selects a whole server instance, not the northern Deep Desert zones. Do not also select the same partition in the PvE list. Zone boundaries are separate from this selector; Custom Settings also has PVPMode.",
     "partition_pve_enabled": "Adds this selected partition to UserGame's PvE list. This is not the southern safe-zone switch. Selecting both lists produces a Console configuration warning; it does not confirm how the game resolves the overlap.",
