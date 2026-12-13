@@ -8256,9 +8256,14 @@ function augmentCompatibilityCatalog() {
     for (const [name, tags] of Object.entries(data.methodItems || {})) {
       if (Array.isArray(tags)) namedItems.set(normalizeAugmentName(name), tags.map(String));
     }
-    augmentCompatibilityCache = { augments: data.augments || {}, namedItems, equipmentSlots: data.equipmentSlots || {} };
+    // Template id -> item tags, for items the display-name table does not cover. The web picker reads the same table.
+    const aliasItems = new Map();
+    for (const [templateId, tags] of Object.entries(data.itemAliases || {})) {
+      if (Array.isArray(tags)) aliasItems.set(normalizeAugmentName(templateId), tags.map(String));
+    }
+    augmentCompatibilityCache = { augments: data.augments || {}, namedItems, aliasItems, equipmentSlots: data.equipmentSlots || {} };
   } catch {
-    augmentCompatibilityCache = { augments: {}, namedItems: new Map(), equipmentSlots: {} };
+    augmentCompatibilityCache = { augments: {}, namedItems: new Map(), aliasItems: new Map(), equipmentSlots: {} };
   }
   return augmentCompatibilityCache;
 }
@@ -11163,8 +11168,12 @@ function inferredAugmentItemTags(templateId) {
   const equipment = equipmentAugmentProfile(templateId);
   if (equipment) return [equipment.tag];
   const metadata = augmentTemplateMetadata(templateId);
-  const namedTags = augmentCompatibilityCatalog().namedItems.get(normalizeAugmentName(metadata.name));
+  const catalog = augmentCompatibilityCatalog();
+  const namedTags = catalog.namedItems.get(normalizeAugmentName(metadata.name));
   if (namedTags?.length) return namedTags;
+  // Same order as the web picker (augmentEligibility.ts): equipment profile, display name, then the template id alias.
+  const aliasTags = catalog.aliasItems.get(normalizeAugmentName(templateId));
+  if (aliasTags?.length) return aliasTags;
   return [];
 }
 

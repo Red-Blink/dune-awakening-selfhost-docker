@@ -7695,6 +7695,59 @@ test("player give-item with augments writes normal acquisition metadata when sup
   assert.ok(Number(insert.values[7]) > 0);
 });
 
+// Issue #436: the picker resolves item tags from the catalog's itemAliases table; the API must too, or it rejects
+// what the picker offers. These are the four Hannivar's Insulated Stillsuit pieces, which only an alias covers.
+const ALIAS_ONLY_CLOTHING = [
+  "ExplorationSuit_Choam_06_Unique_Mask",
+  "ExplorationSuit_Choam_06_Unique_Gloves",
+  "ExplorationSuit_Choam_06_Unique_Boots",
+  "ExplorationSuit_Choam_06_Unique_Top"
+];
+const FUR_FILLED_LAYER = "T6_Augment_Ch5_Armor1";
+const THERMAL_LAYER = "T6_Augment_Ch5_ColdProtection1";
+
+function aliasOnlyGrantDb(calls, templateId) {
+  return fakeMutationDb(calls, {
+    augmentRollRows: [],
+    storageRows: [{ id: 7, actor_id: 123, max_item_count: 30, max_item_volume: 0 }],
+    countRows: [{ count: 1 }],
+    insertedRows: [{ id: 601, template_id: templateId, stack_size: 1, quality_level: 5, position_index: 3, inventory_id: 7 }]
+  });
+}
+
+for (const templateId of ALIAS_ONLY_CLOTHING) {
+  for (const augments of [[FUR_FILLED_LAYER], [THERMAL_LAYER], [FUR_FILLED_LAYER, THERMAL_LAYER]]) {
+    test(`player give-item applies ${augments.join(" + ")} to alias-only ${templateId}`, async () => {
+      const calls = [];
+      const db = aliasOnlyGrantDb(calls, templateId);
+      const result = await giveItemToPlayer(db, 123, { templateId, quantity: 1, quality: 5, augments, augmentQuality: 5 });
+      assert.deepEqual(result.augments, augments);
+      const insert = calls.find((call) => call.text.includes("insert into dune.items"));
+      assert.ok(insert, "the item must be written");
+      const stats = JSON.parse(insert.values[5]);
+      assert.deepEqual(stats.FAugmentedItemStats[1].AppliedAugments, augments.map((Name) => ({ Name })));
+      assert.deepEqual(stats.FAugmentedItemStats[1].AppliedAugmentQualities, augments.map(() => 5));
+    });
+  }
+}
+
+test("alias-only clothing still rejects an incompatible augment, a third augment and an unknown template", async () => {
+  const mask = ALIAS_ONLY_CLOTHING[0];
+  const db = () => aliasOnlyGrantDb([], mask);
+  await assert.rejects(
+    () => giveItemToPlayer(db(), 123, { templateId: mask, quantity: 1, quality: 5, augments: ["T6_Augment_Melee1"] }),
+    /Cannot apply T6_Augment_Melee1 to ExplorationSuit_Choam_06_Unique_Mask/
+  );
+  await assert.rejects(
+    () => giveItemToPlayer(db(), 123, { templateId: mask, quantity: 1, quality: 5, augments: [FUR_FILLED_LAYER, THERMAL_LAYER, "T6_Augment_Ch5_Armor2"] }),
+    /supports up to 2 augment/
+  );
+  await assert.rejects(
+    () => giveItemToPlayer(db(), 123, { templateId: "ExplorationSuit_Choam_06_Unique_Nonexistent", quantity: 1, quality: 5, augments: [FUR_FILLED_LAYER] }),
+    /Cannot apply T6_Augment_Ch5_Armor1 to ExplorationSuit_Choam_06_Unique_Nonexistent/
+  );
+});
+
 test("player give-item with grade zero augments requires offline", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
