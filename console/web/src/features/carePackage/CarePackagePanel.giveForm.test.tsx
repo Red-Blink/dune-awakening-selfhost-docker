@@ -185,20 +185,20 @@ describe("Care Package item form (issue #435)", () => {
   it("saves an edit into the package it was started for, even when another package is chosen while the question is open", async () => {
     const answer = deferred<boolean>();
     const confirmAction = vi.fn<Confirm>().mockReturnValue(answer.promise);
-    await renderPanel(["kit-1", "kit-2"], confirmAction, { "kit-1": [{ itemId: "CopperIngot", itemName: "Copper Ingot", quantity: 40, quality: 0, augments: [] }], "kit-2": [{ itemId: "Sword", itemName: "Sword", quantity: 1, quality: 0, augments: [] }] });
+    await renderPanel(["kit-1", "kit-2"], confirmAction, { "kit-2": [{ itemId: "CopperIngot", itemName: "Copper Ingot", quantity: 40, quality: 0, augments: [] }], "kit-1": [{ itemId: "Sword", itemName: "Sword", quantity: 1, quality: 0, augments: [] }] });
     await waitFor(() => expect(packageTable()?.textContent).toContain("Copper Ingot"));
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.change(packageTable()!.querySelector("input") as HTMLInputElement, { target: { value: "501" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
-    fireEvent.change(screen.getByLabelText("Select Package"), { target: { value: "kit-2" } });
+    fireEvent.change(screen.getByLabelText("Select Package"), { target: { value: "kit-1" } });
     await waitFor(() => expect(packageTable()?.textContent).toContain("Sword"));
     answer.resolve(true);
     await act(async () => { await Promise.resolve(); await Promise.resolve(); });
-    expect((screen.getByLabelText("Select Package") as HTMLSelectElement).value).toBe("kit-2");
+    expect((screen.getByLabelText("Select Package") as HTMLSelectElement).value).toBe("kit-1");
     expect(packageTable()?.textContent).toContain("Sword");
     expect(packageTable()?.textContent).not.toContain("501");
-    fireEvent.change(screen.getByLabelText("Select Package"), { target: { value: "kit-1" } });
+    fireEvent.change(screen.getByLabelText("Select Package"), { target: { value: "kit-2" } });
     await waitFor(() => expect(packageTable()?.textContent).toContain("501"));
   });
 
