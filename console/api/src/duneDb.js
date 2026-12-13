@@ -13762,16 +13762,15 @@ const WATER_TYPES = {
     buildingTypes: ["largewatercistern_placeable"],
     capacity: 100000
   },
-  // 1.6.0, not live-confirmed: m_WaterCapacity from the public test client's
+  // 1.6.0: m_WaterCapacity from the public test client's
   // DT_PlaceableData_Functional_PolarCap. The same field gives exactly the
   // confirmed capacities above. Its asset is DA_BLD_B1C4_WaterTower_Placeable,
-  // so both spellings are listed. Refill stays off until a 1.6.0 server
-  // confirms the capacity.
+  // so both spellings are listed. Refilled with the cisterns (issue #433); a
+  // type could still be shown but skipped by setting refillable: false.
   waterTower: {
     name: "Water Tower",
     buildingTypes: ["watertower_placeable", "b1c4_watertower_placeable"],
-    capacity: 750000,
-    refillable: false
+    capacity: 750000
   },
   windtrap: {
     name: "Windtrap",
