@@ -102,4 +102,36 @@ describe("Storage give form (issue #435)", () => {
     await waitFor(() => expect(worldDataApi.storageItems).toHaveBeenCalledWith("106"));
     expect(nameInput().value).toBe("");
   });
+
+  it("keeps a name typed while the give is running (issue #1580 review)", async () => {
+    let finish: (value: never) => void = () => {};
+    vi.mocked(worldDataApi.storageGiveItem).mockReturnValue(new Promise((resolve) => { finish = resolve as never; }));
+    renderPanel();
+    await openContainer();
+    typeName("CopperIngot");
+    fireEvent.click(giveButton());
+    await waitFor(() => expect(worldDataApi.storageGiveItem).toHaveBeenCalledTimes(1));
+    typeName("Sword");
+    finish({ supported: true, result: { given: 1 } } as never);
+    await waitFor(() => expect(worldDataApi.storageItems).toHaveBeenCalledTimes(3));
+    expect(nameInput().value).toBe("Sword");
+  });
+
+  it("does not show a list that finished loading for a container that is no longer open (issue #1580 review)", async () => {
+    let finishList: (value: never) => void = () => {};
+    vi.mocked(worldDataApi.storageGiveItem).mockResolvedValue({ supported: true, result: { given: 1 } } as never);
+    renderPanel();
+    await openContainer();
+    typeName("CopperIngot");
+    vi.mocked(worldDataApi.storageItems).mockReturnValueOnce(new Promise((resolve) => { finishList = resolve as never; }));
+    fireEvent.click(giveButton());
+    await waitFor(() => expect(worldDataApi.storageItems).toHaveBeenCalledTimes(2));
+    vi.mocked(worldDataApi.storageItems).mockResolvedValueOnce({ rows: [{ template_id: "SecondContainerItem" }], capabilities: {} } as never);
+    fireEvent.click(screen.getByText("Dev-2"));
+    await screen.findByText("SecondContainerItem");
+    finishList({ rows: [{ template_id: "FirstContainerItem" }], capabilities: {} } as never);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(screen.queryByText("FirstContainerItem")).toBeNull();
+    expect(screen.getByText("SecondContainerItem")).toBeTruthy();
+  });
 });
