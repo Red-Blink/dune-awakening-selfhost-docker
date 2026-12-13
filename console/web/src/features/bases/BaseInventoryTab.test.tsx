@@ -2473,9 +2473,9 @@ describe("BaseInventoryTab", () => {
     await waitFor(() => expect(onError).toHaveBeenCalledWith("database is unreachable"));
   });
 
-  // ---- Give/Add form reset and large-amount confirmation (issue 1580) ----
+  // ---- Give/Add form reset and large-amount confirmation (issue #435) ----
 
-  describe("give and add forms (issue 1580)", () => {
+  describe("give and add forms (issue #435)", () => {
     // Stack sizes the way the item table carries them: AzuriteOre stacks to 50, a sword (which only the Add
     // panel can pick) does not stack, and PlantFiber has no stack data at all (so the 1000 fallback applies).
     const STACKED_CATALOG = CATALOG_ITEMS.map((item) => {

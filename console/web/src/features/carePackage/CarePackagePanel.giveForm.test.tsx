@@ -68,7 +68,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Care Package item form (issue 1580)", () => {
+describe("Care Package item form (issue #435)", () => {
   it("picking another item puts the quantity back to 1", async () => {
     await renderPanel();
     await openItems();
@@ -181,7 +181,7 @@ describe("Care Package item form (issue 1580)", () => {
   });
 });
 
-describe("Care Package manual grant (issue 1580)", () => {
+describe("Care Package manual grant (issue #435)", () => {
   async function openManual(confirmAction: Confirm = vi.fn().mockResolvedValue(true)) {
     await renderPanel(["kit-1"], confirmAction);
     fireEvent.click(screen.getByRole("tab", { name: "Manual Grant" }));

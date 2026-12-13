@@ -1,6 +1,6 @@
 import { catalogItemMinimumGrade } from "./ItemCatalog";
 
-// One shared rule for every form that gives, adds or fills items (issue #1580).
+// One shared rule for every form that gives, adds or fills items (issue #435).
 // Pure helpers only; the form state itself lives in useItemGiveForm.ts.
 //
 // - An item's own defaults (quantity, grade) are what a form shows after the

@@ -117,7 +117,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // differently-named actions rather than one being replaced by the other;
   // see docs/console/base-inventory.md for the reconciliation record.
   const [addOpen, setAddOpen] = useState(false);
-  // Item, quantity and grade of the add panel live in one shared hook (#1580): choosing an item puts
+  // Item, quantity and grade of the add panel live in one shared hook (#435): choosing an item puts
   // quantity and grade back to that item's defaults, and a successful add resets the form.
   const addForm = useItemGiveForm();
   const { item: addItem, quantity: addQuantity, grade: addGrade, setQuantity: setAddQuantity, setGrade: setAddGrade } = addForm;
@@ -184,7 +184,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // affordance (Give's batch queue, Fill's capacity sentinel) revealed only
   // while that mode is selected, rather than both shown at once.
   const [addFillMode, setAddFillMode] = useState<"give" | "fill">("give");
-  // The Give/Fill form is one shared hook too (#1580). Its defaults follow the mode: 1 for Give, 100 for Fill.
+  // The Give/Fill form is one shared hook too (#435). Its defaults follow the mode: 1 for Give, 100 for Fill.
   const giveForm = useItemGiveForm({ defaultQuantity: addFillMode === "fill" ? "100" : "1" });
   const { item: selectedItem, quantity: quantityText, setQuantity: setQuantityText } = giveForm;
   const [addRunning, setAddRunning] = useState(false);
@@ -296,7 +296,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // Deliberately does NOT touch addFillMode: the item populates whichever
   // mode (Give or Fill) is currently active. Like choosing an item from the
   // combobox itself, it puts the quantity back to that mode's default
-  // (#1580) -- an amount typed for a previous item never carries over, and
+  // (#435) -- an amount typed for a previous item never carries over, and
   // clicking a slot is a shortcut for "pick this item," not "also decide how
   // many and submit."
   //
@@ -590,7 +590,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
     setDeleteError("");
     // A half-filled form must not carry over to a different container: the
     // capacity, the gate and the confirm dialog's "Container" line all change.
-    // That includes the Give/Fill form and its queued batch (#1580).
+    // That includes the Give/Fill form and its queued batch (#435).
     setAddOpen(false);
     setAddNotice("");
     resetAddForm();
@@ -839,7 +839,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   }
 
   // The typed quantity exactly as typed (a whole number from 1 to 1,000,000), or 0 when it is not
-  // valid: the buttons are disabled then, and nothing is rounded, clamped or replaced with 1 (#1580).
+  // valid: the buttons are disabled then, and nothing is rounded, clamped or replaced with 1 (#435).
   function selectedQuantity() {
     return giveForm.quantityValue ?? 0;
   }

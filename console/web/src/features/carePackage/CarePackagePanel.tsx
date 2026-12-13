@@ -48,7 +48,7 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
     autoGrantRules: []
   });
   const [itemsText, setItemsText] = useState("");
-  // Item and quantity of the Select Items form live in one shared hook (#1580): choosing an item puts the
+  // Item and quantity of the Select Items form live in one shared hook (#435): choosing an item puts the
   // quantity back to that item default, and adding the item to the package resets the form.
   const packageForm = useItemGiveForm();
   const selectedPackageItem = packageForm.item;

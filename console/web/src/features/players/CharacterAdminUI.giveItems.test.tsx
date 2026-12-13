@@ -61,7 +61,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("Give Items form (issue 1580)", () => {
+describe("Give Items form (issue #435)", () => {
   it("picking another item puts quantity and grade back to that item's defaults", async () => {
     await openGiveItems();
     await pick(/Copper Ingot/);
@@ -235,7 +235,7 @@ describe("Give Items form (issue 1580)", () => {
   });
 });
 
-describe("Give Ice amount (issue 1580)", () => {
+describe("Give Ice amount (issue #435)", () => {
   function iceControls() {
     const row = screen.getByText("Give Ice").closest(".playerAdmin_actionRow") as HTMLElement;
     return { input: row.querySelector("input") as HTMLInputElement, button: Array.from(row.querySelectorAll("button")).find((b) => b.textContent === "Give") as HTMLButtonElement };

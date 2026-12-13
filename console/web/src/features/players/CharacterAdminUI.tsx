@@ -147,7 +147,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_iceAmount, playerAdmin_setIceAmount] = useState("100");
   const [playerAdmin_factionAmount, playerAdmin_setFactionAmount] = useState("100");
   const [playerAdmin_summaryRefreshKey, playerAdmin_setSummaryRefreshKey] = useState(0);
-  // Item, quantity and grade of the Give Items form live in one shared hook (#1580): choosing an
+  // Item, quantity and grade of the Give Items form live in one shared hook (#435): choosing an
   // item resets quantity and grade to that item's defaults, and a successful give resets the form.
   const playerAdmin_giveForm = useItemGiveForm();
   const { item: playerAdmin_selectedItem, quantity: playerAdmin_quantity, grade: playerAdmin_grade, setQuantity: playerAdmin_setQuantity, setGrade: playerAdmin_setGrade } = playerAdmin_giveForm;

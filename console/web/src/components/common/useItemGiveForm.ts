@@ -3,7 +3,7 @@ import type { CatalogItem } from "./ItemCatalog";
 import { itemDefaultGrade, itemDefaultQuantity, parseGiveQuantity, quantityNeedsConfirm } from "./itemGiveRules";
 
 // The state of one give/add/fill form: the chosen item, its quantity and its
-// grade (issue #1580). The rules live here once instead of in every panel:
+// grade (issue #435). The rules live here once instead of in every panel:
 //   - setItem(item) always replaces quantity and grade with that item's
 //     defaults, so a value typed for one item never reaches another.
 //   - submit(run) runs one request at a time; when run() resolves true the
