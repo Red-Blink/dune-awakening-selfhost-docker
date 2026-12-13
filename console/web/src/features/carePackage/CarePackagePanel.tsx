@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { playersApi } from "../../api/players";
 import { carePackageApi, type CarePackageConfig, type CarePackageEntry } from "../../api/carePackage";
@@ -12,8 +12,11 @@ import {
   catalogItemId,
   catalogItemName,
   grantItemDurability,
+  loadFullCatalog,
   type CatalogItem
 } from "../../components/common/ItemCatalog";
+import { confirmLargeQuantities, parseGiveQuantity } from "../../components/common/itemGiveRules";
+import { useItemGiveForm } from "../../components/common/useItemGiveForm";
 import { formatUiSentence } from "../../lib/display";
 import { titleCaseWords } from "../players/playerAdminUtils";
 import { CarePackageGrantHistory } from "./CarePackageGrantHistory";
@@ -45,8 +48,11 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
     autoGrantRules: []
   });
   const [itemsText, setItemsText] = useState("");
-  const [selectedPackageItem, setSelectedPackageItem] = useState<CatalogItem | null>(null);
-  const [packageDraft, setPackageDraft] = useState({ itemName: "", itemId: "", quantity: "1" });
+  // Item and quantity of the Select Items form live in one shared hook (#1580): choosing an item puts the
+  // quantity back to that item default, and adding the item to the package resets the form.
+  const packageForm = useItemGiveForm();
+  const selectedPackageItem = packageForm.item;
+  const manualGrantInFlight = useRef(false);
   const [editingPackageIndex, setEditingPackageIndex] = useState<number | null>(null);
   const [packageEditDraft, setPackageEditDraft] = useState({ quantity: "1" });
   const [players, setPlayers] = useState<Record<string, unknown>[]>([]);
@@ -159,6 +165,8 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
     setManualKitId(nextKit.id);
     setItemsText(nextKit.items.map(carePackageItemTextLine).join("\n"));
     setEditingPackageIndex(null);
+    // A half-filled form belongs to the package it was started for.
+    packageForm.reset();
   }
   function updateActiveKit(patch: Partial<CarePackageEntry>) {
     const nextKits = config.kits.map((kit) => kit.id === activeKit.id ? { ...kit, ...patch } : kit);
@@ -180,8 +188,7 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
       setNewKitName("");
       setCarePackageTab("configure");
       setEditingPackageIndex(null);
-      setSelectedPackageItem(null);
-      setPackageDraft({ itemName: "", itemId: "", quantity: "1" });
+      packageForm.reset();
     });
   }
   async function deleteActiveKit() {
@@ -283,15 +290,21 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
     });
   }
   function choosePackageItem(item: CatalogItem | null) {
-    setSelectedPackageItem(item);
-    setPackageDraft({ ...packageDraft, itemName: item?.name || "", itemId: item?.id || "" });
+    // setItem puts the quantity back to the new item default.
+    packageForm.setItem(item);
   }
-  function addPackageItem() {
-    const item = packageDraft.itemId ? { itemId: packageDraft.itemId, itemName: packageDraft.itemName, image: selectedPackageItem?.image } : { itemName: packageDraft.itemName, image: selectedPackageItem?.image };
-    if (!packageDraft.itemName && !packageDraft.itemId) return;
-    const nextItems = [...(activeKit.items || []), { ...item, quantity: Number(packageDraft.quantity), quality: 0, durability: grantItemDurability(), augments: [] }];
-    updateActiveKit({ items: nextItems });
-    setItemsText(nextItems.map(carePackageItemTextLine).join("\n"));
+  async function addPackageItem() {
+    if (!selectedPackageItem || packageForm.quantityValue === null) return;
+    const quantity = packageForm.quantityValue;
+    // One add at a time, also while the large-quantity question is open; the form resets after the add.
+    await packageForm.submit(async () => {
+      if (!(await confirmLargeQuantities(confirmAction, [{ name: selectedPackageItem.name, quantity, stackSize: selectedPackageItem.stackSize }], "Add"))) return false;
+      const item = selectedPackageItem.id ? { itemId: selectedPackageItem.id, itemName: selectedPackageItem.name, image: selectedPackageItem.image } : { itemName: selectedPackageItem.name, image: selectedPackageItem.image };
+      const nextItems = [...(activeKit.items || []), { ...item, quantity, quality: 0, durability: grantItemDurability(), augments: [] }];
+      updateActiveKit({ items: nextItems });
+      setItemsText(nextItems.map(carePackageItemTextLine).join("\n"));
+      return true;
+    });
   }
   function editPackageItem(index: number) {
     const item = activeKit.items?.[index];
@@ -299,10 +312,16 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
     setEditingPackageIndex(index);
     setPackageEditDraft({ quantity: String(item.quantity ?? 1) });
   }
-  function savePackageItemEdit(index: number) {
+  async function savePackageItemEdit(index: number) {
+    // An invalid quantity is not saved (the Save button is disabled and the error is shown).
+    const edited = parseGiveQuantity(packageEditDraft.quantity);
+    const current = activeKit.items?.[index];
+    if (!edited.ok || !current) return;
+    const catalogRow = current.itemId ? (await loadFullCatalog().catch(() => [])).find((row) => row.id === current.itemId) : undefined;
+    if (!(await confirmLargeQuantities(confirmAction, [{ name: catalogItemName(current), quantity: edited.value, stackSize: catalogRow?.stackSize }], "Save"))) return;
     const nextItems = (activeKit.items || []).map((item, itemIndex) => {
       if (itemIndex !== index) return item;
-      return { ...item, quantity: Number(packageEditDraft.quantity), quality: 0, durability: grantItemDurability(), augments: [] };
+      return { ...item, quantity: edited.value, quality: 0, durability: grantItemDurability(), augments: [] };
     });
     updateActiveKit({ items: nextItems });
     setItemsText(nextItems.map(carePackageItemTextLine).join("\n"));
@@ -357,18 +376,19 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
             <div className="playerAdmin_itemActionStack">
               <div className="playerAdmin_itemInputLine">
                 <span className="playerAdmin_actionLabel playerAdmin_itemSelectedLabel">Selected Item</span>
-                <label className="playerAdmin_itemNumberField">Quantity<input className="package-item-quantity-input" type="number" min="1" value={packageDraft.quantity} onChange={(event) => setPackageDraft({ ...packageDraft, quantity: event.target.value })} /></label>
+                <label className="playerAdmin_itemNumberField">Quantity<input className="package-item-quantity-input" type="number" min="1" step="1" aria-invalid={Boolean(selectedPackageItem && packageForm.quantityError)} value={packageForm.quantity} onChange={(event) => packageForm.setQuantity(event.target.value)} /></label>
                 <div className="playerAdmin_actionRow playerAdmin_itemActionRow">
-                  <button disabled={!selectedPackageItem} onClick={addPackageItem}>Add Item</button>
+                  <button disabled={!selectedPackageItem || Boolean(packageForm.quantityError) || packageForm.submitting} onClick={() => void addPackageItem()}>Add Item</button>
                 </div>
               </div>
+              {selectedPackageItem && packageForm.quantityError && <p className="danger-note" role="alert">{packageForm.quantityError}</p>}
               <p className="action-help-note">Care Package items are granted as live-safe Grade 0 rewards. Use Give Items for graded or augmented gear.</p>
             </div>
           </div></div>}
         </div>
         {activeKit.items?.length ? <div className="table-wrap package-items-table"><table><thead><tr><th>Preview</th><th>Item Name</th><th>Item ID</th><th>Quantity</th><th>Actions</th></tr></thead><tbody>{activeKit.items.map((item, index) => {
           const editing = editingPackageIndex === index;
-          return <tr key={`${item.itemName || item.itemId}-${index}`}><td><PackageItemPreview item={item} /></td><td>{catalogItemName(item)}</td><td>{catalogItemId(item)}</td><td>{editing ? <input className="package-item-quantity-input" type="number" min="1" value={packageEditDraft.quantity} onChange={(event) => setPackageEditDraft({ ...packageEditDraft, quantity: event.target.value })} /> : item.quantity}</td><td className="package-actions-cell"><div className="service-actions">{editing ? <><button onClick={() => savePackageItemEdit(index)}>Save</button><button onClick={() => setEditingPackageIndex(null)}>Cancel</button></> : <button onClick={() => editPackageItem(index)}>Edit</button>}<button className="danger" onClick={() => {
+          return <tr key={`${item.itemName || item.itemId}-${index}`}><td><PackageItemPreview item={item} /></td><td>{catalogItemName(item)}</td><td>{catalogItemId(item)}</td><td>{editing ? <input className="package-item-quantity-input" type="number" min="1" value={packageEditDraft.quantity} onChange={(event) => setPackageEditDraft({ ...packageEditDraft, quantity: event.target.value })} /> : item.quantity}</td><td className="package-actions-cell"><div className="service-actions">{editing ? <><button disabled={!parseGiveQuantity(packageEditDraft.quantity).ok} onClick={() => void savePackageItemEdit(index)}>Save</button><button onClick={() => setEditingPackageIndex(null)}>Cancel</button></> : <button onClick={() => editPackageItem(index)}>Edit</button>}<button className="danger" onClick={() => {
           const nextItems = activeKit.items.filter((_, itemIndex) => itemIndex !== index);
           updateActiveKit({ items: nextItems });
           setItemsText(nextItems.map(carePackageItemTextLine).join("\n"));
@@ -451,6 +471,10 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
               })}
             </select></label>
             <button disabled={!grantPlayerId || !manualKit.id || manualGrantResult?.status === "running"} onClick={() => run(async () => {
+              // One grant at a time, also while the confirmation is open.
+              if (manualGrantInFlight.current) return;
+              manualGrantInFlight.current = true;
+              try {
               if (!(await confirmAction("This package will be sent to the selected player.", {
                 title: "Grant Package",
                 confirmLabel: "Grant",
@@ -461,7 +485,15 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
               }))) return;
               setManualGrantResult({ status: "running", title: `Granting ${manualKit.name || "package"} to ${manualGrantTargetName}...` });
               try {
-                showGrantResult("grant", await carePackageApi.grant(grantPlayerId, "GRANT CARE PACKAGE", manualKit.id));
+                const grantResult = await carePackageApi.grant(grantPlayerId, "GRANT CARE PACKAGE", manualKit.id);
+                showGrantResult("grant", grantResult);
+                // The package was sent: the target goes back to its defaults so the next grant is chosen again.
+                // After a failure the player stays selected so it can be retried. The server answers a grant whose items
+                // failed with ok: false and a success-class HTTP status, so that is a failure here too.
+                if (grantResult.ok !== false) {
+                  setSelectedPlayer("");
+                  setManualPlayerId("");
+                }
                 setHistory((await carePackageApi.history()).rows || []);
               } catch (error) {
                 const message = error instanceof Error ? error.message : String(error);
@@ -470,6 +502,9 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
                 setTechnicalOutput(message);
               } finally {
                 setManualGrantResult(null);
+              }
+              } finally {
+                manualGrantInFlight.current = false;
               }
             })}>Grant Package</button>
           </div>

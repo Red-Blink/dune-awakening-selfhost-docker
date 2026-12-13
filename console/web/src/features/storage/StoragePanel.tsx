@@ -30,6 +30,7 @@ export function StoragePanel({ onError, confirmAction, formatMutationResult }: S
 
   async function open(row: Record<string, unknown>) {
     setSelected(row);
+    setItemName("");
     setItems((await worldDataApi.storageItems(String(row.id))).rows || []);
   }
 
@@ -40,6 +41,9 @@ export function StoragePanel({ onError, confirmAction, formatMutationResult }: S
       if (!(await confirmAction(`Give 1 x ${itemName} to storage ${String(selected.id)}?`))) return;
       const response = await worldDataApi.storageGiveItem(String(selected.id), { itemName, quantity: 1, confirmation: "GIVE ITEM TO STORAGE" });
       setStorageResult(formatMutationResult(response));
+      // Issue #435: after a give the form starts over; a refused give (nothing written) keeps the name so it can be retried.
+      const outcome = response.result as { skippedNotAccepted?: unknown[]; given?: unknown } | undefined;
+      if (response.supported !== false && !outcome?.skippedNotAccepted?.length && outcome?.given !== 0) setItemName("");
       setItems((await worldDataApi.storageItems(String(selected.id))).rows || []);
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
