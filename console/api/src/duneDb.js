@@ -14199,14 +14199,16 @@ const WATER_CARGO_TEMPLATE = "WaterContainerVehicle";
 const WATER_CARGO_CLASS = "/Game/Dune/Systems/Vehicles/Blueprints/GroundVehicles/BP_WaterContainerVehicle.BP_WaterContainerVehicle_C";
 // Funcom's Blood and Ice 1.6.0.0 patch notes list a 3,000,000 mL capacity.
 const WATER_CARGO_CAPACITY = 3_000_000;
-const WATER_CARGO_UNAVAILABLE = "That water cargo container no longer belongs to this base's owner on this map.";
+const WATER_CARGO_UNAVAILABLE = "That water cargo container is no longer inside this owner's claim.";
 
 async function baseWaterCargoRows(db, baseId, vehicleId = null) {
   const base = await basePermissionActor(db, baseId);
   if (!base.partitionId || !base.map) return [];
   const result = await db.query(`
     select a.id::text as vehicle_id, m.id::text as module_id, a.partition_id, a.map,
-           coalesce(nullif(nullif(pa.actor_name, 'None'), ''), 'Carrier Ornithopter Water Container') as name,
+           case when nullif(btrim(pa.actor_name), '') is not null
+                     and btrim(pa.actor_name) <> 'None' and btrim(pa.actor_name) not like '##%'
+                then btrim(pa.actor_name) else 'Carrier Ornithopter Water Container' end as name,
            m.stats->'FVehicleModuleWaterStorageStats'->1->'CurrentWater' as stored
     from dune.permission_actor_rank base_owner
     join dune.permission_actor_rank cargo_owner on cargo_owner.player_id = base_owner.player_id
@@ -14214,6 +14216,26 @@ async function baseWaterCargoRows(db, baseId, vehicleId = null) {
     join dune.actors a on a.id = v.id
     join dune.vehicle_modules m on m.vehicle_id = v.id
     join dune.permission_actor pa on pa.actor_id = v.id
+    join lateral (
+      select claim.id
+      from dune.permission_actor_rank claim_owner
+      join dune.totems t on t.id = claim_owner.permission_actor_id
+      join dune.actors claim on claim.id = t.id
+      join dune.actor_fgl_entities af on af.actor_id = t.id and af.slot_name = 'Actor'
+      join dune.fgl_entities f on f.entity_id = af.entity_id
+      cross join lateral (
+        select power(((a.transform).location).x - ((claim.transform).location).x, 2)
+             + power(((a.transform).location).y - ((claim.transform).location).y, 2) as squared_distance,
+        case when jsonb_typeof(f.components->'FTotemLandclaimComponent'->1->'m_BoundingCircleRadius') = 'number'
+          then (f.components->'FTotemLandclaimComponent'->1->>'m_BoundingCircleRadius')::float8 end as radius
+      ) footprint
+      where claim_owner.player_id = cargo_owner.player_id and claim_owner.rank = $2
+        and claim.partition_id = a.partition_id and claim.map = a.map
+        and claim.state::text = 'Default' and claim.dimension_index = a.dimension_index
+        and footprint.radius > 0 and footprint.squared_distance <= power(footprint.radius, 2)
+      order by footprint.squared_distance, claim.id
+      limit 1
+    ) containing_claim on containing_claim.id = base_owner.permission_actor_id
     where base_owner.permission_actor_id = $1 and base_owner.rank = $2 and cargo_owner.rank = $2
       and a.partition_id = $3 and a.map = $4 and a.state::text = 'Default'
       and a.class = $5 and m.template_id = $6
