@@ -285,4 +285,17 @@ describe("Give Ice amount (issue #435)", () => {
     fireEvent.change(iceControls().input, { target: { value: "2.5" } });
     expect(iceControls().button.disabled).toBe(true);
   });
+
+  it("keeps an amount typed while the previous grant is pending", async () => {
+    const pending = deferred<{ task: { id: string } }>();
+    const give = vi.spyOn(playersApi, "giveItemId").mockReturnValue(pending.promise as never);
+    render(adminElement("synthetic", vi.fn().mockResolvedValue(true)));
+    fireEvent.change(iceControls().input, { target: { value: "250" } });
+    fireEvent.click(iceControls().button);
+    await waitFor(() => expect(give).toHaveBeenCalledWith("synthetic", { itemId: "ProcessedIce", quantity: 250 }));
+    fireEvent.change(iceControls().input, { target: { value: "375" } });
+    pending.resolve({ task: { id: "t1" } });
+    await waitFor(() => expect(iceControls().button.disabled).toBe(false));
+    expect(iceControls().input.value).toBe("375");
+  });
 });
