@@ -87,7 +87,7 @@ export function BaseWaterTab({ baseId, autoRefill, refreshToken, onCargoChange }
     setSavingCargo(true);
     setCargoResult(null);
     try {
-      const result = await basesApi.updateWaterCargo(baseId, vehicleId, operation);
+      const { result } = await basesApi.updateWaterCargo(baseId, vehicleId, operation);
       onCargoChange?.();
       await load();
       if (operation.operation === "refill") {

@@ -593,7 +593,7 @@ export const basesApi = {
   water: (baseId: string) =>
     api<BaseWater>(`/api/bases/${encodeURIComponent(baseId)}/water`),
   updateWaterCargo: (baseId: string, vehicleId: number, body: WaterCargoOperation) =>
-    post<{ ok: boolean; queued?: boolean; totalAdded?: number }>(
+    post<{ supported: boolean; result: { ok: boolean; queued?: boolean; totalAdded?: number } }>(
       `/api/bases/${encodeURIComponent(baseId)}/water-cargo/${vehicleId}`, body),
   // Read-only. One response backs both the item rollup and the container
   // cards, so switching between them never refetches.
