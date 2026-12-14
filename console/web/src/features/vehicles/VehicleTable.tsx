@@ -208,6 +208,11 @@ function renderComponent(module: VehicleModule, index: number) {
       {percent === null || percent === undefined
         ? <span className="vehicles-component-meta">{module.condition === null || module.condition === undefined ? "Durability not reported" : `${formatDurability(module.condition)} durability`}</span>
         : <><div className="vehicles-meter"><i style={{ width: `${Math.max(0, Math.min(100, Math.round(percent)))}%`, background: meterColor(percent) }} /></div><span className="vehicles-component-meta">{formatDurability(module.condition)} / {formatDurability(module.maxCondition)} · {Math.round(percent)}%{module.maxInferred ? " Estimated" : ""}</span></>}
+      {Boolean(module.augments?.length) && (
+        <div className="vehicles-component-meta">
+          <strong>Augments</strong> {module.augments?.map((augment) => augment.name).join(", ")}
+        </div>
+      )}
     </div>
   );
 }

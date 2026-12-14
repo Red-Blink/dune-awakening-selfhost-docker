@@ -10133,6 +10133,16 @@
           "Aug. Grade",
           "Selected"
         ]
+      },
+      {
+        "file": "console/web/src/features/vehicles/VehicleTable.tsx",
+        "line": 213,
+        "nearby": [
+          "Durability not reported",
+          "Estimated",
+          "Delete queued — applies when this map next restarts or stops",
+          "Cancel Queued Delete"
+        ]
       }
     ],
     "Augments:": [
@@ -13355,9 +13365,9 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 333,
+        "line": 338,
         "nearby": [
-          "Estimated",
+          "Augments",
           "Delete queued — applies when this map next restarts or stops",
           "Delete Stored Vehicle",
           "Delete Vehicle"
@@ -16977,7 +16987,7 @@
     "component": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 377,
+        "line": 382,
         "nearby": [
           "Delete Stored Vehicle",
           "Delete Vehicle",
@@ -16999,7 +17009,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 403,
+        "line": 408,
         "nearby": [
           "View Contents",
           "No components fitted.",
@@ -20359,10 +20369,10 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 329,
+        "line": 334,
         "nearby": [
-          "Durability not reported",
           "Estimated",
+          "Augments",
           "Cancel Queued Delete",
           "Delete Stored Vehicle"
         ]
@@ -20502,7 +20512,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 341,
+        "line": 346,
         "nearby": [
           "Delete queued — applies when this map next restarts or stops",
           "Cancel Queued Delete",
@@ -20611,7 +20621,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 341,
+        "line": 346,
         "nearby": [
           "Cancel Queued Delete",
           "Delete Stored Vehicle",
@@ -22961,7 +22971,7 @@
           "Transfer Interrupted",
           "Unassigned",
           "Estimated",
-          "Delete queued — applies when this map next restarts or stops"
+          "Augments"
         ]
       }
     ],
@@ -24239,8 +24249,8 @@
         "nearby": [
           "Unassigned",
           "Durability not reported",
-          "Delete queued — applies when this map next restarts or stops",
-          "Cancel Queued Delete"
+          "Augments",
+          "Delete queued — applies when this map next restarts or stops"
         ]
       }
     ],
@@ -37690,7 +37700,7 @@
     "No components fitted.": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 387,
+        "line": 392,
         "nearby": [
           "component",
           "View Contents",
@@ -42688,7 +42698,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 411,
+        "line": 416,
         "nearby": [
           "No components fitted.",
           "Components"
@@ -65554,7 +65564,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 385,
+        "line": 390,
         "nearby": [
           "Delete Vehicle",
           "component",

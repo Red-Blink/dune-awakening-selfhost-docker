@@ -146,6 +146,23 @@ async function listed(db, options) {
 const ids = (result) => result.rows.map((row) => Number(row.id));
 const byId = (result, id) => result.rows.find((row) => Number(row.id) === id);
 
+test("real PostgreSQL: vehicle components return their saved augments without raw stats", async (t) => {
+  await withDatabase(t, async (db, pool) => {
+    const stats = {
+      FAugmentedItemStats: [[], { AppliedAugments: [{ Name: "T6_Augment_Vehicle_Armor1" }] }],
+      FCustomizationStats: [[], { AppliedAugments: [{ Name: "T6_Augment_Vehicle_Armor1" }, { Name: "T6_Augment_Fixture" }] }]
+    };
+    await pool.query("update dune.vehicle_modules set stats = $1::jsonb where vehicle_id = $2", [JSON.stringify(stats), OWNED]);
+    const result = await listed(db);
+    const [module] = byId(result, OWNED).modules;
+    assert.deepEqual(module.augments.map(({ id }) => id), ["T6_Augment_Vehicle_Armor1", "T6_Augment_Fixture"]);
+    assert.notEqual(module.augments[0].name, module.augments[0].id);
+    assert.equal(module.augments[1].name, "T6_Augment_Fixture");
+    assert.equal(Object.hasOwn(module, "augmentStats"), false);
+    assert.deepEqual(byId(result, UNOWNED).modules[0].augments, []);
+  });
+});
+
 for (const schema of ["inline", "legacy", "unavailable"]) {
   test(`real PostgreSQL: livemap vehicle lifecycle visibility (${schema})`, async (t) => {
     await withDatabase(t, async (db, pool) => {
