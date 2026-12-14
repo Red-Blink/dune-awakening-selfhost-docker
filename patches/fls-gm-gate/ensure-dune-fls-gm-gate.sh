@@ -78,17 +78,18 @@ elif [ -s "$VAULT/offsets.conf" ] && { [ ! -f "$RUNTIME/offsets.conf" ] || ! cmp
     log "Synced $RUNTIME/offsets.conf from persistent vault"
 fi
 
-# 3. Keep patches/fls-gm-gate populated for convenience
+# 3. Put the gate source back into patches/fls-gm-gate only when it is missing.
+#    An existing copy is the checkout's (newer after an update) and must not be
+#    replaced by the vault's older one. The whitelist is deliberately not copied:
+#    patches/ is tracked by Git, and real FLS ids must not end up in the checkout.
 if [ -d "$STACK/patches" ]; then
     mkdir -p "$PATCHES"
-    # The whitelist is deliberately not copied here: patches/ is tracked by Git,
-    # and real FLS ids must not end up in the checkout.
     for f in fls_gm_gate.c build-and-stage.sh; do
-        if [ -f "$VAULT/$f" ] && { [ ! -f "$PATCHES/$f" ] || ! cmp -s "$VAULT/$f" "$PATCHES/$f"; }; then
+        if [ -f "$VAULT/$f" ] && [ ! -f "$PATCHES/$f" ]; then
             install -m 0644 -o "$OWNER_U" -g "$OWNER_G" "$VAULT/$f" "$PATCHES/$f"
+            [ "$f" = build-and-stage.sh ] && chmod 0755 "$PATCHES/$f"
         fi
     done
-    [ -f "$PATCHES/build-and-stage.sh" ] && chmod 0755 "$PATCHES/build-and-stage.sh"
 fi
 
 # 4. runtime/container/run-server.sh loads the gate whenever the .so is staged,
