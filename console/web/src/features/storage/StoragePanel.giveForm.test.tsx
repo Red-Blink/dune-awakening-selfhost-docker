@@ -103,7 +103,7 @@ describe("Storage give form (issue #435)", () => {
     expect(nameInput().value).toBe("");
   });
 
-  it("keeps a name typed while the give is running (issue #1580 review)", async () => {
+  it("keeps a name typed while the give is running (issue #435 review)", async () => {
     let finish: (value: never) => void = () => {};
     vi.mocked(worldDataApi.storageGiveItem).mockReturnValue(new Promise((resolve) => { finish = resolve as never; }));
     renderPanel();
@@ -117,7 +117,7 @@ describe("Storage give form (issue #435)", () => {
     expect(nameInput().value).toBe("Sword");
   });
 
-  it("does not show a list that finished loading for a container that is no longer open (issue #1580 review)", async () => {
+  it("does not show a list that finished loading for a container that is no longer open (issue #435 review)", async () => {
     let finishList: (value: never) => void = () => {};
     vi.mocked(worldDataApi.storageGiveItem).mockResolvedValue({ supported: true, result: { given: 1 } } as never);
     renderPanel();

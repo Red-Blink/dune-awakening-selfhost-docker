@@ -13,7 +13,7 @@ export function StoragePanel({ onError, confirmAction, formatMutationResult }: S
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
   const [itemName, setItemName] = useState("");
-  // Issue #1580 review: what the form holds and which container is open right now, so a request that finishes late does not overwrite newer input.
+  // Issue #435 review: what the form holds and which container is open right now, so a request that finishes late does not overwrite newer input.
   const itemNameRef = useRef("");
   const openIdRef = useRef("");
   const [canGiveItem, setCanGiveItem] = useState(false);
