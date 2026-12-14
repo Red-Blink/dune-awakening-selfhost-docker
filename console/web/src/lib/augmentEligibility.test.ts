@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import catalog from "../../../../runtime/data/augment-compatibility.json";
 import {
   augmentEffectSummary,
   augmentItemKind,
@@ -107,5 +108,35 @@ describe("Blood and Ice unique gear coverage", () => {
     for (const templateId of ["B1C4_Unique_Scattergun1", "B1C4_Unique_Shotgun1"]) {
       expect(filterAugmentsForItem({ templateId, category: "weapons" }, all).map((a) => a.id), templateId).toContain("T6_Augment_Ch5_Scattergun1");
     }
+  });
+});
+
+// Issue #436: the API grant check reads the same itemAliases table (console/api/test/augmentAliasParity.test.js walks
+// it too). Every alias row must give the picker exactly the augments whose tags match, so a row one layer cannot
+// resolve fails in that layer's test.
+describe("item alias coverage", () => {
+  const augmentCatalog = catalog as unknown as { augments: Record<string, { name: string; tags?: string[] }>; itemAliases: Record<string, string[]> };
+  const everyAugment = Object.entries(augmentCatalog.augments).map(([id, entry]) => ({ id, name: entry.name }));
+  const matches = (itemTags: string[], augmentTags: string[]) => augmentTags.some((tag) => itemTags.some((itemTag) => itemTag === tag || itemTag.startsWith(`${tag}.`)));
+
+  it("walks a populated alias table", () => {
+    expect(Object.keys(augmentCatalog.itemAliases).length).toBeGreaterThan(100);
+  });
+
+  it("offers every alias item exactly the augments that match its tags", () => {
+    const problems: string[] = [];
+    for (const [templateId, itemTags] of Object.entries(augmentCatalog.itemAliases)) {
+      const expected = itemTags.length === 0 ? [] : everyAugment.filter((a) => matches(itemTags, augmentCatalog.augments[a.id].tags || [])).map((a) => a.id);
+      const item = { templateId };
+      const offered = filterAugmentsForItem(item, everyAugment).map((a) => a.id);
+      const kind = augmentItemKind(item);
+      if (kind === "schematic") {
+        if (offered.length > 0) problems.push(`${templateId} is a schematic but is offered augments`);
+        continue;
+      }
+      if (JSON.stringify(offered) !== JSON.stringify(expected)) problems.push(`${templateId}: offered ${offered.length}, expected ${expected.length}`);
+      if (itemCanUseAugments(item) !== (expected.length > 0)) problems.push(`${templateId}: itemCanUseAugments disagrees with its tags`);
+    }
+    expect(problems).toEqual([]);
   });
 });
