@@ -6443,7 +6443,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 131,
+        "line": 133,
         "nearby": [
           "Auto-refill state could not be read.",
           "Retry",
@@ -10363,7 +10363,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 139,
+        "line": 141,
         "nearby": [
           "Retry",
           "About Auto-Refill",
@@ -10375,7 +10375,7 @@
     "Auto-Refill Cargo": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 210,
+        "line": 212,
         "nearby": [
           "Water Volume",
           "Water Fill",
@@ -10387,7 +10387,7 @@
     "Auto-refill paused. Turn it off and on to resume.": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 217,
+        "line": 219,
         "nearby": [
           "Fill Cargo",
           "Refill queued until the map stops."
@@ -10448,7 +10448,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 128,
+        "line": 130,
         "nearby": [
           "Loading water storage…",
           "Retry",
@@ -12314,7 +12314,7 @@
     "Blood Fill": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 169,
+        "line": 171,
         "nearby": [
           "Water Fill",
           "Blood Volume",
@@ -12326,7 +12326,7 @@
     "Blood Volume": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 167,
+        "line": 169,
         "nearby": [
           "Water Volume",
           "Water Fill",
@@ -13476,7 +13476,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 213,
+        "line": 215,
         "nearby": [
           "Water Fill",
           "Auto-Refill Cargo",
@@ -17822,7 +17822,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 155,
+        "line": 157,
         "nearby": [
           "refills that did not raise the water. Refill manually to check why, or turn auto-refill off and on to resume.",
           "No water storage at this base.",
@@ -25628,7 +25628,7 @@
     "Fill Cargo": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 214,
+        "line": 216,
         "nearby": [
           "Auto-Refill Cargo",
           "Cancel Queued Refill",
@@ -34126,7 +34126,7 @@
     "Loading water storage…": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 106,
+        "line": 108,
         "nearby": [
           "Retry",
           "Auto-refill state could not be read."
@@ -39159,7 +39159,7 @@
     "No water storage at this base.": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 148,
+        "line": 150,
         "nearby": [
           "Paused after",
           "refills that did not raise the water. Refill manually to check why, or turn auto-refill off and on to resume.",
@@ -42572,7 +42572,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 144,
+        "line": 146,
         "nearby": [
           "ON",
           "OFF",
@@ -46786,7 +46786,7 @@
     "Refill queued until the map stops.": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 216,
+        "line": 218,
         "nearby": [
           "Cancel Queued Refill",
           "Fill Cargo",
@@ -46888,7 +46888,7 @@
     "refills that did not raise the water. Refill manually to check why, or turn auto-refill off and on to resume.": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 144,
+        "line": 146,
         "nearby": [
           "OFF",
           "Paused after",
@@ -50515,7 +50515,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 110,
+        "line": 112,
         "nearby": [
           "Loading water storage…",
           "Auto-refill state could not be read."
@@ -50523,7 +50523,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 128,
+        "line": 130,
         "nearby": [
           "Auto-refill state could not be read.",
           "About Auto-Refill",
@@ -50532,7 +50532,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 182,
+        "line": 184,
         "nearby": [
           "Blood Volume",
           "Blood Fill",
@@ -52544,7 +52544,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 140,
+        "line": 142,
         "nearby": [
           "About Auto-Refill",
           "Auto-Refill",
@@ -65385,7 +65385,7 @@
     "Vehicle Water Cargo": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 184,
+        "line": 186,
         "nearby": [
           "Blood Fill",
           "Retry",
@@ -65394,7 +65394,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 185,
+        "line": 187,
         "nearby": [
           "Retry",
           "Water Volume",
@@ -66408,7 +66408,7 @@
     "Water Fill": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 159,
+        "line": 161,
         "nearby": [
           "Containers",
           "Water Volume",
@@ -66418,7 +66418,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 194,
+        "line": 196,
         "nearby": [
           "Vehicle Water Cargo",
           "Water Volume",
@@ -66478,7 +66478,7 @@
     "Water Volume": [
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 157,
+        "line": 159,
         "nearby": [
           "No water storage at this base.",
           "Containers",
@@ -66488,7 +66488,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseWaterTab.tsx",
-        "line": 192,
+        "line": 194,
         "nearby": [
           "Vehicle Water Cargo",
           "Water Fill",

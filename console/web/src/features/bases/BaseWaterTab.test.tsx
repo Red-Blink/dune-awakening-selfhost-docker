@@ -54,11 +54,21 @@ describe("BaseWaterTab", () => {
     render(<BaseWaterTab baseId="1006" autoRefill={AUTO_REFILL} />);
     const section = within(await screen.findByRole("region", { name: "Vehicle Water Cargo" }));
     expect(section.getByText("75.15 / 3,000 L")).toBeInTheDocument();
-    expect(screen.getByText("1,250 / 5,000")).toBeInTheDocument();
+    expect(screen.getByText("1.25 / 5 L")).toBeInTheDocument();
     fireEvent.click(section.getByRole("button", { name: "Fill Cargo" }));
     expect(await screen.findByRole("button", { name: "Cancel Queued Refill" })).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("Water cargo refill queued until the map stops.");
     expect(basesApi.updateWaterCargo).toHaveBeenCalledWith("1006", 608, { operation: "refill" });
+  });
+
+  it("shows water tower volumes in liters at milliliter precision", async () => {
+    vi.mocked(basesApi.water).mockResolvedValue({
+      ...PAYLOAD,
+      containers: [{ type: "waterTower", name: "Water Tower", count: 12, stored: 3345667, capacity: 9000000, percent: 37.2 }]
+    });
+    render(<BaseWaterTab baseId="1006" autoRefill={AUTO_REFILL} />);
+    expect(await screen.findByText("3,345.667 / 9,000 L")).toBeInTheDocument();
+    expect(screen.getByText("37.2%")).toBeInTheDocument();
   });
 
   // StrictMode double-invokes the load effect, so two requests are genuinely
@@ -69,11 +79,11 @@ describe("BaseWaterTab", () => {
     await waitFor(() => expect(gates.length).toBe(2));
 
     gates[1].resolve(PAYLOAD);
-    expect(await screen.findByText("1,250 / 5,000")).toBeInTheDocument();
+    expect(await screen.findByText("1.25 / 5 L")).toBeInTheDocument();
 
     // The older attempt failing afterwards must not replace the loaded levels.
     gates[0].reject(new Error("stale failure"));
-    await waitFor(() => expect(screen.getByText("1,250 / 5,000")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("1.25 / 5 L")).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
     expect(screen.queryByText(/stale failure/)).toBeNull();
   });
@@ -95,11 +105,11 @@ describe("BaseWaterTab", () => {
       ...PAYLOAD,
       containers: [{ type: "waterCistern", name: "Water Cistern", count: 1, stored: 5000, capacity: 5000, percent: 100 }]
     });
-    expect(await screen.findByText("5,000 / 5,000")).toBeInTheDocument();
+    expect(await screen.findByText("5 / 5 L")).toBeInTheDocument();
 
     // The pre-refill read arriving late would otherwise show the old level.
     gates[0].resolve(PAYLOAD);
-    await waitFor(() => expect(screen.getByText("5,000 / 5,000")).toBeInTheDocument());
-    expect(screen.queryByText("1,250 / 5,000")).toBeNull();
+    await waitFor(() => expect(screen.getByText("5 / 5 L")).toBeInTheDocument());
+    expect(screen.queryByText("1.25 / 5 L")).toBeNull();
   });
 });
