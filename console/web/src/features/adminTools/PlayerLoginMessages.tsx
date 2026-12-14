@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import { adminApi, type PlayerLoginMessage } from "../../api/admin";
 import { StatusPill } from "../../components/common/DisplayPrimitives";
+import { useFormSubmission } from "../../lib/formSubmission";
 import { friendlyInlineError } from "../players/playerAdminUtils";
 import { LoginMessageRecipients, type LoginMessageRecipient } from "./LoginMessageRecipients";
 
@@ -11,7 +12,7 @@ export function PlayerLoginMessages({ active = true, onAccessDenied }: { active?
   const [available, setAvailable] = useState(true);
   const [recipients, setRecipients] = useState<LoginMessageRecipient[]>([]);
   const [message, setMessage] = useState("");
-  const [busy, setBusy] = useState(false);
+  const { pending: busy, run: submit } = useFormSubmission();
   const [queueOpen, setQueueOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -42,25 +43,24 @@ export function PlayerLoginMessages({ active = true, onAccessDenied }: { active?
     return () => { cancelled = true; clearTimeout(timer); };
   }, [active, available, busy, onAccessDenied]);
 
-  async function changeQueue(cancelId?: string) {
+  function changeQueue(cancelId?: string) {
     if (busy || (!cancelId && (!recipients.length || !message.trim()))) return;
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const response = cancelId ? await adminApi.cancelPlayerLoginMessage(cancelId) : await adminApi.queuePlayerLoginMessage(recipients.map(({ id }) => id), message);
-      setMessages(response.messages);
-      setQueueOpen(true);
-      if (!cancelId) {
-        setMessage("");
-        setRecipients([]);
+    return submit(async () => {
+      setError("");
+      setNotice("");
+      try {
+        const response = cancelId ? await adminApi.cancelPlayerLoginMessage(cancelId) : await adminApi.queuePlayerLoginMessage(recipients.map(({ id }) => id), message);
+        setMessages(response.messages);
+        setQueueOpen(true);
+        if (!cancelId) {
+          setMessage("");
+          setRecipients([]);
+        }
+        setNotice(cancelId ? "Message cancelled." : "Message queued for the selected recipients.");
+      } catch (error) {
+        setError(friendlyInlineError(error));
       }
-      setNotice(cancelId ? "Message cancelled." : "Message queued for the selected recipients.");
-    } catch (error) {
-      setError(friendlyInlineError(error));
-    } finally {
-      setBusy(false);
-    }
+    });
   }
 
   if (!available) return null;

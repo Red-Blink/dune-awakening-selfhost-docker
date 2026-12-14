@@ -5429,7 +5429,9 @@ function fakeContainerAddDb(calls, fixtures = {}) {
     augmentRollRows = [],
     insertedRows = null,
     itemColumns = ["id", "inventory_id", "stack_size", "position_index", "template_id", "stats", "quality_level"],
-    tables = null
+    tables = null,
+    // Rows the volume total is summed from (issue #439).
+    volumeRows = []
   } = fixtures;
   const run = async (text, values = []) => {
     calls.push({ text, values });
@@ -5459,6 +5461,7 @@ function fakeContainerAddDb(calls, fixtures = {}) {
       return { rows: positions.map((position_index) => ({ position_index })) };
     }
     if (text.includes("max(position_index)")) return { rows: [{ position_index: maxPositionIndex + 1 }] };
+    if (text.includes("select template_id, stack_size, volume_override from dune.items")) return { rows: volumeRows };
     if (text.includes("FAugmentItemStats")) return { rows: augmentRollRows };
     if (text.includes("FAugmentedItemStats")) return { rows: [] };
     if (text.includes("insert into dune.items")) {
@@ -5703,6 +5706,112 @@ test("container item add starts an empty container at slot zero", async () => {
   const db = fakeContainerAddDb(calls, { containerRows: [CONTAINER_ADD_ROW], count: 0, maxPositionIndex: -1 });
   await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 });
   assert.equal(insertCalls(calls)[0].values[4], 0);
+});
+
+// Issue #439: the add had no volume limit at all.
+test("container item add clamps the quantity to the container's remaining volume", async () => {
+  const calls = [];
+  // ScrapMetal is 0.15 each: 40 resident = 6.0 of 9, so 3.0 left = 20 units.
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 9 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "ScrapMetal", stack_size: 40, volume_override: null }]
+  });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 100 });
+  assert.equal(insertCalls(calls)[0].values[2], 20);
+  assert.equal(result.clamped, true);
+  assert.equal(result.clampReason, "volume");
+  assert.equal(result.requested, 100);
+  assert.match(result.message, /remaining volume/);
+});
+
+test("container item add refuses when not even one unit fits the remaining volume", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 7.05 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "ScrapMetal", stack_size: 47, volume_override: null }]
+  });
+  await assert.rejects(
+    () => addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 }),
+    /full by volume/
+  );
+  assert.equal(insertCalls(calls).length, 0);
+});
+
+test("container item add counts an explicit per-unit volume_override times the stack", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 10 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "ScrapMetal", stack_size: 8, volume_override: 1 }]
+  });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 50 });
+  assert.equal(result.added.quantity, 13);
+});
+
+test("container item add uses catalogued volume even if an itemVolume value is supplied", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 10 }], count: 0, maxPositionIndex: -1
+  });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 100, itemVolume: 0 });
+  assert.equal(result.added.quantity, 66);
+  assert.equal(result.clampReason, "volume");
+});
+
+test("container item add accepts unknown volume in uncapped containers and legacy schemas", async () => {
+  for (const [row, itemId] of [
+    [{ ...CONTAINER_ADD_ROW, max_item_volume: 0 }, "TotallyUncataloguedTestItem"],
+    [{ ...CONTAINER_ADD_ROW }, "TotallyUncataloguedTestItem"]
+  ]) {
+    const calls = [];
+    const db = fakeContainerAddDb(calls, { containerRows: [row], count: 1, maxPositionIndex: 0 });
+    const result = await addBaseContainerItem(db, 16836, 42, { itemId, quantity: 400 });
+    assert.equal(result.added.quantity, 400);
+    assert.equal(result.clamped, false);
+  }
+});
+
+test("container item add refuses an unknown incoming volume in a capped container", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 1 }], count: 0, maxPositionIndex: -1
+  });
+  await assert.rejects(
+    () => addBaseContainerItem(db, 16836, 42, { itemId: "TotallyUncataloguedTestItem", quantity: 100 }),
+    /missing catalogued volume data/
+  );
+  assert.equal(insertCalls(calls).length, 0);
+});
+
+test("container item add refuses to guess the volume of a container holding an unknown-volume item", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 100 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "TotallyUncataloguedTestItem", stack_size: 3, volume_override: null }]
+  });
+  await assert.rejects(
+    () => addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 }),
+    /volume cannot be calculated safely/
+  );
+  assert.equal(insertCalls(calls).length, 0);
+});
+
+test("container item add reports a stack-limit clamp as such", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, { containerRows: [CONTAINER_ADD_ROW], count: 0, maxPositionIndex: -1 });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "MelangeSpice", quantity: 1200 });
+  assert.equal(result.clamped, true);
+  assert.equal(result.clampReason, "stack-limit");
+});
+
+test("container item add reads the volume only after taking the inventory lock", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 10 }], count: 0, maxPositionIndex: -1
+  });
+  await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 });
+  const lockAt = calls.findIndex((call) => call.text.includes("for update of inv"));
+  const volumeAt = calls.findIndex((call) => call.text.includes("select template_id, stack_size, volume_override from dune.items"));
+  assert.ok(lockAt >= 0 && volumeAt > lockAt, "volume read must follow the lock");
 });
 
 test("container item add never merges into an existing stack of the same template", async () => {
@@ -7693,6 +7802,59 @@ test("player give-item with augments writes normal acquisition metadata when sup
   assert.match(insert.text, /acquisition_time/);
   assert.equal(insert.values[6], false);
   assert.ok(Number(insert.values[7]) > 0);
+});
+
+// Issue #436: the picker resolves item tags from the catalog's itemAliases table; the API must too, or it rejects
+// what the picker offers. These are the four Hannivar's Insulated Stillsuit pieces, which only an alias covers.
+const ALIAS_ONLY_CLOTHING = [
+  "ExplorationSuit_Choam_06_Unique_Mask",
+  "ExplorationSuit_Choam_06_Unique_Gloves",
+  "ExplorationSuit_Choam_06_Unique_Boots",
+  "ExplorationSuit_Choam_06_Unique_Top"
+];
+const FUR_FILLED_LAYER = "T6_Augment_Ch5_Armor1";
+const THERMAL_LAYER = "T6_Augment_Ch5_ColdProtection1";
+
+function aliasOnlyGrantDb(calls, templateId) {
+  return fakeMutationDb(calls, {
+    augmentRollRows: [],
+    storageRows: [{ id: 7, actor_id: 123, max_item_count: 30, max_item_volume: 0 }],
+    countRows: [{ count: 1 }],
+    insertedRows: [{ id: 601, template_id: templateId, stack_size: 1, quality_level: 5, position_index: 3, inventory_id: 7 }]
+  });
+}
+
+for (const templateId of ALIAS_ONLY_CLOTHING) {
+  for (const augments of [[FUR_FILLED_LAYER], [THERMAL_LAYER], [FUR_FILLED_LAYER, THERMAL_LAYER]]) {
+    test(`player give-item applies ${augments.join(" + ")} to alias-only ${templateId}`, async () => {
+      const calls = [];
+      const db = aliasOnlyGrantDb(calls, templateId);
+      const result = await giveItemToPlayer(db, 123, { templateId, quantity: 1, quality: 5, augments, augmentQuality: 5 });
+      assert.deepEqual(result.augments, augments);
+      const insert = calls.find((call) => call.text.includes("insert into dune.items"));
+      assert.ok(insert, "the item must be written");
+      const stats = JSON.parse(insert.values[5]);
+      assert.deepEqual(stats.FAugmentedItemStats[1].AppliedAugments, augments.map((Name) => ({ Name })));
+      assert.deepEqual(stats.FAugmentedItemStats[1].AppliedAugmentQualities, augments.map(() => 5));
+    });
+  }
+}
+
+test("alias-only clothing still rejects an incompatible augment, a third augment and an unknown template", async () => {
+  const mask = ALIAS_ONLY_CLOTHING[0];
+  const db = () => aliasOnlyGrantDb([], mask);
+  await assert.rejects(
+    () => giveItemToPlayer(db(), 123, { templateId: mask, quantity: 1, quality: 5, augments: ["T6_Augment_Melee1"] }),
+    /Cannot apply T6_Augment_Melee1 to ExplorationSuit_Choam_06_Unique_Mask/
+  );
+  await assert.rejects(
+    () => giveItemToPlayer(db(), 123, { templateId: mask, quantity: 1, quality: 5, augments: [FUR_FILLED_LAYER, THERMAL_LAYER, "T6_Augment_Ch5_Armor2"] }),
+    /supports up to 2 augment/
+  );
+  await assert.rejects(
+    () => giveItemToPlayer(db(), 123, { templateId: "ExplorationSuit_Choam_06_Unique_Nonexistent", quantity: 1, quality: 5, augments: [FUR_FILLED_LAYER] }),
+    /Cannot apply T6_Augment_Ch5_Armor1 to ExplorationSuit_Choam_06_Unique_Nonexistent/
+  );
 });
 
 test("player give-item with grade zero augments requires offline", async () => {

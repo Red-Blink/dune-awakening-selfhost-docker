@@ -16,6 +16,7 @@ export function ScheduledMapMessages({ mapOptions, confirmAction, onDelivery }: 
   const [result, setResult] = useState<InlineActionResultState | null>(null);
   const [busyId, setBusyId] = useState("");
   const busyIdRef = useRef("");
+  const mutationRevision = useRef(0);
   const timezoneOptions = useMemo(supportedTimezones, []);
 
   useEffect(() => {
@@ -25,10 +26,6 @@ export function ScheduledMapMessages({ mapOptions, confirmAction, onDelivery }: 
     }, 30_000);
     return () => window.clearInterval(id);
   }, []);
-
-  useEffect(() => {
-    busyIdRef.current = busyId;
-  }, [busyId]);
 
   useEffect(() => {
     if (!result || result.pending) return undefined;
@@ -43,15 +40,29 @@ export function ScheduledMapMessages({ mapOptions, confirmAction, onDelivery }: 
   }, [mapOptions, scheduleMapOptions, draft.id, draft.mapName, draft.dimension]);
 
   async function loadSchedules(silent = false) {
+    const revision = mutationRevision.current;
     if (!silent) setLoading(true);
     try {
       const response = await adminApi.mapChatSchedules();
-      setSchedules(response.schedules || []);
+      if (revision === mutationRevision.current) setSchedules(response.schedules || []);
     } catch (error) {
       if (!silent) setResult(actionResult("list", error, "danger"));
     } finally {
       if (!silent) setLoading(false);
     }
+  }
+
+  function startMutation(id: string) {
+    if (busyIdRef.current) return false;
+    busyIdRef.current = id;
+    mutationRevision.current += 1;
+    setBusyId(id);
+    return true;
+  }
+
+  function finishMutation() {
+    busyIdRef.current = "";
+    setBusyId("");
   }
 
   function startCreate() {
@@ -78,7 +89,7 @@ export function ScheduledMapMessages({ mapOptions, confirmAction, onDelivery }: 
   }
 
   async function saveDraft() {
-    setBusyId(draft.id || "new");
+    if (!startMutation(draft.id || "new")) return;
     setResult({ key: "editor", tone: "neutral", text: "Saving scheduled message", pending: true });
     try {
       const response = await adminApi.saveMapChatSchedule(draft);
@@ -89,12 +100,12 @@ export function ScheduledMapMessages({ mapOptions, confirmAction, onDelivery }: 
     } catch (error) {
       setResult(actionResult("editor", error, "danger"));
     } finally {
-      setBusyId("");
+      finishMutation();
     }
   }
 
   async function toggleSchedule(schedule: ScheduledMapMessage) {
-    setBusyId(schedule.id);
+    if (!startMutation(schedule.id)) return;
     try {
       const response = await adminApi.saveMapChatSchedule({ ...schedule, enabled: !schedule.enabled });
       setSchedules(response.schedules || []);
@@ -102,12 +113,12 @@ export function ScheduledMapMessages({ mapOptions, confirmAction, onDelivery }: 
     } catch (error) {
       setResult(actionResult("list", error, "danger"));
     } finally {
-      setBusyId("");
+      finishMutation();
     }
   }
 
   async function runNow(schedule: ScheduledMapMessage) {
-    setBusyId(schedule.id);
+    if (!startMutation(schedule.id)) return;
     setResult({ key: "list", tone: "neutral", text: `Sending ${schedule.name}`, pending: true });
     try {
       const response = await adminApi.runMapChatSchedule(schedule.id);
@@ -117,13 +128,13 @@ export function ScheduledMapMessages({ mapOptions, confirmAction, onDelivery }: 
     } catch (error) {
       setResult(actionResult("list", error, "danger"));
     } finally {
-      setBusyId("");
+      finishMutation();
     }
   }
 
   async function deleteSchedule(schedule: ScheduledMapMessage) {
     if (!(await confirmAction(`Delete the scheduled message “${schedule.name}”?`, { title: "Delete Scheduled Message", confirmLabel: "Delete", danger: true }))) return;
-    setBusyId(schedule.id);
+    if (!startMutation(schedule.id)) return;
     try {
       const response = await adminApi.deleteMapChatSchedule(schedule.id);
       setSchedules(response.schedules || []);
@@ -135,7 +146,7 @@ export function ScheduledMapMessages({ mapOptions, confirmAction, onDelivery }: 
     } catch (error) {
       setResult(actionResult("list", error, "danger"));
     } finally {
-      setBusyId("");
+      finishMutation();
     }
   }
 
@@ -157,16 +168,16 @@ export function ScheduledMapMessages({ mapOptions, confirmAction, onDelivery }: 
     {editorOpen && <div className="map-message-schedule-editor">
       <div className="map-message-schedule-editor-title"><strong>{draft.id ? "Edit Schedule" : "New Schedule"}</strong><span>{draft.id ? "Update this recurring message." : "Create a daily or weekly map announcement."}</span></div>
       <div className="map-message-schedule-fields">
-        <label>Schedule Name<input maxLength={80} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Name" /></label>
-        <label>Choose Map<select value={mapKey(draft.mapName, draft.dimension)} onChange={(event) => chooseTarget(event.target.value)}>{scheduleMapOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select></label>
-        <label>Frequency<select value={draft.frequency} onChange={(event) => setDraft({ ...draft, frequency: event.target.value as "daily" | "weekly" })}><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
-        <label>Time<input type="time" step="60" value={draft.time} onChange={(event) => setDraft({ ...draft, time: event.target.value })} /></label>
-        <label>Timezone<input list="map-message-timezones" value={draft.timezone} onChange={(event) => setDraft({ ...draft, timezone: event.target.value })} placeholder="UTC" /><datalist id="map-message-timezones">{timezoneOptions.map((timezone) => <option key={timezone} value={timezone} />)}</datalist></label>
+        <label>Schedule Name<input maxLength={80} disabled={Boolean(busyId)} value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="Name" /></label>
+        <label>Choose Map<select disabled={Boolean(busyId)} value={mapKey(draft.mapName, draft.dimension)} onChange={(event) => chooseTarget(event.target.value)}>{scheduleMapOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}</select></label>
+        <label>Frequency<select disabled={Boolean(busyId)} value={draft.frequency} onChange={(event) => setDraft({ ...draft, frequency: event.target.value as "daily" | "weekly" })}><option value="daily">Daily</option><option value="weekly">Weekly</option></select></label>
+        <label>Time<input type="time" step="60" disabled={Boolean(busyId)} value={draft.time} onChange={(event) => setDraft({ ...draft, time: event.target.value })} /></label>
+        <label>Timezone<input list="map-message-timezones" disabled={Boolean(busyId)} value={draft.timezone} onChange={(event) => setDraft({ ...draft, timezone: event.target.value })} placeholder="UTC" /><datalist id="map-message-timezones">{timezoneOptions.map((timezone) => <option key={timezone} value={timezone} />)}</datalist></label>
       </div>
-      {draft.frequency === "weekly" && <fieldset className="map-message-weekdays"><legend>Send On</legend><div>{WEEKDAYS.map((label, day) => <button type="button" key={label} className={draft.daysOfWeek.includes(day) ? "active" : ""} aria-pressed={draft.daysOfWeek.includes(day)} onClick={() => toggleWeekday(day)}>{label}</button>)}</div></fieldset>}
-      <label className="map-message-schedule-body">Message<textarea rows={4} maxLength={500} value={draft.message} onChange={(event) => setDraft({ ...draft, message: event.target.value })} placeholder="Your message here..." /><span className="muted">{draft.message.length}/500 characters</span></label>
+      {draft.frequency === "weekly" && <fieldset disabled={Boolean(busyId)} className="map-message-weekdays"><legend>Send On</legend><div>{WEEKDAYS.map((label, day) => <button type="button" key={label} className={draft.daysOfWeek.includes(day) ? "active" : ""} aria-pressed={draft.daysOfWeek.includes(day)} onClick={() => toggleWeekday(day)}>{label}</button>)}</div></fieldset>}
+      <label className="map-message-schedule-body">Message<textarea rows={4} maxLength={500} disabled={Boolean(busyId)} value={draft.message} onChange={(event) => setDraft({ ...draft, message: event.target.value })} placeholder="Your message here..." /><span className="muted">{draft.message.length}/500 characters</span></label>
       <div className="map-message-schedule-editor-actions">
-        <label className={`switch-checkbox ${draft.enabled ? "enabled" : "disabled"}`}><input type="checkbox" checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} /><span className="switch-label">Schedule</span><strong className="switch-state">{draft.enabled ? "ON" : "OFF"}</strong></label>
+        <label className={`switch-checkbox ${draft.enabled ? "enabled" : "disabled"}`}><input type="checkbox" disabled={Boolean(busyId)} checked={draft.enabled} onChange={(event) => setDraft({ ...draft, enabled: event.target.checked })} /><span className="switch-label">Schedule</span><strong className="switch-state">{draft.enabled ? "ON" : "OFF"}</strong></label>
         <button disabled={Boolean(busyId) || !draft.message.trim()} onClick={() => void saveDraft()}>{busyId ? "Saving..." : "Save Schedule"}</button>
         <button disabled={Boolean(busyId)} onClick={() => { setEditorOpen(false); setDraft(emptyDraft(mapOptions)); }}>Cancel</button>
         <InlineActionResult result={result} resultKey="editor" />

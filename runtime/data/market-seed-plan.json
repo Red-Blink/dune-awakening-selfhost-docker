@@ -4,16 +4,16 @@
   "price_multiplier": 5,
   "market_bot_class": "Revy",
   "summary": {
-    "listings": 7360,
-    "unique_rows": 3648,
-    "unique_templates": 1708,
+    "listings": 7366,
+    "unique_rows": 3651,
+    "unique_templates": 1711,
     "price_multiplier": 5,
     "listings_per_grade": 2,
     "equippable_listings": 3960,
     "schematic_listings": 2900,
     "resource_listings": 250,
     "ammunition_listings": 12,
-    "consumable_listings": 20,
+    "consumable_listings": 26,
     "utility_listings": 206,
     "cartography_listings": 12,
     "resource_units": 113646
@@ -517,7 +517,7 @@
     },
     {
       "category": "50725376 / depth 3",
-      "listings": 2
+      "listings": 8
     },
     {
       "category": "33882112 / depth 3",
@@ -54196,6 +54196,51 @@
       "durability_cur": 200.0,
       "durability_max": 200.0,
       "content": "1.6.0"
+    },
+    {
+      "template_id": "B1C4_Unique_Consumable_T2",
+      "display_name": "Potent Thermo-cap",
+      "kind": "consumable",
+      "stack_size": 20,
+      "price": 7500,
+      "category_mask": 50725376,
+      "category_depth": 3,
+      "quality_level": 0,
+      "special_boost": false,
+      "listings": 2,
+      "durability_cur": 180.0,
+      "durability_max": 180.0,
+      "content": "1.6.0"
+    },
+    {
+      "template_id": "B1C4_ThermalNeutralizer",
+      "display_name": "Thermal Stabilizer",
+      "kind": "consumable",
+      "stack_size": 20,
+      "price": 15000,
+      "category_mask": 50725376,
+      "category_depth": 3,
+      "quality_level": 0,
+      "special_boost": false,
+      "listings": 2,
+      "durability_cur": 180.0,
+      "durability_max": 180.0,
+      "content": "1.6.0"
+    },
+    {
+      "template_id": "HeatConsumable",
+      "display_name": "Thermo-cap",
+      "kind": "consumable",
+      "stack_size": 20,
+      "price": 1000,
+      "category_mask": 50725376,
+      "category_depth": 3,
+      "quality_level": 0,
+      "special_boost": false,
+      "listings": 2,
+      "durability_cur": 180.0,
+      "durability_max": 180.0,
+      "content": "1.6.0"
     }
   ],
   "notes": [
@@ -54209,7 +54254,8 @@
     "Ranged weapon category_mask values were remapped from legacy depth-2 type codes (pistol=2 … lasgun=13, ammo=14) onto the in-game Weapons tab: Melee(0), Ranged(1), Ammunition(2), Unique Schematics(3). Physical guns now nest at depth 3 under Ranged Weapons so the CHOAM prefix filter no longer lists only Maula pistols in the ammunition/ranged slot.",
     "Treadwheel category_mask values were remapped off the legacy plan's sandcrawler folder (d2=5; unique schematics d3=5) onto Funcom's One-Man Groundcar folder (d2=0, same depth-3 slots as Sandbike; unique schematics d3=0). The legacy mapping had no items/vehicles/treadwheel path, so CHOAM listed Treadwheel parts under Sandcrawler. Real Sandcrawler* rows are unchanged.",
     "1.6.0 (Polar Cap) rows were added from the public test client's item tables: exchange-tradeable items only, categories from the client's exchange tree, prices and grades by the same rules as the existing Tier 6 rows, augment grades from each augment's MinQualityLevel.",
-    "1.6.0.1 vendor export: Polar Cap schematics sold only for Processed Ice or House Scrip are opt-in through custom plans. The Solari reference prices use the minimum explicit vendor price per exact grade, rounded down, from enabled catalog items in build 27097626."
+    "1.6.0.1 vendor export: Polar Cap schematics sold only for Processed Ice or House Scrip are opt-in through custom plans. The Solari reference prices use the minimum explicit vendor price per exact grade, rounded down, from enabled catalog items in build 27097626.",
+    "1.6.0.2: three Polar Cap consumables use the native Consumables > Utility category, native stack sizes, and the existing Tier 6 price rules. Potent Thermo-cap has a grade-0 Solari cap from the verified Polar Cap vendor tag rule in the same 1.6.0.1 price export."
   ],
   "unsafe_before_1_6": [
     "ExplorationSuit_Choam_06_Boots",
@@ -54785,6 +54831,7 @@
       ["AtreSmg6", 0, 98000],
       ["AtreidesSet", 0, 108000000],
       ["AzuriteOre", 0, 50],
+      ["B1C4_Unique_Consumable_T2", 0, 1500],
       ["BasicBuildingTool", 0, 700],
       ["BauxiteOre", 0, 400],
       ["BlankSinkChart", 0, 1500],

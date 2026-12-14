@@ -95,13 +95,22 @@ test("baseWater lists the 1.6.0 Water Tower after the cisterns at 750,000 capaci
   }
 });
 
-test("the Water Tower is shown but never offered to refill or auto-refill", async () => {
+// Issue #433: towers were listed but skipped by refill and auto-refill (refillable: false). The test client's placeable data gives
+// the tower's m_WaterCapacity as 750000, the same field that gives the cistern capacities.
+test("the Water Tower is offered to refill and auto-refill next to the cisterns, both building-type spellings", async () => {
   const rows = [
     { placeable_id: "1", water_type: "waterTower", entity_id: "11" },
-    { placeable_id: "2", water_type: "waterCistern", entity_id: "12" }
+    { placeable_id: "2", water_type: "waterCistern", entity_id: "12" },
+    { placeable_id: "3", water_type: "waterTower", entity_id: "13" }
   ];
-  const devices = await baseWaterDevices({ query: async () => ({ rows }) }, BASE_ID);
-  assert.deepEqual(devices.map((device) => device.water_type), ["waterCistern"]);
+  const db = { query: async () => ({ rows }) };
+  const devices = await baseWaterDevices(db, BASE_ID);
+  assert.deepEqual(devices.map((device) => device.water_type), ["waterTower", "waterCistern", "waterTower"]);
+});
+
+test("a base with only Water Towers still has refillable water devices", async () => {
+  const devices = await baseWaterDevices({ query: async () => ({ rows: [{ placeable_id: "1", water_type: "waterTower", entity_id: "11" }] }) }, BASE_ID);
+  assert.equal(devices.length, 1);
 });
 
 test("baseWater rejects an invalid base id", async () => {

@@ -8075,17 +8075,23 @@ export async function unlockCraftingRecipe(db, id, { recipeId }) {
       for update`, [player.actorId]);
     if (!current.rows.length) throw new UnsupportedCapabilityError(`CraftingRecipesLibraryActorComponent not found for player ${player.actorId}.`);
     const recipes = Array.isArray(current.rows[0]?.recipes) ? current.rows[0].recipes : [];
-    if (recipes.some((recipe) => recipe?.BaseRecipeId?.Name === safeRecipeId)) {
-      return { ok: true, player, recipeId: safeRecipeId, alreadyUnlocked: true };
-    }
-    // Giving the recipe gives what the research entry gives, so the game's lock on that entry holds here too. The player's row
-    // is already locked by the select above; this reads the research list of the same row.
+    // The player's row is already locked by the select above; this reads the research list of the same row.
     const research = await tx.query(`
-      select properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+      select properties ? 'TechKnowledgePlayerComponent' as present,
+             properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
       from dune.actors
       where id = $1
       for update`, [player.actorId]);
-    refuseGameLockedResearch(researchKeysForUnlockId(safeRecipeId), Array.isArray(research.rows[0]?.items) ? research.rows[0].items : []);
+    const researchState = { present: Boolean(research.rows[0]?.present), items: Array.isArray(research.rows[0]?.items) ? research.rows[0].items : [] };
+    if (recipes.some((recipe) => recipe?.BaseRecipeId?.Name === safeRecipeId)) {
+      // Learned before (possibly by an older console that wrote the library only): give it the research entry the game keeps for
+      // it, unless the game keeps that entry locked.
+      const lock = findResearchLock(researchKeysForUnlockId(safeRecipeId), { items: researchState.items, groupMembers: researchGroupMemberMap() });
+      const written = lock ? 0 : await writeRecipeResearchRows(tx, player.actorId, [safeRecipeId], researchState);
+      return { ok: true, player, recipeId: safeRecipeId, alreadyUnlocked: true, researchWritten: written > 0 };
+    }
+    // Giving the recipe gives what the research entry gives, so the game's lock on that entry holds here too.
+    refuseGameLockedResearch(researchKeysForUnlockId(safeRecipeId), researchState.items);
     const nextRecipes = [...recipes, {
       m_Source: "SchematicPickup",
       m_bIsNew: true,
@@ -8098,7 +8104,115 @@ export async function unlockCraftingRecipe(db, id, { recipeId }) {
       update dune.actors
       set properties = jsonb_set(properties, '{CraftingRecipesLibraryActorComponent,m_KnownItemRecipes}', $2::jsonb, true)
       where id = $1 and properties ? 'CraftingRecipesLibraryActorComponent'`, [player.actorId, JSON.stringify(nextRecipes)]);
-    return { ok: true, player, recipeId: safeRecipeId, alreadyUnlocked: false };
+    const written = await writeRecipeResearchRows(tx, player.actorId, [safeRecipeId], researchState);
+    return { ok: true, player, recipeId: safeRecipeId, alreadyUnlocked: false, researchWritten: written > 0 };
+  });
+}
+
+const bundledResearchRecipeIds = new Set(JSON.parse(
+  readFileSync(new URL("./duneDb/researchRecipeNodes.json", import.meta.url), "utf8")
+).recipeIds);
+
+// Use the game's own node list on a fresh world. Keep consulting observed
+// research keys for recipes added by newer builds.
+async function recipeResearchKeys(db, recipeIds) {
+  const bundled = new Set();
+  const unverified = [];
+  for (const recipeId of recipeIds) {
+    const key = `RCP_${recipeId}`;
+    if (bundledResearchRecipeIds.has(recipeId)) bundled.add(key);
+    else unverified.push(key);
+  }
+  if (unverified.length) {
+    for (const key of await scanKnownResearchKeys(db, unverified)) bundled.add(key);
+  }
+  return bundled;
+}
+//
+// Marks the research entry of every recipe in `recipeIds` that has a node as Purchased, in one write to the character's row, which
+// the caller has locked and read (`state`: whether the character has the TechKnowledge component, and its list). Creates no
+// component: a character without one gets nothing (the library entry stands, as before). The caller has already left out the
+// recipes the game keeps locked. Returns how many entries were written or changed.
+async function writeRecipeResearchRows(tx, actorId, recipeIds, state) {
+  if (!state.present || !recipeIds.length) return 0;
+  const nodeKeys = await recipeResearchKeys(tx, recipeIds);
+  let items = state.items;
+  let written = 0;
+  for (const key of nodeKeys) {
+    const marked = markResearchPurchased(items, key);
+    if (!marked.changed) continue;
+    items = marked.items;
+    written += 1;
+  }
+  if (!written) return 0;
+  await tx.query(`
+    update dune.actors
+    set properties = jsonb_set(properties, '{TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData}', $2::jsonb, true)
+    where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [actorId, JSON.stringify(items)]);
+  return written;
+}
+
+// Reads one character's recipe library and research list (locking the row when `forUpdate`) and works out which learned recipes
+// that have a tech tree node lack a purchased research entry. A recipe whose entry the game keeps locked is named in
+// `skippedLocked` and never written. `repairs` lists { recipeId, itemKey, state } with state "missing" or the stored state.
+async function recipeResearchRepairPlan(db, player, { forUpdate = false } = {}) {
+  const row = await db.query(`
+    select properties->'CraftingRecipesLibraryActorComponent'->'m_KnownItemRecipes' as recipes,
+           properties ? 'TechKnowledgePlayerComponent' as present,
+           properties->'TechKnowledgePlayerComponent'->'m_TechKnowledge'->'m_TechKnowledgeData' as items
+    from dune.actors
+    where id = $1 ${forUpdate ? "for update" : ""}`, [player.actorId]);
+  const recipes = Array.isArray(row.rows[0]?.recipes) ? row.rows[0].recipes : [];
+  const state = { present: Boolean(row.rows[0]?.present), items: Array.isArray(row.rows[0]?.items) ? row.rows[0].items : [] };
+  const plan = { state, repairs: [], skippedLocked: [] };
+  if (!state.present) return plan;
+  const known = [...new Set(recipes.map((recipe) => recipe?.BaseRecipeId?.Name).filter((name) => typeof name === "string" && name))];
+  const nodeKeys = await recipeResearchKeys(db, known);
+  const own = new Map(state.items.filter((item) => item?.ItemKey).map((item) => [item.ItemKey, item]));
+  const lockContext = { items: state.items, groupMembers: researchGroupMemberMap() };
+  for (const recipeId of known) {
+    const itemKey = `RCP_${recipeId}`;
+    if (!nodeKeys.has(itemKey)) continue;
+    const stored = own.get(itemKey);
+    if (stored?.UnlockedState === "Purchased" && stored.bIsNewEntry === false) continue;
+    if (findResearchLock(researchKeysForUnlockId(recipeId), lockContext)) {
+      plan.skippedLocked.push(recipeId);
+      continue;
+    }
+    plan.repairs.push({ recipeId, itemKey, state: stored ? String(stored.UnlockedState || "Unknown") : "missing" });
+  }
+  return plan;
+}
+
+// Read only: the learned recipes whose research entry is missing or not purchased (#434), as the repair would write them.
+// `forWrite` is for the route that is about to write: it refuses an online player before a backup is spent.
+export async function inspectRecipeResearchRepairs(db, id, { forWrite = false } = {}) {
+  await requireCapability(await supportsCraftingRecipes(db), "Crafting recipes require dune.actors.properties with CraftingRecipesLibraryActorComponent.");
+  await requireCapability(await supportsResearchItems(db), "Research unlocks require dune.actors.properties with TechKnowledgePlayerComponent.");
+  const player = await resolvePlayerMutationTarget(db, id);
+  if (forWrite) requireOfflinePlayer(player, "Crafting recipe research repair");
+  const plan = await recipeResearchRepairPlan(db, player);
+  return { ok: true, dryRun: true, player, repairCount: plan.repairs.length, repairs: plan.repairs, skippedLocked: plan.skippedLocked };
+}
+
+// Writes the research entries the preview names, in one transaction, and nothing else: the recipe library is not touched.
+// Offline players only, like every other recipe write.
+export async function repairRecipeResearch(db, id) {
+  await requireCapability(await supportsCraftingRecipes(db), "Crafting recipes require dune.actors.properties with CraftingRecipesLibraryActorComponent.");
+  await requireCapability(await supportsResearchItems(db), "Research unlocks require dune.actors.properties with TechKnowledgePlayerComponent.");
+  return db.transaction(async (tx) => {
+    const player = await resolvePlayerMutationTarget(tx, id);
+    requireOfflinePlayer(player, "Crafting recipe research repair");
+    const plan = await recipeResearchRepairPlan(tx, player, { forUpdate: true });
+    let items = plan.state.items;
+    for (const repair of plan.repairs) items = markResearchPurchased(items, repair.itemKey).items;
+    if (plan.repairs.length) {
+      await tx.query(`
+        update dune.actors
+        set properties = jsonb_set(properties, '{TechKnowledgePlayerComponent,m_TechKnowledge,m_TechKnowledgeData}', $2::jsonb, true)
+        where id = $1 and properties ? 'TechKnowledgePlayerComponent'`, [player.actorId, JSON.stringify(items)]);
+    }
+    return { ok: true, dryRun: false, player, repairCount: plan.repairs.length, repairs: plan.repairs, skippedLocked: plan.skippedLocked };
   });
 }
 
@@ -8256,9 +8370,14 @@ function augmentCompatibilityCatalog() {
     for (const [name, tags] of Object.entries(data.methodItems || {})) {
       if (Array.isArray(tags)) namedItems.set(normalizeAugmentName(name), tags.map(String));
     }
-    augmentCompatibilityCache = { augments: data.augments || {}, namedItems, equipmentSlots: data.equipmentSlots || {} };
+    // Template id -> item tags, for items the display-name table does not cover. The web picker reads the same table.
+    const aliasItems = new Map();
+    for (const [templateId, tags] of Object.entries(data.itemAliases || {})) {
+      if (Array.isArray(tags)) aliasItems.set(normalizeAugmentName(templateId), tags.map(String));
+    }
+    augmentCompatibilityCache = { augments: data.augments || {}, namedItems, aliasItems, equipmentSlots: data.equipmentSlots || {} };
   } catch {
-    augmentCompatibilityCache = { augments: {}, namedItems: new Map(), equipmentSlots: {} };
+    augmentCompatibilityCache = { augments: {}, namedItems: new Map(), aliasItems: new Map(), equipmentSlots: {} };
   }
   return augmentCompatibilityCache;
 }
@@ -9566,7 +9685,11 @@ const VEHICLE_STATUS_CTES_SQL = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, module_raw 
     (vm.stats->'FVehicleModuleDurabilityStats'->1->>'CurrentDurability')::numeric own_current,
     nullif((vm.stats->'FVehicleModuleDurabilityStats'->1->>'DecayedMaxDurability')::numeric, 0) own_decayed,
     nullif((vm.stats->'FVehicleModuleDurabilityStats'->1->>'MaxDurability')::numeric, 0) own_max,
-    known.max_durability known_max
+    known.max_durability known_max,
+    jsonb_build_object(
+      'FAugmentedItemStats', vm.stats->'FAugmentedItemStats',
+      'FCustomizationStats', vm.stats->'FCustomizationStats'
+    ) augment_stats
   from dune.vehicle_modules vm
   left join known_template_maxima known on known.template_id=lower(vm.template_id) and ${VEHICLE_MODULE_GRADE_SQL} = 0
 ), module_observed as (
@@ -9576,7 +9699,7 @@ const VEHICLE_STATUS_CTES_SQL = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, module_raw 
   from module_raw
 ), module_durability as (
   select id, vehicle_id, template_id,
-    own_current current_durability,
+    own_current current_durability, augment_stats,
     coalesce(known_max, own_max, own_decayed,
       case when current_samples >= 2 then observed_max else null end) max_durability,
     case
@@ -9632,7 +9755,7 @@ const VEHICLE_STATUS_FILTERS = {
 // and the listBases shared-with lateral (resolved only on the paged rows).
 // `status` defaults to "all" so the player-scoped list and existing API
 // callers are unchanged.
-export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all" } = {}) {
+export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all", canEditAugments = false } = {}) {
   const requiredTables = [
     "vehicles", "vehicle_modules", "actors", "permission_actor",
     "permission_actor_rank", "player_state", "actor_fgl_entities", "fgl_entities"
@@ -9779,7 +9902,9 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           ((vc.transform).location).y::numeric y,
           ((vc.transform).location).z::numeric z,
           coalesce(jsonb_agg(jsonb_build_object(
+            'id', md.id::text,
             'templateId', md.template_id,
+            'augmentStats', md.augment_stats,
             'condition', md.current_durability,
             'maxCondition', md.max_durability,
             'maxInferred', md.max_inferred,
@@ -9843,10 +9968,16 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           rank: entry.rank,
           label: permissionRankLabel(entry.rank)
         })),
-        modules: (row.modules || []).map((module) => ({
+        modules: (row.modules || []).map(({ augmentStats, ...module }) => ({
           ...module,
           name: portalVehicleModuleName(module.templateId),
-          isStorage: isVehicleStorageModule(module.templateId)
+          isStorage: isVehicleStorageModule(module.templateId),
+          ...(canEditAugments && row.lifecycle_state === "Default" && row.owner && Number(row.partition_id) > 0
+            && equipmentAugmentProfile(module.templateId)?.kind === "vehiclePsu" ? { canEditAugments: true } : {}),
+          augments: extractAugmentIdsFromStats(augmentStats).map((id) => ({
+            id,
+            name: adminItemMetadata().get(id)?.name || id
+          }))
         }))
       }));
     await attachVehicleRegions(db, rows);
@@ -11163,8 +11294,12 @@ function inferredAugmentItemTags(templateId) {
   const equipment = equipmentAugmentProfile(templateId);
   if (equipment) return [equipment.tag];
   const metadata = augmentTemplateMetadata(templateId);
-  const namedTags = augmentCompatibilityCatalog().namedItems.get(normalizeAugmentName(metadata.name));
+  const catalog = augmentCompatibilityCatalog();
+  const namedTags = catalog.namedItems.get(normalizeAugmentName(metadata.name));
   if (namedTags?.length) return namedTags;
+  // Same order as the web picker (augmentEligibility.ts): equipment profile, display name, then the template id alias.
+  const aliasTags = catalog.aliasItems.get(normalizeAugmentName(templateId));
+  if (aliasTags?.length) return aliasTags;
   return [];
 }
 
@@ -11333,6 +11468,108 @@ function buildAugmentedItemStats(augmentIds = [], rollPayloads = new Map(), exis
       AppliedAugmentRollData: augmentIds.map((id) => rollPayloads.get(id).rollData)
     }
   ];
+}
+
+async function vehiclePsuAugmentPlan(db, vehicleId, moduleId, body, { lock = false } = {}) {
+  const vehicle = intParam(vehicleId, "vehicle id", 1);
+  const module = intParam(moduleId, "vehicle module id", 1);
+  if (!Array.isArray(body.augments) || body.augments.some((id) => typeof id !== "string" || !id.trim())) {
+    throw new Error("Choose the augments to apply to this power supply.");
+  }
+  const augments = validateAugmentIds(body.augments);
+  if (augments.length !== new Set(augments).size) throw new Error("Select each vehicle augment once.");
+  const quality = normalizeAugmentQuality(body.augmentQuality);
+  const { rows } = await db.query(`
+    select vm.template_id, vm.stats, ps.player_controller_id::text as owner_id,
+           ps.online_status::text as owner_status, a.partition_id, wp.map as partition_map, a.map as actor_map,
+           exists (select 1 from pg_stat_activity sa where sa.application_name =
+             'DuneSandbox - ' || nullif(wp.server_id, '')) as connected
+    from dune.vehicle_modules vm
+    join dune.vehicles v on v.id = vm.vehicle_id
+    join dune.actors a on a.id = v.id
+    join dune.permission_actor_rank owner on owner.permission_actor_id = v.id and owner.rank = 1
+    join dune.player_state ps on ps.player_controller_id = owner.player_id
+    join dune.world_partition wp on wp.partition_id = a.partition_id
+    where v.id = $1 and vm.id = $2 and a.state::text = 'Default'
+      and jsonb_typeof(vm.stats) = 'object'
+    ${lock ? "for update of vm, a, owner, ps, wp" : ""}
+  `, [vehicle, module]);
+  if (rows.length !== 1) throw new Error("Choose an installed power supply on a claimed vehicle with a known map.");
+  const row = rows[0];
+  const profile = equipmentAugmentProfile(row.template_id);
+  if (profile?.kind !== "vehiclePsu") throw new Error("This power supply has no supported vehicle augment slots.");
+  if (row.owner_status !== "Offline") throw new Error("The vehicle owner must log out before editing its augments.");
+  if (augments.length > profile.slots) throw new Error(`This power supply has ${profile.slots} augment slots.`);
+  const existing = row.stats.FAugmentedItemStats || [];
+  const payload = existing[1] || {};
+  const applied = Array.isArray(payload.AppliedAugments) ? payload.AppliedAugments : [];
+  const appliedIds = applied.map((item) => typeof item === "string" ? item : item?.Name);
+  if (!Array.isArray(body.expectedAugments) || appliedIds.length !== body.expectedAugments.length ||
+      appliedIds.some((id, index) => id !== body.expectedAugments[index])) {
+    throw new Error("The power supply's saved augments changed. Reload the vehicle before editing.");
+  }
+  const kept = new Map();
+  for (const [index, id] of appliedIds.entries()) {
+    const rollData = payload.AppliedAugmentRollData?.[index];
+    const grade = payload.AppliedAugmentQualities?.[index];
+    if (id && rollData && Number.isInteger(grade)) kept.set(id, { rollData, quality: grade });
+  }
+  const added = augments.filter((id) => !appliedIds.includes(id));
+  validateAugmentsForTemplate(row.template_id, added);
+  // Preserve the owner's progression and require the native slot unlock for
+  // each added augment. Removing augments is available even with slots locked.
+  if (added.length) {
+    const required = augmentSlotKeystoneIdsForTemplate(row.template_id).slice(0, augments.length);
+    const unlocks = await db.query(`
+      select unlocked.keystone_id from dune.purchased_specialization_keystones unlocked
+      join dune.specialization_keystones_map keystone on keystone.id = unlocked.keystone_id
+      where unlocked.player_id = $1 and unlocked.keystone_id = any($2::smallint[])
+    `, [row.owner_id, required]);
+    if (unlocks.rows.length !== required.length) throw new Error("The owner needs the Crafting keystones for the selected vehicle augment slots.");
+  }
+  const changed = appliedIds.length !== augments.length || appliedIds.some((id, index) => id !== augments[index]);
+  if (changed && augments.some((id) => appliedIds.includes(id) && !kept.has(id))) {
+    throw new Error("A selected augment has incomplete saved rolls. Remove it before applying a replacement.");
+  }
+  return {
+    vehicleId: vehicle, moduleId: module, templateId: row.template_id,
+    partitionId: Number(row.partition_id), partitionMap: row.partition_map,
+    actorMap: row.actor_map, connected: row.connected, ownerId: row.owner_id,
+    augments, added, quality, existing, kept, changed
+  };
+}
+
+export async function inspectVehiclePsuAugments(db, vehicleId, moduleId, body) {
+  const plan = await vehiclePsuAugmentPlan(db, vehicleId, moduleId, body);
+  const { vehicleId: id, moduleId: part, templateId, partitionId, partitionMap, actorMap, connected, ownerId, changed } = plan;
+  return { vehicleId: id, moduleId: part, templateId, partitionId, partitionMap, actorMap, connected, ownerId, changed };
+}
+
+export async function updateVehiclePsuAugments(db, vehicleId, moduleId, body, expected, { stoppedByOperation = false } = {}) {
+  return db.transaction(async (tx) => {
+    const plan = await vehiclePsuAugmentPlan(tx, vehicleId, moduleId, body, { lock: true });
+    if (plan.partitionId !== expected.partitionId || plan.partitionMap !== expected.partitionMap
+        || plan.ownerId !== expected.ownerId || plan.templateId !== expected.templateId) {
+      throw new Error("The vehicle, owner, or power supply changed. Re-open the editor and try again.");
+    }
+    const result = { ok: true, vehicleId: plan.vehicleId, moduleId: plan.moduleId, changed: plan.changed, augments: plan.augments };
+    if (!plan.changed) return result;
+    const observed = await observeRefillPartitions(tx);
+    if (plan.connected || !observed?.known.has(plan.partitionId) ||
+        !partitionWriteSafe(observed, plan.partitionId, stoppedByOperation ? new Set([plan.partitionId]) : undefined)) {
+      throw new Error("The vehicle's map must be stopped before its augments can be edited.");
+    }
+    const rolls = await loadAugmentRollPayloads(tx, plan.added, plan.quality, { sourceTemplateId: plan.templateId });
+    for (const id of plan.augments) {
+      if (plan.kept.has(id)) rolls.set(id, plan.kept.get(id));
+    }
+    const stats = buildAugmentedItemStats(plan.augments, rolls, plan.existing);
+    await tx.query(`
+      update dune.vehicle_modules
+      set stats = jsonb_set(stats, '{FAugmentedItemStats}', $1::jsonb)
+      where id = $2 and vehicle_id = $3`, [JSON.stringify(stats), plan.moduleId, plan.vehicleId]);
+    return result;
+  });
 }
 
 function normalizeDurabilityStats(durabilityStats, fallback = {}) {
@@ -13762,16 +13999,15 @@ const WATER_TYPES = {
     buildingTypes: ["largewatercistern_placeable"],
     capacity: 100000
   },
-  // 1.6.0, not live-confirmed: m_WaterCapacity from the public test client's
+  // 1.6.0: m_WaterCapacity from the public test client's
   // DT_PlaceableData_Functional_PolarCap. The same field gives exactly the
   // confirmed capacities above. Its asset is DA_BLD_B1C4_WaterTower_Placeable,
-  // so both spellings are listed. Refill stays off until a 1.6.0 server
-  // confirms the capacity.
+  // so both spellings are listed. Refilled with the cisterns (issue #433); a
+  // type could still be shown but skipped by setting refillable: false.
   waterTower: {
     name: "Water Tower",
     buildingTypes: ["watertower_placeable", "b1c4_watertower_placeable"],
-    capacity: 750000,
-    refillable: false
+    capacity: 750000
   },
   windtrap: {
     name: "Windtrap",
@@ -14062,6 +14298,103 @@ export async function baseWaterFuelLevels(db, baseId) {
     devices: entries,
     lowestPercent: entries.length ? Math.min(...entries.map((entry) => entry.percent)) : null
   };
+}
+
+const WATER_CARGO_TEMPLATE = "WaterContainerVehicle";
+const WATER_CARGO_CLASS = "/Game/Dune/Systems/Vehicles/Blueprints/GroundVehicles/BP_WaterContainerVehicle.BP_WaterContainerVehicle_C";
+// Funcom's Blood and Ice 1.6.0.0 patch notes list a 3,000,000 mL capacity.
+const WATER_CARGO_CAPACITY = 3_000_000;
+const WATER_CARGO_UNAVAILABLE = "That water cargo container is no longer inside this owner's claim.";
+
+async function baseWaterCargoRows(db, baseId, vehicleId = null) {
+  const base = await basePermissionActor(db, baseId);
+  if (!base.partitionId || !base.map) return [];
+  const result = await db.query(`
+    select a.id::text as vehicle_id, m.id::text as module_id, a.partition_id, a.map,
+           case when nullif(btrim(pa.actor_name), '') is not null
+                     and btrim(pa.actor_name) <> 'None' and btrim(pa.actor_name) not like '##%'
+                then btrim(pa.actor_name) else 'Carrier Ornithopter Water Container' end as name,
+           m.stats->'FVehicleModuleWaterStorageStats'->1->'CurrentWater' as stored
+    from dune.permission_actor_rank base_owner
+    join dune.permission_actor_rank cargo_owner on cargo_owner.player_id = base_owner.player_id
+    join dune.vehicles v on v.id = cargo_owner.permission_actor_id
+    join dune.actors a on a.id = v.id
+    join dune.vehicle_modules m on m.vehicle_id = v.id
+    join dune.permission_actor pa on pa.actor_id = v.id
+    join lateral (
+      select claim.id
+      from dune.permission_actor_rank claim_owner
+      join dune.totems t on t.id = claim_owner.permission_actor_id
+      join dune.actors claim on claim.id = t.id
+      join dune.actor_fgl_entities af on af.actor_id = t.id and af.slot_name = 'Actor'
+      join dune.fgl_entities f on f.entity_id = af.entity_id
+      cross join lateral (
+        select power(((a.transform).location).x - ((claim.transform).location).x, 2)
+             + power(((a.transform).location).y - ((claim.transform).location).y, 2) as squared_distance,
+        case when jsonb_typeof(f.components->'FTotemLandclaimComponent'->1->'m_BoundingCircleRadius') = 'number'
+          then (f.components->'FTotemLandclaimComponent'->1->>'m_BoundingCircleRadius')::float8 end as radius
+      ) footprint
+      where claim_owner.player_id = cargo_owner.player_id and claim_owner.rank = $2
+        and claim.partition_id = a.partition_id and claim.map = a.map
+        and claim.state::text = 'Default' and claim.dimension_index = a.dimension_index
+        and footprint.radius > 0 and footprint.squared_distance <= power(footprint.radius, 2)
+      order by footprint.squared_distance, claim.id
+      limit 1
+    ) containing_claim on containing_claim.id = base_owner.permission_actor_id
+    where base_owner.permission_actor_id = $1 and base_owner.rank = $2 and cargo_owner.rank = $2
+      and a.partition_id = $3 and a.map = $4 and a.state::text = 'Default'
+      and a.class = $5 and m.template_id = $6
+      and jsonb_typeof(m.stats->'FVehicleModuleWaterStorageStats'->1) = 'object'
+      and ($7::bigint is null or a.id = $7)
+    order by v.id
+    ${vehicleId === null ? "" : "for update of a, m"}
+  `, [base.actorId, PERMISSION_OWNER_RANK, base.partitionId, base.map, WATER_CARGO_CLASS, WATER_CARGO_TEMPLATE, vehicleId]);
+  return result.rows;
+}
+
+export async function baseWaterCargo(db, baseId) {
+  const [actorColumns, moduleColumns, canInspectRefills] = await Promise.all([
+    columnsFor(db, "actors"),
+    columnsFor(db, "vehicle_modules"),
+    supportsWaterRefillQueue(db, { waterRefill: true })
+  ]);
+  if (!actorColumns.has("state") || !moduleColumns.has("stats") || !canInspectRefills) return [];
+  const rows = await baseWaterCargoRows(db, baseId);
+  return rows.map((row) => {
+    const stored = Math.max(0, Number(row.stored) || 0);
+    return {
+      vehicleId: Number(row.vehicle_id),
+      name: row.name,
+      stored,
+      capacity: WATER_CARGO_CAPACITY,
+      percent: Math.min(100, Math.round(stored / WATER_CARGO_CAPACITY * 100)),
+      map: row.map,
+      partitionId: Number(row.partition_id)
+    };
+  });
+}
+
+export async function refillBaseWaterCargo(db, baseId, vehicleId, { trustedDownPartitionIds, now } = {}) {
+  const target = intParam(vehicleId, "vehicle id", 1);
+  return db.transaction(async (tx) => {
+    const rows = await baseWaterCargoRows(tx, baseId, target);
+    if (rows.length !== 1) throw new Error(WATER_CARGO_UNAVAILABLE);
+    const row = rows[0];
+    const observed = await observeRefillPartitions(tx, { now });
+    const partitionId = Number(row.partition_id);
+    if (!observed?.known.has(partitionId) || !partitionWriteSafe(observed, partitionId, trustedDownPartitionIds)) {
+      throw new Error("The water cargo container's map is still running.");
+    }
+    const before = Math.max(0, Number(row.stored) || 0);
+    const after = Math.max(before, WATER_CARGO_CAPACITY);
+    if (after > before) {
+      await tx.query(`
+        update dune.vehicle_modules
+        set stats = jsonb_set(stats, '{FVehicleModuleWaterStorageStats,1,CurrentWater}', to_jsonb($1::int))
+        where id = $2`, [after, row.module_id]);
+    }
+    return { ok: true, baseId: Number(baseId), vehicleId: target, before, after, totalAdded: after - before };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -14882,6 +15215,7 @@ export async function deleteBaseContainerItem(db, baseId, placeableId, itemId, {
 // inventory is genuinely uncapped), and there is no merging into a matching
 // stack, so one add is always exactly one new row in one new slot. Both are
 // contracts the UI states out loud -- see the placement note in the add panel.
+// The quantity is also bounded by the container's remaining volume, like Give.
 //
 // No `set local search_path` here, unlike its sibling above. That line exists
 // there because the shipped dune.delete_item/dune.delete_inventory_item carry
@@ -14908,6 +15242,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
   const maxStack = maxStackSizeForTemplate(resolvedTemplate);
   const stackSize = maxStack > 0 ? Math.min(requestedQuantity, maxStack) : requestedQuantity;
   const stackClamped = stackSize < requestedQuantity;
+  const itemVolume = resolvedItemUnitVolume(resolvedTemplate, null);
   // 0-5, not giveItemToStorage's 0-1000000. That range is an outlier -- every
   // other path and the entire UI treat grade as 0-5 -- and widening it here
   // would let the console write a grade the game has no meaning for.
@@ -14918,6 +15253,11 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
   const [groups, buildingTypes, typeNames] = baseInventoryTypeParams();
 
   return db.transaction(async (tx) => {
+    // Older schemas have no max_item_volume; there is then no volume limit to
+    // enforce, the same as a container whose limit is 0.
+    const maxVolumeSelect = (await columnsFor(tx, "inventories")).has("max_item_volume")
+      ? "coalesce(inv.max_item_volume, 0)::real as max_item_volume"
+      : "0::real as max_item_volume";
     // Ownership is re-proved from the base id, never trusted from the
     // placeable id the caller sent. The inventory_types join is what keeps
     // this off generator fuel and windtrap filter inventories, which the Power tab
@@ -14955,7 +15295,8 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       )
       select c.placeable_id::text as placeable_id, c.inventory_id,
              c.group_key, c.type_name, c.building_type,
-             coalesce(inv.max_item_count, 0)::int as max_item_count
+             coalesce(inv.max_item_count, 0)::int as max_item_count,
+             ${maxVolumeSelect}
       from containers c
       join dune.inventories inv on inv.id = c.inventory_id
       order by c.inventory_id
@@ -15006,6 +15347,31 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       throw new Error(`This container is full: ${currentCount} of ${maxItemCount} slots are used. Delete an item to make room.`);
     }
 
+    // Volume, the same rule Give applies: a quantity that does not fit the
+    // remaining volume is cut to what does, and a container with no room for
+    // even one unit refuses the add. volume_override is per unit, so each
+    // resident row counts volume * stack_size. In a capped container both the
+    // incoming and resident items must have a known volume. A catalogued zero
+    // is valid. Read after the inventory lock above, like the slot below.
+    const maxVolume = Number(containerRow.max_item_volume) || 0;
+    let placedQuantity = stackSize;
+    let volumeClamped = false;
+    if (maxVolume > 0) {
+      if (itemVolume === null) {
+        throw new Error(`Item ${resolvedTemplate} is missing catalogued volume data and cannot be added to a volume-tracked container.`);
+      }
+      const volume = await inventoryVolumeState(tx, inventoryId);
+      requireCompleteInventoryVolume(volume);
+      const maxFit = quantityThatFitsByVolume(maxVolume, volume.currentVolume, itemVolume);
+      if (placedQuantity > maxFit) {
+        if (maxFit < 1) {
+          throw new Error(`Storage is full by volume (${volume.currentVolume.toFixed(1)}/${maxVolume.toFixed(1)} used, no room for even 1 unit of ${resolvedTemplate})`);
+        }
+        placedQuantity = maxFit;
+        volumeClamped = true;
+      }
+    }
+
     // Safe against a concurrent add despite there being no unique constraint
     // on (inventory_id, position_index): db.transaction issues a bare `begin`,
     // so this runs at READ COMMITTED, where the FOR UPDATE above makes a second
@@ -15041,7 +15407,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
     const itemColumns = await columnsFor(tx, "items");
     const insert = itemInsertShape(
       ["inventory_id", "template_id", "stack_size", "quality_level", "position_index", "stats"],
-      [inventoryId, resolvedTemplate, stackSize, qualityLevel, positionIndex, JSON.stringify(stats)],
+      [inventoryId, resolvedTemplate, placedQuantity, qualityLevel, positionIndex, JSON.stringify(stats)],
       itemColumns
     );
     const inserted = await tx.query(`
@@ -15072,8 +15438,9 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
       },
       capacity: { usedSlots: currentCount + 1, maxSlots: maxItemCount },
       requested: requestedQuantity,
-      clamped: stackClamped,
-      message: `${label} x${stackSize} was added to ${containerRow.type_name} in slot #${positionIndex}.${stackClamped ? ` The requested ${requestedQuantity} exceeded this item's ${maxStack}-per-stack limit, so one full stack was placed.` : ""}`
+      clamped: stackClamped || volumeClamped,
+      clampReason: volumeClamped ? "volume" : stackClamped ? "stack-limit" : null,
+      message: `${label} x${placedQuantity} was added to ${containerRow.type_name} in slot #${positionIndex}.${volumeClamped ? ` The requested ${requestedQuantity} did not fit the container's remaining volume, so ${placedQuantity} was placed.` : stackClamped ? ` The requested ${requestedQuantity} exceeded this item's ${maxStack}-per-stack limit, so one full stack was placed.` : ""}`
     };
   });
 }
@@ -15390,15 +15757,28 @@ function pendingWaterRefillFile(repoRoot) {
   return resolve(repoRoot || "", PENDING_WATER_REFILL_PATH);
 }
 
+function waterRefillKey(entry) {
+  return entry.vehicleId ? `vehicle:${entry.vehicleId}` : `base:${entry.baseId}`;
+}
+
+function normalizePendingWaterRefill(entry) {
+  const base = normalizePendingRefill(entry);
+  if (!base || entry.vehicleId === undefined) return base;
+  const vehicleId = Number(entry.vehicleId);
+  return Number.isSafeInteger(vehicleId) && vehicleId > 0 ? { ...base, vehicleId } : null;
+}
+
 export function listQueuedWaterRefills(repoRoot) {
   const file = pendingWaterRefillFile(repoRoot);
   try {
     const parsed = readCachedQueueJson(file);
     if (!Array.isArray(parsed)) return [];
     const seen = new Set();
-    return parsed.map(normalizePendingRefill).filter((entry) => {
-      if (!entry || seen.has(entry.baseId)) return false;
-      seen.add(entry.baseId);
+    return parsed.map(normalizePendingWaterRefill).filter((entry) => {
+      if (!entry) return false;
+      const key = waterRefillKey(entry);
+      if (seen.has(key)) return false;
+      seen.add(key);
       return true;
     });
   } catch (error) {
@@ -15412,10 +15792,10 @@ function writeQueuedWaterRefills(repoRoot, entries) {
   return entries;
 }
 
-export function queueWaterRefill(repoRoot, { baseId, map = "", partitionId = 0, now = () => new Date() } = {}) {
-  const entry = normalizePendingRefill({ baseId, map, partitionId, queuedAt: now().toISOString() });
-  if (!entry) throw new Error("Invalid base id");
-  const others = listQueuedWaterRefills(repoRoot).filter((row) => row.baseId !== entry.baseId);
+export function queueWaterRefill(repoRoot, { baseId, vehicleId, map = "", partitionId = 0, now = () => new Date() } = {}) {
+  const entry = normalizePendingWaterRefill({ baseId, vehicleId, map, partitionId, queuedAt: now().toISOString() });
+  if (!entry) throw new Error("Invalid water refill target");
+  const others = listQueuedWaterRefills(repoRoot).filter((row) => waterRefillKey(row) !== waterRefillKey(entry));
   if (others.length >= MAX_PENDING_REFILLS) {
     throw new Error(`The pending water refill queue already holds ${MAX_PENDING_REFILLS} bases. Restart the affected maps to apply them first.`);
   }
@@ -15423,11 +15803,12 @@ export function queueWaterRefill(repoRoot, { baseId, map = "", partitionId = 0, 
   return entry;
 }
 
-export function cancelQueuedWaterRefill(repoRoot, baseId) {
+export function cancelQueuedWaterRefill(repoRoot, baseId, vehicleId) {
   const target = intParam(baseId, "base id", 1);
+  const cargo = vehicleId === undefined ? undefined : intParam(vehicleId, "vehicle id", 1);
   const entries = listQueuedWaterRefills(repoRoot);
-  const remaining = entries.filter((entry) => entry.baseId !== target);
-  if (remaining.length === entries.length) throw new Error("That base has no queued water refill.");
+  const remaining = entries.filter((entry) => entry.baseId !== target || entry.vehicleId !== cargo);
+  if (remaining.length === entries.length) throw new Error(cargo ? "That vehicle has no queued water refill." : "That base has no queued water refill.");
   writeQueuedWaterRefills(repoRoot, remaining);
   return { ok: true, baseId: target, pending: remaining.length };
 }
@@ -15435,7 +15816,7 @@ export function cancelQueuedWaterRefill(repoRoot, baseId) {
 function reconcileQueuedWaterRefills(repoRoot, outcomes) {
   const next = [];
   for (const entry of listQueuedWaterRefills(repoRoot)) {
-    const outcome = outcomes.get(entry.baseId);
+    const outcome = outcomes.get(waterRefillKey(entry));
     if (!outcome || outcome.queuedAt !== entry.queuedAt) {
       next.push(entry);
       continue;
@@ -15458,32 +15839,40 @@ export async function flushWaterRefills(db, repoRoot, { now = Date.now, ignoreRe
   const outcomes = new Map();
   const timestamp = now();
   for (const entry of pending) {
+    const key = waterRefillKey(entry);
+    const identity = entry.vehicleId ? { baseId: entry.baseId, vehicleId: entry.vehicleId } : { baseId: entry.baseId };
     const queuedMs = Date.parse(entry.queuedAt);
     if (Number.isFinite(queuedMs) && timestamp - queuedMs >= pendingRefillMaxAgeMs()) {
       const message = `Queued for longer than the ${Math.round(pendingRefillMaxAgeMs() / 3600000)}h limit without being applied.`;
-      outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: false });
-      flushed.push({ baseId: entry.baseId, map: entry.map, partitionId: entry.partitionId, ok: false, expired: true, dropped: true, error: message });
+      outcomes.set(key, { queuedAt: entry.queuedAt, keep: false });
+      flushed.push({ ...identity, map: entry.map, partitionId: entry.partitionId, ok: false, expired: true, dropped: true, error: message });
       continue;
     }
     if (!(await entryWriteSafe(db, observed, entry, now, trustedDownPartitionIds))) continue;
     if (retryBackoffBlocks(entry, timestamp, ignoreRetryBackoff)) continue;
     try {
-      const result = await refillBaseWater(db, entry.baseId);
-      outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: false });
+      if (entry.vehicleId && (listQueuedBaseDeletes(repoRoot).some((item) => item.baseId === entry.baseId) ||
+          listQueuedVehicleDeletes(repoRoot).some((item) => item.vehicleId === entry.vehicleId))) {
+        throw new Error(WATER_CARGO_UNAVAILABLE);
+      }
+      const result = entry.vehicleId
+        ? await refillBaseWaterCargo(db, entry.baseId, entry.vehicleId, { now, trustedDownPartitionIds })
+        : await refillBaseWater(db, entry.baseId);
+      outcomes.set(key, { queuedAt: entry.queuedAt, keep: false });
       flushed.push({
-        baseId: entry.baseId,
+        ...identity,
         map: entry.map,
         partitionId: entry.partitionId,
         ok: true,
         totalAdded: result.totalAdded,
-        devices: result.devices
+        ...(entry.vehicleId ? { before: result.before, after: result.after } : { devices: result.devices })
       });
     } catch (error) {
       const message = String(error?.message || "Unexpected error.").slice(0, 300);
-      if (refillNoLongerApplicable(message)) {
-        outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: false });
+      if (refillNoLongerApplicable(message) || (entry.vehicleId && [WATER_CARGO_UNAVAILABLE, "That base was not found."].includes(message))) {
+        outcomes.set(key, { queuedAt: entry.queuedAt, keep: false });
         flushed.push({
-          baseId: entry.baseId,
+          ...identity,
           map: entry.map,
           partitionId: entry.partitionId,
           ok: true,
@@ -15493,11 +15882,11 @@ export async function flushWaterRefills(db, repoRoot, { now = Date.now, ignoreRe
         });
         continue;
       }
-      const attempts = isTransientFlushError(message) ? entry.attempts : entry.attempts + 1;
+      const attempts = isTransientFlushError(message) || message === "The water cargo container's map is still running." ? entry.attempts : entry.attempts + 1;
       const dropped = attempts >= MAX_REFILL_FLUSH_ATTEMPTS;
       const nextRetryAt = timestamp + pendingRefillRetryDelayMs();
-      outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: !dropped, attempts, nextRetryAt, lastError: message });
-      flushed.push({ baseId: entry.baseId, map: entry.map, partitionId: entry.partitionId, ok: false, attempts, dropped, error: message });
+      outcomes.set(key, { queuedAt: entry.queuedAt, keep: !dropped, attempts, nextRetryAt, lastError: message });
+      flushed.push({ ...identity, map: entry.map, partitionId: entry.partitionId, ok: false, attempts, dropped, error: message });
     }
   }
   const remaining = outcomes.size ? reconcileQueuedWaterRefills(repoRoot, outcomes) : pending;
