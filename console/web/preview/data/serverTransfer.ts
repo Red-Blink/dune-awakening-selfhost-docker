@@ -11,10 +11,18 @@ export const sampleTransferDefaults={source:{host:'127.0.0.1',port:15532,databas
 export const sampleTransferAnalysis:TransferAnalysis={
  ok:true,
  compatibility:{compatible:true,source:{patchesChecksum:'17a4c1091ddc43e32c1e541fd51366ec',appliedPatches:954},target:{patchesChecksum:'17a4c1091ddc43e32c1e541fd51366ec',appliedPatches:954}},
- summary:{players:14,existingPlayers:1,newPlayers:13,bases:2,overlappingBases:1},
+ summary:{players:14,existingPlayers:1,newPlayers:13,previouslyTransferredPlayers:1,bases:2,overlappingBases:1,previouslyTransferredBases:0},
  players:[
   {fls:'A1B2C3D4E5F60718',characterName:'Ashar Vey',controllerId:'17',pawnId:'19',online:false,
-   existing:{characterName:'Ashar',pawnId:'6',controllerId:'4',online:false},
+   lastLogin:'2026-12-10 18:42:00',
+   existing:{characterName:'Ashar',pawnId:'6',controllerId:'4',online:false,lastLogin:'2026-12-09 21:05:00'},
+   previousTransfer:{at:'2026-12-02 19:30:00',mode:'create'},transferredItems:14,
+   sync:{changes:31,sourceNewer:true,summary:{
+    items:{added:3,updated:0,kept:14},progression:{added:0,updated:2,kept:0},research:{added:4,updated:1,kept:25},
+    recipes:{added:2,updated:0,kept:12},customizations:{added:0,updated:0,kept:9},journeys:{added:11,updated:2,kept:240},
+    mapAreas:{added:2,updated:0,kept:7},lore:{added:1,updated:0,kept:0},dialogue:{added:0,updated:0,kept:31},
+    tutorials:{added:0,updated:1,kept:18},factions:{added:0,updated:1,kept:2},specializations:{added:0,updated:0,kept:3},
+    buildingSets:{added:1,updated:0,kept:74},currency:{added:0,updated:1,kept:1},lessons:{added:0,updated:0,kept:0}}},
    items:[
     item('1756575','PlantFiber','72',0,'Backpack'),item('1756577','Stone','167',0,'Backpack'),item('1756603','ScrapMetal','38',0,'Backpack'),
     item('1756640','Ammo','239',0,'Backpack'),item('1756669','SolarisCoin','251',0,'Backpack'),item('1756670','AzuriteOre','167',0,'Backpack'),
@@ -60,6 +68,13 @@ export function sampleTransferReport(plan:TransferPlan):TransferReport{
   players:plan.players.filter(p=>p.mode!=='skip').map(p=>{
    const info=players.find(x=>x.fls===p.fls)!;
    if(p.mode==='create')return {fls:p.fls,action:'created' as const,characterName:info.characterName};
+   if(p.mode==='sync'){
+    const summary=Object.fromEntries(Object.entries(info.sync?.summary||{}).filter(([category])=>(p.sync.categories as string[]).includes(category)));
+    const changes=Object.values(summary).reduce((sum,c)=>sum+(c?.added||0)+(c?.updated||0),0);
+    return {fls:p.fls,action:'synced' as const,characterName:info.existing?.characterName,sourceNewer:info.sync?.sourceNewer,
+     sync:{changes,summary,notes:[]},
+     items:{transferred:p.sync.categories.includes('items')?(info.items||[]).slice(0,3).map(i=>({templateId:i.templateId,stackSize:i.stackSize,inventory:i.inventory})):[],skipped:[]}};
+   }
    const chosen=(info.items||[]).filter(i=>p.merge.itemIds.includes(i.id));
    return {fls:p.fls,action:'merged' as const,characterName:info.existing?.characterName,
     items:{transferred:chosen.filter(i=>i.inventoryType!==14).map(i=>({templateId:i.templateId,stackSize:i.stackSize,inventory:i.inventory})),

@@ -13,16 +13,12 @@
 // worth pinning is the answer the browser actually receives.
 
 import test from "node:test";
+import { startTestConsole } from "../test-support/consoleHttp.js";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, chmodSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const PORT = 21000 + ((process.pid + 7) % 20000);
-const BASE = `http://127.0.0.1:${PORT}`;
 
 // A stub `docker` on PATH, so the answer depends on the container list this
 // test chooses rather than on whatever happens to run on the machine.
@@ -54,50 +50,22 @@ function makeRepoRoot() {
 
 async function readSetupState(repoRoot, runningContainers) {
   const binDir = makeDockerStub(repoRoot, runningContainers);
-  const child = spawn(process.execPath, ["src/server.js"], {
-    cwd: API_ROOT,
-    env: {
-      ...process.env,
-      PATH: `${binDir}:${process.env.PATH}`,
-      DUNE_DOCKER_DIR: repoRoot,
-      ADMIN_AUTH_DISABLED: "1",
-      ADMIN_BIND_HOST: "127.0.0.1",
-      ADMIN_BIND_PORT: String(PORT),
-      ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist")
-    },
-    stdio: ["ignore", "pipe", "pipe"]
+  const { ready, stop } = startTestConsole({
+    PATH: `${binDir}:${process.env.PATH}`,
+    DUNE_DOCKER_DIR: repoRoot,
+    ADMIN_AUTH_DISABLED: "1",
+    ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist")
   });
-  let output = "";
-  child.stdout.on("data", (chunk) => { output += chunk.toString(); });
-  child.stderr.on("data", (chunk) => { output += chunk.toString(); });
   try {
-    await new Promise((resolveReady, rejectReady) => {
-      const timeout = setTimeout(() => rejectReady(new Error(`API did not start.\n${output}`)), 20000);
-      const poll = setInterval(async () => {
-        try {
-          const response = await fetch(`${BASE}/api/health`);
-          if (response.ok) { clearTimeout(timeout); clearInterval(poll); resolveReady(); }
-        } catch {
-          // Not listening yet.
-        }
-      }, 150);
-      child.on("exit", (code) => {
-        clearTimeout(timeout);
-        clearInterval(poll);
-        rejectReady(new Error(`API exited with ${code} before listening.\n${output}`));
-      });
-    });
-    const response = await fetch(`${BASE}/api/setup/state`);
+    const base = await ready;
+    const response = await fetch(`${base}/api/setup/state`);
     // Read once: passing await response.text() as the assertion message would
     // consume the body before the parse below, whatever the status.
     const body = await response.text();
     assert.equal(response.status, 200, `setup state request failed: ${body}`);
     return JSON.parse(body).files;
   } finally {
-    if (!child.killed) {
-      child.kill("SIGTERM");
-      await new Promise((resolveExit) => child.once("exit", resolveExit));
-    }
+    await stop();
   }
 }
 

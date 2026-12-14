@@ -26,19 +26,16 @@
 // the HTTP/route layer at all.
 
 import test from "node:test";
+import { startTestConsole } from "../test-support/consoleHttp.js";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pgConnectionConfig, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
-import { getFreePort } from "../test-support/consoleHarness.js";
 
 const API_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO_ROOT = resolve(API_ROOT, "../..");
-let PORT;
-let BASE;
 
 const CLAIM_ACTOR = 40001;
 const BUILDING_ACTOR = 40002;
@@ -153,43 +150,12 @@ function makeRepoRoot() {
 }
 
 function startServer(repoRoot, database) {
-  const child = spawn(process.execPath, ["src/server.js"], {
-    cwd: API_ROOT,
-    env: {
-      ...process.env,
-      DUNE_DOCKER_DIR: repoRoot,
-      ADMIN_AUTH_DISABLED: "1",
-      ADMIN_BIND_HOST: "127.0.0.1",
-      ADMIN_BIND_PORT: String(PORT),
-      ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist"),
-      ...pgEnv(database)
-    },
-    stdio: ["ignore", "pipe", "pipe"]
+  return startTestConsole({
+    DUNE_DOCKER_DIR: repoRoot,
+    ADMIN_AUTH_DISABLED: "1",
+    ADMIN_STATIC_DIR: join(repoRoot, "console/web/dist"),
+    ...pgEnv(database)
   });
-  let output = "";
-  child.stdout.on("data", (chunk) => { output += chunk.toString(); });
-  child.stderr.on("data", (chunk) => { output += chunk.toString(); });
-  const ready = new Promise((resolveReady, rejectReady) => {
-    const timeout = setTimeout(() => rejectReady(new Error(`API did not start listening.\n${output}`)), 20000);
-    const poll = setInterval(async () => {
-      try {
-        const response = await fetch(`${BASE}/api/health`);
-        if (response.ok) {
-          clearTimeout(timeout);
-          clearInterval(poll);
-          resolveReady();
-        }
-      } catch {
-        // Not listening yet.
-      }
-    }, 150);
-    child.on("exit", (code) => {
-      clearTimeout(timeout);
-      clearInterval(poll);
-      rejectReady(new Error(`API exited with code ${code} before listening.\n${output}`));
-    });
-  });
-  return { child, ready, getOutput: () => output };
 }
 
 // pgConnectionConfig() already resolves ADMIN_DATABASE_URL / DUNE_DB_* /
@@ -223,31 +189,19 @@ async function withServer(t, fn) {
     await pool.query(SEED);
 
     const repoRoot = makeRepoRoot();
-    // A PID-derived port can collide with a parallel HTTP fixture or an
-    // ephemeral PostgreSQL client connection. Allocate a real free port for
-    // each server instead of failing every case on the same occupied port.
-    PORT = await getFreePort();
-    BASE = `http://127.0.0.1:${PORT}`;
-    const { child, ready, getOutput } = startServer(repoRoot, database);
+    const { ready, stop, getOutput } = startServer(repoRoot, database);
     try {
-      await ready;
-      await fn({ pool, getOutput });
+      const base = await ready;
+      await fn({ pool, getOutput, call: call.bind(null, base) });
     } finally {
-      child.kill("SIGTERM");
-      await new Promise((resolveExit) => {
-        child.on("exit", resolveExit);
-        setTimeout(() => {
-          child.kill("SIGKILL");
-          resolveExit();
-        }, 3000).unref?.();
-      });
+      await stop();
       rmSync(repoRoot, { recursive: true, force: true });
     }
   });
 }
 
-async function call(method, path, body) {
-  const response = await fetch(`${BASE}${path}`, {
+async function call(base, method, path, body) {
+  const response = await fetch(`${base}${path}`, {
     method,
     headers: { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body)
@@ -269,7 +223,7 @@ async function itemsIn(pool, inventoryId) {
 }
 
 test("real HTTP: give-item inserts a real row through the full dispatch chain", async (t) => {
-  await withServer(t, async ({ pool, getOutput }) => {
+  await withServer(t, async ({ pool, getOutput, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "AzuriteOre",
@@ -293,7 +247,7 @@ test("real HTTP: give-item inserts a real row through the full dispatch chain", 
 // 44 (the highest unused slot below 45), not 2 (the old lowest-next-free
 // behavior).
 test("real HTTP: give-item lands the new row at the highest unused slot, not the lowest-next-free one", async (t) => {
-  await withServer(t, async ({ pool, getOutput }) => {
+  await withServer(t, async ({ pool, getOutput, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "AzuriteOre",
@@ -317,7 +271,7 @@ test("real HTTP: give-item lands the new row at the highest unused slot, not the
 // the same function fill-item already used, and must reject a non-fillable
 // item exactly the way fill-item's own rejection test below proves.
 test("real HTTP: give-item rejects a non-fillable (clothing/weapon) item", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "Combat_Light_Unique_BeneGeserit_Top",
@@ -330,7 +284,7 @@ test("real HTTP: give-item rejects a non-fillable (clothing/weapon) item", async
 });
 
 test("real HTTP: give-items rejects a batch containing a non-fillable item, inserting nothing", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
       confirmation: "GIVE ITEMS TO STORAGE",
       items: [
@@ -346,7 +300,7 @@ test("real HTTP: give-items rejects a batch containing a non-fillable item, inse
 });
 
 test("real HTTP: give-item requires the exact confirmation phrase", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "wrong phrase",
       itemId: "AzuriteOre",
@@ -359,7 +313,7 @@ test("real HTTP: give-item requires the exact confirmation phrase", async (t) =>
 });
 
 test("real HTTP: give-item refuses to reach a refining-group container", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${REFINERY}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "AzuriteOre",
@@ -376,7 +330,7 @@ test("real HTTP: give-item refuses to reach a refining-group container", async (
 });
 
 test("real HTTP: give-items batches several real inserts in one call", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
       confirmation: "GIVE ITEMS TO STORAGE",
       items: [{ itemId: "AzuriteOre", quantity: 10 }, { itemId: "PlantFiber", quantity: 5 }]
@@ -411,7 +365,7 @@ test("real HTTP: give-items batches several real inserts in one call", async (t)
 // under each item's curated 500 stack size, so no row splits into multiple
 // stacks here -- that behavior has its own dedicated coverage elsewhere.
 test("real HTTP: give-items correctly clamps a later item based on earlier items' real, carried-forward volume consumption", async (t) => {
-  await withServer(t, async ({ pool, getOutput }) => {
+  await withServer(t, async ({ pool, getOutput, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
       confirmation: "GIVE ITEMS TO STORAGE",
       items: [
@@ -448,7 +402,7 @@ test("real HTTP: give-items correctly clamps a later item based on earlier items
 // nothing, rather than the structural test's proof that a check merely
 // exists somewhere in the function body.
 test("real HTTP: give-items rejects a batch above the real 50-item cap without inserting anything", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const items = Array.from({ length: 51 }, () => ({ itemId: "AzuriteOre", quantity: 1 }));
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
       confirmation: "GIVE ITEMS TO STORAGE",
@@ -461,7 +415,7 @@ test("real HTTP: give-items rejects a batch above the real 50-item cap without i
 });
 
 test("real HTTP: fill-item accepts a fillable resource and rejects a non-fillable one", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const fillable = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
       confirmation: "FILL ITEM TO STORAGE",
       itemId: "AzuriteOre",
@@ -487,7 +441,7 @@ test("real HTTP: fill-item accepts a fillable resource and rejects a non-fillabl
 });
 
 test("real HTTP: bulk-delete-items removes only the requested rows that actually exist", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const before = await itemsIn(pool, CHEST * 10);
     const scrapId = before.find((row) => row.template_id === "ScrapMetal").id;
 
@@ -506,7 +460,7 @@ test("real HTTP: bulk-delete-items removes only the requested rows that actually
 });
 
 test("real HTTP: delete-all-items clears every real row in the container", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("DELETE", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/all-items`, {
       confirmation: "DELETE ALL ITEMS"
     });
@@ -521,7 +475,7 @@ test("real HTTP: delete-all-items clears every real row in the container", async
 });
 
 test("real HTTP: bulk-delete-items and delete-all-items refuse a refining-group container", async (t) => {
-  await withServer(t, async ({ pool }) => {
+  await withServer(t, async ({ pool, call }) => {
     const items = await call("DELETE", `/api/bases/${BUILDING_ACTOR}/containers/${REFINERY}/items`, {
       confirmation: "DELETE ITEMS",
       itemIds: [(await itemsIn(pool, REFINERY * 10))[0].id]
@@ -540,7 +494,7 @@ test("real HTTP: bulk-delete-items and delete-all-items refuse a refining-group 
 });
 
 test("real HTTP: an invalid base or container id 400s before any route-specific logic runs", async (t) => {
-  await withServer(t, async () => {
+  await withServer(t, async ({ call }) => {
     const { status, body } = await call("POST", "/api/bases/not-a-number/containers/1/give-item", {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "AzuriteOre",

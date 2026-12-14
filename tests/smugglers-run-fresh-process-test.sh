@@ -84,7 +84,7 @@ fi
 
 grep -q 'Fresh-process maps: immediate deallocation once empty' runtime/scripts/autoscaler.sh
 grep -q "printf '0\\\\n'" runtime/scripts/autoscaler.sh
-grep -q 'idle_seconds="$(idle_seconds_for_map "$map")"' runtime/scripts/autoscaler.sh
+grep -Fq 'idle_seconds="$(idle_seconds_for_map "$map" "$allow_override")"' runtime/scripts/autoscaler.sh
 grep -q 'if ! map_requires_fresh_process "$map"; then' runtime/scripts/autoscaler.sh
 grep -q 'runtime/scripts/despawn-server.sh "$partition_id"' runtime/scripts/autoscaler.sh
 grep -q 'const requiresFreshProcess = isFreshProcessMap(rowName);' \

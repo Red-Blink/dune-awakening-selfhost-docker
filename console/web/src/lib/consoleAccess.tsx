@@ -54,6 +54,7 @@ export const PAGE_ACTIONS = {
   Exchange: ["exchange:read"],
   Landsraad: ["landsraad:read"],
   "Admin Tools": ["players:kick-all", "players:give-item", "admin:broadcast", "admin:map-chat", "admin:motd:read", "admin:announcements:read", "admin:player-login-messages:read", "admin:transfer-settings:read", "admin:history:read", "server:write-config", "server:write-credentials"],
+  "Server Activity": ["admin:activity:read"],
   "Live Map": ["maps:read"],
   Maps: ["maps:read"],
   "Care Package": ["carepackage:read"],

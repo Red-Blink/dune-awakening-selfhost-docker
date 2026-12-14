@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultPlan, serverTransferApi } from "../../api/serverTransfer";
+import { SYNC_CATEGORIES, defaultPlan, serverTransferApi } from "../../api/serverTransfer";
 import type { TransferAnalysis } from "../../api/serverTransfer";
 import { ServerTransferImport } from "./ServerTransferImport";
 
@@ -45,12 +45,23 @@ describe("ServerTransferImport", () => {
     vi.mocked(serverTransferApi.apply).mockResolvedValue({ ok: true, dryRun: true, players: [], bases: [], warnings: [] });
   });
 
-  it("proposes create for new players, merge for existing ones, and the world for placeable bases", () => {
+  it("proposes create for new players, progress sync for existing ones, and the world for placeable bases", () => {
     const plan = defaultPlan(analysis);
     expect(plan.dryRun).toBe(true);
-    expect(plan.players.map((p) => p.mode)).toEqual(["merge", "create"]);
+    expect(plan.players.map((p) => p.mode)).toEqual(["sync", "create"]);
+    expect(plan.players[0].sync.categories).toEqual(SYNC_CATEGORIES.filter((category) => category !== "items"));
     expect(plan.players[0].merge.itemIds).toEqual([]);
     expect(plan.bases).toEqual([{ totemId: "23", owner: "player", placement: "world" }]);
+  });
+
+  it("merges by hand when the source character is online and leaves out bases transferred before", () => {
+    const plan = defaultPlan({
+      ...analysis,
+      players: [{ ...analysis.players[0], online: true }, analysis.players[1]],
+      bases: [{ ...analysis.bases[0], previousTransfer: { at: "2026-12-01 10:00:00", fls: "A1B2C3D4E5F60718", targetRef: "7" } }]
+    });
+    expect(plan.players[0].mode).toBe("merge");
+    expect(plan.bases).toEqual([]);
   });
 
   it("flags the FLS conflict, asks who owns the bases, warns about the overlap and sends the chosen plan", async () => {
@@ -61,6 +72,7 @@ describe("ServerTransferImport", () => {
     expect(screen.getByText(/Overlaps Old Base: will be moved 100 m/)).toBeTruthy();
     expect(screen.getByLabelText("Import Chani")).toBeTruthy();
 
+    fireEvent.change(screen.getByDisplayValue("Sync selected data that is missing or older here"), { target: { value: "merge" } });
     fireEvent.click(screen.getByLabelText("Transfer Stone"));
     fireEvent.click(screen.getByLabelText(/Skills, XP and Intel/));
     fireEvent.click(screen.getByLabelText(/Transfer without an owner/));
@@ -69,10 +81,64 @@ describe("ServerTransferImport", () => {
     await waitFor(() => expect(serverTransferApi.apply).toHaveBeenCalled());
     const [, plan] = vi.mocked(serverTransferApi.apply).mock.calls[0];
     expect(plan.dryRun).toBe(true);
-    expect(plan.players[0]).toEqual({ fls: "A1B2C3D4E5F60718", mode: "merge", merge: { itemIds: ["100"], progression: true, specializations: false, buildingSets: false } });
+    expect(plan.players[0]).toEqual({
+      fls: "A1B2C3D4E5F60718", mode: "merge",
+      merge: { itemIds: ["100"], progression: true, specializations: false, buildingSets: false },
+      sync: { categories: SYNC_CATEGORIES.filter((category) => category !== "items") }
+    });
     expect(plan.players[1].mode).toBe("create");
     expect(plan.bases).toEqual([{ totemId: "23", owner: "unassigned", placement: "world" }]);
     await screen.findByText("Dry Run Result");
+  });
+
+  it("shows the sync preview, notes a previous transfer and sends the chosen categories", async () => {
+    vi.mocked(serverTransferApi.analyze).mockResolvedValue({
+      ...analysis,
+      players: [{
+        ...analysis.players[0],
+        previousTransfer: { at: "2026-12-01T10:00:00Z", mode: "create" },
+        transferredItems: 12,
+        sync: { changes: 4, sourceNewer: false, summary: { journeys: { added: 3, updated: 1, kept: 20 }, items: { added: 0, updated: 0, kept: 12 } } }
+      }, analysis.players[1]]
+    });
+    render(<ServerTransferImport confirmAction={vi.fn().mockResolvedValue(true)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
+    await screen.findByText("Sync Overview");
+    expect(screen.getByText(/Already transferred from this source server/)).toBeTruthy();
+    expect(screen.getByText("3 new, 1 older here, 20 up to date")).toBeTruthy();
+    expect(screen.getByText("12 up to date")).toBeTruthy();
+    expect(screen.getByText("4 change(s) found")).toBeTruthy();
+    const items = screen.getByLabelText("Sync Items");
+    expect(items).not.toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select All Progress" }));
+    expect(items).not.toBeChecked();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear" }));
+    fireEvent.click(screen.getByLabelText("Sync Journeys"));
+    fireEvent.click(screen.getByLabelText("Sync Research"));
+    fireEvent.click(screen.getByRole("button", { name: "Start Dry Run" }));
+    await waitFor(() => expect(serverTransferApi.apply).toHaveBeenCalled());
+    const [, plan] = vi.mocked(serverTransferApi.apply).mock.calls[0];
+    expect(plan.players[0].mode).toBe("sync");
+    expect(plan.players[0].sync.categories).toEqual(["research", "journeys"]);
+  });
+
+  it("asks before copying a base a second time", async () => {
+    vi.mocked(serverTransferApi.analyze).mockResolvedValue({
+      ...analysis,
+      bases: [{ ...analysis.bases[0], previousTransfer: { at: "2026-12-01T10:00:00Z", fls: "A1B2C3D4E5F60718", targetRef: "7" } }]
+    });
+    render(<ServerTransferImport confirmAction={vi.fn().mockResolvedValue(true)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Analyze Source Server" }));
+    await screen.findByText("Transferred before");
+    const checkbox = screen.getByLabelText("Import base Sietch") as HTMLInputElement;
+    expect(checkbox.checked).toBe(false);
+    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByLabelText("Create A Second Copy"));
+    fireEvent.click(screen.getByRole("button", { name: "Start Dry Run" }));
+    await waitFor(() => expect(serverTransferApi.apply).toHaveBeenCalled());
+    expect(vi.mocked(serverTransferApi.apply).mock.calls[0][1].bases[0]).toMatchObject({ totemId: "23", repeat: true });
   });
 
   it("asks for confirmation before a real import and does nothing when cancelled", async () => {

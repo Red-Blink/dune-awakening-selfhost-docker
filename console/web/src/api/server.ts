@@ -70,6 +70,13 @@ export type RestartHistoryResponse = {
   lastBattlegroupRestart: RestartHistoryRow | null;
 };
 
+export type RestartHistoryPage = RestartHistoryResponse & {
+  total: number;
+  page: number;
+  pageSize: number;
+  canClear: boolean;
+};
+
 export type RestartQueueTarget = { partitionId?: string | number; map?: string };
 
 export type ServerStatusResponse = {
@@ -161,6 +168,13 @@ export const serverApi = {
   status: (opts?: { fresh?: boolean }) => api<ServerStatusResponse & StatusStamp>(`/api/server/status${freshQuery(opts?.fresh)}`),
   performance: () => api<PerformanceSnapshot>("/api/server/performance"),
   restartHistory: () => api<RestartHistoryResponse>("/api/server/restart-history"),
+  restartHistoryPage: (scope: string, page: number, pageSize: number, signal?: AbortSignal) => {
+    const params = new URLSearchParams({ scope, page: String(page), pageSize: String(pageSize) });
+    return api<RestartHistoryPage>(`/api/server/restart-history?${params}`, { signal });
+  },
+  clearRestartHistory: () => api<{ ok: boolean }>("/api/server/restart-history", {
+    method: "DELETE", body: JSON.stringify({ confirmation: "CLEAR RESTART HISTORY" })
+  }),
   readiness: (opts?: { fresh?: boolean }) => api<StatusRead>(`/api/server/readiness${freshQuery(opts?.fresh)}`),
   ports: () => api<{ stdout: string }>("/api/server/ports"),
   services: () => api<{ stdout: string }>("/api/server/services"),
