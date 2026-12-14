@@ -11,8 +11,6 @@
 #   * resolves a single FLS id to its character/online state (player-lookup)
 #   * stages and packs the downloadable client package     (client-status, pack)
 #
-# Relaying GM commands to players is handled by the console API itself
-# (console/api/src/gmRelay.js), not by this script.
 #
 # All output is JSON on stdout (one object) so the Node API can parse it.
 # Nothing here restarts the game or writes game state directly.
@@ -271,26 +269,21 @@ PY
 # pack: (re)build the client download archive from the staged payload.
 # Rebuilds only when the source is newer than the archive. Pure python3 zipfile
 # (the console image has no `zip` binary). Prints JSON with path + size.
-#
-# With GM_RELAY_INI in the environment (the console sets it per download: the
-# address the package was downloaded from + that player's relay token), the
-# archive gets that file as ue4ss/Mods/DuneDevModMenu/gm-relay.ini. One archive
-# is kept per distinct ini (a hash in the name), so downloads through different
-# addresses never share one; a gm-relay.ini staged in the payload is ignored.
 # ----------------------------------------------------------------------------
 cmd_pack() {
   [ -d "$CLIENT_DIR" ] || fail_json "No client payload is staged at $CLIENT_DIR."
   mkdir -p "$(dirname "$CLIENT_ZIP")"
   python3 - "$CLIENT_DIR" "$CLIENT_ZIP" <<'PY'
-import glob, hashlib, json, os, sys, time, zipfile
+import json, os, sys, zipfile
 src, out = sys.argv[1], sys.argv[2]
-ini = os.environ.get("GM_RELAY_INI", "")
-INI_ARC = "ue4ss/Mods/DuneDevModMenu/gm-relay.ini"
 newest = 0.0; files = []
 for root, _dirs, fnames in os.walk(src):
+    # A removed file only changes its folder's mtime; count folders too so the
+    # archive is rebuilt then as well.
+    newest = max(newest, os.stat(root).st_mtime)
     for f in fnames:
         p = os.path.join(root, f)
-        if os.path.relpath(p, src).replace(os.sep, "/") == INI_ARC or f.startswith(".gitignore"):
+        if f.startswith(".gitignore"):
             continue
         try:
             newest = max(newest, os.stat(p).st_mtime); files.append(p)
@@ -298,28 +291,15 @@ for root, _dirs, fnames in os.walk(src):
             pass
 if not files:
     print(json.dumps({"ok": False, "error": "Client payload directory is empty."}, separators=(",", ":"))); sys.exit(0)
-if ini:
-    digest = hashlib.sha256(ini.encode("utf-8")).hexdigest()[:16]
-    base, ext = os.path.splitext(out)
-    out = f"{base}-{digest}{ext}"
-    # Drop per-address archives nobody downloaded for a week.
-    for old in glob.glob(f"{base}-*{ext}"):
-        try:
-            if old != out and time.time() - os.stat(old).st_mtime > 7 * 86400:
-                os.remove(old)
-        except OSError:
-            pass
 if os.path.isfile(out) and os.stat(out).st_mtime >= newest:
-    print(json.dumps({"ok": True, "rebuilt": False, "path": out, "bytes": os.path.getsize(out), "fileCount": len(files), "relayConfig": bool(ini)}, separators=(",", ":"))); sys.exit(0)
+    print(json.dumps({"ok": True, "rebuilt": False, "path": out, "bytes": os.path.getsize(out), "fileCount": len(files)}, separators=(",", ":"))); sys.exit(0)
 tmp = out + ".tmp"
 with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as z:
     for p in sorted(files):
         z.write(p, os.path.relpath(p, src))
-    if ini:
-        z.writestr(INI_ARC, ini)
 os.chmod(tmp, 0o600)
 os.replace(tmp, out)
-print(json.dumps({"ok": True, "rebuilt": True, "path": out, "bytes": os.path.getsize(out), "fileCount": len(files), "relayConfig": bool(ini)}, separators=(",", ":")))
+print(json.dumps({"ok": True, "rebuilt": True, "path": out, "bytes": os.path.getsize(out), "fileCount": len(files)}, separators=(",", ":")))
 PY
 }
 

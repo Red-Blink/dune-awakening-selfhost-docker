@@ -223,8 +223,8 @@ export const ROUTE_ACTIONS = {
   "GET /api/settings/experimental-tanks":      "settings:read",
   "POST /api/settings/experimental-tanks":     "settings:write",
   // GM Ingame Console (experimental): same owner-only Settings surface. Status,
-  // whitelist and client-download are read; whitelist edits and the client
-  // command relay are writes. Never reachable with an API key or an addon.
+  // whitelist, activity and client download are reads; whitelist edits are
+  // writes. Never reachable with an API key or an addon.
   "GET /api/gm-console/status":                "settings:read",
   "GET /api/gm-console/whitelist":             "settings:read",
   "GET /api/gm-console/client-status":         "settings:read",
@@ -233,11 +233,7 @@ export const ROUTE_ACTIONS = {
   "GET /api/gm-console/player-lookup":         "settings:read",
   "POST /api/gm-console/whitelist":            "settings:write",
   "DELETE /api/gm-console/whitelist":          "settings:write",
-  "POST /api/gm-console/relay":                "settings:write",
-  "GET /api/gm-console/relay/catalog":         "settings:read",
-  "GET /api/gm-console/relay/recent":          "settings:read",
-  // /api/gm-relay/poll and /api/gm-relay/ack are answered before session
-  // auth (server.js) and authenticate with the per-server relay token.
+  "GET /api/gm-console/activity":              "settings:read",
   "POST /api/i18n/translate":                  "settings:write",
   "POST /api/i18n/key":                        "settings:write",
   "DELETE /api/i18n/key":                      "settings:write",

@@ -86,9 +86,7 @@ function methodsToCheck(route) {
 // Discord adapter routes are handled separately, outside the IAM model.
 const DISCORD_PREFIX = "/api/integrations/discord/";
 // Public routes return null from actionForRoute — those are expected.
-// /api/gm-relay/poll and /api/gm-relay/ack are answered before session auth and
-// authenticate with the GM relay token instead (server.js, gmRelayClientRoute).
-const PUBLIC_EXACT = ["/api/gm-relay/poll", "/api/gm-relay/ack", "/api/health", "/api/auth/state", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/characters", "/api/auth/discord/start", "/api/auth/discord/callback", "/api/auth/discord/exchange"];
+const PUBLIC_EXACT = ["/api/health", "/api/auth/state", "/api/auth/login", "/api/auth/logout", "/api/auth/me", "/api/auth/characters", "/api/auth/discord/start", "/api/auth/discord/callback", "/api/auth/discord/exchange"];
 
 function isCovered(route) {
   if (route.path.startsWith(DISCORD_PREFIX)) return true;

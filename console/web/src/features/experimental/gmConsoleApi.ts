@@ -36,51 +36,36 @@ export type GmClientStatus = {
   zipBytes: number;
 };
 
-export type GmRelayParam = {
-  name: string;
-  label: string;
-  type: "int" | "float" | "bool" | "select" | "text" | "name" | "item" | "raw";
-  min?: number;
-  max?: number;
-  step?: number;
-  default?: string | number | boolean;
-  placeholder?: string;
-  optional?: boolean;
-  options?: { value: string; label: string }[];
+// One line the server gate logged in a map container. "exec" is a command a
+// player sent through ServerExecRPC; priv and cheats are read from the server
+// after the gate decided.
+export type GmActivityEvent =
+  | { type: "exec"; at: string; map: string; fls: string; allowed: boolean; priv: number; cheats: number[]; command: string }
+  | { type: "granted"; at: string; map: string; fls: string; priv: number }
+  | { type: "denied" | "revoked"; at: string; map: string; fls: string }
+  | { type: "suppressed"; at: string; map: string; fls: string | null; count: number };
+
+export type GmActivityPlayer = {
+  fls: string;
+  map: string;
+  grantedAt: string;
+  elevated: boolean;
+  endedAt?: string;
+  lastCommandAt: string | null;
+  // Cheat modes read from the server at the player's last command.
+  live: { checkedAt: string; cheats: number[] } | null;
+  // Switches inferred from the commands since the grant.
+  lastSet: string[];
 };
 
-export type GmRelayCommand = {
-  key: string;
-  label: string;
-  description: string;
-  kind: "switch" | "toggle" | "action";
-  danger: boolean;
-  params: GmRelayParam[];
+export type GmActivity = {
+  ok: boolean;
+  installed: boolean;
+  collectedAt: string | null;
+  error: string | null;
+  players: GmActivityPlayer[];
+  events: GmActivityEvent[];
 };
-
-export type GmRelayGroup = { title: string; commands: GmRelayCommand[] };
-export type GmRelayCategory = { id: string; title: string; groups: GmRelayGroup[] };
-
-export type GmRelayParamValues = Record<string, string | number | boolean>;
-
-export type GmRelayDelivery = { fls: string; status: "delivered" | "executed" | "denied" | "failed"; at: number; message: string };
-
-export type GmRelayEntry = {
-  id: string;
-  target: string;
-  key: string;
-  label: string;
-  kind?: "switch" | "toggle" | "action" | null;
-  action: "on" | "off";
-  createdAt: number;
-  expiresAt: number;
-  expired: boolean;
-  deliveries: GmRelayDelivery[];
-};
-
-// A player's relay helper that recently polled the console. fls is null when
-// the client could not be matched to a whitelisted player.
-export type GmRelayClient = { fls: string | null; name: string | null; via: "token" | "rejected" | null; at: number; secondsAgo: number };
 
 export const gmConsoleApi = {
   status: () => api<GmConsoleStatus>("/api/gm-console/status"),
@@ -92,10 +77,8 @@ export const gmConsoleApi = {
     post<{ ok: boolean; added?: boolean; found: boolean; name: string | null; online: string; error?: string }>("/api/gm-console/whitelist", { fls, force }),
   removeWhitelist: (fls: string) =>
     api<{ ok: boolean; removed: boolean }>(`/api/gm-console/whitelist?fls=${encodeURIComponent(fls)}`, { method: "DELETE" }),
-  relayCatalog: () => api<{ ok: boolean; categories: GmRelayCategory[] }>("/api/gm-console/relay/catalog"),
-  itemSearch: (q: string) => api<{ rows: { id: string; name?: string }[] }>(`/api/admin/items/catalog?q=${encodeURIComponent(q)}&limit=25`),
-  relayRecent: () => api<{ ok: boolean; entries: GmRelayEntry[]; clients?: GmRelayClient[] }>("/api/gm-console/relay/recent"),
-  relay: (target: string, key: string, action: "on" | "off", params: GmRelayParamValues = {}) =>
-    post<{ ok: boolean; entry?: GmRelayEntry; message?: string; error?: string }>("/api/gm-console/relay", { target, key, action, params }),
-  downloadClient: (fls: string) => apiDownload(`/api/gm-console/client-files.zip?fls=${encodeURIComponent(fls)}`),
+  activity: () => api<GmActivity>("/api/gm-console/activity", { cache: "no-store" }),
+  // The Players page's kick route; it accepts the FLS ID as the player id.
+  kick: (fls: string) => post<{ task: unknown }>(`/api/players/${encodeURIComponent(fls)}/kick`),
+  downloadClient: () => apiDownload("/api/gm-console/client-files.zip"),
 };

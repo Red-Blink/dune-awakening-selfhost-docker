@@ -45,5 +45,4 @@ dune gm-console whitelist-add <fls>
 dune gm-console whitelist-remove <fls>
 dune gm-console client-status
 dune gm-console pack
-dune gm-console relay <fls|*> <player|world> <command-key>
 ```

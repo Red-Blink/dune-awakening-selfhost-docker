@@ -16,8 +16,7 @@ local ALLOWED_FLS_IDS = {
 }
 
 local ADMIN_PANEL_WIDGET_PATH = "/Game/Dune/GUI/Widgets/Menus/Gameplay/AdminPanel/W_AdminPanel.W_AdminPanel_C"
--- Shown in the overlay header; replaced by the host of gm-relay.ini's url= (the
--- console the client package was downloaded from) when that file is present.
+-- Shown in the overlay header.
 local DEFAULT_SERVER_ADDR = "this server"
 
 local AdminWidgetInstance = nil
@@ -984,9 +983,6 @@ end
 -- Primäres Menü-Toggle (Imperial GM Overlay oder Fallback W_AdminPanel)
 -- ============================================================================
 local PendingOpenClassic = false
--- Set when the GM Ingame Console relay asks for authorization in the
--- background: the server's answer must then not open the GM menu.
-local RelaySilentElevation = false
 
 local function TogglePrimaryGmMenu(pc, forceClassic)
     EnsureCheatManager(pc)
@@ -1062,11 +1058,7 @@ local hookOk, hookErr = pcall(function()
             end
         end)
 
-        if code == 0 and RelaySilentElevation then
-            RelaySilentElevation = false
-            IsServerAuthorized = true
-            Log("SERVER BESTÄTIGT: FLS autorisiert (GM Console Relay, Menü bleibt geschlossen).")
-        elseif code == 0 then
+        if code == 0 then
             IsServerAuthorized = true
             Log("SERVER BESTÄTIGT: FLS autorisiert! Öffne Imperial GM Overlay...")
             ExecuteInGameThread(function()
@@ -1077,7 +1069,6 @@ local hookOk, hookErr = pcall(function()
                 end
             end)
         else
-            RelaySilentElevation = false
             IsServerAuthorized = false
             IsOverlayOpen = false
             VisibleSeq = VisibleSeq + 1
@@ -1274,7 +1265,7 @@ end
 -- second thread that shares this mod's Lua state with the game thread (hooks,
 -- ExecuteInGameThread callbacks); when both run Lua at once the state can be
 -- corrupted -- a client crashed with an access violation in UE4SS.dll while
--- the relay was executing a 14-command profile. UE4SS 4.x offers a game-thread
+-- a 14-command profile was running. UE4SS 4.x offers a game-thread
 -- loop; older versions fall back to LoopAsync.
 local function LoopOnGameThread(delayMs, fn)
     if type(LoopInGameThreadWithDelay) == "function" then
@@ -1381,215 +1372,8 @@ RegisterKeyBind(Key.F10, function()
     RunGmCommand("PrintPos")
 end)
 
--- ============================================================================
--- GM Ingame Console Relay (Dune Docker Console -> dieser Client)
--- DuneGmRelay.dll holt Befehle für die eigene FLS-ID von der Console ab und
--- legt sie in relay_in.txt ab. Hier werden sie genau wie Overlay-Buttons per
--- ServerExecRPC ausgeführt; das Ergebnis geht über relay_ack.txt zurück.
--- Die Server-Whitelist entscheidet weiterhin, ob ein Befehl erlaubt ist.
--- ============================================================================
-local RELAY_IN_PATH    = BRIDGE_DIR .. "\\relay_in.txt"
-local RELAY_ACK_PATH   = BRIDGE_DIR .. "\\relay_ack.txt"
-local RELAY_STATE_PATH = BRIDGE_DIR .. "\\relay_state.ini"
-local RELAY_AUTH_TIMEOUT_S = 20   -- so lange auf die Server-Autorisierung warten
-local RELAY_NO_WORLD_TIMEOUT_S = 90 -- so lange warten, falls noch kein Charakter im Spiel ist
-local RelayDllLoaded = false
-local RelayFls = ""
-local RelayPending = {}
-local RelayElevationAskedAt = 0
-local RelayTick = 0
-
-local function BootstrapRelayDll()
-    local modDir = ResolveModRootDir()
-    local dllPath = modDir .. "\\DuneGmRelay.dll"
-    local dll = io.open(dllPath, "rb")
-    if not dll then
-        Log("GM Relay: DuneGmRelay.dll nicht gefunden -> Console-Relay inaktiv.")
-        return false
-    end
-    dll:close()
-    local cfg = io.open(modDir .. "\\gm-relay.ini", "rb")
-    if not cfg then
-        Log("GM Relay: gm-relay.ini fehlt -> Client-Paket erneut aus der Dune Docker Console herunterladen.")
-        return false
-    end
-    local cfgText = cfg:read("*a") or ""
-    cfg:close()
-    local relayHost = cfgText:match("\nurl=https?://([^/%s]+)") or cfgText:match("^url=https?://([^/%s]+)")
-    if relayHost and relayHost ~= "" then
-        DEFAULT_SERVER_ADDR = relayHost:gsub(":%d+$", "")
-    end
-    if not (package and package.loadlib) then
-        Log("GM Relay: package.loadlib nicht verfügbar.")
-        return false
-    end
-    local ok, fn, err = pcall(package.loadlib, dllPath, "DuneGmRelay_Bootstrap")
-    if ok and type(fn) == "function" and pcall(fn) then
-        RelayDllLoaded = true
-        Log("GM Relay aktiv (DuneGmRelay.dll geladen).")
-        return true
-    end
-    Log("GM Relay: DLL konnte nicht geladen werden: " .. tostring(err or fn))
-    return false
-end
-
--- Liest einen Text-Wert, ohne dass ein fehlendes Feld den Rest abbricht.
-local function TryReadString(getter)
-    local ok, val = pcall(getter)
-    if not ok then return nil end
-    local s = SafeToString(val)
-    if type(s) == "string" and s ~= "" then return s end
-    return nil
-end
-
--- Feldnamen, unter denen das Spiel die FLS-ID führt (aus dem Server-Binary).
-local FLS_FIELD_CANDIDATES = { "m_FlsId", "FlsId", "PlayerFlsId" }
-local RelayIdentityLog = ""
-
-local function DetectRelayIdentity(pc)
-    local ps = nil
-    pcall(function()
-        if pc.PlayerState and pc.PlayerState:IsValid() then ps = pc.PlayerState end
-    end)
-
-    local fls, source = nil, nil
-    for _, field in ipairs(FLS_FIELD_CANDIDATES) do
-        local v = TryReadString(function() return pc[field] end)
-        if v and v:match("^%x+$") and #v == 16 then fls, source = v, "PlayerController." .. field break end
-        if ps then
-            v = TryReadString(function() return ps[field] end)
-            if v and v:match("^%x+$") and #v == 16 then fls, source = v, "PlayerState." .. field break end
-        end
-    end
-
-    local name = nil
-    if ps then
-        name = TryReadString(function() return ps:GetPlayerName() end)
-            or TryReadString(function() return ps.PlayerNamePrivate end)
-    end
-    if name then
-        name = (name:gsub("[\r\n=]", " "))
-        DetectedPlayerName = name
-    end
-    if fls then
-        fls = string.upper(fls)
-        DetectedFlsId = fls
-        RelayFls = fls
-    end
-    if not fls and not name then return end
-
-    -- Rewritten every time so a cleaned %TEMP% recovers on its own.
-    AtomicWriteFile(RELAY_STATE_PATH, "fls_id=" .. (fls or "") .. "\nplayer_name=" .. (name or "") .. "\n")
-
-    local summary = fls and ("FLS=" .. fls .. " (aus " .. source .. ")")
-        or ("FLS-ID nicht lesbar (versucht: " .. table.concat(FLS_FIELD_CANDIDATES, ", ") .. "), Zuordnung über Charaktername")
-    summary = summary .. ", Name=" .. tostring(name or "-")
-    if summary ~= RelayIdentityLog then
-        RelayIdentityLog = summary
-        Log("GM Relay: Identität: " .. summary)
-    end
-end
-
-local function AppendRelayAck(id, status, msg)
-    local clean = (tostring(msg or ""):gsub("[\t\r\n]", " "))
-    local f = io.open(RELAY_ACK_PATH, "a")
-    if f then
-        f:write(id .. "\t" .. status .. "\t" .. clean .. "\n")
-        f:close()
-    end
-end
-
--- Läuft im Game-Thread.
-local function ProcessRelayPending()
-    if #RelayPending == 0 then return end
-    local now = os.time()
-    local pc = GetLocalPlayerController()
-    if not pc then
-        local keep = {}
-        for _, item in ipairs(RelayPending) do
-            if (now - item.at) > RELAY_NO_WORLD_TIMEOUT_S then
-                AppendRelayAck(item.id, "failed", "player is not in the game world")
-            else
-                table.insert(keep, item)
-            end
-        end
-        RelayPending = keep
-        return
-    end
-
-    local privComp = GetPrivilegeComponent(pc)
-    if HasServerPrivileges(privComp) then
-        EnsureCheatManager(pc)
-        for _, item in ipairs(RelayPending) do
-            local lower = string.lower(item.cmd)
-            if lower == "fly" or lower == "ghost" then
-                TrackedFlags.fly = true
-            elseif lower == "walk" then
-                TrackedFlags.fly = false
-            end
-            local sent = ForwardCommandToServer(pc, item.cmd)
-            AppendRelayAck(item.id, sent and "executed" or "failed", sent and "sent via ServerExecRPC" or "ServerExecRPC call failed")
-            AppendOverlayLog("Console Relay -> " .. item.cmd)
-        end
-        RelayPending = {}
-        WriteOverlayState()
-        return
-    end
-
-    -- Noch nicht autorisiert: einmalig still beim Server anfragen (ohne Menü), dann warten.
-    if privComp and (now - RelayElevationAskedAt) >= 10 then
-        RelayElevationAskedAt = now
-        RelaySilentElevation = true
-        pcall(function()
-            privComp:Server_TryElevatePlayerPermissions("FLS_DEV_MENU")
-        end)
-        Log("GM Relay: fordere stille FLS-Autorisierung beim Server an...")
-    end
-    local keep = {}
-    for _, item in ipairs(RelayPending) do
-        if (now - item.at) > RELAY_AUTH_TIMEOUT_S then
-            AppendRelayAck(item.id, "denied", "not authorized for GM on this server")
-        else
-            table.insert(keep, item)
-        end
-    end
-    RelayPending = keep
-end
-
-local function StartRelayLoop()
-    if not RelayDllLoaded then return end
-    LoopOnGameThread(500, function()
-        RelayTick = RelayTick + 1
-        local batch = {}
-        local f = io.open(RELAY_IN_PATH, "r")
-        if f then
-            for line in f:lines() do
-                local id, cmd = line:match("^(%x+)\t(.-)%s*$")
-                if id and cmd and cmd ~= "" then
-                    table.insert(batch, { id = id, cmd = cmd })
-                end
-            end
-            f:close()
-            os.remove(RELAY_IN_PATH)
-        end
-        if #batch > 0 or #RelayPending > 0 or (RelayTick % 10 == 0) then
-            local now = os.time()
-            for _, item in ipairs(batch) do
-                item.at = now
-                table.insert(RelayPending, item)
-                Log("GM Relay: Befehl von der Console empfangen: " .. item.cmd)
-            end
-            local pc = GetLocalPlayerController()
-            if pc then DetectRelayIdentity(pc) end
-            ProcessRelayPending()
-        end
-    end)
-end
-
 BootstrapImperialOverlayDll()
-BootstrapRelayDll()
 WriteOverlayState()
 StartBridgePolling()
-StartRelayLoop()
 
 Log("Geladen! Drücke F8 im Spiel für das Dune Docker GM Interface (Shift+F8 = klassisches W_AdminPanel).")

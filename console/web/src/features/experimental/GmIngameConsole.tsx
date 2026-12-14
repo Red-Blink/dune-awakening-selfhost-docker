@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Download, Gamepad2, Loader2, Plus, RefreshCw, ShieldAlert, Trash2, UserCheck, XCircle } from "lucide-react";
 import { friendlyApiError } from "../../api/client";
 import { gmConsoleApi, type GmConsoleStatus, type GmWhitelistEntry, type GmClientStatus, type GmPlayerLookup } from "./gmConsoleApi";
-import { CommandConsole } from "./GmCommandConsole";
+import { GmActivitySection } from "./GmActivity";
 import { saveDownload } from "../bases/saveDownload";
 
 type Confirm = (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) => Promise<boolean>;
@@ -76,9 +76,9 @@ export function GmIngameConsole({ confirmAction }: { confirmAction: Confirm }) {
 
       <IntroGuide />
       <ScreenshotGallery />
-      <ClientDownload clientStatus={clientStatus} setupDoc={setupDoc} whitelist={whitelist} />
+      <ClientDownload clientStatus={clientStatus} setupDoc={setupDoc} />
       <WhitelistManager whitelist={whitelist} onChanged={() => void refresh()} confirmAction={confirmAction} />
-      <CommandConsole whitelist={whitelist} active={status?.active === true} confirmAction={confirmAction} />
+      <GmActivitySection whitelist={whitelist} onRefreshPlayers={refresh} />
     </div>
   );
 }
@@ -164,19 +164,16 @@ function ScreenshotGallery() {
   );
 }
 
-function ClientDownload({ clientStatus, setupDoc, whitelist }: { clientStatus: GmClientStatus | null; setupDoc: string; whitelist: GmWhitelistEntry[] }) {
+function ClientDownload({ clientStatus, setupDoc }: { clientStatus: GmClientStatus | null; setupDoc: string }) {
   const [downloading, setDownloading] = useState(false);
-  const [player, setPlayer] = useState("");
-  const chosen = whitelist.some((entry) => entry.fls === player) ? player : (whitelist[0]?.fls || "");
   const [error, setError] = useState("");
   const staged = clientStatus?.staged === true;
-  const insecure = window.location.protocol === "http:" && !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
 
   async function download() {
     setDownloading(true);
     setError("");
     try {
-      await saveDownload(await gmConsoleApi.downloadClient(chosen), `dune-gm-ingame-console-client-${chosen}.zip`);
+      await saveDownload(await gmConsoleApi.downloadClient(), "dune-gm-ingame-console-client.zip");
     } catch (err) {
       setError(friendlyApiError(err));
     } finally {
@@ -187,16 +184,9 @@ function ClientDownload({ clientStatus, setupDoc, whitelist }: { clientStatus: G
   return (
     <section className="gm-section">
       <h4>Client download &amp; setup</h4>
-      <p className="muted">Each package is made for one player on the allow-list below and only works for that player. Do not pass it on.</p>
+      <p className="muted">Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.</p>
       <div className="gm-download-row">
-        <label className="gm-download-player">
-          <span>Player</span>
-          <select value={chosen} onChange={(event) => setPlayer(event.target.value)} disabled={whitelist.length === 0}>
-            {whitelist.length === 0 && <option value="">Add a player first</option>}
-            {whitelist.map((entry) => <option key={entry.fls} value={entry.fls}>{entry.name ? `${entry.name} (${entry.fls})` : entry.fls}</option>)}
-          </select>
-        </label>
-        <button type="button" className="gm-primary" onClick={() => void download()} disabled={!staged || downloading || !chosen}>
+        <button type="button" className="gm-primary" onClick={() => void download()} disabled={!staged || downloading}>
           {downloading ? <Loader2 size={16} className="spin" aria-hidden /> : <Download size={16} aria-hidden />}
           {downloading ? "Preparing…" : "Download Client Files"}
         </button>
@@ -204,7 +194,6 @@ function ClientDownload({ clientStatus, setupDoc, whitelist }: { clientStatus: G
           ? <span className="muted">{clientStatus?.fileCount} files · {formatBytes(clientStatus?.bytes || 0)}</span>
           : <span className="attention-text">The client payload is not staged on this server yet (see the operator README).</span>}
       </div>
-      {insecure && <p className="gm-warning"><ShieldAlert size={16} aria-hidden /> This console is open over plain HTTP, so the package will talk to it unencrypted: anyone on the network path could read the player's relay token or alter commands. Open the console through HTTPS before downloading.</p>}
       {error && <p role="alert" className="attention-text">{error}</p>}
       {setupDoc && (
         <details className="gm-doc">
@@ -221,6 +210,7 @@ function WhitelistManager({ whitelist, onChanged, confirmAction }: { whitelist: 
   const [lookup, setLookup] = useState<GmPlayerLookup | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const normalized = fls.trim().toUpperCase().replace(/[^0-9A-F]/g, "").slice(0, 16);
   const valid = /^[0-9A-F]{16}$/.test(normalized);
 
@@ -250,12 +240,21 @@ function WhitelistManager({ whitelist, onChanged, confirmAction }: { whitelist: 
     } finally { setBusy(false); }
   }
 
+  // The gate demotes a removed player at their next GM command, but switches
+  // the game applied (God mode, Fly ...) stay until they log out, so an online
+  // player is offered a kick as well (idea from drkshrk's dune2 build).
   async function remove(entry: GmWhitelistEntry) {
-    if (!(await confirmAction(`Remove ${entry.name || entry.fls} from the GM allow-list? They lose GM access immediately.`, { title: "Remove from allow-list", confirmLabel: "Remove", danger: true }))) return;
-    setBusy(true); setError("");
+    const label = entry.name || entry.fls;
+    if (!(await confirmAction(`Remove ${label} from the GM allow-list? Their next GM command is refused and they cannot get GM rights again.`, { title: "Remove from allow-list", confirmLabel: "Remove", danger: true }))) return;
+    setBusy(true); setError(""); setNotice("");
     try {
       await gmConsoleApi.removeWhitelist(entry.fls);
       onChanged();
+      const online = entry.online.toLowerCase() === "online";
+      if (online && await confirmAction(`${label} is online. Switches already on, such as God mode or Fly, stay on until they log out. Kick them now?`, { title: "Kick from the server", confirmLabel: "Kick now", cancelLabel: "Keep online", danger: true })) {
+        await gmConsoleApi.kick(entry.fls);
+        setNotice(`Kick sent for ${label}.`);
+      }
     } catch (err) {
       setError(friendlyApiError(err));
     } finally { setBusy(false); }
@@ -284,6 +283,7 @@ function WhitelistManager({ whitelist, onChanged, confirmAction }: { whitelist: 
             : <><XCircle size={15} aria-hidden /> No character with this FLS ID has joined this server. You can still add it with “Add”.</>}
         </p>
       )}
+      {notice && <p role="status" className="muted">{notice}</p>}
       {error && <p role="alert" className="attention-text">{error}</p>}
       <div className="gm-wl-table" role="table" aria-label="Authorized players">
         <div className="gm-wl-head" role="row"><span>FLS ID</span><span>Character</span><span>Status</span><span></span></div>

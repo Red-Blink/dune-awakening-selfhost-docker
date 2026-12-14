@@ -6,8 +6,6 @@
     "(Default)",
     "(change Target in the UserGame or Custom Settings tab)",
     "(level XP",
-    "(matched by character name)",
-    "(no character name reported yet — is the player in the game world?)",
     "(offline)",
     "(online — must log out before the import)",
     "(online)",
@@ -38,7 +36,6 @@
     ", {count0} item(s) transferred",
     ", {count0} skipped",
     ". A file on disk does not confirm what a running map has loaded.",
-    ". Download a new package for this player above.",
     ". Dune Docker keeps",
     ". It is",
     ". Leave empty to use inherited or game defaults.",
@@ -157,6 +154,7 @@
     "Active Spice Fields",
     "Active Spice Fields reported by the current game database. Patch 1.5 removed the old per-type caps and weights; supported resource settings are available below this table.",
     "Active in live server",
+    "Active now",
     "Activity",
     "Actor",
     "Actor ID",
@@ -173,7 +171,6 @@
     "Add Verified Peer & Sync",
     "Add Webhook",
     "Add XP",
-    "Add a player first",
     "Add an item to this container",
     "Add anyway",
     "Add as",
@@ -225,7 +222,6 @@
     "Advanced manual player ID override",
     "Advanced review data",
     "Advertised IP Warning",
-    "Affects the world or other players",
     "Afrikaans",
     "After",
     "After Import",
@@ -293,7 +289,6 @@
     "Amount",
     "An existing token is already saved. Paste a new one only if you want to replace it.",
     "An export includes the base's pieces, placeables, land claim and everything stored in it. Importing creates a new backup for the receiving player, who redeploys it with the in-game base backup tool. The original backup is not changed.",
-    "An outdated or invalid client package is polling",
     "Analyze Source Server",
     "Announcements",
     "Anonymous Count:",
@@ -312,8 +307,6 @@
     "Apply Automatically Each Cycle",
     "Apply Changes",
     "Apply Console Update",
-    "Apply GM command",
-    "Apply GM command to everyone",
     "Apply Game Update",
     "Apply Landsraad Milestones",
     "Apply Layout",
@@ -321,11 +314,9 @@
     "Apply Restore",
     "Apply Swap Settings",
     "Apply To Term",
-    "Apply a command to a player or everyone",
     "Apply the latest console update now?",
     "Apply to Row",
     "Apply to Selected",
-    "Apply to all",
     "Apply update when found",
     "Apply {count0} Augment(s)",
     "Applying Changes",
@@ -341,6 +332,7 @@
     "Armor",
     "Arrakis Management",
     "As base backup",
+    "As last set",
     "Ask / Unit",
     "Ask the affected players to log out on both servers.",
     "Asset",
@@ -798,8 +790,8 @@
     "Combat history is not available for this character.",
     "Combat, PvP & Encounters",
     "Combined RAM and swap usage",
+    "Command",
     "Command History",
-    "Command categories",
     "Command history will appear here after an admin action runs.",
     "Commodity Stack Quantities",
     "Community",
@@ -1084,6 +1076,7 @@
     "Delivers the patent token for Dune to process. Token delivery cannot grant or verify DLC and other account entitlements. Research entries remain in the Research tab.",
     "Delivery",
     "Delivery failed",
+    "Demigod",
     "Demo addon showing a ranked player overview.....",
     "Demote",
     "Demote to Member",
@@ -1258,7 +1251,6 @@
     "ENABLE MEMORY SWAP",
     "Each active map or Sietch runs in its own game-server container. This is the maximum emergency swap each one may use; it is not a limit for the whole physical server.",
     "Each one is written when its map next restarts.",
-    "Each package is made for one player on the allow-list below and only works for that player. Do not pass it on.",
     "Each running Polar Sink world will restart in order. The next world waits until the previous one is ready.",
     "Earthy charcoal with saffron and olive silver.",
     "Ecolabs",
@@ -1361,7 +1353,6 @@
     "Every setting is at its default value.",
     "Every value must be a number.",
     "Everyone on the Internet",
-    "Everyone on the allow-list",
     "Everything Is Ready",
     "Exactly one Owner. Promoting a player demotes the current Owner to Co-Owner. Changes apply to the running map immediately. Transferring to the system custodian parks ownership on a reserved identity and keeps the roster intact.",
     "Exchange",
@@ -1370,7 +1361,6 @@
     "Exchange ID",
     "Exchange unknown",
     "Exchanges with access points appear first because players can reach them in game. Saving a schedule binds it to the exchange selected here.",
-    "Executed",
     "Existing",
     "Existing Host Swap",
     "Existing Swap",
@@ -1507,6 +1497,7 @@
     "Fluffy Fox",
     "Fluffy Fox Status",
     "FluffyFox Ascension",
+    "Fly",
     "Follows Always On",
     "Follows Disabled",
     "Follows Dynamic",
@@ -1532,6 +1523,7 @@
     "Found",
     "Found here",
     "Free",
+    "Free building",
     "French",
     "Frequency",
     "Friendly name",
@@ -1598,6 +1590,7 @@
     "German",
     "Get Help",
     "Getting Ready",
+    "Ghost",
     "GitHub",
     "Give",
     "Give / Fill / Delete Controls",
@@ -1612,6 +1605,7 @@
     "Give Water",
     "Give external tools their own API keys, with only the permissions they need. You can disable or revoke a key at any time.",
     "Give or Fill",
+    "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.",
     "Give selected data to the existing character",
     "Give, Fill, and bulk delete are available only for Storage containers.",
     "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.",
@@ -1621,6 +1615,7 @@
     "Global Live Tools",
     "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.",
     "Go to self-hosting and create a token.",
+    "God mode",
     "Grade",
     "Grade 0 items and Grade 0 physical schematics use the live grant path and require the player to be online. Item Grades 1-5, ranked schematics, standalone augments, and pre-augmented items use database grants; relog after granting to an online player.",
     "Grant",
@@ -1759,6 +1754,9 @@
     "Includes available game history. Self-deaths do not affect PvP K/D. Events removed by the game before collection cannot be recovered.",
     "Incoming character transfer policy",
     "Indonesian",
+    "Infinite ammo",
+    "Infinite ammo, no reload",
+    "Infinite durability",
     "Info",
     "Ink blue with periwinkle and peach.",
     "Install",
@@ -1797,6 +1795,7 @@
     "Inventory Check Failed",
     "Inventory type",
     "Inventory view",
+    "Invisible to NPCs",
     "Iron charcoal with pale crimson and cold steel.",
     "Isotope Generators cannot be refilled yet",
     "It cannot be unlocked here until the game writes it.",
@@ -1856,6 +1855,8 @@
     "Kick All",
     "Kick Player",
     "Kick command",
+    "Kick from the server",
+    "Kick now",
     "Kills",
     "Kills Shown",
     "Kills and deaths reported by the game.",
@@ -2255,6 +2256,7 @@
     "No Combat Recorded",
     "No Details Recorded",
     "No Exchanges Found",
+    "No GM commands have been logged yet.",
     "No Landsraad term found in the database.",
     "No Matching Death Record",
     "No Matching Languages",
@@ -2281,7 +2283,6 @@
     "No additional detail was recorded.",
     "No admin actions have been recorded in this layout yet.",
     "No arguments",
-    "No authorized players yet",
     "No banned players were found.",
     "No base backups found. A base appears here after a player picks it up with the in-game base backup tool.",
     "No base matches the filter.",
@@ -2300,14 +2301,13 @@
     "No codex entries were found.",
     "No columns found.",
     "No combat events have been recorded yet.",
-    "No command matches “",
-    "No commands sent yet.",
     "No community addons are listed yet.",
     "No components fitted.",
     "No console-managed terminals were installed at this trade post.",
     "No containers match this filter.",
     "No contract entries match this filter.",
     "No contract entries were found.",
+    "No cooldowns",
     "No crafting recipes found for this category.",
     "No current Landsraad tasks found.",
     "No current reward milestones found.",
@@ -2327,6 +2327,7 @@
     "No guilds have been found yet.",
     "No inventory items match this filter.",
     "No inventory items were found.",
+    "No inventory limits",
     "No items match this filter.",
     "No items match your filters.",
     "No items were granted.",
@@ -2365,12 +2366,12 @@
     "No players have been found yet.",
     "No players matched that search.",
     "No players online",
+    "No power cost",
     "No preview errors reported.",
     "No progress samples for this character yet.",
     "No public Blueprints match these filters.",
     "No recorded transactions match these filters.",
     "No recoverable deleted character was detected.",
-    "No relay client from this player right now. Start the game with the latest client package (download above) and join the server; it checks in every two seconds.",
     "No research cards found.",
     "No research entries found for this filter.",
     "No results found.",
@@ -2383,6 +2384,7 @@
     "No services parsed from the current Docker output.",
     "No setting here needs client configuration.",
     "No specialization tracks were found.",
+    "No stamina cost",
     "No storage at this base.",
     "No stored items at this base.",
     "No story entries match this filter.",
@@ -2390,6 +2392,7 @@
     "No summary values available.",
     "No system backups have been created yet.",
     "No table selected. Select a table to preview and edit rows.",
+    "No thirst",
     "No tutorial entries match this filter.",
     "No tutorial entries were found.",
     "No unattributed bases.",
@@ -2423,6 +2426,7 @@
     "Not loaded in live server",
     "Not purchased",
     "Not reachable.",
+    "Not read yet",
     "Not running. Start Dune Docker under Server Control: the import writes into this database.",
     "Not scheduled",
     "Not sent yet",
@@ -2816,12 +2820,11 @@
     "Reason Unrecorded",
     "Rebuild Agent",
     "Rebuilding and restarting the web console container.",
-    "Received by client",
+    "Recent GM commands",
     "Recent Kills",
     "Recent Kills Rows",
     "Recent Runs",
     "Recent Sessions",
-    "Recent commands",
     "Recipe",
     "Recipe ID",
     "Recipe Repaired",
@@ -2910,7 +2913,6 @@
     "Reinstall Game Files",
     "Reinstall latest public release",
     "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved.",
-    "Relay connected — the player’s client checked in",
     "Relinking restored characters to current Docker player identities.",
     "Reload",
     "Reload specializations",
@@ -2970,7 +2972,6 @@
     "Requests per Minute",
     "Required",
     "Required World Service",
-    "Requirements for the target: on the allow-list above, online, and running the client package (with the relay). The game only applies these commands to the player who issues them, so players without the client package cannot receive them. World commands (time, storms, …) run through the chosen player and affect the whole server; commands marked ⚠ ask for confirmation.",
     "Requires",
     "Research",
     "Research Cards Detected",
@@ -3301,7 +3302,6 @@
     "Search Tables and Columns",
     "Search Transactions",
     "Search a player to add",
-    "Search all commands…",
     "Search all modifiers",
     "Search base or owner",
     "Search base, owner or map",
@@ -3311,7 +3311,6 @@
     "Search character name",
     "Search chat",
     "Search columns, or column='value' and/or ...",
-    "Search commands",
     "Search for a character to add.",
     "Search for the new owner",
     "Search for the receiving player",
@@ -3589,6 +3588,7 @@
     "Specialization Tracks",
     "Specialization XP",
     "Specializations",
+    "Speed boost",
     "Spice Addiction",
     "Spice Field Settings view",
     "Spice Field settings are under Gameplay Modifiers.",
@@ -3780,7 +3780,6 @@
     "The bundled market seed plan is missing. Repair or reinstall the console release.",
     "The character's library holds 1 unlocked customization id.",
     "The client payload is not staged on this server yet (see the operator README).",
-    "The console acts as the game master: pick an authorized player, choose a category and run any command of the in-game GM interface. The command is picked up by that player’s client within a few seconds and runs exactly like the matching button in the GM menu.",
     "The console cannot unlock the pieces left",
     "The console found invalid saved data for this page. Refresh the page and try again.",
     "The console is using a non-loopback database connection, so tunnel instructions are unavailable. No public binding will be created automatically.",
@@ -3854,7 +3853,7 @@
     "The saved position could not be loaded.",
     "The selected players and bases are written into this server's game database. A database safety backup is created first.",
     "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. Each client package is bound to one player.",
-    "The server gate is not active right now, so commands will be denied until it is.",
+    "The server gate is not installed, so there is no GM activity to show.",
     "The server must run the optional elevation gate, and the player installs a small client mod (download below). BattlEye must be off, so this is for self-hosted servers only.",
     "The server was installed successfully. The full console is ready to open.",
     "The servers run different game database patch levels (source",
@@ -3901,7 +3900,6 @@
     "This character has no customization library on record, so no cosmetic can be shown as Unlocked here.",
     "This claim already exceeds a limit for this map.",
     "This claim contains",
-    "This console is open over plain HTTP, so the package will talk to it unencrypted: anyone on the network path could read the player's relay token or alter commands. Open the console through HTTPS before downloading.",
     "This container does not accept these items, so they were skipped:",
     "This container does not accept this item, so it was skipped:",
     "This count is from the last load; use Reload to refresh it.",
@@ -4242,6 +4240,7 @@
     "Welcome",
     "Welcome to Dune Docker Console",
     "What Enabling and Disabling Does",
+    "What each authorized player has switched on since the server last granted them GM rights. Solid tags are read from the server at the player's last command; dashed tags are worked out from the commands they sent, so the game can clear them without a command (on death or travel, for example).",
     "What it needs",
     "What should this host do?",
     "What this feature unlocks",
@@ -4302,7 +4301,6 @@
     "across all maps",
     "actions selected",
     "after saving to load the changes.",
-    "all authorized players",
     "all customization sets",
     "allowed augment(s).",
     "already up to date, nothing was copied",
@@ -4414,7 +4412,6 @@
     "replaces this server's",
     "rows.",
     "s ago",
-    "s ago.",
     "s have",
     "sandworm.dune.Enabled",
     "saved — apply at the next battlegroup restart.",
@@ -4501,7 +4498,6 @@
     "· Total Building Pieces:",
     "· Total Placeables:",
     "· already on the allow-list",
-    "· relay connected",
     "· transferred before on",
     "× Uptime Event",
     "— restore it afterwards, with its passphrase.",
@@ -5082,18 +5078,6 @@
         ]
       }
     ],
-    ". Download a new package for this player above.": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 200,
-        "nearby": [
-          "No relay client from this player right now. Start the game with the latest client package (download above) and join the server; it checks in every two seconds.",
-          "An outdated or invalid client package is polling",
-          "Command categories",
-          "Search all commands…"
-        ]
-      }
-    ],
     ". Dune Docker keeps": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -5277,7 +5261,7 @@
     "· already on the allow-list": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 283,
+        "line": 282,
         "nearby": [
           "Add",
           "Unnamed character",
@@ -5343,18 +5327,6 @@
           "· Current",
           "· Offline",
           "Teleport X coordinate"
-        ]
-      }
-    ],
-    "· relay connected": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 192,
-        "nearby": [
-          "(online)",
-          "(offline)",
-          "Everyone on the allow-list",
-          "Relay connected — the player’s client checked in"
         ]
       }
     ],
@@ -5430,18 +5402,6 @@
         ]
       }
     ],
-    "(offline)": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 192,
-        "nearby": [
-          "No authorized players yet",
-          "(online)",
-          "· relay connected",
-          "Everyone on the allow-list"
-        ]
-      }
-    ],
     "(online — must log out before the import)": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
@@ -5473,16 +5433,6 @@
           "Importing to",
           "Change",
           "Search for the receiving player"
-        ]
-      },
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 192,
-        "nearby": [
-          "Target",
-          "No authorized players yet",
-          "(offline)",
-          "· relay connected"
         ]
       }
     ],
@@ -7280,6 +7230,18 @@
         ]
       }
     ],
+    "Active now": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 76,
+        "nearby": [
+          "No inventory limits",
+          "Speed boost",
+          "Refresh activity",
+          "What each authorized player has switched on since the server last granted them GM rights. Solid tags are read from the server at the player's last command; dashed tags are worked out from the commands they sent, so the game can clear them without a command (on death or travel, for example)."
+        ]
+      }
+    ],
     "Active Players": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
@@ -7397,7 +7359,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 278,
+        "line": 277,
         "nearby": [
           "e.g. A1B2C3D4E5F60718",
           "Check",
@@ -7435,18 +7397,6 @@
         ]
       }
     ],
-    "Add a player first": [
-      {
-        "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 195,
-        "nearby": [
-          "Each package is made for one player on the allow-list below and only works for that player. Do not pass it on.",
-          "Player",
-          "Preparing…",
-          "Download Client Files"
-        ]
-      }
-    ],
     "Add an item to this container": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
@@ -7480,7 +7430,7 @@
     "Add anyway": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 242,
+        "line": 232,
         "nearby": [
           "Client setup instructions (English)",
           "Add unknown FLS ID",
@@ -7668,9 +7618,9 @@
     "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 267,
+        "line": 266,
         "nearby": [
-          "Remove",
+          "Kick now",
           "Authorized players (FLS allow-list)",
           "Player FLS ID",
           "e.g. A1B2C3D4E5F60718"
@@ -7726,9 +7676,9 @@
     "Add unknown FLS ID": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 242,
+        "line": 232,
         "nearby": [
-          "This console is open over plain HTTP, so the package will talk to it unencrypted: anyone on the network path could read the player's relay token or alter commands. Open the console through HTTPS before downloading.",
+          "The client payload is not staged on this server yet (see the operator README).",
           "Client setup instructions (English)",
           "Add anyway",
           "Remove from allow-list"
@@ -8325,18 +8275,6 @@
         ]
       }
     ],
-    "Affects the world or other players": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 85,
-        "nearby": [
-          "all authorized players",
-          "Item",
-          "On",
-          "Off"
-        ]
-      }
-    ],
     "After": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -8509,18 +8447,6 @@
           "Recent Kills Rows",
           "killed",
           "Unknown Map"
-        ]
-      }
-    ],
-    "all authorized players": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 20,
-        "nearby": [
-          "Denied",
-          "Failed",
-          "Item",
-          "Affects the world or other players"
         ]
       }
     ],
@@ -9283,18 +9209,6 @@
         ]
       }
     ],
-    "An outdated or invalid client package is polling": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 200,
-        "nearby": [
-          "s ago.",
-          "No relay client from this player right now. Start the game with the latest client package (download above) and join the server; it checks in every two seconds.",
-          ". Download a new package for this player above.",
-          "Command categories"
-        ]
-      }
-    ],
     "Analyze Source Server": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
@@ -9610,16 +9524,6 @@
         ]
       },
       {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 158,
-        "nearby": [
-          "Apply GM command",
-          "Apply to all",
-          "Apply a command to a player or everyone",
-          "The console acts as the game master: pick an authorized player, choose a category and run any command of the in-game GM interface. The command is picked up by that player’s client within a few seconds and runs exactly like the matching button in the GM menu."
-        ]
-      },
-      {
         "file": "console/web/src/features/players/PlayerDetailTab.tsx",
         "line": 287,
         "nearby": [
@@ -9637,18 +9541,6 @@
           "allowed augment(s).",
           "Applying...",
           "Cancel"
-        ]
-      }
-    ],
-    "Apply a command to a player or everyone": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 178,
-        "nearby": [
-          "Apply to all",
-          "Apply",
-          "The console acts as the game master: pick an authorized player, choose a category and run any command of the in-game GM interface. The command is picked up by that player’s client within a few seconds and runs exactly like the matching button in the GM menu.",
-          "Requirements for the target: on the allow-list above, online, and running the client package (with the relay). The game only applies these commands to the player who issues them, so players without the client package cannot receive them. World commands (time, storms, …) run through the chosen player and affect the whole server; commands marked ⚠ ask for confirmation."
         ]
       }
     ],
@@ -9749,30 +9641,6 @@
         ]
       }
     ],
-    "Apply GM command": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 158,
-        "nearby": [
-          "Run",
-          "Apply GM command to everyone",
-          "Apply to all",
-          "Apply"
-        ]
-      }
-    ],
-    "Apply GM command to everyone": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 158,
-        "nearby": [
-          "Toggle",
-          "Run",
-          "Apply GM command",
-          "Apply to all"
-        ]
-      }
-    ],
     "Apply Landsraad Milestones": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
@@ -9852,18 +9720,6 @@
           "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved.",
           "Public Release",
           "Auto Updates Save Failed"
-        ]
-      }
-    ],
-    "Apply to all": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 158,
-        "nearby": [
-          "Apply GM command to everyone",
-          "Apply GM command",
-          "Apply",
-          "Apply a command to a player or everyone"
         ]
       }
     ],
@@ -10069,6 +9925,16 @@
           "In the world",
           "No base matches the filter.",
           "already up to date, nothing was copied"
+        ]
+      }
+    ],
+    "As last set": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 136,
+        "nearby": [
+          "None",
+          "Not read yet"
         ]
       }
     ],
@@ -10568,10 +10434,10 @@
     "Authorized players (FLS allow-list)": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 266,
+        "line": 265,
         "nearby": [
-          "Remove from allow-list",
-          "Remove",
+          "Kick from the server",
+          "Kick now",
           "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account.",
           "Player FLS ID"
         ]
@@ -15073,7 +14939,7 @@
     "Check": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 277,
+        "line": 276,
         "nearby": [
           "Player FLS ID",
           "e.g. A1B2C3D4E5F60718",
@@ -16352,22 +16218,22 @@
     "Client download & setup": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 189,
+        "line": 186,
         "nearby": [
           "These are the panels a whitelisted player sees in-game once the feature is active.",
           "Enlarged GM Interface panel",
-          "Each package is made for one player on the allow-list below and only works for that player. Do not pass it on.",
-          "Player"
+          "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.",
+          "Preparing…"
         ]
       }
     ],
     "Client setup instructions (English)": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 211,
+        "line": 200,
         "nearby": [
+          "files ·",
           "The client payload is not staged on this server yet (see the operator README).",
-          "This console is open over plain HTTP, so the package will talk to it unencrypted: anyone on the network path could read the player's relay token or alter commands. Open the console through HTTPS before downloading.",
           "Add unknown FLS ID",
           "Add anyway"
         ]
@@ -17181,15 +17047,15 @@
         ]
       }
     ],
-    "Command categories": [
+    "Command": [
       {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 206,
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 102,
         "nearby": [
-          "An outdated or invalid client package is polling",
-          ". Download a new package for this player above.",
-          "Search all commands…",
-          "Search commands"
+          "Player",
+          "Map",
+          "No GM commands have been logged yet.",
+          "Server"
         ]
       }
     ],
@@ -21298,6 +21164,18 @@
         ]
       }
     ],
+    "Demigod": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 18,
+        "nearby": [
+          "Fly",
+          "Ghost",
+          "Invisible to NPCs",
+          "Infinite durability"
+        ]
+      }
+    ],
     "Demote": [
       {
         "file": "console/web/src/features/guilds/GuildsPanel.tsx",
@@ -21329,18 +21207,6 @@
           "Already the lowest rank",
           "Cannot demote the leader",
           "Promote another member before removing the leader"
-        ]
-      }
-    ],
-    "Denied": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 14,
-        "nearby": [
-          "Received by client",
-          "Executed",
-          "Failed",
-          "all authorized players"
         ]
       }
     ],
@@ -22902,9 +22768,9 @@
     "Download Client Files": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 201,
+        "line": 191,
         "nearby": [
-          "Add a player first",
+          "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.",
           "Preparing…",
           "files ·",
           "The client payload is not staged on this server yet (see the operator README)."
@@ -23582,7 +23448,7 @@
     "e.g. A1B2C3D4E5F60718": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 271,
+        "line": 270,
         "nearby": [
           "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account.",
           "Player FLS ID",
@@ -23624,18 +23490,6 @@
           "queued",
           "Restart this map from the Maps tab",
           "Restarting"
-        ]
-      }
-    ],
-    "Each package is made for one player on the allow-list below and only works for that player. Do not pass it on.": [
-      {
-        "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 190,
-        "nearby": [
-          "Enlarged GM Interface panel",
-          "Client download & setup",
-          "Player",
-          "Add a player first"
         ]
       }
     ],
@@ -24529,7 +24383,7 @@
           "The nine GM Interface panels",
           "These are the panels a whitelisted player sees in-game once the feature is active.",
           "Client download & setup",
-          "Each package is made for one player on the allow-list below and only works for that player. Do not pass it on."
+          "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package."
         ]
       }
     ],
@@ -24981,18 +24835,6 @@
         ]
       }
     ],
-    "Everyone on the allow-list": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 193,
-        "nearby": [
-          "(offline)",
-          "· relay connected",
-          "Relay connected — the player’s client checked in",
-          "s ago."
-        ]
-      }
-    ],
     "Everyone on the Internet": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -25210,17 +25052,6 @@
           "Exchange",
           "About Exchange Selection",
           "No Exchanges Found"
-        ]
-      }
-    ],
-    "Executed": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 13,
-        "nearby": [
-          "Received by client",
-          "Denied",
-          "Failed"
         ]
       }
     ],
@@ -26071,12 +25902,12 @@
     "files ·": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 204,
+        "line": 194,
         "nearby": [
           "Preparing…",
           "Download Client Files",
           "The client payload is not staged on this server yet (see the operator README).",
-          "This console is open over plain HTTP, so the package will talk to it unencrypted: anyone on the network path could read the player's relay token or alter commands. Open the console through HTTPS before downloading."
+          "Client setup instructions (English)"
         ]
       }
     ],
@@ -27077,6 +26908,18 @@
         ]
       }
     ],
+    "Fly": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 16,
+        "nearby": [
+          "Infinite ammo, no reload",
+          "God mode",
+          "Ghost",
+          "Demigod"
+        ]
+      }
+    ],
     "Follows Always On": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -27431,6 +27274,18 @@
           "Close",
           "Teleport is available only when an online player is already inside this running partition.",
           "Teleport"
+        ]
+      }
+    ],
+    "Free building": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 21,
+        "nearby": [
+          "Invisible to NPCs",
+          "Infinite durability",
+          "No cooldowns",
+          "No thirst"
         ]
       }
     ],
@@ -28305,6 +28160,18 @@
         ]
       }
     ],
+    "Ghost": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 17,
+        "nearby": [
+          "God mode",
+          "Fly",
+          "Demigod",
+          "Invisible to NPCs"
+        ]
+      }
+    ],
     "GitHub": [
       {
         "file": "console/web/src/components/SetupWizard.tsx",
@@ -28508,6 +28375,18 @@
         ]
       }
     ],
+    "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.": [
+      {
+        "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
+        "line": 187,
+        "nearby": [
+          "Enlarged GM Interface panel",
+          "Client download & setup",
+          "Preparing…",
+          "Download Client Files"
+        ]
+      }
+    ],
     "Give selected data to the existing character": [
       {
         "file": "console/web/src/features/backups/ServerTransferImport.tsx",
@@ -28669,6 +28548,18 @@
           "and sign in.",
           "Copy the token and paste it here.",
           "Token"
+        ]
+      }
+    ],
+    "God mode": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 15,
+        "nearby": [
+          "Infinite ammo",
+          "Infinite ammo, no reload",
+          "Fly",
+          "Ghost"
         ]
       }
     ],
@@ -30794,6 +30685,42 @@
         ]
       }
     ],
+    "Infinite ammo": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 10,
+        "nearby": [
+          "No stamina cost",
+          "No power cost",
+          "Infinite ammo, no reload",
+          "God mode"
+        ]
+      }
+    ],
+    "Infinite ammo, no reload": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 11,
+        "nearby": [
+          "No power cost",
+          "Infinite ammo",
+          "God mode",
+          "Fly"
+        ]
+      }
+    ],
+    "Infinite durability": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 20,
+        "nearby": [
+          "Demigod",
+          "Invisible to NPCs",
+          "Free building",
+          "No cooldowns"
+        ]
+      }
+    ],
     "Info": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -31353,6 +31280,18 @@
         ]
       }
     ],
+    "Invisible to NPCs": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 19,
+        "nearby": [
+          "Ghost",
+          "Demigod",
+          "Infinite durability",
+          "Free building"
+        ]
+      }
+    ],
     "IP Monitor": [
       {
         "file": "console/web/src/features/adminTools/AdminToolsPanel.tsx",
@@ -31584,16 +31523,6 @@
           "no place in the grid — a duplicate or out-of-range slot number.",
           "Slot",
           "Qty"
-        ]
-      },
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 50,
-        "nearby": [
-          "Failed",
-          "all authorized players",
-          "Affects the world or other players",
-          "On"
         ]
       },
       {
@@ -32438,6 +32367,30 @@
           "Hydrated online players",
           "Grant command",
           "RabbitMQ command"
+        ]
+      }
+    ],
+    "Kick from the server": [
+      {
+        "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
+        "line": 254,
+        "nearby": [
+          "Remove from allow-list",
+          "Remove",
+          "Kick now",
+          "Authorized players (FLS allow-list)"
+        ]
+      }
+    ],
+    "Kick now": [
+      {
+        "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
+        "line": 254,
+        "nearby": [
+          "Remove",
+          "Kick from the server",
+          "Authorized players (FLS allow-list)",
+          "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account."
         ]
       }
     ],
@@ -35583,6 +35536,16 @@
         ]
       },
       {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 102,
+        "nearby": [
+          "Time",
+          "Player",
+          "Command",
+          "No GM commands have been logged yet."
+        ]
+      },
+      {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
         "line": 282,
         "nearby": [
@@ -38179,17 +38142,6 @@
         ]
       }
     ],
-    "No authorized players yet": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 191,
-        "nearby": [
-          "Target",
-          "(online)",
-          "(offline)"
-        ]
-      }
-    ],
     "No banned players were found.": [
       {
         "file": "console/web/src/features/players/PlayersPanel.tsx",
@@ -38370,7 +38322,7 @@
     "No character with this FLS ID has joined this server. You can still add it with “Add”.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 284,
+        "line": 283,
         "nearby": [
           "Unnamed character",
           "· already on the allow-list",
@@ -38449,28 +38401,6 @@
         ]
       }
     ],
-    "No command matches “": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 221,
-        "nearby": [
-          "Search all commands…",
-          "Search commands",
-          "Recent commands",
-          "No commands sent yet."
-        ]
-      }
-    ],
-    "No commands sent yet.": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 233,
-        "nearby": [
-          "No command matches “",
-          "Recent commands"
-        ]
-      }
-    ],
     "No community addons are listed yet.": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
@@ -38516,6 +38446,18 @@
           "Show all {count0} items",
           "No storage at this base.",
           "container"
+        ]
+      }
+    ],
+    "No cooldowns": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 22,
+        "nearby": [
+          "Infinite durability",
+          "Free building",
+          "No thirst",
+          "No inventory limits"
         ]
       }
     ],
@@ -38707,6 +38649,18 @@
         ]
       }
     ],
+    "No GM commands have been logged yet.": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 103,
+        "nearby": [
+          "Map",
+          "Command",
+          "Server",
+          "None"
+        ]
+      }
+    ],
     "No guild membership required.": [
       {
         "file": "console/web/src/features/players/PlayerFactionAssignment.tsx",
@@ -38750,6 +38704,18 @@
           "Clear",
           "No inventory items match this filter.",
           "No character actions have been recorded in this layout yet."
+        ]
+      }
+    ],
+    "No inventory limits": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 24,
+        "nearby": [
+          "No cooldowns",
+          "No thirst",
+          "Speed boost",
+          "Active now"
         ]
       }
     ],
@@ -39284,6 +39250,15 @@
     ],
     "No players are authorized yet.": [
       {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 87,
+        "nearby": [
+          "What each authorized player has switched on since the server last granted them GM rights. Solid tags are read from the server at the player's last command; dashed tags are worked out from the commands they sent, so the game can clear them without a command (on death or travel, for example).",
+          "The server gate is not installed, so there is no GM activity to show.",
+          "Recent GM commands"
+        ]
+      },
+      {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
         "line": 290,
         "nearby": [
@@ -39392,6 +39367,17 @@
           "Not sent yet",
           "Missed while offline",
           "Sending..."
+        ]
+      }
+    ],
+    "No power cost": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 9,
+        "nearby": [
+          "No stamina cost",
+          "Infinite ammo",
+          "Infinite ammo, no reload"
         ]
       }
     ],
@@ -39521,18 +39507,6 @@
           "Restores the selected character's saved data while preserving the current Funcom identity. A safety backup and Sietch restart are included.",
           "Deleted character to recover",
           "Items ·"
-        ]
-      }
-    ],
-    "No relay client from this player right now. Start the game with the latest client package (download above) and join the server; it checks in every two seconds.": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 198,
-        "nearby": [
-          "Relay connected — the player’s client checked in",
-          "s ago.",
-          "An outdated or invalid client package is polling",
-          ". Download a new package for this player above."
         ]
       }
     ],
@@ -39721,6 +39695,16 @@
         ]
       }
     ],
+    "No stamina cost": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 8,
+        "nearby": [
+          "No power cost",
+          "Infinite ammo"
+        ]
+      }
+    ],
     "No storage at this base.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
@@ -39775,6 +39759,18 @@
           "Table Preview",
           "Loading table page...",
           "Preview failed:"
+        ]
+      }
+    ],
+    "No thirst": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 23,
+        "nearby": [
+          "Free building",
+          "No cooldowns",
+          "No inventory limits",
+          "Speed boost"
         ]
       }
     ],
@@ -39977,6 +39973,24 @@
           "Save",
           "Enabled",
           "Disabled"
+        ]
+      },
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 132,
+        "nearby": [
+          "No GM commands have been logged yet.",
+          "Server",
+          "Not read yet",
+          "As last set"
+        ]
+      },
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 137,
+        "nearby": [
+          "Not read yet",
+          "As last set"
         ]
       },
       {
@@ -40315,6 +40329,17 @@
           "The SSH connection works, but the AMP database does not answer. Check that the AMP instance is running, or enter its database port by hand.",
           "Both servers run the same game database patch level (",
           "patches)."
+        ]
+      }
+    ],
+    "Not read yet": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 132,
+        "nearby": [
+          "Server",
+          "None",
+          "As last set"
         ]
       }
     ],
@@ -40762,18 +40787,6 @@
         ]
       }
     ],
-    "Off": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 94,
-        "nearby": [
-          "Affects the world or other players",
-          "On",
-          "Toggle",
-          "Run"
-        ]
-      }
-    ],
     "OFF": [
       {
         "file": "console/web/src/features/server/ServerPanels.tsx",
@@ -41030,16 +41043,6 @@
       }
     ],
     "On": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 93,
-        "nearby": [
-          "Item",
-          "Affects the world or other players",
-          "Off",
-          "Toggle"
-        ]
-      },
       {
         "file": "console/web/src/features/exchange/BotItemsTab.tsx",
         "line": 463,
@@ -44120,7 +44123,7 @@
     "Player FLS ID": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 270,
+        "line": 269,
         "nearby": [
           "Authorized players (FLS allow-list)",
           "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account.",
@@ -45020,10 +45023,10 @@
     "Preparing…": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 201,
+        "line": 191,
         "nearby": [
-          "Player",
-          "Add a player first",
+          "Client download & setup",
+          "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.",
           "Download Client Files",
           "files ·"
         ]
@@ -46863,24 +46866,23 @@
         ]
       }
     ],
-    "Received by client": [
+    "Recent GM commands": [
       {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 12,
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 98,
         "nearby": [
-          "Executed",
-          "Denied"
+          "The server gate is not installed, so there is no GM activity to show.",
+          "No players are authorized yet.",
+          "Time"
         ]
-      }
-    ],
-    "Recent commands": [
+      },
       {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 232,
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 101,
         "nearby": [
-          "Search commands",
-          "No command matches “",
-          "No commands sent yet."
+          "No players are authorized yet.",
+          "Time",
+          "Player"
         ]
       }
     ],
@@ -47784,6 +47786,18 @@
         ]
       }
     ],
+    "Refresh activity": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 77,
+        "nearby": [
+          "Speed boost",
+          "Active now",
+          "What each authorized player has switched on since the server last granted them GM rights. Solid tags are read from the server at the player's last command; dashed tags are worked out from the commands they sent, so the game can clear them without a command (on death or travel, for example).",
+          "The server gate is not installed, so there is no GM activity to show."
+        ]
+      }
+    ],
     "Refresh Activity": [
       {
         "file": "console/web/src/features/serverActivity/ServerActivityPanel.tsx",
@@ -48308,18 +48322,6 @@
         ]
       }
     ],
-    "Relay connected — the player’s client checked in": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 197,
-        "nearby": [
-          "· relay connected",
-          "Everyone on the allow-list",
-          "s ago.",
-          "No relay client from this player right now. Start the game with the latest client package (download above) and join the server; it checks in every two seconds."
-        ]
-      }
-    ],
     "Relinking restored characters to current Docker player identities.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -48566,12 +48568,12 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 254,
+        "line": 248,
         "nearby": [
           "Add anyway",
           "Remove from allow-list",
-          "Authorized players (FLS allow-list)",
-          "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account."
+          "Kick from the server",
+          "Kick now"
         ]
       }
     ],
@@ -48599,12 +48601,12 @@
     "Remove from allow-list": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 254,
+        "line": 248,
         "nearby": [
           "Add unknown FLS ID",
           "Add anyway",
           "Remove",
-          "Authorized players (FLS allow-list)"
+          "Kick from the server"
         ]
       }
     ],
@@ -49343,18 +49345,6 @@
           "Nullable",
           "No matching tables found.",
           "Type"
-        ]
-      }
-    ],
-    "Requirements for the target: on the allow-list above, online, and running the client package (with the relay). The game only applies these commands to the player who issues them, so players without the client package cannot receive them. World commands (time, storms, …) run through the chosen player and affect the whole server; commands marked ⚠ ask for confirmation.": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 184,
-        "nearby": [
-          "Apply a command to a player or everyone",
-          "The console acts as the game master: pick an authorized player, choose a category and run any command of the in-game GM interface. The command is picked up by that player’s client within a few seconds and runs exactly like the matching button in the GM menu.",
-          "The server gate is not active right now, so commands will be denied until it is.",
-          "Target"
         ]
       }
     ],
@@ -51921,18 +51911,6 @@
         ]
       }
     ],
-    "Run": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 95,
-        "nearby": [
-          "Off",
-          "Toggle",
-          "Apply GM command to everyone",
-          "Apply GM command"
-        ]
-      }
-    ],
     "Run a buyback sweep or Refresh log (dry-run) to classify player sell listings.": [
       {
         "file": "console/web/src/features/exchange/MarketBotOverlay.tsx",
@@ -52304,18 +52282,6 @@
           "Map configuration is being updated.",
           "Empty for none",
           "Settings schema is loading."
-        ]
-      }
-    ],
-    "s ago.": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 197,
-        "nearby": [
-          "Everyone on the allow-list",
-          "Relay connected — the player’s client checked in",
-          "No relay client from this player right now. Start the game with the latest client package (download above) and join the server; it checks in every two seconds.",
-          "An outdated or invalid client package is polling"
         ]
       }
     ],
@@ -54342,18 +54308,6 @@
         ]
       }
     ],
-    "Search all commands…": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 217,
-        "nearby": [
-          ". Download a new package for this player above.",
-          "Command categories",
-          "Search commands",
-          "No command matches “"
-        ]
-      }
-    ],
     "Search all modifiers": [
       {
         "file": "console/web/src/features/maps/MapsPanel.tsx",
@@ -54489,18 +54443,6 @@
           "Preview failed:",
           "Search",
           "Clear"
-        ]
-      }
-    ],
-    "Search commands": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 217,
-        "nearby": [
-          "Command categories",
-          "Search all commands…",
-          "No command matches “",
-          "Recent commands"
         ]
       }
     ],
@@ -55743,6 +55685,16 @@
           "Players",
           "Sietches",
           "Storage"
+        ]
+      },
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 131,
+        "nearby": [
+          "Command",
+          "No GM commands have been logged yet.",
+          "None",
+          "Not read yet"
         ]
       }
     ],
@@ -58519,6 +58471,18 @@
         ]
       }
     ],
+    "Speed boost": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 25,
+        "nearby": [
+          "No thirst",
+          "No inventory limits",
+          "Active now",
+          "Refresh activity"
+        ]
+      }
+    ],
     "Spice Addiction": [
       {
         "file": "console/web/src/features/players/PlayerSummary.tsx",
@@ -60359,24 +60323,6 @@
           "Nothing is written yet. Press Save to apply, or Discard Changes to undo.",
           "Maps & Sietches"
         ]
-      },
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 189,
-        "nearby": [
-          "Requirements for the target: on the allow-list above, online, and running the client package (with the relay). The game only applies these commands to the player who issues them, so players without the client package cannot receive them. World commands (time, storms, …) run through the chosen player and affect the whole server; commands marked ⚠ ask for confirmation.",
-          "The server gate is not active right now, so commands will be denied until it is.",
-          "No authorized players yet"
-        ]
-      },
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 190,
-        "nearby": [
-          "The server gate is not active right now, so commands will be denied until it is.",
-          "No authorized players yet",
-          "(online)"
-        ]
       }
     ],
     "Task": [
@@ -61197,24 +61143,12 @@
     "The client payload is not staged on this server yet (see the operator README).": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 205,
+        "line": 195,
         "nearby": [
           "Download Client Files",
           "files ·",
-          "This console is open over plain HTTP, so the package will talk to it unencrypted: anyone on the network path could read the player's relay token or alter commands. Open the console through HTTPS before downloading.",
-          "Client setup instructions (English)"
-        ]
-      }
-    ],
-    "The console acts as the game master: pick an authorized player, choose a category and run any command of the in-game GM interface. The command is picked up by that player’s client within a few seconds and runs exactly like the matching button in the GM menu.": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 180,
-        "nearby": [
-          "Apply",
-          "Apply a command to a player or everyone",
-          "Requirements for the target: on the allow-list above, online, and running the client package (with the relay). The game only applies these commands to the player who issues them, so players without the client package cannot receive them. World commands (time, storms, …) run through the chosen player and affect the whole server; commands marked ⚠ ask for confirmation.",
-          "The server gate is not active right now, so commands will be denied until it is."
+          "Client setup instructions (English)",
+          "Add unknown FLS ID"
         ]
       }
     ],
@@ -62203,14 +62137,15 @@
         ]
       }
     ],
-    "The server gate is not active right now, so commands will be denied until it is.": [
+    "The server gate is not installed, so there is no GM activity to show.": [
       {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 188,
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 84,
         "nearby": [
-          "The console acts as the game master: pick an authorized player, choose a category and run any command of the in-game GM interface. The command is picked up by that player’s client within a few seconds and runs exactly like the matching button in the GM menu.",
-          "Requirements for the target: on the allow-list above, online, and running the client package (with the relay). The game only applies these commands to the player who issues them, so players without the client package cannot receive them. World commands (time, storms, …) run through the chosen player and affect the whole server; commands marked ⚠ ask for confirmation.",
-          "Target"
+          "Refresh activity",
+          "What each authorized player has switched on since the server last granted them GM rights. Solid tags are read from the server at the player's last command; dashed tags are worked out from the commands they sent, so the game can clear them without a command (on death or travel, for example).",
+          "No players are authorized yet.",
+          "Recent GM commands"
         ]
       }
     ],
@@ -62811,18 +62746,6 @@
         ]
       }
     ],
-    "This console is open over plain HTTP, so the package will talk to it unencrypted: anyone on the network path could read the player's relay token or alter commands. Open the console through HTTPS before downloading.": [
-      {
-        "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 207,
-        "nearby": [
-          "files ·",
-          "The client payload is not staged on this server yet (see the operator README).",
-          "Client setup instructions (English)",
-          "Add unknown FLS ID"
-        ]
-      }
-    ],
     "This container does not accept these items, so they were skipped:": [
       {
         "file": "console/web/src/features/bases/notAccepted.ts",
@@ -63394,6 +63317,15 @@
           "Timezone",
           "Send On"
         ]
+      },
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 102,
+        "nearby": [
+          "Recent GM commands",
+          "Player",
+          "Map"
+        ]
       }
     ],
     "time unavailable": [
@@ -63516,18 +63448,6 @@
           "parallel start",
           "GB of its",
           "GB RAM."
-        ]
-      }
-    ],
-    "Toggle": [
-      {
-        "file": "console/web/src/features/experimental/GmCommandConsole.tsx",
-        "line": 95,
-        "nearby": [
-          "On",
-          "Off",
-          "Run",
-          "Apply GM command to everyone"
         ]
       }
     ],
@@ -65111,7 +65031,7 @@
     "Unnamed character": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 283,
+        "line": 282,
         "nearby": [
           "Check",
           "Add",
@@ -67694,6 +67614,18 @@
           "Community Project · Led by RedBlink",
           "Run and manage your Dune: Awakening self-hosted Docker server from a browser. The console guides the first setup, then gives you the tools to manage maps, players, updates, backups, and admin work in one place.",
           "GitHub"
+        ]
+      }
+    ],
+    "What each authorized player has switched on since the server last granted them GM rights. Solid tags are read from the server at the player's last command; dashed tags are worked out from the commands they sent, so the game can clear them without a command (on death or travel, for example).": [
+      {
+        "file": "console/web/src/features/experimental/GmActivity.tsx",
+        "line": 81,
+        "nearby": [
+          "Active now",
+          "Refresh activity",
+          "The server gate is not installed, so there is no GM activity to show.",
+          "No players are authorized yet."
         ]
       }
     ],
