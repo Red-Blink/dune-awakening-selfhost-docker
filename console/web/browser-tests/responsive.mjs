@@ -15,6 +15,7 @@ async function checkCommunityButtons(page) {
   assert.ok(buttons.every(button=>button.weight==='400'),'community labels use normal font weight');
 }
 let firstRun = false;
+let cargoRefillQueued = false;
 try {
   const page = await browser.newPage({ hasTouch: true });
   const errors = [];
@@ -62,6 +63,15 @@ try {
       if (url.pathname === '/api/care-package/config') body = {enabled:false,version:'starter',activeKitId:'starter',autoGrantKitId:'starter',kits:[{id:'starter',name:'Starter Package',items:[{itemName:'Plant Fiber',itemId:'PlantFiber',quantity:100}],xp:100}],items:[],xp:100,allowRepeatGrants:false,autoGrantEnabled:false,autoGrantIntervalSeconds:60,grantWhen:'first_online',autoGrantRules:[]};
       if (url.pathname === '/api/exchange/market/items') body = {capabilities:{exchangeMarket:true},rows:[{templateId:'FixtureWeapon',displayName:'Advanced Desert Infantry Weapon',category:'ranked_weapons',qualityLevel:3,price:123456789,listings:2,enabled:true,overridden:false,isNew:false,unsafe:false}]};
       if (url.pathname === '/api/bases') body = { rows: [{base_id:'6001',name:'Southern Basin Crafting Outpost',owner_name:'Desert Explorer With A Long Name',base_type:'Advanced Sub-Fief',shared_with:[],map:'HaggaBasin',partition_id:1,piece_count:10000,placeable_count:1200,generatorCount:3,generatorRuntimeSeconds:360000,generators:[]}], totalCount:1, totalBases:1, capabilities:{bases:true,baseDelete:true,baseDeleteQueue:true,generatorRefillQueue:true,waterRefillQueue:true,baseChildAccessQueue:true} };
+      if (url.pathname === '/api/bases/6001/water') body = {
+        supported: true, containers: [{ type: 'waterTower', name: 'Water Tower', count: 12, stored: 3345667, capacity: 9000000, percent: 37.2 }],
+        waterCargo: [{ vehicleId: 5002, name: 'Carrier Water Container', stored: 0, capacity: 3000000, percent: 0, canManage: true, queued: cargoRefillQueued, autoRefillEnabled: false }]
+      };
+      if (url.pathname === '/api/bases/6001/water-cargo/5002') {
+        assert.equal(route.request().postDataJSON().operation, 'refill');
+        cargoRefillQueued = true;
+        body = { supported: true, result: { ok: true, queued: true } };
+      }
       if(['/api/bases/pending-refills','/api/bases/pending-water-refills','/api/bases/pending-deletes','/api/bases/pending-child-access'].includes(url.pathname)) body={supported:true,total:1,pending:[{baseId:'6001',map:'HaggaBasin',partitionId:1,queuedAt:new Date().toISOString(),updates:[{actorId:'100',accessLevel:1}]}],byTarget:[]};
       if (url.pathname.includes('/updates/check-')) body = { task: { id: 'fixture', status: 'succeeded', logLines: [], warnings: [] } };
       return route.fulfill({ json: body });
@@ -225,6 +235,34 @@ try {
         for(const [a,b]of pairs)assert.ok(Math.abs(a-b)<=2,'adjacent action buttons match height when captions wrap');
       }
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${tab} fits ${width}px`);
+    }
+    if (tab === 'Bases') {
+      await page.getByRole('button', { name: 'Show details for Southern Basin Crafting Outpost' }).click();
+      await page.getByRole('tab', { name: 'Water', exact: true }).click();
+      const cargo = page.getByRole('region', { name: 'Vehicle Water Cargo' });
+      const toggle = cargo.locator('label').filter({ hasText: 'Auto-Refill Cargo' });
+      for (const actionName of ['Fill Cargo', 'Cancel Queued Refill']) {
+        const action = cargo.getByRole('button', { name: actionName, exact: true });
+        await action.waitFor();
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height });
+          const [switchBox, actionBox] = await Promise.all([toggle.boundingBox(), action.boundingBox()]);
+          if (actionBox.y < switchBox.y + switchBox.height) {
+            const centerGap = Math.abs((switchBox.y + switchBox.height / 2) - (actionBox.y + actionBox.height / 2));
+            assert.ok(centerGap <= 1, `${actionName} aligns with the cargo switch at ${width}px`);
+          } else {
+            assert.ok(width <= 390 || actionName === 'Cancel Queued Refill', 'Fill Cargo fits beside the switch except at narrow widths');
+          }
+          for (const control of [toggle, action]) {
+            assert.ok(await control.evaluate(element => {
+              const bounds = element.getBoundingClientRect();
+              const card = element.closest('.bases-card').getBoundingClientRect();
+              return bounds.left >= card.left && bounds.right <= card.right + 1;
+            }), `cargo control fits its card at ${width}px`);
+          }
+        }
+        if (actionName === 'Fill Cargo') await action.click();
+      }
     }
     if(tab==='Players'){
       await page.getByText('Desert Explorer With A Long Name',{exact:true}).first().click();

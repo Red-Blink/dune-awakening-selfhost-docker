@@ -6380,6 +6380,10 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
 .bases-card-grid.bases-water-cards {
   align-items: start;
 }
+.bases-water-cards .bases-auto-refill {
+  align-items: center;
+  gap: 8px;
+}
 .bases-uptime-event-inline {
   display: inline-flex;
   align-items: center;
