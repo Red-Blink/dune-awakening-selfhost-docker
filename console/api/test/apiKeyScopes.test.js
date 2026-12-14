@@ -189,6 +189,11 @@ test("the key tier is not operator-controlled", () => {
 // `bases:refill-generators` were all written into it while existing only in an
 // actions.js header comment. Nothing about a hand-maintained table stops that,
 // so this asserts the shipped doc against scopeCatalog() directly.
+test("editing vehicle augments requires an explicit key grant", () => {
+  assert.equal(scopeAllowsAction("vehicles", "write", "vehicles:augment"), false);
+  assert.equal(scopeAllowsAction("vehicles", ["vehicles:augment"], "vehicles:augment"), true);
+});
+
 test("the documented scope table matches the actual catalog", () => {
   const docPath = join(dirname(fileURLToPath(import.meta.url)), "../../../docs/console/api-keys.md");
   const doc = readFileSync(docPath, "utf8");

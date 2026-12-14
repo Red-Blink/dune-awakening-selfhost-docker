@@ -758,6 +758,7 @@ tab can offer a retry only where retrying could actually help.
 | GET | `/api/players/{playerId}/vehicles` | List the selected player's owned and shared vehicles using the same vehicle details. Accepts the same optional `?access=owner\|coowner` filter and 200-row cap | `playerId`, `access?` (`owner`\|`coowner`) |
 | GET | `/api/vehicles/{vehicleId}/permissions` | Get a vehicle's permission roster (Owner, Co-Owners, Associates) plus the detected system custodian | `vehicleId` |
 | PUT | `/api/vehicles/{vehicleId}/permissions` | Replace a vehicle's permission roster | `vehicleId`, `entries[]` (`playerId`, `rank`) |
+| PUT | `/api/vehicles/{vehicleId}/modules/{moduleId}/augments` | Set the augments on a compatible deployed power supply. Requires `vehicles:augment`, an offline owner and `{ confirmation: "EDIT VEHICLE AUGMENTS" }`. Takes a database backup and restarts the map if it was running. | `vehicleId`, `moduleId`, `augments[]`, `expectedAugments[]` (the currently installed IDs), `augmentQuality?` |
 | POST | `/api/vehicles/{vehicleId}/system-custodian` | Transfer ownership to the Server or detected GM system custodian while preserving the roster; provisions Server when no custodian exists | `vehicleId` |
 | GET | `/api/vehicles/permission-candidates` | Search players eligible to be added to a vehicle roster | `q?`, `limit?` |
 | GET | `/api/vehicles/{vehicleId}/appearance` | Read-only: the vehicle's look (paint) and a count of parts per dye. See [Appearance](#appearance-read-only-routes-for-players-vehicles-and-bases) | `vehicleId` |
