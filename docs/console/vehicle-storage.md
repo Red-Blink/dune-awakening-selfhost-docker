@@ -21,6 +21,18 @@ The water level is saved in
 `dune.vehicle_modules.stats.FVehicleModuleWaterStorageStats[1].CurrentWater`
 in milliliters. Base water and item cargo use separate fields.
 
+## Power supply augments
+
+Expand a vehicle in **Vehicles** and open **Components** to see the augments
+installed on its power supply. Operators with the `vehicles:augment`
+permission can open **Edit Augments** on a supported power supply fitted to a
+claimed, deployed vehicle.
+
+The owner must be offline and have the Crafting keystones for any slots used
+by newly added augments. Saving keeps the grade and rolls of retained
+augments, and backs up the database before changing the part. If the map is
+running, the Console stops and restarts it, disconnecting players on that map.
+
 ## What the button does
 
 When a vehicle has a storage module fitted, the Components tab header carries a

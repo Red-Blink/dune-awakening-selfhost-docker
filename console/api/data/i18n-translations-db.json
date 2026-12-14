@@ -4469,7 +4469,12 @@
     "Fill Cargo",
     "Refill queued until the map stops.",
     "Vehicle Water Cargo",
-    "You have unsaved Landsraad changes."
+    "You have unsaved Landsraad changes.",
+    "Edit Augments",
+    "Grade for New Augments",
+    "Save Augments",
+    "Saving Augments…",
+    "The owner must be offline. Saving creates a backup and restarts the vehicle’s map if it is running, disconnecting everyone on that map."
   ],
   "translations": {
     "FR": {

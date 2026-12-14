@@ -1235,6 +1235,7 @@
     "Ecolabs",
     "Economy",
     "Edit",
+    "Edit Augments",
     "Edit Base Backup",
     "Edit Inventory Item",
     "Edit JSON",
@@ -1589,6 +1590,7 @@
     "Go to self-hosting and create a token.",
     "Grade",
     "Grade 0 items and Grade 0 physical schematics use the live grant path and require the player to be online. Item Grades 1-5, ranked schematics, standalone augments, and pre-augmented items use database grants; relog after granting to an online player.",
+    "Grade for New Augments",
     "Grant",
     "Grant All",
     "Grant All Keystones",
@@ -3130,6 +3132,7 @@
     "Save And Move",
     "Save And Restart",
     "Save And Restart Console",
+    "Save Augments",
     "Save Auto Updates",
     "Save Buyback Schedule",
     "Save Changes",
@@ -3179,6 +3182,7 @@
     "Saved/Config/LinuxServer/ServerCustomSettings.ini",
     "Saving",
     "Saving Always On Worlds",
+    "Saving Augments…",
     "Saving Auto Grant...",
     "Saving Auto Updates",
     "Saving Automatic Backup Settings...",
@@ -3759,6 +3763,7 @@
     "The newest page refreshes every five seconds. Whispers are never collected. Faction and party are not supported yet.",
     "The owner is not on this server. Create the owner's character too, or import the base without an owner.",
     "The owner is not on this server: select the owner's character too, or choose no owner.",
+    "The owner must be offline. Saving creates a backup and restarts the vehicle’s map if it is running, disconnecting everyone on that map.",
     "The passphrase must be at least 12 characters.",
     "The passphrase must use at least 5 different characters.",
     "The passphrase opened the archive. Review what it would replace below, then apply.",
@@ -6667,7 +6672,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 22,
+        "line": 23,
         "nearby": [
           "Vehicle",
           "Type",
@@ -10142,7 +10147,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 213,
+        "line": 214,
         "nearby": [
           "Durability not reported",
           "Estimated",
@@ -13396,7 +13401,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 338,
+        "line": 340,
         "nearby": [
           "Augments",
           "Delete queued — applies when this map next restarts or stops",
@@ -17028,7 +17033,7 @@
     "component": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 382,
+        "line": 384,
         "nearby": [
           "Delete Stored Vehicle",
           "Delete Vehicle",
@@ -17050,7 +17055,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 408,
+        "line": 412,
         "nearby": [
           "View Contents",
           "No components fitted.",
@@ -18822,7 +18827,7 @@
     "current": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 92,
+        "line": 93,
         "nearby": [
           "var(--danger)",
           "Current value is known; maximum capacity is unavailable.",
@@ -18939,7 +18944,7 @@
     "Current value is known; maximum capacity is unavailable.": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 92,
+        "line": 93,
         "nearby": [
           "var(--warning)",
           "var(--danger)",
@@ -19877,7 +19882,7 @@
     "DeepDesert_1": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 106,
+        "line": 107,
         "nearby": [
           "Estimated",
           "Survival_1",
@@ -20410,7 +20415,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 334,
+        "line": 336,
         "nearby": [
           "Estimated",
           "Augments",
@@ -20553,7 +20558,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 346,
+        "line": 348,
         "nearby": [
           "Delete queued — applies when this map next restarts or stops",
           "Cancel Queued Delete",
@@ -20662,7 +20667,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 346,
+        "line": 348,
         "nearby": [
           "Cancel Queued Delete",
           "Delete Stored Vehicle",
@@ -23007,7 +23012,7 @@
     "Durability not reported": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 209,
+        "line": 210,
         "nearby": [
           "Transfer Interrupted",
           "Unassigned",
@@ -23303,6 +23308,16 @@
           "No columns found.",
           "No matching rows found.",
           "This table has no rows to preview."
+        ]
+      }
+    ],
+    "Edit Augments": [
+      {
+        "file": "console/web/src/features/vehicles/VehiclePsuAugmentEditor.tsx",
+        "line": 69,
+        "nearby": [
+          "Save Augments",
+          "Cancel"
         ]
       }
     ],
@@ -24276,7 +24291,7 @@
     "Estimated": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 98,
+        "line": 99,
         "nearby": [
           "current",
           "Estimated from multiple observed vehicles with the same component type.",
@@ -24286,7 +24301,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 210,
+        "line": 211,
         "nearby": [
           "Unassigned",
           "Durability not reported",
@@ -24298,7 +24313,7 @@
     "Estimated from multiple observed vehicles with the same component type.": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 96,
+        "line": 97,
         "nearby": [
           "Current value is known; maximum capacity is unavailable.",
           "current",
@@ -26934,7 +26949,7 @@
     "Fuel": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 26,
+        "line": 27,
         "nearby": [
           "Shared With",
           "Lowest Condition",
@@ -28204,6 +28219,17 @@
           "Add Item",
           "Preview",
           "Item Name"
+        ]
+      }
+    ],
+    "Grade for New Augments": [
+      {
+        "file": "console/web/src/features/vehicles/VehiclePsuAugmentEditor.tsx",
+        "line": 57,
+        "nearby": [
+          "The owner must be offline. Saving creates a backup and restarts the vehicle’s map if it is running, disconnecting everyone on that map.",
+          "Saving Augments…",
+          "Save Augments"
         ]
       }
     ],
@@ -29997,7 +30023,7 @@
     "In Transit": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 112,
+        "line": 113,
         "nearby": [
           "Survival_1",
           "DeepDesert_1",
@@ -34403,7 +34429,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 27,
+        "line": 28,
         "nearby": [
           "Lowest Condition",
           "Fuel",
@@ -34613,7 +34639,7 @@
     "Lowest Condition": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 25,
+        "line": 26,
         "nearby": [
           "Owner",
           "Shared With",
@@ -37753,7 +37779,7 @@
     "No components fitted.": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 392,
+        "line": 394,
         "nearby": [
           "component",
           "View Contents",
@@ -41463,7 +41489,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 23,
+        "line": 24,
         "nearby": [
           "Type",
           "Access",
@@ -42751,7 +42777,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 416,
+        "line": 420,
         "nearby": [
           "No components fitted.",
           "Components"
@@ -51758,6 +51784,18 @@
         ]
       }
     ],
+    "Save Augments": [
+      {
+        "file": "console/web/src/features/vehicles/VehiclePsuAugmentEditor.tsx",
+        "line": 63,
+        "nearby": [
+          "Grade for New Augments",
+          "Saving Augments…",
+          "Cancel",
+          "Edit Augments"
+        ]
+      }
+    ],
     "Save Auto Updates": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
@@ -52441,6 +52479,18 @@
           "Unsaved changes: Character Transfer Settings",
           "Live settings are not confirmed. Save to apply the saved settings again.",
           "Incoming character transfer policy"
+        ]
+      }
+    ],
+    "Saving Augments…": [
+      {
+        "file": "console/web/src/features/vehicles/VehiclePsuAugmentEditor.tsx",
+        "line": 63,
+        "nearby": [
+          "The owner must be offline. Saving creates a backup and restarts the vehicle’s map if it is running, disconnecting everyone on that map.",
+          "Grade for New Augments",
+          "Save Augments",
+          "Cancel"
         ]
       }
     ],
@@ -55981,7 +56031,7 @@
     "Shared With": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 24,
+        "line": 25,
         "nearby": [
           "Access",
           "Owner",
@@ -58519,7 +58569,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 114,
+        "line": 115,
         "nearby": [
           "In Transit",
           "Vehicle Backup",
@@ -58865,7 +58915,7 @@
     "Survival_1": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 105,
+        "line": 106,
         "nearby": [
           "Estimated from multiple observed vehicles with the same component type.",
           "Estimated",
@@ -60794,6 +60844,16 @@
         ]
       }
     ],
+    "The owner must be offline. Saving creates a backup and restarts the vehicle’s map if it is running, disconnecting everyone on that map.": [
+      {
+        "file": "console/web/src/features/vehicles/VehiclePsuAugmentEditor.tsx",
+        "line": 54,
+        "nearby": [
+          "Grade for New Augments",
+          "Saving Augments…"
+        ]
+      }
+    ],
     "The passphrase must be at least 12 characters.": [
       {
         "file": "console/web/src/features/backups/BackupsPanel.tsx",
@@ -62708,7 +62768,7 @@
     "Transfer Interrupted": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 115,
+        "line": 116,
         "nearby": [
           "Vehicle Backup",
           "Stored for Recovery",
@@ -63128,7 +63188,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 21,
+        "line": 22,
         "nearby": [
           "Vehicle",
           "Access",
@@ -63197,7 +63257,7 @@
     "Unassigned": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 116,
+        "line": 117,
         "nearby": [
           "Stored for Recovery",
           "Transfer Interrupted",
@@ -65067,7 +65127,7 @@
     "var(--danger)": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 81,
+        "line": 82,
         "nearby": [
           "var(--success)",
           "var(--warning)",
@@ -65079,7 +65139,7 @@
     "var(--success)": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 79,
+        "line": 80,
         "nearby": [
           "Fuel",
           "Location",
@@ -65091,7 +65151,7 @@
     "var(--warning)": [
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 80,
+        "line": 81,
         "nearby": [
           "Location",
           "var(--success)",
@@ -65155,7 +65215,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 20,
+        "line": 21,
         "nearby": [
           "Type",
           "Access"
@@ -65185,7 +65245,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 113,
+        "line": 114,
         "nearby": [
           "DeepDesert_1",
           "In Transit",
@@ -65647,7 +65707,7 @@
       },
       {
         "file": "console/web/src/features/vehicles/VehicleTable.tsx",
-        "line": 390,
+        "line": 392,
         "nearby": [
           "Delete Vehicle",
           "component",

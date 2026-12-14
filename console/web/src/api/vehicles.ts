@@ -2,6 +2,8 @@ import { api, post } from "./client";
 import { accessQuery, type PlayerAccessFilter } from "../lib/playerAccess";
 
 export type VehicleModule = {
+  id?: string;
+  canEditAugments?: boolean;
   templateId: string;
   name: string;
   condition: number | string | null;
@@ -230,6 +232,10 @@ export type SetVehiclePermissionsResult = {
 export type VehicleStatusFilter = "owned" | "recovery" | "backup" | "unowned" | "all";
 
 export const vehiclesApi = {
+  updatePsuAugments: (vehicleId: string, moduleId: string, augments: string[], expectedAugments: string[], augmentQuality: number) =>
+    api<{ supported: boolean; result: { changed: boolean; restartFailures?: string[] } }>(
+      `/api/vehicles/${encodeURIComponent(vehicleId)}/modules/${encodeURIComponent(moduleId)}/augments`,
+      { method: "PUT", body: JSON.stringify({ augments, expectedAugments, augmentQuality, confirmation: "EDIT VEHICLE AUGMENTS" }) }),
   list: (params: { q?: string; page?: number; pageSize?: number; sortColumn?: string; sortDirection?: "asc" | "desc"; status?: VehicleStatusFilter } = {}) => {
     const search = new URLSearchParams();
     if (params.q) search.set("q", params.q);

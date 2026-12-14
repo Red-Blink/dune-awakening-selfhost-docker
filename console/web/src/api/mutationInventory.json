@@ -180,6 +180,7 @@
     "api/server.ts#serverApi.saveShutdownProtection POST",
     "api/updates.ts#updatesApi.saveAutoGame POST",
     "api/vehicles.ts#vehiclesApi.setPermissions PUT",
+    "api/vehicles.ts#vehiclesApi.updatePsuAugments PUT",
     "api/webhooks.ts#webhooksApi.save POST",
     "features/language/i18nClient.ts#i18nApi.saveKey POST",
     "features/language/i18nClient.ts#i18nApi.saveSettings POST",
