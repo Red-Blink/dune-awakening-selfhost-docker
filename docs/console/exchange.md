@@ -131,7 +131,7 @@ Exchange Bot addon drives through the scheduler bridge, now first-class):
 
 - **Market reseed** stocks the CHOAM exchange with NPC sell listings from the
   **active seed plan** (the bundled catalog at `runtime/data/market-seed-plan.json`
-  by default, or an operator-named CSV-backed list) at a configurable price
+  by default, or an operator-named CSV-backed list; [what the bundled plan leaves out, and why](market-seed-coverage.md)) at a configurable price
   multiplier. Every run is **backup → clear the bot's own listings on that
   exchange → seed**; player listings are never touched. Standalone augment items
   are seeded with their stat rolls pinned to the bottom 20% of their ranges; the
