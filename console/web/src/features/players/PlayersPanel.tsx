@@ -16,6 +16,7 @@ export type CharacterAdminRenderProps = {
   dbPlayerId: string;
   actionPlayerId: string;
   playerName: string;
+  initialTab?: "Combat";
   onRefresh: () => void;
   onClose: () => void;
 };
@@ -25,6 +26,8 @@ type PlayersPanelProps = {
   renderCharacterAdmin: (props: CharacterAdminRenderProps) => ReactNode;
   onOnlineCount?: (count: number, requestedAt: number) => void;
   onOpenBase?: (baseId: string) => void;
+  combatFocus?: { playerId: string; playerName: string } | null;
+  onCombatFocusHandled?: () => void;
   confirmAction?: (message: string, options?: { title?: string; confirmLabel?: string; warning?: string; danger?: boolean; details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[] }) => Promise<boolean>;
 };
 
@@ -54,7 +57,7 @@ function errorText(error: unknown) {
 
 type PlayersLoadParams = { q: string; page: number; pageSize: number; status: PlayerStatusFilter; sortColumn: string; sortDirection: SortDirection; recentOnly: boolean };
 
-export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confirmAction, onOnlineCount }: PlayersPanelProps) {
+export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confirmAction, onOnlineCount, combatFocus, onCombatFocusHandled }: PlayersPanelProps) {
   const [viewMode, setViewMode] = useState<PlayersViewMode>("active");
   const [pvpVisible, setPvpVisible] = useState(false);
   const viewModes = PLAYERS_VIEW_MODES.filter(mode => mode.value !== 'pvp' || pvpVisible);
@@ -75,6 +78,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
   const [canConfigureVisibility, setCanConfigureVisibility] = useState(false);
   const [visibilitySaving, setVisibilitySaving] = useState(false);
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
+  const [initialTab, setInitialTab] = useState<"Combat">();
   const [detail, setDetail] = useState<Record<string, unknown> | null>(null);
   const requestIdRef = useRef(0);
   const profileRequestIdRef = useRef(0);
@@ -246,7 +250,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     return () => { cancelled = true; };
   }, [partitionMapsKey]);
 
-  async function open(row: Record<string, unknown>) {
+  const open = useCallback(async (row: Record<string, unknown>) => {
     const id = String(row.actor_id || row.player_pawn_id || row.id || "");
     const requestId = ++profileRequestIdRef.current;
     // Never show the previously selected player's profile under a new selection.
@@ -260,10 +264,12 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
       if (profileRequestIdRef.current === requestId) setDetail(null);
       if (profileRequestIdRef.current === requestId) onError(`Could not load this player's profile: ${errorText(error)}`);
     }
-  }
+  }, [onError]);
 
   const dbPlayerId = selected ? String(selected.actor_id || selected.player_pawn_id || selected.id || "") : "";
-  const actionPlayerId = selected ? String(selected.action_player_id || selected.funcom_id || selected.fls_id || selected.account_id || "") : "";
+  const profile = detail?.player as Record<string, unknown> | undefined;
+  const playerIdentity = initialTab === "Combat" ? profile ?? selected : selected;
+  const actionPlayerId = playerIdentity ? String(playerIdentity.action_player_id || playerIdentity.funcom_id || playerIdentity.fls_id || playerIdentity.account_id || "") : "";
 
   useEffect(() => {
     if (!dbPlayerId) return undefined;
@@ -273,9 +279,16 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     return () => window.cancelAnimationFrame(frame);
   }, [dbPlayerId]);
 
-  // Opening a player from Dungeon Runs mounts the list at the same time, and the
-  // list and profile then load in and push the detail down; scroll once both are in.
+  // List and profile loads can move the detail after a cross-panel navigation.
   const scrollToDetailAfterLoadRef = useRef(false);
+  useEffect(() => {
+    if (!combatFocus) return;
+    scrollToDetailAfterLoadRef.current = true;
+    setViewMode("active");
+    setInitialTab("Combat");
+    void open({ actor_id: combatFocus.playerId, character_name: combatFocus.playerName });
+    onCombatFocusHandled?.();
+  }, [combatFocus, onCombatFocusHandled, open]);
   useEffect(() => {
     if (!scrollToDetailAfterLoadRef.current || !detail || rows.length === 0) return undefined;
     scrollToDetailAfterLoadRef.current = false;
@@ -347,6 +360,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
     profileRequestIdRef.current += 1;
     setSelected(null);
     setDetail(null);
+    setInitialTab(undefined);
     setViewMode(next);
   }
 
@@ -498,7 +512,8 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
             fallback: selected,
             dbPlayerId,
             actionPlayerId,
-            playerName: String(selected.character_name || actionPlayerId || dbPlayerId || "Selected player"),
+            playerName: String(profile?.character_name || selected.character_name || actionPlayerId || dbPlayerId || "Selected player"),
+            initialTab,
             onRefresh: () => {
               void Promise.all([
                 open(selected),
@@ -510,6 +525,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
               profileRequestIdRef.current += 1;
               setSelected(null);
               setDetail(null);
+              setInitialTab(undefined);
             }
           })}
         </div>

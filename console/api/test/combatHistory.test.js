@@ -154,6 +154,12 @@ test('native combat collection and durable statistics in PostgreSQL', async t =>
       assert.equal(p.kills,2); assert.equal(p.deaths,0); assert.equal(p.selfDeaths,1);
       assert.equal(p.otherDeaths,1); assert.equal(p.unknownDeaths,4); assert.equal(p.kd,null);
       assert.equal(r.recentKills.length,2);
+      assert.deepEqual(r.recentNpcDeaths, []);
+      const character = await history.read({ controllerId: '101' });
+      assert.equal(byId(character, '101').npcDeaths, 1);
+      assert.equal(character.recentNpcDeaths.length, 1);
+      assert.equal(character.recentNpcDeaths[0].map, 'Survival_1');
+      assert.deepEqual((await history.read({ controllerId: '102', selfOnly: true })).recentNpcDeaths, []);
     });
 
     await t.test('own-history view cannot expose another identity or unrelated events', async () => {

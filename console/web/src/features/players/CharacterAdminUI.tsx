@@ -101,7 +101,7 @@ function playerAdmin_effectiveGrade(value: unknown, item?: { itemId?: string; id
   return Math.max(catalogItemMinimumGrade(item), normalizeItemGrade(value));
 }
 
-export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId, playerName, onError, onRefresh, onClose, confirmAction, waitForTask, formatMutationResult, restartGate }: { detail: Record<string, unknown> | null; fallback: Record<string, unknown>; dbPlayerId: string; actionPlayerId: string; playerName: string; onError: (text: string) => void; onRefresh: () => void; onClose: () => void; confirmAction: ConfirmAction; waitForTask: (task: Task) => Promise<Task>; formatMutationResult: (result: unknown) => string; restartGate: RestartGate }) {
+export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId, playerName, initialTab, onError, onRefresh, onClose, confirmAction, waitForTask, formatMutationResult, restartGate }: { detail: Record<string, unknown> | null; fallback: Record<string, unknown>; dbPlayerId: string; actionPlayerId: string; playerName: string; initialTab?: "Combat"; onError: (text: string) => void; onRefresh: () => void; onClose: () => void; confirmAction: ConfirmAction; waitForTask: (task: Task) => Promise<Task>; formatMutationResult: (result: unknown) => string; restartGate: RestartGate }) {
   const playerAdmin_tabs = [
     { label: "Character", icon: UserRound },
     { label: "Combat", icon: ShieldCheck },
@@ -117,7 +117,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     { label: "Vehicles", icon: Car },
     { label: "Admin", icon: ShieldCheck }
   ];
-  const [playerAdmin_activeTab, playerAdmin_setActiveTab] = useState("Character");
+  const [playerAdmin_activeTab, playerAdmin_setActiveTab] = useState<string>(initialTab ?? "Character");
   const [playerAdmin_teleportFocusKey, playerAdmin_setTeleportFocusKey] = useState(0);
   const playerAdmin_teleportRef = useRef<HTMLDivElement>(null);
   const playerAdmin_teleportScrollPending = useRef(false);

@@ -356,3 +356,14 @@ describe("PlayersPanel Dungeon Runs view", () => {
     frameSpy.mockRestore();
   });
 });
+
+it("opens the exact player and selects Combat from a flag even when the roster omits that player", async () => {
+  const onCombatFocusHandled = vi.fn();
+  vi.mocked(playersApi.profile).mockResolvedValue({ player: { character_name: "Chani", player_controller_id: "251" } } as never);
+  render(<PlayersPanel onError={vi.fn()} combatFocus={{ playerId: "151", playerName: "Chani" }}
+    onCombatFocusHandled={onCombatFocusHandled}
+    renderCharacterAdmin={({ detail, initialTab, dbPlayerId }) => detail ? <span>{dbPlayerId} {initialTab}</span> : null} />);
+  expect(await screen.findByText("151 Combat")).toBeVisible();
+  expect(playersApi.profile).toHaveBeenCalledWith("151");
+  expect(onCombatFocusHandled).toHaveBeenCalledOnce();
+});
