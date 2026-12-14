@@ -4192,6 +4192,7 @@
     "XP, level, and net Solari Credit changes come from hourly samples over the last seven days.",
     "Yes",
     "You have the option to enter and use your own personal DeepL API key here if you own one. Otherwise, please leave this setting untouched — the console already includes a pre-populated 53-language database, automatic fallback translation, and Dune-Docker peer synchronization.",
+    "You have unsaved Landsraad changes.",
     "You will need your",
     "Your Correction",
     "Your DeepL API key has been encrypted with AES-256-GCM (scrypt) and stored in the local host vault.",
@@ -6911,7 +6912,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 365,
+        "line": 377,
         "nearby": [
           "Keystone",
           "Add XP",
@@ -7084,7 +7085,7 @@
     "Active Decree": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 343,
+        "line": 381,
         "nearby": [
           "Starts",
           "Ends",
@@ -7229,7 +7230,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 410,
+        "line": 422,
         "nearby": [
           "Add XP",
           "Actions",
@@ -7505,7 +7506,7 @@
     "Add XP": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 364,
+        "line": 376,
         "nearby": [
           "Level",
           "Keystone",
@@ -9253,7 +9254,7 @@
     "Applied To Term": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 390,
+        "line": 428,
         "nearby": [
           "Milestone Preset",
           "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.",
@@ -9392,7 +9393,7 @@
     "Apply Automatically Each Cycle": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 400,
+        "line": 438,
         "nearby": [
           "Level",
           "Reward Threshold",
@@ -9449,7 +9450,7 @@
     "Apply Landsraad Milestones": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 258,
+        "line": 293,
         "nearby": [
           "Update Landsraad Goals",
           "Update Goals",
@@ -9553,7 +9554,7 @@
     "Apply To Term": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 411,
+        "line": 449,
         "nearby": [
           "Reward levels will appear after the current Landsraad term generates its milestones.",
           "Set All Current Goals",
@@ -11884,7 +11885,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 190,
+        "line": 204,
         "nearby": [
           "Save Landsraad Modifiers",
           "Save Changes",
@@ -13534,7 +13535,7 @@
     "Cancelled": [
       {
         "file": "console/web/src/features/adminTools/PlayerLoginMessages.tsx",
-        "line": 8,
+        "line": 9,
         "nearby": [
           "Sent",
           "Failed",
@@ -14129,7 +14130,7 @@
     "Changes apply to every map after a battlegroup restart.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 373,
+        "line": 411,
         "nearby": [
           "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.",
           "Pending Restart",
@@ -17926,7 +17927,7 @@
     "Contract Abandon Cooldown": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 45,
+        "line": 46,
         "nearby": [
           "Maximum Active Contracts",
           "Contract Repeat Cooldown",
@@ -17938,7 +17939,7 @@
     "Contract Repeat Cooldown": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 44,
+        "line": 45,
         "nearby": [
           "Contracts Per Voting Block",
           "Maximum Active Contracts",
@@ -17971,7 +17972,7 @@
     "Contracts Per Voting Block": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 42,
+        "line": 43,
         "nearby": [
           "Suspended Period",
           "Term History Retention",
@@ -17983,7 +17984,7 @@
     "Contribution": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 453,
+        "line": 491,
         "nearby": [
           "Player",
           "Task",
@@ -17995,7 +17996,7 @@
     "Control Points Per Cycle": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 54,
+        "line": 55,
         "nearby": [
           "Task Progress Update",
           "Task Reveal Frequency",
@@ -18914,7 +18915,7 @@
     "Current Term": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 335,
+        "line": 371,
         "nearby": [
           "None",
           "Landsraad",
@@ -19164,7 +19165,7 @@
     "Cycle Duration": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 37,
+        "line": 38,
         "nearby": [
           "Landsraad System",
           "Voting Period",
@@ -19198,7 +19199,7 @@
     "Daily Bonus Refresh": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 48,
+        "line": 49,
         "nearby": [
           "Daily Contract Bonus",
           "Maximum Daily Bonus",
@@ -19210,7 +19211,7 @@
     "Daily Contract Bonus": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 46,
+        "line": 47,
         "nearby": [
           "Contract Repeat Cooldown",
           "Contract Abandon Cooldown",
@@ -19751,7 +19752,7 @@
     "Decrees To Nominate": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 57,
+        "line": 58,
         "nearby": [
           "Player Voting",
           "Territory Control",
@@ -19991,7 +19992,7 @@
     "Default Task Goal": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 49,
+        "line": 50,
         "nearby": [
           "Maximum Daily Bonus",
           "Daily Bonus Refresh",
@@ -23433,7 +23434,7 @@
     "Elected Decree": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 344,
+        "line": 382,
         "nearby": [
           "Ends",
           "Active Decree",
@@ -23992,7 +23993,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 342,
+        "line": 380,
         "nearby": [
           "Term",
           "Starts",
@@ -25437,7 +25438,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 493,
+        "line": 531,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -26306,7 +26307,7 @@
     "First Task Reveal Delay": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 50,
+        "line": 51,
         "nearby": [
           "Daily Bonus Refresh",
           "Default Task Goal",
@@ -28054,7 +28055,7 @@
     "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 353,
+        "line": 391,
         "nearby": [
           "No Landsraad term found in the database.",
           "Landsraad Modifiers",
@@ -28269,7 +28270,7 @@
     "Grant All": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 249,
+        "line": 261,
         "nearby": [
           "Track",
           "Grant All Keystones",
@@ -28281,7 +28282,7 @@
     "Grant All Keystones": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 248,
+        "line": 260,
         "nearby": [
           "Reset Specialization",
           "Track",
@@ -28291,7 +28292,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 327,
+        "line": 339,
         "nearby": [
           "Loading...",
           "Reload",
@@ -28300,7 +28301,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 329,
+        "line": 341,
         "nearby": [
           "Reload",
           "Reset All Keystones"
@@ -28421,7 +28422,7 @@
     "Grant Max": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 194,
+        "line": 206,
         "nearby": [
           "Granted",
           "Grant Max Specialization",
@@ -28431,7 +28432,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 420,
+        "line": 432,
         "nearby": [
           "Actions",
           "Add",
@@ -28443,7 +28444,7 @@
     "Grant Max Specialization": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 193,
+        "line": 205,
         "nearby": [
           "keystones",
           "Granted",
@@ -28513,7 +28514,7 @@
     "Granted": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 49,
+        "line": 50,
         "nearby": [
           "keystone",
           "keystones",
@@ -28752,7 +28753,7 @@
     "Guilds In Highscore List": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 58,
+        "line": 59,
         "nearby": [
           "Territory Control",
           "Decrees To Nominate",
@@ -31720,7 +31721,7 @@
     "keystone": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 29,
+        "line": 30,
         "nearby": [
           "keystones",
           "Granted"
@@ -31730,7 +31731,7 @@
     "Keystone": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 363,
+        "line": 375,
         "nearby": [
           "XP",
           "Level",
@@ -31742,7 +31743,7 @@
     "keystones": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 29,
+        "line": 30,
         "nearby": [
           "keystone",
           "Granted",
@@ -31963,7 +31964,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 331,
+        "line": 367,
         "nearby": [
           "No",
           "None",
@@ -31985,7 +31986,7 @@
     "Landsraad Modifiers": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 352,
+        "line": 390,
         "nearby": [
           "None",
           "No Landsraad term found in the database.",
@@ -31997,7 +31998,7 @@
     "Landsraad System": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 36,
+        "line": 37,
         "nearby": [
           "Cycle Duration",
           "Voting Period"
@@ -32571,7 +32572,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 397,
+        "line": 435,
         "nearby": [
           "Use Current Term Levels",
           "Overall Goal",
@@ -32591,7 +32592,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 362,
+        "line": 374,
         "nearby": [
           "Track",
           "XP",
@@ -33510,10 +33511,10 @@
     "Loading Landsraad data...": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 338,
+        "line": 376,
         "nearby": [
-          "Loading...",
           "Reload",
+          "You have unsaved Landsraad changes.",
           "Open this section to load Landsraad data.",
           "Term"
         ]
@@ -33928,7 +33929,7 @@
     "Loading specializations...": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 438,
+        "line": 450,
         "nearby": [
           "Grant Max",
           "Reset",
@@ -34165,17 +34166,17 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 336,
+        "line": 372,
         "nearby": [
           "Landsraad",
           "Current Term",
           "Reload",
-          "Loading Landsraad data..."
+          "You have unsaved Landsraad changes."
         ]
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 376,
+        "line": 414,
         "nearby": [
           "Changes apply to every map after a battlegroup restart.",
           "Restart Battlegroup",
@@ -34215,7 +34216,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 322,
+        "line": 334,
         "nearby": [
           "Specialization Tracks",
           "Reload specializations",
@@ -35567,7 +35568,7 @@
     "Maximum Active Contracts": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 43,
+        "line": 44,
         "nearby": [
           "Term History Retention",
           "Contracts Per Voting Block",
@@ -35579,7 +35580,7 @@
     "Maximum Daily Bonus": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 47,
+        "line": 48,
         "nearby": [
           "Contract Abandon Cooldown",
           "Daily Contract Bonus",
@@ -36207,7 +36208,7 @@
     "Milestone Preset": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 386,
+        "line": 424,
         "nearby": [
           "Loading...",
           "Save Changes",
@@ -37370,7 +37371,7 @@
     "No": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 311,
+        "line": 347,
         "nearby": [
           "Save And Apply",
           "Yes"
@@ -37378,7 +37379,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 312,
+        "line": 348,
         "nearby": [
           "Yes",
           "None",
@@ -37800,7 +37801,7 @@
     "No current Landsraad tasks found.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 425,
+        "line": 463,
         "nearby": [
           "Apply To Term",
           "Save",
@@ -37811,7 +37812,7 @@
     "No current reward milestones found.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 440,
+        "line": 478,
         "nearby": [
           "Reward Milestones",
           "Save",
@@ -38057,7 +38058,7 @@
     "No Landsraad term found in the database.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 347,
+        "line": 385,
         "nearby": [
           "Winning Faction",
           "None",
@@ -38932,7 +38933,7 @@
     "No specialization tracks were found.": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 439,
+        "line": 451,
         "nearby": [
           "Reset",
           "Loading specializations..."
@@ -39193,7 +39194,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 313,
+        "line": 349,
         "nearby": [
           "Yes",
           "No",
@@ -39203,7 +39204,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 345,
+        "line": 383,
         "nearby": [
           "Elected Decree",
           "Winning Faction",
@@ -39213,7 +39214,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 464,
+        "line": 502,
         "nearby": [
           "Contribution",
           "Save",
@@ -40063,7 +40064,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 400,
+        "line": 438,
         "nearby": [
           "Apply Automatically Each Cycle",
           "ON",
@@ -40329,7 +40330,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 400,
+        "line": 438,
         "nearby": [
           "Reward Threshold",
           "Apply Automatically Each Cycle",
@@ -40844,9 +40845,9 @@
     "Open this section to load Landsraad data.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 338,
+        "line": 376,
         "nearby": [
-          "Reload",
+          "You have unsaved Landsraad changes.",
           "Loading Landsraad data...",
           "Term",
           "Starts"
@@ -41141,7 +41142,7 @@
     "Overall Goal": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 396,
+        "line": 434,
         "nearby": [
           "Applied To Term",
           "Use Current Term Levels",
@@ -42537,7 +42538,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/PlayerLoginMessages.tsx",
-        "line": 8,
+        "line": 9,
         "nearby": [
           "Sending",
           "Sent"
@@ -42581,7 +42582,7 @@
     "Pending Restart": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 356,
+        "line": 394,
         "nearby": [
           "Landsraad Modifiers",
           "Global cycle, contract, task, and voting settings stored in UserGame.ini. Current-term tables below edit live database state.",
@@ -43162,7 +43163,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 447,
+        "line": 485,
         "nearby": [
           "No current reward milestones found.",
           "Player Contribution",
@@ -43258,7 +43259,7 @@
     "Player Contribution": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 445,
+        "line": 483,
         "nearby": [
           "Save",
           "No current reward milestones found.",
@@ -43441,7 +43442,7 @@
     "Player Voting": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 55,
+        "line": 56,
         "nearby": [
           "Task Reveal Frequency",
           "Control Points Per Cycle",
@@ -47472,12 +47473,12 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 336,
+        "line": 372,
         "nearby": [
           "Current Term",
           "Loading...",
-          "Loading Landsraad data...",
-          "Open this section to load Landsraad data."
+          "You have unsaved Landsraad changes.",
+          "Loading Landsraad data..."
         ]
       },
       {
@@ -47502,7 +47503,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 322,
+        "line": 334,
         "nearby": [
           "Reload specializations",
           "Loading...",
@@ -47532,7 +47533,7 @@
     "Reload specializations": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 320,
+        "line": 332,
         "nearby": [
           "Player",
           "Specialization Tracks",
@@ -48726,7 +48727,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 428,
+        "line": 440,
         "nearby": [
           "Add",
           "Grant Max",
@@ -48748,7 +48749,7 @@
     "Reset All Keystones": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 281,
+        "line": 293,
         "nearby": [
           "Grant All",
           "Player",
@@ -48757,7 +48758,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 335,
+        "line": 347,
         "nearby": [
           "Grant All Keystones",
           "The player must be offline for all specialization changes. A relog is required to see changes in-game."
@@ -48765,7 +48766,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 337,
+        "line": 349,
         "nearby": [
           "Grant All Keystones",
           "The player must be offline for all specialization changes. A relog is required to see changes in-game.",
@@ -48821,7 +48822,7 @@
     "Reset Specialization": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 221,
+        "line": 233,
         "nearby": [
           "Track",
           "Player",
@@ -48964,7 +48965,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 375,
+        "line": 413,
         "nearby": [
           "Pending Restart",
           "Changes apply to every map after a battlegroup restart.",
@@ -50692,7 +50693,7 @@
     "Reward levels will appear after the current Landsraad term generates its milestones.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 404,
+        "line": 442,
         "nearby": [
           "OFF",
           "Save And Apply",
@@ -50704,7 +50705,7 @@
     "Reward Milestones": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 429,
+        "line": 467,
         "nearby": [
           "Save",
           "No current Landsraad tasks found.",
@@ -50715,7 +50716,7 @@
     "Reward Threshold": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 397,
+        "line": 435,
         "nearby": [
           "Overall Goal",
           "Level",
@@ -51614,7 +51615,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 423,
+        "line": 461,
         "nearby": [
           "Set All Current Goals",
           "Apply To Term",
@@ -51624,7 +51625,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 438,
+        "line": 476,
         "nearby": [
           "No current Landsraad tasks found.",
           "Reward Milestones",
@@ -51634,7 +51635,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 454,
+        "line": 492,
         "nearby": [
           "Task",
           "Contribution",
@@ -51678,7 +51679,7 @@
     "Save And Apply": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 258,
+        "line": 293,
         "nearby": [
           "Update Goals",
           "Apply Landsraad Milestones",
@@ -51688,7 +51689,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 402,
+        "line": 440,
         "nearby": [
           "ON",
           "OFF",
@@ -51814,7 +51815,7 @@
     "Save Changes": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 163,
+        "line": 179,
         "nearby": [
           "Guilds In Highscore List",
           "Save Landsraad Modifiers",
@@ -51824,7 +51825,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 376,
+        "line": 414,
         "nearby": [
           "Restart Battlegroup",
           "Loading...",
@@ -51902,7 +51903,7 @@
     "Save Landsraad Modifiers": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 163,
+        "line": 179,
         "nearby": [
           "Decrees To Nominate",
           "Guilds In Highscore List",
@@ -54681,7 +54682,7 @@
     "Sending": [
       {
         "file": "console/web/src/features/adminTools/PlayerLoginMessages.tsx",
-        "line": 8,
+        "line": 9,
         "nearby": [
           "Pending",
           "Sent",
@@ -54713,7 +54714,7 @@
       },
       {
         "file": "console/web/src/features/adminTools/PlayerLoginMessages.tsx",
-        "line": 8,
+        "line": 9,
         "nearby": [
           "Pending",
           "Sending",
@@ -55471,7 +55472,7 @@
     "Set All Current Goals": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 410,
+        "line": 448,
         "nearby": [
           "Save And Apply",
           "Reward levels will appear after the current Landsraad term generates its milestones.",
@@ -55603,7 +55604,7 @@
     "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 387,
+        "line": 425,
         "nearby": [
           "Save Changes",
           "Milestone Preset",
@@ -57415,7 +57416,7 @@
     "Specialization Tracks": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 315,
+        "line": 327,
         "nearby": [
           "Reset All Keystones",
           "Player",
@@ -58004,7 +58005,7 @@
     "Starts": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 341,
+        "line": 379,
         "nearby": [
           "Open this section to load Landsraad data.",
           "Term",
@@ -58900,7 +58901,7 @@
     "Suspended Period": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 40,
+        "line": 41,
         "nearby": [
           "Voting Period",
           "Voting Starts Before Coriolis",
@@ -59293,7 +59294,7 @@
     "Task": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 450,
+        "line": 488,
         "nearby": [
           "Player Contribution",
           "Player",
@@ -59312,7 +59313,7 @@
     "Task Progress Update": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 52,
+        "line": 53,
         "nearby": [
           "First Task Reveal Delay",
           "Task Reveal Spacing",
@@ -59324,7 +59325,7 @@
     "Task Reveal Frequency": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 53,
+        "line": 54,
         "nearby": [
           "Task Reveal Spacing",
           "Task Progress Update",
@@ -59336,7 +59337,7 @@
     "Task Reveal Spacing": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 51,
+        "line": 52,
         "nearby": [
           "Default Task Goal",
           "First Task Reveal Delay",
@@ -59786,7 +59787,7 @@
     "Term": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 340,
+        "line": 378,
         "nearby": [
           "Loading Landsraad data...",
           "Open this section to load Landsraad data.",
@@ -59798,7 +59799,7 @@
     "Term History Retention": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 41,
+        "line": 42,
         "nearby": [
           "Voting Starts Before Coriolis",
           "Suspended Period",
@@ -59839,7 +59840,7 @@
     "Territory Control": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 56,
+        "line": 57,
         "nearby": [
           "Control Points Per Cycle",
           "Player Voting",
@@ -60900,7 +60901,7 @@
     "The player must be offline for all specialization changes. A relog is required to see changes in-game.": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 342,
+        "line": 354,
         "nearby": [
           "Reset All Keystones",
           "Track",
@@ -62568,7 +62569,7 @@
     "Track": [
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 196,
+        "line": 208,
         "nearby": [
           "Grant Max Specialization",
           "Grant Max",
@@ -62578,7 +62579,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 223,
+        "line": 235,
         "nearby": [
           "Player",
           "Reset Specialization",
@@ -62588,7 +62589,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 360,
+        "line": 372,
         "nearby": [
           "Reset All Keystones",
           "The player must be offline for all specialization changes. A relog is required to see changes in-game.",
@@ -62926,7 +62927,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 493,
+        "line": 531,
         "nearby": [
           "Disabled",
           "False",
@@ -64378,7 +64379,7 @@
     "Update Goals": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 241,
+        "line": 270,
         "nearby": [
           "battlegroup",
           "Update Landsraad Goals",
@@ -64390,7 +64391,7 @@
     "Update Landsraad Goals": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 241,
+        "line": 270,
         "nearby": [
           "Save Changes",
           "battlegroup",
@@ -64826,7 +64827,7 @@
     "Use Current Term Levels": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 391,
+        "line": 429,
         "nearby": [
           "Set the goal and reward thresholds for every house. Reward items and quantities are preserved.",
           "Applied To Term",
@@ -65774,7 +65775,7 @@
     "Voting Period": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 38,
+        "line": 39,
         "nearby": [
           "Landsraad System",
           "Cycle Duration",
@@ -65786,7 +65787,7 @@
     "Voting Starts Before Coriolis": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 39,
+        "line": 40,
         "nearby": [
           "Cycle Duration",
           "Voting Period",
@@ -66648,7 +66649,7 @@
     "Winning Faction": [
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 345,
+        "line": 383,
         "nearby": [
           "Active Decree",
           "Elected Decree",
@@ -66888,7 +66889,7 @@
       },
       {
         "file": "console/web/src/features/players/SpecializationTab.tsx",
-        "line": 361,
+        "line": 373,
         "nearby": [
           "The player must be offline for all specialization changes. A relog is required to see changes in-game.",
           "Track",
@@ -66933,7 +66934,7 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 311,
+        "line": 347,
         "nearby": [
           "Apply Landsraad Milestones",
           "Save And Apply",
@@ -66942,10 +66943,22 @@
       },
       {
         "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
-        "line": 312,
+        "line": 348,
         "nearby": [
           "No",
           "None"
+        ]
+      }
+    ],
+    "You have unsaved Landsraad changes.": [
+      {
+        "file": "console/web/src/features/landsraad/LandsraadPanel.tsx",
+        "line": 375,
+        "nearby": [
+          "Loading...",
+          "Reload",
+          "Loading Landsraad data...",
+          "Open this section to load Landsraad data."
         ]
       }
     ],
