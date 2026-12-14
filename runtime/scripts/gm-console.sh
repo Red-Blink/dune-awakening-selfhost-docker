@@ -41,11 +41,11 @@ fail_json() {
   exit 0
 }
 
-is_valid_fls() { printf '%s' "$1" | grep -Eiq '^[0-9A-Fa-f]{16}$'; }
+is_valid_fls() { [[ "$1" =~ ^[0-9A-Fa-f]{16}$ ]]; }
 
 normalize_fls() { printf '%s' "$1" | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]'; }
 
-postgres_running() { docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "$POSTGRES_CONTAINER"; }
+postgres_running() { grep -qx "$POSTGRES_CONTAINER" <<< "$(docker ps --format '{{.Names}}' 2>/dev/null)"; }
 
 # Validates and normalizes an FLS id argument into $FLS, or fails the command.
 require_fls() {
@@ -154,7 +154,7 @@ cmd_status() {
       done
       echo "$found"' 2>/dev/null || echo unknown
   }
-  local maps_without="" probe_dir map result
+  local maps_without="" probe_dir probe map result
   probe_dir="$(mktemp -d)"
   if [ "$so_present" = true ]; then
     # The gateway runs the server binary too but hosts no players.
@@ -162,8 +162,10 @@ cmd_status() {
       probe_map "$map" > "$probe_dir/$map" &
     done
     wait
-    for map in $(ls "$probe_dir"); do
-      result="$(cat "$probe_dir/$map")"
+    for probe in "$probe_dir"/*; do
+      [ -e "$probe" ] || continue
+      map="${probe##*/}"
+      result="$(cat "$probe")"
       # "none": no game server process in this container (e.g. the gateway).
       [ "$map" = "$SURVIVAL_CONTAINER" ] && live_loaded="$([ "$result" = none ] && echo notloaded || echo "$result")"
       [ "$result" = notloaded ] && maps_without="${maps_without}${maps_without:+,}${map#dune-server-}"
@@ -200,7 +202,7 @@ cmd_player_lookup() {
   rows="$(players_for_fls "$FLS")" || rc=$?
   [ "$rc" -eq 2 ] && fail_json "The player database is not reachable right now."
   local whitelisted=false
-  whitelist_entries | grep -qx "$FLS" && whitelisted=true
+  grep -qx "$FLS" <<< "$(whitelist_entries)" && whitelisted=true
   printf '%s\n' "$rows" | players_json "$FLS" -- ok=true "whitelisted=$whitelisted"
 }
 
