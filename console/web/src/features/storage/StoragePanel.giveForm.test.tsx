@@ -113,7 +113,7 @@ describe("Storage give form (issue #435)", () => {
     await waitFor(() => expect(worldDataApi.storageGiveItem).toHaveBeenCalledTimes(1));
     typeName("Sword");
     finish({ supported: true, result: { given: 1 } } as never);
-    await waitFor(() => expect(worldDataApi.storageItems).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(worldDataApi.storageItems).toHaveBeenCalledTimes(2));
     expect(nameInput().value).toBe("Sword");
   });
 
