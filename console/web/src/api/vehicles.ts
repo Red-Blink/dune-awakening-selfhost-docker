@@ -13,6 +13,7 @@ export type VehicleModule = {
   // Server-flagged (isVehicleStorageModule) rather than matched here, so the
   // template-id pattern lives next to the query that reads the hold.
   isStorage?: boolean;
+  augments?: { id: string; name: string }[];
 };
 
 // One stack in a vehicle's cargo hold. Same shape as bases.ts's

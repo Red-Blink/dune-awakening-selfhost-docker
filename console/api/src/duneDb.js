@@ -9685,7 +9685,11 @@ const VEHICLE_STATUS_CTES_SQL = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, module_raw 
     (vm.stats->'FVehicleModuleDurabilityStats'->1->>'CurrentDurability')::numeric own_current,
     nullif((vm.stats->'FVehicleModuleDurabilityStats'->1->>'DecayedMaxDurability')::numeric, 0) own_decayed,
     nullif((vm.stats->'FVehicleModuleDurabilityStats'->1->>'MaxDurability')::numeric, 0) own_max,
-    known.max_durability known_max
+    known.max_durability known_max,
+    jsonb_build_object(
+      'FAugmentedItemStats', vm.stats->'FAugmentedItemStats',
+      'FCustomizationStats', vm.stats->'FCustomizationStats'
+    ) augment_stats
   from dune.vehicle_modules vm
   left join known_template_maxima known on known.template_id=lower(vm.template_id) and ${VEHICLE_MODULE_GRADE_SQL} = 0
 ), module_observed as (
@@ -9695,7 +9699,7 @@ const VEHICLE_STATUS_CTES_SQL = `${VEHICLE_MODULE_KNOWN_MAXIMA_SQL}, module_raw 
   from module_raw
 ), module_durability as (
   select id, vehicle_id, template_id,
-    own_current current_durability,
+    own_current current_durability, augment_stats,
     coalesce(known_max, own_max, own_decayed,
       case when current_samples >= 2 then observed_max else null end) max_durability,
     case
@@ -9899,6 +9903,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           ((vc.transform).location).z::numeric z,
           coalesce(jsonb_agg(jsonb_build_object(
             'templateId', md.template_id,
+            'augmentStats', md.augment_stats,
             'condition', md.current_durability,
             'maxCondition', md.max_durability,
             'maxInferred', md.max_inferred,
@@ -9962,10 +9967,14 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           rank: entry.rank,
           label: permissionRankLabel(entry.rank)
         })),
-        modules: (row.modules || []).map((module) => ({
+        modules: (row.modules || []).map(({ augmentStats, ...module }) => ({
           ...module,
           name: portalVehicleModuleName(module.templateId),
-          isStorage: isVehicleStorageModule(module.templateId)
+          isStorage: isVehicleStorageModule(module.templateId),
+          augments: extractAugmentIdsFromStats(augmentStats).map((id) => ({
+            id,
+            name: adminItemMetadata().get(id)?.name || id
+          }))
         }))
       }));
     await attachVehicleRegions(db, rows);
