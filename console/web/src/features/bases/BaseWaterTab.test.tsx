@@ -50,13 +50,14 @@ describe("BaseWaterTab", () => {
     vi.mocked(basesApi.water)
       .mockResolvedValueOnce({ ...PAYLOAD, waterCargo: [cargo] })
       .mockResolvedValueOnce({ ...PAYLOAD, waterCargo: [{ ...cargo, queued: true }] });
-    vi.mocked(basesApi.updateWaterCargo).mockResolvedValue({ ok: true, queued: true });
+    vi.mocked(basesApi.updateWaterCargo).mockResolvedValue({ supported: true, result: { ok: true, queued: true } });
     render(<BaseWaterTab baseId="1006" autoRefill={AUTO_REFILL} />);
     const section = within(await screen.findByRole("region", { name: "Vehicle Water Cargo" }));
     expect(section.getByText("75.15 / 3,000 L")).toBeInTheDocument();
     expect(screen.getByText("1,250 / 5,000")).toBeInTheDocument();
     fireEvent.click(section.getByRole("button", { name: "Fill Cargo" }));
     expect(await screen.findByRole("button", { name: "Cancel Queued Refill" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Water cargo refill queued until the map stops.");
     expect(basesApi.updateWaterCargo).toHaveBeenCalledWith("1006", 608, { operation: "refill" });
   });
 
