@@ -65,6 +65,44 @@ test("a failed toggle puts the switch back", async () => {
   await waitFor(() => expect(leave).toBeChecked());
 });
 
+test("Message of the Day saves keep newer drafts and serialize saves", async () => {
+  let finishSave!: () => void;
+  const pending = new Promise<void>((resolve) => { finishSave = resolve; });
+  const save = vi.mocked(adminApi.saveMessageOfTheDay);
+  save.mockImplementationOnce(async (settings) => {
+    await pending;
+    return { settings, status: motdStatus } as never;
+  });
+  const group = await openAnnouncements();
+  fireEvent.click(within(group).getByRole("button", { name: /^Message of the Day/ }));
+  const message = within(group).getByRole("textbox", { name: "Message" });
+  const button = within(group).getByRole("button", { name: "Save MOTD" });
+  fireEvent.change(message, { target: { value: "First draft" } });
+  fireEvent.click(button);
+  expect(button).toBeDisabled();
+  fireEvent.click(button);
+  fireEvent.change(message, { target: { value: "Next draft" } });
+  finishSave();
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(message).toHaveValue("Next draft");
+  expect(save).toHaveBeenCalledExactlyOnceWith({ enabled: false, title: "", message: "First draft", deliveryMode: "login" });
+});
+
+test("turning Message of the Day on saves only its flag", async () => {
+  const save = vi.mocked(adminApi.saveMessageOfTheDay);
+  save.mockImplementationOnce(async (settings) => ({ settings, status: motdStatus }) as never);
+  const group = await openAnnouncements();
+  fireEvent.click(within(group).getByRole("button", { name: /^Message of the Day/ }));
+  const message = within(group).getByRole("textbox", { name: "Message" });
+  fireEvent.change(message, { target: { value: "Unsaved announcement" } });
+  const toggle = within(group).getByRole("checkbox", { name: "Message of the Day" });
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle).toBeChecked());
+  expect(message).toHaveValue("Unsaved announcement");
+  expect(within(group).getByRole("button", { name: "Save MOTD" })).toBeEnabled();
+  expect(save).toHaveBeenCalledExactlyOnceWith({ enabled: true, title: "", message: "Hello", deliveryMode: "login" });
+});
+
 test("join and leave switches save settings in order", async () => {
   let finishFirstSave!: () => void;
   const firstSave = new Promise<void>((resolve) => { finishFirstSave = resolve; });

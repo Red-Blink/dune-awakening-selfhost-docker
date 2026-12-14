@@ -92,6 +92,9 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   const [messageOfTheDay, setMessageOfTheDay] = useState<MessageOfTheDaySettings>({ enabled: false, title: "", message: "", deliveryMode: "login" });
   const [messageOfTheDayOriginal, setMessageOfTheDayOriginal] = useState<MessageOfTheDaySettings>({ enabled: false, title: "", message: "", deliveryMode: "login" });
   const [messageOfTheDayStatus, setMessageOfTheDayStatus] = useState<MessageOfTheDayStatus>({ lastAttemptAt: "", lastSent: 0, lastFailed: 0, lastError: "", lastScanAt: "", lastScanError: "" });
+  const [messageOfTheDayReady, setMessageOfTheDayReady] = useState(false);
+  const [messageOfTheDaySaving, setMessageOfTheDaySaving] = useState(false);
+  const messageOfTheDaySaveInFlight = useRef(false);
   const [playerAnnouncements, setPlayerAnnouncements] = useState<PlayerAnnouncementSettings>({ joinEnabled: false, joinMessage: DEFAULT_PLAYER_JOIN_MESSAGE, leaveEnabled: false, leaveMessage: DEFAULT_PLAYER_LEAVE_MESSAGE });
   const [playerAnnouncementsOriginal, setPlayerAnnouncementsOriginal] = useState<PlayerAnnouncementSettings>({ joinEnabled: false, joinMessage: DEFAULT_PLAYER_JOIN_MESSAGE, leaveEnabled: false, leaveMessage: DEFAULT_PLAYER_LEAVE_MESSAGE });
   const [playerAnnouncementsSaving, setPlayerAnnouncementsSaving] = useState(false);
@@ -501,6 +504,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     setMessageOfTheDay(result.settings);
     setMessageOfTheDayOriginal(result.settings);
     setMessageOfTheDayStatus(result.status);
+    setMessageOfTheDayReady(true);
   }
 
   async function loadPlayerAnnouncements() {
@@ -666,41 +670,48 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     }, "Broadcast message was sent successfully."));
   }
 
-  async function saveMessageOfTheDay() {
-    await runAdminAction("message-of-the-day", "Saving Message of the Day", async () => {
-      const result = await adminApi.saveMessageOfTheDay(messageOfTheDay);
-      setMessageOfTheDay(result.settings);
-      setMessageOfTheDayOriginal(result.settings);
-      setMessageOfTheDayStatus(result.status);
-      await loadHistory();
-    }, messageOfTheDay.enabled ? messageOfTheDaySaveConfirmation(messageOfTheDay.deliveryMode) : "Message of the Day was saved successfully.");
+  async function updateMessageOfTheDay(
+    pendingText: string,
+    request: () => Promise<{ settings: MessageOfTheDaySettings; status: MessageOfTheDayStatus }>,
+    successText: string,
+    updateDraft: (current: MessageOfTheDaySettings, saved: MessageOfTheDaySettings) => MessageOfTheDaySettings
+  ) {
+    if (!messageOfTheDayReady || messageOfTheDaySaveInFlight.current) return;
+    messageOfTheDaySaveInFlight.current = true;
+    setMessageOfTheDaySaving(true);
+    try {
+      await runAdminAction("message-of-the-day", pendingText, async () => {
+        const result = await request();
+        setMessageOfTheDay((current) => updateDraft(current, result.settings));
+        setMessageOfTheDayOriginal(result.settings);
+        setMessageOfTheDayStatus(result.status);
+        await loadHistory().catch(() => undefined);
+      }, successText);
+    } finally {
+      messageOfTheDaySaveInFlight.current = false;
+      setMessageOfTheDaySaving(false);
+    }
   }
 
-  async function toggleMessageOfTheDay(nextEnabled: boolean) {
-    const previous = messageOfTheDay;
-    const next = { ...messageOfTheDay, enabled: nextEnabled };
-    setMessageOfTheDay(next);
-    await runAdminAction("message-of-the-day", nextEnabled ? "Enabling Message of the Day" : "Disabling Message of the Day", async () => {
-      const result = await adminApi.saveMessageOfTheDay(next);
-      setMessageOfTheDay(result.settings);
-      setMessageOfTheDayOriginal(result.settings);
-      setMessageOfTheDayStatus(result.status);
-      await loadHistory();
-    }, nextEnabled ? messageOfTheDaySaveConfirmation(next.deliveryMode) : "Message of the Day disabled.", "success", (error) => {
-      setMessageOfTheDay(previous);
-      return friendlyInlineError(error);
-    });
+  function saveMessageOfTheDay() {
+    const submitted = messageOfTheDay;
+    return updateMessageOfTheDay("Saving Message of the Day", () => adminApi.saveMessageOfTheDay(submitted),
+      submitted.enabled ? messageOfTheDaySaveConfirmation(submitted.deliveryMode) : "Message of the Day was saved successfully.",
+      (current, saved) => current === submitted ? saved : current);
+  }
+
+  function toggleMessageOfTheDay(enabled: boolean) {
+    const next = { ...messageOfTheDayOriginal, enabled };
+    return updateMessageOfTheDay(enabled ? "Enabling Message of the Day" : "Disabling Message of the Day", () => adminApi.saveMessageOfTheDay(next),
+      enabled ? messageOfTheDaySaveConfirmation(next.deliveryMode) : "Message of the Day disabled.",
+      (current, saved) => ({ ...current, enabled: saved.enabled }));
   }
 
   async function restoreMessageOfTheDay() {
+    const submitted = messageOfTheDay;
     if (!(await confirmAction("Restore the Message of the Day defaults?", { title: "Restore Message of the Day", confirmLabel: "Restore Defaults" }))) return;
-    await runAdminAction("message-of-the-day", "Restoring Message of the Day", async () => {
-      const result = await adminApi.restoreMessageOfTheDay();
-      setMessageOfTheDay(result.settings);
-      setMessageOfTheDayOriginal(result.settings);
-      setMessageOfTheDayStatus(result.status);
-      await loadHistory();
-    }, "Message of the Day defaults were restored.");
+    await updateMessageOfTheDay("Restoring Message of the Day", () => adminApi.restoreMessageOfTheDay(),
+      "Message of the Day defaults were restored.", (current, saved) => current === submitted ? saved : current);
   }
 
   async function runPlayerAnnouncementsAction(pendingText: string, save: () => Promise<void>, successText: string) {
@@ -868,19 +879,19 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
             <InlineActionResult result={actionResult} resultKey="message-of-the-day" />
             <InlineActionResult result={actionResult} resultKey="player-announcements" />
             {announcementRow("motd", "Message of the Day", messageOfTheDay.message, motdStatus,
-              { checked: messageOfTheDay.enabled, label: "Message of the Day", onChange: (next) => run(() => toggleMessageOfTheDay(next)) },
+              { checked: messageOfTheDay.enabled, label: "Message of the Day", disabled: !messageOfTheDayReady || messageOfTheDaySaving, onChange: (next) => run(() => toggleMessageOfTheDay(next)) },
               <>
                 <p className="muted">Private message shown {messageOfTheDayDeliveryDescription(messageOfTheDay.deliveryMode)}. Use <code>{"{playerName}"}</code> for the character's name.</p>
                 {messageOfTheDayStatus.lastScanError && <p className="danger-note">Last MOTD scan was interrupted: {messageOfTheDayStatus.lastScanAt ? new Date(messageOfTheDayStatus.lastScanAt).toLocaleString() : "time unavailable"} ({messageOfTheDayStatus.lastScanError}). It will retry automatically.</p>}
                 {messageOfTheDayStatus.lastAttemptAt && <p className={messageOfTheDayStatus.lastFailed > 0 ? "danger-note" : "muted"}>Last delivery attempt: {new Date(messageOfTheDayStatus.lastAttemptAt).toLocaleString()} — sent {messageOfTheDayStatus.lastSent}, failed {messageOfTheDayStatus.lastFailed}{messageOfTheDayStatus.lastError ? ` (${messageOfTheDayStatus.lastError})` : ""}.</p>}
                 <div className="live-field">
                   <span className="live-field-label">Delivery</span>
-                  <SegmentedControl name="live-motd-delivery" ariaLabel="Delivery" value={messageOfTheDay.deliveryMode} onChange={(value) => setMessageOfTheDay((current) => ({ ...current, deliveryMode: value }))} options={[{ value: "login", label: "Once Per Login" }, { value: "daily", label: "Once Per Day" }, { value: "map", label: "Every Map Transfer" }]} />
+                  <SegmentedControl name="live-motd-delivery" ariaLabel="Delivery" value={messageOfTheDay.deliveryMode} onChange={(value) => setMessageOfTheDay((current) => ({ ...current, deliveryMode: value }))} options={[{ value: "login", label: "Once Per Login" }, { value: "daily", label: "Once Per Day" }, { value: "map", label: "Every Map Transfer" }]} disabled={!messageOfTheDayReady} />
                 </div>
-                <label className="broadcast-message">Message<textarea rows={3} value={messageOfTheDay.message} onChange={(event) => setMessageOfTheDay((current) => ({ ...current, message: event.target.value }))} placeholder="Message shown to players" /></label>
+                <label className="broadcast-message">Message<textarea rows={3} value={messageOfTheDay.message} disabled={!messageOfTheDayReady} onChange={(event) => setMessageOfTheDay((current) => ({ ...current, message: event.target.value }))} placeholder="Message shown to players" /></label>
                 <div className="broadcast-controls-row">
-                  <button disabled={!messageOfTheDayDirty} onClick={() => run(saveMessageOfTheDay)}>Save MOTD</button>
-                  <button onClick={() => run(restoreMessageOfTheDay)}>Restore Defaults</button>
+                  <button disabled={!messageOfTheDayReady || messageOfTheDaySaving || !messageOfTheDayDirty} onClick={() => run(saveMessageOfTheDay)}>Save MOTD</button>
+                  <button disabled={!messageOfTheDayReady || messageOfTheDaySaving} onClick={() => run(restoreMessageOfTheDay)}>Restore Defaults</button>
                 </div>
               </>)}
             {announcementRow("join", "Join Message", playerAnnouncements.joinMessage, announcementStatus(playerAnnouncements.joinEnabled, "joinMessage"),
