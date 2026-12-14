@@ -5,15 +5,21 @@ import { adminApi } from "../../api/admin";
 import { basesApi, type BaseContainerSlots, type BaseInventory } from "../../api/bases";
 import { loadFullCatalog } from "../../components/common/ItemCatalog";
 import { BaseInventoryTab } from "./BaseInventoryTab";
-// Only this file needs the real cascade: jsdom applies no CSS at all unless a
-// stylesheet is actually imported, so the column-hiding, header/body-split
-// and control-sizing assertions below would otherwise silently check nothing
-// against real rules. jsdom has no layout engine, so this only reaches
-// declared computed-style facts (display, position, explicit height/padding/
-// colour) -- not actual pixel geometry (rendered widths, "does the header
-// visually stay put while scrolling"), which stays a live-browser check.
-import "../../styles.css";
 import stylesheet from "../../styles.css?raw";
+
+// Load the real cascade only for computed-style assertions. Keeping it in
+// jsdom for every form test makes its accessibility queries run the whole
+// stylesheet repeatedly.
+function installTestStyles() {
+  const style = document.createElement("style");
+  style.dataset.baseInventoryTest = "";
+  style.textContent = stylesheet;
+  document.head.append(style);
+}
+
+afterEach(() => {
+  document.head.querySelector("style[data-base-inventory-test]")?.remove();
+});
 
 vi.mock("../../api/bases", () => ({
   basesApi: {
@@ -1416,6 +1422,7 @@ describe("BaseInventoryTab", () => {
     const toggle = panel.querySelector(".catalog-view-toggle")!;
     fireEvent.click(within(toggle as HTMLElement).getByRole("button", { name: /List view/i }));
     await waitFor(() => expect(panel.querySelector(".catalog-item-table")).toBeTruthy());
+    installTestStyles();
 
     // Item ID and Source dropped to fit this panel's ~500px width; Item Name
     // and Category stay. Regresses to crushed, character-wrapped columns if
@@ -1468,6 +1475,7 @@ describe("BaseInventoryTab", () => {
     const unscoped = document.createElement("div");
     unscoped.innerHTML = '<div class="augment-dropdown-control"></div>';
     document.body.appendChild(unscoped);
+    installTestStyles();
 
     try {
       const inPanel = getComputedStyle(scoped.querySelector(".augment-dropdown-control")!);
