@@ -24,7 +24,7 @@ export default defineConfig({
     css: true,
     setupFiles: ["src/test/setup.ts"],
     globals: true,
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx,mjs}"],
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],
