@@ -6941,11 +6941,10 @@ async function customizationGrantsRoute(res, path) {
   } catch {
     return json(res, 400, { error: "Invalid player id." });
   }
-  if (!/^[1-9]\d{0,15}$/.test(playerId)) return json(res, 400, { error: "Invalid player id." });
-  return dbJson(res, async () => {
-    await duneDb.resolvePlayerTargetCached(db, playerId);
-    return customizationsListAnswer(() => duneDb.playerCustomizationGrantState(db, playerId), config.repoRoot);
-  });
+  if (!/^[1-9]\d{0,15}$/.test(playerId) || !Number.isSafeInteger(Number(playerId))) {
+    return json(res, 400, { error: "Invalid player id." });
+  }
+  return dbJson(res, () => customizationsListAnswer(() => duneDb.playerCustomizationGrantState(db, playerId), config.repoRoot));
 }
 
 async function customizationGrantRoute(req, res, path) {

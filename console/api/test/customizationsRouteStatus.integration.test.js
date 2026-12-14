@@ -18,7 +18,7 @@ test("real HTTP: customizations answers 200 for a player, 404 for an unknown one
     assert.equal(missing.status, 404, missing.text);
     assert.equal(typeof missing.body.error, "string");
 
-    for (const bad of ["abc", "0", "-5", "12abc", "%E0%A4", "1.5"]) {
+    for (const bad of ["abc", "0", "-5", "12abc", "%E0%A4", "1.5", "9007199254740992"]) {
       const response = await call("GET", `/api/players/${bad}/customizations`);
       assert.equal(response.status, 400, `${bad}: ${response.status} ${response.text}`);
       assert.equal(typeof response.body.error, "string", bad);
