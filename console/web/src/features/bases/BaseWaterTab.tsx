@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { basesApi, type WaterContainerEntry } from "../../api/bases";
+import { basesApi, type WaterCargoEntry, type WaterCargoOperation, type WaterContainerEntry } from "../../api/bases";
 import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 
 // Auto-refill state/handlers live in BasesPanel (mirrors generator
@@ -25,17 +25,27 @@ type BaseWaterTabProps = {
   // part of the row/list data this tab could otherwise pick up on its own, so
   // this is the only signal telling an already-open tab to refetch.
   refreshToken?: number;
+  onCargoChange?: () => void;
 };
 
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-export function BaseWaterTab({ baseId, autoRefill, refreshToken }: BaseWaterTabProps) {
+function liters(milliliters: number) {
+  return (milliliters / 1000).toLocaleString(undefined, { maximumFractionDigits: 3 });
+}
+
+export function BaseWaterTab({ baseId, autoRefill, refreshToken, onCargoChange }: BaseWaterTabProps) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [containers, setContainers] = useState<WaterContainerEntry[]>([]);
   const [unsupportedReason, setUnsupportedReason] = useState("");
+  const [waterCargo, setWaterCargo] = useState<WaterCargoEntry[]>([]);
+  const [cargoLoadError, setCargoLoadError] = useState("");
+  const [cargoResult, setCargoResult] = useState<{ error: boolean; text: string } | null>(null);
+  const [savingCargo, setSavingCargo] = useState(false);
+  const cargoMutation = useRef(false);
 
   // Only the newest request may write state. Two get to overlap here:
   // StrictMode double-invokes the effect, and refreshToken re-runs it on a
@@ -57,6 +67,8 @@ export function BaseWaterTab({ baseId, autoRefill, refreshToken }: BaseWaterTabP
         ? result.reason || "Water storage is unsupported by the detected schema."
         : "");
       setContainers(result.containers || []);
+      setWaterCargo(result.waterCargo || []);
+      setCargoLoadError(result.waterCargoError || "");
     } catch (error) {
       if (requestIdRef.current !== requestId) return;
       setLoadError(errorText(error));
@@ -68,6 +80,27 @@ export function BaseWaterTab({ baseId, autoRefill, refreshToken }: BaseWaterTabP
   }, [baseId]);
 
   useEffect(() => { void load(); }, [load, refreshToken]);
+
+  async function updateCargo(vehicleId: number, operation: WaterCargoOperation) {
+    if (cargoMutation.current) return;
+    cargoMutation.current = true;
+    setSavingCargo(true);
+    setCargoResult(null);
+    try {
+      const result = await basesApi.updateWaterCargo(baseId, vehicleId, operation);
+      onCargoChange?.();
+      await load();
+      if (operation.operation === "refill") {
+        const text = result.queued ? "Water cargo refill queued until the map stops." : "Water cargo refilled.";
+        setCargoResult({ error: false, text });
+      }
+    } catch (error) {
+      setCargoResult({ error: true, text: errorText(error) });
+    } finally {
+      cargoMutation.current = false;
+      setSavingCargo(false);
+    }
+  }
 
   if (loading) {
     return <p className="muted" role="status">Loading water storage…</p>;
@@ -145,6 +178,47 @@ export function BaseWaterTab({ baseId, autoRefill, refreshToken }: BaseWaterTabP
             </div>
           ))}
         </div>
+        {cargoLoadError && <p className="bases-permissions-error" role="alert">
+          {cargoLoadError} <button onClick={() => void load()}>Retry</button>
+        </p>}
+        {waterCargo.length > 0 && <section aria-label="Vehicle Water Cargo">
+          <h4>Vehicle Water Cargo</h4>
+          {cargoResult && <p className={cargoResult.error ? "bases-permissions-error" : "muted"} role={cargoResult.error ? "alert" : "status"}>{cargoResult.text}</p>}
+          <div className="bases-card-grid bases-water-cards">
+            {waterCargo.map((cargo) => (
+              <div className="bases-card" key={cargo.vehicleId}>
+                <div className="bases-card-title">{cargo.name}</div>
+                <dl className="bases-card-stats">
+                  <dt>Water Volume</dt>
+                  <dd>{liters(cargo.stored)} / {liters(cargo.capacity)} L</dd>
+                  <dt>Water Fill</dt>
+                  <dd>
+                    <div className="progress-row">
+                      <div className="progress-track"><div className="progress-fill progress-fill-water" style={{ width: `${cargo.percent}%` }} /></div>
+                      <span>{cargo.percent}%</span>
+                    </div>
+                  </dd>
+                </dl>
+                {cargo.canManage && <div className="bases-auto-refill">
+                  <label className={`switch-checkbox bases-auto-refill-toggle ${cargo.autoRefillEnabled ? "enabled" : "disabled"}`}>
+                    <input
+                      type="checkbox"
+                      checked={cargo.autoRefillEnabled}
+                      disabled={savingCargo}
+                      onChange={(event) => void updateCargo(cargo.vehicleId, { operation: "auto-refill", enabled: event.target.checked })}
+                    />
+                    <span className="switch-label">Auto-Refill Cargo</span>
+                  </label>
+                  {cargo.queued
+                    ? <button disabled={savingCargo} onClick={() => void updateCargo(cargo.vehicleId, { operation: "cancel" })}>Cancel Queued Refill</button>
+                    : <button disabled={savingCargo || cargo.stored >= cargo.capacity} onClick={() => void updateCargo(cargo.vehicleId, { operation: "refill" })}>Fill Cargo</button>}
+                </div>}
+                {cargo.queued && <p className="muted">Refill queued until the map stops.</p>}
+                {cargo.stalled && <p className="bases-auto-refill-stalled" role="alert">Auto-refill paused. Turn it off and on to resume.</p>}
+              </div>
+            ))}
+          </div>
+        </section>}
       </div>
     </div>
   );

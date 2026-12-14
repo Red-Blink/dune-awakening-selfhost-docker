@@ -109,7 +109,7 @@ import { saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
 import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readVendorOnlyTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
-import { autoRefillWaterPublicState, clampAutoRefillWaterNextRun, createAutoRefillWaterScheduler, setBaseAutoRefillWater } from "./services/autoRefillWater.js";
+import { autoRefillWaterPublicState, clampAutoRefillWaterNextRun, createAutoRefillWaterScheduler, readAutoRefillWaterState, setBaseAutoRefillWater, setCargoAutoRefillWater } from "./services/autoRefillWater.js";
 import { autoRefillSettingsView, saveAutoRefillSettings } from "./services/autoRefillSettings.js";
 import { calculateAlwaysOnHostMemorySafety } from "./services/hostMemorySafety.js";
 import { parseEffectiveGuildMemberLimit } from "./services/guildSettings.js";
@@ -1295,7 +1295,8 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/bases\/[^/]+\/refill-generators$/) && req.method === "POST") return baseRefillGeneratorsRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/queued-refill$/) && req.method === "DELETE") return baseCancelQueuedRefillRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/auto-refill$/) && req.method === "POST") return baseAutoRefillToggleRoute(req, res, path);
-  if (path.match(/^\/api\/bases\/[^/]+\/water$/) && req.method === "GET") return baseWaterRoute(res, path);
+  if (path.match(/^\/api\/bases\/[^/]+\/water$/) && req.method === "GET") return baseWaterRoute(req, res, path);
+  if (path.match(/^\/api\/bases\/[^/]+\/water-cargo\/[^/]+$/) && req.method === "POST") return waterCargoMutationRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/inventory$/) && req.method === "GET") return baseInventoryRoute(res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/appearance$/) && req.method === "GET") return appearanceRoute(res, path, "base");
   if (path.match(/^\/api\/bases\/[^/]+\/containers\/[^/]+$/) && req.method === "GET") return baseContainerSlotsRoute(res, path);
@@ -5852,7 +5853,7 @@ async function baseAutoRefillToggleRoute(req, res, path) {
   }
 }
 
-async function baseWaterRoute(res, path) {
+async function baseWaterRoute(req, res, path) {
   const baseId = Number(decodeURIComponent(path.split("/")[3]));
   // Same reasoning as baseInventoryRoute: match intParam so bad input stays a
   // 400 and the catch is left to genuine failures.
@@ -5864,10 +5865,66 @@ async function baseWaterRoute(res, path) {
     // supported:false, the same capability shape listBases and baseInventory
     // use -- so an error status here means only a real failure, and the tab's
     // Retry always has something it could fix.
-    return json(res, 200, await duneDb.baseWater(db, baseId));
+    const water = await duneDb.baseWater(db, baseId);
+    if (!water.supported || config.mockMode) return json(res, 200, water);
+    try {
+      const rows = await duneDb.baseWaterCargo(db, baseId);
+      if (!rows.length) return json(res, 200, water);
+      const queued = new Set(duneDb.listQueuedWaterRefills(config.repoRoot).map((entry) => entry.vehicleId));
+      const enabled = readAutoRefillWaterState(config.repoRoot).cargo || {};
+      const canManage = principalMay(req, "vehicles:mutate") && !baseDeletePending(baseId);
+      return json(res, 200, {
+        ...water,
+        waterCargo: rows.map((row) => ({
+          ...row,
+          canManage: canManage && !vehicleDeletePending(row.vehicleId),
+          queued: queued.has(row.vehicleId),
+          autoRefillEnabled: Boolean(enabled[row.vehicleId]),
+          stalled: Boolean(enabled[row.vehicleId]?.stalledAt)
+        }))
+      });
+    } catch (error) {
+      return json(res, 200, { ...water, waterCargoError: redact(error?.message || "Water cargo could not be read.") });
+    }
   } catch (error) {
     return json(res, 500, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
   }
+}
+
+async function waterCargoMutationRoute(req, res, path) {
+  const [, , , basePart, , vehiclePart] = path.split("/");
+  const baseId = Number(basePart);
+  const vehicleId = Number(vehiclePart);
+  if (![baseId, vehicleId].every((id) => Number.isSafeInteger(id) && id > 0)) {
+    return json(res, 400, { error: "Invalid water cargo target." });
+  }
+  return directDbMutation(req, res, "vehicles.water-cargo", null, async (body) => {
+    const cargo = (await duneDb.baseWaterCargo(db, baseId)).find((row) => row.vehicleId === vehicleId);
+    if (!cargo) throw new Error("That water cargo container is unavailable at this base.");
+    const pending = duneDb.listQueuedWaterRefills(config.repoRoot).find((row) => row.vehicleId === vehicleId);
+    if (body.operation === "cancel") {
+      if (!pending) throw new Error("That vehicle has no queued water refill.");
+      return duneDb.cancelQueuedWaterRefill(config.repoRoot, pending.baseId, vehicleId);
+    }
+    if (body.operation === "auto-refill" && body.enabled === false) {
+      return setCargoAutoRefillWater(config.repoRoot, baseId, vehicleId, false);
+    }
+    if (baseDeletePending(baseId) || vehicleDeletePending(vehicleId)) {
+      throw new Error("Water cargo cannot be refilled while this base or vehicle has a delete queued.");
+    }
+    if (body.operation === "auto-refill" && body.enabled === true) {
+      const result = setCargoAutoRefillWater(config.repoRoot, baseId, vehicleId, true);
+      if (result.newlyEnabled) await autoRefillWaterScheduler.scanNow(baseId, { vehicleId }).catch(() => {});
+      return result;
+    }
+    if (body.operation !== "refill") throw new Error("Unsupported water cargo operation.");
+    if (pending) return { ok: true, queued: true, ...pending };
+    const target = await duneDb.vehicleWriteTarget(db, vehicleId);
+    if (!target.queueSupported) throw new Error("Water cargo refill needs map status support.");
+    if (target.writeSafeNow) return duneDb.refillBaseWaterCargo(db, baseId, vehicleId);
+    const entry = duneDb.queueWaterRefill(config.repoRoot, { baseId, vehicleId, map: target.map, partitionId: target.partitionId });
+    return { ok: true, queued: true, ...entry };
+  }, { baseId, vehicleId });
 }
 
 // Read-only, so no directDbMutation wrapper and no confirmation phrase.
@@ -6301,12 +6358,13 @@ async function baseCancelQueuedWaterRefillRoute(req, res, path) {
 
 // Mirrors pendingGeneratorRefillsRoute.
 async function pendingWaterRefillsRoute(res) {
-  const pending = duneDb.listQueuedWaterRefills(config.repoRoot);
-  const targets = pending.length
+  const entries = duneDb.listQueuedWaterRefills(config.repoRoot);
+  const pending = entries.filter((entry) => !entry.vehicleId);
+  const targets = entries.length
     ? await duneDb.partitionRestartTargets(db).catch(() => new Map())
     : new Map();
   const byTarget = new Map();
-  for (const entry of pending) {
+  for (const entry of entries) {
     const map = entry.map || "Unknown";
     const key = `${map}|${entry.partitionId}`;
     const target = targets.get(entry.partitionId);
@@ -6322,7 +6380,7 @@ async function pendingWaterRefillsRoute(res) {
   }
   return json(res, 200, {
     supported: true,
-    total: pending.length,
+    total: entries.length,
     pending,
     byTarget: [...byTarget.values()].sort((a, b) => a.map.localeCompare(b.map) || a.partitionId - b.partitionId)
   });

@@ -121,8 +121,24 @@ export type BaseWater = {
   supported: boolean;
   baseId: number;
   containers: WaterContainerEntry[];
+  waterCargo?: WaterCargoEntry[];
+  waterCargoError?: string;
   reason?: string;
 };
+
+export type WaterCargoEntry = {
+  vehicleId: number;
+  name: string;
+  stored: number;
+  capacity: number;
+  percent: number;
+  canManage: boolean;
+  queued: boolean;
+  autoRefillEnabled: boolean;
+  stalled: boolean;
+};
+
+export type WaterCargoOperation = { operation: "refill" | "cancel" } | { operation: "auto-refill"; enabled: boolean };
 
 export type AutoRefillWaterBase = {
   baseId: number;
@@ -576,6 +592,9 @@ export const basesApi = {
   },
   water: (baseId: string) =>
     api<BaseWater>(`/api/bases/${encodeURIComponent(baseId)}/water`),
+  updateWaterCargo: (baseId: string, vehicleId: number, body: WaterCargoOperation) =>
+    post<{ ok: boolean; queued?: boolean; totalAdded?: number }>(
+      `/api/bases/${encodeURIComponent(baseId)}/water-cargo/${vehicleId}`, body),
   // Read-only. One response backs both the item rollup and the container
   // cards, so switching between them never refetches.
   inventory: (baseId: string) =>

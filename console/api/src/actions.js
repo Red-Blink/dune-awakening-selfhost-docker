@@ -708,6 +708,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // without this line it would resolve via the method-agnostic
   // "/api/vehicles/" -> vehicles:read fallback instead.
   { method: "DELETE", pattern: /^\/api\/vehicles\/[^/]+\/queued-delete$/, action: "vehicles:mutate" },
+  { method: "POST", pattern: /^\/api\/bases\/[^/]+\/water-cargo\/[^/]+$/, action: "vehicles:mutate" },
   // Vehicle cargo deletion. Carved out of vehicles:mutate for the same reason
   // the base container deletes are carved out of bases:mutate: the vehicle
   // panel shipped without any way to destroy items, so an operator whose

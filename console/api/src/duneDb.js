@@ -14195,6 +14195,81 @@ export async function baseWaterFuelLevels(db, baseId) {
   };
 }
 
+const WATER_CARGO_TEMPLATE = "WaterContainerVehicle";
+const WATER_CARGO_CLASS = "/Game/Dune/Systems/Vehicles/Blueprints/GroundVehicles/BP_WaterContainerVehicle.BP_WaterContainerVehicle_C";
+// Funcom's Blood and Ice 1.6.0.0 patch notes list a 3,000,000 mL capacity.
+const WATER_CARGO_CAPACITY = 3_000_000;
+const WATER_CARGO_UNAVAILABLE = "That water cargo container no longer belongs to this base's owner on this map.";
+
+async function baseWaterCargoRows(db, baseId, vehicleId = null) {
+  const base = await basePermissionActor(db, baseId);
+  if (!base.partitionId || !base.map) return [];
+  const result = await db.query(`
+    select a.id::text as vehicle_id, m.id::text as module_id, a.partition_id, a.map,
+           coalesce(nullif(nullif(pa.actor_name, 'None'), ''), 'Carrier Ornithopter Water Container') as name,
+           m.stats->'FVehicleModuleWaterStorageStats'->1->'CurrentWater' as stored
+    from dune.permission_actor_rank base_owner
+    join dune.permission_actor_rank cargo_owner on cargo_owner.player_id = base_owner.player_id
+    join dune.vehicles v on v.id = cargo_owner.permission_actor_id
+    join dune.actors a on a.id = v.id
+    join dune.vehicle_modules m on m.vehicle_id = v.id
+    join dune.permission_actor pa on pa.actor_id = v.id
+    where base_owner.permission_actor_id = $1 and base_owner.rank = $2 and cargo_owner.rank = $2
+      and a.partition_id = $3 and a.map = $4 and a.state::text = 'Default'
+      and a.class = $5 and m.template_id = $6
+      and jsonb_typeof(m.stats->'FVehicleModuleWaterStorageStats'->1) = 'object'
+      and ($7::bigint is null or a.id = $7)
+    order by v.id
+    ${vehicleId === null ? "" : "for update of a, m"}
+  `, [base.actorId, PERMISSION_OWNER_RANK, base.partitionId, base.map, WATER_CARGO_CLASS, WATER_CARGO_TEMPLATE, vehicleId]);
+  return result.rows;
+}
+
+export async function baseWaterCargo(db, baseId) {
+  const [actorColumns, moduleColumns, canInspectRefills] = await Promise.all([
+    columnsFor(db, "actors"),
+    columnsFor(db, "vehicle_modules"),
+    supportsWaterRefillQueue(db, { waterRefill: true })
+  ]);
+  if (!actorColumns.has("state") || !moduleColumns.has("stats") || !canInspectRefills) return [];
+  const rows = await baseWaterCargoRows(db, baseId);
+  return rows.map((row) => {
+    const stored = Math.max(0, Number(row.stored) || 0);
+    return {
+      vehicleId: Number(row.vehicle_id),
+      name: row.name,
+      stored,
+      capacity: WATER_CARGO_CAPACITY,
+      percent: Math.min(100, Math.round(stored / WATER_CARGO_CAPACITY * 100)),
+      map: row.map,
+      partitionId: Number(row.partition_id)
+    };
+  });
+}
+
+export async function refillBaseWaterCargo(db, baseId, vehicleId, { trustedDownPartitionIds, now } = {}) {
+  const target = intParam(vehicleId, "vehicle id", 1);
+  return db.transaction(async (tx) => {
+    const rows = await baseWaterCargoRows(tx, baseId, target);
+    if (rows.length !== 1) throw new Error(WATER_CARGO_UNAVAILABLE);
+    const row = rows[0];
+    const observed = await observeRefillPartitions(tx, { now });
+    const partitionId = Number(row.partition_id);
+    if (!observed?.known.has(partitionId) || !partitionWriteSafe(observed, partitionId, trustedDownPartitionIds)) {
+      throw new Error("The water cargo container's map is still running.");
+    }
+    const before = Math.max(0, Number(row.stored) || 0);
+    const after = Math.max(before, WATER_CARGO_CAPACITY);
+    if (after > before) {
+      await tx.query(`
+        update dune.vehicle_modules
+        set stats = jsonb_set(stats, '{FVehicleModuleWaterStorageStats,1,CurrentWater}', to_jsonb($1::int))
+        where id = $2`, [after, row.module_id]);
+    }
+    return { ok: true, baseId: Number(baseId), vehicleId: target, before, after, totalAdded: after - before };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Base inventory
 //
@@ -15555,15 +15630,28 @@ function pendingWaterRefillFile(repoRoot) {
   return resolve(repoRoot || "", PENDING_WATER_REFILL_PATH);
 }
 
+function waterRefillKey(entry) {
+  return entry.vehicleId ? `vehicle:${entry.vehicleId}` : `base:${entry.baseId}`;
+}
+
+function normalizePendingWaterRefill(entry) {
+  const base = normalizePendingRefill(entry);
+  if (!base || entry.vehicleId === undefined) return base;
+  const vehicleId = Number(entry.vehicleId);
+  return Number.isSafeInteger(vehicleId) && vehicleId > 0 ? { ...base, vehicleId } : null;
+}
+
 export function listQueuedWaterRefills(repoRoot) {
   const file = pendingWaterRefillFile(repoRoot);
   try {
     const parsed = readCachedQueueJson(file);
     if (!Array.isArray(parsed)) return [];
     const seen = new Set();
-    return parsed.map(normalizePendingRefill).filter((entry) => {
-      if (!entry || seen.has(entry.baseId)) return false;
-      seen.add(entry.baseId);
+    return parsed.map(normalizePendingWaterRefill).filter((entry) => {
+      if (!entry) return false;
+      const key = waterRefillKey(entry);
+      if (seen.has(key)) return false;
+      seen.add(key);
       return true;
     });
   } catch (error) {
@@ -15577,10 +15665,10 @@ function writeQueuedWaterRefills(repoRoot, entries) {
   return entries;
 }
 
-export function queueWaterRefill(repoRoot, { baseId, map = "", partitionId = 0, now = () => new Date() } = {}) {
-  const entry = normalizePendingRefill({ baseId, map, partitionId, queuedAt: now().toISOString() });
-  if (!entry) throw new Error("Invalid base id");
-  const others = listQueuedWaterRefills(repoRoot).filter((row) => row.baseId !== entry.baseId);
+export function queueWaterRefill(repoRoot, { baseId, vehicleId, map = "", partitionId = 0, now = () => new Date() } = {}) {
+  const entry = normalizePendingWaterRefill({ baseId, vehicleId, map, partitionId, queuedAt: now().toISOString() });
+  if (!entry) throw new Error("Invalid water refill target");
+  const others = listQueuedWaterRefills(repoRoot).filter((row) => waterRefillKey(row) !== waterRefillKey(entry));
   if (others.length >= MAX_PENDING_REFILLS) {
     throw new Error(`The pending water refill queue already holds ${MAX_PENDING_REFILLS} bases. Restart the affected maps to apply them first.`);
   }
@@ -15588,11 +15676,12 @@ export function queueWaterRefill(repoRoot, { baseId, map = "", partitionId = 0, 
   return entry;
 }
 
-export function cancelQueuedWaterRefill(repoRoot, baseId) {
+export function cancelQueuedWaterRefill(repoRoot, baseId, vehicleId) {
   const target = intParam(baseId, "base id", 1);
+  const cargo = vehicleId === undefined ? undefined : intParam(vehicleId, "vehicle id", 1);
   const entries = listQueuedWaterRefills(repoRoot);
-  const remaining = entries.filter((entry) => entry.baseId !== target);
-  if (remaining.length === entries.length) throw new Error("That base has no queued water refill.");
+  const remaining = entries.filter((entry) => entry.baseId !== target || entry.vehicleId !== cargo);
+  if (remaining.length === entries.length) throw new Error(cargo ? "That vehicle has no queued water refill." : "That base has no queued water refill.");
   writeQueuedWaterRefills(repoRoot, remaining);
   return { ok: true, baseId: target, pending: remaining.length };
 }
@@ -15600,7 +15689,7 @@ export function cancelQueuedWaterRefill(repoRoot, baseId) {
 function reconcileQueuedWaterRefills(repoRoot, outcomes) {
   const next = [];
   for (const entry of listQueuedWaterRefills(repoRoot)) {
-    const outcome = outcomes.get(entry.baseId);
+    const outcome = outcomes.get(waterRefillKey(entry));
     if (!outcome || outcome.queuedAt !== entry.queuedAt) {
       next.push(entry);
       continue;
@@ -15623,32 +15712,40 @@ export async function flushWaterRefills(db, repoRoot, { now = Date.now, ignoreRe
   const outcomes = new Map();
   const timestamp = now();
   for (const entry of pending) {
+    const key = waterRefillKey(entry);
+    const identity = entry.vehicleId ? { baseId: entry.baseId, vehicleId: entry.vehicleId } : { baseId: entry.baseId };
     const queuedMs = Date.parse(entry.queuedAt);
     if (Number.isFinite(queuedMs) && timestamp - queuedMs >= pendingRefillMaxAgeMs()) {
       const message = `Queued for longer than the ${Math.round(pendingRefillMaxAgeMs() / 3600000)}h limit without being applied.`;
-      outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: false });
-      flushed.push({ baseId: entry.baseId, map: entry.map, partitionId: entry.partitionId, ok: false, expired: true, dropped: true, error: message });
+      outcomes.set(key, { queuedAt: entry.queuedAt, keep: false });
+      flushed.push({ ...identity, map: entry.map, partitionId: entry.partitionId, ok: false, expired: true, dropped: true, error: message });
       continue;
     }
     if (!(await entryWriteSafe(db, observed, entry, now, trustedDownPartitionIds))) continue;
     if (retryBackoffBlocks(entry, timestamp, ignoreRetryBackoff)) continue;
     try {
-      const result = await refillBaseWater(db, entry.baseId);
-      outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: false });
+      if (entry.vehicleId && (listQueuedBaseDeletes(repoRoot).some((item) => item.baseId === entry.baseId) ||
+          listQueuedVehicleDeletes(repoRoot).some((item) => item.vehicleId === entry.vehicleId))) {
+        throw new Error(WATER_CARGO_UNAVAILABLE);
+      }
+      const result = entry.vehicleId
+        ? await refillBaseWaterCargo(db, entry.baseId, entry.vehicleId, { now, trustedDownPartitionIds })
+        : await refillBaseWater(db, entry.baseId);
+      outcomes.set(key, { queuedAt: entry.queuedAt, keep: false });
       flushed.push({
-        baseId: entry.baseId,
+        ...identity,
         map: entry.map,
         partitionId: entry.partitionId,
         ok: true,
         totalAdded: result.totalAdded,
-        devices: result.devices
+        ...(entry.vehicleId ? { before: result.before, after: result.after } : { devices: result.devices })
       });
     } catch (error) {
       const message = String(error?.message || "Unexpected error.").slice(0, 300);
-      if (refillNoLongerApplicable(message)) {
-        outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: false });
+      if (refillNoLongerApplicable(message) || (entry.vehicleId && [WATER_CARGO_UNAVAILABLE, "That base was not found."].includes(message))) {
+        outcomes.set(key, { queuedAt: entry.queuedAt, keep: false });
         flushed.push({
-          baseId: entry.baseId,
+          ...identity,
           map: entry.map,
           partitionId: entry.partitionId,
           ok: true,
@@ -15658,11 +15755,11 @@ export async function flushWaterRefills(db, repoRoot, { now = Date.now, ignoreRe
         });
         continue;
       }
-      const attempts = isTransientFlushError(message) ? entry.attempts : entry.attempts + 1;
+      const attempts = isTransientFlushError(message) || message === "The water cargo container's map is still running." ? entry.attempts : entry.attempts + 1;
       const dropped = attempts >= MAX_REFILL_FLUSH_ATTEMPTS;
       const nextRetryAt = timestamp + pendingRefillRetryDelayMs();
-      outcomes.set(entry.baseId, { queuedAt: entry.queuedAt, keep: !dropped, attempts, nextRetryAt, lastError: message });
-      flushed.push({ baseId: entry.baseId, map: entry.map, partitionId: entry.partitionId, ok: false, attempts, dropped, error: message });
+      outcomes.set(key, { queuedAt: entry.queuedAt, keep: !dropped, attempts, nextRetryAt, lastError: message });
+      flushed.push({ ...identity, map: entry.map, partitionId: entry.partitionId, ok: false, attempts, dropped, error: message });
     }
   }
   const remaining = outcomes.size ? reconcileQueuedWaterRefills(repoRoot, outcomes) : pending;
