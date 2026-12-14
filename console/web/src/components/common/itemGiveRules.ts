@@ -50,13 +50,13 @@ export function quantityConfirmThreshold(item: StackSizeSource): number {
   return itemStackSize(item) ?? UNKNOWN_STACK_CONFIRM_ABOVE;
 }
 
-export function parseGiveQuantity(text: string): GiveQuantity {
+export function parseGiveQuantity(text: string, max = MAX_GIVE_QUANTITY): GiveQuantity {
   const trimmed = String(text ?? "").trim();
   if (!trimmed) return { ok: false, message: "Enter a quantity of at least 1." };
   if (!/^\d+$/.test(trimmed)) return { ok: false, message: "Quantity must be a whole number of at least 1." };
   const value = Number(trimmed);
   if (value < 1) return { ok: false, message: "Quantity must be a whole number of at least 1." };
-  if (value > MAX_GIVE_QUANTITY) return { ok: false, message: `Quantity cannot be more than ${MAX_GIVE_QUANTITY.toLocaleString()}.` };
+  if (value > max) return { ok: false, message: `Quantity cannot be more than ${max.toLocaleString()}.` };
   return { ok: true, value };
 }
 

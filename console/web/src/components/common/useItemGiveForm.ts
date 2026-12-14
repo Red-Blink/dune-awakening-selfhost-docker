@@ -16,7 +16,7 @@ import { itemDefaultGrade, itemDefaultQuantity, parseGiveQuantity, quantityNeeds
 //     typed name, a queued list); touch() marks such a part as changed.
 //   - needsConfirm says the quantity is above the item's confirmation
 //     threshold (see itemGiveRules.ts); the panel asks before it sends.
-export function useItemGiveForm(options: { defaultQuantity?: string } = {}) {
+export function useItemGiveForm(options: { defaultQuantity?: string; maxQuantity?: number } = {}) {
   const defaultQuantity = options.defaultQuantity ?? itemDefaultQuantity();
   const [item, setItemState] = useState<CatalogItem | null>(null);
   const [quantity, setQuantityState] = useState(defaultQuantity);
@@ -38,7 +38,8 @@ export function useItemGiveForm(options: { defaultQuantity?: string } = {}) {
 
   const reset = useCallback(() => setItem(null), [setItem]);
 
-  const parsed = useMemo(() => parseGiveQuantity(quantity), [quantity]);
+  const maxQuantity = options.maxQuantity;
+  const parsed = useMemo(() => parseGiveQuantity(quantity, maxQuantity), [quantity, maxQuantity]);
   const needsConfirm = Boolean(item) && parsed.ok && quantityNeedsConfirm(item, parsed.value);
 
   // Returns whether run() succeeded. A second call while one is running does nothing.
@@ -58,6 +59,12 @@ export function useItemGiveForm(options: { defaultQuantity?: string } = {}) {
     }
   }, [reset]);
 
+  function submitQuantity(run: (quantity: number, isCurrent: () => boolean) => Promise<boolean>) {
+    if (!parsed.ok) return Promise.resolve(false);
+    const quantity = parsed.value;
+    return submit((isCurrent) => run(quantity, isCurrent));
+  }
+
   return {
     item,
     quantity,
@@ -71,6 +78,7 @@ export function useItemGiveForm(options: { defaultQuantity?: string } = {}) {
     quantityError: parsed.ok ? "" : parsed.message,
     needsConfirm,
     submitting,
-    submit
+    submit,
+    submitQuantity
   };
 }
