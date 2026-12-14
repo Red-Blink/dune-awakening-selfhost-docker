@@ -9755,7 +9755,7 @@ const VEHICLE_STATUS_FILTERS = {
 // and the listBases shared-with lateral (resolved only on the paged rows).
 // `status` defaults to "all" so the player-scoped list and existing API
 // callers are unchanged.
-export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all" } = {}) {
+export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortColumn = "name", sortDirection = "asc", playerId = "", status = "all", access = "all", canEditAugments = false } = {}) {
   const requiredTables = [
     "vehicles", "vehicle_modules", "actors", "permission_actor",
     "permission_actor_rank", "player_state", "actor_fgl_entities", "fgl_entities"
@@ -9902,6 +9902,7 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           ((vc.transform).location).y::numeric y,
           ((vc.transform).location).z::numeric z,
           coalesce(jsonb_agg(jsonb_build_object(
+            'id', md.id::text,
             'templateId', md.template_id,
             'augmentStats', md.augment_stats,
             'condition', md.current_durability,
@@ -9971,6 +9972,8 @@ export async function listVehicles(db, { q = "", page = 0, pageSize = 50, sortCo
           ...module,
           name: portalVehicleModuleName(module.templateId),
           isStorage: isVehicleStorageModule(module.templateId),
+          ...(canEditAugments && row.lifecycle_state === "Default" && row.owner && Number(row.partition_id) > 0
+            && equipmentAugmentProfile(module.templateId)?.kind === "vehiclePsu" ? { canEditAugments: true } : {}),
           augments: extractAugmentIdsFromStats(augmentStats).map((id) => ({
             id,
             name: adminItemMetadata().get(id)?.name || id
@@ -11465,6 +11468,108 @@ function buildAugmentedItemStats(augmentIds = [], rollPayloads = new Map(), exis
       AppliedAugmentRollData: augmentIds.map((id) => rollPayloads.get(id).rollData)
     }
   ];
+}
+
+async function vehiclePsuAugmentPlan(db, vehicleId, moduleId, body, { lock = false } = {}) {
+  const vehicle = intParam(vehicleId, "vehicle id", 1);
+  const module = intParam(moduleId, "vehicle module id", 1);
+  if (!Array.isArray(body.augments) || body.augments.some((id) => typeof id !== "string" || !id.trim())) {
+    throw new Error("Choose the augments to apply to this power supply.");
+  }
+  const augments = validateAugmentIds(body.augments);
+  if (augments.length !== new Set(augments).size) throw new Error("Select each vehicle augment once.");
+  const quality = normalizeAugmentQuality(body.augmentQuality);
+  const { rows } = await db.query(`
+    select vm.template_id, vm.stats, ps.player_controller_id::text as owner_id,
+           ps.online_status::text as owner_status, a.partition_id, wp.map as partition_map, a.map as actor_map,
+           exists (select 1 from pg_stat_activity sa where sa.application_name =
+             'DuneSandbox - ' || nullif(wp.server_id, '')) as connected
+    from dune.vehicle_modules vm
+    join dune.vehicles v on v.id = vm.vehicle_id
+    join dune.actors a on a.id = v.id
+    join dune.permission_actor_rank owner on owner.permission_actor_id = v.id and owner.rank = 1
+    join dune.player_state ps on ps.player_controller_id = owner.player_id
+    join dune.world_partition wp on wp.partition_id = a.partition_id
+    where v.id = $1 and vm.id = $2 and a.state::text = 'Default'
+      and jsonb_typeof(vm.stats) = 'object'
+    ${lock ? "for update of vm, a, owner, ps, wp" : ""}
+  `, [vehicle, module]);
+  if (rows.length !== 1) throw new Error("Choose an installed power supply on a claimed vehicle with a known map.");
+  const row = rows[0];
+  const profile = equipmentAugmentProfile(row.template_id);
+  if (profile?.kind !== "vehiclePsu") throw new Error("This power supply has no supported vehicle augment slots.");
+  if (row.owner_status !== "Offline") throw new Error("The vehicle owner must log out before editing its augments.");
+  if (augments.length > profile.slots) throw new Error(`This power supply has ${profile.slots} augment slots.`);
+  const existing = row.stats.FAugmentedItemStats || [];
+  const payload = existing[1] || {};
+  const applied = Array.isArray(payload.AppliedAugments) ? payload.AppliedAugments : [];
+  const appliedIds = applied.map((item) => typeof item === "string" ? item : item?.Name);
+  if (!Array.isArray(body.expectedAugments) || appliedIds.length !== body.expectedAugments.length ||
+      appliedIds.some((id, index) => id !== body.expectedAugments[index])) {
+    throw new Error("The power supply's saved augments changed. Reload the vehicle before editing.");
+  }
+  const kept = new Map();
+  for (const [index, id] of appliedIds.entries()) {
+    const rollData = payload.AppliedAugmentRollData?.[index];
+    const grade = payload.AppliedAugmentQualities?.[index];
+    if (id && rollData && Number.isInteger(grade)) kept.set(id, { rollData, quality: grade });
+  }
+  const added = augments.filter((id) => !appliedIds.includes(id));
+  validateAugmentsForTemplate(row.template_id, added);
+  // Preserve the owner's progression and require the native slot unlock for
+  // each added augment. Removing augments is available even with slots locked.
+  if (added.length) {
+    const required = augmentSlotKeystoneIdsForTemplate(row.template_id).slice(0, augments.length);
+    const unlocks = await db.query(`
+      select unlocked.keystone_id from dune.purchased_specialization_keystones unlocked
+      join dune.specialization_keystones_map keystone on keystone.id = unlocked.keystone_id
+      where unlocked.player_id = $1 and unlocked.keystone_id = any($2::smallint[])
+    `, [row.owner_id, required]);
+    if (unlocks.rows.length !== required.length) throw new Error("The owner needs the Crafting keystones for the selected vehicle augment slots.");
+  }
+  const changed = appliedIds.length !== augments.length || appliedIds.some((id, index) => id !== augments[index]);
+  if (changed && augments.some((id) => appliedIds.includes(id) && !kept.has(id))) {
+    throw new Error("A selected augment has incomplete saved rolls. Remove it before applying a replacement.");
+  }
+  return {
+    vehicleId: vehicle, moduleId: module, templateId: row.template_id,
+    partitionId: Number(row.partition_id), partitionMap: row.partition_map,
+    actorMap: row.actor_map, connected: row.connected, ownerId: row.owner_id,
+    augments, added, quality, existing, kept, changed
+  };
+}
+
+export async function inspectVehiclePsuAugments(db, vehicleId, moduleId, body) {
+  const plan = await vehiclePsuAugmentPlan(db, vehicleId, moduleId, body);
+  const { vehicleId: id, moduleId: part, templateId, partitionId, partitionMap, actorMap, connected, ownerId, changed } = plan;
+  return { vehicleId: id, moduleId: part, templateId, partitionId, partitionMap, actorMap, connected, ownerId, changed };
+}
+
+export async function updateVehiclePsuAugments(db, vehicleId, moduleId, body, expected, { stoppedByOperation = false } = {}) {
+  return db.transaction(async (tx) => {
+    const plan = await vehiclePsuAugmentPlan(tx, vehicleId, moduleId, body, { lock: true });
+    if (plan.partitionId !== expected.partitionId || plan.partitionMap !== expected.partitionMap
+        || plan.ownerId !== expected.ownerId || plan.templateId !== expected.templateId) {
+      throw new Error("The vehicle, owner, or power supply changed. Re-open the editor and try again.");
+    }
+    const result = { ok: true, vehicleId: plan.vehicleId, moduleId: plan.moduleId, changed: plan.changed, augments: plan.augments };
+    if (!plan.changed) return result;
+    const observed = await observeRefillPartitions(tx);
+    if (plan.connected || !observed?.known.has(plan.partitionId) ||
+        !partitionWriteSafe(observed, plan.partitionId, stoppedByOperation ? new Set([plan.partitionId]) : undefined)) {
+      throw new Error("The vehicle's map must be stopped before its augments can be edited.");
+    }
+    const rolls = await loadAugmentRollPayloads(tx, plan.added, plan.quality, { sourceTemplateId: plan.templateId });
+    for (const id of plan.augments) {
+      if (plan.kept.has(id)) rolls.set(id, plan.kept.get(id));
+    }
+    const stats = buildAugmentedItemStats(plan.augments, rolls, plan.existing);
+    await tx.query(`
+      update dune.vehicle_modules
+      set stats = jsonb_set(stats, '{FAugmentedItemStats}', $1::jsonb)
+      where id = $2 and vehicle_id = $3`, [JSON.stringify(stats), plan.moduleId, plan.vehicleId]);
+    return result;
+  });
 }
 
 function normalizeDurabilityStats(durabilityStats, fallback = {}) {

@@ -709,6 +709,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // "/api/vehicles/" -> vehicles:read fallback instead.
   { method: "DELETE", pattern: /^\/api\/vehicles\/[^/]+\/queued-delete$/, action: "vehicles:mutate" },
   { method: "POST", pattern: /^\/api\/bases\/[^/]+\/water-cargo\/[^/]+$/, action: "vehicles:mutate" },
+  { method: "PUT", pattern: /^\/api\/vehicles\/[^/]+\/modules\/[^/]+\/augments$/, action: "vehicles:augment" },
   // Vehicle cargo deletion. Carved out of vehicles:mutate for the same reason
   // the base container deletes are carved out of bases:mutate: the vehicle
   // panel shipped without any way to destroy items, so an operator whose

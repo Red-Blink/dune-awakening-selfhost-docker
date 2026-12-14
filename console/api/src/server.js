@@ -1327,12 +1327,14 @@ async function handleApi(req, res) {
     pageSize: url.searchParams.get("pageSize") || 50,
     sortColumn: url.searchParams.get("sortColumn") || "name",
     sortDirection: url.searchParams.get("sortDirection") || "asc",
-    status: url.searchParams.get("status") || "all"
+    status: url.searchParams.get("status") || "all",
+    canEditAugments: principalMay(req, "vehicles:augment")
   }));
   if (path === "/api/vehicles/pending-deletes") return pendingVehicleDeletesRoute(res);
   if (path === "/api/vehicles/permission-candidates") return vehiclePermissionCandidatesRoute(res, url);
   if (path.match(/^\/api\/vehicles\/[^/]+\/permissions$/) && req.method === "GET") return vehiclePermissionsRoute(res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/permissions$/) && req.method === "PUT") return vehicleSetPermissionsRoute(req, res, path);
+  if (path.match(/^\/api\/vehicles\/[^/]+\/modules\/[^/]+\/augments$/) && req.method === "PUT") return vehiclePsuAugmentRoute(req, res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/system-custodian$/) && req.method === "POST") return vehicleSystemCustodianRoute(req, res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/storage$/) && req.method === "GET") return vehicleStorageRoute(res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/appearance$/) && req.method === "GET") return appearanceRoute(res, path, "vehicle");
@@ -4955,6 +4957,72 @@ async function restartVehicleRepairTargets(targets) {
     }
   }
   return failures;
+}
+
+const vehicleAugmentPartitions = new Set();
+
+async function vehiclePsuAugmentRoute(req, res, path) {
+  const [, , , vehiclePart, , modulePart] = path.split("/");
+  const vehicleId = Number(vehiclePart);
+  const moduleId = Number(modulePart);
+  if (![vehicleId, moduleId].every((id) => Number.isSafeInteger(id) && id > 0)) {
+    return json(res, 400, { error: "Invalid vehicle or module ID." });
+  }
+  return directDbMutation(req, res, "vehicles.augment-psu", "EDIT VEHICLE AUGMENTS", async (body) => {
+    if (vehicleDeletePending(vehicleId)) throw new Error(VEHICLE_DELETE_PENDING_MESSAGE);
+    const target = await duneDb.inspectVehiclePsuAugments(db, vehicleId, moduleId, body);
+    if (!target.changed) return { ok: true, changed: false };
+    if (!target.partitionMap) throw new Error("The vehicle's managed map could not be resolved.");
+    const partition = target.partitionId;
+    if (vehicleAugmentPartitions.has(partition)) throw new Error("Another vehicle augment edit is in progress on this map.");
+    vehicleAugmentPartitions.add(partition);
+    try {
+      await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "restore-safety" } });
+      const current = await duneDb.inspectVehiclePsuAugments(db, vehicleId, moduleId, body);
+      if (vehicleDeletePending(vehicleId)) throw new Error(VEHICLE_DELETE_PENDING_MESSAGE);
+      if (current.partitionId !== partition || current.partitionMap !== target.partitionMap ||
+          current.ownerId !== target.ownerId || current.templateId !== target.templateId) {
+        throw new Error("The vehicle changed during the backup. Re-open the editor and try again.");
+      }
+      if (!current.changed) return { ok: true, changed: false, backupCreated: true };
+      let stopped = false;
+      let restartNeeded = false;
+      let operationError = null;
+      let result;
+      try {
+        if (current.connected) {
+          try {
+            await runVehicleRepairRestartCommand(vehicleRepairRestartCommands(current).stop);
+            stopped = true;
+            restartNeeded = true;
+          } catch (error) {
+            // A stop can fail after the process has disconnected. Recover the
+            // original map in that case, but do not write after a failed stop.
+            const observed = await duneDb.observeRefillPartitions(db).catch(() => null);
+            restartNeeded = observed?.disconnected.has(partition) === true;
+            throw error;
+          }
+        }
+        if (vehicleDeletePending(vehicleId)) throw new Error(VEHICLE_DELETE_PENDING_MESSAGE);
+        result = await duneDb.updateVehiclePsuAugments(db, vehicleId, moduleId, body, target, { stoppedByOperation: stopped });
+      } catch (error) {
+        operationError = error;
+      }
+      const restartFailures = await restartVehicleRepairTargets(restartNeeded ? [current] : []);
+      if (operationError) {
+        if (restartFailures.length) throw new Error(`${operationError.message} Map restart failed: ${restartFailures.join("; ")}`);
+        throw operationError;
+      }
+      return {
+        ...result,
+        backupCreated: true,
+        mapRestarted: stopped && !restartFailures.length,
+        restartFailures
+      };
+    } finally {
+      vehicleAugmentPartitions.delete(partition);
+    }
+  }, { vehicleId, moduleId });
 }
 
 async function playerVehicleDecayRepairRoute(req, res, path) {

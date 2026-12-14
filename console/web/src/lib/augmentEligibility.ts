@@ -183,3 +183,8 @@ export function formatAugmentOptions(options: AugmentOption[], grade: unknown = 
     return { ...option, displayName: summary ? `${option.name} (${summary})` : option.name, effects };
   });
 }
+
+export function vehiclePsuAugmentOptions(item: AugmentableItem, grade: number) {
+  const options = Object.entries(catalog.augments).map(([id, augment]) => ({ id, name: augment.name }));
+  return formatAugmentOptions(filterAugmentsForItem(item, options), grade);
+}
