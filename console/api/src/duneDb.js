@@ -8109,10 +8109,25 @@ export async function unlockCraftingRecipe(db, id, { recipeId }) {
   });
 }
 
-// #434: the game keeps a research entry (ItemKey RCP_<recipe>, UnlockedState "Purchased") beside every learned recipe that has a
-// node in the tech tree. A recipe that is only in the recipe library shows as unknown in the game, and its schematic offers no
-// Research Schematic. A recipe has a node when some character in the game database holds that key (the same test the research
-// unlock uses to accept a key); patents, building sets and other recipes without a node get the library entry only.
+const bundledResearchRecipeIds = new Set(JSON.parse(
+  readFileSync(new URL("./duneDb/researchRecipeNodes.json", import.meta.url), "utf8")
+).recipeIds);
+
+// Use the game's own node list on a fresh world. Keep consulting observed
+// research keys for recipes added by newer builds.
+async function recipeResearchKeys(db, recipeIds) {
+  const bundled = new Set();
+  const unverified = [];
+  for (const recipeId of recipeIds) {
+    const key = `RCP_${recipeId}`;
+    if (bundledResearchRecipeIds.has(recipeId)) bundled.add(key);
+    else unverified.push(key);
+  }
+  if (unverified.length) {
+    for (const key of await scanKnownResearchKeys(db, unverified)) bundled.add(key);
+  }
+  return bundled;
+}
 //
 // Marks the research entry of every recipe in `recipeIds` that has a node as Purchased, in one write to the character's row, which
 // the caller has locked and read (`state`: whether the character has the TechKnowledge component, and its list). Creates no
@@ -8120,7 +8135,7 @@ export async function unlockCraftingRecipe(db, id, { recipeId }) {
 // recipes the game keeps locked. Returns how many entries were written or changed.
 async function writeRecipeResearchRows(tx, actorId, recipeIds, state) {
   if (!state.present || !recipeIds.length) return 0;
-  const nodeKeys = await scanKnownResearchKeys(tx, recipeIds.map((recipeId) => `RCP_${recipeId}`));
+  const nodeKeys = await recipeResearchKeys(tx, recipeIds);
   let items = state.items;
   let written = 0;
   for (const key of nodeKeys) {
@@ -8152,7 +8167,7 @@ async function recipeResearchRepairPlan(db, player, { forUpdate = false } = {}) 
   const plan = { state, repairs: [], skippedLocked: [] };
   if (!state.present) return plan;
   const known = [...new Set(recipes.map((recipe) => recipe?.BaseRecipeId?.Name).filter((name) => typeof name === "string" && name))];
-  const nodeKeys = known.length ? await scanKnownResearchKeys(db, known.map((recipeId) => `RCP_${recipeId}`)) : new Set();
+  const nodeKeys = await recipeResearchKeys(db, known);
   const own = new Map(state.items.filter((item) => item?.ItemKey).map((item) => [item.ItemKey, item]));
   const lockContext = { items: state.items, groupMembers: researchGroupMemberMap() };
   for (const recipeId of known) {
@@ -8200,10 +8215,6 @@ export async function repairRecipeResearch(db, id) {
     return { ok: true, dryRun: false, player, repairCount: plan.repairs.length, repairs: plan.repairs, skippedLocked: plan.skippedLocked };
   });
 }
-
-// Adds every catalogued recipe the player does not know yet in one read and one
-// write. Nothing is removed or reordered, and a recipe the player already has
-// keeps its own state (quality, uses). Offline only, like the single unlock.
 
 function craftingRecipeCatalog() {
   if (craftingRecipeCatalogCache) return craftingRecipeCatalogCache;

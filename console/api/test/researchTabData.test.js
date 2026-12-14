@@ -12,7 +12,9 @@ const itemById = new Map(items.map((item) => [item.id, item]));
 const catalogRecipeIds = new Set(craftingRecipeCatalogRows(items).map((row) => row.recipeId));
 const game = JSON.parse(readFileSync(new URL("./fixtures/researchTabGameData.json", import.meta.url), "utf8"));
 const gameRecipeRows = new Set(game.craftingRecipeRows);
-const gameTechTreeRecipeIds = new Set(game.techTreeRecipeIds);
+const gameTechTreeRecipeIds = new Set(JSON.parse(readFileSync(
+  new URL("../src/duneDb/researchRecipeNodes.json", import.meta.url), "utf8"
+)).recipeIds);
 const gameTechTreeBuildings = new Set(game.techTreeBuildings);
 
 // The tech-tree building node of a building patent key: BLD_<name>_Patent is the node DA_BLD_<name>_Placeable, and the node
@@ -129,7 +131,7 @@ test("every recipe key is exactly the recipe id of the repository's recipe catal
 test("the game data fixture is the real tables, not an empty or a cut-down list", () => {
   assert.ok(game.craftingRecipeRows.length >= 1500, "recipe table rows");
   assert.ok(gameRecipeRows.has("AmmoRecipe"));
-  assert.ok(game.techTreeRecipeIds.length >= 1000, "tech-tree recipe ids");
+  assert.ok(gameTechTreeRecipeIds.size >= 1000, "tech-tree recipe ids");
   assert.ok(Object.keys(game.techTreeGroups).length >= 50, "tech-tree groups");
   assert.ok(game.techTreeBuildings.length >= 50, "tech-tree buildings");
 });
