@@ -40,13 +40,13 @@
       "decision": "unverified",
       "text": "Social wearable (cosmetic clothing). The plan's generator excludes them (plan notes: social wearables). Whether the game's exchange would list them has not been checked."
     },
-    "building-set-unverified": {
-      "decision": "unverified",
-      "text": "Polar Cap building set (container or machine patent). The plan has no building-set rows and the exchange tree it is built from has no building-set folder, so it is not added. Unlike the other building sets, which the game tags for exclusion, these are untagged, so whether the exchange lists them has not been checked in game."
+    "exchange-category": {
+      "decision": "excluded",
+      "text": "Polar Cap container or machine patent. Its Items.Consumables.BuildableSets tag is excluded by the native Exchange Consumables and Utility filters in 1.6.0.2, and no Exchange category accepts building sets."
     },
-    "consumable-candidate": {
-      "decision": "candidate",
-      "text": "A sourced consumable of a kind the plan already lists, and the game does not tag it for exclusion, so it probably belongs on the exchange. Not added yet: its exchange folder and price have not been checked against the game build, and the plan is regenerated, not hand-edited."
+    "ended-event": {
+      "decision": "excluded",
+      "text": "The known source is the Scourge vendor, which sold it for Blood Marks during the limited-time event. Funcom removed the remaining Blood Marks in Blood and Ice. Re-check if a later event restores a source."
     },
     "legacy-unverified": {
       "decision": "unverified",
@@ -668,18 +668,15 @@
       "UniqueAr_Burst_RadiationNPC",
       "VehicleHarvestingAbility"
     ],
-    "consumable-candidate": [
-      "B1C4_ThermalNeutralizer",
-      "B1C4_Unique_Consumable_T2",
-      "Halloween_Consumable",
-      "HeatConsumable"
+    "ended-event": [
+      "Halloween_Consumable"
     ],
     "not-an-item": [
       "AtreidesReputation",
       "HarkonnenReputation",
       "SmugglersReputation"
     ],
-    "building-set-unverified": [
+    "exchange-category": [
       "AmmoContainer_Patent",
       "ComponentsContainer_Patent",
       "FastRefinery_Patent",
