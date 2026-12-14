@@ -88,9 +88,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   const [transferNeedsApply, setTransferNeedsApply] = useState(false);
   const [liveTool, setLiveTool] = useState<(typeof LIVE_TOOL_GROUPS)[number]["id"]>("private");
   const [canReadPrivateMessages, setCanReadPrivateMessages] = useState(true);
-  const [broadcastTitle, setBroadcastTitle] = useState("");
-  const [broadcastBody, setBroadcastBody] = useState("");
-  const [broadcastDuration, setBroadcastDuration] = useState("30");
+  const [broadcastDraft, setBroadcastDraft] = useState({ title: "", body: "", duration: "30" });
   const [messageOfTheDay, setMessageOfTheDay] = useState<MessageOfTheDaySettings>({ enabled: false, title: "", message: "", deliveryMode: "login" });
   const [messageOfTheDayOriginal, setMessageOfTheDayOriginal] = useState<MessageOfTheDaySettings>({ enabled: false, title: "", message: "", deliveryMode: "login" });
   const [messageOfTheDayStatus, setMessageOfTheDayStatus] = useState<MessageOfTheDayStatus>({ lastAttemptAt: "", lastSent: 0, lastFailed: 0, lastError: "", lastScanAt: "", lastScanError: "" });
@@ -99,8 +97,9 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   const [playerAnnouncementsSaving, setPlayerAnnouncementsSaving] = useState(false);
   const playerAnnouncementsSaveInFlight = useRef(false);
   const [mapChatOptions, setMapChatOptions] = useState<MapChatOption[]>(defaultMapChatOptions());
-  const [mapChatTarget, setMapChatTarget] = useState(defaultMapChatOptions()[0]?.key || "HaggaBasin|0");
-  const [mapChatBody, setMapChatBody] = useState("");
+  const [mapChatDraft, setMapChatDraft] = useState({ target: defaultMapChatOptions()[0]?.key || "HaggaBasin|0", body: "" });
+  const [sendNowPending, setSendNowPending] = useState(false);
+  const sendNowInFlight = useRef(false);
   const [composeStyle, setComposeStyle] = useState<"broadcast" | "mapChat">("broadcast");
   const [openAnnouncement, setOpenAnnouncement] = useState<"motd" | "join" | "leave" | null>(null);
   const [openScheduleRow, setOpenScheduleRow] = useState<ScheduleRowId | null | undefined>(undefined);
@@ -646,11 +645,25 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     await runAdminAction("global", `Kicking ${onlineCount} online player${onlineCount === 1 ? "" : "s"}`, () => runInlineTask(() => adminApi.kickAllOnline("KICK ALL ONLINE PLAYERS")), "All online players were kicked.", "danger");
   }
 
+  async function sendNow(action: () => Promise<void>) {
+    if (sendNowInFlight.current) return;
+    sendNowInFlight.current = true;
+    setSendNowPending(true);
+    try {
+      await action();
+    } finally {
+      sendNowInFlight.current = false;
+      setSendNowPending(false);
+    }
+  }
+
   async function sendBroadcast() {
-    await runAdminAction("broadcast", "Sending broadcast message", async () => {
-      await adminApi.broadcast(broadcastTitle, broadcastBody, Number(broadcastDuration || 30));
+    const submitted = broadcastDraft;
+    await sendNow(() => runAdminAction("broadcast", "Sending broadcast message", async () => {
+      await adminApi.broadcast(submitted.title, submitted.body, Number(submitted.duration || 30));
+      setBroadcastDraft((current) => current === submitted ? { title: "", body: "", duration: "30" } : current);
       await loadHistory();
-    }, "Broadcast message was sent successfully.");
+    }, "Broadcast message was sent successfully."));
   }
 
   async function saveMessageOfTheDay() {
@@ -732,11 +745,13 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
   }
 
   async function sendMapChat() {
-    const target = mapChatOptions.find((option) => option.key === mapChatTarget) || mapChatOptions[0] || defaultMapChatOptions()[0];
-    await runAdminAction("map-chat", "Sending map chat message", async () => {
-      await adminApi.mapChat(target.chatRegion, target.dimension, mapChatBody);
+    const submitted = mapChatDraft;
+    const target = mapChatOptions.find((option) => option.key === submitted.target) || mapChatOptions[0] || defaultMapChatOptions()[0];
+    await sendNow(() => runAdminAction("map-chat", "Sending map chat message", async () => {
+      await adminApi.mapChat(target.chatRegion, target.dimension, submitted.body);
+      setMapChatDraft((current) => current === submitted ? { ...current, body: "" } : current);
       await loadHistory();
-    }, "Map chat message was sent successfully.");
+    }, "Map chat message was sent successfully."));
   }
 
   async function loadMapChatOptions() {
@@ -744,7 +759,7 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
     const options = await buildNamedMapChatOptions(result.rows || []);
     if (!options.length) return;
     setMapChatOptions(options);
-    setMapChatTarget((current) => options.some((option) => option.key === current) ? current : options[0].key);
+    setMapChatDraft((current) => options.some((option) => option.key === current.target) ? current : { target: options[0].key, body: "" });
   }
 
   const historyRows = parseHistoryRows(history, players, "admin-tools");
@@ -893,20 +908,20 @@ export function AdminToolsPanel({ onError, confirmAction }: AdminToolsPanelProps
             <h4 className="live-tool-section-title">Send Now</h4>
             <SegmentedControl name="live-compose-style" ariaLabel="Send Now" value={composeStyle} onChange={setComposeStyle} options={[{ value: "broadcast", label: "Server Broadcast" }, { value: "mapChat", label: "Map Chat" }]} />
             {composeStyle === "broadcast" ? <>
-              <label className="broadcast-title">Broadcast Title<input value={broadcastTitle} onChange={(event) => setBroadcastTitle(event.target.value)} placeholder="Title shown in-game" /></label>
-              <label className="broadcast-message">Broadcast Body<textarea rows={3} value={broadcastBody} onChange={(event) => setBroadcastBody(event.target.value)} placeholder="Message shown to online players" /></label>
+              <label className="broadcast-title">Broadcast Title<input value={broadcastDraft.title} onChange={(event) => setBroadcastDraft({ ...broadcastDraft, title: event.target.value })} placeholder="Title shown in-game" /></label>
+              <label className="broadcast-message">Broadcast Body<textarea rows={3} value={broadcastDraft.body} onChange={(event) => setBroadcastDraft({ ...broadcastDraft, body: event.target.value })} placeholder="Message shown to online players" /></label>
               <div className="broadcast-controls-row">
-                <label className="inline-field">Duration Seconds<input type="number" min="1" max="3600" value={broadcastDuration} onChange={(event) => setBroadcastDuration(event.target.value)} /></label>
-                <button onClick={() => run(sendBroadcast)}>Send Broadcast</button>
+                <label className="inline-field">Duration Seconds<input type="number" min="1" max="3600" value={broadcastDraft.duration} onChange={(event) => setBroadcastDraft({ ...broadcastDraft, duration: event.target.value })} /></label>
+                <button disabled={sendNowPending} onClick={() => run(sendBroadcast)}>Send Broadcast</button>
                 <InlineActionResult result={actionResult} resultKey="broadcast" />
               </div>
             </> : <>
-              <label className="broadcast-title">Choose Map<select value={mapChatTarget} onChange={(event) => setMapChatTarget(event.target.value)}>
+              <label className="broadcast-title">Choose Map<select value={mapChatDraft.target} onChange={(event) => setMapChatDraft({ target: event.target.value, body: "" })}>
                 {mapChatOptions.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
               </select></label>
-              <label className="broadcast-message">Message<textarea rows={3} value={mapChatBody} onChange={(event) => setMapChatBody(event.target.value)} placeholder="Message shown in this map chat" /></label>
+              <label className="broadcast-message">Message<textarea rows={3} value={mapChatDraft.body} onChange={(event) => setMapChatDraft({ ...mapChatDraft, body: event.target.value })} placeholder="Message shown in this map chat" /></label>
               <div className="broadcast-controls-row">
-                <button onClick={() => run(sendMapChat)}>Send Message</button>
+                <button disabled={sendNowPending} onClick={() => run(sendMapChat)}>Send Message</button>
                 <InlineActionResult result={actionResult} resultKey="map-chat" />
               </div>
             </>}
