@@ -6932,13 +6932,19 @@ async function appearanceRoute(res, path, kind) {
   }
 }
 
+// GET /api/players/{playerId}/customizations. 400 only for a malformed id; an unknown player is 404 and a database or
+// server fault is 503 or 5xx, the way the sibling player routes answer (dbJson).
 async function customizationGrantsRoute(res, path) {
-  const playerId = decodeURIComponent(path.split("/")[3]);
+  let playerId;
   try {
-    return json(res, 200, await customizationsListAnswer(() => duneDb.playerCustomizationGrantState(db, playerId), config.repoRoot));
-  } catch (error) {
-    return json(res, 400, { error: redact(error?.message || "Unexpected error.") });
+    playerId = decodeURIComponent(path.split("/")[3]);
+  } catch {
+    return json(res, 400, { error: "Invalid player id." });
   }
+  if (!/^[1-9]\d{0,15}$/.test(playerId) || !Number.isSafeInteger(Number(playerId))) {
+    return json(res, 400, { error: "Invalid player id." });
+  }
+  return dbJson(res, () => customizationsListAnswer(() => duneDb.playerCustomizationGrantState(db, playerId), config.repoRoot));
 }
 
 async function customizationGrantRoute(req, res, path) {
