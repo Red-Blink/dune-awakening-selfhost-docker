@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { BASE_REFILL_BACKED_UP_MESSAGE, baseWater, refillBaseWater } from "../src/duneDb.js";
+import { BASE_REFILL_BACKED_UP_MESSAGE, baseWater, baseWaterFuelLevels, refillBaseWater } from "../src/duneDb.js";
 import { pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
 
 // Mirrors generatorRefill.integration.test.js -- a throwaway real-Postgres
@@ -126,5 +126,67 @@ test("real PostgreSQL refillBaseWater refuses a base that was picked up into a b
     await pool.query("insert into dune.permission_actor values (200)");
     const result = await refillBaseWater(db, 482);
     assert.equal(result.totalAdded, 5000 - 1250);
+  });
+});
+
+// Issue #433: the 1.6.0 Water Tower (750000, from m_WaterCapacity) is refilled with the cisterns, under
+// both building-type spellings, never above its capacity, and a base with only towers is refillable too.
+const TOWER_SCHEMA = `
+  create schema dune;
+  create table dune.buildings (id bigint primary key);
+  create table dune.building_instances (building_id bigint not null, owner_entity_id bigint not null);
+  create table dune.actor_fgl_entities (entity_id bigint not null, actor_id bigint not null, slot_name text);
+  create table dune.placeables (id bigint primary key, owner_entity_id bigint not null, building_type text not null);
+  create table dune.actors (id bigint primary key, properties jsonb not null default '{}'::jsonb);
+  create table dune.fgl_entities (entity_id bigint primary key, components jsonb not null default '{}'::jsonb);
+  insert into dune.buildings values (482);
+  insert into dune.building_instances values (482, 100);
+  insert into dune.actor_fgl_entities values (100, 200);
+`;
+
+function placeWater(id, entity, buildingType, stored) {
+  return `
+    insert into dune.placeables values (${id}, 100, '${buildingType}');
+    insert into dune.actors values (${id}, '{}'::jsonb);
+    insert into dune.fgl_entities values (${entity}, '{"FWaterStorageComponent": [0, {"m_WaterStored": ${stored}}]}'::jsonb);
+    insert into dune.actor_fgl_entities values (${entity}, ${id}, 'Actor');`;
+}
+
+test("real PostgreSQL refillBaseWater fills Water Towers (both building types) with the cisterns and never above 750000", async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "dune_water_tower", unavailableLabel: "the water tower refill test", createFailLabel: "the water tower refill test" }, async (pool) => {
+    await pool.query(TOWER_SCHEMA
+      + placeWater(5001, 9001, "WaterCistern_Placeable", 1250)
+      + placeWater(5002, 9002, "WaterTower_Placeable", 100000)
+      + placeWater(5003, 9003, "B1C4_WaterTower_Placeable", 0)
+      + placeWater(5004, 9004, "WaterTower_Placeable", 750000)
+      + placeWater(5005, 9005, "WaterTower_Placeable", 800000));
+    const db = pgTransactionalDb(pool);
+
+    const levels = await baseWaterFuelLevels(db, 482);
+    assert.equal(levels.deviceCount, 5, "every cistern and tower is a device");
+    assert.equal(levels.lowestPercent, 0, "the empty tower is the lowest, as a fraction of 750000");
+
+    const result = await refillBaseWater(db, 482);
+    assert.equal(result.totalAdded, (5000 - 1250) + (750000 - 100000) + 750000);
+    const stored = Object.fromEntries((await pool.query("select entity_id::text as id, components->'FWaterStorageComponent'->1->>'m_WaterStored' as stored from dune.fgl_entities")).rows.map((row) => [row.id, Number(row.stored)]));
+    assert.deepEqual(stored, { 9001: 5000, 9002: 750000, 9003: 750000, 9004: 750000, 9005: 800000 }, "full stays, over-cap stays (never lowered, never raised past 750000)");
+
+    const tab = await baseWater(db, 482);
+    const tower = tab.containers.find((entry) => entry.type === "waterTower");
+    assert.equal(tower.count, 4);
+    assert.equal(tower.capacity, 4 * 750000);
+
+    assert.equal((await refillBaseWater(db, 482)).totalAdded, 0, "a second refill adds nothing");
+  });
+});
+
+test("real PostgreSQL a base with only Water Towers is refilled, partial and empty", async (t) => {
+  await withIsolatedDatabase(t, { namePrefix: "dune_water_tower_only", unavailableLabel: "the tower-only refill test", createFailLabel: "the tower-only refill test" }, async (pool) => {
+    await pool.query(TOWER_SCHEMA + placeWater(5002, 9002, "WaterTower_Placeable", 375000) + placeWater(5003, 9003, "B1C4_WaterTower_Placeable", 0));
+    const db = pgTransactionalDb(pool);
+    assert.equal((await baseWaterFuelLevels(db, 482)).lowestPercent, 0);
+    const result = await refillBaseWater(db, 482);
+    assert.equal(result.totalAdded, 375000 + 750000);
+    assert.equal((await baseWaterFuelLevels(db, 482)).lowestPercent, 100);
   });
 });
