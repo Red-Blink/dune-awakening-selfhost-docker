@@ -354,7 +354,8 @@ off the template list, so custom CSV plans follow it too.
 The Market Bot keeps buyback below the lowest reference Solari vendor price
 for the item's exact grade. This applies to every buyback price basis and
 leaves seed listing prices as configured. The reference comes from explicit
-purchase offers in Steam build 27097626 and applies to game server build
+purchase offers and the verified Potent Thermo-cap vendor tag rule in Steam
+build 27097626 and applies to game server build
 2196818 (1.6.0.1). Game server build 2201293 (1.6.0.2) uses the same reference
 on the assumption that those purchase offers are unchanged. The reference
 records the lowest positive base-price × vendor-factor result for each

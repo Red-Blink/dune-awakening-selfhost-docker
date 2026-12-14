@@ -49,25 +49,46 @@ test("every exclusion group has a decision and a reason text, and no item sits i
   }
 });
 
-// The 17 the issue named, each with its recorded decision.
-const THE_SEVENTEEN = {
-  "building-set-unverified": ["AmmoContainer_Patent", "ComponentsContainer_Patent", "FastRefinery_Patent", "IsotopeGenerator_Patent", "MedicalContainer_Patent", "OreContainer_Patent", "SandContainer_Patent", "SchematicContainer_Patent", "SuperCooler_Patent"],
+const ITEM_EXCLUSIONS = {
+  "exchange-category": ["AmmoContainer_Patent", "ComponentsContainer_Patent", "FastRefinery_Patent", "IsotopeGenerator_Patent", "MedicalContainer_Patent", "OreContainer_Patent", "SandContainer_Patent", "SchematicContainer_Patent", "SuperCooler_Patent"],
   "no-source": ["BuggyMining_Polarcap_6_Schematic", "BuggyWaterStorage_1_Schematic", "OrnithopterLightWaterStorage_1_Schematic", "OrnithopterMediumWaterStorage_1_Schematic"],
-  "consumable-candidate": ["B1C4_ThermalNeutralizer", "B1C4_Unique_Consumable_T2", "HeatConsumable", "Halloween_Consumable"]
+  "ended-event": ["Halloween_Consumable"]
 };
 
-test("the 17 items named in issue #440 each have a recorded decision", () => {
-  let count = 0;
-  for (const [code, wanted] of Object.entries(THE_SEVENTEEN)) {
+test("building patents, unsourced schematics, and the ended event consumable have explicit exclusions", () => {
+  for (const [code, wanted] of Object.entries(ITEM_EXCLUSIONS)) {
+    assert.equal(exclusions.reasons[code].decision, "excluded");
     for (const id of wanted) {
-      count += 1;
       assert.ok(exclusions.items[code].includes(id), `${id} is recorded under ${code}`);
       assert.ok(catalog.some((row) => row.id === id), `${id} is a catalog item`);
       assert.ok(!plan.rows.some((row) => row.template_id === id), `${id} is not a plan row`);
     }
   }
-  assert.equal(count, 17);
   assert.deepEqual(exclusions.items["ice-buyback-loop"], ["GlacialIce", "ProcessedIce"]);
+});
+
+test("the three Polar Cap consumables use their native category and stock grade under the opt-in pack", () => {
+  const expected = new Map([
+    ["B1C4_ThermalNeutralizer", 15000],
+    ["B1C4_Unique_Consumable_T2", 7500],
+    ["HeatConsumable", 1000]
+  ]);
+  const rows = plan.rows.filter((row) => expected.has(row.template_id));
+  assert.equal(new Set(rows.map((row) => row.template_id)).size, expected.size);
+  assert.equal(rows.length, expected.size);
+  for (const row of rows) {
+    assert.equal(row.content, "1.6.0");
+    assert.equal(row.kind, "consumable");
+    assert.equal(row.stack_size, 20);
+    assert.equal(row.category_mask, 0x03060200);
+    assert.equal(row.category_depth, 3);
+    assert.equal(row.quality_level, 0);
+    assert.equal(row.price, expected.get(row.template_id));
+  }
+  assert.deepEqual(
+    plan.vendor_pricing.solari_prices.filter(([id]) => expected.has(id)),
+    [["B1C4_Unique_Consumable_T2", 0, 1500], ["HeatConsumable", 0, 200]]
+  );
 });
 
 test("the check itself: a new tradeable item missing from the plan fails, and passes once added or excluded with a reason", () => {
