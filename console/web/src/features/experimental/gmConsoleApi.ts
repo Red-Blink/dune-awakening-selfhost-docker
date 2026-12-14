@@ -10,6 +10,8 @@ export type GmConsoleStatus = {
   buildId: string | null;
   whitelistCount: number;
   vaultPresent: boolean;
+  // Running maps whose game process has not loaded the gate yet.
+  mapsWithoutGate?: string[];
 };
 
 export type GmWhitelistEntry = {

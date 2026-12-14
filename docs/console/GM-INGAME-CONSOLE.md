@@ -9,7 +9,7 @@ an operator installs the server gate and authorizes players.
 
 | Area | Behaviour |
 | :--- | :--- |
-| **Status** | Shows whether the server gate is installed, whether `run-server.sh` loads it, whether it is loaded in the live server process, the build id, and how many players are authorized. |
+| **Status** | Shows whether the server gate is installed and loaded by `run-server.sh`, whether it is loaded in the live server processes (and which running maps have not loaded it yet), the build id, and how many players are authorized. |
 | **Guide + screenshots** | Plain-language explanation of what the in-game GM interface unlocks, with the nine panel screenshots (Quick Cheats first). No console commands are shown. |
 | **Client download** | Serves the client mod package (UE4SS + the in-game GM interface) as a ZIP, with English setup instructions. Built on demand from an operator-staged payload. The package is the same for every player; the server's allow-list decides who can use it. |
 | **Authorized players** | Add players by 16-char FLS ID; the Console checks the ID against the server and shows the matching character name before you add it, so you never authorize the wrong account. Removing a player who is online offers to kick them too. |
@@ -43,14 +43,17 @@ server knows it, their GM level and the cheat modes in their controller's cheat
 array. It also records GM grants, refused elevations, removals and the gate's
 own switches. The game checks each command twice; the gate records it once.
 Each player may record 20 commands per 10 seconds (200 for the whole map), so
-one player cannot push other players' entries out; dropped entries are counted
-per player.
+one player cannot push other players' entries out. Refused commands from players
+who are not on the allow-list get a much smaller budget (2 per player, 20 per
+map), so ordinary accounts cannot rotate GM history away. Dropped entries are
+counted per player.
 
 The entries go to `fls-gm-activity.jsonl` in the map's `Saved` folder
 (`runtime/game/<map>/Saved`, mounted read-write into the map container), so
-they survive a container being recreated; the file is rotated to `.1` at 2 MB.
-The Console reads these files when the Activity section loads or refreshes,
-re-reading a file only when it changed, and shows the newest 5,000 entries. The
+they survive a container being recreated; the file is rotated at 2 MB, keeping
+`.1` and `.2`. The Console reads these files when the Activity section loads or
+refreshes, reading only what was appended since the last read, and shows the
+newest 5,000 entries. The
 same lines also appear as `[FLS-GM-Gate]` in the map's container log.
 
 For each player, the page shows the state since their latest GM grant:

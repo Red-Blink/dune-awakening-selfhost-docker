@@ -4,9 +4,8 @@
 // (runtime/game/<map>/Saved, mounted read-write into the map container), with
 // the player's server-side FLS id, so nothing here trusts the client and the
 // lines survive a container being recreated.
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { readJournalRows } from "./services/jsonlJournal.js";
 
 const GAME_DIR = "runtime/game";
 const ACTIVITY_FILE = "fls-gm-activity.jsonl";
@@ -59,17 +58,47 @@ export function normalizeEvent(row, map) {
   return event;
 }
 
-// Parsed rows per file, re-read only when the file's size or mtime changes.
+// Parsed rows per file. A file that only grew is read from where the last read
+// stopped; a new file (another inode, as after a rotation) or one that shrank
+// is read again from the start.
 const fileCache = new Map();
+
+function readFrom(file, offset, size) {
+  const length = size - offset;
+  if (length <= 0) return "";
+  const buffer = Buffer.alloc(length);
+  const fd = openSync(file, "r");
+  try {
+    readSync(fd, buffer, 0, length, offset);
+  } finally {
+    closeSync(fd);
+  }
+  return buffer.toString("utf8");
+}
 
 function readActivityFile(file, map) {
   let stats;
   try { stats = statSync(file); } catch { fileCache.delete(file); return []; }
-  const cached = fileCache.get(file);
-  if (cached && cached.size === stats.size && cached.mtimeMs === stats.mtimeMs) return cached.events;
-  const events = readJournalRows(file, (row) => normalizeEvent(row, map)).filter(Boolean);
-  fileCache.set(file, { size: stats.size, mtimeMs: stats.mtimeMs, events });
-  return events;
+  let entry = fileCache.get(file);
+  if (!entry || entry.ino !== stats.ino || stats.size < entry.offset) {
+    entry = { ino: stats.ino, offset: 0, events: [] };
+    fileCache.set(file, entry);
+  }
+  if (stats.size === entry.offset) return entry.events;
+  const chunk = readFrom(file, entry.offset, stats.size);
+  // Only whole lines: a line the gate is still writing is read next time.
+  const end = chunk.lastIndexOf("\n");
+  if (end < 0) return entry.events;
+  for (const line of chunk.slice(0, end).split("\n")) {
+    if (!line.trim()) continue;
+    let row;
+    try { row = JSON.parse(line); } catch { continue; }
+    const event = normalizeEvent(row, map);
+    if (event) entry.events.push(event);
+  }
+  entry.offset += Buffer.byteLength(chunk.slice(0, end + 1), "utf8");
+  if (entry.events.length > MAX_EVENTS) entry.events.splice(0, entry.events.length - MAX_EVENTS);
+  return entry.events;
 }
 
 // All maps' events, oldest first (the newest MAX_EVENTS).
@@ -80,7 +109,7 @@ export function collectGmActivity(repoRoot) {
   const events = [];
   for (const map of maps) {
     const saved = join(gameDir, map, "Saved");
-    for (const name of [`${ACTIVITY_FILE}.1`, ACTIVITY_FILE]) events.push(...readActivityFile(join(saved, name), map));
+    for (const name of [`${ACTIVITY_FILE}.2`, `${ACTIVITY_FILE}.1`, ACTIVITY_FILE]) events.push(...readActivityFile(join(saved, name), map));
   }
   events.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   return events.slice(-MAX_EVENTS);

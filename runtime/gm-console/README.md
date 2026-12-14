@@ -46,3 +46,19 @@ dune gm-console whitelist-remove <fls>
 dune gm-console client-status
 dune gm-console pack
 ```
+
+## Upgrading from the command relay
+
+Earlier versions could send GM commands from the console to a player's client.
+That relay was removed. On a server that ran it, these leftovers can be deleted:
+
+- `runtime/gm-console/client-files/ue4ss/Mods/DuneDevModMenu/DuneGmRelay.dll`
+  (`pack` already leaves it out of the download)
+- `runtime/gm-console/client-files/ue4ss/Mods/DuneDevModMenu/gm-relay.ini`, if present
+- `runtime/secrets/gm-relay-secret.txt` and `runtime/secrets/gm-relay-token.txt`
+- `runtime/generated/gm-relay-queue.json`
+
+Players with an older client keep polling `/api/gm-relay/*` every two seconds,
+which the console now answers with 401. Give them the current client package
+(its `main.lua` no longer loads the DLL) and have them delete `DuneGmRelay.dll`
+and `gm-relay.ini` from `ue4ss\Mods\DuneDevModMenu`.

@@ -1155,7 +1155,7 @@ static const char *pc_fls_or_unknown(void *PlayerController, char out[65]) {
  * GM activity file: one JSON object per line in the map's Saved folder, which
  * is mounted read-write from runtime/game/<map>/Saved and survives container
  * recreation. The console's GM activity log reads it (console/api/src/
- * gmActivity.js). Rotated to fls-gm-activity.jsonl.1 at 2 MB.
+ * gmActivity.js). Rotated at 2 MB, keeping .1 and .2.
  * ------------------------------------------------------------------------- */
 #ifndef ACTIVITY_PATH
 #define ACTIVITY_PATH       "/home/dune/server/DuneSandbox/Saved/fls-gm-activity.jsonl"
@@ -1167,6 +1167,7 @@ static const char *pc_fls_or_unknown(void *PlayerController, char out[65]) {
 static void activity_write(const char *fields_fmt, ...) {
     struct stat st;
     if (stat(ACTIVITY_PATH, &st) == 0 && st.st_size > ACTIVITY_ROTATE_AT) {
+        rename(ACTIVITY_PATH ".1", ACTIVITY_PATH ".2");
         rename(ACTIVITY_PATH, ACTIVITY_PATH ".1");
     }
     FILE *fp = fopen(ACTIVITY_PATH, "a");
@@ -1317,9 +1318,13 @@ static void pc_cheat_list(void *PlayerController, char *out, size_t cap) {
 #define EXEC_LOG_PER_PLAYER   20
 #define EXEC_LOG_TOTAL        200
 #define EXEC_LOG_SLOTS        64
+/* Refused commands from players who are not on the whitelist get a much
+ * smaller budget, so ordinary accounts cannot rotate GM history away. */
+#define EXEC_LOG_PER_STRANGER 2
+#define EXEC_LOG_STRANGERS    20
 
 static struct { char fls[17]; int lines, dropped; } g_exec_slots[EXEC_LOG_SLOTS];
-static int g_exec_slot_count = 0, g_exec_total = 0, g_exec_total_dropped = 0;
+static int g_exec_slot_count = 0, g_exec_total = 0, g_exec_total_dropped = 0, g_exec_strangers = 0;
 static time_t g_exec_window = 0;
 
 static void flush_exec_window(time_t now) {
@@ -1336,11 +1341,13 @@ static void flush_exec_window(time_t now) {
     g_exec_slot_count = 0;
     g_exec_total = 0;
     g_exec_total_dropped = 0;
+    g_exec_strangers = 0;
     g_exec_window = now;
 }
 
-/* Returns 1 when this player's line may be logged now. */
-static int exec_log_budget(const char *fls) {
+/* Returns 1 when this player's line may be logged now. stranger: a refused
+ * command from a player who is not on the whitelist. */
+static int exec_log_budget(const char *fls, int stranger) {
     time_t now = time(NULL);
     if (now - g_exec_window >= EXEC_LOG_WINDOW_S) flush_exec_window(now);
     int slot = -1;
@@ -1354,9 +1361,11 @@ static int exec_log_budget(const char *fls) {
         g_exec_slots[slot].dropped = 0;
     }
     if (g_exec_total >= EXEC_LOG_TOTAL || slot < 0) { g_exec_total_dropped++; return 0; }
-    if (g_exec_slots[slot].lines >= EXEC_LOG_PER_PLAYER) { g_exec_slots[slot].dropped++; return 0; }
+    if (stranger && g_exec_strangers >= EXEC_LOG_STRANGERS) { g_exec_slots[slot].dropped++; return 0; }
+    if (g_exec_slots[slot].lines >= (stranger ? EXEC_LOG_PER_STRANGER : EXEC_LOG_PER_PLAYER)) { g_exec_slots[slot].dropped++; return 0; }
     g_exec_slots[slot].lines++;
     g_exec_total++;
+    if (stranger) g_exec_strangers++;
     return 1;
 }
 
@@ -1384,7 +1393,7 @@ static void log_server_exec(void *PlayerController, const FString *Command, uint
 
     char fls_buf[65];
     const char *fls = pc_fls_or_unknown(PlayerController, fls_buf);
-    if (!exec_log_budget(fls)) return;
+    if (!exec_log_budget(fls, !allowed && !is_fls_whitelisted(fls))) return;
     uint8_t *priv = pc_privilege_byte(PlayerController);
     char cheats[200];
     pc_cheat_list(PlayerController, cheats, sizeof(cheats));

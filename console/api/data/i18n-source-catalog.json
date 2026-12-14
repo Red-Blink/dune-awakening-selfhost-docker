@@ -2424,6 +2424,7 @@
     "Not in the game data yet",
     "Not integrated on this server",
     "Not loaded in live server",
+    "Not loaded on",
     "Not purchased",
     "Not reachable.",
     "Not read yet",
@@ -4463,6 +4464,7 @@
     "with no queued fuel",
     "with the same igw-postgres image on a free port, and enter that port here.",
     "with the server’s SSH username and",
+    "yet: GM commands there are refused until that map restarts.",
     "{count0}",
     "{count0} distinct",
     "{count0} dungeon and difficulty pairs · {count1} runs",
@@ -5261,7 +5263,7 @@
     "· already on the allow-list": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 290,
+        "line": 293,
         "nearby": [
           "Add",
           "Unnamed character",
@@ -5487,7 +5489,7 @@
     ") that mirrors the nine panels shown below — letting them manage players, items, vehicles, the world, building, sandworms, spice and debug tools live, without leaving the game.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 135,
+        "line": 138,
         "nearby": [
           "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the",
           "GM Interface",
@@ -7359,7 +7361,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 285,
+        "line": 288,
         "nearby": [
           "e.g. A1B2C3D4E5F60718",
           "Check",
@@ -7430,7 +7432,7 @@
     "Add anyway": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 240,
+        "line": 243,
         "nearby": [
           "Client setup instructions (English)",
           "Add unknown FLS ID",
@@ -7618,7 +7620,7 @@
     "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 274,
+        "line": 277,
         "nearby": [
           "Kick now",
           "Authorized players (FLS allow-list)",
@@ -7676,7 +7678,7 @@
     "Add unknown FLS ID": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 240,
+        "line": 243,
         "nearby": [
           "The client payload is not staged on this server yet (see the operator README).",
           "Client setup instructions (English)",
@@ -10416,13 +10418,13 @@
         "nearby": [
           "Not loaded in live server",
           "Build",
-          "What this feature unlocks",
-          "The GM Ingame Console is an optional, experimental game-master toolkit for a"
+          "Not loaded on",
+          "yet: GM commands there are refused until that map restarts."
         ]
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 296,
+        "line": 299,
         "nearby": [
           "· already on the allow-list",
           "No character with this FLS ID has joined this server. You can still add it with “Add”.",
@@ -10434,7 +10436,7 @@
     "Authorized players (FLS allow-list)": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 273,
+        "line": 276,
         "nearby": [
           "Kick from the server",
           "Kick now",
@@ -12972,7 +12974,7 @@
           "Active in live server",
           "Not loaded in live server",
           "Authorized players",
-          "What this feature unlocks"
+          "Not loaded on"
         ]
       }
     ],
@@ -14584,7 +14586,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 297,
+        "line": 300,
         "nearby": [
           "Authorized players",
           "FLS ID",
@@ -14939,7 +14941,7 @@
     "Check": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 284,
+        "line": 287,
         "nearby": [
           "Player FLS ID",
           "e.g. A1B2C3D4E5F60718",
@@ -16218,7 +16220,7 @@
     "Client download & setup": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 194,
+        "line": 197,
         "nearby": [
           "These are the panels a whitelisted player sees in-game once the feature is active.",
           "Enlarged GM Interface panel",
@@ -16230,7 +16232,7 @@
     "Client setup instructions (English)": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 208,
+        "line": 211,
         "nearby": [
           "files ·",
           "The client payload is not staged on this server yet (see the operator README).",
@@ -22768,7 +22770,7 @@
     "Download Client Files": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 199,
+        "line": 202,
         "nearby": [
           "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.",
           "Preparing…",
@@ -23176,7 +23178,7 @@
     "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 134,
+        "line": 137,
         "nearby": [
           "What this feature unlocks",
           "The GM Ingame Console is an optional, experimental game-master toolkit for a",
@@ -23448,7 +23450,7 @@
     "e.g. A1B2C3D4E5F60718": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 278,
+        "line": 281,
         "nearby": [
           "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account.",
           "Player FLS ID",
@@ -24378,7 +24380,7 @@
     "Enlarged GM Interface panel": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 168,
+        "line": 171,
         "nearby": [
           "The nine GM Interface panels",
           "These are the panels a whitelisted player sees in-game once the feature is active.",
@@ -25902,7 +25904,7 @@
     "files ·": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 202,
+        "line": 205,
         "nearby": [
           "Preparing…",
           "Download Client Files",
@@ -26889,7 +26891,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 297,
+        "line": 300,
         "nearby": [
           "No character with this FLS ID has joined this server. You can still add it with “Add”.",
           "Authorized players",
@@ -28378,7 +28380,7 @@
     "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 195,
+        "line": 198,
         "nearby": [
           "Enlarged GM Interface panel",
           "Client download & setup",
@@ -28518,7 +28520,7 @@
     "GM Interface": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 135,
+        "line": 138,
         "nearby": [
           "The GM Ingame Console is an optional, experimental game-master toolkit for a",
           "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the",
@@ -29726,7 +29728,7 @@
     "How access is gated": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 141,
+        "line": 144,
         "nearby": [
           "Who can use it",
           "Only accounts whose 16-character Funcom Live Services (FLS) ID is on the server allow-list. Everyone else is unaffected — the overlay does nothing for them.",
@@ -32373,7 +32375,7 @@
     "Kick from the server": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 262,
+        "line": 265,
         "nearby": [
           "Remove from allow-list",
           "Remove",
@@ -32385,7 +32387,7 @@
     "Kick now": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 262,
+        "line": 265,
         "nearby": [
           "Remove",
           "Kick from the server",
@@ -38322,7 +38324,7 @@
     "No character with this FLS ID has joined this server. You can still add it with “Add”.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 291,
+        "line": 294,
         "nearby": [
           "Unnamed character",
           "· already on the allow-list",
@@ -39260,7 +39262,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 298,
+        "line": 301,
         "nearby": [
           "Character",
           "Status",
@@ -40285,6 +40287,18 @@
           "Active in live server",
           "Build",
           "Authorized players"
+        ]
+      }
+    ],
+    "Not loaded on": [
+      {
+        "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
+        "line": 125,
+        "nearby": [
+          "Build",
+          "Authorized players",
+          "yet: GM commands there are refused until that map restarts.",
+          "What this feature unlocks"
         ]
       }
     ],
@@ -41351,7 +41365,7 @@
     "Only accounts whose 16-character Funcom Live Services (FLS) ID is on the server allow-list. Everyone else is unaffected — the overlay does nothing for them.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 140,
+        "line": 143,
         "nearby": [
           ") that mirrors the nine panels shown below — letting them manage players, items, vehicles, the world, building, sandworms, spice and debug tools live, without leaving the game.",
           "Who can use it",
@@ -44123,7 +44137,7 @@
     "Player FLS ID": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 277,
+        "line": 280,
         "nearby": [
           "Authorized players (FLS allow-list)",
           "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account.",
@@ -45023,7 +45037,7 @@
     "Preparing…": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 199,
+        "line": 202,
         "nearby": [
           "Client download & setup",
           "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.",
@@ -48568,7 +48582,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 256,
+        "line": 259,
         "nearby": [
           "Add anyway",
           "Remove from allow-list",
@@ -48601,7 +48615,7 @@
     "Remove from allow-list": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 256,
+        "line": 259,
         "nearby": [
           "Add unknown FLS ID",
           "Add anyway",
@@ -48839,7 +48853,7 @@
     "Removing the whitelist entry, the client mod, or the server gate fully disables it. No permanent game files are changed.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 143,
+        "line": 146,
         "nearby": [
           "The server must run the optional elevation gate, and the player installs a small client mod (download below). BattlEye must be off, so this is for self-hosted servers only.",
           "Reversible",
@@ -51443,7 +51457,7 @@
     "Reversible": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 143,
+        "line": 146,
         "nearby": [
           "What it needs",
           "The server must run the optional elevation gate, and the player installs a small client mod (download below). BattlEye must be off, so this is for self-hosted servers only.",
@@ -59185,7 +59199,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 297,
+        "line": 300,
         "nearby": [
           "FLS ID",
           "Character",
@@ -61143,7 +61157,7 @@
     "The client payload is not staged on this server yet (see the operator README).": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 203,
+        "line": 206,
         "nearby": [
           "Download Client Files",
           "files ·",
@@ -61671,9 +61685,9 @@
     "The GM Ingame Console is an optional, experimental game-master toolkit for a": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 133,
+        "line": 136,
         "nearby": [
-          "Authorized players",
+          "yet: GM commands there are refused until that map restarts.",
           "What this feature unlocks",
           "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the",
           "GM Interface"
@@ -61867,7 +61881,7 @@
     "The nine GM Interface panels": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 154,
+        "line": 157,
         "nearby": [
           "Removing the whitelist entry, the client mod, or the server gate fully disables it. No permanent game files are changed.",
           "This grants powerful game-master abilities to the people you authorize. Only add FLS IDs you trust, and only use it on servers you operate.",
@@ -62128,7 +62142,7 @@
     "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. Each client package is bound to one player.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 141,
+        "line": 144,
         "nearby": [
           "Only accounts whose 16-character Funcom Live Services (FLS) ID is on the server allow-list. Everyone else is unaffected — the overlay does nothing for them.",
           "How access is gated",
@@ -62152,7 +62166,7 @@
     "The server must run the optional elevation gate, and the player installs a small client mod (download below). BattlEye must be off, so this is for self-hosted servers only.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 142,
+        "line": 145,
         "nearby": [
           "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. Each client package is bound to one player.",
           "What it needs",
@@ -62483,7 +62497,7 @@
     "These are the panels a whitelisted player sees in-game once the feature is active.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 155,
+        "line": 158,
         "nearby": [
           "This grants powerful game-master abilities to the people you authorize. Only add FLS IDs you trust, and only use it on servers you operate.",
           "The nine GM Interface panels",
@@ -62864,7 +62878,7 @@
     "This grants powerful game-master abilities to the people you authorize. Only add FLS IDs you trust, and only use it on servers you operate.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 145,
+        "line": 148,
         "nearby": [
           "Reversible",
           "Removing the whitelist entry, the client mod, or the server gate fully disables it. No permanent game files are changed.",
@@ -64871,7 +64885,7 @@
     "unknown on this server": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 302,
+        "line": 305,
         "nearby": [
           "No players are authorized yet.",
           "Unnamed"
@@ -65020,7 +65034,7 @@
     "Unnamed": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 302,
+        "line": 305,
         "nearby": [
           "Status",
           "No players are authorized yet.",
@@ -65031,7 +65045,7 @@
     "Unnamed character": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 290,
+        "line": 293,
         "nearby": [
           "Check",
           "Add",
@@ -67654,7 +67668,7 @@
     "What it needs": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 142,
+        "line": 145,
         "nearby": [
           "How access is gated",
           "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. Each client package is bound to one player.",
@@ -67678,10 +67692,10 @@
     "What this feature unlocks": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 131,
+        "line": 134,
         "nearby": [
-          "Build",
-          "Authorized players",
+          "Not loaded on",
+          "yet: GM commands there are refused until that map restarts.",
           "The GM Ingame Console is an optional, experimental game-master toolkit for a",
           "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the"
         ]
@@ -67796,7 +67810,7 @@
     "Who can use it": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 140,
+        "line": 143,
         "nearby": [
           "GM Interface",
           ") that mirrors the nine panels shown below — letting them manage players, items, vehicles, the world, building, sandworms, spice and debug tools live, without leaving the game.",
@@ -68200,6 +68214,18 @@
         "nearby": [
           "No",
           "None"
+        ]
+      }
+    ],
+    "yet: GM commands there are refused until that map restarts.": [
+      {
+        "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
+        "line": 125,
+        "nearby": [
+          "Authorized players",
+          "Not loaded on",
+          "What this feature unlocks",
+          "The GM Ingame Console is an optional, experimental game-master toolkit for a"
         ]
       }
     ],

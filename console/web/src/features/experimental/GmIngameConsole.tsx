@@ -121,6 +121,9 @@ function StatusCard({ status, loading, onRefresh }: { status: GmConsoleStatus | 
           <div><dt>Authorized players</dt><dd>{status.whitelistCount}</dd></div>
         </dl>
       )}
+      {(status?.mapsWithoutGate?.length ?? 0) > 0 && (
+        <p className="attention-text" role="status">Not loaded on {status?.mapsWithoutGate?.join(", ")} yet: GM commands there are refused until that map restarts.</p>
+      )}
     </section>
   );
 }

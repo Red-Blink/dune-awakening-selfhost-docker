@@ -4559,7 +4559,9 @@
     "What each authorized player has switched on since the server last granted them GM rights. Solid tags are read from the server at the player's last command; dashed tags are worked out from the commands they sent, so the game can clear them without a command (on death or travel, for example).",
     ") that mirrors the nine panels shown below — letting them manage players, items, vehicles, the world, building, sandworms, spice and debug tools live, without leaving the game.",
     "Client download & setup",
-    "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the"
+    "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the",
+    "Not loaded on",
+    "yet: GM commands there are refused until that map restarts."
   ],
   "translations": {
     "FR": {

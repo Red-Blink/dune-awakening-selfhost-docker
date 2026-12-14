@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { activityResponse, collectGmActivity, deriveActivity, normalizeEvent } from "../src/gmActivity.js";
@@ -114,5 +115,54 @@ test("no game folder means no activity", () => {
     assert.deepEqual(collectGmActivity(root), []);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("reads only what was appended, waits for a line still being written, and follows rotation", () => {
+  const root = mkdtempSync(join(tmpdir(), "gm-activity-"));
+  try {
+    const dir = join(root, "runtime/game/survival-1/Saved");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, "fls-gm-activity.jsonl");
+    const row = (at, type) => JSON.stringify({ at, type, fls: FLS, priv: 255 });
+    writeFileSync(file, `${row("2026-12-13T15:00:00.000Z", "granted")}\n${row("2026-12-13T15:01:00.000Z", "revoked").slice(0, 20)}`);
+    assert.equal(collectGmActivity(root).length, 1, "a half-written line is not read yet");
+    writeFileSync(file, `${row("2026-12-13T15:00:00.000Z", "granted")}\n${row("2026-12-13T15:01:00.000Z", "revoked")}\n`);
+    assert.deepEqual(collectGmActivity(root).map((e) => e.type), ["granted", "revoked"]);
+
+    // Rotation: the old file becomes .1 and a new, smaller file starts.
+    renameSync(file, `${file}.1`);
+    writeFileSync(file, `${row("2026-12-13T15:02:00.000Z", "granted")}\n`);
+    assert.deepEqual(collectGmActivity(root).map((e) => e.at), ["2026-12-13T15:00:00.000Z", "2026-12-13T15:01:00.000Z", "2026-12-13T15:02:00.000Z"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// Lines written by the gate's own activity_write (built and run from
+// patches/fls-gm-gate/fls_gm_gate.c with a test main), including a command with
+// a quote, a backslash and a control character, which the gate replaces.
+const GATE_OUTPUT = [
+  '{"at":"2026-12-14T08:21:08.428Z","type":"exec","allowed":true,"fls":"A1B2C3D4E5F60718","priv":255,"cheats":[3,5],"command":"Say ?hi? ? ok?"}',
+  '{"at":"2026-12-14T08:21:08.429Z","type":"switch","fls":"A1B2C3D4E5F60718","mode":5,"clear":6,"value":true}',
+  '{"at":"2026-12-14T08:21:08.429Z","type":"suppressed","fls":null,"count":3}',
+  '{"at":"2026-12-14T08:21:08.429Z","type":"granted","fls":"A1B2C3D4E5F60718","priv":255}',
+];
+
+test("parses the lines the gate writes", () => {
+  const events = GATE_OUTPUT.map((line) => normalizeEvent(JSON.parse(line), MAP));
+  assert.deepEqual(events.map((e) => e && e.type), ["exec", "switch", "suppressed", "granted"]);
+  assert.equal(events[0].command, "Say ?hi? ? ok?");
+  assert.deepEqual(events[0].cheats, [3, 5]);
+  assert.deepEqual([events[1].mode, events[1].clear, events[1].value], [5, 6, true]);
+  assert.equal(events[2].count, 3);
+});
+
+test("the gate source still writes the fields the console reads", () => {
+  const source = readFileSync(join(fileURLToPath(new URL("../../../", import.meta.url)), "patches/fls-gm-gate/fls_gm_gate.c"), "utf8");
+  for (const field of ['\\"type\\":\\"exec\\"', '\\"allowed\\"', '\\"fls\\"', '\\"priv\\"', '\\"cheats\\"', '\\"command\\"',
+    '\\"type\\":\\"switch\\"', '\\"mode\\"', '\\"clear\\"', '\\"value\\"', '\\"type\\":\\"granted\\"', '\\"type\\":\\"denied\\"',
+    '\\"type\\":\\"revoked\\"', '\\"type\\":\\"suppressed\\"', '\\"count\\"']) {
+    assert.ok(source.includes(field), `fls_gm_gate.c no longer writes ${field}`);
   }
 });
