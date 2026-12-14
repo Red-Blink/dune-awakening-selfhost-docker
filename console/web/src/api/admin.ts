@@ -16,6 +16,8 @@ export type ItemCatalogEntry = {
   source: string;
   image?: string;
   placeholderName?: boolean;
+  stackSize?: number;
+  volume?: number;
 };
 
 export type CharacterTransferSettings = {
