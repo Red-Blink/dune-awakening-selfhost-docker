@@ -310,38 +310,27 @@ test("archive cleanup batches only preflighted files and preserves runtime state
 test("archive self-update replaces project files and preserves local state", async () => {
   const root = mkdtempSync(join(tmpdir(), "arrakis-self-update-install-"));
   const stagingDir = join(root, "staging");
+  const candidate = join(stagingDir, "candidate");
   const installDir = join(root, "install");
   const fakeBin = join(root, "bin");
   const archive = join(root, "candidate.tar.gz");
   const version = readFileSync(join(repoRoot, "VERSION"), "utf8").trim();
 
-  mkdirSync(stagingDir, { recursive: true });
+  mkdirSync(candidate, { recursive: true });
   mkdirSync(fakeBin, { recursive: true });
-  // Archive the files that are really there, not `git archive HEAD`: the tests also run on an exported tree with no .git (#438).
-  const archiveResult = spawnSync("tar", [
-    "-czf", archive, "--exclude=.git", "--exclude=node_modules", "--exclude=console/web/dist", "--exclude=__pycache__", "--exclude=*.pyc",
-    "--transform", "s,^\\.,candidate,", "-C", repoRoot, "."
-  ]);
-  assert.equal(archiveResult.status, 0, archiveResult.stderr?.toString());
-  const extractResult = spawnSync("tar", ["-xzf", archive, "-C", stagingDir]);
-  assert.equal(extractResult.status, 0, extractResult.stderr?.toString());
-  copyFileSync(
-    join(repoRoot, "runtime", "scripts", "self-update.sh"),
-    join(stagingDir, "candidate", "runtime", "scripts", "self-update.sh")
-  );
-  copyFileSync(
-    join(repoRoot, "runtime", "scripts", "compose-project.sh"),
-    join(stagingDir, "candidate", "runtime", "scripts", "compose-project.sh")
-  );
-  copyFileSync(join(repoRoot, "VERSION"), join(stagingDir, "candidate", "VERSION"));
-  copyFileSync(join(repoRoot, "runtime/scripts/http-rate-limit.py"), join(stagingDir, "candidate/runtime/scripts/http-rate-limit.py"));
+  // Stage only the project files exercised by this test. The source may be an
+  // exported release or an installed tree with private state and backups.
+  for (const file of [
+    "README.md", "VERSION", "docker-compose.yml",
+    "runtime/scripts/self-update.sh", "runtime/scripts/compose-project.sh", "runtime/scripts/http-rate-limit.py"
+  ]) {
+    const target = join(candidate, file);
+    mkdirSync(dirname(target), { recursive: true });
+    copyFileSync(join(repoRoot, file), target);
+  }
   const repackResult = spawnSync("tar", ["-czf", archive, "-C", stagingDir, "candidate"]);
   assert.equal(repackResult.status, 0, repackResult.stderr?.toString());
-  cpSync(join(stagingDir, "candidate"), installDir, { recursive: true });
-  copyFileSync(
-    join(repoRoot, "runtime", "scripts", "self-update.sh"),
-    join(installDir, "runtime", "scripts", "self-update.sh")
-  );
+  cpSync(candidate, installDir, { recursive: true });
   chmodSync(join(installDir, "runtime", "scripts", "self-update.sh"), 0o700);
 
   writeFileSync(join(installDir, "VERSION"), "v0.0.1\n");
