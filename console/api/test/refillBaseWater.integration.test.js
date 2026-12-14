@@ -16,32 +16,43 @@ test("owned water cargo is readable while live and only refillable when its map 
       create schema dune;
       create table dune.buildings (id bigint primary key);
       create table dune.building_instances (building_id bigint, owner_entity_id bigint, instance_id bigint);
-      create table dune.actor_fgl_entities (entity_id bigint, actor_id bigint);
-      create table dune.actors (id bigint primary key, map text, partition_id int, state text, class text);
+      create type dune.vec2 as (x float8, y float8);
+      create type dune.test_transform as (location dune.vec2);
+      create table dune.actor_fgl_entities (entity_id bigint, actor_id bigint, slot_name text);
+      create table dune.fgl_entities (entity_id bigint primary key, components jsonb);
+      create table dune.totems (id bigint primary key);
+      create table dune.actors (id bigint primary key, map text, partition_id int, state text, class text,
+        dimension_index int, transform dune.test_transform);
       create table dune.map_names (map_name text, map_name_id int);
       create table dune.permission_actor (actor_id bigint primary key, actor_name text);
       create table dune.permission_actor_rank (permission_actor_id bigint, player_id bigint, rank int);
       create table dune.vehicles (id bigint primary key);
       create table dune.vehicle_modules (id bigint primary key, vehicle_id bigint, template_id text, stats jsonb);
       create table dune.world_partition (partition_id int primary key, server_id text);
-      insert into dune.buildings values (482);
-      insert into dune.building_instances values (482, 100, 1);
-      insert into dune.actor_fgl_entities values (100, 200);
+      insert into dune.buildings values (482), (483);
+      insert into dune.building_instances values (482, 100, 1), (483, 101, 1);
+      insert into dune.actor_fgl_entities values (100, 200, 'Actor'), (101, 207, 'Actor');
+      insert into dune.totems values (200), (207);
+      insert into dune.fgl_entities
+      select entity_id, '{"FTotemLandclaimComponent":[[],{"m_BoundingCircleRadius":100}]}'::jsonb
+      from dune.actor_fgl_entities;
       insert into dune.actors
       select id, 'HaggaBasin', case when id=205 then 2 else 1 end, 'Default',
-             '/Game/Dune/Systems/Vehicles/Blueprints/GroundVehicles/BP_WaterContainerVehicle.BP_WaterContainerVehicle_C'
-      from generate_series(200, 206) id;
-      insert into dune.permission_actor select id, 'None' from generate_series(200, 206) id;
+             '/Game/Dune/Systems/Vehicles/Blueprints/GroundVehicles/BP_WaterContainerVehicle.BP_WaterContainerVehicle_C',
+             0, row(row(case when id in (207,208) then 1000 else id-200 end, 0)::dune.vec2)::dune.test_transform
+      from generate_series(200, 208) id;
+      insert into dune.permission_actor
+      select id, case when id=203 then 'Cistern Tender' else '##WaterContainerVehicle' end from generate_series(200, 208) id;
       insert into dune.permission_actor_rank
-      select id, case when id=206 then 81 else 80 end, 1 from generate_series(200, 206) id;
-      insert into dune.vehicles select id from generate_series(201, 206) id;
+      select id, case when id=206 then 81 else 80 end, 1 from generate_series(200, 208) id;
+      insert into dune.vehicles select id from generate_series(201, 208) id where id <> 207;
       insert into dune.vehicle_modules
       select id+100, id, 'WaterContainerVehicle', jsonb_build_object(
         'FVehicleModuleWaterStorageStats', jsonb_build_array('[]'::jsonb,
           case when id=201 then '{}'::jsonb else jsonb_build_object(
             'CurrentWater', case id when 202 then 75150 when 203 then 3000000 when 204 then 3200000 else 8 end) end),
         'FVehicleModuleDurabilityStats', '[[], {"Health":50}]'::jsonb)
-      from generate_series(201, 206) id;
+      from generate_series(201, 208) id where id <> 207;
       insert into dune.world_partition values (1, 'cargo-test'), (2, '');
     `);
     const db = pgTransactionalDb(pool);
@@ -49,8 +60,11 @@ test("owned water cargo is readable while live and only refillable when its map 
     assert.deepEqual(owned.map(({ vehicleId, stored }) => [vehicleId, stored]), [
       [201, 0], [202, 75150], [203, 3000000], [204, 3200000]
     ]);
-    for (const excluded of [205, 206]) {
-      await assert.rejects(refillBaseWaterCargo(db, 482, excluded), /no longer belongs/);
+    assert.equal(owned.find((row) => row.vehicleId === 202).name, "Carrier Ornithopter Water Container");
+    assert.equal(owned.find((row) => row.vehicleId === 203).name, "Cistern Tender");
+    assert.deepEqual((await baseWaterCargo(db, 483)).map((row) => row.vehicleId), [208]);
+    for (const excluded of [205, 206, 208]) {
+      await assert.rejects(refillBaseWaterCargo(db, 482, excluded), /no longer inside/);
     }
     const game = await pool.connect();
     try {

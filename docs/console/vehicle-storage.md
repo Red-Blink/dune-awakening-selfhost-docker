@@ -9,7 +9,8 @@ reads it the way it does, and how cargo is deleted.
 ## Water cargo containers
 
 Open a base's **Water** tab to see deployed Carrier Ornithopter Water
-Containers owned by the same player in that partition. Each has a separate
+Containers owned by the same player inside that claim's saved boundary. If a
+container is inside overlapping claims, the nearest claim console lists it. Each has a separate
 level and a 3,000 L capacity. **Fill Cargo** tops up the container when its
 map is stopped or queues the refill until the next stop or restart.
 **Auto-Refill Cargo** opts that container into the Water auto-refill interval
