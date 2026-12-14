@@ -1,7 +1,7 @@
 // GM activity (adapted from drkshrk's dune2 build): what allow-listed players
 // ran and have switched on. The FLS GM gate (patches/fls-gm-gate) appends one
-// JSON object per event to fls-gm-activity.jsonl in each map's Saved folder
-// (runtime/game/<map>/Saved, mounted read-write into the map container), with
+// JSON object per event to fls-gm-activity.jsonl in each map's Saved/Logs folder
+// (runtime/game/<map>/Saved/Logs; the game process owns Logs), with
 // the player's server-side FLS id, so nothing here trusts the client and the
 // lines survive a container being recreated.
 import { closeSync, existsSync, openSync, readdirSync, readSync, statSync } from "node:fs";
@@ -108,7 +108,7 @@ export function collectGmActivity(repoRoot) {
   try { maps = readdirSync(gameDir, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name); } catch {}
   const events = [];
   for (const map of maps) {
-    const saved = join(gameDir, map, "Saved");
+    const saved = join(gameDir, map, "Saved", "Logs");
     for (const name of [`${ACTIVITY_FILE}.2`, `${ACTIVITY_FILE}.1`, ACTIVITY_FILE]) events.push(...readActivityFile(join(saved, name), map));
   }
   events.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));

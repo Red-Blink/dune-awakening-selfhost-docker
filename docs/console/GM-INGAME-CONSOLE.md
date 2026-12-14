@@ -28,7 +28,7 @@ Web (ExperimentalFeaturesPanel → GmIngameConsole)
       → whitelist: edits runtime/container/fls-gm-whitelist.txt + Postgres name check
       → pack: zips runtime/gm-console/client-files → generated zip
   → /api/gm-console/activity
-    → api/src/gmActivity.js: runtime/game/<map>/Saved/fls-gm-activity.jsonl
+    → api/src/gmActivity.js: runtime/game/<map>/Saved/Logs/fls-gm-activity.jsonl
       ← one JSON line per event, written by patches/fls-gm-gate
 ```
 
@@ -48,8 +48,9 @@ who are not on the allow-list get a much smaller budget (2 per player, 20 per
 map), so ordinary accounts cannot rotate GM history away. Dropped entries are
 counted per player.
 
-The entries go to `fls-gm-activity.jsonl` in the map's `Saved` folder
-(`runtime/game/<map>/Saved`, mounted read-write into the map container), so
+The entries go to `fls-gm-activity.jsonl` in the map's `Saved/Logs` folder
+(`runtime/game/<map>/Saved/Logs`; the game process runs as an unprivileged user
+and owns that folder, while `Saved` itself may belong to root), so
 they survive a container being recreated; the file is rotated at 2 MB, keeping
 `.1` and `.2`. The Console reads these files when the Activity section loads or
 refreshes, reading only what was appended since the last read, and shows the

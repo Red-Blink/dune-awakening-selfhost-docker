@@ -88,7 +88,7 @@ test("commands without a grant are logged but give no player state", () => {
 test("collects every map's activity file, including the rotated one, oldest first", () => {
   const root = mkdtempSync(join(tmpdir(), "gm-activity-"));
   try {
-    const saved = (map) => { const dir = join(root, "runtime/game", map, "Saved"); mkdirSync(dir, { recursive: true }); return dir; };
+    const saved = (map) => { const dir = join(root, "runtime/game", map, "Saved", "Logs"); mkdirSync(dir, { recursive: true }); return dir; };
     const line = (row) => `${JSON.stringify(row)}\n`;
     writeFileSync(join(saved("survival-1"), "fls-gm-activity.jsonl.1"), line({ at: "2026-12-13T15:00:00.000Z", type: "granted", fls: FLS, priv: 255 }));
     writeFileSync(join(saved("survival-1"), "fls-gm-activity.jsonl"),
@@ -121,7 +121,7 @@ test("no game folder means no activity", () => {
 test("reads only what was appended, waits for a line still being written, and follows rotation", () => {
   const root = mkdtempSync(join(tmpdir(), "gm-activity-"));
   try {
-    const dir = join(root, "runtime/game/survival-1/Saved");
+    const dir = join(root, "runtime/game/survival-1/Saved/Logs");
     mkdirSync(dir, { recursive: true });
     const file = join(dir, "fls-gm-activity.jsonl");
     const row = (at, type) => JSON.stringify({ at, type, fls: FLS, priv: 255 });

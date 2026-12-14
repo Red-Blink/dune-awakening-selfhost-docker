@@ -1152,13 +1152,14 @@ static const char *pc_fls_or_unknown(void *PlayerController, char out[65]) {
 }
 
 /* ----------------------------------------------------------------------------
- * GM activity file: one JSON object per line in the map's Saved folder, which
- * is mounted read-write from runtime/game/<map>/Saved and survives container
- * recreation. The console's GM activity log reads it (console/api/src/
+ * GM activity file: one JSON object per line in the map's Saved/Logs folder.
+ * Saved is mounted from runtime/game/<map>/Saved and survives container
+ * recreation; the game process runs as an unprivileged user and owns only the
+ * Logs folder in it (Saved itself may belong to root). The console's GM activity log reads it (console/api/src/
  * gmActivity.js). Rotated at 2 MB, keeping .1 and .2.
  * ------------------------------------------------------------------------- */
 #ifndef ACTIVITY_PATH
-#define ACTIVITY_PATH       "/home/dune/server/DuneSandbox/Saved/fls-gm-activity.jsonl"
+#define ACTIVITY_PATH       "/home/dune/server/DuneSandbox/Saved/Logs/fls-gm-activity.jsonl"
 #endif
 #define ACTIVITY_ROTATE_AT  (2L * 1024 * 1024)
 
