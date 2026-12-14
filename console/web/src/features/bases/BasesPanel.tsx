@@ -1872,6 +1872,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
                     <BaseWaterTab
                       baseId={id}
                       refreshToken={waterRefreshToken}
+                      onCargoChange={() => { void refreshPendingWaterRefills(); }}
                       autoRefill={{
                         supported: canQueueWater,
                         unavailable: autoRefillWaterUnrecoverable,

@@ -92,13 +92,29 @@ function normalizeState(raw) {
   if (overCap) {
     console.warn(`Auto-refill water enrollment lists more than ${MAX_AUTO_REFILL_WATER_BASES} bases; ignoring ${overCap} beyond the cap.`);
   }
+  const cargo = {};
+  for (const [key, value] of Object.entries(source.cargo || {})) {
+    const vehicleId = Number(key);
+    const baseId = Number(value?.baseId);
+    if (!Number.isSafeInteger(vehicleId) || vehicleId < 1 || !Number.isSafeInteger(baseId) || baseId < 1) continue;
+    if (Object.keys(cargo).length >= MAX_AUTO_REFILL_WATER_BASES) break;
+    cargo[String(vehicleId)] = { ...normalizeEntry(value), baseId };
+  }
   return {
     schemaVersion: 1,
     nextRunAt: isoField(source.nextRunAt),
     lastRunAt: isoField(source.lastRunAt),
     lastRunStatus: String(source.lastRunStatus ?? "").slice(0, 40),
     lastRunDetail: String(source.lastRunDetail ?? "").slice(0, MAX_RUN_DETAIL_LENGTH),
-    bases
+    bases,
+    ...(Object.keys(cargo).length ? { cargo } : {})
+  };
+}
+
+function waterEnrollment(state) {
+  return {
+    ...state.bases,
+    ...Object.fromEntries(Object.entries(state.cargo || {}).map(([id, entry]) => [`vehicle:${id}`, entry]))
   };
 }
 
@@ -136,7 +152,7 @@ export function isAutoRefillWaterEnabled(repoRoot, baseId) {
 // for why this clamps toward now only and why it is safe to call on every save.
 export function clampAutoRefillWaterNextRun(repoRoot, { now = () => Date.now(), env = process.env } = {}) {
   const state = readAutoRefillWaterState(repoRoot);
-  if (!Object.keys(state.bases).length || !state.nextRunAt) return state.nextRunAt;
+  if (!Object.keys(waterEnrollment(state)).length || !state.nextRunAt) return state.nextRunAt;
   const latest = now() + autoRefillWaterIntervalHours(env, repoRoot) * 3600000;
   const current = Date.parse(state.nextRunAt);
   if (Number.isFinite(current) && current <= latest) return state.nextRunAt;
@@ -147,24 +163,40 @@ export function clampAutoRefillWaterNextRun(repoRoot, { now = () => Date.now(), 
 export function setBaseAutoRefillWater(repoRoot, baseId, enabled, { now = () => Date.now(), env = process.env } = {}) {
   const target = Number(baseId);
   if (!Number.isInteger(target) || target < 1) throw new Error("Invalid base id");
+  return changeWaterEnrollment(repoRoot, "bases", target, enabled, { now, env });
+}
+
+export function setCargoAutoRefillWater(repoRoot, baseId, vehicleId, enabled, { now = () => Date.now(), env = process.env } = {}) {
+  const base = Number(baseId);
+  const target = Number(vehicleId);
+  if (!Number.isSafeInteger(base) || base < 1 || !Number.isSafeInteger(target) || target < 1) {
+    throw new Error("Invalid water cargo refill target");
+  }
+  return changeWaterEnrollment(repoRoot, "cargo", target, enabled, { now, env, baseId: base });
+}
+
+function changeWaterEnrollment(repoRoot, collection, target, enabled, { now, env, baseId }) {
   const state = readAutoRefillWaterState(repoRoot);
   const key = String(target);
-  const bases = { ...state.bases };
-  const wasEnabled = Boolean(bases[key]);
-  const wasEmpty = Object.keys(bases).length === 0;
+  const entries = { ...state[collection] };
+  const wasEnabled = Boolean(entries[key]);
+  const wasEmpty = Object.keys(waterEnrollment(state)).length === 0;
 
   if (enabled) {
-    if (!bases[key]) {
-      if (Object.keys(bases).length >= MAX_AUTO_REFILL_WATER_BASES) {
-        throw new Error(`Auto-refill water already covers ${MAX_AUTO_REFILL_WATER_BASES} bases. Turn it off somewhere before adding another.`);
+    if (!entries[key] || (collection === "cargo" && entries[key].baseId !== baseId)) {
+      if (!entries[key] && Object.keys(entries).length >= MAX_AUTO_REFILL_WATER_BASES) {
+        const label = collection === "cargo" ? "water cargo containers" : "bases";
+        throw new Error(`Auto-refill water already covers ${MAX_AUTO_REFILL_WATER_BASES} ${label}. Turn it off somewhere before adding another.`);
       }
-      bases[key] = normalizeEntry({ enabledAt: new Date(now()).toISOString() });
+      entries[key] = normalizeEntry({ enabledAt: new Date(now()).toISOString() });
+      if (collection === "cargo") entries[key].baseId = baseId;
     }
   } else {
-    delete bases[key];
+    delete entries[key];
   }
 
-  const remaining = Object.keys(bases).length;
+  const updated = { ...state, [collection]: entries };
+  const remaining = Object.keys(waterEnrollment(updated)).length;
   let nextRunAt = state.nextRunAt;
   if (!remaining) {
     nextRunAt = "";
@@ -174,13 +206,13 @@ export function setBaseAutoRefillWater(repoRoot, baseId, enabled, { now = () => 
     nextRunAt = new Date(now() + autoRefillWaterIntervalHours(env, repoRoot) * 3600000).toISOString();
   }
 
-  const next = writeAutoRefillWaterState(repoRoot, { ...state, bases, nextRunAt });
+  const next = writeAutoRefillWaterState(repoRoot, { ...updated, nextRunAt });
   return {
     ok: true,
-    baseId: target,
-    enabled: Boolean(next.bases[key]),
+    ...(collection === "cargo" ? { baseId, vehicleId: target } : { baseId: target }),
+    enabled: Boolean(next[collection]?.[key]),
     newlyEnabled: enabled && !wasEnabled,
-    total: remaining
+    total: Object.keys(entries).length
   };
 }
 
@@ -241,15 +273,24 @@ export function createAutoRefillWaterScheduler(options = {}) {
     // resurrected by its own outcome.
     const current = readAutoRefillWaterState(config.repoRoot);
     const bases = { ...current.bases };
-    for (const key of removed) delete bases[key];
-    for (const [key, outcome] of outcomes) {
-      if (!bases[key]) continue;
-      bases[key] = { ...bases[key], ...outcome };
+    const cargo = { ...current.cargo };
+    function entryFor(key) {
+      return key.startsWith("vehicle:") ? [cargo, key.slice(8)] : [bases, key];
     }
-    const remaining = Object.keys(bases).length;
+    for (const key of removed) {
+      const [entries, id] = entryFor(key);
+      delete entries[id];
+    }
+    for (const [key, outcome] of outcomes) {
+      const [entries, id] = entryFor(key);
+      if (!entries[id]) continue;
+      entries[id] = { ...entries[id], ...outcome };
+    }
+    const remaining = Object.keys(bases).length + Object.keys(cargo).length;
     writeAutoRefillWaterState(config.repoRoot, {
       ...current,
       bases,
+      cargo,
       lastRunAt: new Date(completedAtMs).toISOString(),
       lastRunStatus: status,
       lastRunDetail: detail,
@@ -266,15 +307,17 @@ export function createAutoRefillWaterScheduler(options = {}) {
     });
   }
 
-  async function scanBase(baseId, threshold, context) {
-    const { enrollment, pendingBaseIds, pendingDeleteBaseIds, outcomes, removed, failures, counters } = context;
+  async function scanTarget(key, threshold, context) {
+    const { enrollment, pendingKeys, pendingDeleteBaseIds, pendingDeleteVehicleIds, outcomes, removed, failures, counters } = context;
+    const isCargo = key.startsWith("vehicle:");
+    const vehicleId = isCargo ? Number(key.slice(8)) : null;
+    const previous = enrollment[key] || {};
+    const baseId = isCargo ? previous.baseId : Number(key);
     // See autoRefill.js's scanBase: a base marked for deletion is frozen from
     // every other write, so skip it rather than queue a refill that would
     // just be rejected.
-    if (pendingDeleteBaseIds.has(baseId)) return;
-    const key = String(baseId);
+    if (pendingDeleteBaseIds.has(baseId) || pendingDeleteVehicleIds.has(vehicleId)) return;
     const db = getDb();
-    const previous = enrollment[key] || {};
     const priorQueues = previous.consecutiveQueues || 0;
     try {
       // A picked-up base must never be refilled. The enrollment route refuses
@@ -288,7 +331,14 @@ export function createAutoRefillWaterScheduler(options = {}) {
         counters.backedUp += 1;
         return;
       }
-      const levels = await duneDb.baseWaterFuelLevels(db, baseId);
+      const cargo = isCargo ? (await duneDb.baseWaterCargo(db, baseId)).find((row) => row.vehicleId === vehicleId) : null;
+      if (isCargo && !cargo) {
+        removed.push(key);
+        counters.dropped += 1;
+        auditSafely("vehicles.auto-refill-water-unenrolled", { baseId, vehicleId, reason: "water cargo is no longer available at this base" });
+        return;
+      }
+      const levels = isCargo ? { lowestPercent: cargo.stored / cargo.capacity * 100, deviceCount: 1 } : await duneDb.baseWaterFuelLevels(db, baseId);
       counters.checked += 1;
       const lowest = levels.lowestPercent;
       const outcome = {
@@ -324,7 +374,7 @@ export function createAutoRefillWaterScheduler(options = {}) {
       // flush's three-strike backstop -- and a map that simply has not restarted
       // yet is not evidence that refills are failing, so the stall counter must
       // not advance either.
-      if (pendingBaseIds.has(baseId)) {
+      if (pendingKeys.has(key)) {
         counters.alreadyQueued += 1;
         outcomes.set(key, outcome);
         return;
@@ -343,8 +393,9 @@ export function createAutoRefillWaterScheduler(options = {}) {
         const stalledNow = !previous.stalledAt;
         outcome.stalledAt = previous.stalledAt || new Date(now()).toISOString();
         if (stalledNow) {
-          auditSafely("bases.auto-refill-water-stalled", {
+          auditSafely(isCargo ? "vehicles.auto-refill-water-stalled" : "bases.auto-refill-water-stalled", {
             baseId,
+            ...(isCargo ? { vehicleId } : {}),
             lowestPercent: lowest,
             thresholdPercent: threshold,
             consecutiveQueues: priorQueues
@@ -354,7 +405,9 @@ export function createAutoRefillWaterScheduler(options = {}) {
         return;
       }
 
-      const target = await duneDb.baseRefillTarget(db, baseId, { observed: context.observed });
+      const target = isCargo
+        ? await duneDb.vehicleWriteTarget(db, vehicleId, { observed: context.observed })
+        : await duneDb.baseRefillTarget(db, baseId, { observed: context.observed });
       if (!target.queueSupported) {
         // Enrollment is gated on the queue capability, so reaching here means
         // the database changed under a running console. Refusing keeps an
@@ -363,16 +416,19 @@ export function createAutoRefillWaterScheduler(options = {}) {
         outcomes.set(key, outcome);
         return;
       }
+      if (isCargo && readAutoRefillWaterState(config.repoRoot).cargo?.[vehicleId]?.baseId !== baseId) return;
       duneDb.queueWaterRefill(config.repoRoot, {
         baseId,
+        ...(isCargo ? { vehicleId } : {}),
         map: target.map,
         partitionId: target.partitionId
       });
       outcome.lastQueuedAt = new Date(now()).toISOString();
       outcome.consecutiveQueues = priorQueues + 1;
       counters.queued += 1;
-      auditSafely("bases.auto-refill-water-queued", {
+      auditSafely(isCargo ? "vehicles.auto-refill-water-queued" : "bases.auto-refill-water-queued", {
         baseId,
+        ...(isCargo ? { vehicleId } : {}),
         lowestPercent: lowest,
         thresholdPercent: threshold,
         deviceCount: levels.deviceCount,
@@ -391,7 +447,9 @@ export function createAutoRefillWaterScheduler(options = {}) {
       if (/was not found/i.test(message)) {
         removed.push(key);
         counters.dropped += 1;
-        auditSafely("bases.auto-refill-water-unenrolled", { baseId, reason: "base no longer exists" });
+        auditSafely(isCargo ? "vehicles.auto-refill-water-unenrolled" : "bases.auto-refill-water-unenrolled", {
+          baseId, ...(isCargo ? { vehicleId } : {}), reason: "target no longer exists"
+        });
         return;
       }
       failures.push(`${baseId}: ${message}`);
@@ -403,8 +461,9 @@ export function createAutoRefillWaterScheduler(options = {}) {
     const context = {
       enrollment,
       // Read once per scan: which bases already have an unflushed queue entry.
-      pendingBaseIds: new Set(duneDb.listQueuedWaterRefills(config.repoRoot).map((entry) => entry.baseId)),
+      pendingKeys: new Set(duneDb.listQueuedWaterRefills(config.repoRoot).map((entry) => entry.vehicleId ? `vehicle:${entry.vehicleId}` : String(entry.baseId))),
       pendingDeleteBaseIds: new Set(duneDb.listQueuedBaseDeletes(config.repoRoot).map((entry) => entry.baseId)),
+      pendingDeleteVehicleIds: new Set((duneDb.listQueuedVehicleDeletes?.(config.repoRoot) || []).map((entry) => entry.vehicleId)),
       // Observed once per scan and reused by every base's baseRefillTarget call
       // below, rather than every base re-running the same world_partition scan.
       observed: await duneDb.observeRefillPartitions(getDb()),
@@ -416,7 +475,7 @@ export function createAutoRefillWaterScheduler(options = {}) {
     const { outcomes, removed, failures, counters } = context;
 
     for (const key of baseIds) {
-      await scanBase(Number(key), threshold, context);
+      await scanTarget(key, threshold, context);
     }
 
     const status = failures.length ? (failures.length >= baseIds.length ? "fail" : "partial") : "ok";
@@ -465,7 +524,7 @@ export function createAutoRefillWaterScheduler(options = {}) {
     }
   }
 
-  async function scanNow(baseId) {
+  async function scanNow(baseId, { vehicleId } = {}) {
     const target = Math.floor(Number(baseId));
     if (!Number.isInteger(target) || target < 1) throw new Error("Invalid base id");
 
@@ -475,9 +534,10 @@ export function createAutoRefillWaterScheduler(options = {}) {
       try { await runningPromise; } catch {}
     }
     const state = readAutoRefillWaterState(config.repoRoot);
-    const key = String(target);
-    if (!state.bases[key]) return { status: "disabled", detail: "Auto-refill is not enabled for this base.", checked: 0, queued: 0, failures: 0 };
-    return executeRun([key], state.bases, { preserveNextRunAt: true });
+    const key = vehicleId === undefined ? String(target) : `vehicle:${vehicleId}`;
+    const enrollment = waterEnrollment(state);
+    if (!enrollment[key]) return { status: "disabled", detail: "Auto-refill is not enabled for this target.", checked: 0, queued: 0, failures: 0 };
+    return executeRun([key], enrollment, { preserveNextRunAt: true });
   }
 
   async function tick() {
@@ -486,7 +546,8 @@ export function createAutoRefillWaterScheduler(options = {}) {
     if (startedAt < nextAllowedAttemptAt) return;
 
     const state = readAutoRefillWaterState(config.repoRoot);
-    const baseIds = Object.keys(state.bases);
+    const enrollment = waterEnrollment(state);
+    const baseIds = Object.keys(enrollment);
     // Idle cost is one small file read and no database query at all, so this
     // can share the 10s background tick without adding load.
     if (!baseIds.length) {
@@ -519,7 +580,7 @@ export function createAutoRefillWaterScheduler(options = {}) {
     }
     if (startedAt < dueAtMs) return;
 
-    return executeRun(baseIds, state.bases);
+    return executeRun(baseIds, enrollment);
   }
 
   return {

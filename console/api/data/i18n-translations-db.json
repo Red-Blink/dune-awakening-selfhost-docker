@@ -4463,7 +4463,12 @@
     "Review and Higher",
     "Severity",
     "The game records these flags itself. A flag marks an event for review and is not proof of cheating.",
-    "This game database has no cheat log."
+    "This game database has no cheat log.",
+    "Auto-Refill Cargo",
+    "Auto-refill paused. Turn it off and on to resume.",
+    "Fill Cargo",
+    "Refill queued until the map stops.",
+    "Vehicle Water Cargo"
   ],
   "translations": {
     "FR": {

@@ -38,6 +38,7 @@
     "api/bases.ts#basesApi.refillGenerators POST",
     "api/bases.ts#basesApi.refillWater POST",
     "api/bases.ts#basesApi.transferToSystemCustodian POST",
+    "api/bases.ts#basesApi.updateWaterCargo POST",
     "api/carePackage.ts#carePackageApi.clearHistory POST",
     "api/carePackage.ts#carePackageApi.grant POST",
     "api/carePackage.ts#carePackageApi.retry POST",

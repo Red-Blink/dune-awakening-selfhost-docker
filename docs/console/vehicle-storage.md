@@ -6,6 +6,20 @@ Vehicles → Components lists every fitted module, storage modules included. Thi
 page covers the **View Contents** button on that tab: what it reads, why it
 reads it the way it does, and how cargo is deleted.
 
+## Water cargo containers
+
+Open a base's **Water** tab to see deployed Carrier Ornithopter Water
+Containers owned by the same player in that partition. Each has a separate
+level and a 3,000 L capacity. **Fill Cargo** tops up the container when its
+map is stopped or queues the refill until the next stop or restart.
+**Auto-Refill Cargo** opts that container into the Water auto-refill interval
+and threshold. Auto-refill queues the write and leaves restart timing to the
+operator. Refilling needs vehicle mutation permission.
+
+The water level is saved in
+`dune.vehicle_modules.stats.FVehicleModuleWaterStorageStats[1].CurrentWater`
+in milliliters. Base water and item cargo use separate fields.
+
 ## What the button does
 
 When a vehicle has a storage module fitted, the Components tab header carries a
