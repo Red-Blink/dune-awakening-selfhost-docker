@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 import { friendlyApiError } from "../../api/client";
-import { gmConsoleApi, type GmActivity, type GmActivityEvent, type GmActivityPlayer, type GmWhitelistEntry } from "./gmConsoleApi";
+import { formatAbsoluteDateTime } from "../../lib/display";
+import { gmConsoleApi, isOnline, type GmActivity, type GmActivityEvent, type GmActivityPlayer, type GmWhitelistEntry } from "./gmConsoleApi";
 
 // Cheat modes the server gate switches itself (fls_gm_gate.c, ECHEAT_*).
 const LIVE_LABELS: Record<number, string> = {
@@ -31,14 +32,7 @@ function shortFls(fls: string) {
   return fls.length === 16 ? `${fls.slice(0, 4)}…${fls.slice(-4)}` : fls;
 }
 
-function formatTime(at: string) {
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return "—";
-  const today = new Date().toDateString() === date.toDateString();
-  return today
-    ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    : date.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-}
+const formatTime = (at: string) => formatAbsoluteDateTime(at, "—");
 
 // onRefreshPlayers reloads the allow-list with each refresh: it carries the
 // online status, which the tab otherwise reads only when it opens.
@@ -60,13 +54,17 @@ export function GmActivitySection({ whitelist, onRefreshPlayers }: { whitelist: 
     }
   }, [onRefreshPlayers]);
 
+  // Polls only while the tab is visible, and once more when it becomes visible.
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => { void refresh(); }, REFRESH_MS);
-    return () => window.clearInterval(timer);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, REFRESH_MS);
+    const onVisible = () => { if (document.visibilityState === "visible") void refresh(); };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); };
   }, [refresh]);
 
   const names = new Map(whitelist.map((entry) => [entry.fls, entry.name || null]));
+  const byFls = new Map((activity?.players || []).map((player) => [player.fls, player]));
   const nameOf = (fls: string | null) => (fls && names.get(fls)) || (fls ? shortFls(fls) : "—");
 
   return (
@@ -86,7 +84,7 @@ export function GmActivitySection({ whitelist, onRefreshPlayers }: { whitelist: 
           <div className="gm-player-list">
             {whitelist.length === 0 && <p className="muted">No players are authorized yet.</p>}
             {whitelist.map((entry) => (
-              <PlayerCard key={entry.fls} entry={entry} player={activity.players.find((p) => p.fls === entry.fls)} />
+              <PlayerCard key={entry.fls} entry={entry} player={byFls.get(entry.fls)} />
             ))}
           </div>
         )}
@@ -96,7 +94,7 @@ export function GmActivitySection({ whitelist, onRefreshPlayers }: { whitelist: 
         <section className="gm-section">
           <div className="gm-section-head">
             <h4>Recent GM commands</h4>
-            <span className="muted">{activity.collectedAt ? `Read from the map servers at ${formatTime(activity.collectedAt)}` : ""}</span>
+            <span className="muted">{activity.collectedAt ? `Read at ${formatTime(activity.collectedAt)}` : ""}</span>
           </div>
           <div className="gm-log" role="table" aria-label="Recent GM commands">
             <div className="gm-log-head" role="row"><span>Time</span><span>Player</span><span>Map</span><span>Command</span></div>
@@ -112,7 +110,7 @@ export function GmActivitySection({ whitelist, onRefreshPlayers }: { whitelist: 
 }
 
 function PlayerCard({ entry, player }: { entry: GmWhitelistEntry; player?: GmActivityPlayer }) {
-  const online = entry.online.toLowerCase() === "online";
+  const online = isOnline(entry);
   const live = online && player?.elevated && player.live ? player.live.cheats : [];
   const lastSet = online && player?.elevated ? player.lastSet : [];
   let meta: string;

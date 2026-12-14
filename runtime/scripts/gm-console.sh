@@ -245,23 +245,19 @@ cmd_whitelist_remove() {
 # client-status: is the downloadable client payload staged, and how big?
 # ----------------------------------------------------------------------------
 cmd_client_status() {
-  python3 - "$CLIENT_DIR" "$CLIENT_ZIP" <<'PY'
+  python3 - "$CLIENT_DIR" <<'PY'
 import json, os, sys
-src, zip_path = sys.argv[1], sys.argv[2]
-staged = os.path.isdir(src)
-count = 0; total = 0; newest = 0.0
-if staged:
-    for root, _dirs, files in os.walk(src):
-        for f in files:
-            p = os.path.join(root, f)
-            try:
-                st = os.stat(p); count += 1; total += st.st_size; newest = max(newest, st.st_mtime)
-            except OSError:
-                pass
-zip_ready = os.path.isfile(zip_path) and (not staged or os.stat(zip_path).st_mtime >= newest)
-zip_bytes = os.path.getsize(zip_path) if os.path.isfile(zip_path) else 0
-print(json.dumps({"ok": True, "staged": staged and count > 0, "fileCount": count,
-  "bytes": total, "zipReady": zip_ready, "zipBytes": zip_bytes}, separators=(",", ":")))
+src = sys.argv[1]
+count = 0; total = 0
+for root, _dirs, files in os.walk(src):
+    for f in files:
+        if f.startswith(".gitignore"):
+            continue
+        try:
+            total += os.stat(os.path.join(root, f)).st_size; count += 1
+        except OSError:
+            pass
+print(json.dumps({"ok": True, "staged": count > 0, "fileCount": count, "bytes": total}, separators=(",", ":")))
 PY
 }
 

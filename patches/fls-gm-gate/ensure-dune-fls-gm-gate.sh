@@ -5,7 +5,6 @@ VAULT="/opt/dune-fls-gm-gate"
 STACK="${DUNE_STACK_DIR:-/home/dune/dune-awakening-selfhost-docker}"
 RUNTIME="$STACK/runtime/container"
 PATCHES="$STACK/patches/fls-gm-gate"
-RUN_SH="$RUNTIME/run-server.sh"
 COOLDOWN_FILE="/run/dune-fls-gm-gate.cooldown"
 # Optional: an owner FLS id that self-healing re-adds whenever it goes missing
 # from the whitelist (e.g. DUNE_REQUIRED_FLS=A1B2C3D4E5F60718). Empty = off.
@@ -92,29 +91,8 @@ if [ -d "$STACK/patches" ]; then
     [ -f "$PATCHES/build-and-stage.sh" ] && chmod 0755 "$PATCHES/build-and-stage.sh"
 fi
 
-# 4. Ensure run-server.sh injects LD_PRELOAD safely before executing DuneSandboxServer.sh
-if [ -f "$RUN_SH" ] && ! grep -q "libdune_fls_gm_gate.so" "$RUN_SH"; then
-    tmp_sh="$(mktemp)"
-    awk '
-        { print }
-        !done && $0 ~ /printf '\''#!\/bin\/bash\\n'\''/ {
-            print "        printf '\''if [ -f /opt/dune-local/libdune_fls_gm_gate.so ]; then export LD_PRELOAD=/opt/dune-local/libdune_fls_gm_gate.so; fi\\n'\''"
-            done=1
-        }
-    ' "$RUN_SH" > "$tmp_sh"
-    if grep -q "libdune_fls_gm_gate.so" "$tmp_sh" && bash -n "$tmp_sh"; then
-        chattr -i "$RUN_SH" 2>/dev/null || true
-        cat "$tmp_sh" > "$RUN_SH"
-        rm -f "$tmp_sh"
-        chmod 0755 "$RUN_SH"
-        chown "$OWNER_U:$OWNER_G" "$RUN_SH" 2>/dev/null || true
-        log "Injected guarded LD_PRELOAD into $RUN_SH"
-        repaired=1
-    else
-        rm -f "$tmp_sh"
-        log "ERROR: Failed to safely patch $RUN_SH"
-    fi
-fi
+# 4. runtime/container/run-server.sh loads the gate whenever the .so is staged,
+#    so nothing has to be patched there.
 
 # 5. Only inspect / restart container if files were actually repaired or --force-restart was passed
 if [ "$repaired" = "1" ] || [ "$FORCE_RESTART" = "--force-restart" ]; then

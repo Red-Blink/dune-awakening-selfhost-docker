@@ -36,7 +36,7 @@ import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantGroups,
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, readRawBody, streamRequestToFile } from "./httpSafety.js";
-import { activityResponse, collectGmActivity, gateInstalled, readStore as readGmActivityStore } from "./gmActivity.js";
+import { activityResponse, collectGmActivity, gateInstalled } from "./gmActivity.js";
 import { buildMapStatusResponse, buildMapsListResponse, buildServerStatusResponse, parseBackupAutoStatus, parseBackupListRows, parseSystemBackupAutoStatus } from "./statusParsers.js";
 import { assertInstalledAddonPermission, fetchCommunityAddons, installCommunityAddon, installedAddonContentPath, listInstalledAddons, removeInstalledAddon, setInstalledAddonEnabled, syncInstalledAddonLifecycle, updateCommunityAddon } from "./addons.js";
 import { ADDON_TEST_PREVIEW_PATH, createAddonTesting, TEST_ADDON_ACTIONS } from "./services/addonTesting.js";
@@ -472,7 +472,6 @@ const server = createServer(async (req, res) => {
 runBackgroundTick("Combat history", () => combatHistory.tick());
 setInterval(() => { void combatHistory.tick(); }, 30_000).unref?.();
 setInterval(() => { void chatHistory.tick(); }, 5000).unref?.();
-setInterval(() => { runBackgroundTick("GM activity", refreshGmActivity); }, 60_000).unref?.();
 
 // Reconcile periodically because a Funcom database migration can recreate the
 // fulfilled-orders table and thereby remove third-party triggers. The service
@@ -2273,41 +2272,20 @@ async function runGmConsoleJson(args) {
   return JSON.parse(String(result.stdout || "").trim() || "{}");
 }
 
-// GM activity is read from the map containers' logs every minute while the
-// gate is installed, so lines are kept before a container is recreated. A page
-// load refreshes it when the last read is more than 10 s old.
-let gmActivityRun = null;
-let gmActivityAt = 0;
-
-function refreshGmActivity() {
-  if (config.mockMode || !gateInstalled(config.repoRoot)) return Promise.resolve(null);
-  if (!gmActivityRun) {
-    gmActivityRun = collectGmActivity(config.repoRoot).finally(() => {
-      gmActivityAt = Date.now();
-      gmActivityRun = null;
-    });
-  }
-  return gmActivityRun;
-}
-
-async function gmActivityRoute(res) {
+// GM activity: the gate's activity files in each map's Saved folder, re-read
+// only when a file changed.
+function gmActivityRoute(res) {
   const installed = !config.mockMode && gateInstalled(config.repoRoot);
+  let events = [];
   let error = null;
-  if (installed && Date.now() - gmActivityAt > 10_000) {
+  if (installed) {
     try {
-      await refreshGmActivity();
+      events = collectGmActivity(config.repoRoot);
     } catch {
-      error = "The map servers' logs could not be read.";
+      error = "The GM activity files could not be read.";
     }
   }
-  const store = installed ? readGmActivityStore(config.repoRoot) : { cursors: {}, events: [] };
-  return json(res, 200, {
-    ok: true,
-    installed,
-    collectedAt: gmActivityAt ? new Date(gmActivityAt).toISOString() : null,
-    error,
-    ...activityResponse(store),
-  });
+  return json(res, 200, { ok: true, installed, collectedAt: new Date().toISOString(), error, ...activityResponse(events) });
 }
 
 async function gmConsoleJson(res, operation, payload = {}, req = null, auditAction = null) {

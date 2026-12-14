@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Download, Gamepad2, Loader2, Plus, RefreshCw, ShieldAlert, Trash2, UserCheck, XCircle } from "lucide-react";
 import { friendlyApiError } from "../../api/client";
-import { gmConsoleApi, type GmConsoleStatus, type GmWhitelistEntry, type GmClientStatus, type GmPlayerLookup } from "./gmConsoleApi";
+import { gmConsoleApi, isOnline, type GmConsoleStatus, type GmWhitelistEntry, type GmClientStatus, type GmPlayerLookup } from "./gmConsoleApi";
 import { GmActivitySection } from "./GmActivity";
 import { saveDownload } from "../bases/saveDownload";
 
@@ -60,12 +60,20 @@ export function GmIngameConsole({ confirmAction }: { confirmAction: Confirm }) {
     }
   }, []);
 
+  // The activity poll only needs the allow-list (it carries online status).
+  const refreshWhitelist = useCallback(async () => {
+    const w = await gmConsoleApi.whitelist();
+    setWhitelist(w.entries || []);
+  }, []);
+
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => {
     gmConsoleApi.clientSetup().then((r) => setSetupDoc(r.markdown || "")).catch(() => setSetupDoc(""));
   }, []);
   useEffect(() => {
-    const timer = window.setInterval(() => { void gmConsoleApi.status().then(setStatus).catch(() => {}); }, 10000);
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") void gmConsoleApi.status().then(setStatus).catch(() => {});
+    }, 10000);
     return () => window.clearInterval(timer);
   }, []);
 
@@ -78,7 +86,7 @@ export function GmIngameConsole({ confirmAction }: { confirmAction: Confirm }) {
       <ScreenshotGallery />
       <ClientDownload clientStatus={clientStatus} setupDoc={setupDoc} />
       <WhitelistManager whitelist={whitelist} onChanged={() => void refresh()} confirmAction={confirmAction} />
-      <GmActivitySection whitelist={whitelist} onRefreshPlayers={refresh} />
+      <GmActivitySection whitelist={whitelist} onRefreshPlayers={refreshWhitelist} />
     </div>
   );
 }
@@ -250,7 +258,7 @@ function WhitelistManager({ whitelist, onChanged, confirmAction }: { whitelist: 
     try {
       await gmConsoleApi.removeWhitelist(entry.fls);
       onChanged();
-      const online = entry.online.toLowerCase() === "online";
+      const online = isOnline(entry);
       if (online && await confirmAction(`${label} is online. Switches already on, such as God mode or Fly, stay on until they log out. Kick them now?`, { title: "Kick from the server", confirmLabel: "Kick now", cancelLabel: "Keep online", danger: true })) {
         await gmConsoleApi.kick(entry.fls);
         setNotice(`Kick sent for ${label}.`);
@@ -292,7 +300,7 @@ function WhitelistManager({ whitelist, onChanged, confirmAction }: { whitelist: 
           <div className="gm-wl-row" role="row" key={entry.fls}>
             <span className="gm-mono">{entry.fls}</span>
             <span>{entry.found ? (entry.name || "Unnamed") : <em className="muted">unknown on this server</em>}</span>
-            <span className={`gm-online ${entry.online.toLowerCase() === "online" ? "on" : "off"}`}>{entry.found ? entry.online : "—"}</span>
+            <span className={`gm-online ${isOnline(entry) ? "on" : "off"}`}>{entry.found ? entry.online : "—"}</span>
             <span><button type="button" className="gm-icon-danger" onClick={() => void remove(entry)} disabled={busy} aria-label={`Remove ${entry.fls}`}><Trash2 size={15} aria-hidden /></button></span>
           </div>
         ))}

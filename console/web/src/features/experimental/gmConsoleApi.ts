@@ -1,4 +1,5 @@
 import { api, post, apiDownload } from "../../api/client";
+import { playersApi } from "../../api/players";
 
 export type GmConsoleStatus = {
   ok: boolean;
@@ -32,8 +33,6 @@ export type GmClientStatus = {
   staged: boolean;
   fileCount: number;
   bytes: number;
-  zipReady: boolean;
-  zipBytes: number;
 };
 
 // One line the server gate logged in a map container. "exec" is a command a
@@ -79,6 +78,8 @@ export const gmConsoleApi = {
     api<{ ok: boolean; removed: boolean }>(`/api/gm-console/whitelist?fls=${encodeURIComponent(fls)}`, { method: "DELETE" }),
   activity: () => api<GmActivity>("/api/gm-console/activity", { cache: "no-store" }),
   // The Players page's kick route; it accepts the FLS ID as the player id.
-  kick: (fls: string) => post<{ task: unknown }>(`/api/players/${encodeURIComponent(fls)}/kick`),
+  kick: (fls: string) => playersApi.kick(fls),
   downloadClient: () => apiDownload("/api/gm-console/client-files.zip"),
 };
+
+export const isOnline = (entry: GmWhitelistEntry) => entry.online.toLowerCase() === "online";

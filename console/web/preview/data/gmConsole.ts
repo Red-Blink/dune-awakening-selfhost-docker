@@ -15,7 +15,7 @@ export function gmConsoleData(url: URL): unknown {
     { fls: ASTER, found: true, name: 'Aster Vale', online: 'Online' },
     { fls: KESTREL, found: true, name: 'Kestrel', online: 'Offline' },
   ] };
-  if (path === '/api/gm-console/client-status') return { ok: true, staged: true, fileCount: 26, bytes: 23371606, zipReady: true, zipBytes: 9695921 };
+  if (path === '/api/gm-console/client-status') return { ok: true, staged: true, fileCount: 26, bytes: 23371606 };
   if (path === '/api/gm-console/client-setup') return { ok: true, markdown: clientSetup };
   if (path === '/api/gm-console/player-lookup') return { ok: true, fls: (url.searchParams.get('fls') || '').toUpperCase(), found: true, name: 'Aster Vale', online: 'Online', whitelisted: true };
   if (path === '/api/gm-console/activity') return {

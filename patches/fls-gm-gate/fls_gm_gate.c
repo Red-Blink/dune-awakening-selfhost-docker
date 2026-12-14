@@ -23,6 +23,7 @@
 
 #define _GNU_SOURCE
 #include <ctype.h>
+#include <stdarg.h>
 #include <dlfcn.h>
 #include <elf.h>
 #include <link.h>
@@ -1139,10 +1140,63 @@ static int pc_fls_ascii(void *PlayerController, char out[65]) {
     int len = fls->ArrayNum - 1;
     for (int i = 0; i < len; i++) {
         uint16_t ch = fls->Data[i];
-        out[i] = (ch >= 0x20 && ch <= 0x7e) ? (char)ch : '?';
+        out[i] = (ch >= 0x20 && ch <= 0x7e && ch != '"' && ch != '\\') ? (char)ch : '?';
     }
     out[len] = '\0';
     return 1;
+}
+
+/* The controller's FLS id, or "?" when it cannot be read. */
+static const char *pc_fls_or_unknown(void *PlayerController, char out[65]) {
+    return pc_fls_ascii(PlayerController, out) ? out : "?";
+}
+
+/* ----------------------------------------------------------------------------
+ * GM activity file: one JSON object per line in the map's Saved folder, which
+ * is mounted read-write from runtime/game/<map>/Saved and survives container
+ * recreation. The console's GM activity log reads it (console/api/src/
+ * gmActivity.js). Rotated to fls-gm-activity.jsonl.1 at 2 MB.
+ * ------------------------------------------------------------------------- */
+#ifndef ACTIVITY_PATH
+#define ACTIVITY_PATH       "/home/dune/server/DuneSandbox/Saved/fls-gm-activity.jsonl"
+#endif
+#define ACTIVITY_ROTATE_AT  (2L * 1024 * 1024)
+
+/* Appends {"at":"<ISO time>",<fields>} as one line; fields is a printf format
+ * producing the rest of the JSON object (without braces). */
+static void activity_write(const char *fields_fmt, ...) {
+    struct stat st;
+    if (stat(ACTIVITY_PATH, &st) == 0 && st.st_size > ACTIVITY_ROTATE_AT) {
+        rename(ACTIVITY_PATH, ACTIVITY_PATH ".1");
+    }
+    FILE *fp = fopen(ACTIVITY_PATH, "a");
+    if (!fp) return;
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    struct tm tm;
+    gmtime_r(&ts.tv_sec, &tm);
+    char stamp[40];
+    strftime(stamp, sizeof(stamp), "%Y-%m-%dT%H:%M:%S", &tm);
+    fprintf(fp, "{\"at\":\"%s.%03ldZ\",", stamp, ts.tv_nsec / 1000000L);
+    va_list ap;
+    va_start(ap, fields_fmt);
+    vfprintf(fp, fields_fmt, ap);
+    va_end(ap);
+    fputs("}\n", fp);
+    fclose(fp);
+}
+
+/* Copies an FString into out as printable ASCII safe inside a JSON string
+ * (quotes and backslashes become '?'). */
+static void fstring_json_safe(const FString *str, char *out, size_t cap) {
+    size_t n = 0;
+    if (str && str->Data && str->ArrayNum > 1) {
+        for (int32_t i = 0; i < str->ArrayNum - 1 && n < cap - 1; i++) {
+            uint16_t ch = str->Data[i];
+            out[n++] = (ch >= 0x20 && ch <= 0x7e && ch != '"' && ch != '\\') ? (char)ch : '?';
+        }
+    }
+    out[n] = '\0';
 }
 
 static uint8_t *pc_privilege_byte(void *PlayerController) {
@@ -1163,8 +1217,9 @@ static int pc_is_authorized_admin(void *PlayerController) {
     if (pc_fls_ascii(PlayerController, fls) && is_fls_whitelisted(fls)) {
         return *priv == DUNE_PRIV_ADMIN;
     }
-    fprintf(stderr, "[FLS-GM-Gate] REVOKED privileges (0x%02x) for FLS=%s: not on the whitelist\n",
-            (unsigned)*priv, pc_fls_ascii(PlayerController, fls) ? fls : "?");
+    const char *who = pc_fls_or_unknown(PlayerController, fls);
+    fprintf(stderr, "[FLS-GM-Gate] REVOKED privileges (0x%02x) for FLS=%s: not on the whitelist\n", (unsigned)*priv, who);
+    activity_write("\"type\":\"revoked\",\"fls\":\"%s\"", who);
     /* Only the server-side byte is reset: the game session is not at hand here,
      * and every GM check reads this byte. */
     *priv = DUNE_PRIV_USER;
@@ -1271,9 +1326,13 @@ static void flush_exec_window(time_t now) {
     for (int i = 0; i < g_exec_slot_count; i++) {
         if (g_exec_slots[i].dropped) {
             fprintf(stderr, "[FLS-GM-Gate] EXEC-SUPPRESSED FLS=%s count=%d\n", g_exec_slots[i].fls, g_exec_slots[i].dropped);
+            activity_write("\"type\":\"suppressed\",\"fls\":\"%s\",\"count\":%d", g_exec_slots[i].fls, g_exec_slots[i].dropped);
         }
     }
-    if (g_exec_total_dropped) fprintf(stderr, "[FLS-GM-Gate] EXEC-SUPPRESSED FLS=? count=%d\n", g_exec_total_dropped);
+    if (g_exec_total_dropped) {
+        fprintf(stderr, "[FLS-GM-Gate] EXEC-SUPPRESSED FLS=? count=%d\n", g_exec_total_dropped);
+        activity_write("\"type\":\"suppressed\",\"fls\":null,\"count\":%d", g_exec_total_dropped);
+    }
     g_exec_slot_count = 0;
     g_exec_total = 0;
     g_exec_total_dropped = 0;
@@ -1301,27 +1360,38 @@ static int exec_log_budget(const char *fls) {
     return 1;
 }
 
-/* One line per command that reaches the server through ServerExecRPC, read by
- * the console's GM activity log. priv and cheats are read after the decision
- * (a revoked player already shows 0x00). */
+/* One activity line per command that reaches the server through
+ * ServerExecRPC. The game runs CanServerExec twice for one command (two calls
+ * about 20 microseconds apart), so a repeat of the same controller, command
+ * and decision within 50 ms is one command. priv and cheats are read after the
+ * decision (a revoked player already shows 0x00). */
 static void log_server_exec(void *PlayerController, const FString *Command, uint8_t allowed) {
-    char fls[65];
-    if (!pc_fls_ascii(PlayerController, fls)) strcpy(fls, "?");
-    if (!exec_log_budget(fls)) return;
+    static void *last_pc = NULL;
+    static uint8_t last_allowed = 2;
+    static char last_cmd[161];
+    static struct timespec last_at;
+
     char cmd[161];
-    size_t n = 0;
-    if (Command && Command->Data && Command->ArrayNum > 1) {
-        for (int32_t i = 0; i < Command->ArrayNum - 1 && n < sizeof(cmd) - 1; i++) {
-            uint16_t ch = Command->Data[i];
-            cmd[n++] = (ch >= 0x20 && ch <= 0x7e) ? (char)ch : '?';
-        }
-    }
-    cmd[n] = '\0';
+    fstring_json_safe(Command, cmd, sizeof(cmd));
+    struct timespec now;
+    clock_gettime(CLOCK_MONOTONIC, &now);
+    long since_ms = (now.tv_sec - last_at.tv_sec) * 1000L + (now.tv_nsec - last_at.tv_nsec) / 1000000L;
+    if (PlayerController == last_pc && allowed == last_allowed && since_ms < 50 && strcmp(cmd, last_cmd) == 0) return;
+    last_pc = PlayerController;
+    last_allowed = allowed;
+    last_at = now;
+    snprintf(last_cmd, sizeof(last_cmd), "%s", cmd);
+
+    char fls_buf[65];
+    const char *fls = pc_fls_or_unknown(PlayerController, fls_buf);
+    if (!exec_log_budget(fls)) return;
     uint8_t *priv = pc_privilege_byte(PlayerController);
     char cheats[200];
     pc_cheat_list(PlayerController, cheats, sizeof(cheats));
     fprintf(stderr, "[FLS-GM-Gate] EXEC allowed=%u FLS=%s priv=0x%02x cheats=%s cmd=%s\n",
             (unsigned)allowed, fls, priv ? (unsigned)*priv : 0U, cheats, cmd);
+    activity_write("\"type\":\"exec\",\"allowed\":%s,\"fls\":\"%s\",\"priv\":%u,\"cheats\":[%s],\"command\":\"%s\"",
+                   allowed ? "true" : "false", fls, priv ? (unsigned)*priv : 0U, cheats, cmd);
 }
 
 static int asc_has_player_cheat(void *TargetASC, uint8_t cheat_mode) {
@@ -1470,9 +1540,11 @@ static uint8_t Hook_CheatManager_ProcessConsoleExec(void *CheatManager, const ui
         if (!parse_utf16_bool_cmd(Cmd, k_gate_cheats[i].cmd, &flag_val)) continue;
         g_set_cheat_mode(pc, k_gate_cheats[i].mode, flag_val);
         if (flag_val && k_gate_cheats[i].clear >= 0) g_set_cheat_mode(pc, (uint8_t)k_gate_cheats[i].clear, 0);
-        char fls[65];
-        if (!pc_fls_ascii(pc, fls)) strcpy(fls, "?");
+        char fls_buf[65];
+        const char *fls = pc_fls_or_unknown(pc, fls_buf);
         fprintf(stderr, "[FLS-GM-Gate] SWITCH FLS=%s name=%s value=%u\n", fls, k_gate_cheats[i].cmd, (unsigned)flag_val);
+        activity_write("\"type\":\"switch\",\"fls\":\"%s\",\"mode\":%u,\"clear\":%d,\"value\":%s",
+                       fls, (unsigned)k_gate_cheats[i].mode, k_gate_cheats[i].clear, flag_val ? "true" : "false");
         return 1;
     }
     return g_super_cm_process_exec(CheatManager, Cmd, Ar, Executor);
@@ -1490,6 +1562,7 @@ static uint8_t Hook_TryElevatePlayerPermissions(void *GameSession, void *PlayerC
     }
     if (!is_fls_whitelisted(fls_ascii)) {
         fprintf(stderr, "[FLS-GM-Gate] DENIED elevation for FLS=%s\n", fls_ascii);
+        activity_write("\"type\":\"denied\",\"fls\":\"%s\"", fls_ascii);
         return 4;
     }
 
@@ -1503,6 +1576,7 @@ static uint8_t Hook_TryElevatePlayerPermissions(void *GameSession, void *PlayerC
     }
 
     fprintf(stderr, "[FLS-GM-Gate] GRANTED privileges (0x%02x) for whitelisted FLS=%s\n", priv, fls_ascii);
+    activity_write("\"type\":\"granted\",\"fls\":\"%s\",\"priv\":%u", fls_ascii, (unsigned)priv);
     g_set_privs(GameSession, PlayerController, priv);
 
     if (priv == DUNE_PRIV_ADMIN && full_cheat_cls && g_add_cheats) {

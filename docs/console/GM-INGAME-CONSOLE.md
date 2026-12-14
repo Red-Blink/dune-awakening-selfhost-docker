@@ -28,8 +28,8 @@ Web (ExperimentalFeaturesPanel → GmIngameConsole)
       → whitelist: edits runtime/container/fls-gm-whitelist.txt + Postgres name check
       → pack: zips runtime/gm-console/client-files → generated zip
   → /api/gm-console/activity
-    → api/src/gmActivity.js: `docker logs` of each dune-server-* container
-      → [FLS-GM-Gate] lines written by patches/fls-gm-gate
+    → api/src/gmActivity.js: runtime/game/<map>/Saved/fls-gm-activity.jsonl
+      ← one JSON line per event, written by patches/fls-gm-gate
 ```
 
 The elevation gate itself is `patches/fls-gm-gate/`. `runtime/container/run-server.sh`
@@ -37,18 +37,21 @@ loads it whenever `runtime/container/libdune_fls_gm_gate.so` is staged.
 
 ## Activity
 
-The gate logs every command a player sends through `ServerExecRPC`, at the
+The gate records every command a player sends through `ServerExecRPC`, at the
 server's `CanServerExec` check: allowed or refused, the player's FLS ID as the
 server knows it, their GM level and the cheat modes in their controller's cheat
-array. It also logs GM grants, refused elevations, removals and the gate's own
-switches. Each player may log 20 command lines per 10 seconds (200 for the whole
-map), so one player cannot push other players' lines out of the log; dropped
-lines are counted per player.
+array. It also records GM grants, refused elevations, removals and the gate's
+own switches. The game checks each command twice; the gate records it once.
+Each player may record 20 commands per 10 seconds (200 for the whole map), so
+one player cannot push other players' entries out; dropped entries are counted
+per player.
 
-The Console reads these lines from every running map container once a minute
-(and on page load when the last read is over 10 s old) and keeps them in
-`runtime/generated/gm-activity.json` (last 5,000), so they survive a container
-being recreated. The first read of a container covers its last day.
+The entries go to `fls-gm-activity.jsonl` in the map's `Saved` folder
+(`runtime/game/<map>/Saved`, mounted read-write into the map container), so
+they survive a container being recreated; the file is rotated to `.1` at 2 MB.
+The Console reads these files when the Activity section loads or refreshes,
+re-reading a file only when it changed, and shows the newest 5,000 entries. The
+same lines also appear as `[FLS-GM-Gate]` in the map's container log.
 
 For each player, the page shows the state since their latest GM grant:
 

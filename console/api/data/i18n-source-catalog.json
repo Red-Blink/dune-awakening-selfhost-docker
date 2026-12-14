@@ -5261,7 +5261,7 @@
     "· already on the allow-list": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 282,
+        "line": 290,
         "nearby": [
           "Add",
           "Unnamed character",
@@ -5487,7 +5487,7 @@
     ") that mirrors the nine panels shown below — letting them manage players, items, vehicles, the world, building, sandworms, spice and debug tools live, without leaving the game.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 127,
+        "line": 135,
         "nearby": [
           "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the",
           "GM Interface",
@@ -7221,7 +7221,7 @@
     "Active in live server": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 108,
+        "line": 116,
         "nearby": [
           "Preload configured",
           "Live state unknown",
@@ -7233,7 +7233,7 @@
     "Active now": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 76,
+        "line": 74,
         "nearby": [
           "No inventory limits",
           "Speed boost",
@@ -7359,7 +7359,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 277,
+        "line": 285,
         "nearby": [
           "e.g. A1B2C3D4E5F60718",
           "Check",
@@ -7430,7 +7430,7 @@
     "Add anyway": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 232,
+        "line": 240,
         "nearby": [
           "Client setup instructions (English)",
           "Add unknown FLS ID",
@@ -7618,7 +7618,7 @@
     "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 266,
+        "line": 274,
         "nearby": [
           "Kick now",
           "Authorized players (FLS allow-list)",
@@ -7676,7 +7676,7 @@
     "Add unknown FLS ID": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 232,
+        "line": 240,
         "nearby": [
           "The client payload is not staged on this server yet (see the operator README).",
           "Client setup instructions (English)",
@@ -9931,7 +9931,7 @@
     "As last set": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 136,
+        "line": 134,
         "nearby": [
           "None",
           "Not read yet"
@@ -10412,7 +10412,7 @@
     "Authorized players": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 113,
+        "line": 121,
         "nearby": [
           "Not loaded in live server",
           "Build",
@@ -10422,7 +10422,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 288,
+        "line": 296,
         "nearby": [
           "· already on the allow-list",
           "No character with this FLS ID has joined this server. You can still add it with “Add”.",
@@ -10434,7 +10434,7 @@
     "Authorized players (FLS allow-list)": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 265,
+        "line": 273,
         "nearby": [
           "Kick from the server",
           "Kick now",
@@ -12967,7 +12967,7 @@
     "Build": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 112,
+        "line": 120,
         "nearby": [
           "Active in live server",
           "Not loaded in live server",
@@ -14584,7 +14584,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 289,
+        "line": 297,
         "nearby": [
           "Authorized players",
           "FLS ID",
@@ -14939,7 +14939,7 @@
     "Check": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 276,
+        "line": 284,
         "nearby": [
           "Player FLS ID",
           "e.g. A1B2C3D4E5F60718",
@@ -15334,7 +15334,7 @@
     "Checking…": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 95,
+        "line": 103,
         "nearby": [
           "0 B",
           "GM System Status",
@@ -16218,7 +16218,7 @@
     "Client download & setup": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 186,
+        "line": 194,
         "nearby": [
           "These are the panels a whitelisted player sees in-game once the feature is active.",
           "Enlarged GM Interface panel",
@@ -16230,7 +16230,7 @@
     "Client setup instructions (English)": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 200,
+        "line": 208,
         "nearby": [
           "files ·",
           "The client payload is not staged on this server yet (see the operator README).",
@@ -17050,7 +17050,7 @@
     "Command": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 102,
+        "line": 100,
         "nearby": [
           "Player",
           "Map",
@@ -21167,7 +21167,7 @@
     "Demigod": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 18,
+        "line": 19,
         "nearby": [
           "Fly",
           "Ghost",
@@ -22768,7 +22768,7 @@
     "Download Client Files": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 191,
+        "line": 199,
         "nearby": [
           "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.",
           "Preparing…",
@@ -23176,7 +23176,7 @@
     "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 126,
+        "line": 134,
         "nearby": [
           "What this feature unlocks",
           "The GM Ingame Console is an optional, experimental game-master toolkit for a",
@@ -23448,7 +23448,7 @@
     "e.g. A1B2C3D4E5F60718": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 270,
+        "line": 278,
         "nearby": [
           "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account.",
           "Player FLS ID",
@@ -24378,7 +24378,7 @@
     "Enlarged GM Interface panel": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 160,
+        "line": 168,
         "nearby": [
           "The nine GM Interface panels",
           "These are the panels a whitelisted player sees in-game once the feature is active.",
@@ -25902,7 +25902,7 @@
     "files ·": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 194,
+        "line": 202,
         "nearby": [
           "Preparing…",
           "Download Client Files",
@@ -26889,7 +26889,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 289,
+        "line": 297,
         "nearby": [
           "No character with this FLS ID has joined this server. You can still add it with “Add”.",
           "Authorized players",
@@ -26911,7 +26911,7 @@
     "Fly": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 16,
+        "line": 17,
         "nearby": [
           "Infinite ammo, no reload",
           "God mode",
@@ -27280,7 +27280,7 @@
     "Free building": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 21,
+        "line": 22,
         "nearby": [
           "Invisible to NPCs",
           "Infinite durability",
@@ -28163,7 +28163,7 @@
     "Ghost": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 17,
+        "line": 18,
         "nearby": [
           "God mode",
           "Fly",
@@ -28378,7 +28378,7 @@
     "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 187,
+        "line": 195,
         "nearby": [
           "Enlarged GM Interface panel",
           "Client download & setup",
@@ -28518,7 +28518,7 @@
     "GM Interface": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 127,
+        "line": 135,
         "nearby": [
           "The GM Ingame Console is an optional, experimental game-master toolkit for a",
           "Dune: Awakening server. When enabled, an authorized player opens an in-game overlay (the",
@@ -28530,7 +28530,7 @@
     "GM System Status": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 93,
+        "line": 101,
         "nearby": [
           "Telemetry cards, an optional floating HUD, overlay opacity and a live command log.",
           "0 B",
@@ -28554,7 +28554,7 @@
     "God mode": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 15,
+        "line": 16,
         "nearby": [
           "Infinite ammo",
           "Infinite ammo, no reload",
@@ -29726,7 +29726,7 @@
     "How access is gated": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 133,
+        "line": 141,
         "nearby": [
           "Who can use it",
           "Only accounts whose 16-character Funcom Live Services (FLS) ID is on the server allow-list. Everyone else is unaffected — the overlay does nothing for them.",
@@ -30688,7 +30688,7 @@
     "Infinite ammo": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 10,
+        "line": 11,
         "nearby": [
           "No stamina cost",
           "No power cost",
@@ -30700,7 +30700,7 @@
     "Infinite ammo, no reload": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 11,
+        "line": 12,
         "nearby": [
           "No power cost",
           "Infinite ammo",
@@ -30712,7 +30712,7 @@
     "Infinite durability": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 20,
+        "line": 21,
         "nearby": [
           "Demigod",
           "Invisible to NPCs",
@@ -30979,7 +30979,7 @@
     "Installed but not active on the running server": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 97,
+        "line": 105,
         "nearby": [
           "Checking…",
           "Integrated and active",
@@ -31129,7 +31129,7 @@
     "Integrated and active": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 96,
+        "line": 104,
         "nearby": [
           "GM System Status",
           "Checking…",
@@ -31283,7 +31283,7 @@
     "Invisible to NPCs": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 19,
+        "line": 20,
         "nearby": [
           "Ghost",
           "Demigod",
@@ -32373,7 +32373,7 @@
     "Kick from the server": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 254,
+        "line": 262,
         "nearby": [
           "Remove from allow-list",
           "Remove",
@@ -32385,7 +32385,7 @@
     "Kick now": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 254,
+        "line": 262,
         "nearby": [
           "Remove",
           "Kick from the server",
@@ -33482,7 +33482,7 @@
     "Live state unknown": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 108,
+        "line": 116,
         "nearby": [
           "Server gate installed",
           "Preload configured",
@@ -35537,7 +35537,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 102,
+        "line": 100,
         "nearby": [
           "Time",
           "Player",
@@ -38322,7 +38322,7 @@
     "No character with this FLS ID has joined this server. You can still add it with “Add”.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 283,
+        "line": 291,
         "nearby": [
           "Unnamed character",
           "· already on the allow-list",
@@ -38452,7 +38452,7 @@
     "No cooldowns": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 22,
+        "line": 23,
         "nearby": [
           "Infinite durability",
           "Free building",
@@ -38652,7 +38652,7 @@
     "No GM commands have been logged yet.": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 103,
+        "line": 101,
         "nearby": [
           "Map",
           "Command",
@@ -38710,7 +38710,7 @@
     "No inventory limits": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 24,
+        "line": 25,
         "nearby": [
           "No cooldowns",
           "No thirst",
@@ -39251,7 +39251,7 @@
     "No players are authorized yet.": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 87,
+        "line": 85,
         "nearby": [
           "What each authorized player has switched on since the server last granted them GM rights. Solid tags are read from the server at the player's last command; dashed tags are worked out from the commands they sent, so the game can clear them without a command (on death or travel, for example).",
           "The server gate is not installed, so there is no GM activity to show.",
@@ -39260,7 +39260,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 290,
+        "line": 298,
         "nearby": [
           "Character",
           "Status",
@@ -39373,7 +39373,7 @@
     "No power cost": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 9,
+        "line": 10,
         "nearby": [
           "No stamina cost",
           "Infinite ammo",
@@ -39698,7 +39698,7 @@
     "No stamina cost": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 8,
+        "line": 9,
         "nearby": [
           "No power cost",
           "Infinite ammo"
@@ -39765,7 +39765,7 @@
     "No thirst": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 23,
+        "line": 24,
         "nearby": [
           "Free building",
           "No cooldowns",
@@ -39977,7 +39977,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 132,
+        "line": 130,
         "nearby": [
           "No GM commands have been logged yet.",
           "Server",
@@ -39987,7 +39987,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 137,
+        "line": 135,
         "nearby": [
           "Not read yet",
           "As last set"
@@ -40267,7 +40267,7 @@
     "Not integrated on this server": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 98,
+        "line": 106,
         "nearby": [
           "Integrated and active",
           "Installed but not active on the running server",
@@ -40279,7 +40279,7 @@
     "Not loaded in live server": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 108,
+        "line": 116,
         "nearby": [
           "Live state unknown",
           "Active in live server",
@@ -40335,7 +40335,7 @@
     "Not read yet": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 132,
+        "line": 130,
         "nearby": [
           "Server",
           "None",
@@ -41351,7 +41351,7 @@
     "Only accounts whose 16-character Funcom Live Services (FLS) ID is on the server allow-list. Everyone else is unaffected — the overlay does nothing for them.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 132,
+        "line": 140,
         "nearby": [
           ") that mirrors the nine panels shown below — letting them manage players, items, vehicles, the world, building, sandworms, spice and debug tools live, without leaving the game.",
           "Who can use it",
@@ -44123,7 +44123,7 @@
     "Player FLS ID": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 269,
+        "line": 277,
         "nearby": [
           "Authorized players (FLS allow-list)",
           "Add players by their 16-character FLS ID. The console checks the ID against your server and shows the matching character name so you never authorize the wrong account.",
@@ -44828,7 +44828,7 @@
     "Preload configured": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 107,
+        "line": 115,
         "nearby": [
           "Refresh status",
           "Server gate installed",
@@ -45023,7 +45023,7 @@
     "Preparing…": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 191,
+        "line": 199,
         "nearby": [
           "Client download & setup",
           "Give players this package so the in-game GM interface can open on their PC. It only works for players whose FLS ID is on the allow-list below; the server decides, not the package.",
@@ -46869,7 +46869,7 @@
     "Recent GM commands": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 98,
+        "line": 96,
         "nearby": [
           "The server gate is not installed, so there is no GM activity to show.",
           "No players are authorized yet.",
@@ -46878,7 +46878,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 101,
+        "line": 99,
         "nearby": [
           "No players are authorized yet.",
           "Time",
@@ -47789,7 +47789,7 @@
     "Refresh activity": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 77,
+        "line": 75,
         "nearby": [
           "Speed boost",
           "Active now",
@@ -47977,7 +47977,7 @@
     "Refresh status": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 101,
+        "line": 109,
         "nearby": [
           "Installed but not active on the running server",
           "Not integrated on this server",
@@ -48568,7 +48568,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 248,
+        "line": 256,
         "nearby": [
           "Add anyway",
           "Remove from allow-list",
@@ -48601,7 +48601,7 @@
     "Remove from allow-list": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 248,
+        "line": 256,
         "nearby": [
           "Add unknown FLS ID",
           "Add anyway",
@@ -48839,7 +48839,7 @@
     "Removing the whitelist entry, the client mod, or the server gate fully disables it. No permanent game files are changed.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 135,
+        "line": 143,
         "nearby": [
           "The server must run the optional elevation gate, and the player installs a small client mod (download below). BattlEye must be off, so this is for self-hosted servers only.",
           "Reversible",
@@ -51443,7 +51443,7 @@
     "Reversible": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 135,
+        "line": 143,
         "nearby": [
           "What it needs",
           "The server must run the optional elevation gate, and the player installs a small client mod (download below). BattlEye must be off, so this is for self-hosted servers only.",
@@ -55689,7 +55689,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 131,
+        "line": 129,
         "nearby": [
           "Command",
           "No GM commands have been logged yet.",
@@ -55878,7 +55878,7 @@
     "Server gate installed": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 106,
+        "line": 114,
         "nearby": [
           "Not integrated on this server",
           "Refresh status",
@@ -58474,7 +58474,7 @@
     "Speed boost": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 25,
+        "line": 26,
         "nearby": [
           "No thirst",
           "No inventory limits",
@@ -59185,7 +59185,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 289,
+        "line": 297,
         "nearby": [
           "FLS ID",
           "Character",
@@ -61143,7 +61143,7 @@
     "The client payload is not staged on this server yet (see the operator README).": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 195,
+        "line": 203,
         "nearby": [
           "Download Client Files",
           "files ·",
@@ -61671,7 +61671,7 @@
     "The GM Ingame Console is an optional, experimental game-master toolkit for a": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 125,
+        "line": 133,
         "nearby": [
           "Authorized players",
           "What this feature unlocks",
@@ -61867,7 +61867,7 @@
     "The nine GM Interface panels": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 146,
+        "line": 154,
         "nearby": [
           "Removing the whitelist entry, the client mod, or the server gate fully disables it. No permanent game files are changed.",
           "This grants powerful game-master abilities to the people you authorize. Only add FLS IDs you trust, and only use it on servers you operate.",
@@ -62128,7 +62128,7 @@
     "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. Each client package is bound to one player.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 133,
+        "line": 141,
         "nearby": [
           "Only accounts whose 16-character Funcom Live Services (FLS) ID is on the server allow-list. Everyone else is unaffected — the overlay does nothing for them.",
           "How access is gated",
@@ -62140,7 +62140,7 @@
     "The server gate is not installed, so there is no GM activity to show.": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 84,
+        "line": 82,
         "nearby": [
           "Refresh activity",
           "What each authorized player has switched on since the server last granted them GM rights. Solid tags are read from the server at the player's last command; dashed tags are worked out from the commands they sent, so the game can clear them without a command (on death or travel, for example).",
@@ -62152,7 +62152,7 @@
     "The server must run the optional elevation gate, and the player installs a small client mod (download below). BattlEye must be off, so this is for self-hosted servers only.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 134,
+        "line": 142,
         "nearby": [
           "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. Each client package is bound to one player.",
           "What it needs",
@@ -62483,7 +62483,7 @@
     "These are the panels a whitelisted player sees in-game once the feature is active.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 147,
+        "line": 155,
         "nearby": [
           "This grants powerful game-master abilities to the people you authorize. Only add FLS IDs you trust, and only use it on servers you operate.",
           "The nine GM Interface panels",
@@ -62864,7 +62864,7 @@
     "This grants powerful game-master abilities to the people you authorize. Only add FLS IDs you trust, and only use it on servers you operate.": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 137,
+        "line": 145,
         "nearby": [
           "Reversible",
           "Removing the whitelist entry, the client mod, or the server gate fully disables it. No permanent game files are changed.",
@@ -63320,7 +63320,7 @@
       },
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 102,
+        "line": 100,
         "nearby": [
           "Recent GM commands",
           "Player",
@@ -64871,7 +64871,7 @@
     "unknown on this server": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 294,
+        "line": 302,
         "nearby": [
           "No players are authorized yet.",
           "Unnamed"
@@ -65020,7 +65020,7 @@
     "Unnamed": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 294,
+        "line": 302,
         "nearby": [
           "Status",
           "No players are authorized yet.",
@@ -65031,7 +65031,7 @@
     "Unnamed character": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 282,
+        "line": 290,
         "nearby": [
           "Check",
           "Add",
@@ -67630,7 +67630,7 @@
     "What each authorized player has switched on since the server last granted them GM rights. Solid tags are read from the server at the player's last command; dashed tags are worked out from the commands they sent, so the game can clear them without a command (on death or travel, for example).": [
       {
         "file": "console/web/src/features/experimental/GmActivity.tsx",
-        "line": 81,
+        "line": 79,
         "nearby": [
           "Active now",
           "Refresh activity",
@@ -67654,7 +67654,7 @@
     "What it needs": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 134,
+        "line": 142,
         "nearby": [
           "How access is gated",
           "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. Each client package is bound to one player.",
@@ -67678,7 +67678,7 @@
     "What this feature unlocks": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 123,
+        "line": 131,
         "nearby": [
           "Build",
           "Authorized players",
@@ -67796,7 +67796,7 @@
     "Who can use it": [
       {
         "file": "console/web/src/features/experimental/GmIngameConsole.tsx",
-        "line": 132,
+        "line": 140,
         "nearby": [
           "GM Interface",
           ") that mirrors the nine panels shown below — letting them manage players, items, vehicles, the world, building, sandworms, spice and debug tools live, without leaving the game.",

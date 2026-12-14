@@ -3,7 +3,8 @@ import { beforeEach, expect, test, vi } from "vitest";
 import { GmIngameConsole } from "./GmIngameConsole";
 import { gmConsoleApi, type GmActivity } from "./gmConsoleApi";
 
-vi.mock("./gmConsoleApi", () => ({
+vi.mock("./gmConsoleApi", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./gmConsoleApi")>()),
   gmConsoleApi: {
     status: vi.fn(),
     whitelist: vi.fn(),
@@ -32,7 +33,7 @@ beforeEach(() => {
     ok: true, installed: true, preloadConfigured: true, liveLoaded: "loaded",
     active: true, buildId: "auto:834ff7eeb118", whitelistCount: 1, vaultPresent: true,
   });
-  vi.mocked(gmConsoleApi.clientStatus).mockResolvedValue({ ok: true, staged: true, fileCount: 25, bytes: 23320696, zipReady: true, zipBytes: 9671705 });
+  vi.mocked(gmConsoleApi.clientStatus).mockResolvedValue({ ok: true, staged: true, fileCount: 25, bytes: 23320696 });
   vi.mocked(gmConsoleApi.whitelist).mockResolvedValue({ ok: true, entries: [{ fls: ASTER, found: true, name: "aster-vale", online: "Offline" }] });
   vi.mocked(gmConsoleApi.clientSetup).mockResolvedValue({ ok: true, markdown: "# GM Ingame Console — Client Setup" });
   vi.mocked(gmConsoleApi.activity).mockResolvedValue(activity());
@@ -76,7 +77,7 @@ async function removeAster(confirmAction: Parameters<typeof GmIngameConsole>[0][
 test("removing an online player offers a kick and sends it", async () => {
   vi.mocked(gmConsoleApi.whitelist).mockResolvedValue({ ok: true, entries: [{ fls: ASTER, found: true, name: "aster-vale", online: "Online" }] });
   vi.mocked(gmConsoleApi.removeWhitelist).mockResolvedValue({ ok: true, removed: true });
-  vi.mocked(gmConsoleApi.kick).mockResolvedValue({ task: {} });
+  vi.mocked(gmConsoleApi.kick).mockResolvedValue({ task: {} } as Awaited<ReturnType<typeof gmConsoleApi.kick>>);
   const confirmAction = vi.fn().mockResolvedValue(true);
   await removeAster(confirmAction);
   await waitFor(() => expect(gmConsoleApi.kick).toHaveBeenCalledWith(ASTER));
