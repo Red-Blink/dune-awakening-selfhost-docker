@@ -6101,10 +6101,7 @@ async function baseContainerItemAddRoute(req, res, path) {
     // Spread order matters: the catalog-resolved id must win over whatever
     // templateId the client sent alongside an itemName.
     const resolved = resolveCatalogItem(config.repoRoot, body);
-    // Per-unit volume for the container's volume limit (issue #439), resolved
-    // as Give does; 0 for an item with no catalogued volume skips the check.
-    const itemVolume = resolved.volume || resolveItemVolume(config.repoRoot, resolved.itemId);
-    const result = await duneDb.addBaseContainerItem(db, baseId, placeableId, { ...body, templateId: resolved.itemId, itemVolume });
+    const result = await duneDb.addBaseContainerItem(db, baseId, placeableId, { ...body, templateId: resolved.itemId });
     return { ...result, addSafety: safety };
   }, { baseId, placeableId });
 }

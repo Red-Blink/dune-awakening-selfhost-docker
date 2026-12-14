@@ -407,14 +407,16 @@ test("real PostgreSQL (439): a max_item_volume of zero means no volume limit", a
   });
 });
 
-test("real PostgreSQL (439): an item with no catalogued volume skips the volume check, as Give does", async (t) => {
+test("real PostgreSQL (439): an item with no catalogued volume is refused without changing inventory", async (t) => {
   await withDatabase(t, async (pool) => {
     const db = pgTransactionalDb(pool);
     await withVolumeColumns(pool, 1);
-    // The seed already exceeds 1.0, and a never-catalogued id has no volume.
-    const result = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "TotallyUncataloguedTestItem", quantity: 3 });
-    assert.equal(result.added.quantity, 3);
-    assert.equal(result.clamped, false);
+    const before = await itemsIn(pool, CHEST_INVENTORY);
+    await assert.rejects(
+      () => addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "TotallyUncataloguedTestItem", quantity: 3 }),
+      /missing catalogued volume data/
+    );
+    assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before);
   });
 });
 

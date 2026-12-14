@@ -144,12 +144,12 @@ path deliberately places exactly one row in one slot, an item with catalogued st
 oversized quantity **clamped to one full stack** (reported via `requested`/`clamped` and named in the
 response message) rather than split across rows the way Give/Fill splits.
 
-**Volume is enforced like Give (issue #439).** When the container has a `max_item_volume` above 0 and the item has
-a catalogued volume, a quantity that does not fit the remaining volume is **clamped to what fits** (reported via
+**Volume is enforced like Give (issue #439).** When the container has a `max_item_volume` above 0, a quantity that
+does not fit the remaining volume is **clamped to what fits** (reported via
 `requested`/`clamped`, `clampReason: "volume"` and the response message), and a container with no room for even
 one unit refuses the add. `volume_override` is per unit, so every resident row counts its volume times its stack,
-and a resident item of unknown volume refuses the add rather than being guessed at. A `max_item_volume` of 0 or an item with no catalogued volume means no volume check, as for Give; a
-schema without the `max_item_volume` column (Add only; Give expects it) also means no volume check. When both
+and the add is refused if the incoming item or an existing stack has unknown volume. A `max_item_volume` of 0 or
+a schema without the column means the container has no volume cap. When both
 limits apply the volume clamp wins the reported `clampReason`; a stack-limit clamp alone reports `"stack-limit"`.
 
 **Durability is left alone.** The insert calls `buildItemStats` without a durability argument, so clothing

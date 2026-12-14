@@ -14891,7 +14891,7 @@ export async function deleteBaseContainerItem(db, baseId, placeableId, itemId, {
 // would be cargo-culted noise. Its absence is meaningful.
 export async function addBaseContainerItem(db, baseId, placeableId, {
   itemName = "", itemId = "", templateId = "",
-  quantity = 1, quality = 0, augments = [], augmentQuality = 1, itemVolume
+  quantity = 1, quality = 0, augments = [], augmentQuality = 1
 } = {}) {
   await requireCapability(
     await supportsBaseContainerItemAdd(db),
@@ -14909,10 +14909,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
   const maxStack = maxStackSizeForTemplate(resolvedTemplate);
   const stackSize = maxStack > 0 ? Math.min(requestedQuantity, maxStack) : requestedQuantity;
   const stackClamped = stackSize < requestedQuantity;
-  // Per-unit volume, the same convention Give and Fill use: the route's
-  // catalogued value, else the catalog here; 0 means "no catalogued volume",
-  // which skips the volume check exactly as it does for Give.
-  const itemVolumeNum = Number(itemVolume ?? resolvedItemUnitVolume(resolvedTemplate, null)) || 0;
+  const itemVolume = resolvedItemUnitVolume(resolvedTemplate, null);
   // 0-5, not giveItemToStorage's 0-1000000. That range is an outlier -- every
   // other path and the entire UI treat grade as 0-5 -- and widening it here
   // would let the console write a grade the game has no meaning for.
@@ -15020,17 +15017,19 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
     // Volume, the same rule Give applies: a quantity that does not fit the
     // remaining volume is cut to what does, and a container with no room for
     // even one unit refuses the add. volume_override is per unit, so each
-    // resident row counts volume * stack_size, and a resident item of unknown
-    // volume refuses the add rather than being guessed at. A max_item_volume of
-    // 0, or an item with no catalogued volume, means no volume check. Read
-    // after the inventory lock above, like the slot below.
+    // resident row counts volume * stack_size. In a capped container both the
+    // incoming and resident items must have a known volume. A catalogued zero
+    // is valid. Read after the inventory lock above, like the slot below.
     const maxVolume = Number(containerRow.max_item_volume) || 0;
     let placedQuantity = stackSize;
     let volumeClamped = false;
-    if (maxVolume > 0 && itemVolumeNum > 0) {
+    if (maxVolume > 0) {
+      if (itemVolume === null) {
+        throw new Error(`Item ${resolvedTemplate} is missing catalogued volume data and cannot be added to a volume-tracked container.`);
+      }
       const volume = await inventoryVolumeState(tx, inventoryId);
       requireCompleteInventoryVolume(volume);
-      const maxFit = quantityThatFitsByVolume(maxVolume, volume.currentVolume, itemVolumeNum);
+      const maxFit = quantityThatFitsByVolume(maxVolume, volume.currentVolume, itemVolume);
       if (placedQuantity > maxFit) {
         if (maxFit < 1) {
           throw new Error(`Storage is full by volume (${volume.currentVolume.toFixed(1)}/${maxVolume.toFixed(1)} used, no room for even 1 unit of ${resolvedTemplate})`);

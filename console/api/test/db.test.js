@@ -5747,22 +5747,20 @@ test("container item add counts an explicit per-unit volume_override times the s
   assert.equal(result.added.quantity, 13);
 });
 
-test("container item add takes the volume limit from the route's itemVolume when one is given", async () => {
+test("container item add uses catalogued volume even if an itemVolume value is supplied", async () => {
   const calls = [];
   const db = fakeContainerAddDb(calls, {
     containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 10 }], count: 0, maxPositionIndex: -1
   });
-  // 2.5 per unit overrides the catalog's 0.15: 4 fit in 10.
-  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 9, itemVolume: 2.5 });
-  assert.equal(result.added.quantity, 4);
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 100, itemVolume: 0 });
+  assert.equal(result.added.quantity, 66);
   assert.equal(result.clampReason, "volume");
 });
 
-test("container item add applies no volume limit when the container has none or the item has no volume", async () => {
+test("container item add accepts unknown volume in uncapped containers and legacy schemas", async () => {
   for (const [row, itemId] of [
-    [{ ...CONTAINER_ADD_ROW, max_item_volume: 0 }, "ScrapMetal"],
-    [{ ...CONTAINER_ADD_ROW }, "ScrapMetal"],
-    [{ ...CONTAINER_ADD_ROW, max_item_volume: 1 }, "TotallyUncataloguedTestItem"]
+    [{ ...CONTAINER_ADD_ROW, max_item_volume: 0 }, "TotallyUncataloguedTestItem"],
+    [{ ...CONTAINER_ADD_ROW }, "TotallyUncataloguedTestItem"]
   ]) {
     const calls = [];
     const db = fakeContainerAddDb(calls, { containerRows: [row], count: 1, maxPositionIndex: 0 });
@@ -5770,6 +5768,18 @@ test("container item add applies no volume limit when the container has none or 
     assert.equal(result.added.quantity, 400);
     assert.equal(result.clamped, false);
   }
+});
+
+test("container item add refuses an unknown incoming volume in a capped container", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 1 }], count: 0, maxPositionIndex: -1
+  });
+  await assert.rejects(
+    () => addBaseContainerItem(db, 16836, 42, { itemId: "TotallyUncataloguedTestItem", quantity: 100 }),
+    /missing catalogued volume data/
+  );
+  assert.equal(insertCalls(calls).length, 0);
 });
 
 test("container item add refuses to guess the volume of a container holding an unknown-volume item", async () => {
