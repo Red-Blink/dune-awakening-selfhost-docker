@@ -4468,7 +4468,8 @@
     "Auto-refill paused. Turn it off and on to resume.",
     "Fill Cargo",
     "Refill queued until the map stops.",
-    "Vehicle Water Cargo"
+    "Vehicle Water Cargo",
+    "You have unsaved Landsraad changes."
   ],
   "translations": {
     "FR": {

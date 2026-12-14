@@ -303,6 +303,26 @@ describe("SpecializationTab", () => {
   });
 
   describe("Add XP", () => {
+    it("keeps the amount after failure and resets just the submitted track after success", async () => {
+      vi.mocked(playersApi.specs).mockResolvedValue(mockSpecsResponse);
+      vi.mocked(playersApi.addSpecializationXp)
+        .mockRejectedValueOnce(new Error("Unable to add XP"))
+        .mockResolvedValueOnce({ supported: true });
+      render(<SpecializationTab {...defaultProps} />);
+
+      const amount = await screen.findByRole("spinbutton", { name: "XP amount for Trooper" });
+      const other = screen.getByRole("spinbutton", { name: "XP amount for Mentat" });
+      const add = screen.getByRole("button", { name: "Add XP to Trooper" });
+      fireEvent.change(amount, { target: { value: "2500" } });
+      fireEvent.change(other, { target: { value: "800" } });
+      fireEvent.click(add);
+      expect(await screen.findByText("Unable to add XP.")).toBeInTheDocument();
+      expect(amount).toHaveValue(2500);
+      fireEvent.click(add);
+      await waitFor(() => expect(amount).toHaveValue(1000));
+      expect(other).toHaveValue(800);
+    });
+
     it("calls addSpecializationXp with correct parameters", async () => {
       vi.mocked(playersApi.specs).mockResolvedValue(mockSpecsResponse);
       vi.mocked(playersApi.addSpecializationXp).mockResolvedValue({ supported: true });
