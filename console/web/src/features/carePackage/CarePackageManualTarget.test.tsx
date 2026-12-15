@@ -62,4 +62,48 @@ describe("Care Package manual grant target", () => {
     expect(grant).toHaveBeenCalledWith("player-two", "GRANT CARE PACKAGE", "kit-1");
     expect(confirmAction.mock.calls[0][1]?.details?.find((row) => row.label === "Player")?.value).toBe("Other Player");
   });
+
+  it("names the character when the typed Admin action ID belongs to a player in the list", async () => {
+    const grant = vi.spyOn(carePackageApi, "grant").mockResolvedValue({ ok: true });
+    const confirmAction = vi.fn<Confirm>().mockResolvedValue(true);
+    const select = await openManual(confirmAction);
+    fireEvent.change(select, { target: { value: "a1" } });
+    fireEvent.change(screen.getByLabelText("Admin action ID"), { target: { value: "PLAYER-TWO" } });
+    fireEvent.click(screen.getByRole("button", { name: "Grant Package" }));
+    await waitFor(() => expect(grant).toHaveBeenCalledTimes(1));
+    const player = confirmAction.mock.calls[0][1]?.details?.find((row) => row.label === "Player");
+    expect(player?.value).toContain("Other Player");
+    expect(player?.value).not.toContain("Test Player");
+  });
+
+  it("says in the confirmation when the typed Admin action ID is not in the player list", async () => {
+    vi.spyOn(carePackageApi, "grant").mockResolvedValue({ ok: true });
+    const confirmAction = vi.fn<Confirm>().mockResolvedValue(true);
+    await openManual(confirmAction);
+    fireEvent.change(screen.getByLabelText("Admin action ID"), { target: { value: "Nobody#00000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Grant Package" }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    const player = confirmAction.mock.calls[0][1]?.details?.find((row) => row.label === "Player");
+    expect(player?.value).toMatch(/Nobody#00000.*not in the player list/);
+  });
+
+  it("clears the player chosen in the list when an Admin action ID is typed, so the form shows who gets the package", async () => {
+    const select = await openManual(vi.fn<Confirm>().mockResolvedValue(true));
+    fireEvent.change(select, { target: { value: "a1" } });
+    expect(select.value).toBe("a1");
+    fireEvent.change(screen.getByLabelText("Admin action ID"), { target: { value: "Somebody#12345" } });
+    expect(select.value).toBe("");
+  });
+
+  it("falls back to the player chosen in the list when the typed Admin action ID is only spaces", async () => {
+    const grant = vi.spyOn(carePackageApi, "grant").mockResolvedValue({ ok: true });
+    const confirmAction = vi.fn<Confirm>().mockResolvedValue(true);
+    const select = await openManual(confirmAction);
+    fireEvent.change(select, { target: { value: "a1" } });
+    fireEvent.change(screen.getByLabelText("Admin action ID"), { target: { value: "   " } });
+    fireEvent.click(screen.getByRole("button", { name: "Grant Package" }));
+    await waitFor(() => expect(grant).toHaveBeenCalledTimes(1));
+    expect(grant).toHaveBeenCalledWith("player-one", "GRANT CARE PACKAGE", "kit-1");
+    expect(confirmAction.mock.calls[0][1]?.details?.find((row) => row.label === "Player")?.value).toBe("Test Player");
+  });
 });
