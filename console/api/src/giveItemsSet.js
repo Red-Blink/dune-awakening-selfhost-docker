@@ -27,6 +27,12 @@ export function validateAugmentGrantGrade(value) {
 export function planPlayerItemGrant(ctx, playerId, item, target) {
   const resolved = item.itemId ? resolveCatalogItem(ctx.repoRoot, { itemId: item.itemId }) : resolveCatalogItem(ctx.repoRoot, item);
   if (isDirectCustomizationUnlock(resolved)) throw new Error("Event cosmetics must be unlocked from Customizations while the player is offline.");
+  // The write refuses these too (quantity 1-1000000, a plain item id or name); finding them here keeps the set whole.
+  const quantity = Number(item.quantity ?? 1);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000000) throw new Error("Expected quantity as an integer 1-1000000");
+  if (resolved.itemId ? !/^[A-Za-z0-9_./:&-]{1,240}$/.test(String(resolved.itemId).trim()) : !String(item.itemName || "").trim() || String(item.itemName).length > 200 || /[\r\n]/.test(String(item.itemName))) {
+    throw new Error(resolved.itemId ? "Invalid item id" : "Invalid item name");
+  }
   const operation = resolved.itemId ? "adminGiveItemId" : "adminGiveItem";
   const hasExplicitGrade = item.quality !== undefined || item.grade !== undefined;
   const selectedGrade = hasExplicitGrade ? validateGrantGrade(item.quality ?? item.grade) : undefined;
@@ -111,6 +117,7 @@ export async function runGiveItemsSet({ ctx, playerId, items, target, grant, red
       if (refreshTarget && !ctx.mockMode && plans[index].usesDatabaseGrant && plans[index].payload.augments.length > 0) {
         itemTarget = await refreshTarget();
         if (itemTarget?.online) throw new Error("The player came online while the set was being granted, so this augmented item was not granted.");
+        if (String(itemTarget?.actorId ?? "") !== String(current.actorId ?? "")) throw new Error("The player's character changed while the set was being granted, so this augmented item was not granted.");
       }
       results.push({ index, ...(await grant(playerId, item, itemTarget, plans[index])) });
     } catch (error) {
@@ -142,7 +149,7 @@ export async function handleGiveItems(deps, req, res, path) {
   });
   const friendly = body.historyFriendly || "Grant Items";
   if (outcome.refused) {
-    deps.audit("players.give-items", { playerId, count: body.items.length, ok: false, error: outcome.body.error });
+    deps.audit("players.give-items", { playerId, count: body.items.length, ok: false, error: outcome.body.error, failedIndex: outcome.body.failedIndex, items: body.items.map((entry) => entry?.itemId || entry?.itemName || "") });
     if (body.historyScope === "admin-tools") {
       deps.recordAdminHistory({ command: "web-hydrate-all", target: "all", friendly, path: "players.give-items", result: "failed", message: `${friendly} for ${playerId} was refused before anything was granted` });
     }
