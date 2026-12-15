@@ -6,8 +6,8 @@
 // in order, checks its augments against the item, and only when all of them pass grants them one at a time. A refusal
 // at any position answers 400 with failedIndex and no results, and nothing is granted.
 //
-// A refusal that only the write can find (a full inventory, a database error) still happens after the items before it
-// were granted: the set then answers 207 with one result per item. Those are the only partial sets left.
+// A write-time failure is recorded per item and later entries are still attempted. The response is 207 when any
+// entry fails after preflight.
 import { isDirectCustomizationUnlock, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, resolveCatalogItem } from "./adminCatalog.js";
 import { preflightItemAugments } from "./duneDb.js";
 

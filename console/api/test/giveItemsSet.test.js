@@ -88,7 +88,7 @@ test("a set of valid items is granted in order, one grant each, and answers 200"
   assert.ok(calls.every((call) => call.plan && call.plan.usesDatabaseGrant === true), "the grant receives the plan it was checked against");
 });
 
-test("a refusal that can only be known at write time still answers 207 with the earlier items granted (the stated limit)", async () => {
+test("a write-time refusal returns 207 and still attempts later entries", async () => {
   const items = [good(0), good(1), good(2)];
   const calls = [];
   const grant = async (playerId, item) => {

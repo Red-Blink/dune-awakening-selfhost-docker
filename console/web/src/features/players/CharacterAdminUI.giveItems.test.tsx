@@ -127,6 +127,35 @@ describe("Give Items form (issue #435)", () => {
     expect(tile(/Copper Ingot/).className).toMatch(/active/);
   });
 
+  it("lists deliveries and only retries failed items and the remaining quantity of a partial delivery", async () => {
+    const give = vi.spyOn(playersApi, "giveItems")
+      .mockResolvedValueOnce({ ok: false, results: [
+        { index: 0, ok: true },
+        { index: 1, ok: false, item: { itemName: "Sword" }, error: "Inventory full" },
+        { index: 2, ok: true, result: { clamped: true, given: 1 } }
+      ] })
+      .mockResolvedValueOnce({ ok: true, results: [] });
+    await openGiveItems();
+    await pick(/Copper Ingot/);
+    typeQuantity("2");
+    fireEvent.click(addButton());
+    await pick(/Sword/);
+    fireEvent.click(addButton());
+    await pick(/Mystery Item/);
+    typeQuantity("4");
+    fireEvent.click(addButton());
+
+    fireEvent.click(giveButton());
+    expect(await screen.findByText(/Granted 2 × Copper Ingot, 1 × Mystery Item/)).toHaveTextContent("Failed to grant Sword");
+    await waitFor(() => expect(giveButton()).toBeEnabled());
+    fireEvent.click(giveButton());
+    await waitFor(() => expect(give).toHaveBeenCalledTimes(2));
+    expect(give.mock.calls[1][1]).toEqual([
+      expect.objectContaining({ itemId: "Sword", quantity: 1 }),
+      expect.objectContaining({ itemId: "Mystery", quantity: 3 })
+    ]);
+  });
+
   it("asks first above the stack size, names the item and the count, and sends nothing until confirmed", async () => {
     const give = vi.spyOn(playersApi, "giveItems").mockResolvedValue({ ok: true, results: [] });
     const answer = deferred<boolean>();
