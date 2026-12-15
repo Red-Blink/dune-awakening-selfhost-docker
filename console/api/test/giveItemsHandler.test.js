@@ -154,6 +154,17 @@ test("a failed re-read keeps the error's own status, and answers 503 when it has
   assert.equal(Object.hasOwn(down.calls.json[0].payload, "failedIndex"), false);
 });
 
+// Only an error status (400 to 599) is passed through; a success or redirect status on a failed read must not make a
+// refused set look successful.
+test("a failed re-read with a non-error status answers 503", async () => {
+  for (const statusCode of [200, 207, 302]) {
+    const rigged = rig({ body: { items: [good(0)] }, rereadError: Object.assign(new Error("odd"), { statusCode }) });
+    await run(rigged);
+    assert.equal(rigged.calls.json[0].status, 503, `status ${statusCode} is not passed through`);
+    assert.equal(rigged.calls.grants.length, 0);
+  }
+});
+
 // A character recreated between the two reads has a new actor id: the set is planned again against it, so no item is
 // written to the old actor.
 test("a changed actor id after the plan re-plans the set and grants to the new actor", async () => {
