@@ -205,9 +205,26 @@ The API does not derive compatibility tags from generic words such as
 `rifle`, `knife`, or `armor`. `inferredAugmentItemTags()` first uses the
 catalog's `equipmentSlots[templateId].tag` when the template has one; otherwise
 it resolves the item's catalog metadata name and performs a normalized
-exact-name lookup in the catalog's `methodItems` mapping. Items without a catalog mapping cannot use
-augments through the API. The frontend also checks `itemAliases` when matching
-known template IDs.
+exact-name lookup in the catalog's `methodItems` mapping, then looks the normalized template ID up in the
+catalog's `itemAliases` mapping (template ID to item tags) for items the display-name table does not cover.
+The picker (`augmentEligibility.ts`) reads the same three sources in the same order, and tests walk every
+`itemAliases` row through both. Items without a mapping cannot use augments through the API.
+
+A Give Multiple Items request is checked as a whole before any item is granted. Every refusal that can be known
+before a write refuses the whole set (HTTP 400 `{ ok: false, error, failedIndex, results: [] }`, naming the item,
+nothing granted): an item name that is unknown or ambiguous, an event cosmetic, a Grade 0 physical schematic for an
+offline player, a graded or augmented item with no database actor ID, a bad item grade or augment grade, an augment
+that does not fit the item, and an augmented item for an online player. A refusal that only the write itself finds
+(a full inventory, a database error) can still happen after the items before it were granted: the answer is then
+HTTP 207 with one result per item. The set is not one database transaction. The player's online state is read when the
+request starts, again after the check and again before each augmented database grant. A player who comes online before
+the first grant makes the whole set refuse; one who comes online during the set stops the augmented items after that
+point (each is reported as not granted, answer 207). A set that used to grant its valid items and fail one item with 207
+is now refused whole with 400.
+A client that read a refused set as HTTP 207 with per-item results must now also handle HTTP 400.
+
+Because the API now reads `itemAliases`, the same items also pass Apply Augments on an existing inventory row, and
+they take the melee or ranged slot keystones instead of all six.
 
 Matching: `augmentTagsMatch()` uses `.some()` — ANY matching tag pair is
 sufficient. An augment tagged `Items.Holsters.RangedWeapons` matches an item
