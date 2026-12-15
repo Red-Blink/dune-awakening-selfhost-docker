@@ -9759,7 +9759,10 @@ test("journey completion updates the selected subtree without completing ancesto
   assert.ok(calls.some((call) => call.text.includes("insert into dune.player_tags") && call.values[1].includes("Story.Child")));
 });
 
-test("Find the Fremen grants the card schematics without forcing global Spice Vision or reward flags", async () => {
+const fourthTrial = "DA_MQ_FindTheFremen.FourthTest";
+const fourthAltar = `${fourthTrial}.FourthQuestion.CompleteFourthTest`;
+
+test("Find the Fremen includes the Fourth Trial unlock without forcing Spice Vision or global reward flags", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, { currentResearchItems: [] });
   const result = await completeJourneyNode(db, 123, { nodeId: "DA_MQ_FindTheFremen" }, {
@@ -9767,7 +9770,45 @@ test("Find the Fremen grants the card schematics without forcing global Spice Vi
   });
   assert.equal(result.recipesGranted, 8);
   assert.ok(!calls.some((call) => call.text.includes("insert into dune.player_tags") && call.values[1].includes("Journey.RewardsUnblocked")));
-  assert.ok(!calls.some((call) => call.text.includes("FSpiceAddictionComponent,1,SystemStatus")));
+  const writes = calls.filter(({ text }) => text.includes("FSpiceAddictionComponent"));
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].values, [123]);
+  assert.match(writes[0].text, /FSpiceAddictionComponent,1,SystemStatus/);
+  assert.match(writes[0].text, /AddictionDisabled/);
+  assert.match(writes[0].text, /FullyEnabled/);
+  assert.doesNotMatch(writes[0].text, /SpiceVisionEnabledStatus/);
+});
+
+test("completing the Fourth Trial or its altar attempts the unlock even if the component is absent", async () => {
+  for (const nodeId of [fourthTrial, fourthAltar]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, { spiceSystemRows: 0, journeyIdentityColumn: "character_id" });
+    const result = await completeJourneyNode(db, 123, { nodeId });
+    assert.equal(result.ok, true);
+    assert.equal(calls.filter(({ text }) => text.includes("FSpiceAddictionComponent")).length, 1);
+  }
+});
+
+test("earlier trials, other altar steps and resets leave the Spice system unchanged", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls);
+  for (const step of ["FirstTest", "SecondTest", "ThirdTest", "FourthTest.FourthQuestion.FindAltarCave4"]) {
+    await completeJourneyNode(db, 123, { nodeId: `DA_MQ_FindTheFremen.${step}` });
+  }
+  const completed = { story_node_id: fourthAltar, complete_condition_state: true, reveal_condition_state: true };
+  await resetJourneyNode(fakeMutationDb(calls, { journeyStateRows: [completed] }), 123, { nodeId: fourthTrial });
+  assert.ok(!calls.some(({ text }) => text.includes("FSpiceAddictionComponent")));
+});
+
+test("a completed Fourth Trial altar is not a new unlock even when the grant repairs its reveal", async () => {
+  for (const reveal of [true, {}]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, { journeyStateRows: [
+      { story_node_id: fourthAltar, complete_condition_state: true, reveal_condition_state: reveal }
+    ] });
+    await completeJourneyNode(db, 123, { nodeId: "DA_MQ_FindTheFremen" });
+    assert.ok(!calls.some(({ text }) => text.includes("FSpiceAddictionComponent")));
+  }
 });
 
 test("contract completion applies skills, removes superseded tags, and dismisses its active item", async () => {
@@ -10272,7 +10313,7 @@ function fakeMutationDb(calls, fixtures = {}) {
       if (text.includes("FContractItemStats") && text.includes("delete from dune.items")) return { rows: [], rowCount: fixtures.dismissedContractRows ?? 0 };
       if (text.includes("FLevelComponent") && text.includes("ModuleData") && text.includes("update dune.fgl_entities")) return { rows: [], rowCount: fixtures.contractSkillRows ?? 0 };
       if (text.includes("ContractsCoordinatorComponent,m_TrackedContractItemUid") && text.includes("update dune.actors")) return { rows: [], rowCount: fixtures.trackedContractRows ?? 0 };
-      if (text.includes("FSpiceAddictionComponent") && text.includes("update dune.fgl_entities")) return { rows: [], rowCount: fixtures.spiceVisionRows ?? 1 };
+      if (text.includes("FSpiceAddictionComponent") && text.includes("update dune.fgl_entities")) return { rows: [], rowCount: fixtures.spiceSystemRows ?? 1 };
       if (text.includes("dune.delete_item")) return { rows: [{ ok: true }] };
       // resolveOwnedStorageContainer's own ownership-CTE query, now also
       // used by giveItemToBaseContainer/fillItemToBaseContainer/

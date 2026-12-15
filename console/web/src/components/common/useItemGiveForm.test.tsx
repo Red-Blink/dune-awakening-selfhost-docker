@@ -24,6 +24,16 @@ describe("useItemGiveForm", () => {
     expect(result.current.needsConfirm).toBe(false);
   });
 
+  it("can retain a successful grant while still resetting on an explicit clear", async () => {
+    const { result } = renderHook(() => useItemGiveForm({ resetOnSuccess: false }));
+    act(() => result.current.setItem(ingot));
+    act(() => { result.current.setQuantity("42"); result.current.setGrade("2"); });
+    await act(async () => { await result.current.submit(async () => true); });
+    expect(result.current).toMatchObject({ item: ingot, quantity: "42", grade: "2", submitting: false });
+    act(() => result.current.reset());
+    expect(result.current).toMatchObject({ item: null, quantity: "1", grade: "0" });
+  });
+
   it("picking another item gives the new item its own defaults, never the old quantity or grade", () => {
     const { result } = renderHook(() => useItemGiveForm());
     act(() => result.current.setItem(ingot));

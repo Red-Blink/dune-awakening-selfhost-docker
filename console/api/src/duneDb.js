@@ -85,6 +85,7 @@ export function frostbiteStage(coldLevel, maxColdLevel) {
   if (ratio >= FROSTBITE_THRESHOLDS[0]) return 1;
   return 0;
 }
+const FOURTH_TRIAL_ALTAR = "DA_MQ_FindTheFremen.FourthTest.FourthQuestion.CompleteFourthTest";
 const journeyTechGroups = {
   DA_GRP_CrudeStillsuit: [
     "LeakyStillsuit_Top_Recipe",
@@ -16508,9 +16509,9 @@ async function clearJourneyCooldowns(tx, player, selected, ids) {
 
 async function lockOfflineJourneyPlayer(tx, player) {
   requireOfflinePlayer(player, "Journey changes");
-  const status = await tx.query("select online_status::text as online_status from dune.player_state where id = $1 for update", [player.playerStateId]);
+  const status = await tx.query("select online_status::text as online_status from dune.player_state where id = $1 and player_pawn_id = $2 for update", [player.playerStateId, player.actorId]);
   if (!status.rowCount) throw playerNotFoundError();
-  requireOfflinePlayer({ ...player, onlineStatus: status.rows[0].online_status }, "Journey changes");
+  if (status.rows[0].online_status !== "Offline") throw new Error("Journey changes require the player to be offline. Wait until logout is complete.");
 }
 
 async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEvents = []) {
@@ -16563,8 +16564,65 @@ async function changeJourneyCard(tx, player, schema, nodeId, completing, tagEven
       }
     }
   }
+  // Completing the whole journey can finish the altar too. A reveal-only repair is not a new completion.
+  if (completing && plan.changes.some(row => row.id === FOURTH_TRIAL_ALTAR && row.complete === true) &&
+      !rows.rows.some(row => row.story_node_id === FOURTH_TRIAL_ALTAR && row.complete_condition_state === true)) {
+    await enableFourthTrialSpice(tx, player.actorId);
+  }
   return { ok: true, player, nodeId, updatedRows: plan.changes.length, tagsApplied: plan.add.length,
     tagsRemoved: plan.remove.length, recipesGranted, recipesSkippedLocked, factionBumps };
+}
+
+// Only the pre-trial state is eligible. Never create a component, change Spice Vision or undo this on reset.
+async function enableFourthTrialSpice(tx, actorId) {
+  const result = await tx.query(`update dune.fgl_entities fe
+    set components = jsonb_set(fe.components, '{FSpiceAddictionComponent,1,SystemStatus}', '"FullyEnabled"'::jsonb, false)
+    where fe.entity_id = (select entity_id from dune.actor_fgl_entities where actor_id = $1 and slot_name = 'DuneCharacter')
+      and fe.components->'FSpiceAddictionComponent'->1->>'SystemStatus' = 'AddictionDisabled'`, [actorId]);
+  return result.rowCount === 1;
+}
+
+async function thirdAbilitySlotState(db, id, lock) {
+  const schema = await journeyIdentitySchema(db);
+  await requireCapability(schema && await tableExists(db, "actor_fgl_entities") && await tableExists(db, "fgl_entities"),
+    "Third ability slot repair is unavailable for this game database schema.");
+  const player = await resolvePlayerMutationTarget(db, id);
+  const status = await db.query(`select online_status::text as status from dune.player_state
+    where id = $1 and player_pawn_id = $2${lock ? " for update" : ""}`, [player.playerStateId, player.actorId]);
+  if (status.rows[0]?.status !== "Offline") throw new Error("The player must be fully offline to repair the third ability slot.");
+  const column = quoteIdentifier(schema.journeyIdColumn);
+  const trial = await db.query(`select complete_condition_state from dune.journey_story_node
+    where ${column} = $1 and story_node_id = $2${lock ? " for update" : ""}`,
+    [playerJourneyIdentity(player, schema.journeyIdColumn), FOURTH_TRIAL_ALTAR]);
+  if (trial.rows[0]?.complete_condition_state !== true) {
+    throw new Error("The final step of the Fourth Trial of Aql must be complete before repairing the slot.");
+  }
+  const spice = await db.query(`select fe.components->'FSpiceAddictionComponent'->1->>'SystemStatus' as status
+    from dune.actor_fgl_entities afe join dune.fgl_entities fe using (entity_id)
+    where afe.actor_id = $1 and afe.slot_name = 'DuneCharacter'${lock ? " for update of afe, fe" : ""}`, [player.actorId]);
+  const current = spice.rows[0]?.status;
+  if (spice.rows.length !== 1 || !["AddictionDisabled", "FullyEnabled"].includes(current)) {
+    throw new Error("Could not verify the character's Spice status. No changes were made.");
+  }
+  return { player, needsRepair: current === "AddictionDisabled" };
+}
+
+// Avoid a backup for healthy characters. Recheck the same offline pawn and altar after the backup.
+export async function repairThirdAbilitySlot(db, id, createBackup) {
+  const before = await thirdAbilitySlotState(db, id, false);
+  const healthy = { ok: true, repairCount: 0, message: "Spice is already enabled for this character. No repair was needed." };
+  if (!before.needsRepair) return healthy;
+  await createBackup();
+  return db.transaction(async (tx) => {
+    const { player, needsRepair } = await thirdAbilitySlotState(tx, id, true);
+    if (player.playerStateId !== before.player.playerStateId || player.accountId !== before.player.accountId) {
+      throw new Error("The selected character changed during backup. Reload the player and try again.");
+    }
+    if (!needsRepair) return { ...healthy, backupCreated: true };
+    if (!await enableFourthTrialSpice(tx, player.actorId)) throw new Error("The Spice status changed. Reload the player and try again.");
+    return { ok: true, repairCount: 1, backupCreated: true,
+      message: "Restored the Fourth Trial Spice unlock. Check the third ability slot after the player logs in." };
+  });
 }
 
 // The lock context for the recipes (and the journey groups) a journey change is about to give, read inside its transaction.

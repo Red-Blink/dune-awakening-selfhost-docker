@@ -79,6 +79,7 @@
     "api/players.ts#playersApi.repairGear POST",
     "api/players.ts#playersApi.repairLandsraadQuests POST",
     "api/players.ts#playersApi.repairLoginQueue POST",
+    "api/players.ts#playersApi.repairThirdAbilitySlot POST",
     "api/players.ts#playersApi.resetAllSpecializationKeystones POST",
     "api/players.ts#playersApi.resetJourneyNode POST",
     "api/players.ts#playersApi.resetProgression POST",

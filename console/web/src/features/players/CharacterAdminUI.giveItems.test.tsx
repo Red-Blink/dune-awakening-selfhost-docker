@@ -82,18 +82,23 @@ describe("Give Items form (issue #435)", () => {
     expect(gradeSelect().value).toBe("1");
   });
 
-  it("goes back to the defaults after a successful give", async () => {
+  it("keeps item, quantity and grade after giving so a second click repeats the same grant", async () => {
     const give = vi.spyOn(playersApi, "giveItems").mockResolvedValue({ ok: true, results: [] });
     await openGiveItems();
     await pick(/Copper Ingot/);
     typeQuantity("500");
+    fireEvent.change(gradeSelect(), { target: { value: "3" } });
     fireEvent.click(giveButton());
     await waitFor(() => expect(give).toHaveBeenCalledTimes(1));
-    expect(give.mock.calls[0][1]).toEqual([expect.objectContaining({ itemId: "CopperIngot", quantity: 500 })]);
-    await waitFor(() => expect(quantityInput().value).toBe("1"));
-    expect(gradeSelect().value).toBe("0");
-    expect(tile(/Copper Ingot/).className).not.toMatch(/active/);
-    expect(giveButton().disabled).toBe(true);
+    await screen.findByText(/1 item entry was granted/);
+    expect(quantityInput().value).toBe("500");
+    expect(gradeSelect().value).toBe("3");
+    expect(tile(/Copper Ingot/).className).toMatch(/active/);
+    await waitFor(() => expect(giveButton()).toBeEnabled());
+    fireEvent.click(giveButton());
+    await waitFor(() => expect(give).toHaveBeenCalledTimes(2));
+    expect(give.mock.calls[0][1]).toEqual([expect.objectContaining({ itemId: "CopperIngot", quantity: 500, quality: 3 })]);
+    expect(give.mock.calls[1]).toEqual(give.mock.calls[0]);
   });
 
   it("keeps the next item and quantity prepared while the first give was still running", async () => {
@@ -154,6 +159,8 @@ describe("Give Items form (issue #435)", () => {
       expect.objectContaining({ itemId: "Sword", quantity: 1 }),
       expect.objectContaining({ itemId: "Mystery", quantity: 3 })
     ]);
+    await waitFor(() => expect(giveButton()).toHaveTextContent("Give Item"));
+    expect(giveButton()).toBeDisabled();
   });
 
   it("asks first above the stack size, names the item and the count, and sends nothing until confirmed", async () => {
@@ -198,7 +205,8 @@ describe("Give Items form (issue #435)", () => {
     fireEvent.click(giveButton());
     await waitFor(() => expect(give).toHaveBeenCalledTimes(1));
     expect(confirmAction).not.toHaveBeenCalled();
-    await pick(/Mystery Item/);
+    await waitFor(() => expect(giveButton()).toBeEnabled());
+    expect(tile(/Mystery Item/).className).toMatch(/active/);
     typeQuantity("1001");
     fireEvent.click(giveButton());
     await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
@@ -229,7 +237,8 @@ describe("Give Items form (issue #435)", () => {
     await waitFor(() => expect(give).toHaveBeenCalledTimes(1));
     expect(giveButton().disabled).toBe(true);
     gate.resolve({ ok: true, results: [] });
-    await waitFor(() => expect(quantityInput().value).toBe("1"));
+    await waitFor(() => expect(giveButton()).toBeEnabled());
+    expect(quantityInput().value).toBe("5");
     expect(give).toHaveBeenCalledTimes(1);
   });
 
