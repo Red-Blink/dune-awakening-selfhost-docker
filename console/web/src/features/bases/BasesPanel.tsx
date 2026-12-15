@@ -21,7 +21,7 @@ import { DataTable, type SortDirection } from "../../components/common/DataTable
 import { QueueBadges, queueCountsSummary, queueCountsTotal, type QueueCounts } from "../../components/common/QueueBadges";
 import { childAccessPieceCountForPartition, pendingRefillCountForPartition, usePendingBaseDeletes, usePendingChildAccess, usePendingRefills, usePendingWaterRefills } from "../../lib/usePendingRefills";
 import { runGatedRestart, serviceRestartTarget, type RestartGate } from "../server/restartQueueGuard";
-
+import { NamedInput } from "../../components/common/accessibility";
 type BasesPanelProps = {
   onError: (text: string) => void;
   confirmAction: (message: string, options?: { title?: string; confirmLabel?: string; warning?: string; danger?: boolean; details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[] }) => Promise<boolean>;
@@ -1506,7 +1506,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
         <strong className={refillStatus === "running" ? "loading-dots" : ""}>{refillResult}</strong>
       </p>}
       {!playerId && <div className="action-row bases-search-row">
-        <input
+        <NamedInput
           value={q}
           onChange={(event) => setQ(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }}
@@ -1873,6 +1873,7 @@ export function BasesPanel({ onError, confirmAction, restartGate, formatMutation
                     <BaseWaterTab
                       baseId={id}
                       refreshToken={waterRefreshToken}
+                      onCargoChange={() => { void refreshPendingWaterRefills(); }}
                       autoRefill={{
                         supported: canQueueWater,
                         unavailable: autoRefillWaterUnrecoverable,

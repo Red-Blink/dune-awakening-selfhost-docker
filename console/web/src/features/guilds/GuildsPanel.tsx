@@ -1,11 +1,11 @@
 import { PermissionGate } from "../../lib/consoleAccess";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronsDown, ChevronsUp, Trash2 } from "lucide-react";
+import { ChevronsDown, ChevronsUp, Trash2, X } from "lucide-react";
 import { guildsApi } from "../../api/guilds";
 import { playersApi } from "../../api/players";
 import { DataTable, type SortDirection } from "../../components/common/DataTable";
 import { formatCell } from "../../lib/display";
-
+import { NamedInput, dismissModal, modalFocus } from "../../components/common/accessibility";
 type GuildsPanelProps = {
   onError: (text: string) => void;
   confirmAction: (message: string, options?: { title?: string; confirmLabel?: string; warning?: string; danger?: boolean; details?: { label: string; value: string; tone?: "accent" | "success" | "danger" }[] }) => Promise<boolean>;
@@ -339,7 +339,7 @@ export function GuildsPanel({ onError, confirmAction }: GuildsPanelProps) {
       </div>
       <p className="action-help-note">Total Guilds: {totalGuilds.toLocaleString()}</p>
       <div className="action-row guilds-search-row">
-        <input
+        <NamedInput
           value={q}
           onChange={(event) => setQ(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }}
@@ -449,16 +449,16 @@ export function GuildsPanel({ onError, confirmAction }: GuildsPanelProps) {
         </div>
       )}
       {addOpen && selectedGuild && (
-        <PermissionGate action="guilds:membership"><div className="modal-overlay" role="presentation" onMouseDown={closeAddModal}>
+        <PermissionGate action="guilds:membership"><div ref={modalFocus} onKeyDown={(event) => dismissModal(event, closeAddModal)} className="modal-overlay" role="presentation" onMouseDown={closeAddModal}>
           <section className="confirm-modal guild-add-member-modal" role="dialog" aria-modal="true" aria-labelledby="guild-add-member-title" onMouseDown={(event) => event.stopPropagation()}>
             <div className="confirm-modal-title">
-              <h3 id="guild-add-member-title">Add Member to {String(selectedGuild.guild_name || "Guild")}</h3>
+              <h3 id="guild-add-member-title">Add Member to {String(selectedGuild.guild_name || "Guild")}</h3><button type="button" className="icon-action" aria-labelledby="guild-add-member-cancel guild-add-member-title" onClick={closeAddModal}><X size={18} /></button>
             </div>
             {!addSelected ? (
               <>
                 <p>Search for a character to add.</p>
                 <div className="action-row guild-add-member-search-row">
-                  <input
+                  <NamedInput
                     value={addQuery}
                     onChange={(event) => setAddQuery(event.target.value)}
                     onKeyDown={(event) => { if (event.key === "Enter") void submitAddSearch(); }}
@@ -496,7 +496,7 @@ export function GuildsPanel({ onError, confirmAction }: GuildsPanelProps) {
             )}
             {addError && <p className="danger-note">{addError}</p>}
             <div className="confirm-modal-actions">
-              <button onClick={closeAddModal}>Cancel</button>
+              <button id="guild-add-member-cancel" onClick={closeAddModal}>Cancel</button>
               <PermissionGate action="guilds:membership"><button className="success" disabled={!addSelected || addBusy} onClick={() => void handleAddMember()}>{addBusy ? "Adding..." : "Add to Guild"}</button></PermissionGate>
             </div>
           </section>

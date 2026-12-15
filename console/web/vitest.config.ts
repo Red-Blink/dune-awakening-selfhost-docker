@@ -15,12 +15,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    // Off by default (no test currently imports a stylesheet). Needed so
-    // BaseInventoryTab.test.tsx can import the real styles.css and assert
-    // computed-style facts about it -- jsdom has no CSS engine to reflect
-    // without this, so those assertions would otherwise silently check
-    // nothing. Scoped in effect to whichever test files actually import CSS;
-    // does not change behavior for the rest of the suite.
+    // Keep stylesheet imports active for tests that check computed styles.
     css: true,
     setupFiles: ["src/test/setup.ts"],
     globals: true,
@@ -29,7 +24,7 @@ export default defineConfig({
     // and failing identical commits at random.
     testTimeout: 20000,
     hookTimeout: 20000,
-    include: ["src/**/*.test.{ts,tsx}"],
+    include: ["src/**/*.test.{ts,tsx,mjs}"],
     coverage: {
       provider: "v8",
       reporter: ["text", "lcov"],

@@ -90,6 +90,16 @@ export function itemCanUseAugments(item: AugmentableItem) {
   return inferItemTags(item).length > 0;
 }
 
+// Why the picker offers no augments for a garment or weapon of the item catalog: it is not in the augment compatibility
+// data. Empty for every other item (an augment, a building, a resource, a schematic ...), whose names can look like
+// gear but which was never meant to have an augment picker, and empty when augments are offered.
+export function augmentUnavailableReason(item: AugmentableItem) {
+  if (!["weapons", "clothing"].includes(String(item.source || "").toLowerCase())) return "";
+  const kind = augmentItemKind(item);
+  if (kind === "schematic" || kind === "other" || itemCanUseAugments(item)) return "";
+  return "No augments are offered: this item is not in the augment compatibility data.";
+}
+
 function tagsMatch(itemTags: string[], augmentTags: string[]) {
   return augmentTags.some((augmentTag) => itemTags.some((itemTag) => itemTag === augmentTag || itemTag.startsWith(`${augmentTag}.`)));
 }
@@ -182,4 +192,9 @@ export function formatAugmentOptions(options: AugmentOption[], grade: unknown = 
     const summary = effects.map((effect) => effect.text).join("; ");
     return { ...option, displayName: summary ? `${option.name} (${summary})` : option.name, effects };
   });
+}
+
+export function vehiclePsuAugmentOptions(item: AugmentableItem, grade: number) {
+  const options = Object.entries(catalog.augments).map(([id, augment]) => ({ id, name: augment.name }));
+  return formatAugmentOptions(filterAugmentsForItem(item, options), grade);
 }

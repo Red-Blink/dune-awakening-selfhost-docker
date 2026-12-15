@@ -13,7 +13,7 @@ import {
 import { AugmentDropdown } from "../../components/common/AugmentDropdown";
 import { GamePicture } from "../../components/common/GamePicture";
 import { placeablePicture } from "../../lib/gamePictures";
-import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions, itemCanUseAugments } from "../../lib/augmentEligibility";
+import { augmentLimitForItem, augmentUnavailableReason, filterAugmentsForItem, formatAugmentOptions, itemCanUseAugments } from "../../lib/augmentEligibility";
 import { adminApi } from "../../api/admin";
 import { GRID_CELL_CAP, layoutSlots } from "../inventory/slotLayout";
 import {
@@ -26,7 +26,10 @@ import {
   type BaseInventorySlot
 } from "../../api/bases";
 import { notAcceptedNotice } from "./notAccepted";
-
+import { confirmLargeQuantities } from "../../components/common/itemGiveRules";
+import { useItemGiveForm } from "../../components/common/useItemGiveForm";
+import { createPortal } from "react-dom";
+import { modalFocus } from "../../components/common/accessibility";
 // Mirrors FILLABLE_GROUPS in adminCatalog.js exactly -- both the Give and
 // Fill comboboxes must never offer an item the server would reject anyway.
 // Give was widened to this same restriction (issue #347 follow-up, per
@@ -36,7 +39,6 @@ import { notAcceptedNotice } from "./notAccepted";
 // deliberately scoped tighter than the older, standalone Storage tab's own
 // Give Item action, which still accepts any catalog item unchanged.
 const FILLABLE_GROUPS = new Set(["refined_resource", "component", "raw_resource"]);
-
 type BaseInventoryTabProps = {
   baseId: string;
   baseName: string;
@@ -117,9 +119,10 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // differently-named actions rather than one being replaced by the other;
   // see docs/console/base-inventory.md for the reconciliation record.
   const [addOpen, setAddOpen] = useState(false);
-  const [addItem, setAddItem] = useState<CatalogItem | null>(null);
-  const [addQuantity, setAddQuantity] = useState("1");
-  const [addGrade, setAddGrade] = useState("0");
+  // Item, quantity and grade of the add panel live in one shared hook (#435): choosing an item puts
+  // quantity and grade back to that item's defaults, and a successful add resets the form.
+  const addForm = useItemGiveForm();
+  const { item: addItem, quantity: addQuantity, grade: addGrade, setQuantity: setAddQuantity, setGrade: setAddGrade } = addForm;
   const [addAugments, setAddAugments] = useState<string[]>([]);
   const [addAugmentGrade, setAddAugmentGrade] = useState("1");
   const [augmentCatalog, setAugmentCatalog] = useState<{ id: string; name: string }[]>([]);
@@ -184,14 +187,16 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // while that mode is selected, rather than both shown at once.
   const [requestedAddFillMode, setAddFillMode] = useState<"give" | "fill">("give");
   const addFillMode = access.can(`bases:${requestedAddFillMode}-item`) ? requestedAddFillMode : access.can("bases:fill-item") ? "fill" : "give";
-  const [selectedItem, setSelectedItem] = useState<CatalogItem | null>(null);
-  const [quantityText, setQuantityText] = useState("1");
+  // The Give/Fill form is one shared hook too (#435). Its defaults follow the mode: 1 for Give, 100 for Fill.
+  const giveForm = useItemGiveForm({ defaultQuantity: addFillMode === "fill" ? "100" : "1" });
+  const { item: selectedItem, quantity: quantityText, setQuantity: setQuantityText } = giveForm;
   const [addRunning, setAddRunning] = useState(false);
   // Queued batch entries keep the item's real in-game name for display
   // (the batch list, and the confirm dialog below) alongside itemId, which
   // is all that ever reaches the server -- see giveItems(). Give-only --
   // Fill has no batch concept (one fill call always targets one item).
-  const [addBatch, setAddBatch] = useState<{ itemName: string; itemId: string; quantity: number }[]>([]);
+  // stackSize is only used to decide whether to ask before giving; it is never sent (see giveItems()).
+  const [addBatch, setAddBatch] = useState<{ itemName: string; itemId: string; quantity: number; stackSize?: number }[]>([]);
   const [fillRunning, setFillRunning] = useState(false);
   // Loaded once per mount (ItemCatalogCombobox loads and caches the same
   // full catalog independently, via loadFullCatalog()'s own module-level
@@ -291,12 +296,12 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // delete-strip selection this click also performs is unaffected either
   // way.
   //
-  // Deliberately does NOT touch addFillMode or quantityText: the item
-  // populates whichever mode (Give or Fill) is currently active, and the
-  // quantity field is left exactly as the operator last set it -- clicking
-  // a slot is a shortcut for "pick this item," not "also decide how many
-  // and submit," matching how choosing an item from the combobox itself
-  // behaves.
+  // Deliberately does NOT touch addFillMode: the item populates whichever
+  // mode (Give or Fill) is currently active. Like choosing an item from the
+  // combobox itself, it puts the quantity back to that mode's default
+  // (#435) -- an amount typed for a previous item never carries over, and
+  // clicking a slot is a shortcut for "pick this item," not "also decide how
+  // many and submit."
   //
   // If the Give/Fill panel is currently hidden (issue #371's visibility
   // toggle, default off), clicking a slot reveals it -- through the same
@@ -317,7 +322,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
     // panel that never actually became visible.
     const visible = await requestDestructiveControlsVisible();
     if (!visible) return;
-    setSelectedItem(match);
+    giveForm.setItem(match);
   }
 
   // Only the newest request may write state. StrictMode double-invokes this
@@ -489,10 +494,10 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   const addAugmentOptions = addItemMeta && itemCanUseAugments(addItemMeta)
     ? formatAugmentOptions(filterAugmentsForItem(addItemMeta, augmentCatalog), addAugmentGrade)
     : [];
-  const addQuantityNumber = Number(addQuantity);
-  const addQuantityValid = Number.isInteger(addQuantityNumber)
-    && addQuantityNumber >= 1
-    && addQuantityNumber <= 1000000;
+  const addAugmentUnavailable = addItemMeta ? augmentUnavailableReason(addItemMeta) : "";
+  // The same quantity rule every give form uses: a whole number from 1 to 1,000,000, never changed silently.
+  const addQuantityNumber = addForm.quantityValue ?? 0;
+  const addQuantityValid = addForm.quantityValue !== null;
 
   // Only paid for by an operator who actually opens the add panel -- the
   // catalog fetch is the full 10k-row list.
@@ -510,9 +515,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   }, [addOpen, augmentCatalog.length]);
 
   function resetAddForm() {
-    setAddItem(null);
-    setAddQuantity("1");
-    setAddGrade("0");
+    addForm.reset();
     setAddAugments([]);
     setAddAugmentGrade("1");
     setAddError("");
@@ -580,7 +583,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
       resetAddForm();
       setCheckedItemIds(new Set());
       setAddFillMode("give");
-      setSelectedItem(null);
+      giveForm.setItem(null);
       setQuantityText("1");
       setAddBatch([]);
       setDestructiveControlsVisible(false);
@@ -591,9 +594,14 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
     setDeleteError("");
     // A half-filled form must not carry over to a different container: the
     // capacity, the gate and the confirm dialog's "Container" line all change.
+    // That includes the Give/Fill form and its queued batch (#435).
     setAddOpen(false);
     setAddNotice("");
     resetAddForm();
+    setAddFillMode("give");
+    giveForm.setItem(null);
+    setQuantityText("1");
+    setAddBatch([]);
     setCheckedItemIds(new Set());
     setDestructiveControlsVisible(false);
     void loadSlots(contentsFor);
@@ -682,14 +690,21 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
     }
   }
 
-  async function addToContainer(containerName: string) {
+  // One add at a time (also while its confirmation is open). The form goes back to its defaults only
+  // when the add succeeded; after a failure the values stay so they can be fixed or retried.
+  function addToContainer(containerName: string) {
+    return addForm.submit((isCurrent) => runAddToContainer(containerName, isCurrent));
+  }
+
+  async function runAddToContainer(containerName: string, isCurrent: () => boolean): Promise<boolean> {
     if (!addAllowed) {
       const text = addUnavailableReason || "Adding items is unavailable for this container.";
       setAddError(text);
       onError(text);
-      return;
+      return false;
     }
-    if (!addItem || !addQuantityValid) return;
+    if (!addItem || !addQuantityValid) return false;
+    if (!(await confirmLargeQuantities(confirmAction, [{ name: addItem.name, quantity: addQuantityNumber, stackSize: addItem.stackSize }], "Add"))) return false;
     const augmentNames = addAugments
       .map((id) => augmentCatalog.find((entry) => entry.id === id)?.name || id);
     const confirmed = await confirmAction("Add this item to the container?", {
@@ -706,7 +721,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
         { label: "Slot", value: "Next free slot" }
       ]
     });
-    if (!confirmed) return;
+    if (!confirmed) return false;
     setAdding(true);
     setAddNotice("");
     setAddError("");
@@ -726,18 +741,23 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
         // Refused by a type-restricted container: nothing was written, so the
         // form stays open for another item.
         setAddError(notAcceptedNotice(result.skippedNotAccepted, false));
-        return;
+        return false;
       }
       setAddNotice(result.message);
-      setAddOpen(false);
-      resetAddForm();
+      // The dialog closes and starts over only if the item, quantity and grade are still the ones just sent.
+      if (isCurrent()) {
+        setAddOpen(false);
+        resetAddForm();
+      }
       // Same pair the delete refetches: this container's slots, and the tab's
       // totals, group counts and rollup, all of which the add invalidated.
       await Promise.all([loadSlots(contentsFor), load()]);
+      return true;
     } catch (error) {
       const text = errorText(error);
       setAddError(text);
       onError(text);
+      return false;
     } finally {
       setAdding(false);
     }
@@ -825,8 +845,10 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
     }
   }
 
+  // The typed quantity exactly as typed (a whole number from 1 to 1,000,000), or 0 when it is not
+  // valid: the buttons are disabled then, and nothing is rounded, clamped or replaced with 1 (#435).
   function selectedQuantity() {
-    return Math.max(1, Math.min(1000000, Number(quantityText) || 1));
+    return giveForm.quantityValue ?? 0;
   }
 
   // Queues the currently-selected item into the batch rather than giving it
@@ -835,25 +857,34 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // "one transaction, all or nothing" batch semantics on the backend.
   // Give-only -- only rendered/reachable while addFillMode === "give".
   function queueAddItem() {
-    if (!selectedItem) return;
-    setAddBatch((current) => [...current, { itemName: selectedItem.name, itemId: selectedItem.itemId || selectedItem.id, quantity: selectedQuantity() }]);
-    setSelectedItem(null);
-    setQuantityText("1");
+    if (!selectedItem || giveForm.quantityValue === null) return;
+    setAddBatch((current) => [...current, { itemName: selectedItem.name, itemId: selectedItem.itemId || selectedItem.id, quantity: giveForm.quantityValue as number, stackSize: selectedItem.stackSize }]);
+    // The item is queued: the form starts over for the next one.
+    giveForm.setItem(null);
   }
 
   function removeQueuedItem(index: number) {
+    giveForm.touch();
     setAddBatch((current) => current.filter((_, i) => i !== index));
   }
 
-  async function giveItems(containerName: string) {
-    if (!giveFillAllowed) return;
+  // One give at a time (also while its confirmation is open). The form and the batch go back to their
+  // defaults only when the give succeeded; after a failure the values stay so they can be retried.
+  function giveItems(containerName: string) {
+    return giveForm.submit(() => runGiveItems(containerName));
+  }
+
+  async function runGiveItems(containerName: string): Promise<boolean> {
+    if (!giveFillAllowed) return false;
     // A single selected-but-not-yet-queued item is folded in at confirm
     // time -- an operator should not have to click "Add to batch" before
     // giving just one item.
+    if (selectedItem && giveForm.quantityValue === null) return false;
     const pending = selectedItem
-      ? [...addBatch, { itemName: selectedItem.name, itemId: selectedItem.itemId || selectedItem.id, quantity: selectedQuantity() }]
+      ? [...addBatch, { itemName: selectedItem.name, itemId: selectedItem.itemId || selectedItem.id, quantity: selectedQuantity(), stackSize: selectedItem.stackSize }]
       : addBatch;
-    if (pending.length === 0) return;
+    if (pending.length === 0) return false;
+    if (!(await confirmLargeQuantities(confirmAction, pending.map((item) => ({ name: item.itemName, quantity: item.quantity, stackSize: item.stackSize }))))) return false;
     const confirmed = await confirmAction(
       pending.length === 1
         ? `Give ${pending[0].quantity} x ${pending[0].itemName} to this container?`
@@ -868,7 +899,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
         ]
       }
     );
-    if (!confirmed) return;
+    if (!confirmed) return false;
     setAddRunning(true);
     setDeleteNotice("");
     setDeleteError("");
@@ -893,8 +924,10 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
             ? `${given.toLocaleString()} of the requested ${requested.toLocaleString()} x ${pending[0].itemName} was given -- stopped at the per-operation stack cap, not because the container is full; run Give again to add more.`
             : `Only ${given.toLocaleString()} of the requested ${requested.toLocaleString()} x ${pending[0].itemName} fit and was given to the container.`)
           : `${pending[0].itemName} was given to the container.`);
+        // Nothing was written (a refusal, or no room): the form keeps its values.
+        if (given === 0) return false;
       } else {
-        const response = await basesApi.giveContainerItems(baseId, contentsFor, pending, "GIVE ITEMS TO STORAGE");
+        const response = await basesApi.giveContainerItems(baseId, contentsFor, pending.map((item) => ({ itemName: item.itemName, itemId: item.itemId, quantity: item.quantity })), "GIVE ITEMS TO STORAGE");
         if (!response.supported || !response.result?.ok) {
           throw new Error(response.error || response.reason || "The items could not be given.");
         }
@@ -910,15 +943,19 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
           : `${pending.length} items were given to the container.`;
         const skippedLine = notAcceptedNotice(response.result.skippedNotAccepted, givenCount > 0);
         setDeleteNotice(skippedLine ? (givenCount > 0 ? `${outcome} ${skippedLine}` : skippedLine) : outcome);
+        // Nothing was written: the queued list and the form keep their values for a retry.
+        if (givenCount === 0) return false;
       }
-      setAddBatch([]);
-      setSelectedItem(null);
-      setQuantityText("1");
+      // The queue and the form start over (the form does it once the request is done, unless the user already went
+      // on to another item): only the items that were sent leave the queue.
+      setAddBatch((current) => current.filter((queued) => !pending.includes(queued)));
       await Promise.all([loadSlots(contentsFor), load()]);
+      return true;
     } catch (error) {
       const text = errorText(error);
       setDeleteError(text);
       onError(text);
+      return false;
     } finally {
       setAddRunning(false);
     }
@@ -935,9 +972,16 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // own explicit action -- "Fill to Capacity" -- rather than overloading
   // the quantity field with a special "0 means max" meaning a operator
   // would have no way to discover on their own.
-  async function submitFill(containerName: string, toCapacity = false) {
-    if (!giveFillAllowed || !selectedItem) return;
+  // One fill at a time (also while its confirmation is open); the form resets only after a successful fill.
+  function submitFill(containerName: string, toCapacity = false) {
+    return giveForm.submit(() => runFill(containerName, toCapacity));
+  }
+
+  async function runFill(containerName: string, toCapacity: boolean): Promise<boolean> {
+    if (!giveFillAllowed || !selectedItem) return false;
+    if (!toCapacity && giveForm.quantityValue === null) return false;
     const quantity = toCapacity ? 0 : selectedQuantity();
+    if (!toCapacity && !(await confirmLargeQuantities(confirmAction, [{ name: selectedItem.name, quantity, stackSize: selectedItem.stackSize }], "Fill"))) return false;
     const confirmed = await confirmAction(
       toCapacity
         ? `Fill container with as much ${selectedItem.name} as fits in its remaining volume? Only raw resources, refined resources, and components are allowed.`
@@ -952,7 +996,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
         ]
       }
     );
-    if (!confirmed) return;
+    if (!confirmed) return false;
     setFillRunning(true);
     setDeleteNotice("");
     setDeleteError("");
@@ -987,13 +1031,15 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
             ? `${given.toLocaleString()} of the requested ${quantity.toLocaleString()} x ${filledName} was filled -- stopped at the per-operation stack cap, not because the container is full; run Fill again to add more.`
             : `Only ${given.toLocaleString()} of the requested ${quantity.toLocaleString()} x ${filledName} fit and was filled into the container.`)
           : `${filledName} was filled into the container.`);
-      setSelectedItem(null);
-      setQuantityText("100");
+      // Nothing was written (a refusal, or no room): the form keeps its values.
+      if (given === 0) return false;
       await Promise.all([loadSlots(contentsFor), load()]);
+      return true;
     } catch (error) {
       const text = errorText(error);
       setDeleteError(text);
       onError(text);
+      return false;
     } finally {
       setFillRunning(false);
     }
@@ -1271,7 +1317,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
             </div>}
       </div>
 
-      {openContainer && <div className="modal-overlay" role="presentation" onMouseDown={() => setContentsFor("")}>
+      {openContainer && createPortal(<div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={() => setContentsFor("")}>
         <section
           className="confirm-modal bases-inventory-contents-modal"
           role="dialog"
@@ -1480,7 +1526,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
               Appends to the next free slot. Existing stacks are never topped up — this always creates a new slot.
             </p>
 
-            <ItemCatalogSelector label="Select item to add" selected={addItem} onSelect={setAddItem} />
+            <ItemCatalogSelector label="Select item to add" selected={addItem} onSelect={(picked) => { addForm.setItem(picked); setAddAugments([]); setAddAugmentGrade("1"); }} />
 
             <div className="bases-inventory-add-controls">
               <label className="bases-inventory-add-field">
@@ -1525,6 +1571,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
               </>}
             </div>
 
+            {addAugmentUnavailable && <p className="muted bases-inventory-add-note" role="status">{addAugmentUnavailable}</p>}
             {addItem && !addQuantityValid && <p className="bases-inventory-amount-error" role="alert">
               Enter a quantity between 1 and 1,000,000.
             </p>}
@@ -1533,7 +1580,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
             <div className="bases-inventory-add-actions">
               <PermissionGate action="bases:add-item"><button
                 className="primary"
-                disabled={!addAllowed || containerFull || !addItem || !addQuantityValid || adding}
+                disabled={!addAllowed || containerFull || !addItem || !addQuantityValid || adding || addForm.submitting}
                 onClick={() => void addToContainer(containerLabel(openContainer))}
               >{adding ? "Adding…" : "Add to container"}</button></PermissionGate>
               <button onClick={() => { setAddOpen(false); resetAddForm(); }}>Cancel</button>
@@ -1741,11 +1788,11 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
             <div className="bases-inventory-add-row">
               <ItemCatalogCombobox
                 value={selectedItem}
-                onChange={setSelectedItem}
+                onChange={giveForm.setItem}
                 filterGroups={FILLABLE_GROUPS}
                 ariaLabel={addFillMode === "give" ? "Item to give" : "Item to fill"}
                 placeholder={addFillMode === "give" ? "Type to search items…" : "Type to search fillable items…"}
-                disabled={addRunning || fillRunning}
+                disabled={addRunning || fillRunning || giveForm.submitting}
               />
               <input
                 type="number"
@@ -1755,29 +1802,32 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
                 value={quantityText}
                 onChange={(event) => setQuantityText(event.target.value)}
                 aria-label={addFillMode === "give" ? "Quantity to give" : "Quantity to fill"}
-                disabled={addRunning || fillRunning}
+                disabled={addRunning || fillRunning || giveForm.submitting}
               />
               {addFillMode === "give" ? <>
                 <button
                   type="button"
-                  disabled={!selectedItem || addRunning}
+                  disabled={!selectedItem || giveForm.quantityValue === null || addRunning || giveForm.submitting}
                   onClick={queueAddItem}
                 >Add to Batch</button>
                 <PermissionGate action="bases:give-item"><button
-                  disabled={(!selectedItem && addBatch.length === 0) || addRunning}
+                  disabled={(!selectedItem && addBatch.length === 0) || (Boolean(selectedItem) && giveForm.quantityValue === null) || addRunning || giveForm.submitting}
                   onClick={() => void giveItems(containerLabel(openContainer))}
                 >{addRunning ? "Giving…" : addBatch.length > 0 ? `Give ${addBatch.length + (selectedItem ? 1 : 0)} Items` : "Give Item"}</button></PermissionGate>
               </> : <>
                 <PermissionGate action="bases:fill-item"><button
-                  disabled={!selectedItem || fillRunning}
+                  disabled={!selectedItem || giveForm.quantityValue === null || fillRunning || giveForm.submitting}
                   onClick={() => void submitFill(containerLabel(openContainer))}
                 >{fillRunning ? "Filling…" : "Fill Amount"}</button></PermissionGate>
                 <PermissionGate action="bases:fill-item"><button
-                  disabled={!selectedItem || fillRunning}
+                  disabled={!selectedItem || fillRunning || giveForm.submitting}
                   onClick={() => void submitFill(containerLabel(openContainer), true)}
                 >{fillRunning ? "Filling…" : "Fill to Capacity"}</button></PermissionGate>
               </>}
             </div>
+            {selectedItem && giveForm.quantityValue === null && <p className="bases-inventory-amount-error" role="alert">
+              Enter a quantity between 1 and 1,000,000.
+            </p>}
             {addFillMode === "give" && addBatch.length > 0 && <ul className="bases-inventory-add-batch">
               {addBatch.map((item, index) => (
                 <li key={`${item.itemId}-${index}`}>
@@ -1816,7 +1866,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
             <button onClick={() => setContentsFor("")}>Close</button>
           </div>}
         </section>
-      </div>}
+      </div>, document.body)}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { appendFileSync, chmodSync, closeSync, createReadStream, existsSync, fst
 import { createInterface } from "node:readline";
 import { dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
-import { buildDuneArgs, runDune } from "./runner.js";
+import { buildDuneArgs, runDune, validatePlayerId } from "./runner.js";
 import { checkCatalogItemName, itemIsSchematic, itemRequiresDatabaseGrant, resolveCatalogItem } from "./adminCatalog.js";
 import { isValidHexFlsId, publishCarePackageWhisper } from "./rmq.js";
 import { giveItemToPlayer } from "./duneDb.js";
@@ -368,11 +368,11 @@ export async function runCarePackageAutoScan(config, players = [], source = "aut
 export async function grantCarePackage(config, playerId, body = {}, context = {}) {
   const phrase = "GRANT CARE PACKAGE";
   if (body.confirmation !== phrase) throw new Error(`Confirmation phrase required: ${phrase}`);
+  validatePlayerId(playerId, { allowWildcard: false });
   await maintainCarePackageHistory(config);
   const kitConfig = readConfig(config);
   const source = body.source || "manual";
   const kit = selectedKit(kitConfig, body.kitId || (source === "manual" ? kitConfig.activeKitId : kitConfig.autoGrantKitId));
-  validatePlayerTarget(playerId);
   if (!kit.items.length && !kit.xp) throw new Error("Care Package has no configured items or XP");
   // Every name-only item is checked against the catalog before anything is
   // delivered. An item that no longer resolves fails by itself with a message that
@@ -1019,12 +1019,6 @@ function validateSendMessage(value) {
   if (!raw) return "";
   if (raw.length > 500 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(raw)) throw new Error("Send message must be 1-500 printable characters");
   return raw;
-}
-
-function validatePlayerTarget(value) {
-  const raw = String(value || "").trim();
-  if (/^[A-Za-z0-9_#./:-]{1,160}$/.test(raw)) return raw;
-  throw new Error("Invalid player id");
 }
 
 function resolveWelcomeWhisperRecipient(playerId, body = {}) {

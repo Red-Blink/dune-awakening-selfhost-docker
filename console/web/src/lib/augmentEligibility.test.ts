@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import catalog from "../../../../runtime/data/augment-compatibility.json";
+import adminItems from "../../../../runtime/data/admin-items.json";
 import {
   augmentEffectSummary,
   augmentItemKind,
   augmentLimitForItem,
   augmentMinQuality,
   augmentOptionEffects,
+  augmentUnavailableReason,
   filterAugmentsForItem,
   itemCanUseAugments
 } from "./augmentEligibility";
@@ -107,5 +110,77 @@ describe("Blood and Ice unique gear coverage", () => {
     for (const templateId of ["B1C4_Unique_Scattergun1", "B1C4_Unique_Shotgun1"]) {
       expect(filterAugmentsForItem({ templateId, category: "weapons" }, all).map((a) => a.id), templateId).toContain("T6_Augment_Ch5_Scattergun1");
     }
+  });
+});
+
+// Issue #436: the API grant check reads the same itemAliases table (console/api/test/augmentAliasParity.test.js walks
+// it too). Every alias row must give the picker exactly the augments whose tags match, so a row one layer cannot
+// resolve fails in that layer's test.
+describe("item alias coverage", () => {
+  const augmentCatalog = catalog as unknown as { augments: Record<string, { name: string; tags?: string[] }>; itemAliases: Record<string, string[]> };
+  const everyAugment = Object.entries(augmentCatalog.augments).map(([id, entry]) => ({ id, name: entry.name }));
+  const matches = (itemTags: string[], augmentTags: string[]) => augmentTags.some((tag) => itemTags.some((itemTag) => itemTag === tag || itemTag.startsWith(`${tag}.`)));
+
+  it("walks a populated alias table", () => {
+    expect(Object.keys(augmentCatalog.itemAliases).length).toBeGreaterThan(100);
+  });
+
+  it("offers every alias item exactly the augments that match its tags", () => {
+    const problems: string[] = [];
+    for (const [templateId, itemTags] of Object.entries(augmentCatalog.itemAliases)) {
+      const expected = itemTags.length === 0 ? [] : everyAugment.filter((a) => matches(itemTags, augmentCatalog.augments[a.id].tags || [])).map((a) => a.id);
+      const item = { templateId };
+      const offered = filterAugmentsForItem(item, everyAugment).map((a) => a.id);
+      const kind = augmentItemKind(item);
+      if (kind === "schematic") {
+        if (offered.length > 0) problems.push(`${templateId} is a schematic but is offered augments`);
+        continue;
+      }
+      if (JSON.stringify(offered) !== JSON.stringify(expected)) problems.push(`${templateId}: offered ${offered.length}, expected ${expected.length}`);
+      if (itemCanUseAugments(item) !== (expected.length > 0)) problems.push(`${templateId}: itemCanUseAugments disagrees with its tags`);
+    }
+    expect(problems).toEqual([]);
+  });
+});
+
+// When the picker offers nothing for a weapon or garment, say why, so an operator is not left guessing whether the
+// item is unsupported or simply missing from the compatibility data. Nothing is said for any other kind of item.
+describe("augmentUnavailableReason", () => {
+  it("is empty for the four alias-only Hannivar pieces, which the picker does offer augments for", () => {
+    for (const piece of ["Mask", "Gloves", "Boots", "Top"]) {
+      expect(augmentUnavailableReason({ templateId: `ExplorationSuit_Choam_06_Unique_${piece}`, category: "clothing", source: "Clothing" }), piece).toBe("");
+    }
+  });
+
+  it("says when a garment or weapon from the catalog has no augment compatibility data", () => {
+    const garment = { templateId: "Stillsuit_Choam_Unique_Dashed06_Top", name: "Dashed Stillsuit Top", category: "clothing", source: "Clothing" };
+    expect(itemCanUseAugments(garment)).toBe(false);
+    expect(augmentUnavailableReason(garment)).toMatch(/not in the augment compatibility data/i);
+  });
+
+  it("says nothing for items that are not garments or weapons, even when their names look like gear", () => {
+    const rows = [
+      { templateId: "T6_Augment_Acuracy1", name: "Precision Barrel Adjuster", category: "weapons", source: "Augments" },
+      { templateId: "SpiceSand", name: "Spice Sand", category: "resources", source: "Resources" },
+      { templateId: "Chest", name: "Chest", category: "buildings", source: "BuildingSets" },
+      { templateId: "B1C4_Unique_Dirk2_Schematic", name: "Dirk Schematic", category: "schematics", source: "Schematics" }
+    ];
+    for (const row of rows) expect(augmentUnavailableReason(row), row.templateId).toBe("");
+  });
+
+  it("only speaks for catalog rows of the Weapons and Clothing sources that really have no data", () => {
+    const rows = adminItems as unknown as { id: string; name: string; category: string; source: string }[];
+    expect(rows.length).toBeGreaterThan(1000);
+    const problems: string[] = [];
+    for (const row of rows) {
+      const item = { templateId: row.id, name: row.name, category: row.category, source: row.source };
+      const reason = augmentUnavailableReason(item);
+      const gear = ["weapons", "clothing"].includes(String(row.source).toLowerCase());
+      const kind = augmentItemKind(item);
+      const expected = gear && (kind === "clothing" || kind === "weapon") && !itemCanUseAugments(item);
+      if (Boolean(reason) !== expected) problems.push(`${row.id} (${row.category}|${row.source}): reason "${reason}", expected ${expected}`);
+    }
+    expect(problems).toEqual([]);
+    expect(rows.filter((row) => !["weapons", "clothing"].includes(String(row.source).toLowerCase())).some((row) => augmentUnavailableReason({ templateId: row.id, name: row.name, category: row.category, source: row.source }))).toBe(false);
   });
 });

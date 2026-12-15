@@ -4,7 +4,7 @@ import { LayoutGrid, List, Trash2, X } from "lucide-react";
 import { CatalogItemThumb } from "../../components/common/ItemCatalog";
 import { GRID_CELL_CAP, layoutSlots } from "../inventory/slotLayout";
 import { vehiclesApi, type VehicleStorage, type VehicleStorageSlot } from "../../api/vehicles";
-
+import { modalFocus } from "../../components/common/accessibility";
 type ConfirmAction = (
   message: string,
   options?: {
@@ -300,7 +300,7 @@ export function VehicleStorageOverlay({ vehicleId, vehicleName, onClose, confirm
   const rowClass = bulkDeleteAllowed ? " with-checkbox" : "";
 
   return (
-    <div className="modal-overlay" role="presentation" onMouseDown={onClose}>
+    <div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={onClose}>
       <section
         className="confirm-modal bases-inventory-contents-modal"
         role="dialog"

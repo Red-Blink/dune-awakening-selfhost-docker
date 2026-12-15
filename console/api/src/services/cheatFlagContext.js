@@ -39,6 +39,59 @@ function recordedText(value) {
 }
 const validControllerId = (value) => /^[1-9]\d{0,18}$/.test(value ?? "") && BigInt(value) <= 9223372036854775807n;
 
+async function addCombatDetails(db, matches, playerColumns, historyColumns) {
+  if (!matches.length) return;
+  const [actors, recorder] = await Promise.all([
+    columnsFor(db, "actors"), columnsFor(db, "combat_recorder_state", "dune_console_combat")
+  ]);
+  const canLink = playerColumns.has("player_pawn_id") && hasColumns(actors, ["id", "class"]);
+  const canCount = hasColumns(historyColumns, ["victim_id", "happened_at", "killer_type"])
+    && hasColumns(recorder, ["singleton", "started_at", "last_capture"]);
+  if (!canLink && !canCount) return;
+
+  // Only count the archived events. Each native death can also appear in that
+  // archive, and counting both sources would count the same death twice.
+  const inputs = matches.map(({ id, account, controller, time }) => ({ id, account, controller, time }));
+  try {
+    const rows = await db.transaction(async (tx) => {
+      await tx.query("set transaction read only; set local statement_timeout = '3s'");
+      return (await tx.query(`
+        select m.id::text,
+          ${canLink ? "pawn.player_id" : "null::text as player_id"},
+          ${canCount ? `case when recording.last_capture is not null then deaths.total end as npc_deaths,
+            recording.started_at <= m.time - interval '24 hours' and recording.last_capture >= m.time as full_window`
+            : "null::int as npc_deaths, false as full_window"}
+        from jsonb_to_recordset($1::jsonb) as m(id bigint, account bigint, controller bigint, time timestamptz)
+        ${canLink ? `left join lateral (
+          select case when count(distinct p.player_pawn_id) = 1 then min(p.player_pawn_id)::text end as player_id
+          from dune.player_state p
+          join dune.actors a on a.id = p.player_pawn_id and a.class ilike '%PlayerCharacter%'
+          where p.account_id = m.account and p.player_controller_id = m.controller and p.player_pawn_id > 0
+            and not exists (
+              select 1 from dune.player_state other
+              where other.player_pawn_id = p.player_pawn_id
+                and (other.account_id, other.player_controller_id) is distinct from (m.account, m.controller)
+            )
+        ) pawn on true` : ""}
+        ${canCount ? `left join dune_console_combat.combat_recorder_state recording on recording.singleton
+        left join lateral (
+          select count(*)::int as total from dune_console_combat.combat_events e
+          where e.victim_id = m.controller::text and e.killer_type = 'NPC'
+            and e.happened_at >= m.time - interval '24 hours' and e.happened_at <= m.time
+        ) deaths on true` : ""}
+      `, [JSON.stringify(inputs)])).rows;
+    });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    for (const { id, death } of matches) {
+      const row = byId.get(id);
+      if (row?.player_id) death.playerId = row.player_id;
+      if (row?.npc_deaths != null) death.npcDeaths = { count: row.npc_deaths, partial: row.full_window !== true };
+    }
+  } catch (error) {
+    if (!unavailableContext.has(error.code)) throw error;
+  }
+}
+
 export async function cheatFlagDeathContext(db, flags) {
   const wanted = flags.filter((flag) => flag.account_id && DEATH_RELATED_FLAGS.has(flag.type))
     .map((flag) => ({ id: flag.id, account_id: flag.account_id }));
@@ -53,8 +106,9 @@ export async function cheatFlagDeathContext(db, flags) {
   if (hasColumns(historyColumns, HISTORY_COLUMNS)) sources.push(historyMatchSql);
   if (!sources.length) return new Map();
 
+  let matches;
   try {
-    return await db.transaction(async (tx) => {
+    matches = await db.transaction(async (tx) => {
       await tx.query("set transaction read only; set local statement_timeout = '3s'");
       const result = await tx.query(`
         select f.id::text as flag_id, m.*,
@@ -108,9 +162,9 @@ export async function cheatFlagDeathContext(db, flags) {
         group by player_controller_id having count(distinct nullif(character_name, '')) = 1`, [[...unnamedIds]]) : { rows: [] };
       const playerNames = new Map(names.rows.map((row) => [row.id, row.name]));
 
-      return new Map(selected.map((event) => {
+      return selected.map((event) => {
         const coordinates = { x: event.x, y: event.y, z: event.z };
-        return [event.flag_id, {
+        return { id: event.flag_id, controller: event.victim_id, death: {
           source: event.source,
           time: event.happened_at,
           map: event.map || null,
@@ -120,8 +174,8 @@ export async function cheatFlagDeathContext(db, flags) {
           damage: recordedText(event.damage),
           killer: event.cause === "Player" ? event.killer_name ?? playerNames.get(event.killer_id) ?? null : null,
           victim: event.victim_name ?? playerNames.get(event.victim_id) ?? null
-        }];
-      }));
+        } };
+      });
     });
   } catch (error) {
     // The optional event tables can disappear or change during a game
@@ -129,4 +183,11 @@ export async function cheatFlagDeathContext(db, flags) {
     if (unavailableContext.has(error.code)) return new Map();
     throw error;
   }
+  const flagsById = new Map(flags.map((flag) => [flag.id, flag]));
+  const identified = matches.filter(({ controller }) => validControllerId(controller)).map((match) => {
+    const flag = flagsById.get(match.id);
+    return { ...match, account: flag.account_id, time: flag.event_time };
+  });
+  await addCombatDetails(db, identified, playerColumns, historyColumns);
+  return new Map(matches.map(({ id, death }) => [id, death]));
 }

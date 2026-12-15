@@ -675,6 +675,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // the generic prefix rule. The player tier is kept out by the allowlist in
   // playerScope.js, which does not list this resource.
   { method: "GET", pattern: /^\/api\/players\/[^/]+\/appearance$/, action: "players:read" },
+  { method: "GET", pattern: /^\/api\/players\/[^/]+\/crafting-recipes\/repair-research$/, action: "players:read" },
   { method: "GET", pattern: /^\/api\/vehicles\/[^/]+\/appearance$/, action: "vehicles:read" },
   { method: "GET", pattern: /^\/api\/bases\/[^/]+\/appearance$/, action: "bases:read" },
   // PUT /api/base-backups/{id} -- reassign and/or rename a picked-up base.
@@ -799,6 +800,8 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // without this line it would resolve via the method-agnostic
   // "/api/vehicles/" -> vehicles:read fallback instead.
   { method: "DELETE", pattern: /^\/api\/vehicles\/[^/]+\/queued-delete$/, action: "vehicles:mutate" },
+  { method: "POST", pattern: /^\/api\/bases\/[^/]+\/water-cargo\/[^/]+$/, action: "vehicles:mutate" },
+  { method: "PUT", pattern: /^\/api\/vehicles\/[^/]+\/modules\/[^/]+\/augments$/, action: "vehicles:augment" },
   // Vehicle cargo deletion. Carved out of vehicles:mutate for the same reason
   // the base container deletes are carved out of bases:mutate: the vehicle
   // panel shipped without any way to destroy items, so an operator whose
@@ -876,6 +879,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/building-unlocks\/grant$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/customizations\/grant$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/crafting-recipes\/unlock$/, action: "players:grant" },
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/crafting-recipes\/repair-research$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/research-items\/unlock$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/research-items\/unlock-group$/, action: "players:grant" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/specializations\/add-xp$/, action: "players:grant" },
@@ -896,6 +900,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
 
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-gear$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-faction-reputation$/, action: "players:repair" },
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-third-ability-slot$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-landsraad-quests$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-login-queue$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-vehicle-decay$/, action: "players:repair" },

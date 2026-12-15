@@ -43,8 +43,8 @@ const deny = (...Action) => ({ Effect: "Deny", Action });
 
 // Per variant, for admin, moderator and player.
 const COUNTS = {
-  // admin gains three actions added since: admin:activity:read, admin:activity:configure, admin:restart-history:clear.
-  "saved-defaults": [[121, 98], [17, 17], [13, 13]],
+  // admin gains four actions added since: admin:activity:read, admin:activity:configure, admin:restart-history:clear, vehicles:augment.
+  "saved-defaults": [[121, 99], [17, 17], [13, 13]],
   "custom-admin": [[13, 9], [4, 4], [1, 1]],
   "wildcard-admin": [[11, 11], [4, 4], [1, 1]],
   "invalid-pattern": [[13, 9], [1, 1], [1, 1]]

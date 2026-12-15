@@ -4,7 +4,7 @@ import { SegmentedControl, type SegmentOption } from "../../components/common/Se
 import type { SortDirection } from "../../components/common/DataTable";
 import { usePendingVehicleDeletes } from "../../lib/usePendingRefills";
 import { VehicleTable } from "./VehicleTable";
-
+import { NamedInput } from "../../components/common/accessibility";
 type VehiclesPanelProps = {
   onError: (text: string) => void;
   // The permissions transfer-to-custodian confirmation reuses App.tsx's
@@ -420,7 +420,7 @@ export function VehiclesPanel({ onError, confirmAction, focusRequest }: Vehicles
       ><strong>{deleteStatus}</strong></p>}
       {supported && <>
         <div className="action-row vehicles-search-row">
-          <input
+          <NamedInput
             value={q}
             onChange={(event) => setQ(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }}

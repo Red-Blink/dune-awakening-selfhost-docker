@@ -30,15 +30,22 @@ const MIN_COLUMN_WIDTH = 60;
 
 export function useResizableColumns(enabled = true) {
   const [colWidths, setColWidths] = useState<Record<string, number>>({});
-  const resizeState = useRef<{ column: string; startX: number; startWidth: number } | null>(null);
+  const resizeState = useRef<{ column: string; startX: number; startWidth: number; peer: string; peerWidth: number; total: number; direction: number } | null>(null);
 
   useEffect(() => {
     if (!enabled) return undefined;
     function onMouseMove(event: MouseEvent) {
       const state = resizeState.current;
       if (!state) return;
-      const width = Math.max(MIN_COLUMN_WIDTH, state.startWidth + (event.clientX - state.startX));
-      setColWidths((current) => ({ ...current, [state.column]: width }));
+      // Share a fixed amount of space between two columns. Store percentages
+      // so dragging a divider can never make the table wider than its panel.
+      const change = (event.clientX - state.startX) * state.direction;
+      const delta = Math.min(Math.max(0, state.peerWidth - MIN_COLUMN_WIDTH), Math.max(Math.min(0, MIN_COLUMN_WIDTH - state.startWidth), change));
+      setColWidths((current) => ({
+        ...current,
+        [state.column]: (state.startWidth + delta) / state.total * 100,
+        [state.peer]: (state.peerWidth - delta) / state.total * 100,
+      }));
     }
     function onMouseUp() {
       if (!resizeState.current) return;
@@ -57,12 +64,21 @@ export function useResizableColumns(enabled = true) {
     event.preventDefault();
     event.stopPropagation();
     const th = event.currentTarget.parentElement as HTMLTableCellElement;
-    resizeState.current = { column, startX: event.clientX, startWidth: th.offsetWidth };
+    const cells = Array.from((th.parentElement as HTMLTableRowElement).cells);
+    const peer = cells.slice(th.cellIndex + 1).find(cell => cell.dataset.column)
+      ?? cells.slice(0, th.cellIndex).reverse().find(cell => cell.dataset.column);
+    const total = cells.reduce((sum, cell) => sum + cell.getBoundingClientRect().width, 0);
+    if (!peer?.dataset.column || !total) return;
+    resizeState.current = {
+      column, startX: event.clientX, startWidth: th.getBoundingClientRect().width,
+      peer: peer.dataset.column, peerWidth: peer.getBoundingClientRect().width, total,
+      direction: getComputedStyle(th).direction === "rtl" ? -1 : 1,
+    };
     document.body.classList.add("col-resizing");
   }
 
   function columnStyle(column: string) {
-    return colWidths[column] ? { width: colWidths[column], minWidth: colWidths[column], maxWidth: colWidths[column] } : undefined;
+    return colWidths[column] ? { width: `${colWidths[column]}%` } : undefined;
   }
 
   function resizeHandle(column: string) {
@@ -167,8 +183,17 @@ export function DataTable({
   const trailingSecondaryHeader = secondaryAction && secondaryActionPosition === "end" ? <th className={secondaryActionClassName}>{secondaryActionLabel}</th> : null;
   return <>
     <div ref={wrapRef} className={`table-wrap${wrapClassName ? ` ${wrapClassName}` : ""}${horizontalOverflow ? " has-horizontal-overflow" : ""}${expandedAfterTable ? " has-expanded-row-after-table" : ""}`} role="region" aria-label="Scrollable data table" tabIndex={0}>
-      <table ref={tableRef} className={`data-table ${tableClassName}`.trim()}><thead><tr>{leadingSecondaryHeader}{cols.map((col) => { const sortable = onSort && !nonSortableColumns.includes(col); const label = columnLabels[col] || friendlyColumnName(col); return <th key={col} data-column={col} className={sortable ? "sortable" : ""} style={colStyle(col)} title={headerTitles ? label : undefined} onClick={sortable ? () => onSort?.(col) : undefined}>{label}{sortable && sortColumn === col && <span className="sort-indicator">{sortDirection === "desc" ? " ↓" : " ↑"}</span>}{resizableColumns && resize.resizeHandle(col)}</th>; })}{action && <th className={actionClassName}>Actions</th>}{trailingSecondaryHeader}</tr></thead><tbody>{rows.map((row, index) => <Fragment key={rowKey ? rowKey(row) : index}><tr onClick={() => onRowClick?.(row)} className={`${onRowClick ? "clickable" : ""}${isRowExpanded?.(row) ? " row-expanded" : ""}`}>{secondaryAction && secondaryActionPosition === "start" && <td className={secondaryActionClassName}>{secondaryAction(row)}</td>}{cols.map((col) => { const label = columnLabels[col] || friendlyColumnName(col); return renderCell ? <td key={col} data-column={col} data-label={label} style={colStyle(col)}>{renderCell(row, col)}</td> : <td key={col} data-column={col} data-label={label} style={colStyle(col)} title={formatCell(row[col]) || undefined}>{formatCell(row[col])}</td>; })}{action && <td className={actionClassName} data-label="Actions">{action(row)}</td>}{secondaryAction && secondaryActionPosition === "end" && <td className={secondaryActionClassName}>{secondaryAction(row)}</td>}</tr>{expandedRowPlacement === "inline" && isRowExpanded?.(row) && renderExpandedSticky && <tr className="expanded-row-sticky"><td colSpan={totalColumns} className="expanded-row-cell">{renderExpandedSticky(row)}</td></tr>}{expandedRowPlacement === "inline" && isRowExpanded?.(row) && renderExpandedRow && <tr className="expanded-row"><td colSpan={totalColumns} className="expanded-row-cell">{renderExpandedRow(row)}</td></tr>}</Fragment>)}</tbody></table>
+      <table ref={tableRef} className={`data-table ${tableClassName}`.trim()}><thead><tr>{leadingSecondaryHeader}{cols.map((col) => { const sortable = onSort && !nonSortableColumns.includes(col); const label = columnLabels[col] || friendlyColumnName(col); return <th key={col} data-column={col} scope="col" tabIndex={sortable ? 0 : undefined} onKeyDown={sortable ? activateWithKeyboard : undefined} aria-sort={sortable && sortColumn === col ? (sortDirection === "desc" ? "descending" : "ascending") : undefined} className={sortable ? "sortable" : ""} style={colStyle(col)} title={headerTitles ? label : undefined} onClick={sortable ? () => onSort?.(col) : undefined}>{label}{sortable && sortColumn === col && <span className="sort-indicator">{sortDirection === "desc" ? " ↓" : " ↑"}</span>}{resizableColumns && resize.resizeHandle(col)}</th>; })}{action && <th className={actionClassName}>Actions</th>}{trailingSecondaryHeader}</tr></thead><tbody>{rows.map((row, index) => <Fragment key={rowKey ? rowKey(row) : index}><tr tabIndex={onRowClick ? 0 : undefined} onKeyDown={onRowClick ? activateWithKeyboard : undefined} aria-expanded={isRowExpanded ? isRowExpanded(row) : undefined} onClick={() => onRowClick?.(row)} className={`${onRowClick ? "clickable" : ""}${isRowExpanded?.(row) ? " row-expanded" : ""}`}>{secondaryAction && secondaryActionPosition === "start" && <td className={secondaryActionClassName}>{secondaryAction(row)}</td>}{cols.map((col) => { const label = columnLabels[col] || friendlyColumnName(col); return renderCell ? <td key={col} data-column={col} data-label={label} style={colStyle(col)}>{renderCell(row, col)}</td> : <td key={col} data-column={col} data-label={label} style={colStyle(col)} title={formatCell(row[col]) || undefined}>{formatCell(row[col])}</td>; })}{action && <td className={actionClassName} data-label="Actions">{action(row)}</td>}{secondaryAction && secondaryActionPosition === "end" && <td className={secondaryActionClassName}>{secondaryAction(row)}</td>}</tr>{expandedRowPlacement === "inline" && isRowExpanded?.(row) && renderExpandedSticky && <tr className="expanded-row-sticky"><td colSpan={totalColumns} className="expanded-row-cell">{renderExpandedSticky(row)}</td></tr>}{expandedRowPlacement === "inline" && isRowExpanded?.(row) && renderExpandedRow && <tr className="expanded-row"><td colSpan={totalColumns} className="expanded-row-cell">{renderExpandedRow(row)}</td></tr>}</Fragment>)}</tbody></table>
     </div>
     {expandedAfterTable && renderExpandedRow && <div className="expanded-row expanded-row-outside"><div className="expanded-row-cell">{renderExpandedRow(expandedAfterTable)}</div></div>}
   </>;
+}
+
+// Leave buttons, links, resize handles and editable cells to their own handlers.
+export function activateWithKeyboard(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.target !== event.currentTarget || event.repeat || event.defaultPrevented) return;
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    event.currentTarget.click();
+  }
 }

@@ -137,7 +137,7 @@ export function createCombatHistory(db, { mockMode = false, now = Date.now, inte
     controllerId = combatScope(controllerId, controllerId, selfOnly);
     const playerRows = combatRowLimit(leaderboardLimit, 100);
     const killRows = combatRowLimit(killsLimit, 50);
-    const base = { ...state, selfOnly, recordingStartedAt: null, recordedSince: null, lastCapturedAt: null, leaderboard: [], recentKills: [] };
+    const base = { ...state, selfOnly, recordingStartedAt: null, recordedSince: null, lastCapturedAt: null, leaderboard: [], recentKills: [], recentNpcDeaths: [] };
     if (!initialized) return base;
     try {
       return await db.transaction(async tx => {
@@ -149,14 +149,15 @@ export function createCombatHistory(db, { mockMode = false, now = Date.now, inte
           SELECT victim_id AS player_id,victim_name AS name,0 AS kills,
                  (classification='pvp')::integer AS deaths,(classification='self')::integer AS self_deaths,
                  (classification='other')::integer AS other_deaths,
+                 (killer_type='NPC')::integer AS npc_deaths,
                  (classification IN ('unknown','unattributed'))::integer AS unknown_deaths
           FROM scoped
           UNION ALL
-          SELECT killer_id,killer_name,1,0,0,0,0 FROM scoped WHERE classification='pvp'
+          SELECT killer_id,killer_name,1,0,0,0,0,0 FROM scoped WHERE classification='pvp'
         )
         SELECT player_id AS "controllerId",coalesce(max(name),'Unknown Player') AS name,
                sum(kills)::integer AS kills,sum(deaths)::integer AS deaths,
-               sum(self_deaths)::integer AS "selfDeaths",sum(other_deaths)::integer AS "otherDeaths",
+               sum(self_deaths)::integer AS "selfDeaths",sum(other_deaths)::integer AS "otherDeaths",sum(npc_deaths)::integer AS "npcDeaths",
                sum(unknown_deaths)::integer AS "unknownDeaths",
                round(sum(kills)::numeric/nullif(sum(deaths),0),2)::double precision AS kd
         FROM contributions WHERE $1::text IS NULL OR player_id=$1
@@ -167,9 +168,13 @@ export function createCombatHistory(db, { mockMode = false, now = Date.now, inte
           FROM dune_console_combat.combat_events WHERE classification='pvp'
             AND ($1::text IS NULL OR victim_id=$1 OR killer_id=$1)
           ORDER BY happened_at DESC,event_key,event_ordinal DESC LIMIT $2::integer`, [controllerId, killRows]);
+        const recentNpcDeaths = controllerId ? (await tx.query(`SELECT event_key||':'||event_ordinal::text AS id,
+          happened_at AS time,map FROM dune_console_combat.combat_events
+          WHERE victim_id=$1 AND killer_type='NPC'
+          ORDER BY happened_at DESC,event_key,event_ordinal DESC LIMIT 10`, [controllerId])).rows : [];
         return { ...base, recordingStartedAt: meta?.started_at || null,
           recordedSince: meta?.history_from || null, lastCapturedAt: meta?.last_capture || null,
-          leaderboard: stats.rows, recentKills: recent.rows.map(row => selfOnly ? {
+          leaderboard: stats.rows, recentNpcDeaths, recentKills: recent.rows.map(row => selfOnly ? {
             ...row, killerId: row.killerId===controllerId ? row.killerId : null,
             victimId: row.victimId===controllerId ? row.victimId : null,
             killer: row.killerId===controllerId ? row.killer : 'Another Player',

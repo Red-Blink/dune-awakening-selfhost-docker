@@ -1,0 +1,473 @@
+/* Column sizing is scoped to the owning table, never its expanded content. */
+table[data-layout] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+}
+table[data-layout] > :is(thead,tbody) > tr > :is(td,th) {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: none;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
+}
+table[data-layout] > thead > tr > th {
+  padding: .625rem .5rem;
+  font-size: .8125rem;
+  line-height: 1.35;
+}
+table[data-layout] > tbody > tr > td:not([colspan]) {
+  padding: .625rem .5rem;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+table[data-layout] > tbody > tr > td:not([colspan]) :where(button,select,input,.badge,.button-link) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+table[data-layout] > tbody > tr > td:not([colspan]) :is(code,pre) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+table[data-layout] > tbody > tr > td:not([colspan]) :is(.icon-toggle-group,.action-row) {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+table[data-layout] > tbody > tr > td:not([colspan]) .badge { display: inline-flex; align-items: center; justify-content: center; white-space: normal; overflow-wrap: anywhere; }
+table[data-layout] .col-resize-handle { inset-inline-end: 0; }
+table[data-layout] > thead > tr > th:focus-visible { outline-offset: -3px; }
+table[data-layout] > tbody > tr > td:not([colspan]) button:not(.icon-action,.icon-toggle-button) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+table[data-layout] > :is(tbody,thead) > tr > .actions-column { text-align: center; }
+table[data-layout].bases-table > thead > tr > th,
+table[data-layout].bases-table > tbody > tr > td:not([colspan]) { padding-inline: .32rem; }
+table[data-layout].bases-table > tbody > tr > td[data-column] { white-space: normal; text-overflow: clip; }
+table[data-layout].bases-table .bases-actions-column .icon-toggle-group { gap: .25rem; justify-content: center; }
+table[data-layout].bases-table .bases-actions-column button { flex-shrink: 0; }
+table[data-layout="table"].bases-table > thead > tr > th { font-size: .8125rem; padding-inline: .25rem; }
+table[data-layout="table"].bases-table .bases-actions-column button { width: 2.375rem; min-width: 0; padding: .25rem; }
+table[data-layout="table"].bases-table > tbody .bases-name { white-space: normal; overflow-wrap: anywhere; }
+table[data-layout="table"].playerAdmin_previewTable > thead > tr > th { padding-inline: .3125rem; }
+table[data-layout="table"].playerAdmin_previewTable td code { font-size: .8125rem; }
+table[data-layout="table"].player-inventory-table .icon-toggle-group { gap: .25rem; justify-content: center; }
+table[data-layout="table"].choam-terminals-table > tbody > tr > td:not([colspan]) { padding-inline: .3125rem; }
+table[data-layout].player-inventory-table th[data-column="id"] { width: 13%; }
+table[data-layout].player-inventory-table td[data-column="id"] { white-space: normal; overflow-wrap: anywhere; }
+table[data-layout].player-inventory-table > thead > tr > th,
+table[data-layout].player-inventory-table > tbody > tr > td { padding-inline: .375rem; }
+table[data-layout].playerAdmin_schematicTable :is(th,td):nth-child(-n+2) { text-align: start; }
+table[data-layout].playerAdmin_previewTable :is(th,td):first-child { text-align: center; }
+table[data-layout].playerAdmin_previewTable td[data-column="itemId"] code {
+  overflow: visible;
+  white-space: normal;
+  word-break: break-all;
+  text-wrap: balance;
+}
+table[data-layout].playerAdmin_schematicTable .playerAdmin_stateActionButton {
+  width: auto;
+  min-width: min(100%,5.25rem);
+  max-width: 100%;
+  padding-inline: .5rem;
+}
+table[data-layout].playerAdmin_journeyTable .playerAdmin_actionCellInner { gap: .375rem; }
+table[data-layout].playerAdmin_journeyTable .playerAdmin_actionCellInner button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline: .375rem;
+  font-size: .8125rem;
+}
+table[data-layout].playerAdmin_journeyTable .playerAdmin_shortCode code { display: block; white-space: normal; max-width: 100%; }
+table[data-layout].playerAdmin_journeyTable td.playerAdmin_journeyName { overflow-wrap: anywhere; }
+table[data-layout].playerAdmin_specializationTable .playerAdmin_specAddXpCol { width: 22%; }
+table[data-layout].playerAdmin_specializationTable .playerAdmin_specActionCol { width: 25%; }
+table[data-layout].playerAdmin_specializationTable .specialization-xp-control { gap: .375rem; }
+table[data-layout].playerAdmin_specializationTable .specialization-xp-control input { flex: 1 1 5rem; width: 5rem; min-width: 4.25rem; }
+table[data-layout].playerAdmin_specializationTable .specialization-xp-control button { flex: 0 1 auto; min-width: 0; width: auto; }
+table[data-layout].playerAdmin_specializationTable td.playerAdmin_actionCell { display: table-cell; }
+table[data-layout].playerAdmin_specializationTable .playerAdmin_actionCell button {
+  width: auto; min-width: 0; padding-inline: .625rem; margin: .125rem .1875rem;
+}
+table[data-layout].community-blueprint-table td > small { font-size: .8125rem; overflow-wrap: normal; }
+table[data-layout].community-blueprint-table .community-blueprint-actions { gap: .375rem; }
+table[data-layout].community-blueprint-table .community-blueprint-actions button { padding-inline: .625rem; }
+table[data-layout].bot-items-table .bot-items-page-toggle { flex-direction: row; gap: .5rem; }
+table[data-layout].bot-items-table :is(.bot-items-col-price,.bot-items-col-stock,.bot-items-col-enabled) { text-align: center; }
+table[data-layout].bot-items-table input[type="number"] { text-align: center; width: 100%; }
+table[data-layout].bot-items-table input[type="checkbox"] { width: 1.125rem; height: 1.125rem; vertical-align: middle; accent-color: var(--accent); }
+
+/* Backup operations need three full targets even with long, unbroken IDs. */
+.data-table:has(.backup-table-actions) {
+  & > thead > tr > .backup-select-column { width: 2.75rem; }
+  & > thead > tr > .backup-table-actions { width: 10.25rem; }
+  & > thead > tr > th:is([data-column="created"],[data-column="createdAt"]) { width: 6.75rem; }
+  & > thead > tr > th[data-column="size"] { width: 4.375rem; }
+  & > thead > tr > th[data-column="source"] { width: 5.375rem; }
+  & > thead > tr > th[data-column="type"] { width: 6rem; }
+  & > thead > tr > th[data-column="encryption"] { width: 6.5rem; }
+  & > tbody > tr > td:not([colspan]), & > thead > tr > th { padding-inline: .375rem; }
+  & > tbody > tr > td.backup-table-actions .service-actions {
+    display: grid;
+    grid-template-columns: repeat(3,minmax(0,2.75rem));
+    justify-content: center;
+    gap: .375rem;
+    margin: 0;
+    width: 100%;
+    min-width: 0;
+  }
+  & > tbody > tr > td.backup-table-actions .icon-action {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    height: 2.75rem;
+    padding: .375rem;
+  }
+  & .backup-select-checkbox { width: 100%; min-height: 2.75rem; }
+  & > tbody > tr > td:is([data-column="backupName"],[data-column="name"],[data-column="battlegroupId"]) { overflow-wrap: anywhere; }
+  & > tbody > tr > td:is([data-column="created"],[data-column="createdAt"],[data-column="size"]) { font-variant-numeric: tabular-nums; }
+}
+
+table.vehicles-table[data-layout="table"] {
+  & > thead > tr > th, & > tbody > tr > td:not([colspan]) { padding-inline: .375rem; }
+  & > thead > tr > th.vehicles-expand-column { width: 2.25rem; }
+  & > thead > tr > th[data-column="name"] { width: 19.5%; }
+  & > thead > tr > th[data-column="type"] { width: 7.375rem; }
+  & > tbody > tr > td[data-column="type"] { font-size: .8125rem; }
+  & > thead > tr > th[data-column="location"] { width: 15%; text-align: start; }
+  & > thead > tr > th:is([data-column="condition_percent"],[data-column="fuel_percent"]) { width: 10.75%; }
+  & > thead > tr > th.vehicles-actions-column { width: 4.5rem; }
+}
+table.vehicles-table[data-layout] {
+  & .vehicles-name-with-picture { gap: .5rem; }
+  & .vehicles-meter-cell { width: min(100%,5.5rem); min-width: 0; }
+  & .vehicles-meter { width: 100%; }
+  & .vehicles-observed-value { white-space: normal; }
+  & .vehicles-location-cell { align-items: start; text-align: start; }
+  & .vehicles-queued-delete { flex-wrap: wrap; justify-content: center; }
+}
+table[data-layout="table"].bases-table .bases-actions-column .icon-toggle-group {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,2.375rem));
+}
+table[data-layout="table"].bases-table .bases-actions-column .icon-toggle-group > button {
+  min-width: 0;
+  width: 100%;
+  margin-inline: auto;
+}
+table[data-layout="table"].bases-table .bases-actions-column button:only-child { grid-column: span 2; max-width: 2.375rem; }
+table[data-layout="table"].bases-table > thead > tr > th { font-size: .7875rem; }
+
+/* The width belongs to the action slot and stays stable as its caption changes. */
+table[data-layout] .playerAdmin_schematicActionCell > button.playerAdmin_stateActionButton,
+table[data-layout] .community-blueprint-actions > button,
+table[data-layout] .playerAdmin_actionCellInner > button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  width: 100%;
+  margin: 0;
+  min-height: var(--ui-target);
+}
+table[data-layout] .playerAdmin_schematicActionCell > button.playerAdmin_stateActionButton {
+  max-width: 10rem;
+  padding-inline: .3125rem;
+  font-size: .8125rem;
+}
+table[data-layout].community-blueprint-table .community-blueprint-actions,
+table[data-layout].playerAdmin_journeyTable .playerAdmin_actionCellInner {
+  display: grid;
+  width: min(100%,21rem);
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,6.5rem),1fr));
+  align-items: stretch;
+}
+table[data-layout="table"].community-blueprint-table .community-blueprint-actions { max-width: 15rem; }
+table[data-layout].playerAdmin_specializationTable .playerAdmin_actionCell > button {
+  width: min(11rem,calc(50% - .5rem));
+  min-width: min(100%,5rem);
+  margin: .125rem .1875rem;
+  padding-inline: .25rem;
+  text-align: center;
+  justify-content: center;
+  font-size: .8125rem;
+}
+
+/* The first header row owns column widths in the fixed table layout. */
+table[data-layout="table"].bases-table > thead > tr {
+  & > th:nth-child(1) { width: 3.5%; }
+  & > th:nth-child(2) { width: 5%; }
+  & > th:nth-child(3) { width: 10.5%; }
+  & > th:nth-child(4) { width: 9%; }
+  & > th:nth-child(5) { width: 9%; }
+  & > th:nth-child(6) { width: 8%; }
+  & > th:nth-child(7) { width: 8%; }
+  & > th:nth-child(8) { width: 10%; }
+  & > th:nth-child(9) { width: 7.5%; }
+  & > th:nth-child(10) { width: 9.5%; }
+  & > th:nth-child(11) { width: 10.5%; }
+  & > th:nth-child(12) { width: 9.5%; }
+}
+table[data-layout="table"].player-inventory-table > thead > tr {
+  & > th:nth-child(1) { width: 11%; }
+  & > th:nth-child(2) { width: 20%; }
+  & > th:nth-child(3) { width: 9%; }
+  & > th:nth-child(4) { width: 7%; }
+  & > th:nth-child(5) { width: 9%; }
+  & > th:nth-child(6) { width: 11%; }
+  & > th:nth-child(7) { width: 11%; }
+  & > th:nth-child(8) { width: 10%; }
+  & > th:nth-child(9) { width: 12%; }
+}
+table[data-layout="table"].playerAdmin_journeyTable > thead > tr {
+  & > th:nth-child(1) { width: 20%; }
+  & > th:nth-child(2) { width: 10%; }
+  & > th:nth-child(3) { width: 16%; }
+  & > th:nth-child(4) { width: 13%; }
+  & > th:nth-child(5) { width: 12%; }
+  & > th:nth-child(6) { width: 6%; }
+  & > th:nth-child(7) { width: 10%; }
+  & > th:nth-child(8) { width: 13%; }
+}
+table[data-layout="table"].playerAdmin_previewTable > thead > tr {
+  & > th:nth-child(1) { width: 9%; }
+  & > th:nth-child(2) { width: 17%; }
+  & > th:nth-child(3) { width: 21%; }
+  & > th:nth-child(4) { width: 12%; }
+  & > th:nth-child(5) { width: 10%; }
+  & > th:nth-child(6) { width: 12%; }
+  & > th:nth-child(7) { width: 11%; }
+  & > th:nth-child(8) { width: 8%; }
+}
+table[data-layout="table"].playerAdmin_customizationTable > thead > tr {
+  & > th:nth-child(1) { width: 9%; }
+  & > th:nth-child(2) { width: 20%; }
+  & > th:nth-child(3) { width: 23%; }
+  & > th:nth-child(4) { width: 12%; }
+  & > th:nth-child(5) { width: 11%; }
+  & > th:nth-child(6) { width: 13%; }
+  & > th:nth-child(7) { width: 12%; }
+}
+table[data-layout="table"].playerAdmin_researchTable > thead > tr {
+  & > th:nth-child(1) { width: 24%; }
+  & > th:nth-child(2) { width: 28%; }
+  & > th:nth-child(3) { width: 11%; }
+  & > th:nth-child(4) { width: 13%; }
+  & > th:nth-child(5) { width: 13%; }
+  & > th:nth-child(6) { width: 11%; }
+}
+table[data-layout="table"].community-blueprint-table > thead > tr {
+  & > th:nth-child(1) { width: 14%; }
+  & > th:nth-child(2) { width: 22%; }
+  & > th:nth-child(3) { width: 12%; }
+  & > th:nth-child(4) { width: 12%; }
+  & > th:nth-child(5) { width: 13%; }
+  & > th:nth-child(6) { width: 12%; }
+  & > th:nth-child(7) { width: 15%; }
+}
+table[data-layout="table"].maps-overview-table > thead > tr {
+  & > th:nth-child(1) { width: 24%; }
+  & > th:nth-child(2) { width: 19%; }
+  & > th:nth-child(3) { width: 18%; }
+  & > th:nth-child(4) { width: 28%; }
+  & > th:nth-child(5) { width: 11%; }
+}
+table[data-layout="table"].bot-items-table > thead > tr {
+  & > th:nth-child(1) { width: 36%; }
+  & > th:nth-child(2) { width: 15%; }
+  & > th:nth-child(3) { width: 12%; }
+  & > th:nth-child(4) { width: 16%; }
+  & > th:nth-child(5) { width: 11%; }
+  & > th:nth-child(6) { width: 10%; }
+}
+table[data-layout="table"].choam-terminals-table > thead > tr {
+  & > th:nth-child(1) { width: 16%; }
+  & > th:nth-child(2) { width: 14%; }
+  & > th:nth-child(3) { width: 12%; }
+  & > th:nth-child(4) { width: 16%; }
+  & > th:nth-child(5) { width: 42%; }
+}
+.data-table[data-layout]:not([data-layout="table"]):has(.backup-table-actions) {
+  & > thead > tr { justify-content: flex-start; }
+  & > thead > tr > th.backup-select-column { flex: 0 1 auto; padding: 0 .625rem; }
+  & > thead .backup-select-checkbox { gap: .6rem; }
+  & > thead .backup-select-checkbox .sr-only {
+    position: static; width: auto; height: auto; overflow: visible; clip: auto;
+    white-space: normal; margin: 0;
+  }
+  & > tbody > tr > td.backup-table-actions { grid-column: 1/-1; }
+  & > tbody > tr > td.backup-table-actions .service-actions { justify-content: start; }
+  & > tbody > tr > td.backup-select-column { justify-self: start; }
+  & > tbody > tr { grid-template-columns: 2.75rem repeat(2,minmax(0,1fr)); }
+  & > tbody > tr > td:nth-child(2) { grid-column: 2 / -1; }
+  & > tbody > tr > td:nth-child(odd):not(.backup-select-column,.backup-table-actions) { grid-column: 1/3; }
+  & > tbody > tr > td:nth-child(even):not(.backup-table-actions,:nth-child(2)) { grid-column: 3; }
+}
+.data-table[data-layout="narrow"]:has(.backup-table-actions) > tbody > tr > td[data-column="battlegroupId"] { grid-column: 1/-1; }
+.data-table[data-layout="narrow"]:has(.backup-table-actions) > tbody > tr > td:nth-child(n+4):not(.backup-table-actions) { grid-column: 1/-1; }
+
+/* Keep table semantics, sorting, expansion and all actions in the same DOM.
+   A compact table presents each record as a group of labelled fields. */
+table:is([data-layout="cards"],[data-layout="narrow"]) {
+  display: block;
+  position: relative;
+  --field-width: 10.25rem;
+  & > colgroup { display: none; }
+  & > thead, & > tbody { display: block; width: 100%; }
+  & > thead > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: .25rem;
+    padding: .5rem;
+    background: var(--panel-soft);
+  }
+  & > thead > tr > th {
+    display: inline-flex;
+    flex: 1 1 auto;
+    align-items: center;
+    justify-content: center;
+    min-height: 2.25rem;
+    padding: .375rem .625rem;
+    border-radius: .375rem;
+    text-align: center;
+    font-size: .8125rem;
+  }
+  & > thead > tr > th:not(.sortable,[tabindex],:has(button,input,select)),
+  & > thead:not(:has(.sortable,[tabindex],button,input,select)) {
+    position: absolute;
+    clip-path: inset(50%);
+    height: 1px;
+    min-height: 0;
+    overflow: hidden;
+    white-space: normal;
+    inset: 0 auto auto 0;
+    padding: 0;
+  }
+  & > thead > tr > th > .col-resize-handle { display: none; }
+  & > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,var(--field-width)),1fr));
+    gap: .625rem .875rem;
+    align-items: start;
+    padding: .875rem;
+    border-bottom: 1px solid var(--border-strong);
+    position: static;
+    background: var(--panel);
+  }
+  & > tbody > tr:nth-child(even) { background: color-mix(in srgb,var(--text) 3%,var(--panel)); }
+  & > tbody > tr:is(.row-expanded, .clickable:hover) { background: var(--ui-tint); }
+  & > tbody > tr:has(> [colspan]:only-child) { grid-template-columns: minmax(0,1fr); padding: .375rem; }
+  & > tbody > tr > td {
+    display: block;
+    position: static;
+    border: 0;
+    box-shadow: none;
+    color: var(--text);
+    background: transparent;
+    text-align: start;
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & > tbody > tr > td:not([colspan]) { padding: 0; }
+  & > :is(thead,tbody) > tr > :is(td,th) {
+    /* Override inline desktop widths saved by a column drag. */
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+  }
+  & > tbody > tr > td[data-field]::before {
+    display: block;
+    content: attr(data-field);
+    content: attr(data-field) / "";
+    color: var(--muted-warm);
+    font-family: var(--font-family, system-ui, sans-serif);
+    font-size: .75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: .015em;
+    text-align: start;
+    margin-block-end: .25rem;
+  }
+  & > tbody > tr > td:empty { display: none; }
+  & > tbody > tr > td:is([colspan],.actions-column,.bases-actions-column,.playerAdmin_actionCell,.playerAdmin_schematicActionCell,.playerAdmin_schematicResultCell) {
+    grid-column: 1 / -1;
+    text-align: start;
+  }
+  & > tbody > tr > td:not([colspan]) > :where(div, span, button, input, select, code, a) {
+    max-inline-size: 100%;
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & > tbody > tr > td:not([colspan]) :is(.action-row, .icon-toggle-group, .playerAdmin_actionCellInner) {
+    justify-content: flex-start;
+    margin-inline: 0;
+    gap: .375rem;
+  }
+}
+table[data-layout="narrow"] {
+  --field-width: 7.125rem;
+  & > tbody > tr { padding: .75rem; gap: .625rem; }
+  & > tbody > tr > td:is([data-column="fls_id"], [data-column="item_name"], [data-column="itemId"], [data-column="itemKey"], [data-column="researchName"], [data-column="coordinates"], .playerAdmin_journeyName) { grid-column: 1 / -1; }
+  & > thead > tr { padding: .375rem; }
+}
+table[data-layout]:not([data-layout="table"]):is(.playerAdmin_specializationTable,.choam-terminals-table,.maps-overview-table,.community-blueprint-table,.bot-items-table) > tbody > tr > td:last-child,
+table[data-layout="narrow"].playerAdmin_specializationTable > tbody > tr > td:first-child,
+table[data-layout]:not([data-layout="table"]).playerAdmin_specializationTable > tbody > tr > td:nth-child(5),
+table[data-layout]:not([data-layout="table"]).maps-overview-table > tbody > tr > td:is(:first-child,:nth-child(4)),
+table[data-layout]:not([data-layout="table"]).bot-items-table > tbody > tr > td:first-child {
+  grid-column: 1 / -1;
+  text-align: start;
+}
+table[data-layout]:not([data-layout="table"]).playerAdmin_specializationTable .specialization-xp-control { justify-content: start; }
+table[data-layout]:not([data-layout="table"]).maps-overview-table .map-name-cell { padding-inline-start: 0; }
+table[data-layout]:not([data-layout="table"]) .community-blueprint-thumbnail { max-width: 12rem; }
+table[data-layout]:not([data-layout="table"]) > tbody > tr > .bases-actions-column .icon-toggle-group { justify-content: start; }
+/* Reserve the leading control beside the heading, not an entire field. */
+table:is(.bases-table,.vehicles-table):is([data-layout="cards"],[data-layout="narrow"]) > tbody > tr:not(.expanded-row,.expanded-row-sticky) {
+  position: relative;
+  & > td:is(.vehicles-expand-column,.bases-expand-column) {
+    position: absolute;
+    inset-inline-start: .625rem;
+    inset-block-start: .625rem;
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    padding: 0;
+  }
+  & > td:nth-child(2) { padding-inline-start: 2.25rem; }
+  & > td[data-column="name"] { grid-column: 1/-1; }
+  & > td:is(.vehicles-actions-column,.bases-actions-column) { grid-column: 1/-1; }
+}
+table.bases-table:is([data-layout="cards"],[data-layout="narrow"]) > tbody > tr:not(.expanded-row,.expanded-row-sticky) {
+  & > td[data-column="name"] { order: -1; padding-inline-start: 2.25rem; color: var(--title); font-weight: 650; }
+  & > td[data-column="base_id"] { padding-inline-start: 0; }
+}
+table[data-layout]:not([data-layout="table"]) > thead > tr > th.sortable {
+  flex: 1 1 7rem;
+  justify-content: center;
+  text-align: center;
+  gap: .25rem;
+}
+table[data-layout]:not([data-layout="table"]) > thead > tr > th.sortable .sort-indicator { margin-inline: 0; }
+
+/* A pinned multi-line sort bar or expanded card can cover the next record. */
+table[data-layout]:not([data-layout="table"]) > thead > tr > th:is(.sortable,[tabindex],:has(button,input,select)),
+.bases-table-wrap .bases-table[data-layout]:not([data-layout="table"]) > tbody > tr.row-expanded { position: static; }
+.bases-table-wrap .bases-table[data-layout="table"] > tbody button {
+  scroll-margin-top: calc(5rem + var(--bases-header-height, 4rem));
+}
+table[data-layout="table"].bases-table > tbody > tr > td[data-column="owner"] { font-size: .8125rem; }
+table[data-layout]:not([data-layout="table"]) > tbody > tr > td:not([colspan]) { text-align: start; }
+table[data-layout]:not([data-layout="table"]).maps-overview-table > tbody > tr > td { background: transparent; }

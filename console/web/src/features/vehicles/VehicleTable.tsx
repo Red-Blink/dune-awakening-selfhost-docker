@@ -9,6 +9,7 @@ import { cachedInstanceNames, resolveInstanceNames } from "../maps/instanceNames
 import { sectorForWorldPoint } from "../liveMap/liveMapSectorGrid";
 import { friendlyMapName } from "../maps/mapNames";
 import { VehiclePermissionsTab } from "./VehiclePermissionsTab";
+import { VehiclePsuAugmentEditor } from "./VehiclePsuAugmentEditor";
 import { VehicleStorageOverlay } from "./VehicleStorageOverlay";
 
 const GLOBAL_COLUMNS = ["name", "type", "owner", "shared_with", "condition_percent", "fuel_percent", "location"];
@@ -200,15 +201,21 @@ function splitComponentName(name: string): { base: string; position: string | nu
   return match ? { base: match[1], position: `${match[2]} ${match[3]}` } : { base: name, position: null };
 }
 
-function renderComponent(module: VehicleModule, index: number) {
+function renderComponent(module: VehicleModule, index: number, vehicleId: string, onSaved?: () => void) {
   const percent = module.conditionPercent;
   const { base, position } = splitComponentName(module.name || "");
   return (
-    <div className="vehicles-component-card" key={`${module.templateId}-${index}`}>
+    <div className="vehicles-component-card" key={module.id || `${module.templateId}-${index}`}>
       <span className="vehicles-component-name">{base}{position && <span className="vehicles-component-position">{position}</span>}</span>
       {percent === null || percent === undefined
         ? <span className="vehicles-component-meta">{module.condition === null || module.condition === undefined ? "Durability not reported" : `${formatDurability(module.condition)} durability`}</span>
         : <><div className="vehicles-meter"><i style={{ width: `${Math.max(0, Math.min(100, Math.round(percent)))}%`, background: meterColor(percent) }} /></div><span className="vehicles-component-meta">{formatDurability(module.condition)} / {formatDurability(module.maxCondition)} · {Math.round(percent)}%{module.maxInferred ? " Estimated" : ""}</span></>}
+      {Boolean(module.augments?.length) && (
+        <div className="vehicles-component-meta">
+          <strong>Augments</strong> {module.augments?.map((augment) => augment.name).join(", ")}
+        </div>
+      )}
+      {module.canEditAugments && module.id && <VehiclePsuAugmentEditor vehicleId={vehicleId} module={{ ...module, id: module.id }} onSaved={onSaved} />}
     </div>
   );
 }
@@ -386,7 +393,9 @@ export function VehicleTable({
               onClick={(event) => { event.stopPropagation(); setStorageFor(vehicle); }}
             ><Boxes size={14} aria-hidden="true" /> View Contents</button>}
           </div>
-          {modules.length === 0 ? <p className="muted">No components fitted.</p> : <div className="vehicles-component-grid">{modules.map(renderComponent)}</div>}
+          {modules.length === 0 ? <p className="muted">No components fitted.</p> : <div className="vehicles-component-grid">
+            {modules.map((module, index) => renderComponent(module, index, id, onPermissionsSaved))}
+          </div>}
         </div>;
         // tabIndex=-1 makes this programmatically focusable (see the
         // expandedId effect above) without adding it to the normal Tab
