@@ -35,6 +35,8 @@ test("real PostgreSQL: giving an uncatalogued item stores volume_override as SQL
         stats jsonb not null,
         volume_override real
       );
+      create table dune.vehicles(id bigint primary key);
+      insert into dune.vehicles values (5001);
       insert into dune.inventories (id, actor_id, max_item_count) values (701, 5001, 10);
     `);
 
@@ -73,6 +75,8 @@ test("real PostgreSQL: giving an item WITH a declared volume stores that per-uni
         stats jsonb not null,
         volume_override real
       );
+      create table dune.vehicles(id bigint primary key);
+      insert into dune.vehicles values (5001);
       insert into dune.inventories (id, actor_id, max_item_count) values (701, 5001, 10);
     `);
 

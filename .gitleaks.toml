@@ -42,3 +42,13 @@
 # added defensively in an earlier revision without verifying this -- an
 # unverified assumption, not a fact, per this account's own review
 # discipline. Removed rather than kept "just in case."
+
+# The generic key detector mistakes "api" inside two public Rapier item IDs
+# for a credential label. Match the known lines in this generated file only.
+[[rules]]
+id = "generic-api-key"
+  [[rules.allowlists]]
+  condition = "AND"
+  paths = ['(^|/)runtime/data/item-durability\.json$']
+  regexTarget = "line"
+  regexes = ['(?m)^"(B1C4_Unique_Rapier1|UniqueRapier)",\r?$']

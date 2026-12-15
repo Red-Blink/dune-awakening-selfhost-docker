@@ -10,6 +10,7 @@ vi.mock("./PlayerDetailTab", () => ({ PlayerDetailTab: () => <div>Inventory</div
 vi.mock("./PlayerTeleportControls", () => ({ PlayerTeleportControls: () => <div>Teleport controls</div> }));
 
 const catalogRows = [
+  { id: "ScrapMetal", itemId: "ScrapMetal", name: "Salvaged Metal", category: "resources", source: "Resources", stackSize: 500, takesGrade: false },
   { id: "CopperIngot", itemId: "CopperIngot", name: "Copper Ingot", category: "resource", source: "Resources", stackSize: 500 },
   { id: "Sword", itemId: "Sword", name: "Sword", category: "weapons", source: "Weapons", stackSize: 1 },
   { id: "Mystery", itemId: "Mystery", name: "Mystery Item", category: "misc", source: "Misc" },
@@ -25,7 +26,7 @@ function deferred<T>() {
 }
 
 function adminElement(actionPlayerId: string, confirmAction: Confirm) {
-  return <CharacterAdminUI detail={{ player: { online_status: "Online" }, capabilities: {} }} fallback={{}}
+  return <CharacterAdminUI detail={{ player: { online_status: actionPlayerId ? "Online" : "Offline" }, capabilities: {} }} fallback={{}}
     dbPlayerId="1" actionPlayerId={actionPlayerId} playerName="Test Player" onError={vi.fn()} onRefresh={vi.fn()}
     onClose={vi.fn()} confirmAction={confirmAction} waitForTask={vi.fn().mockResolvedValue({ status: "succeeded" })}
     formatMutationResult={() => ""} restartGate={vi.fn()} />;
@@ -397,5 +398,44 @@ describe("One-off player reward forms (issue #453)", () => {
     await waitFor(() => expect(button.disabled).toBe(false));
     expect(input.value).toBe("4000000000");
     expect(select.value).toBe("0");
+  });
+});
+
+describe("resource grants", () => {
+  it("keeps the grade disabled in a queued resource edit and clears the draft on Add", async () => {
+    await openGiveItems();
+    await pick(/Salvaged Metal/);
+    typeQuantity("25");
+    fireEvent.click(addButton());
+    expect(quantityInput().value).toBe("1");
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const grade = document.querySelector(".playerAdmin_itemsTable tbody select") as HTMLSelectElement;
+    expect(grade).toBeDisabled();
+    expect(grade.value).toBe("0");
+  });
+
+  it.each(["synthetic", ""])("keeps a repeat grant ready across a capacity refusal for player %s", async action => {
+    const give = vi.spyOn(playersApi, "giveItems")
+      .mockResolvedValueOnce({ ok: true, results: [] })
+      .mockRejectedValueOnce(new Error("Not enough backpack volume"))
+      .mockResolvedValueOnce({ ok: true, results: [] });
+    await openGiveItems(action);
+    await pick(/Sword/);
+    fireEvent.change(gradeSelect(), { target: { value: "4" } });
+    await pick(/Salvaged Metal/);
+    expect(gradeSelect()).toBeDisabled();
+    expect(gradeSelect().value).toBe("0");
+    typeQuantity("1000");
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      await waitFor(() => expect(giveButton()).toBeEnabled());
+      fireEvent.click(giveButton());
+      await waitFor(() => expect(give).toHaveBeenCalledTimes(attempt));
+      await waitFor(() => expect(giveButton()).toBeEnabled());
+      expect(give.mock.calls[attempt - 1][1]).toEqual([expect.objectContaining({ itemId: "ScrapMetal", quantity: 1000, quality: 0 })]);
+      expect(quantityInput().value).toBe("1000");
+      expect(tile(/Salvaged Metal/).className).toMatch(/active/);
+    }
+    await pick(/Sword/);
+    expect(gradeSelect()).toBeEnabled();
   });
 });

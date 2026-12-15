@@ -5680,12 +5680,12 @@ test("container item add treats a max_item_count of zero as uncapped", async () 
   assert.equal(insertCalls(calls).length, 1);
 });
 
-test("container item add appends to the next free slot", async () => {
+test("container item add claims the highest free slot", async () => {
   const calls = [];
   const db = fakeContainerAddDb(calls, { containerRows: [CONTAINER_ADD_ROW], count: 8, maxPositionIndex: 7 });
   const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 });
-  assert.equal(insertCalls(calls)[0].values[4], 8);
-  assert.equal(result.added.positionIndex, 8);
+  assert.equal(insertCalls(calls)[0].values[4], 44);
+  assert.equal(result.added.positionIndex, 44);
 });
 
 test("container item add stays inside the slot grid after Give occupied the highest slot", async () => {
@@ -5697,16 +5697,16 @@ test("container item add stays inside the slot grid after Give occupied the high
   });
   const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 });
   const insertedPosition = insertCalls(calls)[0].values[4];
-  assert.equal(insertedPosition, 2, "Add must claim the lowest free in-range slot, not max(position_index)+1 = 45");
-  assert.equal(result.added.positionIndex, 2);
+  assert.equal(insertedPosition, 43, "Add must skip the occupied top slot");
+  assert.equal(result.added.positionIndex, 43);
   assert.ok(insertedPosition < 45, "Add must never write at or beyond max_item_count");
 });
 
-test("container item add starts an empty container at slot zero", async () => {
+test("container item add starts an empty container at the highest valid slot", async () => {
   const calls = [];
   const db = fakeContainerAddDb(calls, { containerRows: [CONTAINER_ADD_ROW], count: 0, maxPositionIndex: -1 });
   await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 });
-  assert.equal(insertCalls(calls)[0].values[4], 0);
+  assert.equal(insertCalls(calls)[0].values[4], 44);
 });
 
 // Issue #439: the add had no volume limit at all.
@@ -5824,7 +5824,7 @@ test("container item add never merges into an existing stack of the same templat
   assert.equal(insertCalls(calls).length, 1);
   assert.equal(calls.some((call) => /update\s+dune\.items/i.test(call.text)), false,
     "must not update an existing row");
-  assert.equal(insertCalls(calls)[0].values[4], 1);
+  assert.equal(insertCalls(calls)[0].values[4], 44);
 });
 
 test("container item add leaves a resource stack without invented durability", async () => {
@@ -6541,7 +6541,7 @@ test("inventory update verifies ownership then applies the validated column chan
       calls.push({ text, values });
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("from dune.actors a")) return { rows: [{ actor_id: 123, account_id: 44, controller_id: 55, player_state_id: 5, online_status: "Offline" }] };
-      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99 }] };
+      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, template_id: "AtreLMG1", quality_level: 0 }] };
       if (text.includes("pg_index")) return { rows: [{ name: "id" }] };
       if (text.includes("information_schema.columns")) return { rows: [{ name: "id" }, { name: "quality_level" }] };
       return { rows: [], rowCount: 1 };
@@ -6563,7 +6563,7 @@ test("inventory update strips template_id even if explicitly submitted", async (
       calls.push({ text, values });
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("from dune.actors a")) return { rows: [{ actor_id: 123, account_id: 44, controller_id: 55, player_state_id: 5, online_status: "Offline" }] };
-      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, stats: { FCustomizationStats: [[], {}], FItemStackAndDurabilityStats: [[], {}] } }] };
+      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, template_id: "AtreLMG1", quality_level: 0, stats: { FCustomizationStats: [[], {}], FItemStackAndDurabilityStats: [[], {}] } }] };
       if (text.includes("pg_index")) return { rows: [{ name: "id" }] };
       if (text.includes("information_schema.columns")) return { rows: [{ name: "id" }, { name: "template_id" }, { name: "quality_level" }] };
       return { rows: [], rowCount: 1 };
@@ -6583,7 +6583,7 @@ test("inventory update whitelists editable columns and rejects id, inventory_id,
       calls.push({ text, values });
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("from dune.actors a")) return { rows: [{ actor_id: 123, account_id: 44, controller_id: 55, player_state_id: 5, online_status: "Offline" }] };
-      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, stats: { FCustomizationStats: [[], {}], FItemStackAndDurabilityStats: [[], {}] } }] };
+      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, template_id: "AtreLMG1", quality_level: 0, stats: { FCustomizationStats: [[], {}], FItemStackAndDurabilityStats: [[], {}] } }] };
       if (text.includes("pg_index")) return { rows: [{ name: "id" }] };
       if (text.includes("information_schema.columns")) return { rows: [{ name: "id" }, { name: "inventory_id" }, { name: "template_id" }, { name: "stats" }, { name: "quality_level" }] };
       return { rows: [], rowCount: 1 };
@@ -6608,7 +6608,7 @@ test("inventory update repairs a specialization-crafted item to its stored 200 d
       calls.push({ text, values });
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("from dune.actors a")) return { rows: [{ actor_id: 123, account_id: 44, controller_id: 55, player_state_id: 5, online_status: "Offline" }] };
-      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, stats: { FItemStackAndDurabilityStats: [[], { CurrentDurability: 100, MaxDurability: 200 }] } }] };
+      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, template_id: "AtreLMG1", quality_level: 0, stats: { FItemStackAndDurabilityStats: [[], { CurrentDurability: 100, MaxDurability: 200 }] } }] };
       if (text.includes("pg_index")) return { rows: [{ name: "id" }] };
       if (text.includes("information_schema.columns")) return { rows: [{ name: "id" }, { name: "stats", data_type: "jsonb" }] };
       return { rows: [], rowCount: 1 };
@@ -6630,7 +6630,7 @@ test("inventory update uses DecayedMaxDurability when legacy MaxDurability is ze
       calls.push({ text, values });
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("from dune.actors a")) return { rows: [{ actor_id: 123, account_id: 44, controller_id: 55, player_state_id: 5, online_status: "Offline" }] };
-      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, stats: { FItemStackAndDurabilityStats: [[], { CurrentDurability: 100, MaxDurability: 0, DecayedMaxDurability: 200 }] } }] };
+      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, template_id: "AtreLMG1", quality_level: 0, stats: { FItemStackAndDurabilityStats: [[], { CurrentDurability: 100, MaxDurability: 0, DecayedMaxDurability: 200 }] } }] };
       if (text.includes("pg_index")) return { rows: [{ name: "id" }] };
       if (text.includes("information_schema.columns")) return { rows: [{ name: "id" }, { name: "stats", data_type: "jsonb" }] };
       return { rows: [], rowCount: 1 };
@@ -6669,7 +6669,7 @@ test("inventory update preserves the existing DecayedMaxDurability while changin
       calls.push({ text, values });
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("from dune.actors a")) return { rows: [{ actor_id: 123, account_id: 44, controller_id: 55, player_state_id: 5, online_status: "Offline" }] };
-      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, stats: { FCustomizationStats: [[], { color: "sand" }], FItemStackAndDurabilityStats: [[], { CurrentDurability: 50, DecayedMaxDurability: 80 }] } }] };
+      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, template_id: "AtreLMG1", quality_level: 0, stats: { FCustomizationStats: [[], { color: "sand" }], FItemStackAndDurabilityStats: [[], { CurrentDurability: 50, DecayedMaxDurability: 80 }] } }] };
       if (text.includes("pg_index")) return { rows: [{ name: "id" }] };
       if (text.includes("information_schema.columns")) return { rows: [{ name: "id" }, { name: "stats", data_type: "jsonb" }] };
       return { rows: [], rowCount: 1 };
@@ -6692,7 +6692,7 @@ test("inventory update treats explicit null durability values as not provided", 
       calls.push({ text, values });
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("from dune.actors a")) return { rows: [{ actor_id: 123, account_id: 44, controller_id: 55, player_state_id: 5, online_status: "Offline" }] };
-      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, stats: { FCustomizationStats: [[], {}], FItemStackAndDurabilityStats: [[], {}] } }] };
+      if (text.includes("where i.id = $1 and inv.actor_id = $2")) return { rows: [{ id: 99, template_id: "AtreLMG1", quality_level: 0, stats: { FCustomizationStats: [[], {}], FItemStackAndDurabilityStats: [[], {}] } }] };
       if (text.includes("pg_index")) return { rows: [{ name: "id" }] };
       if (text.includes("information_schema.columns")) return { rows: [{ name: "id" }, { name: "quality_level" }] };
       return { rows: [], rowCount: 1 };
@@ -6974,49 +6974,20 @@ test("storage give-multiple-items stores volume_override as NULL, not 0, for an 
   assert.equal(insert.values[volIdx], null, "volume_override must be stored as NULL for an uncatalogued item, not 0");
 });
 
-// DBA hat finding (Layer 2 audit, 2026-08-19): every existing volume/slot
-// test above stops the batch after item 1 (clamped or full), so item 2
-// never actually exercises the carried-forward currentVolume/currentCount
-// this function's round-trip fix relies on -- the arithmetic was correct
-// by inspection, but nothing proved it end-to-end across more than one
-// successful, non-terminal insert. This test's three items are chosen so
-// each later item's correct clamp/no-clamp outcome is only reachable if
-// the earlier items' consumption was genuinely carried forward in memory,
-// not left at its initial static value.
-test("storage give-multiple-items carries volume consumption forward across multiple successful inserts, not just a static initial reading", async () => {
+test("batch volume includes earlier planned stacks before any position read or insert", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
     storageRows: [{ id: 7, actor_id: 222, max_item_count: 5, max_item_volume: 10 }],
-    countRows: [{ count: 0 }],
-    volumeRows: [{ total_volume: 0 }],
-    insertedRowsSequence: [
-      { id: 701, template_id: "AzuriteOre", stack_size: 3, quality_level: 0, position_index: 4, inventory_id: 7 },
-      { id: 702, template_id: "PlantFiber", stack_size: 3, quality_level: 0, position_index: 3, inventory_id: 7 },
-      { id: 703, template_id: "SteelBar", stack_size: 1, quality_level: 0, position_index: 2, inventory_id: 7 }
-    ]
+    countRows: [{ count: 0 }], volumeRows: [{ total_volume: 0 }]
   });
-  const result = await giveMultipleItemsToBaseContainer(db, 16836, 42, {
-    items: [
-      { templateId: "AzuriteOre", quantity: 3, itemVolume: 2 }, // 3*2=6 of 10 -- fits fully
-      { templateId: "PlantFiber", quantity: 3, itemVolume: 1 }, // needs 3 of the remaining 4 -- fits fully ONLY if item 1's 6 carried forward
-      { templateId: "SteelBar", quantity: 2, itemVolume: 1 }    // needs 2 of the remaining 1 -- must clamp to 1 ONLY if items 1+2's combined 9 carried forward
-    ]
-  });
-  assert.equal(result.results[0].given, 3, "item 1 fits fully: 3*2=6 of 10");
-  assert.equal(result.results[0].clamped, false);
-  assert.equal(result.results[1].given, 3, "item 2 must see item 1's just-consumed 6 volume (not a stale 0) to correctly find room for all 3");
-  assert.equal(result.results[1].clamped, false);
-  assert.equal(result.results[2].given, 1, "item 3 must see items 1+2's combined 9 volume consumed, leaving only 1 of 10 -- clamped down from the requested 2");
-  assert.equal(result.results[2].clamped, true);
-  // Only ONE live count(*) and ONE live volume-sum query for the whole
-  // 3-item batch proves this is genuinely carried-forward in-memory state,
-  // not re-queried (and only coincidentally correct) per item.
-  const countCalls = calls.filter((call) => call.text.includes("count(*)::int"));
-  const volumeCalls = calls.filter((call) => call.text.includes("select template_id, stack_size, volume_override"));
-  assert.equal(countCalls.length, 1, "count(*) must run once for the whole batch, not once per item");
-  assert.equal(volumeCalls.length, 1, "the volume sum must run once for the whole batch, not once per item");
-  const inserts = calls.filter((call) => call.text.includes("insert into dune.items"));
-  assert.equal(inserts.length, 3, "all three items, including the clamped-but-nonzero third, are inserted");
+  await assert.rejects(giveMultipleItemsToBaseContainer(db, 16836, 42, { items: [
+    { templateId: "AzuriteOre", quantity: 3, itemVolume: 2 },
+    { templateId: "PlantFiber", quantity: 3, itemVolume: 1 },
+    { templateId: "SteelBar", quantity: 2, itemVolume: 1 }
+  ] }), /Nothing was given.*Item 3.*volume.*1 of 2/i);
+  assert.equal(calls.filter(call => call.text.includes("count(*)::int")).length, 1);
+  assert.equal(calls.filter(call => call.text.includes("select template_id, stack_size, volume_override")).length, 1);
+  assert.equal(calls.some(call => /select position_index|insert into dune.items/.test(call.text)), false);
 });
 
 // Same high-end position mitigation as the single-item give test above --
@@ -7080,120 +7051,25 @@ test("storage give-multiple-items rejects more than 50 distinct items", async ()
   );
 });
 
-// Never rejects (issue #347 follow-up): a batch stops -- rather than
-// throwing -- once one item hits the slot cap, since a slot-count limit
-// cannot be partially satisfied (one give always consumes exactly one
-// slot). Found during PR #349's own Layer 3 QA audit that a static
-// countRows fixture cannot distinguish "the batch correctly stops after
-// item 1 succeeds" from "every item is rejected identically, including
-// item 1" -- countRowsSequence lets count(*) reflect the just-inserted row
-// on the SECOND call, the same way real Postgres would see its own
-// transaction's prior write, so this test can actually prove item 1
-// succeeded before item 2 was stopped.
-test("storage give-multiple-items stops the batch (without throwing) when slot count is exhausted partway through", async () => {
-  const calls = [];
-  const db = fakeMutationDb(calls, {
-    storageRows: [{ id: 7, actor_id: 222, max_item_count: 1, max_item_volume: 0 }],
-    countRowsSequence: [{ count: 0 }, { count: 1 }],
-    insertedRowsSequence: [
-      { id: 701, template_id: "AzuriteOre", stack_size: 20, quality_level: 0, position_index: 2, inventory_id: 7 }
-    ]
-  });
-  const result = await giveMultipleItemsToBaseContainer(db, 16836, 42, {
-    items: [
-      { templateId: "AzuriteOre", quantity: 20 },
-      { templateId: "PlantFiber", quantity: 5 }
-    ]
-  });
-  assert.equal(result.ok, true);
-  assert.equal(result.results.length, 2, "every requested item appears in the response, attempted or not");
-  assert.equal(result.results[0].given, 20);
-  assert.equal(result.results[0].attempted, true);
-  assert.equal(result.results[1].given, 0);
-  assert.equal(result.results[1].attempted, true, "item 2 WAS attempted -- it tripped the slot cap on its own check");
-  assert.match(result.results[1].reason, /full by item slot count/);
-  // The real proof this is "partway," not "rejects everything": exactly one
-  // insert happened (item 1, AzuriteOre) before the second item's count
-  // check tripped the slot cap.
-  const inserts = calls.filter((call) => call.text.includes("insert into dune.items"));
-  assert.equal(inserts.length, 1, "item 1 must have actually been inserted before item 2 was stopped");
-});
-
-// The tautological-test counterpart this fix guards against: if the slot
-// cap trips on the FIRST item instead, zero inserts happen -- kept as its
-// own test so the "partway" test above can never be satisfied by an
-// implementation that stops everything from item 1.
-test("storage give-multiple-items stops the whole batch when the slot cap is already full before item 1", async () => {
-  const calls = [];
-  const db = fakeMutationDb(calls, {
-    storageRows: [{ id: 7, actor_id: 222, max_item_count: 1, max_item_volume: 0 }],
-    countRows: [{ count: 1 }]
-  });
-  const result = await giveMultipleItemsToBaseContainer(db, 16836, 42, {
-    items: [
-      { templateId: "AzuriteOre", quantity: 20 },
-      { templateId: "PlantFiber", quantity: 5 }
-    ]
-  });
-  assert.equal(result.ok, true);
-  assert.equal(result.results[0].given, 0);
-  assert.equal(result.results[0].attempted, true);
-  assert.equal(result.results[1].given, 0);
-  assert.equal(result.results[1].attempted, false, "item 2 was never even attempted -- item 1 already stopped the batch");
-  const inserts = calls.filter((call) => call.text.includes("insert into dune.items"));
-  assert.equal(inserts.length, 0, "no item should be inserted when the container was already full");
-});
-
-// Never rejects on volume either: an item that only partially fits is
-// clamped and given, and the batch stops there (per design -- once one
-// item does not fully fit, later items are not attempted).
-test("storage give-multiple-items clamps an item that only partially fits by volume, and stops the batch there", async () => {
-  const calls = [];
-  const db = fakeMutationDb(calls, {
-    storageRows: [{ id: 7, actor_id: 222, max_item_count: 30, max_item_volume: 5 }],
-    countRows: [{ count: 1 }],
-    // 5 max, 4 already used -> 1.0 remaining / 0.2 per-unit = 5 max fit,
-    // clamped down from the requested 20.
-    volumeRows: [{ total_volume: 4 }],
-    insertedRows: [{ id: 702, template_id: "AzuriteOre", stack_size: 5, quality_level: 0, position_index: 2, inventory_id: 7, volume_override: 0.2 }]
-  });
-  const result = await giveMultipleItemsToBaseContainer(db, 16836, 42, {
-    items: [
+for (const [scenario, maxSlots, occupied, volume, used, reason] of [
+  ["only the first item fits", 1, 0, 0, 0, /Item 2.*slots/],
+  ["already full", 1, 1, 0, 0, /Item 1.*slots/],
+  ["partial stack by volume", 30, 1, 5, 4, /Item 1.*volume.*5 of 20/],
+  ["no volume left", 30, 1, 5, 5, /Item 1.*volume.*0 of 20/]
+]) {
+  test("batch refuses before writing when " + scenario, async () => {
+    const calls = [];
+    const db = fakeMutationDb(calls, {
+      storageRows: [{ id: 7, actor_id: 222, max_item_count: maxSlots, max_item_volume: volume }],
+      countRows: [{ count: occupied }], volumeRows: [{ total_volume: used }]
+    });
+    await assert.rejects(giveMultipleItemsToBaseContainer(db, 16836, 42, { items: [
       { templateId: "AzuriteOre", quantity: 20, itemVolume: 0.2 },
       { templateId: "PlantFiber", quantity: 5, itemVolume: 0.1 }
-    ]
+    ] }), reason);
+    assert.equal(calls.some(call => /select position_index|insert into dune.items/.test(call.text)), false);
   });
-  assert.equal(result.ok, true);
-  assert.equal(result.results[0].requested, 20);
-  assert.equal(result.results[0].given, 5);
-  assert.equal(result.results[0].clamped, true);
-  assert.equal(result.results[1].given, 0);
-  assert.equal(result.results[1].attempted, false, "item 2 is not attempted once item 1 was clamped");
-  const inserts = calls.filter((call) => call.text.includes("insert into dune.items"));
-  assert.equal(inserts.length, 1, "the clamped item is still inserted, just at the smaller amount");
-});
-
-// Zero-fit within a batch: per explicit operator direction, this is
-// recorded as given: 0 and the batch stops there successfully -- it is
-// NOT a thrown error, even though nothing at all could be given for this
-// specific item.
-test("storage give-multiple-items records a zero-fit item as given: 0 and stops, without throwing", async () => {
-  const calls = [];
-  const db = fakeMutationDb(calls, {
-    storageRows: [{ id: 7, actor_id: 222, max_item_count: 30, max_item_volume: 5 }],
-    countRows: [{ count: 1 }],
-    volumeRows: [{ total_volume: 5 }]
-  });
-  const result = await giveMultipleItemsToBaseContainer(db, 16836, 42, {
-    items: [{ templateId: "AzuriteOre", quantity: 20, itemVolume: 0.2 }]
-  });
-  assert.equal(result.ok, true);
-  assert.equal(result.results[0].given, 0);
-  assert.equal(result.results[0].attempted, true);
-  assert.match(result.results[0].reason, /full by volume/);
-  const inserts = calls.filter((call) => call.text.includes("insert into dune.items"));
-  assert.equal(inserts.length, 0, "a zero-fit item must not be inserted as an empty/zero-size row");
-});
+}
 
 // Give/Fill/Give-Multiple base-container variants must refuse to guess an
 // inventory the same way delete-multiple/delete-all already do (see
@@ -7627,7 +7503,7 @@ test("player give-item splits a quantity above the item's catalog stack size", a
 // full quantity in one row; a clamp here is NEW behavior and must be loud in
 // the response message, because every player-give consumer (care packages,
 // the Players grant route, Discord) reports success from this result.
-test("player give-item clamped by free slots reports the shortfall in its own message", async () => {
+test("player give-item refuses a shortfall before any insert", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
     storageRows: [{ id: 7, actor_id: 123, max_item_count: 30, max_item_volume: 0 }],
@@ -7638,13 +7514,8 @@ test("player give-item clamped by free slots reports the shortfall in its own me
       { id: 692, template_id: "MelangeSpice", stack_size: 500, quality_level: 1, position_index: 3, inventory_id: 7 }
     ]
   });
-  const result = await giveItemToPlayer(db, 123, { templateId: "MelangeSpice", quantity: 1200 });
-  assert.equal(result.given, 1000);
-  assert.equal(result.requested, 1200);
-  assert.equal(result.clamped, true);
-  assert.match(String(result.message), /1[,]?000 of the requested 1[,]?200/, "the message itself must state the shortfall -- consumers display it verbatim");
-  const inserts = calls.filter((call) => call.text.includes("insert into dune.items"));
-  assert.equal(inserts.length, 2);
+  await assert.rejects(giveItemToPlayer(db, 123, { templateId: "MelangeSpice", quantity: 1200 }), /slot/i);
+  assert.equal(calls.filter(call => call.text.includes("insert into dune.items")).length, 0);
 });
 
 // L2 audit (Network/DBA/Security hats, converging finding): the 1,000-row runaway backstop
@@ -7674,32 +7545,20 @@ test("give-multiple-items completes realistic split entries in one batch and sha
   assert.ok(result.results.every((entry) => entry.attempted && !entry.clamped));
 });
 
-test("give-multiple-items shares the 1,000-row runaway backstop across the whole batch", async () => {
-  // Pathological batch: entry 1 needs 800 rows, entry 2 needs 400 -- only
-  // 200 remain in the SHARED budget (previously each entry had its own,
-  // allowing up to 50 x 1,000 rows in one transaction); entry 3 is never
-  // attempted, with a reason naming the cap rather than a full container.
+test("give-multiple-items shares the 1,000-row budget including uncatalogued items", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
     storageRows: [{ id: 7, actor_id: 222, max_item_count: 0, max_item_volume: 0 }],
-    countRows: [{ count: 1 }],
-    insertedRowsSequence: [{ id: 702, template_id: "MelangeSpice", stack_size: 500, quality_level: 0, position_index: 2, inventory_id: 7 }]
+    countRows: [{ count: 0 }]
   });
-  const result = await giveMultipleItemsToBaseContainer(db, 16836, 42, {
-    items: [
+  for (const second of [200000, 100000]) {
+    await assert.rejects(giveMultipleItemsToBaseContainer(db, 16836, 42, { items: [
       { templateId: "MelangeSpice", quantity: 400000 },
-      { templateId: "MelangeSpice", quantity: 200000 },
-      { templateId: "AzuriteOre", quantity: 5 }
-    ]
-  });
-  const inserts = calls.filter((call) => call.text.includes("insert into dune.items"));
-  assert.equal(inserts.length, 1000, "800 rows for entry 1 + 200 rows for entry 2 exhausts the shared backstop");
-  assert.equal(result.results[0].given, 400000);
-  assert.equal(result.results[0].clamped, false);
-  assert.equal(result.results[1].given, 100000, "entry 2 gets only the 200 rows left in the budget");
-  assert.equal(result.results[1].clamped, true);
-  assert.equal(result.results[2].attempted, false, "budget exhausted -- the batch stops");
-  assert.match(String(result.results[2].reason), /per-operation stack-row limit|stack-row/i, "the stop reason must name the cap, not claim the container is full");
+      { templateId: "MelangeSpice", quantity: second },
+      { templateId: "UncataloguedResource", quantity: 1 }
+    ] }), second === 200000 ? /Item 2.*1,000-row/ : /Item 3.*1,000-row/);
+  }
+  assert.equal(calls.some(call => /max\(position_index\)|insert into dune.items/.test(call.text)), false);
 });
 
 test("player give-item persists selected item grade", async () => {
@@ -7716,8 +7575,7 @@ test("player give-item persists selected item grade", async () => {
   assert.deepEqual(insert.values.slice(0, 5), [7, "WaterBottle_1", 3, 5, 0]); // position 0: lowest free in-range slot (L2 audit H-1 fix), no longer max+1
   const stats = JSON.parse(insert.values[5]);
   assert.deepEqual(stats.FCustomizationStats, [[], {}]);
-  assert.equal(stats.FItemStackAndDurabilityStats[1].CurrentDurability, 100);
-  assert.equal(stats.FItemStackAndDurabilityStats[1].MaxDurability, 100);
+  assert.deepEqual(stats.FItemStackAndDurabilityStats[1], {});
 });
 
 test("player give-item bumps standalone augment grade zero to grade one", async () => {
@@ -10228,6 +10086,7 @@ function fakeMutationDb(calls, fixtures = {}) {
   const db = {
     async query(text, values = []) {
       calls.push({ text, values });
+      if (text.includes("lower(p.building_type) = any($2::text[])") && text.includes("p.is_hologram = false")) return { rows: [{ id: values[0] }] };
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("to_regprocedure")) {
         const signature = String(values[0] || "");
@@ -12339,27 +12198,15 @@ test("a vehicle or unknown inventory has no building type and takes the item", a
   assert.equal(writesTo(calls).length, 1);
 });
 
-test("give-items skips refused items by name and keeps going with the rest of the batch", async () => {
+test("give-items names the first unacceptable item and refuses the whole batch", async () => {
   const calls = [];
-  const db = fakeMutationDb(calls, {
-    containerRows: [SAND_ROW],
-    countRows: [{ count: 1 }],
-    insertedRowsSequence: [insertedFor("SpiceSand"), insertedFor("MelangeSpice")]
-  });
-  const result = await giveMultipleItemsToBaseContainer(db, 16836, 42, {
-    items: [
-      { templateId: "SpiceSand", quantity: 5 },
-      { templateId: "Stone", quantity: 5 },
-      { templateId: "MelangeSpice", quantity: 5 }
-    ]
-  });
-  assert.equal(result.results.length, 3, "every requested item is still accounted for");
-  assert.deepEqual(result.skippedNotAccepted.map((entry) => entry.name), ["Granite Stone"]);
-  assert.equal(result.results[1].notAccepted, true);
-  assert.equal(result.results[1].given, 0);
-  assert.equal(result.results[1].clamped, false);
-  assert.equal(result.results[2].given, 5, "a refused item must not stop the batch");
-  assert.equal(writesTo(calls).length, 2);
+  const db = fakeMutationDb(calls, { containerRows: [SAND_ROW], countRows: [{ count: 1 }] });
+  await assert.rejects(giveMultipleItemsToBaseContainer(db, 16836, 42, { items: [
+    { templateId: "SpiceSand", quantity: 5 },
+    { templateId: "Stone", quantity: 5 },
+    { templateId: "MelangeSpice", quantity: 5 }
+  ] }), /Nothing was given.*Item 2.*Granite Stone/);
+  assert.equal(writesTo(calls).length, 0);
 });
 
 test("give-items reports no skippedNotAccepted when every item is accepted", async () => {

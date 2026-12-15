@@ -214,9 +214,7 @@ A Give Multiple Items request is checked as a whole before any item is granted. 
 before a write refuses the whole set (HTTP 400 `{ ok: false, error, failedIndex, results: [] }`, naming the item,
 nothing granted): an item name that is unknown or ambiguous (an unknown item id is not checked up front: it is written as it is, and a failure there is a write-time refusal), an event cosmetic, a Grade 0 physical schematic for an
 offline player, a graded or augmented item with no database actor ID, a bad item grade or augment grade, a quantity that is not an integer from 1 to 1000000, an item id or name in a form the write refuses, an augment
-that does not fit the item, and an augmented item for an online player. A write-time failure such as a full inventory
-returns HTTP 207 with one result per item. Later entries are still attempted. In the Console, the result names the
-items granted, and the draft retains failed entries and any quantities that remain to be granted. The player's online state is read when the
+that does not fit the item, and an augmented item for an online player. A backpack capacity refusal returns HTTP 400 with an empty results array before delivery. Database-only sets roll back together. A live game command can still fail after the check. HTTP 207 lists the individual outcomes, so check what was delivered before retrying. The player's online state is read when the
 request starts, again after the check and again before each augmented database grant (items without augments are not
 re-read). If the read after the check fails, the set is refused whole with the error's own 4xx or 5xx status (404 when the player
 is gone, 409 when it has no current actor ID, otherwise 503) and no `failedIndex`. A player who comes online before
