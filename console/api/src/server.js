@@ -34,6 +34,7 @@ import { createDb, hasExecutableStatement, isReadOnlySql, quoteIdentifier } from
 import * as duneDb from "./duneDb.js";
 import { audit, installAuditShutdownHooks, recordAdminHistory } from "./audit.js";
 import { createSecondFactorStore } from "./auth/secondFactorStore.js";
+import { secondFactorFailureMessage, secondFactorFailureReason } from "./auth/secondFactorFailure.js";
 import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
 import { createSessionRevalidator } from "./integrations/discord/sessionRevalidator.js";
 import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity, createOAuthTierResolver, buildAuthorizeUrl, oauthStateCookie, clearOAuthStateCookie, OAUTH_STATE_COOKIE, constantTimeStringEqual, oauthCallbackFailure } from "./integrations/discord/oauth.js";
@@ -263,9 +264,7 @@ const ENROLL_ALLOWED = new Set([
 // operator must upgrade, NOT delete) from genuine corruption, so the 503 text
 // can never instruct an operator to destroy valid 2FA state (store 's
 // SecondFactorVersionError exists precisely for this).
-export function secondFactorFailureReason(err) {
-  return err?.name === "SecondFactorVersionError" ? "second_factor_version" : "second_factor_unavailable";
-}
+export { secondFactorFailureReason };
 
 // `action` is parameterised: this was hardcoded to "auth.login", which
 // is why both credential routes hand-rolled their own copy of the ternary AND
@@ -274,10 +273,7 @@ export function secondFactorFailureReason(err) {
 // warning.
 function secondFactorUnavailable(res, loginUrl, req, err, action = "auth.login", detail = {}) {
   audit(config, loginUrl, action, { ok: false, ...detail, reason: secondFactorFailureReason(err) });
-  if (err?.name === "SecondFactorVersionError") {
-    return json(res, 503, { error: "This console's two-factor state was written by a NEWER console version. Do not delete runtime/generated/console-second-factor.json -- upgrade the console instead, then sign in again." });
-  }
-  return json(res, 503, { error: "Two-factor state on this console is unreadable, so sign-in is blocked. An operator with server access must inspect runtime/generated/console-second-factor.json -- restore it from backup, or remove it to re-enroll a fresh authenticator on the next password sign-in." });
+  return json(res, 503, { error: secondFactorFailureMessage(err) });
 }
 // Fresh proof of the Tier 3 credential from an ALREADY AUTHENTICATED session.
 //
