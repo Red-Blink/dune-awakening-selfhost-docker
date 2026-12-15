@@ -301,8 +301,8 @@ test("real PostgreSQL: a Mineral Vault refuses an item off its list and takes on
     await pool.query("alter table dune.inventories add column if not exists max_item_volume real");
     const before = await itemsIn(pool, CHEST_INVENTORY);
 
-    const added = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, SCRAP);
-    assert.deepEqual(added.skippedNotAccepted.map((entry) => entry.name), ["Salvaged Metal"]);
+    const added = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "SpiceSand", quantity: 5 });
+    assert.deepEqual(added.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
     assert.equal(added.added, undefined);
     const given = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "SpiceSand", quantity: 5 });
     assert.deepEqual(given.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
@@ -316,6 +316,12 @@ test("real PostgreSQL: a Mineral Vault refuses an item off its list and takes on
     assert.equal(accepted.skippedNotAccepted, undefined);
     assert.equal(accepted.added.templateId, "CopperBar");
     assert.equal((await itemsIn(pool, CHEST_INVENTORY)).length, before.length + 1);
+
+    // The game lists the tag Items.RawResources.Metal for this container as well
+    // as 15 ids, so ScrapMetal (a member of that tag, not one of the 15) goes in.
+    const scrap = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, SCRAP);
+    assert.equal(scrap.skippedNotAccepted, undefined, "ScrapMetal carries the metal tag the Mineral Vault accepts");
+    assert.equal(scrap.added.templateId, "ScrapMetal");
   });
 });
 

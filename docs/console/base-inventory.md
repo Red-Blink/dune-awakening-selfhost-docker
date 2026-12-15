@@ -782,6 +782,7 @@ container). Give, Give Multiple, Fill, and **Add Item to Container** check the i
 standalone Storage tab's Give and Fill run the same check, looking the container's building type up by its
 actor id; a vehicle has no building type and is never restricted.
 
+- **Mineral Vault (Ore):** accepts 15 listed ids and every item with the game tag `Items.RawResources.Metal` (14 items, such as ScrapMetal, ScrapIron and the ore rocks). The game's table lists both.
 - **Rules file:** per container, a list of item `ids` and gameplay `tags`; `tagMembers` lists the catalog
   items (`runtime/data/admin-items.json`) that carry each tag or a child of it. Ids compare
   case-insensitively. The file is read once and cached for the life of the Console process.
