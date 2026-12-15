@@ -23,10 +23,8 @@
 | Server login password secret | `runtime/secrets/server-login-password-secret.txt` | Plaintext (age-encryptable, opt-in -- see `age-secrets.md`) | 600 | Manual | Manual |
 | Username server login secret | `runtime/secrets/username-server-login-secret.txt` | Plaintext (age-encryptable, opt-in -- see `age-secrets.md`) | 600 | Manual | Manual |
 | Public directory JSON | `runtime/secrets/public-directory.json` | Plaintext JSON | 600 | Auto-managed | N/A |
-| Mentat bot adapter token | `arrakis-control-panel/data/acp.db` (bot repo path/filename unchanged as of this writing -- credential vars/paths are a separate, not-yet-done pass, see the bot repo's own `docs/env-var-compatibility.md`) | AES-256-GCM encrypted | 600 | Per-guild setup | Manual |
-| Mentat Discord bot token | `arrakis-control-panel/.env` (same caveat) | Plaintext env var | 600 | No (operator) | Via Discord portal |
 
-**Total: 11+ secrets in 2 repos, all plaintext files except the bot's SQLite encryption layer.** Three of these (server login password, username server login, and the hosted-bot OAuth client secret) can additionally be migrated to optional per-secret age-based envelope encryption -- see `age-secrets.md` -- while remaining plain flat files on disk otherwise; this is a real, shipped, opt-in mechanism, distinct from the single-vault-blob architecture this document evaluates as a candidate below.
+**Total: 9+ secrets, all plaintext files.** Three of these (server login password, username server login, and the hosted-bot OAuth client secret) can additionally be migrated to optional per-secret age-based envelope encryption -- see `age-secrets.md` -- while remaining plain flat files on disk otherwise; this is a real, shipped, opt-in mechanism, distinct from the single-vault-blob architecture this document evaluates as a candidate below.
 
 ### 1.2 How Secrets Are Loaded Today
 
@@ -72,7 +70,7 @@ Each secret is loaded independently. There's no unified secret store, no key hie
 | Encryption at rest | **Mandatory** | All secrets encrypted on disk |
 | Encryption in transit | **Low** | All secrets used within the same VM (localhost) |
 | PKI / CMK support | **Medium** | Asymmetric key pairs for signing (HMAC handoff #135 already uses symmetric) |
-| Multi-machine support | **Low** | Single R740 deployment today |
+| Multi-machine support | **Low** | Single-host deployment today |
 
 ### 2.2 Candidate Solutions
 
