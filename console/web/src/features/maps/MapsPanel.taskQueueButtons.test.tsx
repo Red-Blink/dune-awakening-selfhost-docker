@@ -442,7 +442,9 @@ it("waits for the selected map to start after switching it to Always On", async 
   // carry the old status; the warm-up poll (every 1.5 s) then fetches the new one. waitFor's default
   // 1 s ends before that poll, so wait for two poll periods.
   await waitFor(() => expect(screen.getByText("Waiting for map startup.").closest(".map-result-fading")).toBeTruthy(), { timeout: 3000 });
-});
+  // Real time passes in this test (the poll), so it gets a longer limit than the 5 s default: a slow host then
+  // fails on the assertion, not on a generic test timeout.
+}, 10000);
 
 it("collects run mode picks and saves them together from the changes bar", async () => {
   const api = stubMapsApi();
