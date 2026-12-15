@@ -128,6 +128,18 @@ beforeEach(() => {
   });
 });
 
+it("shows the stored offline FLS ID verbatim and a dash when no ID is available", async () => {
+  const offline = { ...bannedPlayer, online_status: "Offline", actual_online_status: "Offline", is_banned: false, funcom_id: "", fls_id: "00aBcDef123456" };
+  vi.mocked(playersApi.list).mockResolvedValue({
+    rows: [offline, { ...offline, character_name: "Other", actor_id: "83", fls_id: "", action_player_id: "42" }],
+    totalCount: 2, totalPlayers: 2, capabilities: { statusFilterApplied: true }
+  });
+  render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);
+  expect(await screen.findByRole("cell", { name: offline.fls_id })).toBeVisible();
+  const other = screen.getByText("Other").closest("tr");
+  expect(other?.querySelector('[data-column="fls_id"]')?.textContent).toBe("—");
+});
+
 it("opens PvP inside Players without continuing the hidden roster poll", async () => {
   vi.mocked(combatApi.history).mockResolvedValue({ supported: true, status: "recording", reason: "", selfOnly: false, recordingStartedAt: null, recordedSince: null, lastCapturedAt: null, leaderboard: [], recentKills: [] });
   render(<PlayersPanel onError={vi.fn()} renderCharacterAdmin={() => null} />);

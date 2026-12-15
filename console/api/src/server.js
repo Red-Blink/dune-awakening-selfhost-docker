@@ -1231,6 +1231,7 @@ async function handleApi(req, res) {
     return json(res, 200, result);
   }
   if (path === "/api/players") return dbJson(res, () => duneDb.listPlayers(db, {
+    includeShortFlsIds: true,
     q: url.searchParams.get("q") || "",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 50,
@@ -1241,12 +1242,13 @@ async function handleApi(req, res) {
     bannedFlsIds: bannedFlsIds(config.repoRoot)
   }), { "cache-control": "no-store" });
   if (path === "/api/players/online") return dbJson(res, () => duneDb.listPlayers(db, {
+    includeShortFlsIds: true,
     status: "online",
     page: url.searchParams.get("page") || 0,
     pageSize: url.searchParams.get("pageSize") || 200,
     bannedFlsIds: bannedFlsIds(config.repoRoot)
   }), { "cache-control": "no-store" });
-  if (path === "/api/players/search") return dbJson(res, () => duneDb.listPlayers(db, { q: url.searchParams.get("q") || "", bannedFlsIds: bannedFlsIds(config.repoRoot) }));
+  if (path === "/api/players/search") return dbJson(res, () => duneDb.listPlayers(db, { q: url.searchParams.get("q") || "", includeShortFlsIds: true, bannedFlsIds: bannedFlsIds(config.repoRoot) }));
   // Must stay above the /api/players/<id>/... routes further down, which would
   // otherwise capture "deleted-characters" as a player id.
   if (path === "/api/players/deleted-characters") return dbJson(res, () => duneDb.listDeletedCharacterAssets(db));

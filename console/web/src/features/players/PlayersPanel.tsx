@@ -486,6 +486,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
           if (col === "last_seen") return formatLastOnline(row);
           if (col === "total_playtime_seconds") return formatTotalPlaytime(row[col]);
           if (col === "map") return formatPlayerMap(row, instanceNames);
+          if (col === "fls_id") return <span data-no-translate>{formatCell(row[col]) || "—"}</span>;
           return formatCell(row[col]);
         }}
       />

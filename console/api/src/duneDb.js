@@ -1901,7 +1901,7 @@ const INTERNAL_GM_PLAYER_PAWN_ID = FUNCOM_GM_PERSONA.playerPawnId;
 // "Server".
 const SYSTEM_PERSONA_PAWN_IDS = [FUNCOM_GM_PERSONA, CARE_PACKAGE_SERVER_PERSONA, MESSAGE_OF_THE_DAY_PERSONA].map((persona) => persona.playerPawnId);
 
-export async function listPlayers(db, { status = "all", q = "", page = 0, pageSize = 50, sortColumn = "character_name", sortDirection = "asc", includeTotals = true, inactiveWeeks = null, bannedFlsIds = [], actorIds } = {}) {
+export async function listPlayers(db, { status = "all", q = "", page = 0, pageSize = 50, sortColumn = "character_name", sortDirection = "asc", includeTotals = true, inactiveWeeks = null, bannedFlsIds = [], actorIds, includeShortFlsIds = false } = {}) {
   if (!(await tableExists(db, "actors")) || !(await tableExists(db, "player_state"))) {
     return { ...unsupported("players", ["dune.actors", "dune.player_state"]), totalCount: 0, totalPlayers: 0 };
   }
@@ -1932,31 +1932,36 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
   const encryptedAccountColumns = await tableExists(db, "encrypted_accounts")
     ? await columnsFor(db, "encrypted_accounts")
     : new Set();
-  const canReadEncryptedAccounts = ["id", "user", "encrypted_funcom_id"]
-    .every((column) => encryptedAccountColumns.has(column)) &&
+  // "user" is stored directly, independently of the encrypted Funcom name.
+  const hasAccountUser = encryptedAccountColumns.has("id") && encryptedAccountColumns.has("user");
+  const canDecryptFuncomId = hasAccountUser && encryptedAccountColumns.has("encrypted_funcom_id") &&
     await functionExists(db, "dune.decrypt_user_data(bytea)");
-  const encryptedAccountsJoin = canReadEncryptedAccounts
-    ? `left join dune.encrypted_accounts ea on ea.id = a.owner_account_id
+  const accountJoin = hasAccountUser ? "left join dune.encrypted_accounts ea on ea.id = a.owner_account_id" : "";
+  const encryptedAccountsJoin = canDecryptFuncomId
+    ? `${accountJoin}
        left join lateral (
          select case
            when ea.encrypted_funcom_id is null or nullif(trim(coalesce(ac.funcom_id, '')), '') is not null then ''
            else coalesce(dune.decrypt_user_data(ea.encrypted_funcom_id), '')
          end as funcom_id
        ) decrypted_account on true`
-    : "";
-  const plainFlsId = "case when trim(coalesce(ac.\"user\", '')) ~ '^[A-Fa-f0-9]{15,64}$' then trim(ac.\"user\") else '' end";
-  const encryptedFlsId = canReadEncryptedAccounts
-    ? "case when trim(coalesce(ea.\"user\", '')) ~ '^[A-Fa-f0-9]{15,64}$' then trim(ea.\"user\") else '' end"
-    : "''";
-  const resolvedFlsId = canReadEncryptedAccounts
-    ? `coalesce(nullif(${plainFlsId}, ''), nullif(${encryptedFlsId}, ''), '')`
-    : plainFlsId;
-  const decryptedFuncomId = canReadEncryptedAccounts
+    : accountJoin;
+  // The roster can show the same 8-64 hex digits accepted by server transfer.
+  // Keep short IDs out of action routing, bans and internal player lookups.
+  const flsFrom = (alias, length) =>
+    `case when trim(${alias}."user") ~ '^[A-Fa-f0-9]{${length}}$' then trim(${alias}."user") end`;
+  const sources = hasAccountUser ? ["ac", "ea"] : ["ac"];
+  const stableIds = sources.map((alias) => flsFrom(alias, "15,64"));
+  const resolvedFlsId = `coalesce(${stableIds.join(", ")}, '')`;
+  const rosterFlsId = includeShortFlsIds
+    ? `coalesce(${[...stableIds, ...sources.map((alias) => flsFrom(alias, "8,14"))].join(", ")}, '')`
+    : resolvedFlsId;
+  const decryptedFuncomId = canDecryptFuncomId
     ? "coalesce(decrypted_account.funcom_id, '')"
     : "''";
   const plainFuncomId = "case when char_length(trim(coalesce(ac.funcom_id, ''))) between 1 and 180 and trim(coalesce(ac.funcom_id, '')) !~ '[[:cntrl:]]' then trim(ac.funcom_id) else '' end";
   const validDecryptedFuncomId = `case when char_length(trim(${decryptedFuncomId})) between 1 and 180 and trim(${decryptedFuncomId}) !~ '[[:cntrl:]]' then trim(${decryptedFuncomId}) else '' end`;
-  const resolvedFuncomId = canReadEncryptedAccounts
+  const resolvedFuncomId = canDecryptFuncomId
     ? `coalesce(nullif(${plainFuncomId}, ''), nullif(${validDecryptedFuncomId}, ''), '')`
     : plainFuncomId;
   const lastSeenSelect = await playerLastSeenSelect(db);
@@ -2043,7 +2048,7 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
     const fuzzySearchParameter = values.length;
     values.push(String(q));
     const exactIdParameter = values.length;
-    where += ` and (ps.character_name ilike $${fuzzySearchParameter} or ${resolvedFlsId} ilike $${fuzzySearchParameter} or a.id::text = $${exactIdParameter} or a.owner_account_id::text = $${exactIdParameter})`;
+    where += ` and (ps.character_name ilike $${fuzzySearchParameter} or ${rosterFlsId} ilike $${fuzzySearchParameter} or a.id::text = $${exactIdParameter} or a.owner_account_id::text = $${exactIdParameter})`;
   }
   if (actorIds) {
     values.push(actorIds);
@@ -2061,7 +2066,7 @@ export async function listPlayers(db, { status = "all", q = "", page = 0, pageSi
              coalesce(ps.character_name, '') as character_name,
              coalesce(ps.player_controller_id, 0) as player_controller_id,
              ${resolvedFuncomId} as funcom_id,
-             ${resolvedFlsId} as fls_id,
+             ${rosterFlsId} as fls_id,
              case
                when nullif(${resolvedFlsId}, '') is not null then ${resolvedFlsId}
                when a.owner_account_id is not null and a.owner_account_id <> 0 then a.owner_account_id::text
