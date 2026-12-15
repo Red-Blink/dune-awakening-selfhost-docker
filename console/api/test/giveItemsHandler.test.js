@@ -11,7 +11,7 @@ const HANNIVAR = ["ExplorationSuit_Choam_06_Unique_Mask", "ExplorationSuit_Choam
 const good = (n) => ({ itemId: HANNIVAR[n], quantity: 1, quality: 5, augments: ["T6_Augment_Ch5_Armor1"], augmentQuality: 5 });
 const targetOf = (online) => ({ online, actorId: 7001, actionId: "7001" });
 
-function rig({ body, onlineAnswers = [false], rateLimited = false, rereadThrows = false }) {
+function rig({ body, onlineAnswers = [false], rateLimited = false, rereadThrows = false, rereadError = null, actorIds = [] }) {
   const calls = { grants: [], json: [], audit: [], history: [], tasks: [], resolve: [] };
   let resolveCount = 0;
   const deps = {
@@ -19,10 +19,12 @@ function rig({ body, onlineAnswers = [false], rateLimited = false, rereadThrows 
     applyMutationRateLimit: () => !rateLimited,
     resolvePlayerGrantTarget: async (playerId) => {
       calls.resolve.push(playerId);
-      if (rereadThrows && calls.resolve.length === 2) throw new Error("database unavailable");
+      if ((rereadThrows || rereadError) && calls.resolve.length === 2) throw rereadError || new Error("database unavailable");
       const online = onlineAnswers[Math.min(resolveCount, onlineAnswers.length - 1)];
       resolveCount += 1;
-      return targetOf(online);
+      const target = targetOf(online);
+      const actorId = actorIds[resolveCount - 1];
+      return actorId === undefined ? target : { ...target, actorId };
     },
     task: (req, res, kind, name, payload) => { calls.tasks.push({ kind, name, payload }); return "task"; },
     json: (res, status, payload) => { calls.json.push({ status, payload }); return "json"; },
@@ -137,4 +139,26 @@ test("a failed re-read of the player's state after the plan refuses the set, gra
   assert.equal(rigged.calls.audit[0].data.ok, false);
   assert.equal(rigged.calls.history.length, 1);
   assert.equal(rigged.calls.history[0].result, "failed");
+});
+
+// A read that fails because the player is gone keeps its status (404); any other read failure is a server fault (503).
+test("a failed re-read keeps the error's own status, and answers 503 when it has none", async () => {
+  const gone = rig({ body: { items: [good(0)] }, rereadError: Object.assign(new Error("Player not found."), { statusCode: 404 }) });
+  await run(gone);
+  assert.equal(gone.calls.json[0].status, 404);
+  assert.equal(gone.calls.grants.length, 0);
+  assert.equal(gone.calls.audit.length, 1);
+  const down = rig({ body: { items: [good(0)] }, rereadThrows: true });
+  await run(down);
+  assert.equal(down.calls.json[0].status, 503);
+  assert.equal(Object.hasOwn(down.calls.json[0].payload, "failedIndex"), false);
+});
+
+// A character recreated between the two reads has a new actor id: the set is planned again against it, so no item is
+// written to the old actor.
+test("a changed actor id after the plan re-plans the set and grants to the new actor", async () => {
+  const rigged = rig({ body: { items: [good(0), good(1)] }, actorIds: [7001, 7002] });
+  await run(rigged);
+  assert.equal(rigged.calls.json[0].status, 200);
+  assert.deepEqual(rigged.calls.grants.map((grant) => grant.target.actorId), [7002, 7002]);
 });
