@@ -9,6 +9,12 @@ import { CURRENT_GAME_LOG_SCRIPT, appendBoundedOutput, buildDuneArgs, dockerCont
 import { redact } from "../src/redact.js";
 import { taskOperations } from "../src/tasks.js";
 
+test("player IDs use a 128 character limit and cannot start with an option or path prefix", () => {
+  const award = playerId => buildDuneArgs("adminAddXp", { playerId, amount: 1 });
+  for (const id of ["-x", ".player", "/player", "a".repeat(129)]) assert.throws(() => award(id), /Invalid player id/);
+  for (const id of ["a".repeat(128), "Test.Player-1#123", "*"]) assert.equal(award(id)[2], id);
+});
+
 test("passes the scheduled backup diagnostic log setting and preserves a bare disable", () => {
   const schedule = { time: "04:30", intervalHours: 24, keep: 7 };
   assert.deepEqual(buildDuneArgs("backupSystemAutoEnable", { ...schedule, includeDiagnosticLogs: true }),

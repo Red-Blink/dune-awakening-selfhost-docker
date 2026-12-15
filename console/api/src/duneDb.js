@@ -5,7 +5,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { redact } from "./redact.js";
-import { itemImagePath, isDirectCustomizationUnlock } from "./adminCatalog.js";
+import { canonicalCatalogItemId, itemImagePath, isDirectCustomizationUnlock } from "./adminCatalog.js";
 import { clampInt, writeJsonAtomic } from "./jsonStore.js";
 import { isFiefClaimPlaceable } from "./blueprintSafety.js";
 import { journeyCards, planJourneyChange } from "./duneDb/journeyProgress.js";
@@ -11930,23 +11930,18 @@ function maxStackSizeForTemplate(templateId) {
 // (every other container, and anything the Console cannot prove the game
 // refuses -- see typedContainerRules.js, which fails open). Whether the game keeps or
 // removes an item the database wrote into a restricted container is unverified.
-// The catalog lookup ignores case, like the engine and the database do: a case variant of a catalogued id is that
-// item, not an unknown one, so a tagged rule cannot let it through by failing open.
-let catalogLowerIds = null;
-function catalogKnowsItemId(id) {
-  const metadata = adminItemMetadata();
-  if (metadata.has(id)) return true;
-  if (!catalogLowerIds) catalogLowerIds = new Set([...metadata.keys()].map((key) => key.toLowerCase()));
-  return catalogLowerIds.has(id.toLowerCase());
+function containerTemplateId(value) {
+  return canonicalCatalogItemId(adminItemMetadata(), validateTemplateId(value));
 }
 
 function notAcceptedEntry(buildingType, templateId, typeName = "") {
   const id = String(templateId || "");
   const metadata = adminItemMetadata();
-  if (containerAcceptsItem(buildingType, id, undefined, { unknownItem: !catalogKnowsItemId(id) }).accepted) return null;
+  if (containerAcceptsItem(buildingType, id, undefined, { unknownItem: !metadata.has(id) }).accepted) return null;
   const name = metadata.get(id)?.name || id;
   const container = typeName || "this container";
-  return { templateId: id, name, reason: `${name} is not on the allowed-item list of ${container}.` };
+  const label = name === id ? name : `${name} (${id})`;
+  return { templateId: id, name, reason: `${label} is not on the allowed-item list of ${container}.` };
 }
 
 // The standalone Storage tab addresses a container by its actor id. A placeable
@@ -12164,7 +12159,7 @@ function volumeOverrideForInsert(itemVolumeNum) {
 export async function giveItemToStorage(db, storageId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 }) {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const target = intParam(storageId, "storage id", 1);
-  const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
+  const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
   const requestedQuantity = intParam(quantity, "quantity", 1, 1000000);
   const qualityLevel = normalizeStandaloneAugmentQuality(resolvedTemplate, intParam(quality, "quality", 0, 1000000));
   const augmentIds = validateAugmentIds(augments);
@@ -12310,7 +12305,7 @@ export async function giveItemToStorage(db, storageId, { itemName = "", itemId =
 // no base+placeable ownership chain to verify in the first place.
 export async function giveItemToBaseContainer(db, baseId, placeableId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 } = {}) {
   await requireCapability(await supportsStorageGiveItem(db), "Storage give-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
-  const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
+  const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
   const requestedQuantity = intParam(quantity, "quantity", 1, 1000000);
   const qualityLevel = normalizeStandaloneAugmentQuality(resolvedTemplate, intParam(quality, "quality", 0, 1000000));
   const augmentIds = validateAugmentIds(augments);
@@ -12393,7 +12388,7 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
 export async function fillItemToStorage(db, repoRoot, storageId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 }) {
   await requireCapability(await supportsStorageFillItem(db), "Storage fill-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
   const target = intParam(storageId, "storage id", 1);
-  const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
+  const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
   // quantity: 0 is the pre-existing "fill to capacity" sentinel -- an
   // explicit request with no specific target amount, distinct from a
   // positive quantity that might need CLAMPING to what fits (handled
@@ -12542,7 +12537,7 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
 // above is left unchanged.
 export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId, { itemName = "", itemId = "", templateId = "", quantity = 1, quality = 0, itemVolume = 0, augments = [], augmentQuality = 1 } = {}) {
   await requireCapability(await supportsStorageFillItem(db), "Storage fill-item requires compatible dune.inventories and dune.items insert columns including volume_override.");
-  const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
+  const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
   let stackSize = intParam(quantity, "quantity", 0, 1000000);
   const requestedQuantity = stackSize;
   const toCapacity = stackSize === 0;
@@ -12699,7 +12694,7 @@ export async function giveMultipleItemsToBaseContainer(db, baseId, placeableId, 
   // augment) -- capacity limits are a separate, no-longer-rejecting
   // concern handled inside the transaction below.
   const prepared = items.map((item) => {
-    const resolvedTemplate = validateTemplateId(item.templateId || item.itemId || item.itemName || "");
+    const resolvedTemplate = containerTemplateId(item.templateId || item.itemId || item.itemName || "");
     const requestedQuantity = intParam(item.quantity ?? 1, "quantity", 1, 1000000);
     const qualityLevel = normalizeStandaloneAugmentQuality(resolvedTemplate, intParam(item.quality ?? 0, "quality", 0, 1000000));
     const augmentIds = validateAugmentIds(item.augments || []);
@@ -15277,7 +15272,7 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
   );
   const target = intParam(baseId, "base id", 1);
   const container = intParam(placeableId, "container id", 1);
-  const resolvedTemplate = validateTemplateId(templateId || itemId || itemName);
+  const resolvedTemplate = containerTemplateId(templateId || itemId || itemName);
   const requestedQuantity = intParam(quantity, "quantity", 1, 1000000);
   // Per-item stack-limit adherence (issue #430): unlike Give/Fill, this
   // slot-grid path deliberately places exactly one row in one slot, so an

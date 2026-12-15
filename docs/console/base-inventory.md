@@ -396,6 +396,11 @@ single item renders as a bare icon.
 
 ## Adding items: Give, Give Multiple, and Fill
 
+Give, Give Multiple, Fill and Add match item IDs without regard to case and store the
+catalog spelling. For example, `scrapmetal` is stored as `ScrapMetal`. If an item is
+missing from the catalog, the existing container rules still apply. Where the rules
+allow it, the Console keeps the supplied spelling. Existing inventory rows stay unchanged.
+
 Storage containers only — the same allowlist restriction as deletion, one section down. The overlay's
 Give/Fill panel is offered whenever `group === "storage"`; it does not additionally require
 `deleteSafety.safe`, unlike every delete action on this page. See "Why Give/Fill do not require a stopped
