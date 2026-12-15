@@ -82,6 +82,7 @@
     "api/players.ts#playersApi.refillWater POST",
     "api/players.ts#playersApi.repairFactionReputation POST",
     "api/players.ts#playersApi.repairGear POST",
+    "api/players.ts#playersApi.repairItems POST",
     "api/players.ts#playersApi.repairLandsraadQuests POST",
     "api/players.ts#playersApi.repairLoginQueue POST",
     "api/players.ts#playersApi.repairThirdAbilitySlot POST",

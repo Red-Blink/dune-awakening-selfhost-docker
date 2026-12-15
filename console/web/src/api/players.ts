@@ -12,6 +12,14 @@ export type DungeonRun = {
 
 type PlayersListResult = { rows: Record<string, unknown>[]; totalCount: number; totalPlayers: number; onlineCount?: number; capabilities: Record<string, unknown>; reason?: string };
 
+export type InventoryRepairSummary = {
+  previewId: string;
+  stacks: number;
+  grades: number;
+  durability: number;
+  items: { id: string; name: string; stacks: number; grades: number; durability: number }[];
+};
+
 export type PlayerListSettings = {
   settings: { inactiveWeeks: number | null };
   defaults: { inactiveWeeks: number | null };
@@ -58,6 +66,10 @@ export const playersApi = {
     if (result.capabilities?.statusFilterApplied === false) return 0;
     return Number.isFinite(Number(result.totalCount)) ? Number(result.totalCount) : 0;
   },
+  previewInventoryRepair: (playerId: string) => api<InventoryRepairSummary>(`/api/players/${encodeURIComponent(playerId)}/repair-items`, { cache: "no-store" }),
+  repairItems: (playerId: string, previewId: string) => post<{ result: InventoryRepairSummary; backupCreated: boolean }>(`/api/players/${encodeURIComponent(playerId)}/repair-items`, {
+    confirmation: "REPAIR ITEMS", previewId
+  }),
   listSettings: () => api<PlayerListSettings>("/api/players/list-settings", { cache: "no-store" }),
   saveListSettings: (inactiveWeeks: number | null) => post<PlayerListSettings>("/api/players/list-settings", { inactiveWeeks }),
   profile: (playerId: string) => api<Record<string, unknown>>(`/api/players/${encodeURIComponent(playerId)}`),

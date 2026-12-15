@@ -898,6 +898,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   { method: "DELETE", pattern: /^\/api\/players\/[^/]+\/inventory\/[^/]+$/, action: "players:delete-item" },
   { method: "PATCH",  pattern: /^\/api\/players\/[^/]+\/inventory\/[^/]+$/, action: "players:edit-item" },
 
+  { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-items$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-gear$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-faction-reputation$/, action: "players:repair" },
   { method: "POST",   pattern: /^\/api\/players\/[^/]+\/repair-third-ability-slot$/, action: "players:repair" },

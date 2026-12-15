@@ -111,3 +111,31 @@ test("an augment that does not fit its item refuses the whole set before any gra
   assert.equal(outcome.status, 400);
   assert.equal(outcome.body.failedIndex, 1);
 });
+
+test("offline resource grants stay available at zero and online grants use the live route", () => {
+  for (const target of [OFFLINE, ONLINE]) {
+    const plan = planPlayerItemGrant(ctx, "7001", { itemId: "ScrapMetal", quality: 3 }, target);
+    assert.equal(plan.gradeIgnored, 3);
+    assert.equal(plan.databaseGrade, 0);
+    assert.equal(plan.payload.quality, 0);
+    assert.equal(Boolean(plan.usesDatabaseGrant), !target.online);
+  }
+});
+
+test("combined capacity refusal prevents the first live command in a mixed set", async () => {
+  let calls = 0;
+  const db = { query: async sql => {
+    if (sql.includes("from dune.inventories")) return { rows: [{ id: 5, max_item_count: 1, max_item_volume: 0 }] };
+    if (sql.includes("information_schema.columns")) return { rows: [] };
+    if (sql.includes("count(*)")) return { rows: [{ count: 0 }] };
+    throw new Error("Unexpected query");
+  } };
+  const outcome = await runGiveItemsSet({
+    ctx: { ...ctx, mockMode: false, db }, target: ONLINE, playerId: "7001",
+    items: [{ itemId: "ScrapMetal", quantity: 1 }, { itemId: "UniqueSword_05", quantity: 1, quality: 3 }],
+    grant: async () => { calls++; return { ok: true }; }
+  });
+  assert.equal(outcome.status, 400);
+  assert.match(outcome.body.error, /backpack slots/);
+  assert.equal(calls, 0);
+});

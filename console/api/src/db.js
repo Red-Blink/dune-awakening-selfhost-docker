@@ -215,8 +215,10 @@ export function createDb(config) {
     } catch (error) {
       try { await client.query("rollback"); } catch {}
       if (ranDdl) schemaCache.invalidate();
-      // `fn` also throws the console's own validation errors; those stay unmarked.
+      // `fn` also throws the console's own validation errors; those stay unmarked
+      // (and keep their 400 status when they carry one).
       const rethrown = new Error(redactDbError(error));
+      if (error?.severity === undefined && error?.statusCode === 400) rethrown.statusCode = 400;
       throw isBackendError(error) ? markBackendError(rethrown) : rethrown;
     } finally {
       client.release();

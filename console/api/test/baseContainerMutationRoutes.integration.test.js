@@ -363,54 +363,27 @@ test("real HTTP: give-items batches several real inserts in one call", async (t)
   });
 });
 
-// DBA hat finding (Layer 2 audit, 2026-08-19): the round-trip fix in
-// giveMultipleItemsToBaseContainer computes count/volume/position ONCE per
-// batch and tracks them in memory afterward -- correct by inspection, but
-// the give-items test above never proves it against a real Postgres
-// instance because both its items fit easily inside CHEST's real
-// max_item_volume (500) with no clamping at all. This test uses three
-// distinct fillable items chosen for real-catalog per-unit volumes clean
-// enough to keep the arithmetic exact (SteelBar 0.5, FremenComponent1 0.1,
-// T6RefinedResourceA 1.0 -- externally re-verified 2026-08-20, issue #440;
-// this test originally relied on all three being 1.0/unit, which the #440
-// fix corrected SteelBar and FremenComponent1 away from -- quantities below
-// were recomputed against the real values, not the old placeholder). The
-// seeded 500 ScrapMetal and 200 MagnetiteOre are normal game-created rows
-// with NULL overrides, so their catalog volumes now correctly consume 135
-// of the chest's 500 capacity before this batch starts (500*0.15 +
-// 200*0.3). The requested quantities below make the final clamp reachable
-// ONLY if both that initial volume and the earlier batch items are
-// genuinely carried forward in memory. Every requested quantity stays at or
-// under each item's curated 500 stack size, so no row splits into multiple
-// stacks here -- that behavior has its own dedicated coverage elsewhere.
-test("real HTTP: give-items correctly clamps a later item based on earlier items' real, carried-forward volume consumption", async (t) => {
-  await withServer(t, async ({ pool, getOutput, call }) => {
-    const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
+test("real HTTP: batch volume includes existing stacks and all preceding items", async t => {
+  await withServer(t, async ({ pool, call }) => {
+    const before = await itemsIn(pool, CHEST * 10);
+    // 500 capacity - 135 seeded - 50 steel - 30 components = 285 remaining.
+    const give = quantity => call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
       confirmation: "GIVE ITEMS TO STORAGE",
-      items: [
-        { itemId: "SteelBar", quantity: 100 },
-        { itemId: "FremenComponent1", quantity: 300 },
-        { itemId: "T6RefinedResourceA", quantity: 400 }
-      ]
+      items: [{ itemId: "SteelBar", quantity: 100 }, { itemId: "FremenComponent1", quantity: 300 },
+        { itemId: "T6RefinedResourceA", quantity }]
     });
-    assert.equal(status, 200, `unexpected status ${status}. Server output:\n${getOutput()}`);
-    assert.equal(body?.result?.ok, true);
-    const results = body.result.results;
-    // 500 remaining after the 135-volume seed; item 1 consumes 100*0.5=50.
-    assert.equal(results[0].given, 100, "item 1 fits fully after the seeded stacks' real 135 volume");
-    assert.equal(results[0].clamped, false);
-    // 365-50=315 remaining; item 2 consumes 300*0.1=30, well inside it.
-    assert.equal(results[1].given, 300, "item 2 sees item 1's just-inserted 50 volume and still fits fully");
-    assert.equal(results[1].clamped, false);
-    // 315-30=285 remaining; item 3 (1.0/unit) requests 400, clamps to 285.
-    assert.equal(results[2].given, 285, "item 3 sees the seeded 135 plus items 1+2's 80 volume and clamps to the real remaining 285");
-    assert.equal(results[2].clamped, true);
-    assert.equal(results[2].clampReason, "volume");
-
-    const rows = await itemsIn(pool, CHEST * 10);
-    assert.ok(rows.some((row) => row.template_id === "SteelBar" && Number(row.stack_size) === 100));
-    assert.ok(rows.some((row) => row.template_id === "FremenComponent1" && Number(row.stack_size) === 300));
-    assert.ok(rows.some((row) => row.template_id === "T6RefinedResourceA" && Number(row.stack_size) === 285));
+    const refusal = await give(400);
+    assert.equal(refusal.status, 400);
+    assert.match(refusal.body.error, /Nothing was given.*Item 3.*volume.*285 of 400/i);
+    assert.deepEqual(await itemsIn(pool, CHEST * 10), before);
+    const success = await give(285);
+    assert.equal(success.status, 200);
+    assert.deepEqual(success.body.result.results.map(r => [r.given, r.clamped]), [[100, false], [300, false], [285, false]]);
+    const after = await itemsIn(pool, CHEST * 10);
+    assert.equal(after.length, before.length + 3);
+    for (const [id, qty] of [["SteelBar", 100], ["FremenComponent1", 300], ["T6RefinedResourceA", 285]]) {
+      assert.ok(after.some(r => r.template_id === id && Number(r.stack_size) === qty));
+    }
   });
 });
 
@@ -521,5 +494,69 @@ test("real HTTP: an invalid base or container id 400s before any route-specific 
     });
     assert.equal(status, 400);
     assert.match(body?.error || "", /Invalid base or container ID/);
+  });
+});
+
+test("resource grades are ignored in storage, base, fill, batch and Add, with no writes for invalid grades", async t => {
+  await withServer(t, async ({ pool, call }) => {
+    const prefix = `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/`;
+    for (const [route, confirmation] of [
+      ["storage", "GIVE ITEM TO STORAGE"], ["give-item", "GIVE ITEM TO STORAGE"],
+      ["give-items", "GIVE ITEMS TO STORAGE"], ["fill-item", "FILL ITEM TO STORAGE"],
+      ["items", "ADD ITEM TO CONTAINER"]
+    ]) {
+      const path = route === "storage" ? `/api/storage/${CHEST}/give-item` : prefix + route;
+      const grant = quality => {
+        const item = { itemId: "ScrapMetal", quantity: 1, quality };
+        return call("POST", path, { confirmation, ...(route === "give-items" ? { items: [item] } : item) });
+      };
+      await pool.query("delete from dune.items where inventory_id=$1", [CHEST * 10]);
+      for (const grade of [6, -1]) assert.equal((await grant(grade)).status, 400, route);
+      assert.deepEqual(await itemsIn(pool, CHEST * 10), []);
+      const { status, body } = await grant(5);
+      assert.equal(status, 200, route);
+      assert.equal((route === "give-items" ? body.result.results[0] : body.result).gradeIgnored, 5, route);
+      const rows = await pool.query("select quality_level::int as grade from dune.items where inventory_id=$1", [CHEST * 10]);
+      assert.deepEqual(rows.rows, [{ grade: 0 }], route);
+    }
+  });
+});
+
+test("batch refusal #490 keeps existing rows, then a corrected retry delivers exactly once", async t => {
+  await withServer(t, async ({pool, call}) => {
+    const inv = CHEST * 10;
+    await pool.query("update dune.inventories set max_item_count=4, max_item_volume=0 where id=$1", [inv]);
+    const before = await itemsIn(pool, inv);
+    const grant = quantity => call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
+      confirmation: "GIVE ITEMS TO STORAGE", items: [
+        { itemId: "PlantFiber", quantity: 5 }, { itemId: "sCrApMeTaL", quantity }
+      ]
+    });
+    const refusal = await grant(501);
+    const unchanged = await itemsIn(pool, inv);
+    assert.deepEqual(unchanged, before, "a rejected split stack cannot leave the first item or part of the second");
+    assert.equal(refusal.status, 400);
+    assert.match(refusal.body.error, /Nothing was given.*Salvaged Metal.*slot/i);
+    const success = await grant(500);
+    assert.equal(success.status, 200);
+    assert.deepEqual(success.body.result.results.map(r => [r.templateId, r.requested, r.given, r.clamped, r.attempted]),
+      [["PlantFiber", 5, 5, false, true], ["ScrapMetal", 500, 500, false, true]]);
+    assert.equal("skippedNotAccepted" in success.body.result, false);
+    assert.deepEqual((await itemsIn(pool, inv)).map(r => [r.template_id, Number(r.stack_size)]),
+      [...before.map(r => [r.template_id, Number(r.stack_size)]), ["ScrapMetal", 500], ["PlantFiber", 5]]);
+  });
+});
+
+test("batch refusal #490 checks the whole set before the first insert even if a later item is disallowed", async t => {
+  await withServer(t, async ({pool, call}) => {
+    await pool.query("update dune.placeables set building_type='C4OreContainer_Placeable' where id=$1", [CHEST]);
+    const before = await itemsIn(pool, CHEST * 10);
+    const {status, body} = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
+      confirmation: "GIVE ITEMS TO STORAGE",
+      items: [{itemId: "ScrapMetal", quantity: 2}, {itemId: "PlantFiber", quantity: 1}]
+    });
+    assert.deepEqual(await itemsIn(pool, CHEST * 10), before);
+    assert.equal(status, 400);
+    assert.match(body.error, /Nothing was given.*(Plant Fiber|PlantFiber).*allowed/i);
   });
 });
