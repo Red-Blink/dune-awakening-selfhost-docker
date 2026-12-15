@@ -66,4 +66,30 @@ describe("failure text for a server refusal that mentions offline", () => {
   it("still says to make sure the player is online when delivery failed", () => {
     expect(playerAdmin_bulkItemFailure([{ ok: false, item: { itemName: "Hannivar Mask" }, error: "player not online" }])).toBe("Failed to grant Hannivar Mask. Make sure the player is online and try again.");
   });
+
+  it("keeps every offline rule the server states, in the forms it uses", () => {
+    const rules = [
+      "Faction changes require the player to be offline. Have the player log out fully, wait until their status is Offline, then apply the edit.",
+      "Repair gear requires the player to be offline so live state cannot overwrite the DB change",
+      "Player must be offline to unlock recipes.",
+      "Pre-augmented item grants require the player to be offline. Grade 0 items with no augments can be granted while the player is online. Item Grades 1-5 or Augment Grades 1-5 require the player to be offline."
+    ];
+    for (const text of rules) expect(playerAdmin_friendlyFailure(new Error(text), "Give Items", "Mara"), text).toBe(text);
+  });
+
+  it("still explains a sentence that only mentions offline as a delivery failure", () => {
+    const delivery = "Mara appears to be offline, so give items could not be delivered.";
+    const sentences = [
+      "Player is Offline. Vehicle spawn requires the player to be online.",
+      "Offline drag teleport requires the database function dune.admin_move_offline_player_to_partition. Online players are moved live.",
+      "Delivery requires an online session; the player went offline."
+    ];
+    for (const text of sentences) expect(playerAdmin_friendlyFailure(new Error(text), "Give Items", "Mara"), text).toBe(delivery);
+  });
+
+  it("keeps the server's sentence when the package message goes on through the Give Items failure text", () => {
+    const rule = "Pre-augmented item grants require the player to be offline.";
+    const bulk = playerAdmin_bulkItemFailure([{ ok: false, item: { itemName: "Hannivar Mask" }, error: rule }]);
+    expect(playerAdmin_friendlyFailure(new Error(bulk), "Give Items", "Mara")).toBe(`Failed to grant Hannivar Mask. ${rule}`);
+  });
 });
