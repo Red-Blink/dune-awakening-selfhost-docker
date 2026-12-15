@@ -40,12 +40,13 @@ async function emptyChest(pool) {
 }
 
 const CASES = [
-  { name: "one stack of a resource", request: { templateId: "ScrapMetal", quantity: 25 } },
-  { name: "a quantity that needs more than one stack", request: { templateId: "ScrapMetal", quantity: 4000 } },
-  { name: "a resource with an explicit quality", request: { templateId: "ScrapMetal", quantity: 7, quality: 3 } }
+  { name: "one stack of a resource", request: { templateId: "ScrapMetal", quantity: 25 }, rows: 1 },
+  // The catalog stack size of ScrapMetal is 500, so 4000 is 8 stacks. If that catalog entry changes, `rows` fails first.
+  { name: "a quantity that needs more than one stack", request: { templateId: "ScrapMetal", quantity: 4000 }, rows: 8 },
+  { name: "a resource with an explicit quality", request: { templateId: "ScrapMetal", quantity: 7, quality: 3 }, rows: 1 }
 ];
 
-for (const { name, request } of CASES) {
+for (const { name, request, rows } of CASES) {
   test(`real PostgreSQL: Storage give and base give store the same rows for ${name}`, async (t) => {
     await withDatabase(t, async (pool) => {
       const db = pgTransactionalDb(pool);
@@ -53,7 +54,7 @@ for (const { name, request } of CASES) {
       const viaBase = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, request);
       assert.equal(viaBase.skippedNotAccepted, undefined, "the base path accepts this item");
       const baseRows = await storedShape(pool);
-      assert.ok(baseRows.length > 0, "the base path stored something");
+      assert.equal(baseRows.length, rows, "the base path stored the expected number of stacks");
 
       await emptyChest(pool);
       const viaStorage = await giveItemToStorage(db, CHEST, request);
@@ -76,40 +77,48 @@ test("real PostgreSQL: a one-item batch stores what a single give stores", async
   });
 });
 
-// A database whose next statement after the first inserted item fails: the
-// failure lands in the middle of a give, with one row already written in the
-// transaction. Whatever the path, nothing may stay behind.
-function failingAfterFirstInsert(pool) {
+// A database whose statement after the Nth `insert into dune.items` fails: the failure lands in the middle of a give
+// (or of a batch), with N inserts already run in the transaction. Whatever the path, nothing may stay behind. `seen`
+// says whether the failure really fired, so a path that issues fewer inserts cannot pass without being tested.
+// The rollback itself is done by the transaction helper of test-support, as in the other integration suites: these
+// tests show that every write of a give goes through the transaction handle and that its error propagates.
+const INJECTED = "injected failure after an inserted row";
+function failingOnInsert(pool, nth) {
   const real = pgTransactionalDb(pool);
-  return {
+  const seen = { inserts: 0, fired: false };
+  const db = {
     query: real.query,
-    transaction: (fn) => real.transaction(async (tx) => {
-      let inserted = false;
-      return fn({
-        query: async (text, values) => {
-          if (inserted) throw new Error("injected failure after the first inserted row");
-          const result = await tx.query(text, values);
-          // Fail right after the insert ran: the row is in the transaction when the error lands.
-          if (String(text).includes("insert into dune.items")) { inserted = true; throw new Error("injected failure after the first inserted row"); }
-          return result;
+    transaction: (fn) => real.transaction(async (tx) => fn({
+      query: async (text, values) => {
+        if (seen.fired) throw new Error(INJECTED);
+        const result = await tx.query(text, values);
+        if (/insert\s+into\s+dune\.items/i.test(String(text))) {
+          seen.inserts += 1;
+          if (seen.inserts === nth) { seen.fired = true; throw new Error(INJECTED); }
         }
-      });
-    })
+        return result;
+      }
+    }))
   };
+  return { db, seen };
 }
 
 const PATHS = [
-  ["Storage give", (db) => giveItemToStorage(db, CHEST, { templateId: "ScrapMetal", quantity: 25 })],
-  ["base give", (db) => giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "ScrapMetal", quantity: 25 })],
-  ["base batch give", (db) => giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, { items: [{ templateId: "ScrapMetal", quantity: 25 }, { templateId: "ScrapMetal", quantity: 3 }] })]
+  ["Storage give", 1, (db) => giveItemToStorage(db, CHEST, { templateId: "ScrapMetal", quantity: 25 })],
+  ["Storage give of several stacks", 1, (db) => giveItemToStorage(db, CHEST, { templateId: "ScrapMetal", quantity: 4000 })],
+  ["base give", 1, (db) => giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "ScrapMetal", quantity: 25 })],
+  ["base batch give, first item", 1, (db) => giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, { items: [{ templateId: "ScrapMetal", quantity: 25 }, { templateId: "ScrapMetal", quantity: 3 }] })],
+  ["base batch give, second item", 2, (db) => giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, { items: [{ templateId: "ScrapMetal", quantity: 25 }, { templateId: "ScrapMetal", quantity: 3 }] })]
 ];
 
-for (const [label, run] of PATHS) {
-  test(`real PostgreSQL: a failure after the first inserted row rolls the ${label} back completely`, async (t) => {
+for (const [label, nth, run] of PATHS) {
+  test(`real PostgreSQL: a failure after inserted row ${nth} rolls the ${label} back completely`, async (t) => {
     await withDatabase(t, async (pool) => {
       await emptyChest(pool);
       const before = await storedShape(pool);
-      await assert.rejects(() => run(failingAfterFirstInsert(pool)), /injected failure|transaction/i);
+      const { db, seen } = failingOnInsert(pool, nth);
+      await assert.rejects(() => run(db), new RegExp(INJECTED));
+      assert.equal(seen.fired, true, `the ${label} issued ${nth} insert statements, so the failure was injected where intended (saw ${seen.inserts})`);
       assert.deepEqual(await storedShape(pool), before, "a failed give leaves no partial rows");
       const { rows } = await pool.query("select count(*)::int as n from dune.items where inventory_id = $1", [CHEST_INVENTORY]);
       assert.equal(rows[0].n, 0);
