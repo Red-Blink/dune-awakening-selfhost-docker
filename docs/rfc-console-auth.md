@@ -112,8 +112,7 @@ read-only Discord adapter** (`DISCORD_PLAYER_ROLE_IDS`/`DISCORD_MODERATOR_ROLE_I
 use the adapter's read-only Discord slash commands) and there is no shared
 source of truth or automatic sync between them. An operator running both
 must update both mappings by hand when a role assignment changes; revoking a
-role from one does not revoke it from the other
-([#620](https://github.com/Project-Arrakis/dune-awakening-selfhost-docker/issues/620)).
+role from one does not revoke it from the other.
 
 **What changes at sign-in.**
 

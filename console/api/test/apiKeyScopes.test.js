@@ -589,8 +589,8 @@ test("every level-excluded action is a real action", () => {
   }
 });
 
-// Regression coverage for the action-level key deny (eight-hats audit of the
-// v1.4.4 merge). Because a key session is synthesized as tier "owner", the
+// Regression coverage for the action-level key deny (found in an independent
+// review of the v1.4.4 merge). Because a key session is synthesized as tier "owner", the
 // policy engine is a no-op for keys and KEY_DENIED_ACTIONS is the SOLE barrier
 // on these actions -- an empty set or a dropped keyAllows() line ships green
 // otherwise. Both halves matter: keyAllows() (enforcement) AND scopeCatalog()
