@@ -63,7 +63,7 @@ export function playerAdmin_taskFailureMessage(task: Task) {
 
 // A refusal that states a rule ("... requires the player to be offline", "must be unlocked ... while the player is
 // offline") is a sentence to read as written. Only a live delivery failure means the player is offline.
-const OFFLINE_RULE = /\b(?:requires?|must)\b[^.]*\boffline\b/i;
+const OFFLINE_RULE = /\b(?:requires?|must)\b[^.]*\bto be (?:fully )?offline\b|\bmust be (?:fully )?offline\b|\bmust\b[^.]*\bwhile the player is offline\b/i;
 
 export function playerAdmin_friendlyFailure(error: unknown, actionName: string, playerName: string) {
   const text = friendlyInlineError(error);
