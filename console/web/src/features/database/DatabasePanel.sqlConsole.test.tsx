@@ -1,6 +1,6 @@
 import "@testing-library/jest-dom/vitest";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { databaseApi } from "../../api/database";
 import { DatabasePanel } from "./DatabasePanel";
 
@@ -40,6 +40,8 @@ describe("SQL Console Run Query", () => {
     window.localStorage.clear();
     vi.clearAllMocks();
   });
+
+  afterEach(() => { vi.useRealTimers(); });
 
   it("sends one request when Run Query is clicked twice before the first finishes", async () => {
     const pending = deferred();
@@ -94,6 +96,47 @@ describe("SQL Console Run Query", () => {
     expect(exportButton).toBeEnabled();
     fireEvent.click(run);
     await waitFor(() => expect(databaseApi.query).toHaveBeenCalledTimes(1));
+  });
+
+  it("does not start an export in the same tick as a query", async () => {
+    const pending = deferred();
+    vi.mocked(databaseApi.query).mockReturnValue(pending.promise as never);
+    const { run, exportButton } = await openConsole();
+    act(() => { run.click(); exportButton.click(); });
+    expect(databaseApi.query).toHaveBeenCalledTimes(1);
+    expect(databaseApi.export).not.toHaveBeenCalled();
+    await act(async () => { pending.resolve({ columns: [], rows: [] }); });
+  });
+
+  // The result of a statement with no rows hides itself after 5 seconds. A second statement started inside that
+  // window must not lose its own result to the first one's timer.
+  it("shows the result of a second statement that finishes after the first result's 5 seconds have passed", async () => {
+    const second = deferred();
+    vi.mocked(databaseApi.query)
+      .mockResolvedValueOnce({ columns: [], rows: [], rowCount: 1, command: "UPDATE" })
+      .mockReturnValueOnce(second.promise as never);
+    const { run } = await openConsole();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () => { run.click(); });
+    expect(screen.getByText(/Rows affected: 1/)).toBeInTheDocument();
+    await act(async () => { run.click(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => { second.resolve({ columns: [], rows: [], rowCount: 7, command: "UPDATE" }); });
+    expect(screen.getByText(/Rows affected: 7/)).toBeInTheDocument();
+  });
+
+  it("shows the error of a second statement that fails after the first result's 5 seconds have passed", async () => {
+    const second = deferred();
+    vi.mocked(databaseApi.query)
+      .mockResolvedValueOnce({ columns: [], rows: [], rowCount: 1, command: "UPDATE" })
+      .mockReturnValueOnce(second.promise as never);
+    const { run } = await openConsole();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await act(async () => { run.click(); });
+    await act(async () => { run.click(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    await act(async () => { second.reject(new Error("deadlock detected")); });
+    expect(screen.getByText(/deadlock detected/)).toBeInTheDocument();
   });
 
   it("keeps the SQL text and allows a retry after a failed run", async () => {
