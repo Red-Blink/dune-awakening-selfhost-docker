@@ -358,7 +358,8 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
   const selected = players.find((player) => String(player.actor_id || player.player_pawn_id || "") === selectedPlayer) || null;
   const onlinePlayers = players.filter((player) => String(player.online_status || "").toLowerCase() === "online");
   const grantPlayerId = manualPlayerId.trim() || String(selected?.action_player_id || "");
-  const manualGrantTargetName = String(selected?.character_name || grantPlayerId || "selected player");
+  // The confirmation must name who will actually receive the package: a typed Admin action ID overrides the list.
+  const manualGrantTargetName = manualPlayerId.trim() ? `${manualPlayerId.trim()} (typed Admin action ID)` : String(selected?.character_name || grantPlayerId || "selected player");
   const historyRows = carePackageHistoryRows(history).filter((row) => String(row.status || "").toLowerCase() !== "skipped").slice(0, 10);
   return <section className="panel">
     <div className="panel-title"><h2>Care Package</h2></div>
@@ -487,7 +488,7 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
         </> : <>
           <div className="action-line">
             <label className="compact-select">Package<select value={manualKit.id} onChange={(event) => setManualKitId(event.target.value)}>{config.kits.map((kit) => <option key={kit.id} value={kit.id}>{kit.name || "Name Required"}</option>)}</select></label>
-            <label className="package-player-select">Player<select className={selectedPlayer ? "package-player-selected-online" : ""} value={selectedPlayer} onChange={(event) => setSelectedPlayer(event.target.value)}>
+            <label className="package-player-select">Player<select className={selectedPlayer ? "package-player-selected-online" : ""} value={selectedPlayer} onChange={(event) => { setSelectedPlayer(event.target.value); setManualPlayerId(""); }}>
               <option value="">{onlinePlayers.length ? "Select player" : "No players are online"}</option>
               {onlinePlayers.map((player) => {
                 return <option className="package-player-option-online" key={String(player.actor_id || player.player_pawn_id || player.action_player_id)} value={String(player.actor_id || player.player_pawn_id || "")}>
