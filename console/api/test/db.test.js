@@ -12092,8 +12092,8 @@ test("listBases access=coowner excludes a player who also holds rank 1 on the ba
 
 // --- Type-restricted 1.6.0 storage containers (issue 1418) ------------------
 // Give, Fill and Add skip an item the container does not accept and name it in
-// skippedNotAccepted; nothing is written for it. Ore and Sand are fully
-// resolved (ids only). The tag-only rules fail open, because the Console has no
+// skippedNotAccepted; nothing is written for it. Sand is resolved by ids
+// only; Ore lists ids plus one tag. The tag-only rules fail open, because the Console has no
 // per-item tag data (see runtime/data/typed-container-rules.json).
 const ORE_ROW = { placeable_id: "42", inventory_id: 7, group_key: "storage", type_name: "Mineral Vault", building_type: "C4OreContainer_Placeable", max_item_count: 30, max_item_volume: 0 };
 const SAND_ROW = { ...ORE_ROW, type_name: "Sand Silo", building_type: "SandContainer_Placeable" };

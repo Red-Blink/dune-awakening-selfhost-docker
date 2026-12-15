@@ -788,7 +788,9 @@ actor id; a vehicle has no building type and is never restricted.
   case-insensitively. The file is read once and cached for the life of the Console process.
 - **Fails open** where the Console cannot prove the game refuses the item: an unreadable rules file (logged
   as a warning; every container accepts everything), a tag with no `tagMembers` entry, or an item id outside
-  the catalog on a container that lists a tag.
+  the catalog on a container that lists a tag. Item ids are compared ignoring case, so a case variant of a
+  catalogued id (`spicesand`) is that item and follows the item's rule; only an id the catalog does not know at all
+  is let through. This includes the Mineral Vault, which lists the metal tag since the 14 metal items were added.
 - **Response:** a refused item is reported in `skippedNotAccepted: [{ templateId, name, reason }]`, with
   `ok: true` and nothing changed. A single-item Give/Fill/Add returns `given: 0` (Give/Fill) and a
   "was not given/filled/added ... Nothing was changed." `message`; Give Multiple skips the refused rows
