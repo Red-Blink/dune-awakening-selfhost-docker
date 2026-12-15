@@ -310,6 +310,8 @@ test("real PostgreSQL: a Mineral Vault refuses an item off its list and takes on
     assert.deepEqual(batch.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
     const direct = await giveItemToStorage(db, CHEST, { templateId: "SpiceSand", quantity: 5 });
     assert.deepEqual(direct.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
+    const unknown = await giveItemToStorage(db, CHEST, { templateId: "FixtureCustomOre", quantity: 5 });
+    assert.deepEqual(unknown.skippedNotAccepted.map((entry) => entry.templateId), ["FixtureCustomOre"]);
     assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before, "a refused item must write nothing");
 
     const accepted = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "CopperBar", quantity: 5 });
@@ -333,13 +335,12 @@ test("real PostgreSQL: a Mineral Vault refuses an item off its list and takes on
   });
 });
 
-// A tagged rule lets through an id the catalog does not know (the Console cannot prove the game refuses it). The
-// catalog lookup must therefore ignore case, or a case variant of a refused id ("spicesand") would count as unknown
-// and be written into the container.
-test("real PostgreSQL: a case variant of a refused catalog id is refused by a Mineral Vault, and writes nothing", async (t) => {
+// The Components container still permits uncatalogued items. A catalogued ID
+// written in another case must follow its existing rule.
+test("real PostgreSQL: case variants of refused IDs write nothing to a Components container", async (t) => {
   await withDatabase(t, async (pool) => {
     const db = pgTransactionalDb(pool);
-    await pool.query("update dune.placeables set building_type = 'C4OreContainer_Placeable' where id = $1", [CHEST]);
+    await pool.query("update dune.placeables set building_type = 'C4ComponentsContainer_Placeable' where id = $1", [CHEST]);
     await pool.query("alter table dune.items add column if not exists volume_override real");
     await pool.query("alter table dune.inventories add column if not exists max_item_volume real");
     const before = await itemsIn(pool, CHEST_INVENTORY);

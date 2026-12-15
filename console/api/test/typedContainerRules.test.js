@@ -31,7 +31,7 @@ const GAME_TABLE = {
 };
 
 test("the data file matches the game's allowed-item table", () => {
-  assert.deepEqual(data.containers, GAME_TABLE);
+  assert.deepEqual(Object.fromEntries(Object.entries(data.containers).map(([type, { ids, tags }]) => [type, { ids, tags }])), GAME_TABLE);
 });
 
 // Pinned so a regenerated member list that loses or gains items is a visible,
@@ -76,10 +76,13 @@ test("a few known members sit under the right tags", () => {
   assert.ok(!data.tagMembers["Items.Ammo"].includes("Stone"));
 });
 
-test("the data file holds ids and tag names only", () => {
+test("the data file holds ids, tags and the Mineral Vault's explicit matching policy", () => {
   assert.deepEqual(Object.keys(data).sort(), ["containers", "description", "tagMembers"]);
   for (const ids of Object.values(data.tagMembers)) for (const id of ids) assert.match(id, /^[A-Za-z0-9_]+$/);
-  for (const entry of Object.values(data.containers)) assert.deepEqual(Object.keys(entry).sort(), ["ids", "tags"]);
+  for (const [type, entry] of Object.entries(data.containers)) {
+    assert.deepEqual(Object.keys(entry).sort(), type === "OreContainer_Placeable" ? ["allowUnknownItems", "ids", "tags"] : ["ids", "tags"]);
+  }
+  assert.equal(data.containers.OreContainer_Placeable.allowUnknownItems, false);
 });
 
 test("every listed item id is a catalog item, except the one the catalog does not carry yet", () => {
@@ -139,13 +142,15 @@ test("the tagged containers accept their tag members and listed ids as real matc
   }
 });
 
-test("an id outside the catalog fails open on a tagged container, but not on Sand", () => {
-  for (const type of ["SchematicContainer_Placeable", "OreContainer_Placeable", "ComponentsContainer_Placeable", "MedicalContainer_Placeable", "AmmoContainer_Placeable"]) {
+test("an id outside the catalog is refused by the Mineral Vault and Sand Silo", () => {
+  for (const type of ["SchematicContainer_Placeable", "ComponentsContainer_Placeable", "MedicalContainer_Placeable", "AmmoContainer_Placeable"]) {
     const verdict = containerAcceptsItem(type, "NotInTheCatalog", undefined, { unknownItem: true });
     assert.equal(verdict.accepted, true, type);
     assert.equal(verdict.failOpen, true, type);
   }
-  assert.equal(containerAcceptsItem("SandContainer_Placeable", "NotInTheCatalog", undefined, { unknownItem: true }).accepted, false);
+  for (const type of ["OreContainer_Placeable", "SandContainer_Placeable"]) {
+    assert.equal(containerAcceptsItem(type, "NotInTheCatalog", undefined, { unknownItem: true }).accepted, false, type);
+  }
 });
 
 test("a tag without members is unresolved and fails open", () => {
