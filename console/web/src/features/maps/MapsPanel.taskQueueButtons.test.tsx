@@ -438,7 +438,10 @@ it("waits for the selected map to start after switching it to Always On", async 
   expect(await screen.findByText("Waiting for map startup.")).toBeVisible();
   runtime(true);
   fireEvent(window, new Event("focus"));
-  await waitFor(() => expect(screen.getByText("Waiting for map startup.").closest(".map-result-fading")).toBeTruthy());
+  // The focus refresh shares a status request that is already in flight, and that request can still
+  // carry the old status; the warm-up poll (every 1.5 s) then fetches the new one. waitFor's default
+  // 1 s ends before that poll, so wait for two poll periods.
+  await waitFor(() => expect(screen.getByText("Waiting for map startup.").closest(".map-result-fading")).toBeTruthy(), { timeout: 3000 });
 });
 
 it("collects run mode picks and saves them together from the changes bar", async () => {
