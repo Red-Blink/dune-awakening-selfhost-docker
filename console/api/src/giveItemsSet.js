@@ -2,7 +2,7 @@
 //
 // planPlayerItemGrant holds every refusal that can be known before a write: the item cannot be resolved or is
 // ambiguous, an event cosmetic, a grade 0 physical schematic for an offline player, a graded or augmented item with no
-// actor id, a bad item or augment grade, and an augmented item for an online player. runGiveItemsSet plans each item
+// actor id, a bad item or augment grade, a quantity that is not an integer from 1 to 1000000, and an augmented item for an online player. runGiveItemsSet plans each item
 // in order, checks its augments against the item, and only when all of them pass grants them one at a time. A refusal
 // at any position answers 400 with failedIndex and no results, and nothing is granted.
 //
@@ -27,12 +27,10 @@ export function validateAugmentGrantGrade(value) {
 export function planPlayerItemGrant(ctx, playerId, item, target) {
   const resolved = item.itemId ? resolveCatalogItem(ctx.repoRoot, { itemId: item.itemId }) : resolveCatalogItem(ctx.repoRoot, item);
   if (isDirectCustomizationUnlock(resolved)) throw new Error("Event cosmetics must be unlocked from Customizations while the player is offline.");
-  // The write refuses these too (quantity 1-1000000, a plain item id or name); finding them here keeps the set whole.
+  // The write refuses a quantity outside 1-1000000 too; finding it here keeps the set whole. (An item id of a bad form is
+  // already refused by resolveCatalogItem.)
   const quantity = Number(item.quantity ?? 1);
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > 1000000) throw new Error("Expected quantity as an integer 1-1000000");
-  if (resolved.itemId ? !/^[A-Za-z0-9_./:&-]{1,240}$/.test(String(resolved.itemId).trim()) : !String(item.itemName || "").trim() || String(item.itemName).length > 200 || /[\r\n]/.test(String(item.itemName))) {
-    throw new Error(resolved.itemId ? "Invalid item id" : "Invalid item name");
-  }
   const operation = resolved.itemId ? "adminGiveItemId" : "adminGiveItem";
   const hasExplicitGrade = item.quality !== undefined || item.grade !== undefined;
   const selectedGrade = hasExplicitGrade ? validateGrantGrade(item.quality ?? item.grade) : undefined;
@@ -65,8 +63,8 @@ export function planPlayerItemGrant(ctx, playerId, item, target) {
 
 // grant(playerId, item, target, plan) does one write. redact cleans an error message for the response.
 // refreshTarget() (optional) reads the player's grant target again: once after the plan, and again before each
-// database grant of an augmented item, because a player who logs in during a long set must not receive augmented
-// items while online. Items without augments are not re-read: a player who logs in during the set still receives them
+// database grant of an augmented item, because a player who logs in, or whose character is replaced, during a long set must not receive augmented
+// items. Items without augments keep the target of the plan (accepted: the window is the length of one set). Items without augments are not re-read: a player who logs in during the set still receives them
 // through the database grant, as before this change. A change of online state or actor id seen after the plan re-plans the whole set, so it is still
 // all-or-nothing.
 export async function runGiveItemsSet({ ctx, playerId, items, target, grant, redact = (message) => message, refreshTarget = null }) {

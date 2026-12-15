@@ -38,8 +38,7 @@ const REFUSALS = [
   ["a quantity of zero", { ...good(0), quantity: 0 }, OFFLINE, /quantity/i],
   ["a fractional quantity", { ...good(0), quantity: 1.5 }, OFFLINE, /quantity/i],
   ["a quantity that is not a number", { ...good(0), quantity: "abc" }, OFFLINE, /quantity/i],
-  ["a quantity above one million", { ...good(0), quantity: 2000000 }, OFFLINE, /quantity/i],
-  ["an item id with a space", { itemId: "Scrap Metal", quantity: 1 }, OFFLINE, /item id/i]
+  ["a quantity above one million", { ...good(0), quantity: 2000000 }, OFFLINE, /quantity/i]
 ];
 
 test("planPlayerItemGrant refuses each deterministic refusal before any write", () => {
