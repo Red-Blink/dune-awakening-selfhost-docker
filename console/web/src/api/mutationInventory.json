@@ -104,8 +104,12 @@
     "api/vehicles.ts#vehiclesApi.transferToSystemCustodian POST",
     "api/webhooks.ts#webhooksApi.test POST",
     "api/worldData.ts#worldDataApi.storageGiveItem POST",
+    "features/auth/TotpSetupScreen.tsx#TotpSetupScreen.cancel POST",
     "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleDeleteSelected DELETE",
-    "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleDeleteSingle DELETE"
+    "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleDeleteSingle DELETE",
+    "features/settings/SettingsPanel.tsx#SettingsPanel.disableTwoFactor POST",
+    "features/settings/SettingsPanel.tsx#SettingsPanel.enableTwoFactor POST",
+    "features/settings/SettingsPanel.tsx#SettingsPanel.regenerateRecoveryCodes POST"
   ],
   "settings": [
     "api/addons.ts#addonTestingApi.setEnabled POST",
@@ -195,7 +199,7 @@
     "features/settings/SettingsPanel.tsx#SettingsPanel.changeWebPort POST"
   ],
   "workflow": [
-    "App.tsx#App.login POST",
+    "App.tsx#App.afterTotpSetup POST",
     "App.tsx#App.logoutAfterPasswordChange POST",
     "api/addons.ts#addonTestingApi.approve POST",
     "api/addons.ts#addonTestingApi.bridge POST",
@@ -244,6 +248,8 @@
     "api/updates.ts#updatesApi.qaLogin POST",
     "api/updates.ts#updatesApi.qaLogout POST",
     "components/SetupWizard.tsx#SetupWizard.uploadArchive POST",
+    "features/auth/TotpSetupScreen.tsx#TotpSetupScreen POST",
+    "features/auth/TotpSetupScreen.tsx#TotpSetupScreen.confirm POST",
     "features/backups/BackupsPanel.tsx#BackupsPanel.uploadSystemBackup POST",
     "features/blueprints/BlueprintsPanel.tsx#BlueprintsPanel.handleImport POST",
     "features/blueprints/CommunityBlueprintBrowser.tsx#CommunityBlueprintBrowser.install POST",
