@@ -322,6 +322,32 @@ test("real PostgreSQL: a Mineral Vault refuses an item off its list and takes on
     const scrap = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, SCRAP);
     assert.equal(scrap.skippedNotAccepted, undefined, "ScrapMetal carries the metal tag the Mineral Vault accepts");
     assert.equal(scrap.added.templateId, "ScrapMetal");
+
+    // Give and the standalone Storage give take a metal-tag item the same way.
+    const before2 = (await itemsIn(pool, CHEST_INVENTORY)).length;
+    const givenScrap = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "ScrapMetal", quantity: 5 });
+    assert.equal(givenScrap.skippedNotAccepted, undefined);
+    const storedScrap = await giveItemToStorage(db, CHEST, { templateId: "ScrapMetal", quantity: 5 });
+    assert.equal(storedScrap.skippedNotAccepted, undefined);
+    assert.ok((await itemsIn(pool, CHEST_INVENTORY)).length > before2, "both gives wrote a row");
+  });
+});
+
+// A tagged rule lets through an id the catalog does not know (the Console cannot prove the game refuses it). The
+// catalog lookup must therefore ignore case, or a case variant of a refused id ("spicesand") would count as unknown
+// and be written into the container.
+test("real PostgreSQL: a case variant of a refused catalog id is refused by a Mineral Vault, and writes nothing", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await pool.query("update dune.placeables set building_type = 'C4OreContainer_Placeable' where id = $1", [CHEST]);
+    await pool.query("alter table dune.items add column if not exists volume_override real");
+    await pool.query("alter table dune.inventories add column if not exists max_item_volume real");
+    const before = await itemsIn(pool, CHEST_INVENTORY);
+    const added = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "spicesand", quantity: 5 });
+    assert.deepEqual(added.skippedNotAccepted.map((entry) => entry.templateId), ["spicesand"]);
+    const given = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "SPICESAND", quantity: 5 });
+    assert.deepEqual(given.skippedNotAccepted.map((entry) => entry.templateId), ["SPICESAND"]);
+    assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before, "a refused item must write nothing");
   });
 });
 
