@@ -1174,7 +1174,7 @@ export function App() {
     ) : (
       <div className="login-password-fields">
         <NamedInput type="password" id="login-admin-password" name="login-admin-password" aria-label="Admin password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Admin Password" />
-        <button type="submit" className="login-primary-button">Sign In</button>
+        <button type="submit" className="login-submit-button">Sign In</button>
       </div>
     );
     return (
