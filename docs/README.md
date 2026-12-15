@@ -70,6 +70,8 @@ by nature, so it gets its own.
 
 ## Console (`console/api`, `console/web`)
 
+- [interface-design.md](console/interface-design.md) — Current. Layout, shared controls, accessibility and browser verification for the Console.
+
 - [API-REFERENCE.md](console/API-REFERENCE.md) — Current. Full HTTP API reference for every console endpoint.
 - [authentication-upgrade-guide.md](console/authentication-upgrade-guide.md) — Current. **Start here if you already run the console.** How to turn on password + authenticator-app sign-in on an existing install: what to prepare, what each step looks like on screen, how to manage it afterwards, and what to do when something goes wrong.
 - [two-factor-recovery.md](console/two-factor-recovery.md) — Current. The lockout cases for authenticator sign-in, including the host-side reset when both the phone and the recovery codes are gone.

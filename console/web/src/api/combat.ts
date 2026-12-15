@@ -2,7 +2,7 @@ import { api } from "./client";
 
 export type CombatStats = {
   controllerId: string; name: string; kills: number; deaths: number;
-  selfDeaths: number; otherDeaths: number; unknownDeaths: number; kd: number | null;
+  selfDeaths: number; otherDeaths: number; npcDeaths?: number; unknownDeaths: number; kd: number | null;
 };
 export type CombatRowLimit = 10 | 20 | 50 | "all";
 export type CombatRowOptions = { leaderboardLimit: CombatRowLimit; killsLimit: CombatRowLimit };
@@ -15,6 +15,7 @@ export type CombatHistory = {
   reason: string; selfOnly: boolean; recordingStartedAt: string | null;
   recordedSince: string | null; lastCapturedAt: string | null;
   leaderboard: CombatStats[]; recentKills: CombatKill[];
+  recentNpcDeaths?: Pick<CombatKill, "id" | "time" | "map">[];
 };
 export const combatApi = {
   history: (controllerId?: string, options?: CombatRowOptions) => {

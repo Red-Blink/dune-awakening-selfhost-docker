@@ -6,7 +6,7 @@ import { friendlyMapName } from "../maps/mapNames";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { ActivityCharacterFilter, type ActivityCharacter } from "./ActivityCharacterFilter";
 import "./serverActivity.css";
-
+import { cycleDialogFocus } from "../../components/common/accessibility";
 const ACTIVITY_TABS: PageTab[] = [
   { id: "transfers", label: "Transfers", icon: ArrowLeftRight, widgets: [] },
   { id: "economy", label: "Economy", icon: Wallet, widgets: [] },
@@ -79,7 +79,10 @@ type FlagDeathContext = {
   damage: string | null;
   killer: string | null;
   victim: string | null;
+  playerId?: string;
+  npcDeaths?: { count: number; partial: boolean };
 };
+type OpenPlayerCombat = (playerId: string, playerName: string) => void;
 type FlagRow = {
   id: string;
   event_time: string;
@@ -142,7 +145,7 @@ function currencyName(currency: string) {
   return currency;
 }
 
-export function ServerActivityPanel() {
+export function ServerActivityPanel({ onOpenPlayerCombat }: { onOpenPlayerCombat?: OpenPlayerCombat }) {
   const tabs = usePageTabs("dune-console:server-activity", ACTIVITY_TABS);
   const [refresh, setRefresh] = useState(0);
   return <section className="panel server-activity">
@@ -154,12 +157,12 @@ export function ServerActivityPanel() {
     </header>
     <PageTabBar tabs={ACTIVITY_TABS} active={tabs.active} onSelect={tabs.select} label="Server Activity" idPrefix="activity-tab" panelId="activity-panel" />
     <div id="activity-panel" className="activity-content" role="tabpanel" aria-labelledby={`activity-tab-${tabs.active}`}>
-      <ActivityView key={tabs.active} view={tabs.active} refresh={refresh} />
+      <ActivityView key={tabs.active} view={tabs.active} refresh={refresh} onOpenPlayerCombat={onOpenPlayerCombat} />
     </div>
   </section>;
 }
 
-function ActivityView({ view, refresh }: { view: string; refresh: number }) {
+function ActivityView({ view, refresh, onOpenPlayerCombat }: { view: string; refresh: number; onOpenPlayerCombat?: OpenPlayerCombat }) {
   const [account, setAccount] = useState("0");
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState("");
@@ -237,7 +240,7 @@ function ActivityView({ view, refresh }: { view: string; refresh: number }) {
     {!loading && !error && data && "entries" in data && <Transfers data={data} cursor={cursor} onPage={setCursor} />}
     {!loading && !error && data && "samples" in data && <Economy data={data} onSaved={() => setReload((n) => n + 1)} />}
     {!loading && !error && data && "sessions" in data && <Sessions data={data} selectedCharacter={account !== "0"} />}
-    {!loading && !error && data && "flags" in data && <CheatFlags data={data} cursor={cursor} onPage={setCursor} />}
+    {!loading && !error && data && "flags" in data && <CheatFlags data={data} cursor={cursor} onPage={setCursor} onOpenPlayerCombat={onOpenPlayerCombat} />}
   </>;
 }
 
@@ -270,9 +273,12 @@ const DEATH_CAUSES: Record<string, string> = {
   Quicksand: "Quicksand"
 };
 
-function CheatFlagDetails({ row, death, onClose }: { row: FlagRow; death: FlagDeathContext; onClose: () => void }) {
+function CheatFlagDetails({ row, death, onClose, onOpenPlayerCombat }: {
+  row: FlagRow; death: FlagDeathContext; onClose: () => void; onOpenPlayerCombat?: OpenPlayerCombat;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const nearby = row.type === "player_undermeshed";
+  const combatPlayerId = death.playerId;
   const map = death.map ? friendlyMapName(death.map) : null;
   const cause = death.cause && Object.hasOwn(DEATH_CAUSES, death.cause) ? DEATH_CAUSES[death.cause] : death.cause;
   useEffect(() => {
@@ -284,7 +290,7 @@ function CheatFlagDetails({ row, death, onClose }: { row: FlagRow; death: FlagDe
     onClose();
   }
 
-  return <dialog ref={dialog} className="confirm-modal activity-flag-dialog" aria-label="Flag Details"
+  return <dialog ref={dialog} onKeyDown={cycleDialogFocus} className="confirm-modal activity-flag-dialog" aria-label="Flag Details"
     onCancel={(event) => { event.preventDefault(); dismiss(); }}>
     <div className="confirm-modal-title">
       <h3>Flag Details</h3>
@@ -309,12 +315,24 @@ function CheatFlagDetails({ row, death, onClose }: { row: FlagRow; death: FlagDe
       <dt>Cause</dt><dd>{cause || "Unknown"}{death.killer && <strong data-no-translate> · {death.killer}</strong>}</dd>
       {death.damage && <><dt>Damage Type</dt><dd data-no-translate>{death.damage}</dd></>}
       <dt>Source</dt><dd>{death.source === "game" ? "Game Death Events" : "Retained Combat History"}</dd>
+      {death.npcDeaths && <>
+        <dt>NPC Deaths (Prior 24h)</dt>
+        <dd>{numberFormat.format(death.npcDeaths.count)} <span>recorded</span>{death.npcDeaths.partial && <small className="muted"> · <span>Partial History</span></small>}</dd>
+      </>}
     </dl>
     {nearby && <small className="muted">This location is from the nearby death record. The game flag has no location.</small>}
+    {combatPlayerId && onOpenPlayerCombat && <div className="activity-flag-combat-link">
+      <button type="button" className="secondary" onClick={() => {
+        dismiss();
+        onOpenPlayerCombat(combatPlayerId, death.victim ?? row.name ?? "");
+      }}>View Combat History</button>
+    </div>}
   </dialog>;
 }
 
-function CheatFlags({ data, cursor, onPage }: { data: CheatFlagsView; cursor: string; onPage: (id: string) => void }) {
+function CheatFlags({ data, cursor, onPage, onOpenPlayerCombat }: {
+  data: CheatFlagsView; cursor: string; onPage: (id: string) => void; onOpenPlayerCombat?: OpenPlayerCombat;
+}) {
   const [selectedFlag, setSelectedFlag] = useState<FlagRow | null>(null);
   if (!data.supported) return <p className="activity-empty">This game database has no cheat log.</p>;
   return <>
@@ -347,7 +365,7 @@ function CheatFlags({ data, cursor, onPage }: { data: CheatFlagsView; cursor: st
         })} />}
     {(cursor || data.next) && <div className="activity-pagination">{cursor && <button type="button" onClick={() => onPage("")}>Latest Flags</button>}
       {data.next && <button type="button" onClick={() => onPage(data.next!)}>Older Flags</button>}</div>}
-    {selectedFlag?.death && <CheatFlagDetails row={selectedFlag} death={selectedFlag.death} onClose={() => setSelectedFlag(null)} />}
+    {selectedFlag?.death && <CheatFlagDetails row={selectedFlag} death={selectedFlag.death} onClose={() => setSelectedFlag(null)} onOpenPlayerCombat={onOpenPlayerCombat} />}
   </>;
 }
 
@@ -501,11 +519,11 @@ function WalletExchangeDetails({ alert, onClose }: { alert: WalletAlert; onClose
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
-  return <dialog ref={dialog} className="confirm-modal wallet-exchange-modal" aria-label="Exchange Activity in Interval"
-    onCancel={(event) => { event.preventDefault(); onClose(); }}>
+  return <dialog ref={dialog} onKeyDown={cycleDialogFocus} className="confirm-modal wallet-exchange-modal" aria-label="Exchange Activity in Interval"
+    onCancel={(event) => { event.preventDefault(); event.currentTarget.close(); onClose(); }}>
       <div className="confirm-modal-title">
         <h3>Exchange Activity in Interval</h3>
-        <button type="button" className="icon-action" aria-label="Close dialog" onClick={onClose}><X size={18} /></button>
+        <button type="button" className="icon-action" aria-label="Close dialog" onClick={() => { dialog.current?.close(); onClose(); }}><X size={18} /></button>
       </div>
       <p className="muted"><strong>{alert.account_id === "0" ? "Server Total" : alert.name || alert.account_id}</strong> · <ActivityTime value={alert.previous_at} /> – <ActivityTime value={alert.sampled_at} /></p>
       {error && <div role="alert" className="result-panel result-fail">{error}</div>}

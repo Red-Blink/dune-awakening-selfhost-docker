@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { chatContextLines } from "./chatContext";
 
 describe("chatContextLines", () => {
+  it("renders preview messages with a region but no instance name", () => {
+    expect(chatContextLines({ channel: "Map", context: "HaggaBasin.0" }))
+      .toEqual(["Hagga Basin", "HaggaBasin.0"]);
+  });
   it.each([
     ["Guild", "1", "Spicy Sand", ["Spicy Sand", "Guild 1"]],
     ["Guild", "1", "", ["Guild 1"]],

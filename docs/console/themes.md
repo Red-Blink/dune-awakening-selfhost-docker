@@ -2,7 +2,7 @@
 
 **Status:** Current | **Last Updated:** December 2026
 
-The palette button beside the language button opens **Console Theme**.
+Open **Skin & Layout Studio** beside the language button. In **Skin Presets**, scroll to **Console Theme Palettes**.
 The choice applies to this browser and is stored in its local storage
 (`dune-console-theme`). Each operator and device can choose independently.
 **Default** preserves the standard Console appearance without overrides.
@@ -47,6 +47,8 @@ for every palette. A saved selection that is no longer in the catalogue falls
 back to Default, including selections from a previous preview.
 
 ## Readability and loading
+
+Follow the [Console interface guidelines](interface-design.md) for keyboard focus, touch targets, text enlargement, responsive layouts and browser checks. Check new colors against their actual surfaces, including selected, disabled and focused controls. Use the shared theme variables in new components so operator-selected palettes continue to apply.
 
 `themeEngine.ts` derives the Console's existing CSS custom properties from
 each palette's background, panel, accent and secondary colours. Shared text

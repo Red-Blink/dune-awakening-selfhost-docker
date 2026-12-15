@@ -40,7 +40,7 @@ try{
  async function report(label){
   await page.waitForTimeout(220);
   const text=await page.locator('main').innerText();
-  const empty=await page.locator('main .empty').allTextContents();
+  const empty=await page.locator('main .empty:not(.map-player-count)').allTextContents();
   const warnings=text.split('\n').filter(line=>/not loaded|no .*found|no .*yet|unavailable|unknown|NaN|undefined/i.test(line)).slice(0,18);
   console.log(JSON.stringify({view:label,empty,warnings}));
   inspected++;
@@ -75,11 +75,13 @@ try{
   await page.locator('.sidebar-nav').getByRole('button',{name:new RegExp('^'+name)}).click();
   await page.waitForTimeout(900);await expand();await report(name);
   if(name==='Maps'){
+   const expandMaps=page.getByRole('button',{name:'Expand All',exact:true});
+   if(await expandMaps.isVisible())await expandMaps.click();
    await page.waitForFunction(()=>document.querySelectorAll('main .memory-usage-bar').length===36);
    assert.equal(await page.locator('main .memory-usage-bar').count(),36);
    assert.doesNotMatch(await page.locator('main').innerText(),/Waiting for Sample|Unallocated|Not Listed/);
    for(const bar of await page.locator('main .memory-usage-bar').all()){const percent=Number(await bar.getAttribute('aria-valuenow'));assert.ok(percent>0&&percent<100);}
-   await page.getByRole('button',{name:'Expand Interactive Modifiers',exact:true}).click();await roleTabs('Map Modifiers');
+   await page.getByRole('tab',{name:'Modifiers',exact:true}).click();await roleTabs('Map Modifiers');
    for(let index=0;index<5;index++){const button=page.getByRole('button',{name:'Edit',exact:true}).nth(index);if(await button.count()){await button.click();await report('Map Details '+index);}}
   }
   if(name==='Landsraad'){
@@ -167,10 +169,16 @@ try{
   if(!['Players','Bases','Vehicles'].includes(name))await roleTabs(name);
  }
  console.log('MISSING '+JSON.stringify(await page.evaluate(()=>[...new Set(window.__missingPreviewData)])));
- await page.getByRole('button',{name:'Console Theme',exact:true}).click();
- const picker=page.getByRole('dialog',{name:'Console Theme'});
+ await page.getByRole('button',{name:'Skin & Layout Studio',exact:true}).click();
+ const picker=page.locator('.skin-studio-modal .skin-console-themes-section');
  await picker.waitFor();
  assert.equal(await picker.getByRole('radio').count(),66);
+ const initial=picker.locator('[role=radio][aria-checked=true]');
+ await initial.focus();
+ await page.keyboard.press('ArrowRight');
+ assert.ok(await picker.evaluate(e=>e.contains(document.activeElement) && document.activeElement.getAttribute('aria-checked')==='false'),'keyboard browsing keeps the applied palette');
+ await page.keyboard.press('Home');
+ assert.ok(await picker.getByRole('radio').first().evaluate(e=>e===document.activeElement),'Home focuses the first palette');
  for(const width of [320,390,420,421,768,1024,1192,1440]){
   await page.setViewportSize({width,height:900});
   assert.ok(await picker.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'theme picker has no horizontal scroll at '+width);
@@ -192,6 +200,7 @@ try{
  assert.equal(await picker.getByRole('radio').count(),3);
  await page.keyboard.press('Escape');
  assert.equal(await picker.getByRole('searchbox').inputValue(),'');
+ await page.getByRole('button',{name:'Close Skin Studio'}).focus();
  await page.keyboard.press('Escape');
  const languageButton=page.locator('button.language-shortcut').filter({has:page.locator('svg.lucide-globe')});
  await languageButton.click();await page.getByRole('dialog').getByRole('button',{name:/Deutsch/}).click();await page.waitForFunction(()=>document.documentElement.lang==='de');

@@ -222,6 +222,25 @@ async function itemsIn(pool, inventoryId) {
   return result.rows;
 }
 
+test("real HTTP: case variants reach fillable catalog checks and persist the canonical item ID", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
+    const prefix = `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}`;
+    for (const [route, confirmation, quantity] of [
+      ["give-item", "GIVE ITEM TO STORAGE", 11],
+      ["give-items", "GIVE ITEMS TO STORAGE", 12],
+      ["fill-item", "FILL ITEM TO STORAGE", 13]
+    ]) {
+      const item = { itemId: "sCrApMeTaL", quantity };
+      const { status, body } = await call("POST", `${prefix}/${route}`, {
+        confirmation, ...(route === "give-items" ? { items: [item] } : item)
+      });
+      assert.equal(status, 200, JSON.stringify(body));
+      const rows = await itemsIn(pool, CHEST * 10);
+      assert.ok(rows.some(row => row.template_id === "ScrapMetal" && Number(row.stack_size) === quantity));
+    }
+  });
+});
+
 test("real HTTP: give-item inserts a real row through the full dispatch chain", async (t) => {
   await withServer(t, async ({ pool, getOutput, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {

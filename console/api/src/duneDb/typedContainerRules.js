@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 // Fail open on purpose, wherever the Console cannot prove the game refuses an
 // item: a tag with no tagMembers entry is unresolved, an item id outside the
 // catalog on a container that lists a tag may carry a tag the file does not
-// know, and an unreadable data file leaves every container open (the
+// know unless the rule requires a verified match, and an unreadable data file leaves every container open (the
 // behaviour before this check).
 let rulesCache = null;
 
@@ -39,7 +39,11 @@ export function buildTypedContainerRules(data) {
     for (const tag of tags) {
       if (tagMembers.has(tag)) for (const id of tagMembers.get(tag)) ids.add(id);
     }
-    rules.set(normalizeContainerType(type), { ids, tagged: tags.length > 0, unresolvedTags: tags.filter((tag) => !tagMembers.has(tag)) });
+    rules.set(normalizeContainerType(type), {
+      ids,
+      allowUnknownItems: tags.length > 0 && entry?.allowUnknownItems !== false,
+      unresolvedTags: tags.filter((tag) => !tagMembers.has(tag))
+    });
   }
   return rules;
 }
@@ -59,14 +63,13 @@ function typedContainerRules() {
 // the container has a rule, every tag of it is resolved, and the id is not
 // allowed. Ids compare case-insensitively like the engine's template ids.
 // unknownItem marks an id the item catalog does not carry; the tag member
-// lists only cover catalog items, so such an id is allowed on a tagged
-// container.
+// lists only cover catalog items. Each tagged container can require a verified match.
 export function containerAcceptsItem(buildingType, templateId, rules = typedContainerRules(), { unknownItem = false } = {}) {
   const rule = rules.get(normalizeContainerType(buildingType));
   if (!rule) return { accepted: true };
   if (rule.ids.has(String(templateId || "").toLowerCase())) return { accepted: true };
   if (rule.unresolvedTags.length > 0) return { accepted: true, failOpen: true };
-  if (unknownItem && rule.tagged) return { accepted: true, failOpen: true };
+  if (unknownItem && rule.allowUnknownItems) return { accepted: true, failOpen: true };
   return { accepted: false };
 }
 

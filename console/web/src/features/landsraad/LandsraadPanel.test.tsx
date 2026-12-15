@@ -1,11 +1,13 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi, type LandsraadOverview } from "../../api/admin";
 import { mapsApi } from "../../api/maps";
 import { playersApi } from "../../api/players";
 import { LandsraadPanel } from "./LandsraadPanel";
 
-vi.mock("../../api/admin", () => ({ adminApi: { landsraad: vi.fn(), landsraadMilestonePreset: vi.fn() } }));
+vi.mock("../../api/admin", () => ({ adminApi: {
+  landsraad: vi.fn(), landsraadMilestonePreset: vi.fn(), setLandsraadTaskGoal: vi.fn(), setLandsraadPlayerContribution: vi.fn()
+} }));
 vi.mock("../../api/maps", () => ({ mapsApi: { userSettingsValues: vi.fn(), userSettingsRestartPending: vi.fn() } }));
 vi.mock("../../api/players", () => ({ playersApi: { listAll: vi.fn() } }));
 
@@ -42,6 +44,63 @@ beforeEach(() => {
 });
 
 const PLACEHOLDER = "/images/items/image-unavailable.png";
+
+describe("LandsraadPanel drafts", () => {
+  it("keeps a failed goal draft and preserves other rows while saving a goal", async () => {
+    let finishSave = () => {};
+    const save = vi.mocked(adminApi.setLandsraadTaskGoal);
+    save.mockRejectedValueOnce(new Error("Unable to save goal")).mockImplementationOnce(() => new Promise((resolve) => {
+      finishSave = () => resolve({} as never);
+    }));
+    renderPanel();
+
+    const first = within((await screen.findByText("Alexin", { selector: ".landsraad-task-table span span" })).closest("tr")!);
+    const second = within(screen.getByText("NobodyKnown", { selector: ".landsraad-task-table span span" }).closest("tr")!);
+    const firstGoal = first.getByRole("spinbutton");
+    const secondGoal = second.getByRole("spinbutton");
+    fireEvent.change(firstGoal, { target: { value: "64000" } });
+    fireEvent.change(secondGoal, { target: { value: "72000" } });
+    expect(screen.getByText("You have unsaved Landsraad changes.")).toBeInTheDocument();
+    fireEvent.click(first.getByRole("button", { name: "Save" }));
+    expect(await first.findByText("Unable to save goal")).toBeInTheDocument();
+    expect(firstGoal).toHaveValue(64000);
+
+    fireEvent.click(first.getByRole("button", { name: "Save" }));
+    expect(second.getByRole("button", { name: "Save" })).toBeDisabled();
+    fireEvent.click(second.getByRole("button", { name: "Save" }));
+    expect(save.mock.calls).toEqual([["601", 64000], ["601", 64000]]);
+    const reloaded = overview();
+    reloaded.tasks[0].goal_amount = 64000;
+    vi.mocked(adminApi.landsraad).mockResolvedValueOnce(reloaded);
+    finishSave();
+    expect(await first.findByText("Goal Saved")).toBeInTheDocument();
+    expect(firstGoal).toHaveValue(64000);
+    expect(secondGoal).toHaveValue(72000);
+    expect(screen.getByText("You have unsaved Landsraad changes.")).toBeInTheDocument();
+  });
+
+  it("requires a contribution amount after switching targets and clears it on success", async () => {
+    vi.mocked(adminApi.landsraad).mockResolvedValue(overview({
+      capabilities: { landsraad: true, rewards: true, playerContributions: true }
+    }));
+    vi.mocked(playersApi.listAll).mockResolvedValue({ rows: [{ actor_id: "100", name: "First" }] } as never);
+    vi.mocked(adminApi.setLandsraadPlayerContribution).mockResolvedValue({} as never);
+    renderPanel();
+
+    const form = within((await screen.findByRole("heading", { name: "Player Contribution" })).parentElement!);
+    const amount = form.getByRole("spinbutton", { name: "Contribution" });
+    const save = form.getByRole("button", { name: "Save" });
+    fireEvent.change(amount, { target: { value: "300" } });
+    fireEvent.change(form.getByRole("combobox", { name: "Task" }), { target: { value: "602" } });
+    expect(amount).toHaveValue(null);
+    expect(save).toBeDisabled();
+    fireEvent.change(amount, { target: { value: "0" } });
+    fireEvent.click(save);
+    expect(await form.findByText("Contribution Saved And Totals Recalculated")).toBeInTheDocument();
+    expect(adminApi.setLandsraadPlayerContribution).toHaveBeenCalledWith({ playerId: "100", taskId: "602", amount: 0 });
+    expect(amount).toHaveValue(null);
+  });
+});
 
 describe("LandsraadPanel pictures", () => {
   it("shows each house's symbol beside its name, and the placeholder for a house the game has no symbol for", async () => {

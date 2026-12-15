@@ -17,8 +17,7 @@ vi.mock("../../api/players", () => ({
 }));
 
 const baseProps = {
-  dbPlayerId: "91",
-  actionPlayerId: "action-91"
+  dbPlayerId: "91"
 };
 
 async function settleSummaryLoad() {
@@ -422,6 +421,13 @@ describe("PlayerSummary", () => {
   });
 
   describe("Identity dialog", () => {
+    it("never labels the action or account ID as an FLS ID", async () => {
+      render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Aster", account_id: 42 } }} fallback={{ fls_id: "" }} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Identity" }));
+      expect(screen.getByText("FLS ID").nextElementSibling?.textContent).toBe("—");
+      expect(screen.getByText("Account").nextElementSibling).toHaveTextContent("42");
+    });
+
     it("opens from the button before Teleport and restores focus on Escape", async () => {
       render(<PlayerSummary {...baseProps} detail={{ player: { character_name: "Benny Jesserette", fls_id: "user1" } }} fallback={{}} actions={<button>Teleport</button>} />);
       const toggle = await screen.findByRole("button", { name: "Identity" });

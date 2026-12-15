@@ -98,7 +98,7 @@ namespace" rule, so Create stays disabled until something is selected.
 |---|---|---|
 | `players` | `players:read` | `configure-list`, `delete-item`, `edit-item`, `give-item`, `grant`, `kick-all`, `moderate`, `recover`, `repair`, `reset`, `teleport`, `unclassified` |
 | `bases` | `bases:read` | `add-item`, `bulk-delete-items`, `delete`, `delete-item`, `fill-item`, `give-item`, `delete-backup`, `edit-backup`, `export-backup`, `import-backup`, `mutate`, `write-config` — **the four base-backup actions require explicit grants; see below** |
-| `vehicles` | `vehicles:read` | `bulk-delete-items`, `delete`, `delete-item`, `mutate`, `stored-delete` — **the stored-vehicle delete requires an explicit grant; see below** |
+| `vehicles` | `vehicles:read` | `augment`, `bulk-delete-items`, `delete`, `delete-item`, `mutate`, `stored-delete`. Augment edits and stored-vehicle deletion require explicit grants. |
 | `guilds` | `guilds:read` | `disband`, `membership`, `rank`, `unclassified` |
 | `storage` | `storage:read` | `mutate` |
 | `blueprints` | `blueprints:read` | `delete`, `export`, `import`, `unclassified` |
@@ -177,6 +177,9 @@ knobs (refills, permissions), not for that.
 Recovery -- one a player can still get back. A `vehicles: write` key was minted before that
 was possible. The route also requires `vehicles:delete`, so a key needs both: `vehicles:delete`
 (from the write level or named) and `vehicles:stored-delete` named explicitly.
+
+`vehicles:augment` also requires an explicit action grant because editing a
+power supply can restart its map and disconnect players.
 
 Grant `admin:player-login-messages:read` explicitly to let an integration view pending private messages and their delivery status. Grant `admin:player-login-messages:write` explicitly to let it queue and cancel messages.
 

@@ -405,7 +405,7 @@ describe("HomePanel server identity", () => {
     expect(line).toContain("Kovalt");
     expect(line).toContain("EU");
     expect(line).toContain("Public");
-    expect(line).toContain("14 online");
+    expect(line).toContain("14 Online");
   });
 
   // The Server Identity band was the only renderer of Population's WARN, so
@@ -420,11 +420,12 @@ describe("HomePanel server identity", () => {
     expect(warn?.textContent).toContain("?");
   });
 
-  it("leaves a healthy player count unmarked", async () => {
-    const { container } = renderHome();
+  it("shows zero players and capacity with a capitalized Online label", async () => {
+    const status = "Title: Kovalt\nPopulation: 0/60";
+    const { container } = renderHome({ status, onLoad: vi.fn().mockResolvedValue(loadResult({ statusText: status })) });
     await waitFor(() => expect(container.querySelector(".home-hero-identity")).toBeTruthy());
     expect(container.querySelector(".home-population-warn")).toBeNull();
-    expect(container.querySelector(".home-hero-identity")?.textContent).toContain("14 online");
+    expect(container.querySelector(".home-hero-identity")?.textContent).toContain("0/60 Online");
   });
 
   // The Performance block carries Uptime on its own row; the hero line said it

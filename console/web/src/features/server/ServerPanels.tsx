@@ -20,7 +20,7 @@ import { friendlyServiceName } from "../../lib/serviceDisplay";
 import { conciseTaskError, funcomTokenMismatchDetected } from "../../lib/taskDisplay";
 import { QueueBadges, queueCountsSummary, queueCountsTotal, type QueueCounts } from "../../components/common/QueueBadges";
 import { childAccessPieceCount, usePendingQueues } from "../../lib/usePendingRefills";
-
+import { returnFocusAfterCancel } from "../../components/common/accessibility";
 export type HomeLoadResult = { statusLoaded: boolean; readinessLoaded: boolean; statusError: string; readinessError: string; statusText: string; readinessText: string; sampledAtMs: number };
 export type HomeTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
 export type StorageCleanupOperation = "" | "images" | "build-cache";
@@ -310,7 +310,7 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
     }
   }
 
-  async function runServerAction(action: "start" | "stop" | "restart") {
+  async function runServerAction(action: "start" | "stop" | "restart", trigger?: HTMLButtonElement) {
     if (action === "stop" && !(await confirmAction("Stop the battlegroup?"))) return;
     const actionRunId = ++homeActionRunId.current;
     homeActionStartedAt.current = Date.now();
@@ -341,7 +341,7 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
       if (commandAction === "restart") {
         const gated = await runGatedRestart({ restartGate, label: "battlegroup", dispatch: (opts) => serverApi.restart(opts) });
         if (homeActionRunId.current !== actionRunId) return;
-        if (gated.outcome === "cancelled") { setTaskResult(null); return; }
+        if (gated.outcome === "cancelled") { setTaskResult(null); returnFocusAfterCancel(trigger); return; }
         if (gated.outcome === "queued") { setTaskResult({ status: "succeeded", title: "Restart queued" }); return; }
         if (!gated.task) { setTaskResult(null); return; }
         final = await waitForTaskSilently(gated.task);
@@ -635,11 +635,11 @@ export function HomePanel({ status, readiness, taskResult, setTaskResult, funcom
               <dd>{restartHistory?.lastBattlegroupRestart ? formatRestartTime(restartHistory.lastBattlegroupRestart.finishedAt) : "Not Recorded Yet"}</dd>
             </div>
           </dl>
-          <div className="action-row">
+          <div className="action-row battlegroup-actions">
             <button className={loading ? "refresh-status-button refreshing" : "refresh-status-button"} disabled={refreshDisabled} onClick={() => refresh(undefined, { fresh: true })}>{loading ? <span className="loading-dots">Refreshing</span> : "Refresh Status"}</button>
             <button disabled={startDisabled} title={controlsState.running ? "Battlegroup is already running." : ""} onClick={() => runServerAction("start")}><Play size={16} /> Start</button>
             <button className="danger-button" disabled={stopDisabled} onClick={() => runServerAction("stop")}>Stop</button>
-            <button disabled={restartDisabled} onClick={() => runServerAction("restart")}>Restart Battlegroup</button>
+            <button disabled={restartDisabled} onClick={(event) => runServerAction("restart", event.currentTarget)}>Restart Battlegroup</button>
           </div>
           <StatusFreshness sampledAtMs={sampledAtMs} />
           <PendingRefillNote />
@@ -739,7 +739,7 @@ function homePopulationSegment(value: unknown) {
   // A count that cannot be read is simply not shown; the reason belongs to the
   // row that owns it.
   if (/^unavailable$/i.test(text)) return "";
-  return `${text} online`;
+  return `${text} Online`;
 }
 
 // Owns its 1s tick so the per-second re-render stays here instead of redrawing
@@ -1213,7 +1213,7 @@ export function ServerPanel(props: {
     if (portsResult.status === "fulfilled") props.setPorts(portsResult.value.stdout);
     if (statusResult.status === "rejected") throw statusResult.reason;
   }
-  async function runServerAction(action: "start" | "stop" | "restart") {
+  async function runServerAction(action: "start" | "stop" | "restart", trigger?: HTMLButtonElement) {
     if (action === "stop" && !(await confirmAction("Stop the battlegroup?"))) return;
     serviceRestartRunId.current += 1;
     setServiceRestartingService("");
@@ -1233,7 +1233,7 @@ export function ServerPanel(props: {
       if (action === "restart") {
         const gated = await runGatedRestart({ restartGate, label: "battlegroup", dispatch: (opts) => serverApi.restart(opts) });
         if (controlActionRunId.current !== actionRunId) return;
-        if (gated.outcome === "cancelled") { setTaskResult(null); return; }
+        if (gated.outcome === "cancelled") { setTaskResult(null); returnFocusAfterCancel(trigger); return; }
         if (gated.outcome === "queued") { setTaskResult({ status: "succeeded", title: "Restart queued" }); return; }
         if (!gated.task) { setTaskResult(null); return; }
         final = await waitForTaskSilently(gated.task);
@@ -1281,7 +1281,7 @@ export function ServerPanel(props: {
       if (controlActionRunId.current === actionRunId && !keepPolling) setControlAction("");
     }
   }
-  async function restartSelectedService() {
+  async function restartSelectedService({ currentTarget }: React.MouseEvent<HTMLButtonElement>) {
     const selectedService = service;
     const runId = ++serviceRestartRunId.current;
     setServiceRestartingService(selectedService);
@@ -1290,7 +1290,7 @@ export function ServerPanel(props: {
     try {
       const gated = await runGatedRestart({ restartGate, label: friendlyServiceName(selectedService), target: serviceRestartTarget(selectedService), dispatch: (opts) => serverApi.restartService(selectedService, opts) });
       if (serviceRestartRunId.current !== runId) return;
-      if (gated.outcome === "cancelled") { setServiceRestartingService(""); setServiceRestartResult(null); return; }
+      if (gated.outcome === "cancelled") { setServiceRestartingService(""); setServiceRestartResult(null); returnFocusAfterCancel(currentTarget); return; }
       if (gated.outcome === "queued") { setServiceRestartingService(""); setServiceRestartResult({ status: "succeeded", title: "Restart queued" }); return; }
       if (!gated.task) { setServiceRestartingService(""); setServiceRestartResult(null); return; }
       const final = await waitForTaskSilently(gated.task);
@@ -1520,10 +1520,10 @@ export function ServerPanel(props: {
       {shows("server.lifecycle") && <LayoutWidget id="server.lifecycle" widgetTitle="Battlegroup & Service Controls">
         <section className="action-section">
           <h4>Battlegroup &amp; Service Controls</h4>
-          <div className="action-row">
+          <div className="action-row battlegroup-actions">
             <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.running || serverState.starting} onClick={() => runServerAction("start")}><Play size={16} /> Start</button>
             <button disabled={titleSaving || funcomTokenSaving || scheduleSaving || serviceRestartRunning || runningAction === "stop" || (!actionRunning && serverState.stopped)} onClick={() => runServerAction("stop")}>Stop</button>
-            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.stopped} onClick={() => runServerAction("restart")}>Restart Battlegroup</button>
+            <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving || serverState.stopped} onClick={(event) => runServerAction("restart", event.currentTarget)}>Restart Battlegroup</button>
             <button disabled={actionRunning || serviceRestartRunning || titleSaving || funcomTokenSaving || scheduleSaving} onClick={props.onRedeploy}>Redeploy</button>
           </div>
           <PendingRefillNote />

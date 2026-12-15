@@ -77,11 +77,14 @@ Four collapsible boxes; Quick Rewards is open by default.
 
 ### Give Items
 
+After a successful **Give Item**, the selected item, quantity and grade stay ready for another grant to the same character. Choosing another item loads its defaults. Switching characters clears the selection and any queued items. A successful package grant clears the delivered queue.
+
 Pick an item from the catalog, set Quantity and Grade, and for gear that takes augments choose Augments and Aug. Grade. **Give Item** grants it directly; **Add Item** queues it, and with a queue the button becomes **Give Package**. Queued rows can be edited or removed. All grants call `POST …/give-items` (`players:give-item`).
 
 - Grade 0 items and Grade 0 physical schematics use the live path: player online.
 - Item Grades 1-5, ranked schematics and standalone augments use a database grant and work offline; relog after granting to an online player.
 - Pre-augmented items require the player to be offline. See [PRE-AUGMENTED-GEAR.md](PRE-AUGMENTED-GEAR.md).
+- Give Multiple Items checks the whole set first: if any item is refused (for example an augment that does not fit), nothing is granted and the answer names the item. See [PRE-AUGMENTED-GEAR.md](PRE-AUGMENTED-GEAR.md).
 
 ### Inventory
 
@@ -148,6 +151,10 @@ The Keystone column shows `Granted`, an owned/total count such as `2/5` (hover t
 Track icons: [game-pictures.md](game-pictures.md#specialization-tracks-specializationsjson-imagesspecialization).
 
 ## Journey tab
+
+Completing the final altar of the Fourth Trial of Aql also enables the character's Spice system. This includes completing the entire **Find the Fremen** journey. Earlier trials do not activate it, and resetting a journey leaves the character's Spice state alone.
+
+If the fourth trial is already complete and the third ability slot is locked, check that the server has **Spice Addiction** enabled. With the player fully offline, open **Players → Admin → Repair → Third Ability Slot** and choose **Repair Slot**. This requires `players:repair`. The Console checks the final altar and the saved Spice status, creates a safety backup only if needed, then rechecks both before writing. It preserves Spice Vision, Journey progress and rewards. Have the player check the slot at the next login.
 
 **Journey Browser**: Story, Contracts, Codex and Tutorial boxes. Changes require the player to be fully offline and take effect on the next login; Reset keeps rewards already granted and cannot recreate a consumed Contract item. Read with `GET …/journey`.
 

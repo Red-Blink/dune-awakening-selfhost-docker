@@ -693,9 +693,9 @@ function validateServerMode(value) {
   throw new Error("Server mode must be public or local");
 }
 
-function validatePlayerId(value) {
+export function validatePlayerId(value, { allowWildcard = true } = {}) {
   const raw = String(value || "");
-  if (raw === "*" || /^[A-Za-z0-9_:#.-]{1,128}$/.test(raw)) return raw;
+  if ((allowWildcard && raw === "*") || /^[A-Za-z0-9_:#][A-Za-z0-9_:#.-]{0,127}$/.test(raw)) return raw;
   throw new Error("Invalid player id");
 }
 

@@ -144,6 +144,14 @@ path deliberately places exactly one row in one slot, an item with catalogued st
 oversized quantity **clamped to one full stack** (reported via `requested`/`clamped` and named in the
 response message) rather than split across rows the way Give/Fill splits.
 
+**Volume is enforced like Give (issue #439).** When the container has a `max_item_volume` above 0, a quantity that
+does not fit the remaining volume is **clamped to what fits** (reported via
+`requested`/`clamped`, `clampReason: "volume"` and the response message), and a container with no room for even
+one unit refuses the add. `volume_override` is per unit, so every resident row counts its volume times its stack,
+and the add is refused if the incoming item or an existing stack has unknown volume. A `max_item_volume` of 0 or
+a schema without the column means the container has no volume cap. When both
+limits apply the volume clamp wins the reported `clampReason`; a stack-limit clamp alone reports `"stack-limit"`.
+
 **Durability is left alone.** The insert calls `buildItemStats` without a durability argument, so clothing
 and weapons get the usual 100/100 fallback while ore, spice and salvage get an empty stat block — which is
 what real resource rows look like. Stamping `MaxDurability` onto a stack of ScrapMetal would invent state
@@ -387,6 +395,11 @@ A stack of exactly 1 shows no quantity badge in the grid — the badge is gated 
 single item renders as a bare icon.
 
 ## Adding items: Give, Give Multiple, and Fill
+
+Give, Give Multiple, Fill and Add match item IDs without regard to case and store the
+catalog spelling. For example, `scrapmetal` is stored as `ScrapMetal`. If an item is
+missing from the catalog, the existing container rules still apply. Where the rules
+allow it, the Console keeps the supplied spelling. Existing inventory rows stay unchanged.
 
 Storage containers only — the same allowlist restriction as deletion, one section down. The overlay's
 Give/Fill panel is offered whenever `group === "storage"`; it does not additionally require
@@ -774,12 +787,14 @@ container). Give, Give Multiple, Fill, and **Add Item to Container** check the i
 standalone Storage tab's Give and Fill run the same check, looking the container's building type up by its
 actor id; a vehicle has no building type and is never restricted.
 
+- **Mineral Vault (Ore):** accepts 15 listed ids and the 14 items with the game tag `Items.RawResources.Metal`. It requires a verified match and refuses uncatalogued ids.
 - **Rules file:** per container, a list of item `ids` and gameplay `tags`; `tagMembers` lists the catalog
   items (`runtime/data/admin-items.json`) that carry each tag or a child of it. Ids compare
   case-insensitively. The file is read once and cached for the life of the Console process.
 - **Fails open** where the Console cannot prove the game refuses the item: an unreadable rules file (logged
   as a warning; every container accepts everything), a tag with no `tagMembers` entry, or an item id outside
-  the catalog on a container that lists a tag.
+  the catalog on a tagged container that permits uncatalogued items. Item ids are compared ignoring case, so a
+  case variant of a catalogued id follows that item's rule.
 - **Response:** a refused item is reported in `skippedNotAccepted: [{ templateId, name, reason }]`, with
   `ok: true` and nothing changed. A single-item Give/Fill/Add returns `given: 0` (Give/Fill) and a
   "was not given/filled/added ... Nothing was changed." `message`; Give Multiple skips the refused rows

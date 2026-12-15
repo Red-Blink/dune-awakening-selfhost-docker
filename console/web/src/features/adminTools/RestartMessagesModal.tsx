@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { RestartMessageTemplate, RestartMessages } from "../../api/server";
-
+import { modalFocus } from "../../components/common/accessibility";
 type MessageTab = "battlegroup" | "map";
 
 const TAB_LABELS: Record<MessageTab, string> = { battlegroup: "Battlegroup Restart", map: "Map Restart" };
@@ -82,7 +82,7 @@ export function RestartMessagesModal({ messages, defaults, durationSec, defaultD
   const activeError = tab === "battlegroup" ? battlegroundError : mapError;
   const canSave = !battlegroundError && !mapError && !durationError && !saving;
 
-  return <div className="modal-overlay" role="presentation" onMouseDown={onClose}>
+  return <div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={onClose}>
     <section className="confirm-modal restart-messages-modal" role="dialog" aria-modal="true" aria-labelledby="restart-messages-title" onMouseDown={(event) => event.stopPropagation()}>
       <div className="confirm-modal-title">
         <h3 id="restart-messages-title">Restart Broadcast Messages</h3>

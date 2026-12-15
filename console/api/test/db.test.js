@@ -1,5 +1,6 @@
 import test, { beforeEach } from "node:test";
 import { supportsStoredVehicleDelete } from "../src/duneDb.js";
+import * as duneDbNamespace from "../src/duneDb.js";
 import { journeyCards } from "../src/duneDb/journeyProgress.js";
 import { researchDisplayName } from "../src/duneDb/presentation.js";
 import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
@@ -5439,7 +5440,9 @@ function fakeContainerAddDb(calls, fixtures = {}) {
     augmentRollRows = [],
     insertedRows = null,
     itemColumns = ["id", "inventory_id", "stack_size", "position_index", "template_id", "stats", "quality_level"],
-    tables = null
+    tables = null,
+    // Rows the volume total is summed from (issue #439).
+    volumeRows = []
   } = fixtures;
   const run = async (text, values = []) => {
     calls.push({ text, values });
@@ -5469,6 +5472,7 @@ function fakeContainerAddDb(calls, fixtures = {}) {
       return { rows: positions.map((position_index) => ({ position_index })) };
     }
     if (text.includes("max(position_index)")) return { rows: [{ position_index: maxPositionIndex + 1 }] };
+    if (text.includes("select template_id, stack_size, volume_override from dune.items")) return { rows: volumeRows };
     if (text.includes("FAugmentItemStats")) return { rows: augmentRollRows };
     if (text.includes("FAugmentedItemStats")) return { rows: [] };
     if (text.includes("insert into dune.items")) {
@@ -5713,6 +5717,112 @@ test("container item add starts an empty container at slot zero", async () => {
   const db = fakeContainerAddDb(calls, { containerRows: [CONTAINER_ADD_ROW], count: 0, maxPositionIndex: -1 });
   await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 });
   assert.equal(insertCalls(calls)[0].values[4], 0);
+});
+
+// Issue #439: the add had no volume limit at all.
+test("container item add clamps the quantity to the container's remaining volume", async () => {
+  const calls = [];
+  // ScrapMetal is 0.15 each: 40 resident = 6.0 of 9, so 3.0 left = 20 units.
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 9 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "ScrapMetal", stack_size: 40, volume_override: null }]
+  });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 100 });
+  assert.equal(insertCalls(calls)[0].values[2], 20);
+  assert.equal(result.clamped, true);
+  assert.equal(result.clampReason, "volume");
+  assert.equal(result.requested, 100);
+  assert.match(result.message, /remaining volume/);
+});
+
+test("container item add refuses when not even one unit fits the remaining volume", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 7.05 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "ScrapMetal", stack_size: 47, volume_override: null }]
+  });
+  await assert.rejects(
+    () => addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 }),
+    /full by volume/
+  );
+  assert.equal(insertCalls(calls).length, 0);
+});
+
+test("container item add counts an explicit per-unit volume_override times the stack", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 10 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "ScrapMetal", stack_size: 8, volume_override: 1 }]
+  });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 50 });
+  assert.equal(result.added.quantity, 13);
+});
+
+test("container item add uses catalogued volume even if an itemVolume value is supplied", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 10 }], count: 0, maxPositionIndex: -1
+  });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 100, itemVolume: 0 });
+  assert.equal(result.added.quantity, 66);
+  assert.equal(result.clampReason, "volume");
+});
+
+test("container item add accepts unknown volume in uncapped containers and legacy schemas", async () => {
+  for (const [row, itemId] of [
+    [{ ...CONTAINER_ADD_ROW, max_item_volume: 0 }, "TotallyUncataloguedTestItem"],
+    [{ ...CONTAINER_ADD_ROW }, "TotallyUncataloguedTestItem"]
+  ]) {
+    const calls = [];
+    const db = fakeContainerAddDb(calls, { containerRows: [row], count: 1, maxPositionIndex: 0 });
+    const result = await addBaseContainerItem(db, 16836, 42, { itemId, quantity: 400 });
+    assert.equal(result.added.quantity, 400);
+    assert.equal(result.clamped, false);
+  }
+});
+
+test("container item add refuses an unknown incoming volume in a capped container", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 1 }], count: 0, maxPositionIndex: -1
+  });
+  await assert.rejects(
+    () => addBaseContainerItem(db, 16836, 42, { itemId: "TotallyUncataloguedTestItem", quantity: 100 }),
+    /missing catalogued volume data/
+  );
+  assert.equal(insertCalls(calls).length, 0);
+});
+
+test("container item add refuses to guess the volume of a container holding an unknown-volume item", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 100 }], count: 1, maxPositionIndex: 0,
+    volumeRows: [{ template_id: "TotallyUncataloguedTestItem", stack_size: 3, volume_override: null }]
+  });
+  await assert.rejects(
+    () => addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 }),
+    /volume cannot be calculated safely/
+  );
+  assert.equal(insertCalls(calls).length, 0);
+});
+
+test("container item add reports a stack-limit clamp as such", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, { containerRows: [CONTAINER_ADD_ROW], count: 0, maxPositionIndex: -1 });
+  const result = await addBaseContainerItem(db, 16836, 42, { itemId: "MelangeSpice", quantity: 1200 });
+  assert.equal(result.clamped, true);
+  assert.equal(result.clampReason, "stack-limit");
+});
+
+test("container item add reads the volume only after taking the inventory lock", async () => {
+  const calls = [];
+  const db = fakeContainerAddDb(calls, {
+    containerRows: [{ ...CONTAINER_ADD_ROW, max_item_volume: 10 }], count: 0, maxPositionIndex: -1
+  });
+  await addBaseContainerItem(db, 16836, 42, { itemId: "ScrapMetal", quantity: 1 });
+  const lockAt = calls.findIndex((call) => call.text.includes("for update of inv"));
+  const volumeAt = calls.findIndex((call) => call.text.includes("select template_id, stack_size, volume_override from dune.items"));
+  assert.ok(lockAt >= 0 && volumeAt > lockAt, "volume read must follow the lock");
 });
 
 test("container item add never merges into an existing stack of the same template", async () => {
@@ -7705,6 +7815,157 @@ test("player give-item with augments writes normal acquisition metadata when sup
   assert.ok(Number(insert.values[7]) > 0);
 });
 
+// Issue #436: the picker resolves item tags from the catalog's itemAliases table; the API must too, or it rejects
+// what the picker offers. These are the four Hannivar's Insulated Stillsuit pieces, which only an alias covers.
+const ALIAS_ONLY_CLOTHING = [
+  "ExplorationSuit_Choam_06_Unique_Mask",
+  "ExplorationSuit_Choam_06_Unique_Gloves",
+  "ExplorationSuit_Choam_06_Unique_Boots",
+  "ExplorationSuit_Choam_06_Unique_Top"
+];
+const FUR_FILLED_LAYER = "T6_Augment_Ch5_Armor1";
+const THERMAL_LAYER = "T6_Augment_Ch5_ColdProtection1";
+
+function aliasOnlyGrantDb(calls, templateId) {
+  return fakeMutationDb(calls, {
+    augmentRollRows: [],
+    storageRows: [{ id: 7, actor_id: 123, max_item_count: 30, max_item_volume: 0 }],
+    countRows: [{ count: 1 }],
+    insertedRows: [{ id: 601, template_id: templateId, stack_size: 1, quality_level: 5, position_index: 3, inventory_id: 7 }]
+  });
+}
+
+for (const templateId of ALIAS_ONLY_CLOTHING) {
+  for (const augments of [[FUR_FILLED_LAYER], [THERMAL_LAYER], [FUR_FILLED_LAYER, THERMAL_LAYER]]) {
+    test(`player give-item applies ${augments.join(" + ")} to alias-only ${templateId}`, async () => {
+      const calls = [];
+      const db = aliasOnlyGrantDb(calls, templateId);
+      const result = await giveItemToPlayer(db, 123, { templateId, quantity: 1, quality: 5, augments, augmentQuality: 5 });
+      assert.deepEqual(result.augments, augments);
+      const insert = calls.find((call) => call.text.includes("insert into dune.items"));
+      assert.ok(insert, "the item must be written");
+      const stats = JSON.parse(insert.values[5]);
+      assert.deepEqual(stats.FAugmentedItemStats[1].AppliedAugments, augments.map((Name) => ({ Name })));
+      assert.deepEqual(stats.FAugmentedItemStats[1].AppliedAugmentQualities, augments.map(() => 5));
+    });
+  }
+}
+
+test("alias-only clothing still rejects an incompatible augment, a third augment and an unknown template", async () => {
+  const mask = ALIAS_ONLY_CLOTHING[0];
+  const db = () => aliasOnlyGrantDb([], mask);
+  await assert.rejects(
+    () => giveItemToPlayer(db(), 123, { templateId: mask, quantity: 1, quality: 5, augments: ["T6_Augment_Melee1"] }),
+    /Cannot apply T6_Augment_Melee1 to ExplorationSuit_Choam_06_Unique_Mask/
+  );
+  await assert.rejects(
+    () => giveItemToPlayer(db(), 123, { templateId: mask, quantity: 1, quality: 5, augments: [FUR_FILLED_LAYER, THERMAL_LAYER, "T6_Augment_Ch5_Armor2"] }),
+    /supports up to 2 augment/
+  );
+  await assert.rejects(
+    () => giveItemToPlayer(db(), 123, { templateId: "ExplorationSuit_Choam_06_Unique_Nonexistent", quantity: 1, quality: 5, augments: [FUR_FILLED_LAYER] }),
+    /Cannot apply T6_Augment_Ch5_Armor1 to ExplorationSuit_Choam_06_Unique_Nonexistent/
+  );
+});
+
+// Atomicity: a rejected augment must never leave a partial result -- no item without the augments the
+// operator asked for, and no half of a set.
+const writeCalls = (calls) => calls.filter((call) => /^\s*(insert|update|delete)\b/i.test(call.text));
+
+test("a rejected augment on a single give writes nothing", async () => {
+  const mask = ALIAS_ONLY_CLOTHING[0];
+  const calls = [];
+  await assert.rejects(
+    () => giveItemToPlayer(aliasOnlyGrantDb(calls, mask), 123, { templateId: mask, quantity: 1, quality: 5, augments: ["T6_Augment_Melee1"], augmentQuality: 5 }),
+    /Cannot apply T6_Augment_Melee1 to ExplorationSuit_Choam_06_Unique_Mask/
+  );
+  assert.deepEqual(writeCalls(calls), []);
+});
+
+test("a base container batch with one rejected augment gives none of the four pieces", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    storageRows: [{ id: 7, actor_id: 222, max_item_count: 30, max_item_volume: 0 }],
+    countRows: [{ count: 1 }],
+    insertedRowsSequence: ALIAS_ONLY_CLOTHING.map((template_id, index) => ({ id: 601 + index, template_id, stack_size: 1, quality_level: 5, position_index: 2 + index, inventory_id: 7 }))
+  });
+  const items = ALIAS_ONLY_CLOTHING.map((templateId, index) => ({
+    templateId,
+    quantity: 1,
+    quality: 5,
+    augments: index === 2 ? ["T6_Augment_Melee1"] : [FUR_FILLED_LAYER, THERMAL_LAYER],
+    augmentQuality: 5
+  }));
+  await assert.rejects(() => giveMultipleItemsToBaseContainer(db, 16836, 42, { items }), /Cannot apply T6_Augment_Melee1 to ExplorationSuit_Choam_06_Unique_Boots/);
+  assert.deepEqual(writeCalls(calls), []);
+  assert.equal(calls.filter((call) => call.text === "begin").length, 0, "no transaction is even opened");
+});
+
+// The give-items route grants one item at a time, so it needs its own up-front check over the whole request.
+test("preflightItemAugments accepts a set whose every augment is valid", () => {
+  assert.equal(typeof duneDbNamespace.preflightItemAugments, "function", "duneDb must export preflightItemAugments");
+  assert.doesNotThrow(() => duneDbNamespace.preflightItemAugments(
+    ALIAS_ONLY_CLOTHING.map((templateId, index) => ({ index, templateId, augments: [FUR_FILLED_LAYER, THERMAL_LAYER] }))
+  ));
+});
+
+test("preflightItemAugments refuses the whole set and names the item that fails", () => {
+  assert.equal(typeof duneDbNamespace.preflightItemAugments, "function", "duneDb must export preflightItemAugments");
+  const entries = ALIAS_ONLY_CLOTHING.map((templateId, index) => ({ index, templateId, augments: index === 2 ? ["T6_Augment_Melee1"] : [FUR_FILLED_LAYER] }));
+  assert.throws(
+    () => duneDbNamespace.preflightItemAugments(entries),
+    (error) => /Item 3 \(ExplorationSuit_Choam_06_Unique_Boots\)/.test(error.message)
+      && /Cannot apply T6_Augment_Melee1/.test(error.message)
+      && error.itemIndex === 2
+  );
+});
+
+test("preflightItemAugments refuses augmented items for an online player and ignores items without augments", () => {
+  assert.equal(typeof duneDbNamespace.preflightItemAugments, "function", "duneDb must export preflightItemAugments");
+  assert.throws(
+    () => duneDbNamespace.preflightItemAugments([{ index: 0, templateId: ALIAS_ONLY_CLOTHING[0], augments: [FUR_FILLED_LAYER] }], { targetOnline: true }),
+    /offline/i
+  );
+  assert.doesNotThrow(() => duneDbNamespace.preflightItemAugments(
+    [{ index: 0, templateId: "AnythingAtAll", augments: [] }, { index: 1, templateId: "AnythingElse" }],
+    { targetOnline: true }
+  ));
+});
+
+// A malformed augment id, an out-of-range item grade or an out-of-range augment grade on a
+// later item must also refuse the whole set and name the item, not leave the earlier items granted.
+test("preflightItemAugments names the item when an augment id is malformed", () => {
+  assert.equal(typeof duneDbNamespace.preflightItemAugments, "function");
+  assert.throws(
+    () => duneDbNamespace.preflightItemAugments([
+      { index: 0, templateId: ALIAS_ONLY_CLOTHING[0], augments: [FUR_FILLED_LAYER] },
+      { index: 1, templateId: ALIAS_ONLY_CLOTHING[1], augments: ["invalid augment id"] }
+    ]),
+    (error) => /Item 2 \(ExplorationSuit_Choam_06_Unique_Gloves\)/.test(error.message) && error.itemIndex === 1
+  );
+});
+
+test("preflightItemAugments refuses an out-of-range augment grade or item grade before any item is granted", () => {
+  assert.equal(typeof duneDbNamespace.preflightItemAugments, "function");
+  const valid = { index: 0, templateId: ALIAS_ONLY_CLOTHING[0], augments: [FUR_FILLED_LAYER], augmentQuality: 5, quality: 5 };
+  assert.doesNotThrow(() => duneDbNamespace.preflightItemAugments([valid, { ...valid, index: 1 }]));
+  for (const [patch, message] of [
+    [{ augmentQuality: 0 }, /Expected augment grade 1-5/],
+    [{ augmentQuality: 6 }, /Expected augment grade 1-5/],
+    [{ augmentQuality: 2.5 }, /Expected augment grade 1-5/],
+    [{ quality: 6 }, /Expected item grade 0-5/],
+    [{ quality: -1 }, /Expected item grade 0-5/]
+  ]) {
+    assert.throws(
+      () => duneDbNamespace.preflightItemAugments([valid, { ...valid, index: 1, ...patch }]),
+      (error) => /Item 2 /.test(error.message) && message.test(error.message) && error.itemIndex === 1,
+      JSON.stringify(patch)
+    );
+  }
+  // An item without augments is still checked for its grades, because the per-item grant would reject it later.
+  assert.throws(() => duneDbNamespace.preflightItemAugments([valid, { index: 1, templateId: "SpiceSand", quality: 9 }]), /Item 2 .*Expected item grade 0-5/);
+});
+
 test("player give-item with grade zero augments requires offline", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
@@ -9508,7 +9769,10 @@ test("journey completion updates the selected subtree without completing ancesto
   assert.ok(calls.some((call) => call.text.includes("insert into dune.player_tags") && call.values[1].includes("Story.Child")));
 });
 
-test("Find the Fremen grants the card schematics without forcing global Spice Vision or reward flags", async () => {
+const fourthTrial = "DA_MQ_FindTheFremen.FourthTest";
+const fourthAltar = `${fourthTrial}.FourthQuestion.CompleteFourthTest`;
+
+test("Find the Fremen includes the Fourth Trial unlock without forcing Spice Vision or global reward flags", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, { currentResearchItems: [] });
   const result = await completeJourneyNode(db, 123, { nodeId: "DA_MQ_FindTheFremen" }, {
@@ -9516,7 +9780,45 @@ test("Find the Fremen grants the card schematics without forcing global Spice Vi
   });
   assert.equal(result.recipesGranted, 8);
   assert.ok(!calls.some((call) => call.text.includes("insert into dune.player_tags") && call.values[1].includes("Journey.RewardsUnblocked")));
-  assert.ok(!calls.some((call) => call.text.includes("FSpiceAddictionComponent,1,SystemStatus")));
+  const writes = calls.filter(({ text }) => text.includes("FSpiceAddictionComponent"));
+  assert.equal(writes.length, 1);
+  assert.deepEqual(writes[0].values, [123]);
+  assert.match(writes[0].text, /FSpiceAddictionComponent,1,SystemStatus/);
+  assert.match(writes[0].text, /AddictionDisabled/);
+  assert.match(writes[0].text, /FullyEnabled/);
+  assert.doesNotMatch(writes[0].text, /SpiceVisionEnabledStatus/);
+});
+
+test("completing the Fourth Trial or its altar attempts the unlock even if the component is absent", async () => {
+  for (const nodeId of [fourthTrial, fourthAltar]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, { spiceSystemRows: 0, journeyIdentityColumn: "character_id" });
+    const result = await completeJourneyNode(db, 123, { nodeId });
+    assert.equal(result.ok, true);
+    assert.equal(calls.filter(({ text }) => text.includes("FSpiceAddictionComponent")).length, 1);
+  }
+});
+
+test("earlier trials, other altar steps and resets leave the Spice system unchanged", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls);
+  for (const step of ["FirstTest", "SecondTest", "ThirdTest", "FourthTest.FourthQuestion.FindAltarCave4"]) {
+    await completeJourneyNode(db, 123, { nodeId: `DA_MQ_FindTheFremen.${step}` });
+  }
+  const completed = { story_node_id: fourthAltar, complete_condition_state: true, reveal_condition_state: true };
+  await resetJourneyNode(fakeMutationDb(calls, { journeyStateRows: [completed] }), 123, { nodeId: fourthTrial });
+  assert.ok(!calls.some(({ text }) => text.includes("FSpiceAddictionComponent")));
+});
+
+test("a completed Fourth Trial altar is not a new unlock even when the grant repairs its reveal", async () => {
+  for (const reveal of [true, {}]) {
+    const calls = [];
+    const db = fakeMutationDb(calls, { journeyStateRows: [
+      { story_node_id: fourthAltar, complete_condition_state: true, reveal_condition_state: reveal }
+    ] });
+    await completeJourneyNode(db, 123, { nodeId: "DA_MQ_FindTheFremen" });
+    assert.ok(!calls.some(({ text }) => text.includes("FSpiceAddictionComponent")));
+  }
 });
 
 test("contract completion applies skills, removes superseded tags, and dismisses its active item", async () => {
@@ -10035,7 +10337,7 @@ function fakeMutationDb(calls, fixtures = {}) {
       if (text.includes("FContractItemStats") && text.includes("delete from dune.items")) return { rows: [], rowCount: fixtures.dismissedContractRows ?? 0 };
       if (text.includes("FLevelComponent") && text.includes("ModuleData") && text.includes("update dune.fgl_entities")) return { rows: [], rowCount: fixtures.contractSkillRows ?? 0 };
       if (text.includes("ContractsCoordinatorComponent,m_TrackedContractItemUid") && text.includes("update dune.actors")) return { rows: [], rowCount: fixtures.trackedContractRows ?? 0 };
-      if (text.includes("FSpiceAddictionComponent") && text.includes("update dune.fgl_entities")) return { rows: [], rowCount: fixtures.spiceVisionRows ?? 1 };
+      if (text.includes("FSpiceAddictionComponent") && text.includes("update dune.fgl_entities")) return { rows: [], rowCount: fixtures.spiceSystemRows ?? 1 };
       if (text.includes("dune.delete_item")) return { rows: [{ ok: true }] };
       // resolveOwnedStorageContainer's own ownership-CTE query, now also
       // used by giveItemToBaseContainer/fillItemToBaseContainer/
@@ -11954,8 +12256,8 @@ test("listBases access=coowner excludes a player who also holds rank 1 on the ba
 
 // --- Type-restricted 1.6.0 storage containers (issue 1418) ------------------
 // Give, Fill and Add skip an item the container does not accept and name it in
-// skippedNotAccepted; nothing is written for it. Ore and Sand are fully
-// resolved (ids only). The tag-only rules fail open, because the Console has no
+// skippedNotAccepted; nothing is written for it. Sand is resolved by ids
+// only; Ore lists ids plus one tag. The tag-only rules fail open, because the Console has no
 // per-item tag data (see runtime/data/typed-container-rules.json).
 const ORE_ROW = { placeable_id: "42", inventory_id: 7, group_key: "storage", type_name: "Mineral Vault", building_type: "C4OreContainer_Placeable", max_item_count: 30, max_item_volume: 0 };
 const SAND_ROW = { ...ORE_ROW, type_name: "Sand Silo", building_type: "SandContainer_Placeable" };

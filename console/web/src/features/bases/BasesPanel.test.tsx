@@ -1673,7 +1673,7 @@ describe("BasesPanel water refill", () => {
     await screen.findByText("Sietch Auto Water");
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Auto Water" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Water" }));
-    await screen.findByText("23,000 / 1,000,000");
+    await screen.findByText("23 / 1,000 L");
 
     fireEvent.click(screen.getByText("Auto-Refill"));
 
@@ -1718,12 +1718,12 @@ describe("BasesPanel water refill", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Immediate" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Water" }));
 
-    expect(await screen.findByText("1,250 / 5,000")).toBeInTheDocument();
+    expect(await screen.findByText("1.25 / 5 L")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Refill Water" }));
     await waitFor(() => expect(basesApi.refillWater).toHaveBeenCalledWith("4002"));
 
-    expect(await screen.findByText("5,000 / 5,000")).toBeInTheDocument();
+    expect(await screen.findByText("5 / 5 L")).toBeInTheDocument();
     expect(vi.mocked(basesApi.water).mock.calls.length).toBe(2);
   });
 
@@ -1744,7 +1744,7 @@ describe("BasesPanel water refill", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Show details for Sietch Queued Water" }));
     fireEvent.click(await screen.findByRole("tab", { name: "Water" }));
 
-    await screen.findByText("1,250 / 5,000");
+    await screen.findByText("1.25 / 5 L");
     fireEvent.click(screen.getByRole("button", { name: "Refill Water" }));
     await waitFor(() => expect(basesApi.refillWater).toHaveBeenCalledWith("4003"));
 

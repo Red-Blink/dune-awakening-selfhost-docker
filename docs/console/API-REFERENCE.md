@@ -327,13 +327,13 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | POST | `/api/players/{playerId}/give-item` | Give item by name | `itemName`, `quantity?` (integer 1-1000000, default 1), `quality?` or `grade?` (integer 0-5), `augments?` (array, max 20; player must be offline), `augmentQuality?` (integer 1-5, default 1) |
-| POST | `/api/players/{playerId}/give-items` | Give multiple items | `items[]` (1-25 entries, each as give-item or give-item-id), `historyScope?` (`admin-tools` records Admin Tools history), `historyFriendly?` (history label). Without `items` the legacy bundle grant runs, taking `template?` (only `scout-ornithopter-mk6`) |
+| POST | `/api/players/{playerId}/give-items` | Give multiple items | `items[]` (1-25 entries, each as give-item or give-item-id), `historyScope?` (`admin-tools` records Admin Tools history), `historyFriendly?` (history label). Without `items` the legacy bundle grant runs, taking `template?` (only `scout-ornithopter-mk6`). A set with a refusal known before any write answers 400 `{ ok, error, failedIndex, results: [] }` and grants nothing; a write-time failure answers 207 with one result per item |
 | POST | `/api/players/{playerId}/give-item-id` | Give item by template ID | `itemId`, `quantity?` (integer 1-1000000, default 1), `quality?` or `grade?` (integer 0-5), `augments?` (array, max 20; player must be offline), `augmentQuality?` (integer 1-5, default 1) |
 | POST | `/api/players/{playerId}/add-xp` | Add XP | `amount` (integer 1-100000000) |
 | POST | `/api/players/{playerId}/set-skill-points` | Set skill points | `points` (integer 0-100000; player must be online, else 409) |
 | POST | `/api/players/{playerId}/set-skill-module` | Set skill module | `module` (slug-like value `[A-Za-z0-9_./:-]` up to 200 characters, or free text up to 120 characters), `level` (integer 0-100); player must be online, else 409 |
 | POST | `/api/players/{playerId}/refill-water` | Refill hydration | `amount?` (integer 1-1000000000, default 1000000) |
-| GET | `/api/players/{playerId}/customizations` | Cosmetic catalog and current status. A row is `Unlocked` when the character's customization library holds every id the cosmetic unlocks (unlocked in this character, not an account entitlement); the answer also carries `libraryAvailable` (false when the character has no library or none of its entries can be read) and `libraryCount` (distinct lower-cased ids), and `capabilities.customizationOwnership` stays false (see [customization-unlocks.md](customization-unlocks.md)) | `playerId` |
+| GET | `/api/players/{playerId}/customizations` | Cosmetic catalog and current status. A row is `Unlocked` when the character's customization library holds every id the cosmetic unlocks (unlocked in this character, not an account entitlement); the answer also carries `libraryAvailable` (false when the character has no library or none of its entries can be read) and `libraryCount` (distinct lower-cased ids), and `capabilities.customizationOwnership` stays false (see [customization-unlocks.md](customization-unlocks.md)). Errors: `400` for a malformed player id, `404` for a player that does not exist, `5xx` for a database or server fault | `playerId` |
 | POST | `/api/players/{playerId}/customizations/grant` | Grant a cosmetic or set; a cosmetic with a pending token is always skipped (`status: "Pending"`, `skipped: true`); a group grant also skips a cosmetic the character's library already holds (`status: "Unlocked"`, `skipped: true`); a grant by `itemId` still delivers an Unlocked one that has no pending token (API only: the Customizations tab does not offer it) | `itemId` or `groupId` (`all` grants every group), `confirmation: "GRANT CUSTOMIZATIONS"` |
 | GET | `/api/players/{playerId}/appearance` | Read-only: helmet and Eyes of Ibad toggles and the armor variant and dye of each worn and loadout piece. See [Appearance](#appearance-read-only-routes-for-players-vehicles-and-bases) | `playerId` |
 
@@ -537,7 +537,9 @@ The building-set grant route answers `{ "ok": false, "error": "...", "code": "re
 | POST | `/api/players/{playerId}/specializations/reset` | Reset specialization | `trackType` (as add-xp), `confirmation: "RESET SPECIALIZATION"` |
 | POST | `/api/players/{playerId}/specializations/keystones/grant-all` | Grant all keystones | `confirmation: "GRANT ALL KEYSTONES"` |
 | POST | `/api/players/{playerId}/specializations/keystones/reset-all` | Reset all keystones | `confirmation: "RESET ALL KEYSTONES"` |
-| POST | `/api/players/{playerId}/crafting-recipes/unlock` | Unlock recipe. A recipe whose research entry the game keeps locked is refused with `409` and `code: "research_locked_by_game"` | `recipeId`, `confirmation: "UNLOCK CRAFTING RECIPE"` |
+| POST | `/api/players/{playerId}/crafting-recipes/unlock` | Unlock recipe. It writes the recipe library entry and, when the recipe has a node in the tech tree, the research entry `RCP_<recipe>` (`Purchased`) in the same transaction; `researchWritten` says whether it wrote one (a recipe with no node, such as a patent, gets the library entry only). A recipe the character already knows gets the missing research entry too (`alreadyUnlocked: true`). A recipe whose research entry the game keeps locked is refused with `409` and `code: "research_locked_by_game"` | `recipeId`, `confirmation: "UNLOCK CRAFTING RECIPE"` |
+| GET | `/api/players/{playerId}/crafting-recipes/repair-research` | Preview, read only: the recipes the character knows whose research entry is missing or not purchased, as `{ ok, dryRun: true, repairCount, repairs: [{ recipeId, itemKey, state }], skippedLocked }` (`state` is `missing` or the stored state; `skippedLocked` are recipes the game keeps locked, never written). Recipes learned through an older console, which wrote the recipe library only, show up here | `playerId` |
+| POST | `/api/players/{playerId}/crafting-recipes/repair-research` | Write the research entries the preview names, in one transaction; the recipe library is not touched. Offline player only; takes a backup first, and none when there is nothing to repair. Returns the same shape as the preview with `dryRun: false` | `confirmation` (`REPAIR RECIPE RESEARCH`) |
 | POST | `/api/players/{playerId}/research-items/unlock` | Unlock one research entry and write the recipe or building it gives. The player must be offline. An entry the game keeps locked is refused with `409` and `code: "research_locked_by_game"` (see [the game lock](#the-game-lock-409)) | `itemKey`, `confirmation: "UNLOCK RESEARCH ITEM"` |
 | POST | `/api/players/{playerId}/research-items/unlock-group` | Unlock the pieces of one group card of the Water Discipline tab in one transaction (all or nothing), and mark the group entry purchased when every piece is done. Needs the same permission as the single unlock (`players:grant`), the player must be offline, and the request counts as one mutation for the rate limit. Pieces that are purchased and written already are left alone; pieces the game keeps locked, or that the character has no entry for yet, are skipped and counted. A group the game keeps locked is refused with `409` and `code: "research_locked_by_game"`. Returns `{ ok, player, groupKey, changed, unlocked, repaired, alreadyUnlocked, skippedLocked, skippedMissing, leftOut, groupMarked }` (`unlocked`, `repaired` and `alreadyUnlocked` list the keys; `skippedLocked` names each piece the game keeps locked as `{ "key", "name" }` (the research key and its display name); `skippedMissing` lists keys; `leftOut` counts both skipped lists) | `groupKey` (a `DA_GRP_*` key of the tab), `confirmation: "UNLOCK RESEARCH GROUP"` |
 | POST | `/api/players/{playerId}/journey/complete` | Complete an offline player's selected journey and update known dependencies, tags and schematic unlocks | `nodeId` (max 500 characters), `confirmation: "COMPLETE JOURNEY NODE"`, `confirmedBuild` when the Journey response supplies an `unverifiedBuild` |
@@ -546,6 +548,7 @@ The building-set grant route answers `{ "ok": false, "error": "...", "code": "re
 | POST | `/api/players/{playerId}/tutorials/reset` | Reset tutorial | `tutorialId` (integer 1-32767), `confirmation: "RESET TUTORIAL"` |
 | POST | `/api/players/{playerId}/building-unlocks/grant` | Grant one Building Set. No-op if already owned or pending; `status` is `Delivered` (online) or `Pending`. A set whose research entry the game keeps locked is refused with `409` and `code: "research_locked_by_game"` | `itemId`, `confirmation: "GRANT BUILDING UNLOCK"` |
 | POST | `/api/players/{playerId}/repair-faction-reputation` | Resynchronise faction reputation and vendor access. The player must be offline | `confirmation: "REPAIR FACTION REPUTATION"` |
+| POST | `/api/players/{playerId}/repair-third-ability-slot` | Check the offline character's Fourth Trial altar and restore only a missing Spice unlock. Requires `players:repair`. Backs up before writing. Returns `backupCreated` and `result.repairCount` (0 or 1). | `confirmation: "REPAIR THIRD ABILITY SLOT"` |
 | POST | `/api/players/{playerId}/repair-landsraad-quests` | Repair stuck Landsraad quests. Diagnoses first and takes a full-database backup only when a repair is needed. The player must be offline | `confirmation: "REPAIR LANDSRAAD QUESTS"` |
 | POST | `/api/players/{playerId}/character-recovery` | Recover a replaced (deleted) character: takes a safety backup, stops the Survival partition, restores, then restarts it (`mapRestarted`, `restartError`). The player must be offline | `candidateId`, `confirmation: "RECOVER DELETED CHARACTER"` |
 
@@ -763,6 +766,7 @@ tab can offer a retry only where retrying could actually help.
 | GET | `/api/players/{playerId}/vehicles` | List the selected player's owned and shared vehicles using the same vehicle details. Accepts the same optional `?access=owner\|coowner` filter and 200-row cap | `playerId`, `access?` (`owner`\|`coowner`) |
 | GET | `/api/vehicles/{vehicleId}/permissions` | Get a vehicle's permission roster (Owner, Co-Owners, Associates) plus the detected system custodian | `vehicleId` |
 | PUT | `/api/vehicles/{vehicleId}/permissions` | Replace a vehicle's permission roster | `vehicleId`, `entries[]` (`playerId`, `rank`) |
+| PUT | `/api/vehicles/{vehicleId}/modules/{moduleId}/augments` | Set the augments on a compatible deployed power supply. Requires `vehicles:augment`, an offline owner and `{ confirmation: "EDIT VEHICLE AUGMENTS" }`. Takes a database backup and restarts the map if it was running. | `vehicleId`, `moduleId`, `augments[]`, `expectedAugments[]` (the currently installed IDs), `augmentQuality?` |
 | POST | `/api/vehicles/{vehicleId}/system-custodian` | Transfer ownership to the Server or detected GM system custodian while preserving the roster; provisions Server when no custodian exists | `vehicleId` |
 | GET | `/api/vehicles/permission-candidates` | Search players eligible to be added to a vehicle roster | `q?`, `limit?` |
 | GET | `/api/vehicles/{vehicleId}/appearance` | Read-only: the vehicle's look (paint) and a count of parts per dye. See [Appearance](#appearance-read-only-routes-for-players-vehicles-and-bases) | `vehicleId` |
@@ -1171,10 +1175,15 @@ Live sandworms, vehicles, NPCs, civilians, storms and Coriolis state from the op
 | GET | `/api/database/tables/{schema}/{table}/count` | Get row count | `schema`, `table`, `filter?` (query: JSON filter tree, max 20 terms) |
 | PATCH | `/api/database/tables/{schema}/{table}/row` | Update table row | `rowId` (`__rowid` from the preview), `values` (object) |
 | GET | `/api/database/search` | Search database | `q` or `term` (query param) |
-| POST | `/api/database/query` | Execute SQL query | `query` (read or write) — see note below |
+| POST | `/api/database/query` | Run a query. Returns `409` if another write is in progress in this Console process. | `query` (read or write) — see note below |
 | POST | `/api/database/export` | Export query results | `query` (read-only SELECT/WITH/SHOW/EXPLAIN) |
 | POST | `/api/database/password` | Change the database password and restart all services (202 with a task). 400 while `ADMIN_DATABASE_URL` is set | `password` (4-256 characters) |
 | GET | `/api/database/table/{schema.table}` | Preview table | `schema.table` (one path segment), `limit?`, `offset?` |
+
+Only one SQL write can run at a time per Console process, including its pre-write backup.
+A second write receives HTTP 409 and an audit entry. It takes no backup and executes no SQL.
+Reads can still run. If a request times out, check its result before retrying. A retry after
+the first write finishes executes again.
 
 **`/api/database/query` authorizes on the SQL, not just the route.** The route
 resolves to `database:query`, which covers read-only SQL (`SELECT`, `WITH`,
@@ -1317,10 +1326,16 @@ Successful and partially delivered grants are preserved as compact eligibility r
 | GET | `/api/care-package/eligible` | Get eligible players | `ruleId?`, `onlyEligible?` (`1` returns only eligible players) |
 | POST | `/api/care-package/grant-eligible` | Grant to eligible players | `confirmation: "GRANT CARE PACKAGE TO ELIGIBLE PLAYERS"` |
 | POST | `/api/care-package/run` | Run care package scan | `confirmation: "RUN CARE PACKAGE SCAN"` |
-| POST | `/api/care-package/grant/{playerId}` | Grant to specific player | `playerId`, `confirmation: "GRANT CARE PACKAGE"`, `kitId?` (defaults to the active kit), `source?` (default `manual`; other values default to the auto-grant kit) |
+| POST | `/api/care-package/grant/{playerId}` | Grant to one matching player. Unknown IDs return `404` and ambiguous IDs return `409`. | `playerId`, `confirmation: "GRANT CARE PACKAGE"`, `kitId?` (defaults to the active kit), `source?` (default `manual`, other values default to the auto-grant kit) |
 | POST | `/api/care-package/retry/{grantId}` | Retry failed grant | `grantId`, `confirmation: "RETRY CARE PACKAGE"` |
 | POST | `/api/care-package/enable` | Enable care package | `confirmation: "ENABLE CARE PACKAGE"` |
 | POST | `/api/care-package/disable` | Disable care package | `confirmation: "DISABLE CARE PACKAGE"` |
+
+Manual grants require an ID that matches one player in the server roster. Action, Funcom,
+FLS, account, actor and pawn IDs match without regard to case. IDs are limited to 128
+characters and cannot start with a dash, dot or slash. A wildcard cannot receive a manual
+grant. The server uses the matched player's details for delivery, history and first-online
+claims. Scripts supplying an unknown ID and a separate actor ID now get a refusal.
 
 ---
 
