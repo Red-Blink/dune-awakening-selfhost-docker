@@ -189,12 +189,12 @@ function formatResultMessage(value: unknown) {
 
 // HTML checkboxes have no declarative `indeterminate` prop -- it has to be
 // set imperatively on the DOM node.
-function IndeterminateCheckbox({ checked, indeterminate, onChange }: { checked: boolean; indeterminate: boolean; onChange: () => void }) {
+function IndeterminateCheckbox({ checked, indeterminate, onChange, label }: { label?: string; checked: boolean; indeterminate: boolean; onChange: () => void }) {
   const ref = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = indeterminate;
   }, [indeterminate]);
-  return <input ref={ref} type="checkbox" checked={checked} onChange={onChange} />;
+  return <input ref={ref} type="checkbox" aria-label={label} checked={checked} onChange={onChange} />;
 }
 
 function HomeTaskResultCard({ result }: { result: HomeTaskResult }) {
@@ -1340,7 +1340,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                   <span className="live-map-layer-expand" aria-hidden="true">{sectionExpanded ? <Minus size={12} /> : <Plus size={12} />}</span>
                   {sectionName}
                 </button>
-                {memberKeys.length > 0 && <IndeterminateCheckbox checked={sectionAllOn} indeterminate={!sectionAllOn && !sectionAllOff} onChange={toggleSection} />}
+                {memberKeys.length > 0 && <IndeterminateCheckbox label={sectionName} checked={sectionAllOn} indeterminate={!sectionAllOn && !sectionAllOff} onChange={toggleSection} />}
               </div>;
             }
             if (expandedSections[currentSection] === false) return null;
@@ -1557,7 +1557,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
             </svg>}
             <div className="live-map-marker-layer" style={view3d ? { inset: "auto", left: view3d.viewport.left, top: view3d.viewport.top, width: view3d.viewport.width, height: view3d.viewport.height } : undefined}>
               {targetPoint && pickedMarker && targetPlaced?.visible && <div className="live-map-target" style={{ left: `${targetPlaced.left}px`, top: `${targetPlaced.top}px` }}>
-                <div className={`live-map-marker-overlay ${overlayAnchorClasses(targetPlaced.viewportX, targetPlaced.viewportY, frameRef.current)}`} role="dialog" aria-label="Picked location"
+                <div ref={fitMarkerPopup} className={`live-map-marker-overlay ${overlayAnchorClasses(targetPlaced.viewportX, targetPlaced.viewportY, frameRef.current)}`} role="dialog" aria-label="Picked location"
                   onMouseDown={(event) => event.stopPropagation()}
                   onDoubleClick={(event) => event.stopPropagation()}>
                   <div className="live-map-marker-overlay-header">
@@ -1635,7 +1635,7 @@ export function LiveMapPanel({ onError, confirmAction, waitForTask, taskTechnica
                     setSelected(marker);
                   }}
                   style={{ left: `${placed.left}px`, top: `${placed.top}px` }}>
-                  {overlayOpen && <div className={`live-map-marker-overlay ${overlayAnchorClasses(placed.viewportX, placed.viewportY, frameRef.current)}`} role="dialog" aria-label={`${friendlyMarkerType(String(marker.type))}: ${friendlyMarkerName(marker)}`}>
+                  {overlayOpen && <div ref={fitMarkerPopup} className={`live-map-marker-overlay ${overlayAnchorClasses(placed.viewportX, placed.viewportY, frameRef.current)}`} role="dialog" aria-label={`${friendlyMarkerType(String(marker.type))}: ${friendlyMarkerName(marker)}`}>
                     <div className="live-map-marker-overlay-header">
                       <strong>{friendlyMarkerName(marker)}</strong>
                       {isPlayer && <span className={`live-map-player-status ${playerStatus}`}>{titleCase(playerStatus)}</span>}
@@ -1874,4 +1874,42 @@ function friendlyMarkerType(type: string) {
 function liveMapPlayerStatus(marker: LiveMapMarker) {
   if (String(marker.type || "").toLowerCase() !== "player") return String(marker.online_status || "").toLowerCase();
   return String(marker.online_status || "").toLowerCase() === "online" ? "online" : "offline";
+}
+
+// A popup can extend past the frame even after choosing an anchor, for
+// example after rotating a phone with a marker pinned. Keep the marker and
+// canvas coordinates untouched and move only the popup back into view.
+function fitMarkerPopup(popup: HTMLDivElement | null) {
+  const frame = popup?.closest<HTMLElement>(".live-map-frame");
+  if (!popup || !frame || typeof ResizeObserver === "undefined") return;
+  const align = () => {
+    const bounds = frame.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    popup.style.maxWidth = Math.max(0, frame.clientWidth - 16) + "px";
+    popup.style.maxHeight = Math.min(OVERLAY_MAX_HEIGHT, Math.max(0, frame.clientHeight - 16)) + "px";
+    popup.style.translate = "none";
+    const rect = popup.getBoundingClientRect();
+    const left = bounds.left + frame.clientLeft;
+    const top = bounds.top + frame.clientTop;
+    const dx = Math.max(left + 8 - rect.left, Math.min(0, left + frame.clientWidth - 8 - rect.right));
+    const dy = Math.max(top + 8 - rect.top, Math.min(0, top + frame.clientHeight - 8 - rect.bottom));
+    popup.style.translate = dx + "px " + dy + "px";
+  };
+  const observer = new ResizeObserver(align);
+  observer.observe(frame);
+  observer.observe(popup);
+  // Fitting or zooming the map moves the anchor after the frame has resized.
+  const canvas = popup.closest(".live-map-canvas");
+  if (canvas) observer.observe(canvas);
+  // A new projection can move a marker without changing its size.
+  const position = new MutationObserver(align);
+  position.observe(popup, { attributeFilter: ["class"] });
+  if (popup.parentElement) {
+    observer.observe(popup.parentElement);
+    position.observe(popup.parentElement, { attributeFilter: ["style", "class"] });
+  }
+  return () => {
+    position.disconnect();
+    observer.disconnect();
+  };
 }

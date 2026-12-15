@@ -3,7 +3,7 @@ import { Brain, Building2, Car, ChevronDown, ChevronUp, Hammer, House, Map as Ma
 import { adminApi } from "../../api/admin";
 import { playersApi, type CharacterRecoveryInspection } from "../../api/players";
 import type { Task } from "../../api/setup";
-import { compareTableValues, DataTable, useResizableColumns, useSortableRows, useSortState } from "../../components/common/DataTable";
+import { activateWithKeyboard, compareTableValues, DataTable, useResizableColumns, useSortableRows, useSortState } from "../../components/common/DataTable";
 import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 import { InlineActionResult } from "../../components/common/InlineActionResult";
 import { AugmentDropdown } from "../../components/common/AugmentDropdown";
@@ -1334,7 +1334,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     return (
     <div className="playerAdmin_tableWrap">
       <table className="playerAdmin_table playerAdmin_compactTable playerAdmin_fullResultTable playerAdmin_journeyTable">
-        <thead><tr>{playerAdmin_journeyColumns.map((col) => <th key={col.key} className="sortable" style={resize.columnStyle(col.key)} onClick={() => sort.onSort(col.key)}>{col.label}{sort.sortColumn === col.key && <span className="sort-indicator">{sort.sortDirection === "desc" ? " ↓" : " ↑"}</span>}{resize.resizeHandle(col.key)}</th>)}<th>Result</th><th>Action</th></tr></thead>
+        <thead><tr>{playerAdmin_journeyColumns.map((col) => <th key={col.key} data-column={col.key} scope="col" tabIndex={0} onKeyDown={activateWithKeyboard} aria-sort={sort.sortColumn === col.key ? (sort.sortDirection === "desc" ? "descending" : "ascending") : "none"} className="sortable" style={resize.columnStyle(col.key)} onClick={() => sort.onSort(col.key)}>{col.label}{sort.sortColumn === col.key && <span className="sort-indicator">{sort.sortDirection === "desc" ? " ↓" : " ↑"}</span>}{resize.resizeHandle(col.key)}</th>)}<th>Result</th><th>Action</th></tr></thead>
         <tbody>
           {visibleRows.map((row) => {
             const key = `journey:${row.category}:${row.id}`;

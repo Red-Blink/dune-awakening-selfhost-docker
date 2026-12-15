@@ -12,7 +12,7 @@ import { decreePicture, housePicture } from "../../lib/gamePictures";
 import { resetSubmittedDraft, useFormSubmission } from "../../lib/formSubmission";
 import { conciseTaskError } from "../../lib/taskDisplay";
 import { friendlyInlineError } from "../players/playerAdminUtils";
-
+import { friendlyColumnName } from "../../lib/display";
 type ConfirmAction = (message: string, options?: { title?: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean }) => Promise<boolean>;
 
 type LandsraadAdminSectionProps = {
@@ -341,7 +341,7 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
   function renderTaskCell(row: Record<string, unknown>, column: string) {
     const task = row as unknown as LandsraadTask;
     if (column === "goal_amount") {
-      return <input className="landsraad-number-input" type="number" min="0" step="1" value={goalDrafts[task.task_id] ?? String(task.goal_amount ?? "")} onChange={(event) => setGoalDrafts((current) => ({ ...current, [task.task_id]: event.target.value }))} />;
+      return <input aria-label={friendlyColumnName(column)} className="landsraad-number-input" type="number" min="0" step="1" value={goalDrafts[task.task_id] ?? String(task.goal_amount ?? "")} onChange={(event) => setGoalDrafts((current) => ({ ...current, [task.task_id]: event.target.value }))} />;
     }
     if (column === "progress") return `${Math.floor(Number(task.faction_progress || 0))} / ${task.goal_amount}`;
     if (column === "completed") return task.completed ? "Yes" : "No";
@@ -355,9 +355,9 @@ export function LandsraadPanel({ confirmAction, onError, restartGate }: Landsraa
     const reward = row as unknown as LandsraadReward;
     const key = rewardKey(reward);
     const draft = rewardDrafts[key] || { threshold: String(reward.threshold), templateId: reward.template_id, amount: String(reward.amount) };
-    if (column === "threshold") return <input className="landsraad-number-input" type="number" min="0" step="1" value={draft.threshold} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, threshold: event.target.value } }))} />;
-    if (column === "template_id") return <input className="landsraad-template-input" value={draft.templateId} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, templateId: event.target.value } }))} />;
-    if (column === "amount") return <input className="landsraad-number-input" type="number" min="0" step="1" value={draft.amount} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, amount: event.target.value } }))} />;
+    if (column === "threshold") return <input aria-label={friendlyColumnName(column)} className="landsraad-number-input" type="number" min="0" step="1" value={draft.threshold} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, threshold: event.target.value } }))} />;
+    if (column === "template_id") return <input aria-label={friendlyColumnName(column)} className="landsraad-template-input" value={draft.templateId} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, templateId: event.target.value } }))} />;
+    if (column === "amount") return <input aria-label={friendlyColumnName(column)} className="landsraad-number-input" type="number" min="0" step="1" value={draft.amount} onChange={(event) => setRewardDrafts((current) => ({ ...current, [key]: { ...draft, amount: event.target.value } }))} />;
     if (column === "task") return <span className="landsraad-house-cell"><GamePicture glyph src={housePicture(houseNameByTaskId.get(reward.task_id))} /><span>{String(row[column] ?? "")}</span></span>;
     return String(row[column] ?? "");
   }

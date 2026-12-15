@@ -27,7 +27,8 @@ import {
 import { notAcceptedNotice } from "./notAccepted";
 import { confirmLargeQuantities } from "../../components/common/itemGiveRules";
 import { useItemGiveForm } from "../../components/common/useItemGiveForm";
-
+import { createPortal } from "react-dom";
+import { modalFocus } from "../../components/common/accessibility";
 // Mirrors FILLABLE_GROUPS in adminCatalog.js exactly -- both the Give and
 // Fill comboboxes must never offer an item the server would reject anyway.
 // Give was widened to this same restriction (issue #347 follow-up, per
@@ -37,7 +38,6 @@ import { useItemGiveForm } from "../../components/common/useItemGiveForm";
 // deliberately scoped tighter than the older, standalone Storage tab's own
 // Give Item action, which still accepts any catalog item unchanged.
 const FILLABLE_GROUPS = new Set(["refined_resource", "component", "raw_resource"]);
-
 type BaseInventoryTabProps = {
   baseId: string;
   baseName: string;
@@ -1314,7 +1314,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
             </div>}
       </div>
 
-      {openContainer && <div className="modal-overlay" role="presentation" onMouseDown={() => setContentsFor("")}>
+      {openContainer && createPortal(<div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={() => setContentsFor("")}>
         <section
           className="confirm-modal bases-inventory-contents-modal"
           role="dialog"
@@ -1863,7 +1863,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
             <button onClick={() => setContentsFor("")}>Close</button>
           </div>}
         </section>
-      </div>}
+      </div>, document.body)}
     </div>
   );
 }

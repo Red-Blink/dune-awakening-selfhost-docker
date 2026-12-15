@@ -5,14 +5,86 @@ import { readFileSync, existsSync } from 'node:fs';
 import { resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const root = fileURLToPath(new URL('../dist/', import.meta.url));
+const root = process.env.CONSOLE_BROWSER_DIST || fileURLToPath(new URL('../dist/', import.meta.url));
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined, args: ['--no-sandbox'] });
 const sizes = [[320, 740], [390, 844], [768, 1024], [844, 390], [1024, 600], [1280, 720], [1440, 900], [1536, 864], [1920, 1080], [2560, 1440]];
+async function checkPanelFit(page,label) {
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+  const overflow=await page.evaluate(()=>Array.from(document.querySelectorAll('table,[role="tablist"],.modifier-topics,.logs-service-list,.table-wrap'))
+    .map(el=>el.matches('table')?el.parentElement:el)
+    .filter(el=>el.clientWidth>0 && el.scrollWidth>el.clientWidth+1)
+    .map(el=>[el.className, el.scrollWidth-el.clientWidth]));
+  assert.deepEqual(overflow,[],`${label} fits its panel`);
+}
+// A fixed-layout table can report the correct width while its last cell clips
+// all three operations. Test real geometry and hit targets without invoking them.
+async function checkBackupActions(page,selector,label) {
+  const table=page.locator(selector);
+  await table.locator('tbody tr').last().waitFor();
+  for(const [width,height] of sizes) {
+    await page.setViewportSize({width,height});
+    await checkPanelFit(page,`${label} at ${width}px`);
+    const issues=await table.evaluate(t=>{
+      const wrap=t.parentElement, errors=[];
+      const inside=(outer,inner)=>inner.width>0 && inner.left>=outer.left-1 && inner.right<=outer.right+1;
+      const rows=t.tBodies[0].rows;
+      for(const row of [rows[0],rows[rows.length-1]]) {
+        const cell=row.querySelector('.backup-table-actions');
+        const controls=cell.querySelectorAll('button,a');
+        if(controls.length!==3)errors.push('missing action');
+        cell.scrollIntoView({block:'center',inline:'nearest'});
+        const box=wrap.getBoundingClientRect(),bounds=cell.getBoundingClientRect();
+        if(wrap.scrollLeft || !inside(box,bounds))errors.push('hidden action column');
+        for(const control of controls) {
+          const r=control.getBoundingClientRect();
+          const hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);
+          if(!inside(bounds,r)||!inside(box,r)||!control.contains(hit))errors.push(control.title);
+        }
+      }
+      return errors;
+    });
+    assert.deepEqual(issues,[],`${label} actions are reachable at ${width}px`);
+  }
+}
 async function checkCommunityButtons(page) {
-  const buttons = await page.locator('.topbar-links .community-button').evaluateAll(elements => elements.map(element => ({height:element.getBoundingClientRect().height,weight:getComputedStyle(element).fontWeight})));
-  assert.equal(buttons.length,3,'language, Discord and Support controls are present');
+  const artwork=await page.locator('.topbar-links a.community-button').evaluateAll(links=>links.map(el=>getComputedStyle(el).backgroundImage));
+  assert.equal(artwork.filter(bg=>bg.includes('gradient')).length,2,'Discord and Support keep their colorful backgrounds');
+  const buttons = await page.locator('.topbar-links .community-button:visible').evaluateAll(elements => elements.map(element => ({height:element.getBoundingClientRect().height,weight:getComputedStyle(element).fontWeight})));
+  assert.equal(buttons.length,4,'language, layout, Discord and Support controls are present');
   assert.ok(Math.max(...buttons.map(button=>button.height))-Math.min(...buttons.map(button=>button.height))<=1,'community controls share the same height');
-  assert.ok(buttons.every(button=>button.weight==='400'),'community labels use normal font weight');
+  assert.ok(buttons.every(button=>button.weight==='500'),'community controls share the medium label weight');
+}
+// Hold each lazy import so even a fast local build exercises the pending UI.
+async function checkLauncherLoading(page) {
+  const status = page.locator('.home-status-block');
+  for (const name of ['Console Language', 'Skin & Layout Studio']) {
+    let release;
+    const pending = new Promise(resolve => { release = resolve; });
+    const module = /\/(LanguagePanel|SkinStudioModal)-[^/]+\.js$/;
+    const delay = async route => { await pending; await route.fallback(); };
+    await page.route(module, delay);
+    const panel = page.locator('.tab-loading-panel');
+    try {
+      const before = await status.boundingBox();
+      await page.getByRole('button', {name, exact:true}).click();
+      await panel.waitFor();
+      assert.equal((await status.boundingBox()).y, before.y, name + ' leaves Battlegroup Status in place');
+      for (const [width, height] of [[390, 844], [1280, 720]]) {
+        await page.setViewportSize({width, height});
+        const rect = await panel.boundingBox();
+        assert.ok(rect.x >= 0 && rect.y >= 0
+          && Math.abs(width - rect.x - rect.width - 16) <= 1
+          && Math.abs(height - rect.y - rect.height - 16) <= 1, name + ' loads in the bottom right');
+      }
+    } finally {
+      release();
+      await page.unroute(module, delay);
+    }
+    await page.getByRole('dialog').waitFor();
+    await panel.waitFor({state:'hidden'});
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({state:'hidden'});
+  }
 }
 let firstRun = false;
 let cargoRefillQueued = false;
@@ -29,31 +101,56 @@ try {
       let body = { ok: true, stdout: '', items: [], keys: [], areas: [], addons: [], players: [], pending: [], byTarget: [], tasks: [] };
       if(url.pathname==='/api/addons/community')body={schemaVersion:1,addons:[{id:'fixture-addon',name:'Community Addon',description:'A detailed description that should only offer More when the available browser width cannot show all of this text.',author:'Community',version:'1.0.0',sourceUrl:'https://example.test/addon',lifecycle:'active',permissions:['database:read']}]};
       if (url.pathname === '/api/auth/state') body = { authenticated: true, csrfToken: 'fixture', config: { version: '1.4.52' } };
+      if (url.pathname === '/api/i18n/languages') {
+        body = { languages: [{ code: 'EN', name: 'English', nativeName: 'English' }], totalSourceStrings: 1 };
+      }
+      if (url.pathname === '/api/server/performance') {
+        const usage = { usedBytes: 512, totalBytes: 1024, percent: 50 };
+        body = { cpuPercent: 20, memory: usage, disk: usage };
+      }
       if (url.pathname === '/api/setup/state') body = { files: { complete: !firstRun }, config: {} };
       if (url.pathname === '/api/settings') body = { config: { port: 8088 }, files: {}, publicDirectory: { available: true, enabled: true }, serverStartup: { settings: { autoStartBattlegroup: true } } };
       if (url.pathname === '/api/settings/api-keys/catalog') body = {namespaces:[{namespace:'players',readActions:['list','profile'],writeActions:['giveItems'],supportsWrite:true}]};
       if (url.pathname === '/api/players/list-settings') body = { settings: { inactiveWeeks: null }, limits: { inactiveWeeks: { min: 1, max: 8 } }, canConfigure: true };
+      if(['/api/backups','/api/backups/system'].includes(url.pathname)){
+        const system=url.pathname.endsWith('system');
+        body={rows:Array.from({length:18},(_,index)=>{
+          const name='southern-basin-20261215-0930'+String(index).padStart(2,'0')+(system?'.tar.gz.enc':'.backup');
+          return {name,backupName:name,battlegroupId:'example-battlegroup-southern-basin',created:'2026-12-15 09:30:00',
+            createdAt:'2026-12-15 09:30:00',size:'12.80 MB',source:'Scheduled',type:system?'System Backup':'Pre-update Backup',encryption:'Encrypted'};
+        })};
+      }
+      if(url.pathname==='/api/blueprints/community'){
+        body={rows:[{id:'sample',title:'Southern Outpost',ownerName:'Dawn',buildingSet:'Sardaukar',pieces:850,placeables:136,likes:1,downloads:9,tags:[],hasPreview:false}],total:1};
+      }
       if (url.pathname === '/api/players') body = {rows:[{actor_id:'82',character_name:'Desert Explorer With A Long Name',online_status:'Offline',last_seen:'2026-10-26T12:00:00Z',map:'HaggaBasin',total_playtime_seconds:3665,fls_id:'FIXTURE00000000000000000000000000'}],totalCount:1};
       if (url.pathname === '/api/players/82/inventory') body = {capabilities:{},rows:[{id:'12345',item_name:'Advanced Desert Infantry Weapon',template_id:'FixtureWeapon',inventory_type:0,stack_size:1000,quality_level:3,position_index:24,current_durability:1500,max_durability:2500,augments:[]}]};
       if (url.pathname === '/api/players/82/crafting-recipes') body = {capabilities:{},rows:[{recipeId:'FixtureAdvancedDesertInfantryWeapon',displayName:'Advanced Desert Infantry Weapon',source:'base',qualityLevel:3,unlocked:false}]};
-      if (url.pathname === '/api/players/82/research-items') body = {capabilities:{},rows:[{itemKey:'FixtureAdvancedDesertInfantryWeapon',displayName:'Advanced Desert Infantry Weapon',type:'Recipe',productGroup:'Weapons',unlocked:false,actionable:true}]};
+      if (url.pathname === '/api/players/82/research-items') body = {capabilities:{},rows:[{itemKey:'FixtureAdvancedDesertInfantryWeapon',displayName:'Advanced Desert Infantry Weapon',type:'Recipe',productGroup:'Weapons',unlocked:false,actionable:true},{itemKey:'ExampleRecipe',displayName:'Test Recipe',type:'Recipe',productGroup:'Weapons',unlocked:true,actionable:true}]};
       if (url.pathname === '/api/players/82/specs') body = {rows:[{track_type:'Planetologist',xp_amount:120000,level:12},{track_type:'Trooper',xp_amount:50000,level:3}],skillModules:[],capabilities:{}};
       if (url.pathname === '/api/players/82/teleport-destinations') body = {self:{id:'82',name:'Desert Explorer'},players:[],bases:[]};
       if (url.pathname === '/api/players/82/character-recovery') body = {ok:true,online:false,active:{characterStateId:'82',characterName:'Desert Explorer'},candidates:[{characterStateId:'81',characterName:'Previous Desert Explorer With A Long Name',itemCount:1500,deletedAt:'2026-10-25T12:00:00Z',recoverable:true}],suggestedCandidateId:'81',canRecover:true};
       if (url.pathname === '/api/admin/items/catalog') body = {rows:[{id:'PlantFiber',itemId:'PlantFiber',name:'Plant Fiber',category:'resources',group:'resources',image:'/images/items/PlantFiber.png'}]};
       if (url.pathname === '/api/blueprints') body = {rows:[{id:1,name:'Southern Desert Community Retreat',owner_id:'82',player_id:'82',pieces:1500,placeables:450}]};
       if (url.pathname === '/api/guilds') body = {rows:[{guild_id:'1',guild_name:'Travellers of the Southern Desert',guild_description:'A community guild for exploring and building across the deserts of Arrakis.',member_count:50}],totalCount:1,capabilities:{guilds:true}};
-      if (url.pathname === '/api/vehicles') body = {rows:[{id:'5001',name:'Scout Ornithopter With A Long Name',type:'Scout Ornithopter',owner:'Desert Explorer With A Long Name',shared_with:[],condition_percent:92,fuel_percent:61,map:'HaggaBasin',partition_id:1,modules:[]}],totalCount:1,capabilities:{vehicles:true}};
+      if (url.pathname === '/api/vehicles') body = {rows:[{id:'5001',name:'Scout Ornithopter With A Long Name',type:'Scout Ornithopter',owner:'Desert Explorer With A Long Name',shared_with:[],condition_percent:92,fuel_percent:61,map:'HaggaBasin',partition_id:1,modules:[{name:'Cargo Hold',templateId:'Storage',isStorage:true}]}],totalCount:1,capabilities:{vehicles:true,vehicleStorage:true}};
+      if (url.pathname === '/api/vehicles/5001/storage') body = {
+        supported:true, found:true, vehicleId:'5001', inventoryId:'1', maxSlots:24, usedSlots:1, maxVolume:200, currentVolume:4,
+        slots:[{itemId:'1',templateId:'PlantFiber',name:'Plant Fiber',positionIndex:0,quantity:4,augments:[]}]
+      };
       if (url.pathname === '/api/map/markers') {
         const hagga = {key:'hagga',label:'Hagga Basin',actorMap:'HaggaBasin',image:'/assets/dune/login_background.png',width:2048,height:2048,minX:-1000,maxX:1000,minY:-1000,maxY:1000,defaultPartitionId:1};
         const deepdesert = {...hagga,key:'deepdesert',label:'Deep Desert',actorMap:'DeepDesert',defaultPartitionId:8};
-        body = {rows:[],overlays:{},capabilities:{},maps:{hagga,deepdesert},map:url.searchParams.get('map')==='deepdesert'?deepdesert:hagga,defaultMap:'hagga',partitions:[{map:'HaggaBasin',partition_id:1,name:'Southern Basin Community Sietch',alive:true,ready:true},{map:'DeepDesert',partition_id:8,name:'Northern Deep Desert',alive:true,ready:true}]};
+        const player = {id:'82',type:'player',name:'Desert Explorer',map:'HaggaBasin',partition_id:1,x:220,y:0,z:0,online_status:'offline'};
+        body = {rows:[player],overlays:{},capabilities:{},maps:{hagga,deepdesert},map:url.searchParams.get('map')==='deepdesert'?deepdesert:hagga,defaultMap:'hagga',partitions:[{map:'HaggaBasin',partition_id:1,name:'Southern Basin Community Sietch',alive:true,ready:true},{map:'DeepDesert',partition_id:8,name:'Northern Deep Desert',alive:true,ready:true}]};
       }
       if (url.pathname === '/api/logs/services') body = { services: ['director', 'survival-1', 'autoscaler'] };
       if (url.pathname === '/api/server/restart-queue') body = {state:{entries:[]},settings:{defaultCountdownMinutes:30,broadcastCheckpoints:[15,10,5,1],messages:{}},defaults:{messages:{}},playersOnline:0};
       if (url.pathname === '/api/admin/message-of-the-day') body = {settings:{enabled:false,title:'',message:'',deliveryMode:'login'},defaults:{},status:{}};
       if (url.pathname === '/api/admin/player-announcements') body = {settings:{joinEnabled:false,leaveEnabled:false,joinMessage:'',leaveMessage:''},defaults:{}};
       if (url.pathname === '/api/admin/history') body = {stdout:'2026-10-26T12:00:00Z\tscheduled-map-chat-now\tSurvival_1\tSystem\tA scheduled message for the whole community.\tSucceeded\tDelivered to the active map.'};
+      if (url.pathname === '/api/maps/combat-state') body = {partitions:[]};
+      if (url.pathname === '/api/maps/idle') body = {defaultSeconds:0,overrides:{},countdowns:[],now:Date.now()};
       if (url.pathname === '/api/maps/user-settings/schema') body = {engine:[],mapEngine:[],partitionEngine:[],game:[],partition:[],serverCustom:[]};
       if (url.pathname === '/api/maps/spicefields') body = {mode:'resourcefields',activeFields:[{field_id:'1234567890000000001',map_name:'HaggaBasin',field_type:'Small',dimension_index:0,spawn_time:10,value_remaining:5000}],fields:[],capabilities:{spicefields:true}};
       if (url.pathname === '/api/maps/choam-terminals') {
@@ -82,7 +179,17 @@ try {
     return route.fulfill({ contentType, body: readFileSync(file) });
   });
   await page.goto('http://console.test/');
-  await page.getByRole('button', { name: 'Expand Server Startup' }).waitFor();
+  await page.getByRole('button', { name: 'Collapse Server Startup' }).waitFor();
+  const tabs = page.getByRole('tablist', {name:'Settings sections'});
+  const general = tabs.getByRole('tab',{name:'General'});
+  await general.focus();
+  await page.keyboard.press('ArrowRight');
+  assert.ok(await tabs.getByRole('tab',{name:'Security'}).evaluate(e=>e===document.activeElement));
+  assert.equal(await general.getAttribute('aria-selected'),'true','moving focus leaves the selected view intact');
+  await page.keyboard.press('Home');
+  await page.keyboard.press('End');
+  assert.ok(await tabs.getByRole('tab',{name:'System'}).evaluate(e=>e===document.activeElement));
+  await tabs.getByRole('tab',{name:'API & Integrations'}).click();
   const sections = await page.getByRole('button', { name: /^Expand / }).evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-label')));
   for (const name of sections) await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('button',{name:'Create Key',exact:true}).waitFor();
@@ -110,7 +217,12 @@ try {
     await page.setViewportSize({ width, height });
     await checkCommunityButtons(page);
     const toggle = page.getByRole('button', { name: 'Open navigation' });
-    if (width <= 900 && await toggle.isVisible()) await toggle.click();
+    if (width <= 900 && await toggle.isVisible()) {
+      await toggle.click();
+      await page.keyboard.press('Escape');
+      assert.ok(await toggle.evaluate(e=>e===document.activeElement),'Escape returns focus to navigation');
+      await toggle.tap();
+    }
     for (const selector of ['.sidebar', '.sidebar-nav']) {
       assert.equal(await page.locator(selector).evaluate(el => getComputedStyle(el).overflowY), 'visible', `${selector} must not have its own scrolling area`);
     }
@@ -126,7 +238,8 @@ try {
     }
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no page overflow');
   }
-  for (const tab of ['Addons', 'Live Map', 'Players', 'Guilds', 'Vehicles', 'Bases', 'Exchange', 'Care Package', 'Backups', 'Server Control', 'Logs', 'Admin Tools']) {
+  for (const tab of ['Home', 'Addons', 'Live Map', 'Players', 'Guilds', 'Vehicles', 'Bases', 'Exchange', 'Care Package', 'Backups', 'Server Control', 'Logs', 'Admin Tools']) {
+    console.log('Checking', tab);
     await page.evaluate(tab => sessionStorage.setItem('dune-console:active-tab', tab), tab);
     await page.reload();
     await page.locator('main h2').first().waitFor();
@@ -138,7 +251,7 @@ try {
       await page.getByLabel('Advanced Desert Infantry Weapon Price',{exact:true}).waitFor();
     }
     if(tab==='Care Package')await page.getByRole('button',{name:'Edit',exact:true}).click();
-    if(tab==='Admin Tools') await page.getByRole('button',{name:'Expand Schedule Server Restart',exact:true}).click();
+    if(tab==='Admin Tools') await page.getByRole('tab',{name:'Restart Schedule',exact:true}).click();
     for (const [width,height] of sizes) {
       await page.setViewportSize({width,height});
       if(tab==='Addons'){
@@ -164,8 +277,12 @@ try {
         for(const button of await search.locator('button').all())assert.ok((await button.boundingBox()).width>=100,'search actions retain readable captions');
       }
       if(tab==='Bases' && width<=1800){
-        const head=await page.locator('.bases-table thead').boundingBox(),row=await page.locator('.bases-table tbody tr').first().boundingBox();
-        assert.ok(row.y>=head.y+head.height-1,'mobile table header never covers the first base');
+        await checkPanelFit(page, 'Bases at ' + width + 'px');
+        // Measure both edges in one frame after the table's ResizeObserver runs.
+        const gap = await page.locator('.bases-table').evaluate(table =>
+          table.tBodies[0].rows[0].getBoundingClientRect().top - table.tHead.getBoundingClientRect().bottom
+        );
+        assert.ok(gap >= -1, 'mobile table header never covers the first base at ' + width + 'px');
         assert.ok((await page.locator('.bases-table tbody tr').first().locator('td').nth(4).boundingBox()).width>=85,'base owner names have readable column width');
         for(const cell of await page.locator('.bases-table thead th').all()) assert.ok(await cell.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'base column headings never overlap');
       }
@@ -179,11 +296,7 @@ try {
           assert.ok(await button.evaluate(e=>{const r=e.getBoundingClientRect();return e.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2))}),'queued action remains reachable after scrolling');
         }
       }
-      if(['Players','Guilds','Vehicles','Bases'].includes(tab) && width>=(tab==='Bases'?1440:1280)){
-        const wrap=page.locator('.table-wrap').first();
-        assert.ok(await wrap.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${tab} uses available panel width at ${width}px without unnecessary horizontal scrolling`);
-        for(const th of await wrap.locator('thead th').all())assert.ok(await th.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${tab} headings remain readable`);
-      }
+      await checkPanelFit(page,`${tab} at ${width}px`);
       if(['Players','Guilds','Vehicles','Bases'].includes(tab)){
         for(const th of await page.locator('.table-wrap').first().locator('thead th').all())assert.ok(await th.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${tab} heading ${await th.textContent()} fits at ${width}px`);
       }
@@ -209,16 +322,54 @@ try {
         if(tab==='Care Package')assert.equal(await table.getByRole('button').count(),3,'Save, Cancel and Remove are all visible while editing');
       }
       if(tab==='Backups'){
-        for(const field of await page.locator('.backup-number-unit').all()){
+        await page.getByRole('tab',{name:'Funcom Backups',exact:true}).click();
+        await page.locator('.backup-number-unit:visible').first().waitFor();
+        for(const field of await page.locator('.backup-number-unit:visible').all()){
           const input=await field.locator('input').boundingBox(),unit=await field.locator('span').boundingBox();
           assert.ok(input.width>=90,'backup value remains readable');
           assert.ok(unit.x>=input.x+input.width && Math.abs(unit.y+unit.height/2-input.y-input.height/2)<2,'unit stays beside its value');
         }
       }
+      if (tab === 'Home' || tab === 'Server Control') {
+        const restart = page.getByRole('button', { name: 'Restart Battlegroup', exact: true });
+        const fits = await restart.evaluate(button => {
+          const range = document.createRange();
+          range.selectNodeContents(button);
+          const row = button.parentElement.getBoundingClientRect();
+          const peers = Array.from(button.parentElement.querySelectorAll('button'), item => item.getBoundingClientRect());
+          const columns = peers.filter(item => Math.abs(item.top - peers[0].top) <= 1).length;
+          const box = button.getBoundingClientRect();
+          return peers.length === 4 && peers.length % columns === 0
+            && peers.every(item => Math.abs(item.width - box.width) <= 1)
+            && range.getClientRects().length === 1 && button.scrollWidth <= button.clientWidth + 1
+            && box.left >= row.left - 1 && box.right <= row.right + 1;
+        });
+        assert.ok(fits, tab + ' fits Restart Battlegroup on one line at ' + width);
+      }
       if(tab==='Logs'){
-        const select=await page.getByRole('combobox').first().boundingBox();
+        const stream=await page.getByRole('button',{name:'Live Stream',exact:true}).boundingBox();
         const refresh=await page.getByRole('button',{name:'Refresh Logs',exact:true}).boundingBox();
-        assert.ok(Math.abs(select.height-refresh.height)<=2,'dropdown and adjacent refresh action have matching heights');
+        assert.ok(Math.abs(stream.height-refresh.height)<=2,'adjacent log actions have matching heights');
+        const header = page.locator('.logs-panel');
+        const toggle = header.locator('.logs-timezone-toggle');
+        const layout = await header.evaluate(el => {
+          const rect = selector => el.querySelector(selector).getBoundingClientRect();
+          const title = rect('.logs-heading h2'), clock = rect('.logs-heading .logs-timezone-toggle');
+          const clear = rect('.logs-clear-button'), download = rect('a.button-link');
+          return {
+            centerOffset: Math.abs(title.y + title.height / 2 - clock.y - clock.height / 2),
+            endOffset: Math.abs(clock.right - rect('.logs-layout').right),
+            aboveServices: clock.bottom <= rect('.logs-layout').top,
+            gap: clear.left - download.right,
+            clockWidth: clock.width,
+            maxButton: Math.max(...Array.from(el.querySelectorAll('.logs-action-row > *'), e => e.getBoundingClientRect().width))
+          };
+        });
+        assert.ok(layout.centerOffset <= 1 && layout.endOffset <= 1 && layout.aboveServices, 'Local Time aligns with the Logs page title above the service panel');
+        assert.ok(layout.clockWidth <= 240 && layout.maxButton <= 200, 'wide panels keep compact log controls');
+        if (width >= 1280) assert.ok(layout.gap >= 24, 'separate Download and Clear');
+        await toggle.click();
+        assert.ok(Math.abs((await toggle.boundingBox()).width - layout.clockWidth) <= 1, 'clock width is stable when toggled');
       }
       if(tab==='Admin Tools'){
         for(const field of await page.locator('.schedule-action-line label.compact-select').all()){
@@ -236,6 +387,41 @@ try {
       }
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${tab} fits ${width}px`);
     }
+    if (tab === 'Home') await checkLauncherLoading(page);
+    if (tab === 'Vehicles') {
+      await page.getByRole('button', { name: /^Show components for/ }).first().click();
+      await page.getByRole('button', { name: 'View Contents' }).click();
+      const cargo = page.locator('.bases-inventory-contents-scroll');
+      await cargo.waitFor();
+      for (const [width, height] of [[320, 568], [568, 320], [390, 350]]) {
+        await page.setViewportSize({ width, height });
+        assert.ok(await cargo.evaluate(e => e.clientHeight >= 144), 'cargo slots stay usable with limited height');
+        await page.getByRole('button', { name: 'Close contents' }).click({ trial: true });
+      }
+      await page.keyboard.press('Escape');
+    }
+    if (tab === 'Live Map') {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.getByRole('button', { name: 'Hagga Basin', exact: true }).click();
+      await page.locator('.live-map-marker.marker-player').first().press('Enter');
+      const popup = page.locator('.live-map-marker-overlay');
+      await popup.waitFor();
+      for (const [width, height] of [[390, 844], [320, 568], [844, 390], [390, 350]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForFunction(() => {
+          const frame = document.querySelector('.live-map-frame').getBoundingClientRect();
+          const panel = document.querySelector('.live-map-marker-overlay')?.getBoundingClientRect();
+          return panel && panel.left >= frame.left && panel.top >= frame.top
+            && panel.right <= frame.right && panel.bottom <= frame.bottom;
+        }, null, { timeout: 3000 });
+      }
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+    }
+    if(tab==='Backups'){
+      await checkBackupActions(page,'.backup-table','Funcom');
+      await page.getByRole('tab',{name:'System Backups',exact:true}).click();
+      await checkBackupActions(page,'.backup-system-backups table','System');
+    }
     if (tab === 'Bases') {
       await page.getByRole('button', { name: 'Show details for Southern Basin Crafting Outpost' }).click();
       await page.getByRole('tab', { name: 'Water', exact: true }).click();
@@ -246,6 +432,7 @@ try {
         await action.waitFor();
         for (const [width, height] of sizes) {
           await page.setViewportSize({ width, height });
+          assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'expanded base controls stay in the table scrollport');
           const [switchBox, actionBox] = await Promise.all([toggle.boundingBox(), action.boundingBox()]);
           if (actionBox.y < switchBox.y + switchBox.height) {
             const centerGap = Math.abs((switchBox.y + switchBox.height / 2) - (actionBox.y + actionBox.height / 2));
@@ -274,15 +461,44 @@ try {
         await table.locator('tbody tr').first().waitFor();
         for(const [width,height]of sizes){
           await page.setViewportSize({width,height});
-          if(section==='Character') {
-            assert.ok(await table.evaluate(e=>['auto','scroll'].includes(getComputedStyle(e.parentElement).overflowX)), 'wide inventory stays in its horizontal scroll container');
-          } else if(width>=1280)assert.ok(await table.evaluate(e=>e.getBoundingClientRect().width<=e.parentElement.clientWidth+1),`${section} uses the available detail panel width`);
+          await checkPanelFit(page,`${section} at ${width}px`);
+          assert.ok(await table.evaluate(e=>e.getBoundingClientRect().width<=e.parentElement.clientWidth+1),`${section} uses the available panel width`);
           for(const control of await table.locator('button,input,select').all())assert.ok(await control.evaluate(e=>{const r=e.getBoundingClientRect(),c=e.closest('td,th').getBoundingClientRect();return r.left>=c.left&&r.right<=c.right+1}),`${section} controls are not clipped by their cells`);
           for(const cell of await table.locator('th').all())assert.ok(await cell.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${section} ${await cell.textContent()} heading fits at ${width}px`);
           assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`${section} detail panel fits ${width}px`);
+          if(section==='Research'){
+            const states=await table.locator('.playerAdmin_stateActionButton').evaluateAll(buttons=>buttons.map(b=>[b.disabled,b.getBoundingClientRect().width]));
+            assert.equal(new Set(states.map(([disabled])=>disabled)).size,2,'locked and unlocked fixtures');
+            assert.equal(new Set(states.map(([,width])=>width)).size,1,'unlock state never changes the action width');
+          }
+          if (section === 'Specialization' && width >= 1280) {
+            const positions = await page.locator('.specialization-header-actions > button')
+              .evaluateAll(items => items.map(item => Math.round(item.getBoundingClientRect().top)));
+            assert.equal(new Set(positions).size, 1, 'specialization actions fit on one line');
+          }
           for(const rail of await page.locator('.playerAdmin_iconRailItems').all()){
+            assert.ok(await rail.evaluate(items => {
+              const rail = items.parentElement;
+              const rule = getComputedStyle(rail, '::before');
+              const icon = items.querySelector('button')?.getBoundingClientRect();
+              const center = rail.getBoundingClientRect().top + parseFloat(rule.top);
+              return rule.display !== 'none' && rule.backgroundImage.includes('linear-gradient')
+                && parseFloat(rule.height) > 0 && icon && Math.abs(center - icon.top - icon.height / 2) <= 1;
+            }), `${section} gold rule runs behind the category icons at ${width}px`);
             assert.ok(await rail.evaluate(e=>e.scrollWidth<=e.clientWidth+1),`${section} categories fit without clipping or scrolling`);
             for(const item of await rail.locator('button,.playerAdmin_iconRailLabel').all())assert.ok(await item.evaluate(e=>{const r=e.getBoundingClientRect(),c=e.closest('.playerAdmin_iconRailItems').getBoundingClientRect();return r.left>=c.left&&r.right<=c.right+1}),`${section} category icons and label remain visible`);
+          }
+        }
+        if(section==='Blueprints'){
+          await page.getByRole('tab',{name:'Browse Blueprints'}).click();
+          const group=page.locator('.community-blueprint-actions').first();
+          await group.waitFor();
+          for(const width of [390,1280,1440]){
+            await page.setViewportSize({width,height:850});
+            await checkPanelFit(page,'Community Blueprints');
+            const widths=await group.locator('button').evaluateAll(els=>els.map(e=>e.getBoundingClientRect().width));
+            assert.equal(widths.length,2);
+            assert.ok(Math.abs(widths[0]-widths[1])<1,'Details and Install have equal widths');
           }
         }
         if(section==='Character'){
@@ -314,7 +530,7 @@ try {
   }
   await page.evaluate(()=>sessionStorage.setItem('dune-console:active-tab','Maps'));
   await page.reload();
-  await page.getByRole('button',{name:'Expand Interactive Modifiers',exact:true}).click();
+  await page.getByRole('tab',{name:'Modifiers',exact:true}).click();
   for(const [name,selector]of [['Active Spice Fields','.spicefields-table'],['CHOAM Terminals','.choam-terminals-table']]){
     await page.getByRole('tab',{name,exact:true}).click();
     const table=page.locator(selector);

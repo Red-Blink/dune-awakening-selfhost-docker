@@ -6,7 +6,7 @@ import { friendlyMapName } from "../maps/mapNames";
 import { PageTabBar, usePageTabs, type PageTab } from "../../components/common/PageTabs";
 import { ActivityCharacterFilter, type ActivityCharacter } from "./ActivityCharacterFilter";
 import "./serverActivity.css";
-
+import { cycleDialogFocus } from "../../components/common/accessibility";
 const ACTIVITY_TABS: PageTab[] = [
   { id: "transfers", label: "Transfers", icon: ArrowLeftRight, widgets: [] },
   { id: "economy", label: "Economy", icon: Wallet, widgets: [] },
@@ -290,7 +290,7 @@ function CheatFlagDetails({ row, death, onClose, onOpenPlayerCombat }: {
     onClose();
   }
 
-  return <dialog ref={dialog} className="confirm-modal activity-flag-dialog" aria-label="Flag Details"
+  return <dialog ref={dialog} onKeyDown={cycleDialogFocus} className="confirm-modal activity-flag-dialog" aria-label="Flag Details"
     onCancel={(event) => { event.preventDefault(); dismiss(); }}>
     <div className="confirm-modal-title">
       <h3>Flag Details</h3>
@@ -519,11 +519,11 @@ function WalletExchangeDetails({ alert, onClose }: { alert: WalletAlert; onClose
   useEffect(() => {
     if (dialog.current && !dialog.current.open) dialog.current.showModal();
   }, []);
-  return <dialog ref={dialog} className="confirm-modal wallet-exchange-modal" aria-label="Exchange Activity in Interval"
-    onCancel={(event) => { event.preventDefault(); onClose(); }}>
+  return <dialog ref={dialog} onKeyDown={cycleDialogFocus} className="confirm-modal wallet-exchange-modal" aria-label="Exchange Activity in Interval"
+    onCancel={(event) => { event.preventDefault(); event.currentTarget.close(); onClose(); }}>
       <div className="confirm-modal-title">
         <h3>Exchange Activity in Interval</h3>
-        <button type="button" className="icon-action" aria-label="Close dialog" onClick={onClose}><X size={18} /></button>
+        <button type="button" className="icon-action" aria-label="Close dialog" onClick={() => { dialog.current?.close(); onClose(); }}><X size={18} /></button>
       </div>
       <p className="muted"><strong>{alert.account_id === "0" ? "Server Total" : alert.name || alert.account_id}</strong> · <ActivityTime value={alert.previous_at} /> – <ActivityTime value={alert.sampled_at} /></p>
       {error && <div role="alert" className="result-panel result-fail">{error}</div>}

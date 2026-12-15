@@ -9,7 +9,7 @@ import { DungeonRunsPanel } from "./DungeonRunsPanel";
 import { PlayerStatusCell } from "../../components/common/DisplayPrimitives";
 import { formatAbsoluteDateTime, formatCell, formatRelativeAge } from "../../lib/display";
 import { cachedInstanceNames, resolveInstanceNames } from "../maps/instanceNames";
-
+import { NamedInput } from "../../components/common/accessibility";
 export type CharacterAdminRenderProps = {
   detail: Record<string, unknown> | null;
   fallback: Record<string, unknown>;
@@ -451,7 +451,7 @@ export function PlayersPanel({ onError, renderCharacterAdmin, onOpenBase, confir
         {!statusFilterSupported && " · Status filtering isn't available on this database version."}
       </p>
       <div className="action-row players-search-row">
-        <input
+        <NamedInput
           value={q}
           onChange={(event) => setQ(event.target.value)}
           onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }}

@@ -6800,7 +6800,7 @@
     "Action completed after creating a database backup.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1470,
+        "line": 1478,
         "nearby": [
           "Unset",
           "Action completed.",
@@ -6811,7 +6811,7 @@
     "Action completed.": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1462,
+        "line": 1470,
         "nearby": [
           "Loading Settings",
           "Unset",
@@ -6820,7 +6820,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1471,
+        "line": 1479,
         "nearby": [
           "Action completed after creating a database backup.",
           "Not Installed"
@@ -6917,7 +6917,7 @@
       },
       {
         "file": "console/web/src/components/common/DataTable.tsx",
-        "line": 170,
+        "line": 186,
         "nearby": [
           "Scrollable data table"
         ]
@@ -15480,7 +15480,7 @@
     "Claimed Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1247,
+        "line": 1251,
         "nearby": [
           "Community links",
           "Open Public Server Listing",
@@ -16193,7 +16193,7 @@
     "Close navigation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1178,
+        "line": 1182,
         "nearby": [
           "Open Home",
           "QA Preview",
@@ -16900,7 +16900,7 @@
     "Community links": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1240,
+        "line": 1244,
         "nearby": [
           "Report Issues",
           "Get Help",
@@ -17447,18 +17447,19 @@
     "Console Language": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1251,
+        "line": 1255,
         "nearby": [
           "Claimed Listing",
           "Unclaimed Listing",
-          "Join Discord"
+          "Loading Language"
         ]
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1252,
+        "line": 1256,
         "nearby": [
           "Unclaimed Listing",
+          "Loading Language",
           "Join Discord"
         ]
       },
@@ -18390,7 +18391,7 @@
     "Could not load this section.": [
       {
         "file": "console/web/src/components/common/LazyTabBoundary.tsx",
-        "line": 81,
+        "line": 82,
         "nearby": [
           "The console may have been updated since this page was loaded. Refresh to load the current version.",
           "This section encountered an unexpected error. Refresh and try again."
@@ -22361,12 +22362,12 @@
       },
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 142,
+        "line": 149,
         "nearby": [
           "Resume",
           "Pause",
-          "Local Time",
-          "ON"
+          "Clear",
+          "Search Logs"
         ]
       }
     ],
@@ -26009,9 +26010,9 @@
     "Filter services": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 120,
+        "line": 127,
         "nearby": [
-          "Logs",
+          "OFF",
           "Services",
           "No service matches."
         ]
@@ -27754,7 +27755,7 @@
     "Get Help": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1221,
+        "line": 1225,
         "nearby": [
           "Requests",
           "Report Issues",
@@ -31492,9 +31493,10 @@
     "Join Discord": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1262,
+        "line": 1271,
         "nearby": [
           "Console Language",
+          "Loading Language",
           "Support Project"
         ]
       }
@@ -32804,7 +32806,7 @@
     "Live": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 136,
+        "line": 143,
         "nearby": [
           "Loading services...",
           "Paused",
@@ -32917,7 +32919,7 @@
     "Live Stream": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 140,
+        "line": 147,
         "nearby": [
           "Refresh Logs",
           "Stop Stream",
@@ -33026,7 +33028,7 @@
     "Loading Addons": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1131,
+        "line": 1135,
         "nearby": [
           "Loading Maps",
           "Loading Care Package",
@@ -33036,19 +33038,19 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1306,
+        "line": 1315,
         "nearby": [
           "Loading Maps",
           "Loading Care Package",
-          "Loading Language",
-          "Loading Database"
+          "Loading Database",
+          "Loading Storage"
         ]
       }
     ],
     "Loading Admin Tools": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1013,
+        "line": 1017,
         "nearby": [
           "Dune Docker Console",
           "Loading Settings",
@@ -33058,7 +33060,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1298,
+        "line": 1307,
         "nearby": [
           "Loading Market Board",
           "Loading Landsraad",
@@ -33082,7 +33084,7 @@
     "Loading Backups": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1022,
+        "line": 1026,
         "nearby": [
           "Loading Settings",
           "Loading Admin Tools",
@@ -33092,7 +33094,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1310,
+        "line": 1318,
         "nearby": [
           "Loading Database",
           "Loading Storage",
@@ -33152,7 +33154,7 @@
     "Loading Bases": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1091,
+        "line": 1095,
         "nearby": [
           "Loading Player Details",
           "Loading Guilds",
@@ -33162,7 +33164,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1294,
+        "line": 1303,
         "nearby": [
           "Loading Player Details",
           "Loading Guilds",
@@ -33228,7 +33230,7 @@
     "Loading Care Package": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1128,
+        "line": 1132,
         "nearby": [
           "Loading Live Map",
           "Loading Maps",
@@ -33238,19 +33240,19 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1305,
+        "line": 1314,
         "nearby": [
           "Loading Live Map",
           "Loading Maps",
           "Loading Addons",
-          "Loading Language"
+          "Loading Database"
         ]
       }
     ],
     "Loading Chat": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1137,
+        "line": 1141,
         "nearby": [
           "Loading Addons",
           "Loading Logs",
@@ -33260,7 +33262,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1330,
+        "line": 1338,
         "nearby": [
           "Loading Backups",
           "Loading Logs",
@@ -33366,7 +33368,7 @@
     "Loading Database": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1053,
+        "line": 1057,
         "nearby": [
           "Loading Admin Tools",
           "Loading Backups",
@@ -33376,10 +33378,10 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1308,
+        "line": 1316,
         "nearby": [
+          "Loading Care Package",
           "Loading Addons",
-          "Loading Language",
           "Loading Storage",
           "Loading Backups"
         ]
@@ -33474,7 +33476,7 @@
     "Loading Guilds": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1088,
+        "line": 1092,
         "nearby": [
           "Loading Players",
           "Loading Player Details",
@@ -33484,7 +33486,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1293,
+        "line": 1302,
         "nearby": [
           "Loading Players",
           "Loading Player Details",
@@ -33531,7 +33533,7 @@
     "Loading Landsraad": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1100,
+        "line": 1104,
         "nearby": [
           "Loading Vehicles",
           "Loading Market Board",
@@ -33541,7 +33543,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1297,
+        "line": 1306,
         "nearby": [
           "Loading Vehicles",
           "Loading Market Board",
@@ -33565,12 +33567,10 @@
     "Loading Language": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1307,
+        "line": 1265,
         "nearby": [
-          "Loading Care Package",
-          "Loading Addons",
-          "Loading Database",
-          "Loading Storage"
+          "Console Language",
+          "Join Discord"
         ]
       }
     ],
@@ -33599,7 +33599,7 @@
     "Loading Live Map": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1104,
+        "line": 1108,
         "nearby": [
           "Loading Market Board",
           "Loading Landsraad",
@@ -33609,7 +33609,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1303,
+        "line": 1312,
         "nearby": [
           "Loading Admin Tools",
           "Loading Server Activity",
@@ -33621,7 +33621,7 @@
     "Loading Logs": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1134,
+        "line": 1138,
         "nearby": [
           "Loading Care Package",
           "Loading Addons",
@@ -33631,7 +33631,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1329,
+        "line": 1337,
         "nearby": [
           "Loading Storage",
           "Loading Backups",
@@ -33667,7 +33667,7 @@
     "Loading Maps": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1125,
+        "line": 1129,
         "nearby": [
           "Loading Landsraad",
           "Loading Live Map",
@@ -33677,7 +33677,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1304,
+        "line": 1313,
         "nearby": [
           "Loading Server Activity",
           "Loading Live Map",
@@ -33699,7 +33699,7 @@
     "Loading Market Board": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1097,
+        "line": 1101,
         "nearby": [
           "Loading Bases",
           "Loading Vehicles",
@@ -33709,7 +33709,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1296,
+        "line": 1305,
         "nearby": [
           "Loading Bases",
           "Loading Vehicles",
@@ -33798,7 +33798,7 @@
     "Loading Player Details": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1072,
+        "line": 1076,
         "nearby": [
           "Loading Database",
           "Loading Players",
@@ -33808,7 +33808,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1292,
+        "line": 1301,
         "nearby": [
           "Loading Services",
           "Loading Players",
@@ -33820,7 +33820,7 @@
     "Loading Players": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1061,
+        "line": 1065,
         "nearby": [
           "Loading Backups",
           "Loading Database",
@@ -33830,7 +33830,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1292,
+        "line": 1301,
         "nearby": [
           "Support Project",
           "Loading Services",
@@ -33890,7 +33890,7 @@
     "Loading Server Activity": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1299,
+        "line": 1308,
         "nearby": [
           "Loading Landsraad",
           "Loading Admin Tools",
@@ -33914,7 +33914,7 @@
     "Loading Services": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1291,
+        "line": 1300,
         "nearby": [
           "Support Project",
           "Loading Players",
@@ -33925,7 +33925,7 @@
     "Loading services...": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 129,
+        "line": 136,
         "nearby": [
           "Filter services",
           "No service matches.",
@@ -33937,7 +33937,7 @@
     "Loading Settings": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1000,
+        "line": 1004,
         "nearby": [
           "Run and manage your self-hosted Dune server from the browser.",
           "Dune Docker Console",
@@ -33947,7 +33947,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1345,
+        "line": 1353,
         "nearby": [
           "Loading Chat",
           "Loading Updates",
@@ -33994,9 +33994,9 @@
     "Loading Storage": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1309,
+        "line": 1317,
         "nearby": [
-          "Loading Language",
+          "Loading Addons",
           "Loading Database",
           "Loading Backups",
           "Loading Logs"
@@ -34018,7 +34018,7 @@
     "Loading Themes": [
       {
         "file": "console/web/src/themes/ThemeLauncher.tsx",
-        "line": 25,
+        "line": 23,
         "nearby": [
           "Console Theme"
         ]
@@ -34063,7 +34063,7 @@
     "Loading Updates": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1141,
+        "line": 1145,
         "nearby": [
           "Loading Logs",
           "Loading Chat",
@@ -34073,7 +34073,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1331,
+        "line": 1339,
         "nearby": [
           "Loading Logs",
           "Loading Chat",
@@ -34085,7 +34085,7 @@
     "Loading Vehicles": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1094,
+        "line": 1098,
         "nearby": [
           "Loading Guilds",
           "Loading Bases",
@@ -34095,7 +34095,7 @@
       },
       {
         "file": "console/web/src/App.tsx",
-        "line": 1295,
+        "line": 1304,
         "nearby": [
           "Loading Guilds",
           "Loading Bases",
@@ -34402,10 +34402,9 @@
     "Local Time": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 145,
+        "line": 119,
         "nearby": [
-          "Pause",
-          "Download",
+          "Logs",
           "ON",
           "OFF"
         ]
@@ -34601,10 +34600,10 @@
       },
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 115,
+        "line": 116,
         "nearby": [
-          "Services",
-          "Filter services"
+          "Local Time",
+          "ON"
         ]
       },
       {
@@ -38951,7 +38950,7 @@
     "No service matches.": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 129,
+        "line": 136,
         "nearby": [
           "Filter services",
           "Loading services...",
@@ -39463,7 +39462,7 @@
     "Not Installed": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1477,
+        "line": 1485,
         "nearby": [
           "Action completed after creating a database backup.",
           "Action completed."
@@ -40790,7 +40789,7 @@
     "Open Home": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1167,
+        "line": 1171,
         "nearby": [
           "Loading Chat",
           "Loading Updates",
@@ -40862,7 +40861,7 @@
     "Open navigation": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1178,
+        "line": 1182,
         "nearby": [
           "QA Preview",
           "Close navigation",
@@ -40886,7 +40885,7 @@
     "Open Public Server Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1246,
+        "line": 1250,
         "nearby": [
           "Get Help",
           "Community links",
@@ -42550,19 +42549,19 @@
     "Pause": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 141,
+        "line": 148,
         "nearby": [
           "Live Stream",
           "Resume",
           "Download",
-          "Local Time"
+          "Clear"
         ]
       }
     ],
     "Paused": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 136,
+        "line": 143,
         "nearby": [
           "No service matches.",
           "Loading services...",
@@ -45135,7 +45134,7 @@
     "QA Preview": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1171,
+        "line": 1175,
         "nearby": [
           "Loading Updates",
           "Open Home",
@@ -47170,7 +47169,7 @@
     "Refresh Logs": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 139,
+        "line": 146,
         "nearby": [
           "Paused",
           "Live",
@@ -47212,7 +47211,7 @@
       },
       {
         "file": "console/web/src/components/common/LazyTabBoundary.tsx",
-        "line": 85,
+        "line": 86,
         "nearby": [
           "The console may have been updated since this page was loaded. Refresh to load the current version.",
           "This section encountered an unexpected error. Refresh and try again.",
@@ -48491,7 +48490,7 @@
     "Report Issues": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1220,
+        "line": 1224,
         "nearby": [
           "Open navigation",
           "Requests",
@@ -48521,7 +48520,7 @@
     "Requests": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1219,
+        "line": 1223,
         "nearby": [
           "Close navigation",
           "Open navigation",
@@ -50404,7 +50403,7 @@
     "Resume": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 141,
+        "line": 148,
         "nearby": [
           "Stop Stream",
           "Live Stream",
@@ -53373,7 +53372,7 @@
     "Scrollable data table": [
       {
         "file": "console/web/src/components/common/DataTable.tsx",
-        "line": 169,
+        "line": 185,
         "nearby": [
           "Actions"
         ]
@@ -53770,9 +53769,9 @@
     "Search Logs": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 151,
+        "line": 153,
         "nearby": [
-          "OFF",
+          "Download",
           "Clear"
         ]
       }
@@ -55541,9 +55540,10 @@
       },
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 117,
+        "line": 124,
         "nearby": [
-          "Logs",
+          "ON",
+          "OFF",
           "Filter services"
         ]
       },
@@ -58469,7 +58469,7 @@
     "Stop Stream": [
       {
         "file": "console/web/src/features/logs/LogsPanel.tsx",
-        "line": 140,
+        "line": 147,
         "nearby": [
           "Live",
           "Refresh Logs",
@@ -58957,7 +58957,7 @@
     "Support Project": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1263,
+        "line": 1272,
         "nearby": [
           "Join Discord",
           "Loading Services"
@@ -60346,7 +60346,7 @@
     "The console may have been updated since this page was loaded. Refresh to load the current version.": [
       {
         "file": "console/web/src/components/common/LazyTabBoundary.tsx",
-        "line": 83,
+        "line": 84,
         "nearby": [
           "Could not load this section.",
           "This section encountered an unexpected error. Refresh and try again.",
@@ -62177,7 +62177,7 @@
     "This section encountered an unexpected error. Refresh and try again.": [
       {
         "file": "console/web/src/components/common/LazyTabBoundary.tsx",
-        "line": 84,
+        "line": 85,
         "nearby": [
           "Could not load this section.",
           "The console may have been updated since this page was loaded. Refresh to load the current version.",
@@ -63549,7 +63549,7 @@
     "Unclaimed Listing": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1247,
+        "line": 1251,
         "nearby": [
           "Open Public Server Listing",
           "Claimed Listing",
@@ -64286,7 +64286,7 @@
     "Unset": [
       {
         "file": "console/web/src/App.tsx",
-        "line": 1426,
+        "line": 1434,
         "nearby": [
           "Loading Updates",
           "Loading Settings",

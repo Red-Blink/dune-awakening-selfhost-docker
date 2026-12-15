@@ -10,7 +10,7 @@ import { setupApi, type Task } from "./api/setup";
 import { SetupWizard } from "./components/SetupWizard";
 import { TaskProgress } from "./components/TaskProgress";
 import { ConfirmDialog, type ConfirmDialogDetail, type ConfirmDialogOutcome, type ConfirmDialogRequest } from "./components/common/ConfirmDialog";
-import { LazyTabBoundary } from "./components/common/LazyTabBoundary";
+import { LazyDialogBoundary, LazyTabBoundary } from "./components/common/LazyTabBoundary";
 import { ThemeLauncher } from "./themes/ThemeLauncher";
 import { SkinStudioLauncher } from "./skins/SkinStudioLauncher";
 import { CustomDashboardView } from "./skins/CustomDashboardView";
@@ -42,7 +42,7 @@ import { parseUpdateTask, stackVersionButtonLabel, preferKnownVersions, stackVer
 import { formatUiSentence, stripAnsi, summarizeCommandText, titleCase } from "./lib/display";
 import { useStaleBuildWatcher } from "./lib/staleBuildWatcher";
 import { ConsoleLanguageObserver } from "./features/language/ConsoleLanguageObserver";
-
+import { NamedInput } from "./components/common/accessibility";
 // The array is the source of truth (not just a type-level union) so restoring
 // a persisted tab (see loadPersistedTab below) can validate against the real,
 // current list at runtime instead of a hand-duplicated copy that could drift.
@@ -840,9 +840,9 @@ export function App() {
           <h1>Dune Docker Console</h1>
           <img className="login-logo" src="/dune-docker-logo.png" alt="Dune Docker Console logo" />
           <p>Beyond the Dunes, Every Choice Shapes the Future</p>
-          <input type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Admin Password" />
+          <NamedInput type="password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Admin Password" />
           <button type="submit">Sign In</button>
-          {error && <p className="error">{error === AUTH_SESSION_EXPIRED_MESSAGE
+          {error && <p className="error" role="alert">{error === AUTH_SESSION_EXPIRED_MESSAGE
             ? <>Your browser login session expired.<br />Sign in again to continue.</>
             : error}</p>}
         </form>
@@ -855,7 +855,7 @@ export function App() {
       <main className="login-screen">
         <section className="login-panel">
           <h1>Dune Docker Console</h1>
-          <p className="loading-dots">Loading Console</p>
+          <p role="status" className="loading-dots">Loading Console</p>
         </section>
       </main>
     );
@@ -870,7 +870,7 @@ export function App() {
             <span className="home-sand-fine" />
             <span className="home-sand-near" />
           </div>
-          {error && <div className="error-banner">{error}</div>}
+          {error && <div className="error-banner" role="alert">{error}</div>}
           <SetupWizard
             initialStep={setupJump.step}
             jumpNonce={setupJump.nonce}
@@ -924,6 +924,10 @@ export function App() {
         }));
 
   const closeMobileNav = () => setMobileNavOpen(false);
+  const closeLanguagePicker = () => {
+    setLanguagePickerOpen(false);
+    if (tab === "Language") setTab("Home");
+  };
 
   const renderDashboardWidgetById = (widgetId: string) => {
     const prefix = widgetId.split(".")[0];
@@ -1162,7 +1166,7 @@ export function App() {
   return (
     <div className="app-shell">
       <ConsoleLanguageObserver />
-      <aside className="sidebar">
+      <aside className="sidebar" onKeyDown={(event) => dismissNavigation(event, mobileNavOpen, closeMobileNav)}>
         <div className="sidebar-brand">
           <button className="sidebar-home-button" type="button" onClick={() => { setRedeploySetupOpen(false); setActiveCustomPageId(""); setTab("Home"); closeMobileNav(); }} title="Open Home">
             <h1>{brandTitle}</h1>
@@ -1189,7 +1193,7 @@ export function App() {
                   : tab === item.tab && (!selectedPinnedAddonId || item.tab !== "Addons");
                 return (
                 <Fragment key={item.tab}>
-                  <button className={isItemActive ? "active" : ""} title={item.label} onClick={() => {
+                  <button className={isItemActive ? "active" : ""} aria-current={isItemActive ? "page" : undefined} title={item.label} onClick={() => {
                     setRedeploySetupOpen(false);
                     setSelectedPinnedAddonId("");
                     if (item.isCustom) {
@@ -1257,13 +1261,18 @@ export function App() {
                 closeMobileNav();
               }}
             ><Globe size={19} aria-hidden="true" /></button>
+            {(languagePickerOpen || (!activeCustomDashboard && tab === "Language")) && (
+              <LazyDialogBoundary label="Loading Language" onDismiss={closeLanguagePicker}>
+                <LanguagePanel onClose={closeLanguagePicker} />
+              </LazyDialogBoundary>
+            )}
             <ThemeLauncher onOpen={closeMobileNav} />
             <SkinStudioLauncher onOpen={closeMobileNav} />
             <a className="community-button discord" href={REDBLINK_DISCORD_URL} target="_blank" rel="noreferrer" title="Join Discord"><span>Join Discord</span><DiscordLogo size={19} /></a>
             <a className="community-button support" href={REDBLINK_KOFI_URL} target="_blank" rel="noreferrer" title="Support Project"><span>Support Project</span><KofiLogo size={19} /></a>
           </div>
         </header>
-        {error && <div className="error-banner">{error}</div>}
+        {error && <div className="error-banner" role="alert">{error}</div>}
         <CrossPageWidgetRendererContext.Provider
           value={(w) => (
             <CrossPageWidgetRendererContext.Provider value={null}>
@@ -1304,7 +1313,6 @@ export function App() {
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Maps" && <LazyTabBoundary label="Loading Maps"><MapsPanel onError={setError} confirmAction={confirmDialog} restartGate={restartGateChoice} confirmSettingsRestart={confirmSettingsRestart} waitForTaskWithUpdates={waitForTaskWithUpdates} taskTechnicalDetails={taskTechnicalDetails} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Care Package" && <LazyTabBoundary label="Loading Care Package"><CarePackagePanel onError={setError} confirmAction={confirmDialog} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Addons" && <LazyTabBoundary label="Loading Addons"><AddonsPanel pinnedAddons={pinnedAddons} setPinnedAddons={setPinnedAddons} selectedAddonId={selectedPinnedAddonId} clearSelectedAddon={() => setSelectedPinnedAddonId("")} setAddonUpdateAvailable={setAddonUpdatesAvailable} confirmAction={confirmDialog} /></LazyTabBoundary>}
-        {(languagePickerOpen || (!activeCustomDashboard && tab === "Language")) && <LazyTabBoundary label="Loading Language"><LanguagePanel onClose={() => {setLanguagePickerOpen(false);if(tab === "Language")setTab("Home");}} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Database" && <LazyTabBoundary label="Loading Database"><DatabasePanel /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Storage" && <LazyTabBoundary label="Loading Storage"><StoragePanel onError={setError} confirmAction={confirmDialog} formatMutationResult={formatMutationResult} /></LazyTabBoundary>}
         {!redeploySetupOpen && !activeCustomDashboard && tab === "Backups" && <LazyTabBoundary label="Loading Backups"><BackupsPanel
@@ -1476,6 +1484,13 @@ function formatTimerStatus(value: string) {
   const text = String(value || "").trim();
   if (/^not installed$/i.test(text)) return "Not Installed";
   return titleCase(text);
+}
+
+function dismissNavigation(event: React.KeyboardEvent<HTMLElement>, open: boolean, close: () => void) {
+  if (open && event.key === "Escape" && !event.defaultPrevented) {
+    close();
+    event.currentTarget.querySelector<HTMLButtonElement>(".sidebar-menu-toggle")?.focus();
+  }
 }
 
 function isTerminalTask(status: string) {

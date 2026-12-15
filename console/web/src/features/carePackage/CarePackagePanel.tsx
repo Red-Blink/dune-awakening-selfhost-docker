@@ -397,9 +397,9 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
         </div>
         <label className="care-package-name-field">Package Name<input value={activeKit.name} onChange={(event) => updateActiveKit({ name: event.target.value })} placeholder="Enter package name" /></label>
         <div className="package-xp-row">
-          <span>Grant</span>
-          <input type="number" min="0" value={String(activeKit.xp)} onChange={(event) => updateActiveKit({ xp: Number(event.target.value) })} />
-          <span>XP</span>
+          <span id="package-xp-grant">Grant</span>
+          <input aria-labelledby="package-xp-grant package-xp-unit" type="number" min="0" value={String(activeKit.xp)} onChange={(event) => updateActiveKit({ xp: Number(event.target.value) })} />
+          <span id="package-xp-unit">XP</span>
         </div>
         <label className="package-message-field">Send Message<textarea value={activeKit.sendMessage || ""} onChange={(event) => updateActiveKit({ sendMessage: event.target.value })} placeholder="Optional private whisper after this package is granted" /></label>
         <div className={`playerAdmin_toggle ${packageItemsOpen ? "open" : ""}`}>

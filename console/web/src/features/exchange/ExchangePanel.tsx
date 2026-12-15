@@ -9,7 +9,7 @@ import { MarketBotOverlay } from "./MarketBotOverlay";
 import { BotItemsTab } from "./BotItemsTab";
 import { ExchangeTransactionsTab } from "./ExchangeTransactionsTab";
 import { exchangeDisplayLabel } from "./display";
-
+import { NamedInput } from "../../components/common/accessibility";
 type ExchangePanelProps = {
   onError: (text: string) => void;
   // The board itself is read-only; confirmAction guards the Market Bot's
@@ -272,7 +272,7 @@ export function ExchangePanel({ onError, confirmAction }: ExchangePanelProps) {
           : <p className="action-help-note">{reason || "The Market Board is unsupported by the detected database schema."}</p>}
         {supported && <>
           <div className="action-row exchange-search-row">
-            <input
+            <NamedInput
               value={q}
               onChange={(event) => setQ(event.target.value)}
               onKeyDown={(event) => { if (event.key === "Enter") submitSearch(); }}

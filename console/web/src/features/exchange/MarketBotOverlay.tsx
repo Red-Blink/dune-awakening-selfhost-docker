@@ -17,7 +17,7 @@ import {
 } from "../../api/marketBot";
 import { InfoTooltip } from "../../components/common/DisplayPrimitives";
 import { invalidSeedPlanCsvMessage } from "./seedPlanCsvGuard";
-
+import { dismissModal, modalFocus } from "../../components/common/accessibility";
 // Console-managed NPC market bot (EDA Exchange Bot engine, first-class):
 // seed the CHOAM exchange with NPC sell listings from the active named seed
 // plan, and buy back player listings priced at or below a percentage of a
@@ -669,7 +669,7 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
   const savedSeedExchange = status?.seed.exchangeId || "";
 
   return (
-    <div className="modal-overlay" role="dialog" aria-modal="true" aria-label="Market Bot Settings" onClick={onClose}>
+    <div onKeyDown={(event) => dismissModal(event, onClose)} ref={modalFocus} className="modal-overlay" role="dialog" aria-modal="true" aria-label="Market Bot Settings" onClick={onClose}>
       <div className="confirm-modal exchange-config-modal market-bot-modal" onClick={(event) => event.stopPropagation()}>
         <div className="confirm-modal-title">
           <div className="market-bot-title"><h3>Market Bot</h3><InfoTooltip id="market-bot-overview-help" label="About Market Bot">{`Market Bot can seed NPC sell listings and buy eligible player listings. Schedules run inside the Console without this window remaining open. ${safetyBackups ? "Every database write is preceded by a backup." : "Safety backups are off: database writes run without a backup."}`}</InfoTooltip></div>
