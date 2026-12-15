@@ -61,8 +61,13 @@ export function playerAdmin_taskFailureMessage(task: Task) {
   return "The player action failed.";
 }
 
+// A refusal that states a rule ("... requires the player to be offline", "must be unlocked ... while the player is
+// offline") is a sentence to read as written. Only a live delivery failure means the player is offline.
+const OFFLINE_RULE = /\b(?:requires?|must)\b[^.]*\bto be (?:fully )?offline\b|\bmust be (?:fully )?offline\b|\bmust\b[^.]*\bwhile the player is offline\b/i;
+
 export function playerAdmin_friendlyFailure(error: unknown, actionName: string, playerName: string) {
   const text = friendlyInlineError(error);
+  if (OFFLINE_RULE.test(text)) return text;
   if (/player.*offline|offline|not online|online player|no route|no recipient/i.test(text)) return `${playerName} appears to be offline, so ${actionName.toLowerCase()} could not be delivered.`;
   if (/failed with exit \d+|^dune\s+admin\b/i.test(text)) return `${actionName} failed for ${playerName}. Make sure the player is online and try again.`;
   return text || `${actionName} failed for ${playerName}.`;
@@ -75,6 +80,7 @@ export function playerAdmin_bulkItemFailure(results: Record<string, unknown>[] =
   const item = first.item && typeof first.item === "object" ? first.item as Record<string, unknown> : {};
   const itemName = item.itemName || item.itemId || "item";
   const error = String(first.error || "").replace(/^Error:\s*/i, "").trim();
+  if (OFFLINE_RULE.test(error)) return `Failed to grant ${itemName}. ${error}`;
   if (/offline|not online|failed with exit \d+|^dune\s+admin\b/i.test(error)) return `Failed to grant ${itemName}. Make sure the player is online and try again.`;
   return `Failed to grant ${itemName}.${error ? ` ${error}` : ""}`;
 }

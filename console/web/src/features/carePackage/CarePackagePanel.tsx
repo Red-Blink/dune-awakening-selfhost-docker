@@ -358,7 +358,15 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
   const selected = players.find((player) => String(player.actor_id || player.player_pawn_id || "") === selectedPlayer) || null;
   const onlinePlayers = players.filter((player) => String(player.online_status || "").toLowerCase() === "online");
   const grantPlayerId = manualPlayerId.trim() || String(selected?.action_player_id || "");
-  const manualGrantTargetName = String(selected?.character_name || grantPlayerId || "selected player");
+  // The confirmation must name who will actually receive the package: a typed Admin action ID overrides the list.
+  // A typed ID is looked up in the player list, so the confirmation can name the character who will get the package.
+  const typedId = manualPlayerId.trim();
+  const typedPlayer = typedId
+    ? players.find((player) => [player.action_player_id, player.funcom_id, player.fls_id, player.account_id, player.actor_id, player.player_pawn_id].some((id) => String(id || "").toLowerCase() === typedId.toLowerCase())) || null
+    : null;
+  const manualGrantTargetName = typedId
+    ? (typedPlayer ? `${String(typedPlayer.character_name || "Unknown")} (typed Admin action ID ${typedId})` : `${typedId} (typed Admin action ID, not in the player list)`)
+    : String(selected?.character_name || grantPlayerId || "selected player");
   const historyRows = carePackageHistoryRows(history).filter((row) => String(row.status || "").toLowerCase() !== "skipped").slice(0, 10);
   return <section className="panel">
     <div className="panel-title"><h2>Care Package</h2></div>
@@ -487,7 +495,7 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
         </> : <>
           <div className="action-line">
             <label className="compact-select">Package<select value={manualKit.id} onChange={(event) => setManualKitId(event.target.value)}>{config.kits.map((kit) => <option key={kit.id} value={kit.id}>{kit.name || "Name Required"}</option>)}</select></label>
-            <label className="package-player-select">Player<select className={selectedPlayer ? "package-player-selected-online" : ""} value={selectedPlayer} onChange={(event) => setSelectedPlayer(event.target.value)}>
+            <label className="package-player-select">Player<select className={selectedPlayer ? "package-player-selected-online" : ""} value={selectedPlayer} onChange={(event) => { setSelectedPlayer(event.target.value); setManualPlayerId(""); }}>
               <option value="">{onlinePlayers.length ? "Select player" : "No players are online"}</option>
               {onlinePlayers.map((player) => {
                 return <option className="package-player-option-online" key={String(player.actor_id || player.player_pawn_id || player.action_player_id)} value={String(player.actor_id || player.player_pawn_id || "")}>
@@ -540,7 +548,7 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
           {selected && !selected.action_player_id && <p className="danger-note">Selected player has no Admin action ID, so CLI-backed grants are disabled.</p>}
           <details className="technical-details">
             <summary>Advanced manual player ID override</summary>
-            <label>Admin action ID<input value={manualPlayerId} onChange={(event) => setManualPlayerId(event.target.value)} placeholder="RedBlink#75570" /></label>
+            <label>Admin action ID<input value={manualPlayerId} onChange={(event) => { setManualPlayerId(event.target.value); if (event.target.value.trim()) setSelectedPlayer(""); }} placeholder="RedBlink#75570" /></label>
           </details>
           <CarePackageResult output={outputScope === "grant" ? output : ""} technicalOutput={outputScope === "grant" ? technicalOutput : ""} />
         </>}

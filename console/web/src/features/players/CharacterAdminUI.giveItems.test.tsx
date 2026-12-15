@@ -281,6 +281,21 @@ describe("Give Items form (issue #435)", () => {
   });
 });
 
+describe("Augment picker reason", () => {
+  const reason = /this item is not in the augment compatibility data/i;
+
+  it("says why a catalog weapon with no augment data has no picker, and says nothing for other items", async () => {
+    await openGiveItems();
+    await pick(/Sword/);
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(screen.queryByText("Augments")).toBeNull();
+    await pick(/Copper Ingot/);
+    expect(screen.queryByText(reason)).toBeNull();
+    await pick(/Damage Augment/);
+    expect(screen.queryByText(reason)).toBeNull();
+  });
+});
+
 describe("Give Ice amount (issue #435)", () => {
   function iceControls() {
     const row = screen.getByText("Give Ice").closest(".playerAdmin_actionRow") as HTMLElement;
