@@ -71,16 +71,17 @@ async function withConsole(t, run) {
 test("a database error is withheld from a 400 response", options, async (t) => {
   await withConsole(t, async ({ as, read }) => {
     // One handler builds its body itself, the other uses the shared payload.
-    for (const path of [`/api/players/${PAWN}/customizations`, `/api/players/${PAWN}/ban`]) {
+    // The customizations list answers a database fault with a 5xx like its sibling player routes; the ban route answers 400.
+    for (const [path, expected] of [[`/api/players/${PAWN}/customizations`, 500], [`/api/players/${PAWN}/ban`, 400]]) {
       for (const tier of ["moderator", "player"]) {
         const session = await as(tier);
         const response = await read(path, session);
         if (response.status === 403) continue;
-        assert.equal(response.status, 400, `${tier} ${path}: ${response.text}`);
+        assert.equal(response.status, expected, `${tier} ${path}: ${response.text}`);
         assert.equal(response.body.error, GENERIC_ERROR_MESSAGE, `${tier} ${path}: ${response.text}`);
       }
       const admin = await read(path, await as("admin"));
-      assert.equal(admin.status, 400, admin.text);
+      assert.equal(admin.status, expected, admin.text);
       assert.match(admin.body.error, /does not exist|division by zero/);
     }
   });

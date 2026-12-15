@@ -617,6 +617,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // the generic prefix rule. The player tier is kept out by the allowlist in
   // playerScope.js, which does not list this resource.
   { method: "GET", pattern: /^\/api\/players\/[^/]+\/appearance$/, action: "players:read" },
+  { method: "GET", pattern: /^\/api\/players\/[^/]+\/crafting-recipes\/repair-research$/, action: "players:read" },
   { method: "GET", pattern: /^\/api\/vehicles\/[^/]+\/appearance$/, action: "vehicles:read" },
   { method: "GET", pattern: /^\/api\/bases\/[^/]+\/appearance$/, action: "bases:read" },
   // PUT /api/base-backups/{id} -- reassign and/or rename a picked-up base.
