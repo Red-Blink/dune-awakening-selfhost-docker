@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { isDirectCustomizationUnlock } from "./adminCatalog.js";
+import { handleGiveItems, planPlayerItemGrant } from "./giveItemsSet.js";
 import { loadRefiningRecipes } from "./refiningRecipes.js";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
@@ -22,7 +22,7 @@ import { bridgeActionStartsNewGeneration } from "./bridgeReadActions.js";
 import { buildSelfUpdateHelperDockerArgs, detectDockerSocketGid, mapWriteFlushTimeoutMs, TaskManager, publicTask } from "./tasks.js";
 import { preflight } from "./preflight.js";
 import { playerAccessParam } from "./playerAccessParam.js";
-import { buildDuneArgs, isDynamicServerService, parseVehicleList, runDockerLogs, runDune, validateLogServiceName } from "./runner.js";
+import { buildDuneArgs, isDynamicServerService, parseVehicleList, runDockerLogs, runDune, validateLogServiceName, validatePlayerId } from "./runner.js";
 // isReadOnlySql comes from db.js, NOT runner.js. runner's copy tests the raw
 // string, so a read-only SELECT behind a leading `-- note` or `/* */` header
 // does not start with a read keyword and classifies as a WRITE -- a 403 for
@@ -40,7 +40,7 @@ import { createPendingStateStore, exchangeDiscordAuthCode, fetchDiscordIdentity,
 import { createHandoff } from "./integrations/discord/handoff.js";
 import { roleTiersConfigured, roleTierConflicts, describeRoleTierConflicts, parseRoleIdList } from "./integrations/discord/roleTiers.js";
 import { redact } from "./redact.js";
-import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantGroups, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantGroups, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveFillableCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, readRawBody, streamRequestToFile } from "./httpSafety.js";
@@ -121,7 +121,7 @@ import { saveMarketBotSettings } from "./services/marketBotSettings.js";
 import { loadMarketSeedPlan } from "./addonSeedJob.js";
 import { readMarketItemOverrides, saveMarketItemOverrides, readUnsafeTemplateIds, readVendorOnlyTemplateIds, readContentByTemplate, marketContentPackStatus, listBotItemCatalogPickerItems, getOverrideRow, isRowEnabled, newItemKey } from "./services/marketItemOverrides.js";
 import { autoRefillPublicState, clampAutoRefillNextRun, createAutoRefillScheduler, setBaseAutoRefill } from "./services/autoRefill.js";
-import { autoRefillWaterPublicState, clampAutoRefillWaterNextRun, createAutoRefillWaterScheduler, setBaseAutoRefillWater } from "./services/autoRefillWater.js";
+import { autoRefillWaterPublicState, clampAutoRefillWaterNextRun, createAutoRefillWaterScheduler, readAutoRefillWaterState, setBaseAutoRefillWater, setCargoAutoRefillWater } from "./services/autoRefillWater.js";
 import { autoRefillSettingsView, saveAutoRefillSettings } from "./services/autoRefillSettings.js";
 import { calculateAlwaysOnHostMemorySafety } from "./services/hostMemorySafety.js";
 import { parseEffectiveGuildMemberLimit } from "./services/guildSettings.js";
@@ -2144,6 +2144,7 @@ async function handleApi(req, res) {
     const onlyPlayerControllerId = scope ? scope.playerControllerId : null;
 
     if (path === "/api/players") return dbJson(res, () => duneDb.listPlayers(db, {
+      includeShortFlsIds: true,
       q: url.searchParams.get("q") || "",
       page: url.searchParams.get("page") || 0,
       pageSize: url.searchParams.get("pageSize") || 50,
@@ -2155,13 +2156,14 @@ async function handleApi(req, res) {
       onlyPlayerControllerId
     }), { "cache-control": "no-store" });
     if (path === "/api/players/online") return dbJson(res, () => duneDb.listPlayers(db, {
+      includeShortFlsIds: true,
       status: "online",
       page: url.searchParams.get("page") || 0,
       pageSize: url.searchParams.get("pageSize") || 200,
       bannedFlsIds: bannedFlsIds(config.repoRoot),
       onlyPlayerControllerId
     }), { "cache-control": "no-store" });
-    if (path === "/api/players/search") return dbJson(res, () => duneDb.listPlayers(db, { q: url.searchParams.get("q") || "", bannedFlsIds: bannedFlsIds(config.repoRoot), onlyPlayerControllerId }), { "cache-control": "no-store" });
+    if (path === "/api/players/search") return dbJson(res, () => duneDb.listPlayers(db, { q: url.searchParams.get("q") || "", includeShortFlsIds: true, bannedFlsIds: bannedFlsIds(config.repoRoot), onlyPlayerControllerId }), { "cache-control": "no-store" });
     // path === "/api/guilds" -- a linked player with no guild isn't a "go link
     // your character" problem, so it gets its own distinct message rather than
     // being folded into the notLinked case above.
@@ -2231,7 +2233,8 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/bases\/[^/]+\/refill-generators$/) && req.method === "POST") return baseRefillGeneratorsRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/queued-refill$/) && req.method === "DELETE") return baseCancelQueuedRefillRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/auto-refill$/) && req.method === "POST") return baseAutoRefillToggleRoute(req, res, path);
-  if (path.match(/^\/api\/bases\/[^/]+\/water$/) && req.method === "GET") return baseWaterRoute(res, path);
+  if (path.match(/^\/api\/bases\/[^/]+\/water$/) && req.method === "GET") return baseWaterRoute(req, res, path);
+  if (path.match(/^\/api\/bases\/[^/]+\/water-cargo\/[^/]+$/) && req.method === "POST") return waterCargoMutationRoute(req, res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/inventory$/) && req.method === "GET") return baseInventoryRoute(res, path);
   if (path.match(/^\/api\/bases\/[^/]+\/appearance$/) && req.method === "GET") return appearanceRoute(req, res, path, "base");
   if (path.match(/^\/api\/bases\/[^/]+\/containers\/[^/]+$/) && req.method === "GET") return baseContainerSlotsRoute(res, path);
@@ -2263,12 +2266,14 @@ async function handleApi(req, res) {
     pageSize: url.searchParams.get("pageSize") || 50,
     sortColumn: url.searchParams.get("sortColumn") || "name",
     sortDirection: url.searchParams.get("sortDirection") || "asc",
-    status: url.searchParams.get("status") || "all"
+    status: url.searchParams.get("status") || "all",
+    canEditAugments: principalMay(req, "vehicles:augment")
   }));
   if (path === "/api/vehicles/pending-deletes") return pendingVehicleDeletesRoute(res);
   if (path === "/api/vehicles/permission-candidates") return vehiclePermissionCandidatesRoute(res, url);
   if (path.match(/^\/api\/vehicles\/[^/]+\/permissions$/) && req.method === "GET") return vehiclePermissionsRoute(res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/permissions$/) && req.method === "PUT") return vehicleSetPermissionsRoute(req, res, path);
+  if (path.match(/^\/api\/vehicles\/[^/]+\/modules\/[^/]+\/augments$/) && req.method === "PUT") return vehiclePsuAugmentRoute(req, res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/system-custodian$/) && req.method === "POST") return vehicleSystemCustodianRoute(req, res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/storage$/) && req.method === "GET") return vehicleStorageRoute(res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/appearance$/) && req.method === "GET") return appearanceRoute(req, res, path, "vehicle");
@@ -2369,6 +2374,11 @@ async function handleApi(req, res) {
   }
   if (path.match(/^\/api\/players\/[^/]+\/add-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.add-faction-reputation", "ADD FACTION REPUTATION", (playerId, body) => duneDb.addFactionReputation(db, playerId, body, loadJourneyTagsData(config.repoRoot)));
   if (path.match(/^\/api\/players\/[^/]+\/repair-faction-reputation$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.repair-faction-reputation", "REPAIR FACTION REPUTATION", (playerId) => duneDb.repairFactionReputation(db, playerId, loadJourneyTagsData(config.repoRoot)));
+  if (path.match(/^\/api\/players\/[^/]+\/repair-third-ability-slot$/) && req.method === "POST") {
+    return playerDbMutation(req, res, path, "players.repair-third-ability-slot", "REPAIR THIRD ABILITY SLOT", (playerId) =>
+      duneDb.repairThirdAbilitySlot(db, playerId, () =>
+        runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "restore-safety" } })));
+  }
   if (path.match(/^\/api\/players\/[^/]+\/repair-landsraad-quests$/) && req.method === "POST") return playerLandsraadQuestRepairRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/character-recovery$/) && req.method === "POST") return playerCharacterRecoveryRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/character-recovery$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.inspectDeletedCharacterRecovery);
@@ -2380,6 +2390,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/specializations\/keystones\/grant-all$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.specializations.keystones.grant-all", "GRANT ALL KEYSTONES", (playerId) => duneDb.grantAllSpecializationKeystones(db, playerId));
   if (path.match(/^\/api\/players\/[^/]+\/specializations\/keystones\/reset-all$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.specializations.keystones.reset-all", "RESET ALL KEYSTONES", (playerId) => duneDb.resetAllSpecializationKeystones(db, playerId));
   if (path.match(/^\/api\/players\/[^/]+\/crafting-recipes\/unlock$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.crafting-recipes.unlock", "UNLOCK CRAFTING RECIPE", (playerId, body) => duneDb.unlockCraftingRecipe(db, playerId, body));
+  if (path.match(/^\/api\/players\/[^/]+\/crafting-recipes\/repair-research$/) && req.method === "POST") return recipeResearchRepairRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/research-items\/unlock$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.research-items.unlock", "UNLOCK RESEARCH ITEM", (playerId, body) => duneDb.unlockResearchItem(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/research-items\/unlock-group$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.research-items.unlock-group", "UNLOCK RESEARCH GROUP", (playerId, body) => duneDb.unlockResearchGroup(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/journey\/complete$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.journey.complete", "COMPLETE JOURNEY NODE", (playerId, body) => editPlayerJourney(playerId, body, duneDb.completeJourneyNode));
@@ -2399,6 +2410,7 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/augment-item$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.augment-item", "APPLY AUGMENTS", (playerId, body) => duneDb.augmentInventoryItem(db, playerId, body.itemId, { augments: body.augments, augmentQuality: body.augmentQuality }));
   if (path.match(/^\/api\/players\/[^/]+\/inventory\/[^/]+$/) && req.method === "DELETE") return inventoryDeleteRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/inventory\/[^/]+$/) && req.method === "PATCH") return inventoryUpdateRoute(req, res, path);
+  if (path.match(/^\/api\/players\/[^/]+\/crafting-recipes\/repair-research$/) && req.method === "GET") return dbPlayerRoute(req, res, path, duneDb.inspectRecipeResearchRepairs);
   if (path.match(/^\/api\/players\/[^/]+\/crafting-recipes$/)) return dbPlayerRoute(req, res, path, duneDb.playerCraftingRecipes);
   if (path.match(/^\/api\/players\/[^/]+\/research-items$/)) return dbPlayerRoute(req, res, path, duneDb.playerResearchItems);
   if (path.match(/^\/api\/players\/[^/]+\/building-unlocks$/) && req.method === "GET") return buildingUnlocksRoute(req, res, path);
@@ -4188,6 +4200,9 @@ async function safeCommand(operation, payload = {}, cache = readCommandCache, ca
   }
 }
 
+// Single writer per Console process. Hold the slot through the backup and the SQL promise.
+let databaseWriteInProgress = false;
+
 async function databaseQuery(req, res) {
   const body = await readJson(req);
   const query = String(body.query || "");
@@ -4207,19 +4222,22 @@ async function databaseQuery(req, res) {
   // database:execute on top. First, so an unauthorized write never reaches the
   // rate-limit tick or the backup spawn below.
   if (!readOnly && !requireAction(req, res, "database:execute")) return;
-  if (!readOnly && !applyMutationRateLimit(req, res, "database.query.write")) return;
-  if (!config.mockMode && !readOnly) {
-    await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "destructive-sql" } });
+  if (!readOnly && databaseWriteInProgress) {
+    audit(config, req, "database.query", { readOnly, refused: true, reason: "write_in_progress" });
+    return json(res, 409, { error: "Another write statement is still running. Wait for it to finish before running another write." });
   }
-  audit(config, req, "database.query", { readOnly, destructive: !readOnly });
-  // !readOnly rather than the unconditional `true` this used to pass, so a
-  // request authorized as read-only is also EXECUTED with writes refused.
-  // runSql re-classifies with the same db.js function used above, so the two
-  // decisions cannot disagree.
-  //
-  // enforceReadOnly is the actual guarantee: the read path runs inside a READ
-  // ONLY transaction, so Postgres refuses a write the classifier got wrong.
-  return dbJson(res, () => duneDb.runSql(db, query, !readOnly, { enforceReadOnly: true }));
+  if (!readOnly && !applyMutationRateLimit(req, res, "database.query.write")) return;
+  if (!readOnly) databaseWriteInProgress = true;
+  try {
+    if (!config.mockMode && !readOnly) {
+      await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "destructive-sql" } });
+    }
+    audit(config, req, "database.query", { readOnly, destructive: !readOnly });
+    // Read queries still run in a PostgreSQL READ ONLY transaction.
+    return await dbJson(res, () => duneDb.runSql(db, query, !readOnly, { enforceReadOnly: true }));
+  } finally {
+    if (!readOnly) databaseWriteInProgress = false;
+  }
 }
 
 async function databaseExport(req, res) {
@@ -6217,8 +6235,11 @@ async function carePackageGrantRoute(req, res, path) {
   const playerId = decodeURIComponent(path.split("/")[4]);
   try {
     const body = await readJson(req);
-    const identity = await resolveCarePackagePlayerIdentity(playerId).catch(() => ({}));
-    const result = await grantCarePackage(config, playerId, { ...body, ...identity }, { db });
+    const { actionId, ...identity } = await resolveCarePackagePlayerIdentity(playerId);
+    // Only grant options come from the request. Recipient aliases must not override missing roster fields.
+    const result = await grantCarePackage(config, actionId, {
+      confirmation: body.confirmation, kitId: body.kitId, source: body.source, grantWhen: body.grantWhen, ...identity
+    }, { db });
     audit(config, req, "care-package.grant", { supported: true, playerId, ok: result.ok, grantId: result.id });
     return json(res, result.ok ? 200 : 207, result);
   } catch (error) {
@@ -6301,18 +6322,22 @@ async function carePackageClearHistoryRoute(req, res) {
 }
 
 async function resolveCarePackagePlayerIdentity(playerId) {
+  const target = validatePlayerId(playerId, { allowWildcard: false }).toLowerCase();
   const players = await duneDb.listAllPlayers(db, {});
   const rows = players.rows || [];
-  const target = String(playerId || "").toLowerCase();
-  const player = rows.find((row) => [row.action_player_id, row.funcom_id, row.fls_id, row.account_id, row.actor_id, row.player_pawn_id]
+  const matches = rows.filter((row) => [row.action_player_id, row.funcom_id, row.fls_id, row.account_id, row.actor_id, row.player_pawn_id]
     .some((value) => String(value || "").toLowerCase() === target));
-  if (!player) return {};
+  if (!matches.length) throw Object.assign(new Error("No player matches this ID. Select a player from the list."), { statusCode: 404 });
+  if (matches.length > 1) throw Object.assign(new Error("This ID matches more than one player. Use a unique player ID."), { statusCode: 409 });
+  const [player] = matches;
   return {
-    funcomId: player.funcom_id || player.fls_id || player.action_player_id || "",
-    flsId: player.fls_id || player.funcom_id || player.action_player_id || "",
+    actionId: String(player.action_player_id || player.funcom_id || player.fls_id || player.actor_id || player.player_pawn_id || player.account_id),
+    accountId: player.account_id || "",
+    funcomId: player.funcom_id || "",
+    flsId: player.fls_id || "",
     characterName: player.character_name || "",
     actorId: player.actor_id || player.player_pawn_id || "",
-    onlineStatus: player.online_status || ""
+    onlineStatus: player.actual_online_status || player.online_status || ""
   };
 }
 
@@ -6427,6 +6452,20 @@ async function playerLandsraadQuestRepairRoute(req, res, path) {
   }, { playerId });
 }
 
+// #434: recipes learned through an older console exist in the recipe library only. The preview (GET, read only) lists them; this
+// writes their research entries. A character with nothing to repair costs no backup. The offline check runs before the backup
+// is spent and again inside the write.
+async function recipeResearchRepairRoute(req, res, path) {
+  const playerId = decodeURIComponent(path.split("/")[3]);
+  return directDbMutation(req, res, "players.crafting-recipes.repair-research", "REPAIR RECIPE RESEARCH", async () => {
+    const diagnosis = await duneDb.inspectRecipeResearchRepairs(db, playerId, { forWrite: true });
+    if (!diagnosis.repairCount) return { ...diagnosis, dryRun: false };
+    await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "restore-safety" } });
+    const result = await duneDb.repairRecipeResearch(db, playerId);
+    return { ...result, backupCreated: true };
+  }, { playerId });
+}
+
 function vehicleRepairRestartCommands(target) {
   if (target.partitionMap === "Survival_1") {
     const payload = { partitionId: target.partitionId };
@@ -6459,6 +6498,72 @@ async function restartVehicleRepairTargets(targets) {
     }
   }
   return failures;
+}
+
+const vehicleAugmentPartitions = new Set();
+
+async function vehiclePsuAugmentRoute(req, res, path) {
+  const [, , , vehiclePart, , modulePart] = path.split("/");
+  const vehicleId = Number(vehiclePart);
+  const moduleId = Number(modulePart);
+  if (![vehicleId, moduleId].every((id) => Number.isSafeInteger(id) && id > 0)) {
+    return json(res, 400, { error: "Invalid vehicle or module ID." });
+  }
+  return directDbMutation(req, res, "vehicles.augment-psu", "EDIT VEHICLE AUGMENTS", async (body) => {
+    if (vehicleDeletePending(vehicleId)) throw new Error(VEHICLE_DELETE_PENDING_MESSAGE);
+    const target = await duneDb.inspectVehiclePsuAugments(db, vehicleId, moduleId, body);
+    if (!target.changed) return { ok: true, changed: false };
+    if (!target.partitionMap) throw new Error("The vehicle's managed map could not be resolved.");
+    const partition = target.partitionId;
+    if (vehicleAugmentPartitions.has(partition)) throw new Error("Another vehicle augment edit is in progress on this map.");
+    vehicleAugmentPartitions.add(partition);
+    try {
+      await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "restore-safety" } });
+      const current = await duneDb.inspectVehiclePsuAugments(db, vehicleId, moduleId, body);
+      if (vehicleDeletePending(vehicleId)) throw new Error(VEHICLE_DELETE_PENDING_MESSAGE);
+      if (current.partitionId !== partition || current.partitionMap !== target.partitionMap ||
+          current.ownerId !== target.ownerId || current.templateId !== target.templateId) {
+        throw new Error("The vehicle changed during the backup. Re-open the editor and try again.");
+      }
+      if (!current.changed) return { ok: true, changed: false, backupCreated: true };
+      let stopped = false;
+      let restartNeeded = false;
+      let operationError = null;
+      let result;
+      try {
+        if (current.connected) {
+          try {
+            await runVehicleRepairRestartCommand(vehicleRepairRestartCommands(current).stop);
+            stopped = true;
+            restartNeeded = true;
+          } catch (error) {
+            // A stop can fail after the process has disconnected. Recover the
+            // original map in that case, but do not write after a failed stop.
+            const observed = await duneDb.observeRefillPartitions(db).catch(() => null);
+            restartNeeded = observed?.disconnected.has(partition) === true;
+            throw error;
+          }
+        }
+        if (vehicleDeletePending(vehicleId)) throw new Error(VEHICLE_DELETE_PENDING_MESSAGE);
+        result = await duneDb.updateVehiclePsuAugments(db, vehicleId, moduleId, body, target, { stoppedByOperation: stopped });
+      } catch (error) {
+        operationError = error;
+      }
+      const restartFailures = await restartVehicleRepairTargets(restartNeeded ? [current] : []);
+      if (operationError) {
+        if (restartFailures.length) throw new Error(`${operationError.message} Map restart failed: ${restartFailures.join("; ")}`);
+        throw operationError;
+      }
+      return {
+        ...result,
+        backupCreated: true,
+        mapRestarted: stopped && !restartFailures.length,
+        restartFailures
+      };
+    } finally {
+      vehicleAugmentPartitions.delete(partition);
+    }
+  }, { vehicleId, moduleId });
 }
 
 async function playerVehicleDecayRepairRoute(req, res, path) {
@@ -6606,7 +6711,7 @@ async function inventoryUpdateRoute(req, res, path) {
 async function storageGiveItemRoute(req, res, path) {
   const storageId = decodeURIComponent(path.split("/")[3]);
   return directDbMutation(req, res, "storage.give-item", "GIVE ITEM TO STORAGE", async (body) => {
-    const resolved = resolveCatalogItem(config.repoRoot, body);
+    const resolved = resolveCatalogItem(config.repoRoot, body, { container: true });
     // itemVolume defaults to 0 for any item without catalogued volume data
     // (most weapons/gear/schematics), which giveItemToStorage treats as
     // "skip the volume check" -- the same as it always has for those items.
@@ -7357,7 +7462,7 @@ async function baseAutoRefillToggleRoute(req, res, path) {
   }
 }
 
-async function baseWaterRoute(res, path) {
+async function baseWaterRoute(req, res, path) {
   const baseId = Number(decodeURIComponent(path.split("/")[3]));
   // Same reasoning as baseInventoryRoute: match intParam so bad input stays a
   // 400 and the catch is left to genuine failures.
@@ -7369,10 +7474,66 @@ async function baseWaterRoute(res, path) {
     // supported:false, the same capability shape listBases and baseInventory
     // use -- so an error status here means only a real failure, and the tab's
     // Retry always has something it could fix.
-    return json(res, 200, await duneDb.baseWater(db, baseId));
+    const water = await duneDb.baseWater(db, baseId);
+    if (!water.supported || config.mockMode) return json(res, 200, water);
+    try {
+      const rows = await duneDb.baseWaterCargo(db, baseId);
+      if (!rows.length) return json(res, 200, water);
+      const queued = new Set(duneDb.listQueuedWaterRefills(config.repoRoot).map((entry) => entry.vehicleId));
+      const enabled = readAutoRefillWaterState(config.repoRoot).cargo || {};
+      const canManage = principalMay(req, "vehicles:mutate") && !baseDeletePending(baseId);
+      return json(res, 200, {
+        ...water,
+        waterCargo: rows.map((row) => ({
+          ...row,
+          canManage: canManage && !vehicleDeletePending(row.vehicleId),
+          queued: queued.has(row.vehicleId),
+          autoRefillEnabled: Boolean(enabled[row.vehicleId]),
+          stalled: Boolean(enabled[row.vehicleId]?.stalledAt)
+        }))
+      });
+    } catch (error) {
+      return json(res, 200, { ...water, waterCargoError: redact(error?.message || "Water cargo could not be read.") });
+    }
   } catch (error) {
     return json(res, 500, { supported: false, error: redact(error?.message || "Unexpected error."), reason: redact(error?.message || "Unexpected error.") });
   }
+}
+
+async function waterCargoMutationRoute(req, res, path) {
+  const [, , , basePart, , vehiclePart] = path.split("/");
+  const baseId = Number(basePart);
+  const vehicleId = Number(vehiclePart);
+  if (![baseId, vehicleId].every((id) => Number.isSafeInteger(id) && id > 0)) {
+    return json(res, 400, { error: "Invalid water cargo target." });
+  }
+  return directDbMutation(req, res, "vehicles.water-cargo", null, async (body) => {
+    const cargo = (await duneDb.baseWaterCargo(db, baseId)).find((row) => row.vehicleId === vehicleId);
+    if (!cargo) throw new Error("That water cargo container is unavailable at this base.");
+    const pending = duneDb.listQueuedWaterRefills(config.repoRoot).find((row) => row.vehicleId === vehicleId);
+    if (body.operation === "cancel") {
+      if (!pending) throw new Error("That vehicle has no queued water refill.");
+      return duneDb.cancelQueuedWaterRefill(config.repoRoot, pending.baseId, vehicleId);
+    }
+    if (body.operation === "auto-refill" && body.enabled === false) {
+      return setCargoAutoRefillWater(config.repoRoot, baseId, vehicleId, false);
+    }
+    if (baseDeletePending(baseId) || vehicleDeletePending(vehicleId)) {
+      throw new Error("Water cargo cannot be refilled while this base or vehicle has a delete queued.");
+    }
+    if (body.operation === "auto-refill" && body.enabled === true) {
+      const result = setCargoAutoRefillWater(config.repoRoot, baseId, vehicleId, true);
+      if (result.newlyEnabled) await autoRefillWaterScheduler.scanNow(baseId, { vehicleId }).catch(() => {});
+      return result;
+    }
+    if (body.operation !== "refill") throw new Error("Unsupported water cargo operation.");
+    if (pending) return { ok: true, queued: true, ...pending };
+    const target = await duneDb.vehicleWriteTarget(db, vehicleId);
+    if (!target.queueSupported) throw new Error("Water cargo refill needs map status support.");
+    if (target.writeSafeNow) return duneDb.refillBaseWaterCargo(db, baseId, vehicleId);
+    const entry = duneDb.queueWaterRefill(config.repoRoot, { baseId, vehicleId, map: target.map, partitionId: target.partitionId });
+    return { ok: true, queued: true, ...entry };
+  }, { baseId, vehicleId });
 }
 
 // Read-only, so no directDbMutation wrapper and no confirmation phrase.
@@ -7621,7 +7782,7 @@ async function baseContainerItemAddRoute(req, res, path) {
     if (!safety.safe) throw new Error(safety.reason);
     // Spread order matters: the catalog-resolved id must win over whatever
     // templateId the client sent alongside an itemName.
-    const resolved = resolveCatalogItem(config.repoRoot, body);
+    const resolved = resolveCatalogItem(config.repoRoot, body, { container: true });
     const result = await duneDb.addBaseContainerItem(db, baseId, placeableId, { ...body, templateId: resolved.itemId });
     return { ...result, addSafety: safety };
   }, { baseId, placeableId });
@@ -7806,12 +7967,13 @@ async function baseCancelQueuedWaterRefillRoute(req, res, path) {
 
 // Mirrors pendingGeneratorRefillsRoute.
 async function pendingWaterRefillsRoute(res) {
-  const pending = duneDb.listQueuedWaterRefills(config.repoRoot);
-  const targets = pending.length
+  const entries = duneDb.listQueuedWaterRefills(config.repoRoot);
+  const pending = entries.filter((entry) => !entry.vehicleId);
+  const targets = entries.length
     ? await duneDb.partitionRestartTargets(db).catch(() => new Map())
     : new Map();
   const byTarget = new Map();
-  for (const entry of pending) {
+  for (const entry of entries) {
     const map = entry.map || "Unknown";
     const key = `${map}|${entry.partitionId}`;
     const target = targets.get(entry.partitionId);
@@ -7827,7 +7989,7 @@ async function pendingWaterRefillsRoute(res) {
   }
   return json(res, 200, {
     supported: true,
-    total: pending.length,
+    total: entries.length,
     pending,
     byTarget: [...byTarget.values()].sort((a, b) => a.map.localeCompare(b.map) || a.partitionId - b.partitionId)
   });
@@ -8295,39 +8457,19 @@ async function directDbMutation(req, res, action, phrase, fn, meta = {}) {
 }
 
 async function giveItemsRoute(req, res, path) {
-  const body = await readJson(req);
-  const playerId = decodeURIComponent(path.split("/")[3]);
-  if (!Array.isArray(body.items)) {
-    if (!applyMutationRateLimit(req, res, "players.give-items")) return;
-    await resolvePlayerGrantTarget(playerId);
-    return task(req, res, "admin", "adminGiveItems", { ...body, playerId });
-  }
-  if (body.items.length < 1 || body.items.length > 25) return json(res, 400, { error: "Give Multiple Items requires 1-25 items" });
-  if (!applyMutationRateLimit(req, res, "players.give-items")) return;
-
-  const results = [];
-  const target = await resolvePlayerGrantTarget(playerId);
-  for (const [index, item] of body.items.entries()) {
-    try {
-      results.push({ index, ...(await grantPlayerItem(playerId, item, target)) });
-    } catch (error) {
-      results.push({ index, ok: false, item, error: errorTextForViewer(req.authSession, error) });
-    }
-  }
-  const ok = results.every((result) => result.ok);
-  // A clamped grant (per-item stack limit x free-slot budget, issue #430)
-  // must reach the operator: the Players UI shows this route's top-level
-  // message when present, and would otherwise report unconditional success
-  // for a partial delivery (L2 audit, Architect hat H-1).
-  const clampMessages = results
-    .map((entry) => (entry?.result?.clamped && entry?.result?.message ? String(entry.result.message) : null))
-    .filter(Boolean);
-  audit(config, req, "players.give-items", { playerId, count: body.items.length, ok, results });
-  if (body.historyScope === "admin-tools") {
-    const friendly = body.historyFriendly || "Grant Items";
-    recordAdminHistory(config, { command: "web-hydrate-all", target: "all", friendly, path: "players.give-items", result: ok ? "published" : "failed", message: `${friendly} for ${playerId}` });
-  }
-  return json(res, ok ? 200 : 207, { ok, results, message: clampMessages.length > 0 ? clampMessages.join(" ") : undefined });
+  return handleGiveItems({
+    readJson,
+    applyMutationRateLimit,
+    resolvePlayerGrantTarget,
+    task,
+    json,
+    audit: (name, data) => audit(config, req, name, data),
+    recordAdminHistory: (entry) => recordAdminHistory(config, entry),
+    redact,
+    grantContext: grantContext(),
+    grant: grantPlayerItem,
+    errorText: (error) => errorTextForViewer(req.authSession, error)
+  }, req, res, path);
 }
 
 async function giveSingleItemRoute(req, res, path, operation) {
@@ -8459,14 +8601,20 @@ async function appearanceRoute(req, res, path, kind) {
   }
 }
 
+// GET /api/players/{playerId}/customizations. 400 only for a malformed id; an unknown player is 404 and a database or
+// server fault is 503 or 5xx, the way the sibling player routes answer (dbJson).
 async function customizationGrantsRoute(req, res, path) {
-  const playerId = decodeURIComponent(path.split("/")[3]);
-  if (!(await requireOwnPlayerAccess(req, res, playerId))) return;
+  let playerId;
   try {
-    return json(res, 200, await customizationsListAnswer(() => duneDb.playerCustomizationGrantState(db, playerId), config.repoRoot));
-  } catch (error) {
-    return json(res, 400, { error: errorTextForViewer(req.authSession, error) });
+    playerId = decodeURIComponent(path.split("/")[3]);
+  } catch {
+    return json(res, 400, { error: "Invalid player id." });
   }
+  if (!/^[1-9]\d{0,15}$/.test(playerId) || !Number.isSafeInteger(Number(playerId))) {
+    return json(res, 400, { error: "Invalid player id." });
+  }
+  if (!(await requireOwnPlayerAccess(req, res, playerId))) return;
+  return dbJson(res, () => customizationsListAnswer(() => duneDb.playerCustomizationGrantState(db, playerId), config.repoRoot));
 }
 
 async function customizationGrantRoute(req, res, path) {
@@ -8547,36 +8695,14 @@ async function customizationGrantRoute(req, res, path) {
   }
 }
 
-async function grantPlayerItem(playerId, item, target) {
-  const resolved = item.itemId ? resolveCatalogItem(config.repoRoot, { itemId: item.itemId }) : resolveCatalogItem(config.repoRoot, item);
-  if (isDirectCustomizationUnlock(resolved)) throw new Error("Event cosmetics must be unlocked from Customizations while the player is offline.");
-  const operation = resolved.itemId ? "adminGiveItemId" : "adminGiveItem";
-  const hasExplicitGrade = item.quality !== undefined || item.grade !== undefined;
-  const selectedGrade = hasExplicitGrade ? validateGrantGrade(item.quality ?? item.grade) : undefined;
-  const selectedAugmentGrade = item.augmentQuality === undefined ? 1 : validateAugmentGrantGrade(item.augmentQuality);
-  const schematic = itemIsSchematic(resolved);
-  const rankedSchematic = itemIsRankedSchematic(resolved, selectedGrade);
-  const usesDatabaseGrant = rankedSchematic || (!schematic && (!target.online || (selectedGrade !== undefined && selectedGrade > 0) || itemRequiresDatabaseGrant(resolved) || (item.augments && item.augments.length > 0)));
-  const databaseGrade = hasExplicitGrade ? selectedGrade : 0;
-  const payload = {
-    playerId: target.actionId || playerId,
-    itemId: resolved.itemId,
-    itemName: item.itemName,
-    quantity: item.quantity ?? 1,
-    quality: hasExplicitGrade ? selectedGrade : undefined,
-    durability: 1,
-    augments: item.augments || [],
-    augmentQuality: selectedAugmentGrade
-  };
+function grantContext() {
+  return { repoRoot: config.repoRoot, mockMode: config.mockMode };
+}
+
+async function grantPlayerItem(playerId, item, target, plan = planPlayerItemGrant(grantContext(), playerId, item, target)) {
+  const { resolved, operation, rankedSchematic, usesDatabaseGrant, databaseGrade, payload } = plan;
   const liveAugmentRefreshWarning = "Augments were written to the database. If the player was online, the weapon may need a relog before the augment slots appear in-game.";
-  if (schematic && !rankedSchematic && !config.mockMode && !target.online) {
-    throw new Error("Grade 0 physical schematic grants require the player to be online so delivery can be verified by the game server. Grades 1-5 use the database grant path.");
-  }
   if (usesDatabaseGrant) {
-    if (!config.mockMode && !target.actorId) throw new Error("A database actor ID is required to grant graded items, schematics, and augments");
-    if (!config.mockMode && payload.augments.length > 0 && target.online) {
-      throw new Error("Pre-augmented item grants require the player to be offline. Grade 0 items with no augments can be granted while the player is online. Item Grades 1-5 or Augment Grades 1-5 require the player to be offline.");
-    }
     const result = config.mockMode
       ? { ok: true, inserted: { template_id: resolved.itemId || payload.itemName, stack_size: payload.quantity, quality_level: databaseGrade } }
       : await duneDb.giveItemToPlayer(db, target.actorId, {
@@ -8633,17 +8759,6 @@ async function augmentNewestPlayerItemWithRetry(actorId, templateId, options) {
   throw lastError;
 }
 
-function validateGrantGrade(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n) || Math.trunc(n) !== n || n < 0 || n > 5) throw new Error("Expected item grade 0-5");
-  return n;
-}
-
-function validateAugmentGrantGrade(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n) || Math.trunc(n) !== n || n < 1 || n > 5) throw new Error("Expected augment grade 1-5");
-  return n;
-}
 
 async function broadcastRoute(req, res) {
   const body = await readJson(req);

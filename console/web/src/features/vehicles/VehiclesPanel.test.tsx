@@ -235,6 +235,16 @@ describe("VehiclesPanel", () => {
     expect(await screen.findByText("Durability not reported")).toBeInTheDocument();
   });
 
+  it("shows the saved augments on their vehicle component", async () => {
+    const response = listResponse();
+    response.rows[0].modules[0].augments = [{ id: "T6_Augment_Vehicle_Armor1", name: "Vehicle Armor Augment" }];
+    vi.mocked(vehiclesApi.list).mockResolvedValue(response);
+    renderPanel();
+
+    fireEvent.click(await screen.findByLabelText("Show components for Sihaya"));
+    expect(await screen.findByText("Vehicle Armor Augment")).toBeInTheDocument();
+  });
+
   it("shows raw current fuel when capacity is unknown", async () => {
     vi.mocked(vehiclesApi.list).mockResolvedValue(listResponse({
       rows: [{

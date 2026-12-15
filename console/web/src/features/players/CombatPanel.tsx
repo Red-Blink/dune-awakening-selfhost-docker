@@ -3,6 +3,7 @@ import { ArrowRight, Crosshair, MapPin, RefreshCw, ShieldCheck, Skull, Swords, T
 import { combatApi, type CombatHistory, type CombatRowLimit } from "../../api/combat";
 import { formatAbsoluteDateTime, formatRelativeAge } from "../../lib/display";
 import { DataTable } from "../../components/common/DataTable";
+import { friendlyMapName } from "../maps/mapNames";
 
 export function CombatPanel({ controllerId, playerName }: { controllerId?: string; playerName?: string }) {
   const scope = controllerId || "global";
@@ -57,7 +58,12 @@ export function CombatPanel({ controllerId, playerName }: { controllerId?: strin
               <div><dt><Skull size={15} aria-hidden="true" />PvP Deaths</dt><dd>{statistics.deaths}</dd></div>
               <div><dt><TrendingUp size={15} aria-hidden="true" />K/D</dt><dd>{ratio(statistics.kd)}</dd></div>
             </dl>
-            <dl className="combat-secondary-metrics"><div><dt>Self-Deaths</dt><dd>{statistics.selfDeaths}</dd></div><div><dt>Other Deaths</dt><dd>{statistics.otherDeaths}</dd></div><div><dt>Unclassified Deaths</dt><dd>{statistics.unknownDeaths}</dd></div></dl>
+            <dl className="combat-secondary-metrics">
+              <div><dt>Self-Deaths</dt><dd>{statistics.selfDeaths}</dd></div>
+              {statistics.npcDeaths != null && <div><dt>NPC Deaths</dt><dd>{statistics.npcDeaths}</dd></div>}
+              <div><dt>Other Deaths</dt><dd>{statistics.otherDeaths - (statistics.npcDeaths ?? 0)}</dd></div>
+              <div><dt>Unclassified Deaths</dt><dd>{statistics.unknownDeaths}</dd></div>
+            </dl>
           </> : !personal && rankedPlayers.length ? <DataTable rows={rankedPlayers}
             columns={["rank", "name", "kills", "deaths", "kd"]}
             columnLabels={{ rank: "Rank", name: "Player", kills: "Kills", deaths: "PvP Deaths", kd: "K/D" }}
@@ -70,6 +76,16 @@ export function CombatPanel({ controllerId, playerName }: { controllerId?: strin
           /> : <div className="combat-empty"><span className="combat-empty-icon"><Trophy size={26} aria-hidden="true" /></span><strong>No Combat Recorded</strong><p>No combat events have been recorded yet.</p></div>}
           {!personal && <div className="combat-list-footer"><span>Ranked by kills</span><span>{rankedPlayers.length} <span>Players Shown</span></span></div>}
         </section>
+        {personal && data.recentNpcDeaths && <section className="combat-surface combat-activity" aria-label="Recent NPC Deaths">
+          <div className="combat-surface-heading"><h4><Skull size={17} aria-hidden="true" />Recent NPC Deaths</h4></div>
+          {data.recentNpcDeaths.length ? <ol className="combat-kill-feed">{data.recentNpcDeaths.map(death => <li key={death.id}>
+            <div className="combat-feed-content"><div className="combat-kill-meta">
+              <span><MapPin size={12} aria-hidden="true" />{death.map ? friendlyMapName(death.map) : "Unknown Map"}</span>
+              <time dateTime={death.time}>{formatAbsoluteDateTime(death.time)}</time>
+            </div></div>
+          </li>)}</ol> : <p className="combat-list-footer">No NPC deaths have been recorded yet.</p>}
+          {data.recordedSince && <div className="combat-list-footer"><span>Available history from {formatAbsoluteDateTime(data.recordedSince)}.</span></div>}
+        </section>}
         <section className="combat-surface combat-activity" aria-label="Recent Kills">
           <div className="combat-surface-heading"><h4><Crosshair size={17} aria-hidden="true" />Recent Kills</h4><label className="combat-row-control"><span>Show</span><select aria-label="Recent Kills Rows" value={killsLimit} onChange={event => setKillsLimit(event.target.value === "all" ? "all" : Number(event.target.value) as CombatRowLimit)}><option value="10">10</option><option value="20">20</option><option value="50">50</option><option value="all">All</option></select></label></div>
           {data.recentKills.length ? <ol className="combat-kill-feed">{data.recentKills.map(kill => <li key={kill.id}>

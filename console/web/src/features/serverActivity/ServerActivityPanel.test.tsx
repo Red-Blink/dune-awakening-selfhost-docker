@@ -111,15 +111,17 @@ describe("Server Activity cheat flags", () => {
     mockNativeDialog();
     const death = {
       source: "game", time: "2026-12-11T17:00:00.500Z", map: "Survival_1", partitionId: "11",
-      coordinates: { x: 11.25, y: -22, z: 33 }, cause: "Player", damage: "Projectile", killer: "<b>Stilgar</b>", victim: "Chani"
+      coordinates: { x: 11.25, y: -22, z: 33 }, cause: "Player", damage: "Projectile", killer: "<b>Stilgar</b>", victim: "Chani",
+      playerId: "201", npcDeaths: { count: 3, partial: true }
     };
     vi.mocked(api).mockResolvedValue({ ...flags, flags: [
       { ...flags.flags[0], id: "5", type: "player_died", death },
       { ...flags.flags[0], id: "6", type: "player_undermeshed", death },
-      { ...flags.flags[0], id: "7", type: "died_in_no_dying_map", death: { ...death, source: "combat", coordinates: null, cause: "NPC", killer: null } },
+      { ...flags.flags[0], id: "7", type: "died_in_no_dying_map", death: { ...death, source: "combat", coordinates: null, cause: "NPC", killer: null, playerId: undefined } },
       { ...flags.flags[0], id: "8", type: "player_undermeshed" }
     ] });
-    const { container } = render(<ServerActivityPanel />);
+    const openCombat = vi.fn();
+    const { container } = render(<ServerActivityPanel onOpenPlayerCombat={openCombat} />);
     const table = await screen.findByRole("table", { name: "Cheat Flags" });
     const deathRow = within(table).getByRole("cell", { name: /^Player Died$/ }).closest("tr")!;
     const nativeButton = within(deathRow).getByRole("button", { name: "View Details" });
@@ -133,9 +135,12 @@ describe("Server Activity cheat flags", () => {
     expect(within(detail).getByText("Death Coordinates")).toBeVisible();
     expect(within(detail).getByText("X 11.25 · Y -22 · Z 33")).toBeVisible();
     expect(within(detail).getByText("Projectile")).toBeVisible();
+    expect(within(detail).getByText("NPC Deaths (Prior 24h)").nextElementSibling).toHaveTextContent("3 recorded · Partial History");
     expect(within(detail).getByText("· <b>Stilgar</b>").closest("[data-no-translate]")).not.toBeNull();
     expect(container.querySelector("b")).toBeNull();
-    fireEvent.click(within(detail).getByRole("button", { name: "Close dialog" }));
+    fireEvent.click(within(detail).getByRole("button", { name: "View Combat History" }));
+    expect(openCombat).toHaveBeenCalledOnce();
+    expect(openCombat).toHaveBeenCalledWith("201", "Chani");
     expect(screen.queryByRole("dialog")).toBeNull();
     const nearby = within(table).getAllByRole("cell", { name: /^Fell Under the Map$/ })[0].closest("tr")!;
     fireEvent.click(within(nearby).getByRole("button", { name: "View Details" }));
@@ -149,6 +154,7 @@ describe("Server Activity cheat flags", () => {
     const archiveDialog = await screen.findByRole("dialog", { name: "Flag Details" });
     expect(within(archiveDialog).getByText("Retained Combat History")).toBeVisible();
     expect(within(archiveDialog).getByText("Unavailable")).toBeVisible();
+    expect(within(archiveDialog).queryByRole("button", { name: "View Combat History" })).toBeNull();
     const noMatch = within(table).getByText("No Matching Death Record").closest("tr")!;
     expect(within(noMatch).queryByRole("button")).toBeNull();
   });

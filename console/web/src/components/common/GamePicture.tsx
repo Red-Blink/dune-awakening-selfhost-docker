@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 // The grey "no picture" image the item thumbnails already fall back to.
 export const GAME_PICTURE_FALLBACK = "/images/items/image-unavailable.png";
@@ -17,10 +17,12 @@ type GamePictureProps = {
 // picture is decorative (empty alt). A row without a picture, or a file that fails to load,
 // shows the shared placeholder rather than a broken-image icon.
 export function GamePicture({ src, glyph = false, wide = false }: GamePictureProps) {
-  const [failed, setFailed] = useState(false);
-  useEffect(() => { setFailed(false); }, [src]);
-  const shown = src && !failed ? src : GAME_PICTURE_FALLBACK;
   return <span className={`game-picture${glyph ? " glyph" : ""}${wide ? " wide" : ""}`}>
-    <img src={shown} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />
+    <PictureImage key={src || GAME_PICTURE_FALLBACK} src={src || GAME_PICTURE_FALLBACK} />
   </span>;
+}
+
+function PictureImage({ src }: { src: string }) {
+  const [failed, setFailed] = useState(false);
+  return <img src={failed ? GAME_PICTURE_FALLBACK : src} alt="" loading="lazy" decoding="async" onError={() => setFailed(true)} />;
 }

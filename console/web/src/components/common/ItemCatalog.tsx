@@ -16,6 +16,10 @@ export type CatalogItem = {
   placeholderName?: boolean;
   requiredDlc?: string;
   requiredSteamDlc?: string;
+  // From the item table, when it has them (see resolveItemStackSize in the API).
+  // The give forms ask before sending a quantity above the stack size.
+  stackSize?: number;
+  volume?: number;
 };
 
 // Shared module-level cache: the full catalog (~2,600 items) is identical

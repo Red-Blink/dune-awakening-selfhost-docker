@@ -85,6 +85,8 @@ export const LEVEL_EXCLUDED_ACTIONS = new Set([
   "bases:export-backup",
   "bases:delete-backup",
   "vehicles:stored-delete",
+  // Editing a PSU can stop a live game map and disconnect other players.
+  "vehicles:augment",
   "admin:player-login-messages:read",
   "admin:player-login-messages:write"
 ]);

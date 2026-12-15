@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataTable } from "./DataTable";
 
@@ -29,6 +29,26 @@ describe("DataTable cell titles", () => {
     const cell = document.querySelector("td[data-column='name']");
     expect(cell?.getAttribute("title")).toBeNull();
     expect(screen.getByText("Action")).toBeTruthy();
+  });
+});
+
+describe("DataTable keyboard controls", () => {
+  it("reports the active sort, activates rows and leaves nested controls alone", () => {
+    const onSort = vi.fn();
+    const onRowClick = vi.fn();
+    render(<DataTable rows={[{ name: "Row" }]} onSort={onSort} sortColumn="name" sortDirection="desc"
+      onRowClick={onRowClick} isRowExpanded={() => true} renderCell={() => <button>Details</button>} />);
+    const header = screen.getByRole("columnheader");
+    const row = screen.getByRole("button").closest("tr")!;
+    expect(header.getAttribute("aria-sort")).toBe("descending");
+    expect(row.getAttribute("aria-expanded")).toBe("true");
+    fireEvent.keyDown(header, { key: "Enter" });
+    expect(onSort).toHaveBeenCalledWith("name");
+    fireEvent.keyDown(screen.getByRole("button"), { key: " " });
+    fireEvent.keyDown(row, { key: " ", repeat: true });
+    expect(onRowClick).not.toHaveBeenCalled();
+    fireEvent.keyDown(row, { key: " " });
+    expect(onRowClick).toHaveBeenCalledTimes(1);
   });
 });
 

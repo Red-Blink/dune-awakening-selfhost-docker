@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { basesApi } from "../../api/bases";
 import type { AutoRefillSettingKey, AutoRefillSettings, AutoRefillSettingsPatch } from "../../api/bases";
-
+import { modalFocus } from "../../components/common/accessibility";
 function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
@@ -182,7 +182,7 @@ export function AutoRefillSettingsOverlay({ onClose, onSaved, onError }: AutoRef
   };
 
   return (
-    <div className="modal-overlay" role="presentation" onMouseDown={onClose}>
+    <div ref={modalFocus} className="modal-overlay" role="presentation" onMouseDown={onClose}>
       <section
         className="confirm-modal auto-refill-settings-modal"
         role="dialog"

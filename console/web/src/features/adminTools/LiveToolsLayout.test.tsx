@@ -65,6 +65,44 @@ test("a failed toggle puts the switch back", async () => {
   await waitFor(() => expect(leave).toBeChecked());
 });
 
+test("Message of the Day saves keep newer drafts and serialize saves", async () => {
+  let finishSave!: () => void;
+  const pending = new Promise<void>((resolve) => { finishSave = resolve; });
+  const save = vi.mocked(adminApi.saveMessageOfTheDay);
+  save.mockImplementationOnce(async (settings) => {
+    await pending;
+    return { settings, status: motdStatus } as never;
+  });
+  const group = await openAnnouncements();
+  fireEvent.click(within(group).getByRole("button", { name: /^Message of the Day/ }));
+  const message = within(group).getByRole("textbox", { name: "Message" });
+  const button = within(group).getByRole("button", { name: "Save MOTD" });
+  fireEvent.change(message, { target: { value: "First draft" } });
+  fireEvent.click(button);
+  expect(button).toBeDisabled();
+  fireEvent.click(button);
+  fireEvent.change(message, { target: { value: "Next draft" } });
+  finishSave();
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(message).toHaveValue("Next draft");
+  expect(save).toHaveBeenCalledExactlyOnceWith({ enabled: false, title: "", message: "First draft", deliveryMode: "login" });
+});
+
+test("turning Message of the Day on saves only its flag", async () => {
+  const save = vi.mocked(adminApi.saveMessageOfTheDay);
+  save.mockImplementationOnce(async (settings) => ({ settings, status: motdStatus }) as never);
+  const group = await openAnnouncements();
+  fireEvent.click(within(group).getByRole("button", { name: /^Message of the Day/ }));
+  const message = within(group).getByRole("textbox", { name: "Message" });
+  fireEvent.change(message, { target: { value: "Unsaved announcement" } });
+  const toggle = within(group).getByRole("checkbox", { name: "Message of the Day" });
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle).toBeChecked());
+  expect(message).toHaveValue("Unsaved announcement");
+  expect(within(group).getByRole("button", { name: "Save MOTD" })).toBeEnabled();
+  expect(save).toHaveBeenCalledExactlyOnceWith({ enabled: true, title: "", message: "Hello", deliveryMode: "login" });
+});
+
 test("join and leave switches save settings in order", async () => {
   let finishFirstSave!: () => void;
   const firstSave = new Promise<void>((resolve) => { finishFirstSave = resolve; });
@@ -100,4 +138,55 @@ test("the Send Now form switches between a server broadcast and map chat", async
   expect(within(group).getByRole("combobox", { name: "Choose Map" })).toBeInTheDocument();
   expect(within(group).queryByRole("textbox", { name: "Broadcast Title" })).toBeNull();
   expect(within(group).getByRole("button", { name: "Send Message" })).toBeInTheDocument();
+});
+
+test("broadcasts keep a failed draft and only reset the draft that was sent", async () => {
+  let finishSend!: () => void;
+  const pending = new Promise<void>((resolve) => { finishSend = resolve; });
+  const send = vi.mocked(adminApi.broadcast);
+  send.mockRejectedValueOnce(new Error("offline"))
+    .mockImplementationOnce(async () => { await pending; return {} as never; })
+    .mockResolvedValueOnce({} as never);
+  render(<AdminToolsPanel onError={vi.fn()} confirmAction={vi.fn(async () => true)} />);
+  fireEvent.click(screen.getByRole("button", { name: "Broadcasts" }));
+  const group = within(document.getElementById("live-tools-broadcasts")!);
+  const title = group.getByRole("textbox", { name: "Broadcast Title" });
+  const body = group.getByRole("textbox", { name: "Broadcast Body" });
+  const duration = group.getByRole("spinbutton", { name: "Duration Seconds" });
+  const button = group.getByRole("button", { name: "Send Broadcast" });
+  fireEvent.change(title, { target: { value: "Title" } });
+  fireEvent.change(body, { target: { value: "First draft" } });
+  fireEvent.change(duration, { target: { value: "45" } });
+  fireEvent.click(button);
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(body).toHaveValue("First draft");
+  fireEvent.click(button);
+  expect(button).toBeDisabled();
+  fireEvent.change(body, { target: { value: "Next draft" } });
+  finishSend();
+  await waitFor(() => expect(button).toBeEnabled());
+  expect(body).toHaveValue("Next draft");
+  expect(title).toHaveValue("Title");
+  fireEvent.click(button);
+  await waitFor(() => expect(body).toHaveValue(""));
+  expect(title).toHaveValue("");
+  expect(duration).toHaveValue(30);
+});
+
+test("changing map chat destinations clears the previous draft and a successful send clears only its message", async () => {
+  vi.mocked(adminApi.mapChat).mockResolvedValue({} as never);
+  render(<AdminToolsPanel onError={vi.fn()} confirmAction={vi.fn(async () => true)} />);
+  fireEvent.click(screen.getByRole("button", { name: "Broadcasts" }));
+  const group = within(document.getElementById("live-tools-broadcasts")!);
+  fireEvent.click(group.getByRole("radio", { name: "Map Chat" }));
+  const target = group.getByRole<HTMLSelectElement>("combobox", { name: "Choose Map" });
+  const message = group.getByRole("textbox", { name: "Message" });
+  const nextMap = target.options[1].value;
+  fireEvent.change(message, { target: { value: "First map" } });
+  fireEvent.change(target, { target: { value: nextMap } });
+  expect(message).toHaveValue("");
+  fireEvent.change(message, { target: { value: "Second map" } });
+  fireEvent.click(group.getByRole("button", { name: "Send Message" }));
+  await waitFor(() => expect(message).toHaveValue(""));
+  expect(target).toHaveValue(nextMap);
 });

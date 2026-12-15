@@ -37,7 +37,6 @@ export function PlayerSummary({
   detail,
   fallback,
   dbPlayerId,
-  actionPlayerId,
   refreshKey = 0,
   onRepairFactionReputation,
   factionRepairDisabled = false,
@@ -47,7 +46,6 @@ export function PlayerSummary({
   detail: Record<string, unknown> | null;
   fallback: Record<string, unknown>;
   dbPlayerId: string;
-  actionPlayerId: string;
   refreshKey?: number;
   onRepairFactionReputation?: () => void | Promise<void>;
   factionRepairDisabled?: boolean;
@@ -169,7 +167,7 @@ export function PlayerSummary({
   const guild = text(player.guild).trim();
   const showGuild = Boolean(guild) && !/^(?:—|unavailable)$/i.test(guild);
   const faction = text(firstDefined(player.faction, fallback.faction)) || "Neutral";
-  const flsId = text(firstDefined(player.fls_id, fallback.fls_id, actionPlayerId)) || "missing";
+  const flsId = text(player.fls_id).trim() || text(fallback.fls_id).trim() || "—";
   const accountId = idText(firstDefined(player.account_id, fallback.account_id));
   const controllerId = idText(firstDefined(player.player_controller_id, fallback.player_controller_id));
   const playerStateId = idText(player.player_state_id);

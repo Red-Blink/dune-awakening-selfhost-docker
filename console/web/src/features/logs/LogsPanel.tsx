@@ -5,7 +5,7 @@ import { Download, Pause, Play, Radio, RefreshCw, Search, Square, Trash2 } from 
 import { LogViewer } from "../../components/LogViewer";
 import { browserTimeZone, convertUtcLogTimestamps } from "../../lib/logTime";
 import { friendlyServiceName } from "../../lib/serviceDisplay";
-
+import { NamedInput } from "../../components/common/accessibility";
 type LogSietchRow = { partitionId: string; dimension: string; displayName: string };
 const LOCAL_TIME_STORAGE_KEY = "dune.logs.showLocalTime";
 const MAX_LOG_LINES = 5000;
@@ -112,7 +112,14 @@ export function LogsPanel({ selectedService, setSelectedService, text, setText, 
   // right. On a phone the list becomes a scrollable strip above the log.
   return (
     <section className="panel logs-panel">
-      <h2>Logs</h2>
+      <header className="logs-heading">
+        <h2>Logs</h2>
+        <label className={`switch-checkbox logs-timezone-toggle ${showLocalTime ? "enabled" : "disabled"}`} title={`Display recognized UTC timestamps in ${localTimeZone}. Downloads remain unchanged in UTC.`}>
+          <input type="checkbox" checked={showLocalTime} onChange={(event) => updateLocalTimePreference(event.target.checked)} />
+          <span className="switch-label">Local Time <small>{localTimeZone}</small></span>
+          <strong className="switch-state">{showLocalTime ? "ON" : "OFF"}</strong>
+        </label>
+      </header>
       <div className="logs-layout">
         <nav className="logs-services" aria-label="Services">
           <label className="logs-service-filter">
@@ -140,15 +147,10 @@ export function LogsPanel({ selectedService, setSelectedService, text, setText, 
               <button onClick={() => setStreaming(!streaming)}>{streaming ? <Square size={15} aria-hidden="true" /> : <Radio size={15} aria-hidden="true" />} {streaming ? "Stop Stream" : "Live Stream"}</button>
               <button onClick={() => setPaused(!paused)}>{paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />} {paused ? "Resume" : "Pause"}</button>
               <a className="button-link" href={logsApi.downloadUrl(selectedService)}><Download size={15} aria-hidden="true" /> Download</a>
-              <label className={`switch-checkbox logs-timezone-toggle ${showLocalTime ? "enabled" : "disabled"}`} title={`Display recognized UTC timestamps in ${localTimeZone}. Downloads remain unchanged in UTC.`}>
-                <input type="checkbox" checked={showLocalTime} onChange={(event) => updateLocalTimePreference(event.target.checked)} />
-                <span className="switch-label">Local Time <small>{localTimeZone}</small></span>
-                <strong className="switch-state">{showLocalTime ? "ON" : "OFF"}</strong>
-              </label>
               <button className="logs-clear-button" onClick={() => setText("")}><Trash2 size={15} aria-hidden="true" /> Clear</button>
             </div>
           </header>
-          <input className="logs-search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Search Logs" />
+          <NamedInput className="logs-search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Search Logs" />
           <LogViewer text={shown} />
         </div>
       </div>

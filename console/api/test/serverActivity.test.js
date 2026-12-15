@@ -234,8 +234,10 @@ test("Cheat Flags attach only unique account-matched deaths and preserve archive
       create schema dune;
       create table dune.accounts (id bigint primary key, "user" text);
       insert into dune.accounts values (5, 'FLS-A'), (7, 'FLS-B');
-      create table dune.player_state (id bigint, player_controller_id bigint, account_id bigint, character_name text);
-      insert into dune.player_state values (1, 101, 5, 'Chani'), (2, 102, 7, 'Stilgar');
+      create table dune.player_state (id bigint, player_controller_id bigint, account_id bigint, character_name text, player_pawn_id bigint);
+      insert into dune.player_state values (1, 101, 5, 'Chani', 201), (2, 102, 7, 'Stilgar', 202);
+      create table dune.actors (id bigint primary key, class text);
+      insert into dune.actors values (201, 'BP_PlayerCharacter'), (202, 'BP_PlayerCharacter');
       create table dune.cheater_tracking (
         id serial primary key, event_time timestamptz not null, fls_id text not null, cheat_type text not null
       );
@@ -253,6 +255,10 @@ test("Cheat Flags attach only unique account-matched deaths and preserve archive
         ('2026-12-12T05:00:01Z', 'FLS-A', 'exchange_order_dupe'),
         ('2026-12-12T05:40:00Z', 'FLS-A', 'player_undermeshed');
       insert into dune.game_events values
+        (101, '2026-12-11T05:00:00Z', 'Overmap', 22, 0, '{"m_KillerType":"NPC"}', 1, 2, 3),
+        (101, '2026-12-11T05:00:01Z', 'Overmap', 22, 0, '{"m_KillerType":"NPC"}', 1, 2, 3),
+        (101, '2026-12-12T04:50:00Z', 'Overmap', 22, 0, '{"m_KillerType":"NPC"}', 1, 2, 3),
+        (101, '2026-12-12T04:55:00Z', 'Overmap', 22, 0, '{"m_KillerType":"Sandworm"}', 1, 2, 3),
         (101, '2026-12-12T05:00:00.65Z', 'Survival_1', 11, 0,
           '{"m_KillerType":"Player","m_KillerPlayerId":"!!act#102","m_DamageType":"Projectile"}', 11.25, -22, 33),
         (102, '2026-12-12T05:00:01Z', 'Overmap', 22, 0,
@@ -271,7 +277,8 @@ test("Cheat Flags attach only unique account-matched deaths and preserve archive
     const flags = await getFlags();
     assert.deepEqual(flags.get("1"), {
       source: "game", time: new Date("2026-12-12T05:00:00.65Z"), map: "Survival_1", partitionId: "11",
-      coordinates: { x: 11.25, y: -22, z: 33 }, cause: "Player", damage: "Projectile", killer: "Stilgar", victim: "Chani"
+      coordinates: { x: 11.25, y: -22, z: 33 }, cause: "Player", damage: "Projectile", killer: "Stilgar", victim: "Chani",
+      playerId: "201", npcDeaths: { count: 2, partial: true }
     });
     assert.deepEqual(flags.get("2"), flags.get("1"));
     assert.equal(flags.get("3").map, "PolarCap_1");
@@ -281,6 +288,14 @@ test("Cheat Flags attach only unique account-matched deaths and preserve archive
     await db.query("delete from dune.game_events where event_type = 0 and actor_id = 101");
     const archived = (await getFlags()).get("1");
     assert.deepEqual(archived, { ...flags.get("1"), source: "combat", partitionId: null, coordinates: null, damage: null });
+
+    await db.query(`update dune_console_combat.combat_recorder_state
+      set started_at = '2026-12-11T00:00:00Z', last_capture = '2026-12-12T05:00:01Z'`);
+    assert.deepEqual((await getFlags()).get("1").npcDeaths, { count: 2, partial: false });
+    await db.query("insert into dune.player_state values (3, 102, 7, 'Stilgar', 201)");
+    const sharedPawn = (await getFlags()).get("1");
+    assert.equal(sharedPawn.playerId, undefined);
+    assert.deepEqual(sharedPawn.npcDeaths, { count: 2, partial: false });
 
     await db.query(`insert into dune.game_events values
       (101, '2026-12-12T05:00:01Z', 'Overmap', 22, 0, '{"m_KillerType":"NPC"}', 1, 2, 3)`);

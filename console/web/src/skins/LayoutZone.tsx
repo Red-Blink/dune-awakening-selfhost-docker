@@ -1,7 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
-  ArrowDown,
-  ArrowUp,
+  ArrowDown, ArrowUp,
   ChevronDown,
   ChevronRight,
   Columns,
@@ -19,7 +19,7 @@ import { DEFAULT_PAGE_WIDGET_LAYOUTS, GLOBAL_WIDGET_CATALOG } from "./skinDefaul
 import { updatePageWidgetLayout } from "./skinEngine";
 import type { PageWidgetLayoutConfig, WidgetGroupConfig, WidgetInstanceConfig, WidgetSpan } from "./skinTypes";
 import { useSkinConfig } from "./useSkinConfig";
-
+import { dismissModal, modalFocus } from "../components/common/accessibility";
 export type DropIntent = "side-left" | "side-right" | "group-center" | "reorder-top" | "reorder-bottom";
 
 interface ActiveDragHover {
@@ -442,9 +442,9 @@ export function LayoutZone({
         </div>
       )}
 
-      {pendingGroup && (
+      {pendingGroup && createPortal(
         <div
-          className="modal-overlay skin-group-prompt-overlay"
+          ref={modalFocus} onKeyDown={(event) => dismissModal(event, () => setPendingGroup(null))} className="modal-overlay skin-group-prompt-overlay"
           role="dialog"
           aria-modal="true"
           aria-labelledby="skin-create-group-title"
@@ -471,8 +471,8 @@ export function LayoutZone({
                 value={groupTitleInput}
                 onChange={(e) => setGroupTitleInput(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") confirmCreateOrJoinGroup();
-                  if (e.key === "Escape") setPendingGroup(null);
+                  if (e.key !== "Enter") return;
+                  confirmCreateOrJoinGroup();
                 }}
                 placeholder="e.g. Server Telemetry & Health"
               />
@@ -486,7 +486,7 @@ export function LayoutZone({
               </button>
             </div>
           </div>
-        </div>
+        </div>, document.body
       )}
 
       <section

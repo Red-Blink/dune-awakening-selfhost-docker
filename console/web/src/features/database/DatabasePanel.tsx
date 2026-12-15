@@ -15,7 +15,7 @@ import { DatabaseSchemaBrowser } from "./DatabaseSchemaBrowser";
 import { JsonValueEditor } from "./JsonValueEditor";
 import { loadDatabaseRestartTaskId, persistDatabaseRestartTaskId } from "./databaseRestartState";
 import { LayoutWidget, LayoutZone } from "../../skins/LayoutZone";
-
+import { NamedInput } from "../../components/common/accessibility";
 type HomeTaskResult = { status: "running" | "succeeded" | "failed" | "stopped"; title: string; message?: string; details?: string };
 type DatabasePasswordState = { taskId?: string; result: HomeTaskResult | null };
 
@@ -168,6 +168,10 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
   const [queryResult, setQueryResult] = useState<{ columns?: { name: string }[]; rows?: Record<string, unknown>[]; rowCount?: number; command?: string } | null>(null);
   const [queryError, setQueryError] = useState("");
   const [queryRan, setQueryRan] = useState(false);
+  // One SQL request at a time. Run Query can be a write (the server takes a safety backup before destructive SQL), so a
+  // second click must not send it again. The ref is the synchronous guard, the state only drives the disabled buttons.
+  const queryInFlight = useRef(false);
+  const [queryBusy, setQueryBusy] = useState<"" | "query" | "export">("");
   const [databaseStatus, setDatabaseStatus] = useState<Record<string, unknown> | null>(null);
   const [databaseStatusError, setDatabaseStatusError] = useState("");
   const [databaseStatusLoading, setDatabaseStatusLoading] = useState(true);
@@ -387,18 +391,30 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     }
   }
   async function runQuery() {
+    if (queryInFlight.current) return;
+    queryInFlight.current = true;
+    setQueryBusy("query");
     setQueryRan(true);
     setQueryError("");
+    // Clearing the old result also cancels its 5-second hide timer, so it cannot hide this run's own result.
+    setQueryResult(null);
     try {
       setQueryResult(await databaseApi.query(sql));
     } catch (error) {
       setQueryResult(null);
       setQueryError(error instanceof Error ? error.message : String(error));
+    } finally {
+      queryInFlight.current = false;
+      setQueryBusy("");
     }
   }
   async function exportQueryJson() {
+    if (queryInFlight.current) return;
+    queryInFlight.current = true;
+    setQueryBusy("export");
     setQueryRan(true);
     setQueryError("");
+    setQueryResult(null);
     try {
       const result = await databaseApi.export(sql);
       setQueryResult(result);
@@ -406,6 +422,9 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     } catch (error) {
       setQueryResult(null);
       setQueryError(error instanceof Error ? error.message : String(error));
+    } finally {
+      queryInFlight.current = false;
+      setQueryBusy("");
     }
   }
   async function searchColumns() {
@@ -534,7 +553,7 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     {shows("database.tables") && <LayoutWidget id="database.tables" widgetTitle="Tables & Row Preview">
     <h3>Tables</h3>
     <div className="action-row database-table-search-row">
-      <input value={tableSearch} onChange={(event) => setTableSearch(event.target.value)} placeholder="Search table names" />
+      <NamedInput value={tableSearch} onChange={(event) => setTableSearch(event.target.value)} placeholder="Search table names" />
       {tableSearch && <button onClick={() => setTableSearch("")}>Clear</button>}
       <button onClick={() => void loadTables().catch(() => undefined)}>Refresh Tables</button>
     </div>
@@ -547,7 +566,7 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
       {previewLoading && <div className="empty database-empty">Loading table page...</div>}
       {previewError && <div className="empty database-empty danger-note">Preview failed: {formatResultMessage(previewError)}</div>}
 {!previewLoading && !previewError && <div className="action-row database-table-search-row">
-  <input value={columnSearch} onChange={(event) => setColumnSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void runColumnSearch(); }} placeholder="Search columns, or column='value' and/or ..." />
+  <NamedInput value={columnSearch} onChange={(event) => setColumnSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void runColumnSearch(); }} placeholder="Search columns, or column='value' and/or ..." />
   <button disabled={previewLoading} onClick={() => void runColumnSearch()}>Search</button>
   {columnSearch && <button onClick={() => void clearColumnSearch()}>Clear</button>}
 </div>}
@@ -609,7 +628,7 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     </LayoutWidget>}
     {shows("database.search") && <LayoutWidget id="database.search" widgetTitle="Global Column Search">
     <h3>Search Tables and Columns</h3>
-    <div className="action-row"><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tables or columns" /><button onClick={searchColumns}>Search</button></div>
+    <div className="action-row"><NamedInput value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search tables or columns" /><button onClick={searchColumns}>Search</button></div>
     {searchRan && (searchRows.length ? <DataTable rows={searchSort.sortedRows} sortColumn={searchSort.sortColumn} sortDirection={searchSort.sortDirection} onSort={searchSort.onSort} /> : <div className="empty database-empty">No matching tables or columns found.</div>)}
     </LayoutWidget>}
     {shows("database.sql") && <LayoutWidget id="database.sql" widgetTitle="Database Objects & SQL Console">
@@ -617,7 +636,7 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
       <PermissionGate anyOf={["database:query","database:export"]}><section className="action-section database-advanced-section">
         <h3>SQL Console</h3>
         <textarea aria-label="SQL Query" ref={sqlEditorRef} value={sql} onChange={(event) => setSql(event.target.value)} rows={5} />
-        <div className="action-row"><PermissionGate action="database:query"><button onClick={runQuery}>Run Query</button></PermissionGate><PermissionGate action="database:export"><button onClick={exportQueryJson}>Export Query JSON</button></PermissionGate></div>
+        <div className="action-row"><PermissionGate action="database:query"><button disabled={Boolean(queryBusy)} onClick={runQuery}>{queryBusy === "query" ? "Running…" : "Run Query"}</button></PermissionGate><PermissionGate action="database:export"><button disabled={Boolean(queryBusy)} onClick={exportQueryJson}>Export Query JSON</button></PermissionGate></div>
         {queryRan && queryError && <div className="empty database-empty danger-note">{formatResultMessage(`Query failed: ${queryError}`)}</div>}
         {queryRan && !queryError && queryResult && (queryRows.length
           ? <DataTable rows={querySort.sortedRows} columns={queryColumns} sortColumn={querySort.sortColumn} sortDirection={querySort.sortDirection} onSort={querySort.onSort} />

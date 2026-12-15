@@ -96,6 +96,18 @@ describe("Combat history", () => {
     expect(screen.getByText("Mira")).toBeVisible();
     expect(screen.getByText("Recording will retry automatically.")).toBeVisible();
   });
+  it("shows recorded NPC deaths and removes them from the separate Other Deaths display", async () => {
+    const result = populated();
+    result.leaderboard[0].npcDeaths = 2;
+    result.recentNpcDeaths = [{ id: "npc-death", time: "2026-11-03T00:00:00Z", map: "PolarCap_1" }];
+    vi.mocked(combatApi.history).mockResolvedValue(result);
+    render(<CombatPanel controllerId="101" playerName="Aster" />);
+    const deaths = await screen.findByRole("region", { name: "Recent NPC Deaths" });
+    expect(within(deaths).getByText("Polar Sink")).toBeVisible();
+    expect(deaths.querySelector("time")).toHaveAttribute("datetime", "2026-11-03T00:00:00Z");
+    expect(screen.getByText("NPC Deaths").nextElementSibling).toHaveTextContent("2");
+    expect(screen.getByText("Other Deaths").nextElementSibling).toHaveTextContent("1");
+  });
   it("uses a dash when K/D has no death denominator", async () => {
     const result = populated(); result.leaderboard[0].kd = null;
     vi.mocked(combatApi.history).mockResolvedValue(result);

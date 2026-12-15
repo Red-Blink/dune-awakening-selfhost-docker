@@ -1,8 +1,8 @@
 import { PermissionGate } from "../../lib/consoleAccess";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { worldDataApi } from "../../api/worldData";
 import { DataTable } from "../../components/common/DataTable";
-
+import { NamedInput } from "../../components/common/accessibility";
 type StoragePanelProps = {
   onError: (text: string) => void;
   confirmAction: (message: string) => Promise<boolean>;
@@ -14,6 +14,9 @@ export function StoragePanel({ onError, confirmAction, formatMutationResult }: S
   const [selected, setSelected] = useState<Record<string, unknown> | null>(null);
   const [items, setItems] = useState<Record<string, unknown>[]>([]);
   const [itemName, setItemName] = useState("");
+  // Issue #435 review: what the form holds and which container is open right now, so a request that finishes late does not overwrite newer input.
+  const itemNameRef = useRef("");
+  const openIdRef = useRef("");
   const [canGiveItem, setCanGiveItem] = useState(false);
   const [storageResult, setStorageResult] = useState("Give Item to Storage runs only when the backend verifies the storage schema.");
 
@@ -30,18 +33,33 @@ export function StoragePanel({ onError, confirmAction, formatMutationResult }: S
   }
 
   async function open(row: Record<string, unknown>) {
+    const id = String(row.id);
+    openIdRef.current = id;
     setSelected(row);
-    setItems((await worldDataApi.storageItems(String(row.id))).rows || []);
+    changeItemName("");
+    const loaded = (await worldDataApi.storageItems(id)).rows || [];
+    if (openIdRef.current === id) setItems(loaded);
+  }
+
+  function changeItemName(value: string) {
+    itemNameRef.current = value;
+    setItemName(value);
   }
 
   async function giveStorageItem() {
     if (!selected) return;
     onError("");
+    const containerId = String(selected.id);
+    const sentName = itemName;
     try {
-      if (!(await confirmAction(`Give 1 x ${itemName} to storage ${String(selected.id)}?`))) return;
-      const response = await worldDataApi.storageGiveItem(String(selected.id), { itemName, quantity: 1, confirmation: "GIVE ITEM TO STORAGE" });
+      if (!(await confirmAction(`Give 1 x ${sentName} to storage ${containerId}?`))) return;
+      const response = await worldDataApi.storageGiveItem(containerId, { itemName: sentName, quantity: 1, confirmation: "GIVE ITEM TO STORAGE" });
       setStorageResult(formatMutationResult(response));
-      setItems((await worldDataApi.storageItems(String(selected.id))).rows || []);
+      // Issue #435: after a give the form starts over; a refused give (nothing written) keeps the name so it can be retried.
+      const outcome = response.result as { skippedNotAccepted?: unknown[]; given?: unknown } | undefined;
+      if (response.supported !== false && !outcome?.skippedNotAccepted?.length && outcome?.given !== 0 && openIdRef.current === containerId && itemNameRef.current === sentName) changeItemName("");
+      const refreshed = (await worldDataApi.storageItems(containerId)).rows || [];
+      if (openIdRef.current === containerId) setItems(refreshed);
     } catch (error) {
       const text = error instanceof Error ? error.message : String(error);
       setStorageResult(text);
@@ -53,5 +71,5 @@ export function StoragePanel({ onError, confirmAction, formatMutationResult }: S
     void load();
   }, []);
 
-  return <section className="panel"><div className="panel-title"><h2>Storage</h2><button onClick={() => void load()}>Refresh Storage</button></div><p className="danger-note">{storageResult}</p><DataTable rows={rows} onRowClick={open} />{selected && <section className="drawer"><h3>Storage {String(selected.id)}</h3><div className="action-row"><a className="button-link" href={worldDataApi.storageExportUrl(String(selected.id))}>Export JSON</a><input value={itemName} onChange={(event) => setItemName(event.target.value)} placeholder="Item name" /><PermissionGate action="storage:mutate"><button disabled={!canGiveItem} onClick={() => void giveStorageItem()}>Give Item to Storage</button></PermissionGate></div><DataTable rows={items} /></section>}</section>;
+  return <section className="panel"><div className="panel-title"><h2>Storage</h2><button onClick={() => void load()}>Refresh Storage</button></div><p className="danger-note">{storageResult}</p><DataTable tableClassName="storage-table" rows={rows} onRowClick={open} />{selected && <section className="drawer"><h3>Storage {String(selected.id)}</h3><div className="action-row"><a className="button-link" href={worldDataApi.storageExportUrl(String(selected.id))}>Export JSON</a><NamedInput value={itemName} onChange={(event) => changeItemName(event.target.value)} placeholder="Item name" /><PermissionGate action="storage:mutate"><button disabled={!canGiveItem} onClick={() => void giveStorageItem()}>Give Item to Storage</button></PermissionGate></div><DataTable tableClassName="storage-table" rows={items} /></section>}</section>;
 }

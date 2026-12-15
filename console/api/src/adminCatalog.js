@@ -3,6 +3,22 @@ import { resolve } from "node:path";
 import { supportsBloodAndIce } from "./services/installedGameBuild.js";
 
 const adminItemsCache = new Map();
+const catalogSpellings = new WeakMap();
+
+// Index each catalog snapshot once. Exact IDs win, and custom IDs keep their spelling.
+export function canonicalCatalogItemId(byId, id) {
+  if (byId.has(id)) return id;
+  let spellings = catalogSpellings.get(byId);
+  if (!spellings) {
+    spellings = new Map();
+    for (const key of byId.keys()) {
+      const folded = key.toLowerCase();
+      if (!spellings.has(folded)) spellings.set(folded, key);
+    }
+    catalogSpellings.set(byId, spellings);
+  }
+  return spellings.get(id.toLowerCase()) ?? id;
+}
 
 function loadAdminItemsCatalog(repoRoot) {
   const file = resolve(repoRoot, "runtime/data/admin-items.json");
@@ -115,14 +131,14 @@ function pickNameMatch(rows, typed) {
   return null;
 }
 
-export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}) {
+export function resolveCatalogItem(repoRoot, { itemName = "", itemId = "" } = {}, { container = false } = {}) {
   const value = String(itemId || itemName || "").trim();
   if (!value || value.length > 240 || /[\r\n]/.test(value)) throw new Error("Item name or id is required");
 
   const { items, byId } = loadAdminItemsCatalog(repoRoot);
   const mode = itemId ? "id" : "name";
   if (mode === "id") {
-    const exact = byId.get(value);
+    const exact = byId.get(container ? canonicalCatalogItemId(byId, value) : value);
     return normalizeItem(exact || { id: value, name: value, category: "manual", source: "manual" }, repoRoot, { forGrant: true });
   }
 
@@ -194,7 +210,7 @@ export function checkCatalogItemName(repoRoot, itemName) {
 }
 
 export function resolveFillableCatalogItem(repoRoot, query = {}) {
-  const resolved = resolveCatalogItem(repoRoot, query);
+  const resolved = resolveCatalogItem(repoRoot, query, { container: true });
   if (!resolved.group || !FILLABLE_GROUPS.has(resolved.group)) {
     throw new Error("Item type not allowed for fill operation");
   }
