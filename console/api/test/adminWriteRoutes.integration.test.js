@@ -27,7 +27,7 @@ async function withConsole(t, run, schema = "") {
     writeFileSync(join(root, "runtime/scripts/dune"), `#!/bin/sh
 case "$*" in
   "db backup")
-    test "$DB_BACKUP_ORIGIN" = destructive-sql || exit 1
+    test "$DB_BACKUP_ORIGIN" = destructive-sql || test "$DB_BACKUP_ORIGIN" = restore-safety || exit 1
     echo backup >> backups
     test ! -f fail-backup || exit 1
     if test -f hold-backup; then
@@ -201,4 +201,134 @@ test("conflicting body IDs cannot redirect an item from the roster player's back
     create table dune.items (id bigint generated always as identity primary key, inventory_id bigint, template_id text,
       stack_size bigint, quality_level bigint, position_index bigint, stats jsonb, volume_override real);
   `);
+});
+
+const BACKPACK_SCHEMA = PLAYER_SCHEMA + `
+    update dune.player_state set online_status='Offline';
+    create table dune.inventories(id bigint primary key, actor_id bigint, inventory_type int, max_item_count int, max_item_volume real);
+    insert into dune.inventories values (9001,71001,0,2,100);
+    create table dune.items(id bigint generated always as identity primary key, inventory_id bigint, template_id text,
+      stack_size bigint, quality_level bigint, position_index bigint, stats jsonb, volume_override real);
+  `;
+
+test("offline Give validates the combined backpack demand before writing any row", async t => {
+  await withConsole(t, async ({ pool, request }) => {
+    const give = quantities => request("/api/players/71001/give-items", {
+      items: quantities.map(quantity => ({ itemId: "ScrapMetal", quantity, quality: 4 }))
+    });
+    for (const [slots, volume, reason] of [[1, 0, /slot/i], [4, 0.25, /volume/i]]) {
+      await pool.query("update dune.inventories set max_item_count=$1, max_item_volume=$2", [slots, volume]);
+      const refused = await give([1, 1]);
+      assert.equal(refused.status, 400);
+      assert.match(refused.data.error, reason);
+      assert.deepEqual((await pool.query("select * from dune.items")).rows, []);
+    }
+    await pool.query("update dune.inventories set max_item_volume=0.30");
+    const result = await give([1, 1]);
+    assert.equal(result.status, 200);
+    assert.equal(result.data.results[0].gradeIgnored, 4);
+    assert.deepEqual((await pool.query("select quality_level::int as grade from dune.items")).rows, [{ grade: 0 }, { grade: 0 }]);
+  }, BACKPACK_SCHEMA);
+});
+
+test("repeat a 1000 granite grant after unloading the backpack, with no partial overflow", async t => {
+  await withConsole(t, async ({ pool, request }) => {
+    const rows = (await request("/api/admin/items/catalog?limit=10000")).data.rows;
+    for (const [id, flag] of [["Stone", false], ["ScrapMetal", false], ["UniqueSword_05", true], ["T6_Augment_Melee4", true], ["ChoamHeavyLasgunSchematic", true]]) {
+      assert.equal(rows.find(row => row.id === id || row.itemId === id)?.takesGrade, flag, id);
+    }
+    const give = () => request("/api/players/71001/give-items", { items: [{ itemId: "Stone", quantity: 1000, quality: 0 }] });
+    const contents = async () => (await pool.query("select stack_size::int as qty, quality_level::int as grade from dune.items where template_id='Stone'")).rows;
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await give()).status, 200);
+      if (i === 0) assert.equal((await give()).status, 400);
+      assert.deepEqual(await contents(), [{ qty: 500, grade: 0 }, { qty: 500, grade: 0 }]);
+      await pool.query("delete from dune.items where inventory_id=9001");
+    }
+  }, BACKPACK_SCHEMA);
+});
+
+const REPAIR_PATH = "/api/players/71001/repair-items";
+const SECOND_PATH = "/api/players/82/repair-items";
+const OLD = { FItemStackAndDurabilityStats: [[], { CurrentDurability: 100, MaxDurability: 100, DecayedMaxDurability: 100, Extra: 7 }], FCustomizationStats: [[], { colour: "sand" }] };
+const REPAIR_SCHEMA = BACKPACK_SCHEMA + `
+  insert into dune.actors values (82,'BP_DunePlayerCharacter_C',83,'Hagga',1),(84,'BP_DunePlayerCharacter_C',85,'Hagga',1),(86,'Chest',87,'Hagga',1);
+  insert into dune.player_state values (6,82,83,8,'Offline','Second'),(7,84,85,9,'Online','Busy');
+  insert into dune.inventories values (2,82,30,40,100),(3,84,0,40,100),(4,86,0,40,100),(5,82,14,40,100);
+  insert into dune.items(inventory_id,template_id,quality_level,stats,stack_size,position_index) values
+    (9001,'CopperBar',3,'${JSON.stringify(OLD)}',5,4),
+    (9001,'scrapmetal',1,'{"FItemStackAndDurabilityStats":[[],{"DecayedMaxDurability":0}]}',3,6),
+    (2,'Combat_Light_Unique_MovingDmgReduction_Boots_06_Schematic',4,'${JSON.stringify(OLD)}',1,2),
+    (3,'CopperBar',3,'${JSON.stringify(OLD)}',2,4),
+    (4,'CopperBar',3,'${JSON.stringify(OLD)}',2,4),
+    (5,'CopperBar',3,'${JSON.stringify(OLD)}',2,4),
+    (9001,'Literjon_T6',0,'{"FItemStackAndDurabilityStats":[[],{"CurrentDurability":88.669998}]}',1,3),
+    (9001,'AtreLMG1',4,'{"FItemStackAndDurabilityStats":[[],{"MaxDurability":200,"CurrentDurability":31}]}',1,7),
+    (9001,'CustomMod_01',2,'${JSON.stringify(OLD)}',2,8),
+    (9001,'T6_Augment_Melee4',3,'{"FItemStackAndDurabilityStats":[[],{"MaxDurability":-1.17}]}',1,9);
+`;
+const repairBody = (preview) => ({ confirmation: "REPAIR ITEMS", previewId: preview.previewId });
+const allItems = async pool => (await pool.query("select * from dune.items order by id")).rows;
+
+test("inventory repair binds preview and repair to one offline character", async t => {
+  await withConsole(t, async ({ request, root, pool }) => {
+    const before = await allItems(pool);
+    const { status, data } = await request(REPAIR_PATH);
+    assert.equal(status, 200);
+    assert.deepEqual([data.stacks, data.grades, data.durability], [2, 2, 1]);
+    assert.equal(data.items.length, 2);
+    const other = (await request(SECOND_PATH)).data;
+    assert.deepEqual([other.stacks, other.grades, other.durability], [1, 0, 1]);
+    assert.equal((await request(SECOND_PATH, repairBody(data))).status, 400);
+    assert.equal((await request(REPAIR_PATH, repairBody(other))).status, 400);
+    assert.ok((await request("/api/players/84/repair-items")).status >= 400);
+    assert.ok((await request("/api/players/86/repair-items")).status >= 400);
+    assert.ok((await request("/api/players/inventory-repair", { confirmation: "REPAIR PLAYER INVENTORIES", previewId: data.previewId })).status >= 400);
+    assert.deepEqual(await allItems(pool), before);
+    assert.equal((await request(REPAIR_PATH, { previewId: data.previewId })).status, 400);
+    assert.equal((await request(REPAIR_PATH, { ...repairBody(data), previewId: "stale" })).status, 400);
+    assert.ok(!existsSync(join(root,"backups")));
+    const result = await request(REPAIR_PATH, repairBody(data));
+    assert.equal(result.status, 200);
+    assert.equal(result.data.backupCreated, true);
+    assert.equal(result.data.result.stacks, 2);
+    before[0].quality_level = "0";
+    before[1].quality_level = "0";
+    before[0].stats.FItemStackAndDurabilityStats[1] = { Extra: 7 };
+    assert.deepEqual(await allItems(pool), before);
+    const clean = (await request(REPAIR_PATH)).data;
+    assert.equal(clean.stacks, 0);
+    assert.deepEqual((await request(SECOND_PATH)).data, other);
+    assert.equal((await request(REPAIR_PATH, repairBody(clean))).data.backupCreated, false);
+    assert.equal(readFileSync(join(root,"backups"), "utf8").trim(), "backup");
+    const second = await request(SECOND_PATH, repairBody(other));
+    assert.equal(second.status, 200);
+    before[2].stats.FItemStackAndDurabilityStats[1] = { Extra: 7 };
+    assert.deepEqual(await allItems(pool), before);
+    assert.equal((await request(SECOND_PATH)).data.stacks, 0);
+  }, REPAIR_SCHEMA);
+});
+
+test("inventory repair refuses failed backups, stale plans and login during backup, and rolls back failed writes", async t => {
+  await withConsole(t, async ({ request, root, pool }) => {
+    const before = await allItems(pool);
+    const body = repairBody((await request(REPAIR_PATH)).data);
+    writeFileSync(join(root, "fail-backup"), "");
+    assert.equal((await request(REPAIR_PATH, body)).status, 400);
+    rmSync(join(root, "fail-backup"));
+    assert.deepEqual(await allItems(pool),before);
+    writeFileSync(join(root,"hold-backup"),"");
+    const pending = request(REPAIR_PATH, body);
+    for(let n=0;n<100&&!existsSync(join(root,"backup-started"));n++) await delay(25);
+    assert.ok(existsSync(join(root,"backup-started")));
+    assert.equal((await request(REPAIR_PATH,body)).status,400);
+    await pool.query("update dune.player_state set online_status='Online' where id=5");
+    rmSync(join(root,"hold-backup"));
+    assert.equal((await pending).status,400);
+    assert.equal((await request(REPAIR_PATH,body)).status,400);
+    assert.deepEqual(await allItems(pool),before);
+    await pool.query("update dune.player_state set online_status='Offline' where id=5; alter table dune.items add constraint fail_grade check (id<>2 or quality_level>0) not valid");
+    assert.equal((await request(REPAIR_PATH,body)).status,400);
+    assert.deepEqual(await allItems(pool),before);
+  }, REPAIR_SCHEMA);
 });

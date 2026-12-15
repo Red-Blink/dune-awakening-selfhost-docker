@@ -220,7 +220,7 @@ export function PlayerDetailTab({
     const itemId = String(editRow.id || "");
     const templateId = String(editRow.template_id || "Unknown item");
 
-    const canEditDurability = editRow.current_durability != null && editRow.max_durability != null;
+    const canEditDurability = editRow.takes_durability !== false && editRow.current_durability != null && editRow.max_durability != null;
     const durabilityError = inventoryDurabilityError(editValues.current_durability, editRow.max_durability, canEditDurability);
     if (durabilityError) {
       setMessage(durabilityError);
@@ -320,14 +320,25 @@ export function PlayerDetailTab({
   function renderEditPanel(row: Record<string, unknown>) {
     const hasCurrentAtLoad = row.current_durability != null;
     const hasMaxAtLoad = row.max_durability != null;
-    const canEditDurability = hasCurrentAtLoad && hasMaxAtLoad;
+    const canEditDurability = row.takes_durability !== false && hasCurrentAtLoad && hasMaxAtLoad;
     return <div className="result-panel database-edit-panel">
       <div className="panel-title"><strong>Edit Inventory Item</strong></div>
       <PermissionGate action="players:edit-item"><div className="database-edit-grid inventory-edit-grid">
         {editableColumns.map((column) => {
+          // Same item rule as the give (#1646): the API says whether the item takes a grade and whether the game's table gives it durability.
           const isDisabled = column === "current_durability" ? !canEditDurability : column === "max_durability";
           const isDurability = column === "current_durability" || column === "max_durability";
           if (column === "quality_level") {
+            if (row.takes_grade === false) {
+              // An item that takes no grade can only sit at 0. A row stored before the rule may already hold a grade: it can keep it or be cleared.
+              const held = Number(row.quality_level) || 0;
+              return <label key={column}>Grade
+                <select className="package-item-durability-input" value={editValues[column] ?? String(held)} onChange={(event) => setEditValues({ ...editValues, [column]: event.target.value })}>
+                  <option value="0">0</option>
+                  {held !== 0 && <option value={String(held)}>{held}</option>}
+                </select>
+              </label>;
+            }
             return <label key={column}>Grade
               <ItemGradeSelect value={editValues[column] || "0"} minGrade={0} onChange={(value) => setEditValues({ ...editValues, [column]: value })} />
             </label>;
@@ -339,7 +350,7 @@ export function PlayerDetailTab({
           </label>;
         })}
       </div></PermissionGate>
-      {hasMaxAtLoad && <p className="muted inventory-durability-note">Maximum durability is set by the game when the item is created. Current durability can be repaired up to that stored maximum.</p>}
+      {hasMaxAtLoad && row.takes_durability !== false && <p className="muted inventory-durability-note">Maximum durability is set by the game when the item is created. Current durability can be repaired up to that stored maximum.</p>}
       <div className="action-line">
         <PermissionGate action="players:edit-item"><button disabled={editSaving} onClick={() => void saveEditItem()}>{editSaving ? "Saving..." : "Save Item"}</button></PermissionGate>
         <button onClick={closeEditItem}>Cancel</button>

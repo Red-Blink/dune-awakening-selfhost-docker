@@ -122,7 +122,7 @@ test("real PostgreSQL refillBaseWater tops water to capacity, leaves blood untou
       create table dune.buildings (id bigint primary key);
       create table dune.building_instances (building_id bigint not null, owner_entity_id bigint not null);
       create table dune.actor_fgl_entities (entity_id bigint not null, actor_id bigint not null, slot_name text);
-      create table dune.placeables (id bigint primary key, owner_entity_id bigint not null, building_type text not null);
+      create table dune.placeables (id bigint primary key, owner_entity_id bigint not null, building_type text not null, is_hologram boolean not null default false);
       create table dune.actors (id bigint primary key, properties jsonb not null default '{}'::jsonb);
       create table dune.fgl_entities (entity_id bigint primary key, components jsonb not null default '{}'::jsonb);
 
@@ -201,7 +201,7 @@ test("real PostgreSQL refillBaseWater refuses a base that was picked up into a b
       create table dune.buildings (id bigint primary key);
       create table dune.building_instances (building_id bigint not null, owner_entity_id bigint not null);
       create table dune.actor_fgl_entities (entity_id bigint not null, actor_id bigint not null, slot_name text);
-      create table dune.placeables (id bigint primary key, owner_entity_id bigint not null, building_type text not null);
+      create table dune.placeables (id bigint primary key, owner_entity_id bigint not null, building_type text not null, is_hologram boolean not null default false);
       create table dune.actors (id bigint primary key, properties jsonb not null default '{}'::jsonb);
       create table dune.fgl_entities (entity_id bigint primary key, components jsonb not null default '{}'::jsonb);
       create table dune.permission_actor (actor_id bigint primary key);
@@ -238,7 +238,7 @@ const TOWER_SCHEMA = `
   create table dune.buildings (id bigint primary key);
   create table dune.building_instances (building_id bigint not null, owner_entity_id bigint not null);
   create table dune.actor_fgl_entities (entity_id bigint not null, actor_id bigint not null, slot_name text);
-  create table dune.placeables (id bigint primary key, owner_entity_id bigint not null, building_type text not null);
+  create table dune.placeables (id bigint primary key, owner_entity_id bigint not null, building_type text not null, is_hologram boolean not null default false);
   create table dune.actors (id bigint primary key, properties jsonb not null default '{}'::jsonb);
   create table dune.fgl_entities (entity_id bigint primary key, components jsonb not null default '{}'::jsonb);
   insert into dune.buildings values (482);

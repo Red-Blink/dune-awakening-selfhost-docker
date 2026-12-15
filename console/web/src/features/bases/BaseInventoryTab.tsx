@@ -729,7 +729,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
       const response = await basesApi.addContainerItem(baseId, contentsFor, {
         itemId: addItem.itemId || addItem.id,
         quantity: addQuantityNumber,
-        quality: Number(addGrade) || 0,
+        quality: addItem?.takesGrade === false ? 0 : Number(addGrade) || 0,
         augments: addAugments,
         augmentQuality: Number(addAugmentGrade) || 1
       }, "ADD ITEM TO CONTAINER");
@@ -931,10 +931,8 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
         if (!response.supported || !response.result?.ok) {
           throw new Error(response.error || response.reason || "The items could not be given.");
         }
-        // A batch never throws on hitting a capacity limit either -- it
-        // stops there, and every requested item appears in results
-        // (attempted or not). Summarize exactly what happened rather than
-        // claiming uniform success when the batch may have stopped partway.
+        // Older servers can still report partial results. Current servers refuse
+        // a shortfall without writing, leaving the queue intact for correction.
         const results = response.result.results;
         const stoppedAt = results.find((entry) => entry.clamped || (entry.attempted && entry.given === 0));
         const givenCount = results.filter((entry) => entry.given > 0).length;
@@ -1523,7 +1521,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
                 enforces. It stays visible for the whole form, not just at
                 submit time. */}
             <p className="muted bases-inventory-add-note">
-              Appends to the next free slot. Existing stacks are never topped up — this always creates a new slot.
+              Uses the highest free slot in a fixed grid. Existing stacks are never topped up.
             </p>
 
             <ItemCatalogSelector label="Select item to add" selected={addItem} onSelect={(picked) => { addForm.setItem(picked); setAddAugments([]); setAddAugmentGrade("1"); }} />
@@ -1543,7 +1541,8 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
               <label className="bases-inventory-add-field">
                 <span>Grade</span>
                 <ItemGradeSelect
-                  value={addGrade}
+                  disabled={addItem?.takesGrade === false}
+                  value={addItem?.takesGrade === false ? "0" : addGrade}
                   minGrade={catalogItemMinimumGrade(addItem)}
                   onChange={setAddGrade}
                 />

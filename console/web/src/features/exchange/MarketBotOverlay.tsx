@@ -643,7 +643,8 @@ export function MarketBotOverlay({ onClose, onError, confirmAction }: MarketBotO
       const result = await marketBotApi.uploadPlanCsv(form);
       setSelectedPlanId(result.id);
       setPlanNameDraft(result.name);
-      return `Imported ${result.rows.toLocaleString()} row(s) as "${result.name}" and set it as the active seed plan.`;
+      const imported = `Imported ${result.rows.toLocaleString()} row(s) as "${result.name}" and set it as the active seed plan.`;
+      return result.warnings?.length ? `${imported} ${result.warnings.join(" ")}` : imported;
     });
     if (csvInputRef.current) csvInputRef.current.value = "";
   }

@@ -24,6 +24,7 @@ function fakePlayerDb(calls, { templateId = WEAPON_SWORD, augmentedStats, slotNa
   const db = {
     query: async (text, values = []) => {
       calls.push({ text, values });
+      if (text.includes("select 1 from dune.vehicles where id")) return { rows: [{ id: 222 }] };
       if (text.includes("to_regclass")) return { rows: [{ exists: true }] };
       if (text.includes("to_regprocedure")) return { rows: [{ exists: true }] };
       if (text.includes("information_schema.columns")) {
