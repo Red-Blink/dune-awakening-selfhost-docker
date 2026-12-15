@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { giveItemToBaseContainer, giveItemToStorage, giveMultipleItemsToBaseContainer } from "../src/duneDb.js";
 import { pgTransactionalDb } from "../test-support/pgIntegrationDb.js";
+import { INJECTED, failingOnInsert } from "../test-support/failingInsertDb.js";
 import { BUILDING_ACTOR, CHEST, withBaseContainerDatabase } from "../test-support/baseContainerFixture.js";
 
 // Characterisation tests that hold today's behaviour of the give functions
@@ -77,35 +78,9 @@ test("real PostgreSQL: a one-item batch stores what a single give stores", async
   });
 });
 
-// A database whose statement after the Nth `insert into dune.items` fails: the failure lands in the middle of a give
-// (or of a batch), with N inserts already run in the transaction. Whatever the path, nothing may stay behind. `seen`
-// says whether the failure really fired, so a path that issues fewer inserts cannot pass without being tested.
-// The rollback itself is done by the transaction helper of test-support, as in the other integration suites: these
-// tests show that every write of a give goes through the transaction handle and that its error propagates.
-const INJECTED = "injected failure after an inserted row";
-function failingOnInsert(pool, nth) {
-  const real = pgTransactionalDb(pool);
-  const seen = { inserts: 0, fired: false };
-  const db = {
-    query: real.query,
-    transaction: (fn) => real.transaction(async (tx) => fn({
-      query: async (text, values) => {
-        if (seen.fired) throw new Error(INJECTED);
-        const result = await tx.query(text, values);
-        if (/insert\s+into\s+dune\.items/i.test(String(text))) {
-          seen.inserts += 1;
-          if (seen.inserts === nth) { seen.fired = true; throw new Error(INJECTED); }
-        }
-        return result;
-      }
-    }))
-  };
-  return { db, seen };
-}
-
 const PATHS = [
   ["Storage give", 1, (db) => giveItemToStorage(db, CHEST, { templateId: "ScrapMetal", quantity: 25 })],
-  ["Storage give of several stacks", 1, (db) => giveItemToStorage(db, CHEST, { templateId: "ScrapMetal", quantity: 4000 })],
+  ["Storage give of several stacks, failing on stack 3", 3, (db) => giveItemToStorage(db, CHEST, { templateId: "ScrapMetal", quantity: 4000 })],
   ["base give", 1, (db) => giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "ScrapMetal", quantity: 25 })],
   ["base batch give, first item", 1, (db) => giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, { items: [{ templateId: "ScrapMetal", quantity: 25 }, { templateId: "ScrapMetal", quantity: 3 }] })],
   ["base batch give, second item", 2, (db) => giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, { items: [{ templateId: "ScrapMetal", quantity: 25 }, { templateId: "ScrapMetal", quantity: 3 }] })]

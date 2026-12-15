@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { giveItemToPlayer, giveItemToStorage } from "../src/duneDb.js";
 import { pgTransactionalDb, withIsolatedDatabase } from "../test-support/pgIntegrationDb.js";
+import { INJECTED, failingOnInsert } from "../test-support/failingInsertDb.js";
 
 // Characterisation tests: the player path next to the Storage path.
 // Real PostgreSQL. The player's backpack is an inventory like a container's, so
@@ -135,24 +136,12 @@ test("real PostgreSQL: KNOWN DIFFERENCE 2: the default grade is 1 for a player g
   });
 });
 
-for (const [label, request] of [["one stack", { templateId: "ScrapMetal", quantity: 25, quality: 3 }], ["several stacks", { templateId: "ScrapMetal", quantity: 4000, quality: 3 }]]) {
-  test(`real PostgreSQL: a failure right after the first inserted row rolls the player give back completely (${label})`, async (t) => {
+for (const [label, nth, request] of [["one stack, failing on row 1", 1, { templateId: "ScrapMetal", quantity: 25, quality: 3 }], ["several stacks, failing on stack 3", 3, { templateId: "ScrapMetal", quantity: 4000, quality: 3 }]]) {
+  test(`real PostgreSQL: a failure after inserted row ${nth} rolls the player give back completely (${label})`, async (t) => {
     await withDatabase(t, async (pool) => {
-      const real = pgTransactionalDb(pool);
-      let fired = false;
-      const failing = {
-        query: real.query,
-        transaction: (fn) => real.transaction(async (tx) => fn({
-          query: async (text, values) => {
-            if (fired) throw new Error("injected failure after an inserted row");
-            const result = await tx.query(text, values);
-            if (/insert\s+into\s+dune\.items/i.test(String(text))) { fired = true; throw new Error("injected failure after an inserted row"); }
-            return result;
-          }
-        }))
-      };
-      await assert.rejects(() => giveItemToPlayer(failing, PLAYER_ACTOR, request), /injected failure after an inserted row/);
-      assert.equal(fired, true, "the failure was injected after an insert statement");
+      const { db, seen } = failingOnInsert(pool, nth);
+      await assert.rejects(() => giveItemToPlayer(db, PLAYER_ACTOR, request), new RegExp(INJECTED));
+      assert.equal(seen.fired, true, `the failure was injected after insert statement ${nth} (saw ${seen.inserts})`);
       assert.deepEqual(await shape(pool), [], "a failed give leaves no partial rows");
     });
   });
