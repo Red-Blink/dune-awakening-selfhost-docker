@@ -74,6 +74,22 @@ describe("Care Package manual grant target", () => {
     const player = confirmAction.mock.calls[0][1]?.details?.find((row) => row.label === "Player");
     expect(player?.value).toContain("Other Player");
     expect(player?.value).not.toContain("Test Player");
+    // What is sent is the typed text; the server matches it to the player.
+    expect(grant).toHaveBeenCalledWith("PLAYER-TWO", "GRANT CARE PACKAGE", "kit-1");
+  });
+
+  // The server matches a typed ID against the player's actor, pawn and account ids as well, so the confirmation has
+  // to find the same player instead of saying "not in the player list" for an ID the server will resolve.
+  it("names the character when the typed ID is the player's actor id", async () => {
+    vi.spyOn(carePackageApi, "grant").mockResolvedValue({ ok: true });
+    const confirmAction = vi.fn<Confirm>().mockResolvedValue(true);
+    await openManual(confirmAction);
+    fireEvent.change(screen.getByLabelText("Admin action ID"), { target: { value: "a2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Grant Package" }));
+    await waitFor(() => expect(confirmAction).toHaveBeenCalledTimes(1));
+    const player = confirmAction.mock.calls[0][1]?.details?.find((row) => row.label === "Player");
+    expect(player?.value).toContain("Other Player");
+    expect(player?.value).not.toContain("not in the player list");
   });
 
   it("says in the confirmation when the typed Admin action ID is not in the player list", async () => {
