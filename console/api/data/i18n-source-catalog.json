@@ -12772,7 +12772,7 @@
       },
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 117,
+        "line": 123,
         "nearby": [
           "Pickup",
           "Unknown",
@@ -17736,7 +17736,7 @@
       },
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 145,
+        "line": 151,
         "nearby": [
           "Treadwheel",
           "Manual Template"
@@ -17758,7 +17758,7 @@
     "Container Vehicle": [
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 118,
+        "line": 124,
         "nearby": [
           "Unknown",
           "Buggy",
@@ -32655,7 +32655,7 @@
       },
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 119,
+        "line": 125,
         "nearby": [
           "Buggy",
           "Container Vehicle",
@@ -34804,7 +34804,7 @@
       },
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 144,
+        "line": 150,
         "nearby": [
           "Regis Tank",
           "Treadwheel",
@@ -35691,7 +35691,7 @@
       },
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 120,
+        "line": 126,
         "nearby": [
           "Container Vehicle",
           "Light Ornithopter",
@@ -38088,7 +38088,7 @@
     "No items were granted.": [
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 73,
+        "line": 78,
         "nearby": [
           "The live admin command failed. Make sure the selected player is online and try again.",
           "The player action failed.",
@@ -42944,7 +42944,7 @@
     "Pickup": [
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 107,
+        "line": 113,
         "nearby": [
           "The player action failed.",
           "No items were granted.",
@@ -42953,7 +42953,7 @@
       },
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 108,
+        "line": 114,
         "nearby": [
           "No items were granted.",
           "Unknown",
@@ -47406,7 +47406,7 @@
     "Regis Tank": [
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 124,
+        "line": 130,
         "nearby": [
           "Sandbike",
           "Sandcrawler",
@@ -51612,7 +51612,7 @@
       },
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 122,
+        "line": 128,
         "nearby": [
           "Medium Ornithopter",
           "Transport Ornithopter",
@@ -51634,7 +51634,7 @@
       },
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 123,
+        "line": 129,
         "nearby": [
           "Transport Ornithopter",
           "Sandbike",
@@ -62978,7 +62978,7 @@
       },
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 121,
+        "line": 127,
         "nearby": [
           "Light Ornithopter",
           "Medium Ornithopter",
@@ -63012,7 +63012,7 @@
       },
       {
         "file": "console/web/src/features/players/playerAdminUtils.ts",
-        "line": 125,
+        "line": 131,
         "nearby": [
           "Sandcrawler",
           "Regis Tank",
