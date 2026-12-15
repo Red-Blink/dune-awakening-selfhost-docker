@@ -33,7 +33,13 @@ const REFUSALS = [
   ["a graded item with no actor id", { itemId: HANNIVAR[0], quantity: 1, quality: 3 }, { online: false, actorId: null, actionId: "7001" }, /database actor ID/],
   ["a null item grade", { itemId: HANNIVAR[0], quantity: 1, quality: null }, OFFLINE, /Expected item grade 0-5/],
   ["an augmented item for an online player", good(0), ONLINE, /offline/i],
-  ["an out-of-range augment grade", { ...good(0), augmentQuality: 0 }, OFFLINE, /augment grade 1-5/]
+  ["an out-of-range augment grade", { ...good(0), augmentQuality: 0 }, OFFLINE, /augment grade 1-5/],
+  // The write refuses these too; the plan has to find them first or earlier items of the set would already be granted.
+  ["a quantity of zero", { ...good(0), quantity: 0 }, OFFLINE, /quantity/i],
+  ["a fractional quantity", { ...good(0), quantity: 1.5 }, OFFLINE, /quantity/i],
+  ["a quantity that is not a number", { ...good(0), quantity: "abc" }, OFFLINE, /quantity/i],
+  ["a quantity above one million", { ...good(0), quantity: 2000000 }, OFFLINE, /quantity/i],
+  ["an item id with a space", { itemId: "Scrap Metal", quantity: 1 }, OFFLINE, /item id/i]
 ];
 
 test("planPlayerItemGrant refuses each deterministic refusal before any write", () => {

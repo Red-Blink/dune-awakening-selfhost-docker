@@ -165,6 +165,28 @@ test("a failed re-read with a non-error status answers 503", async () => {
   }
 });
 
+// The per-item read compares the actor id as well: a character recreated mid-set must not receive the augmented items.
+test("a character that changes actor id during the set stops the augmented items after that point and reports them", async () => {
+  // reads: initial, before the first grant, before item 1 (a new actor id)
+  const rigged = rig({ body: { items: [good(0)] }, onlineAnswers: [false], actorIds: [undefined, undefined, 9999] });
+  await run(rigged);
+  assert.equal(rigged.calls.grants.length, 0);
+  const { status, payload } = rigged.calls.json[0];
+  assert.equal(status, 207);
+  assert.equal(payload.results[0].ok, false);
+  assert.match(payload.results[0].error, /character changed/i);
+});
+
+// The audit line of a refused set says which item refused and what was asked for.
+test("the audit line of a refused set carries the failed index and the requested items", async () => {
+  const items = [good(0), { itemName: "No Such Item Name", quantity: 1 }];
+  const rigged = rig({ body: { items } });
+  await run(rigged);
+  const { data } = rigged.calls.audit[0];
+  assert.equal(data.failedIndex, 1);
+  assert.deepEqual(data.items, [good(0).itemId, "No Such Item Name"]);
+});
+
 // A character recreated between the two reads has a new actor id: the set is planned again against it, so no item is
 // written to the old actor.
 test("a changed actor id after the plan re-plans the set and grants to the new actor", async () => {
