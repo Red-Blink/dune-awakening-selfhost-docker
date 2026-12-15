@@ -94,7 +94,7 @@ export async function runGiveItemsSet({ ctx, playerId, items, target, grant, red
       // Nothing has been granted yet, so the set is refused whole and the caller audits it like any other refusal.
       // A read that failed because the player is gone keeps its own status; any other failure is a server fault.
       const message = redact(`The player's online state could not be read (${error?.message || "database error"}), so the set was refused. Nothing was granted.`);
-      const status = Number.isInteger(error?.statusCode) ? error.statusCode : 503;
+      const status = Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode <= 599 ? error.statusCode : 503;
       return { status, refused: true, error: message, body: { ok: false, error: message, results: [] }, results: [] };
     }
     if (Boolean(fresh?.online) !== Boolean(current.online) || String(fresh?.actorId ?? "") !== String(current.actorId ?? "")) {
