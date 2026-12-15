@@ -531,6 +531,28 @@ try {
   await page.evaluate(()=>sessionStorage.setItem('dune-console:active-tab','Maps'));
   await page.reload();
   await page.getByRole('tab',{name:'Modifiers',exact:true}).click();
+  const scope = page.locator('.modifier-scope-bar');
+  await scope.waitFor();
+  for (const [width, height] of sizes) {
+    await page.setViewportSize({width, height});
+    const measurements = await scope.evaluate(bar => {
+      const center = selector => {
+        const rect = bar.querySelector(selector).getBoundingClientRect();
+        return rect.y + rect.height / 2;
+      };
+      return {
+        select: center('select'), hint: center('.modifier-scope-hint'),
+        search: center('input'), toggle: center('button'),
+        overflow: bar.scrollWidth - bar.clientWidth
+      };
+    });
+    assert.ok(measurements.overflow <= 1, `Modifier controls fit at ${width}px`);
+    if (width >= 768) assert.ok(Math.abs(measurements.select - measurements.hint) <= 1, `Scope and description align at ${width}px`);
+    if (width >= 1280) {
+      assert.ok(Math.abs(measurements.select - measurements.search) <= 1, `Scope and search align at ${width}px`);
+      assert.ok(Math.abs(measurements.search - measurements.toggle) <= 1, `Search and view toggle align at ${width}px`);
+    }
+  }
   for(const [name,selector]of [['Active Spice Fields','.spicefields-table'],['CHOAM Terminals','.choam-terminals-table']]){
     await page.getByRole('tab',{name,exact:true}).click();
     const table=page.locator(selector);

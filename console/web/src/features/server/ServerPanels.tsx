@@ -739,7 +739,7 @@ function homePopulationSegment(value: unknown) {
   // A count that cannot be read is simply not shown; the reason belongs to the
   // row that owns it.
   if (/^unavailable$/i.test(text)) return "";
-  return `${text} online`;
+  return `${text} Online`;
 }
 
 // Owns its 1s tick so the per-second re-render stays here instead of redrawing
