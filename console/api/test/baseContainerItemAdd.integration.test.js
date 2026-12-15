@@ -301,8 +301,8 @@ test("real PostgreSQL: a Mineral Vault refuses an item off its list and takes on
     await pool.query("alter table dune.inventories add column if not exists max_item_volume real");
     const before = await itemsIn(pool, CHEST_INVENTORY);
 
-    const added = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, SCRAP);
-    assert.deepEqual(added.skippedNotAccepted.map((entry) => entry.name), ["Salvaged Metal"]);
+    const added = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "SpiceSand", quantity: 5 });
+    assert.deepEqual(added.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
     assert.equal(added.added, undefined);
     const given = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "SpiceSand", quantity: 5 });
     assert.deepEqual(given.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
@@ -310,12 +310,45 @@ test("real PostgreSQL: a Mineral Vault refuses an item off its list and takes on
     assert.deepEqual(batch.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
     const direct = await giveItemToStorage(db, CHEST, { templateId: "SpiceSand", quantity: 5 });
     assert.deepEqual(direct.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
+    const unknown = await giveItemToStorage(db, CHEST, { templateId: "FixtureCustomOre", quantity: 5 });
+    assert.deepEqual(unknown.skippedNotAccepted.map((entry) => entry.templateId), ["FixtureCustomOre"]);
     assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before, "a refused item must write nothing");
 
     const accepted = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "CopperBar", quantity: 5 });
     assert.equal(accepted.skippedNotAccepted, undefined);
     assert.equal(accepted.added.templateId, "CopperBar");
     assert.equal((await itemsIn(pool, CHEST_INVENTORY)).length, before.length + 1);
+
+    // The game lists the tag Items.RawResources.Metal for this container as well
+    // as 15 ids, so ScrapMetal (a member of that tag, not one of the 15) goes in.
+    const scrap = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, SCRAP);
+    assert.equal(scrap.skippedNotAccepted, undefined, "ScrapMetal carries the metal tag the Mineral Vault accepts");
+    assert.equal(scrap.added.templateId, "ScrapMetal");
+
+    // Give and the standalone Storage give take a metal-tag item the same way.
+    const before2 = (await itemsIn(pool, CHEST_INVENTORY)).length;
+    const givenScrap = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "ScrapMetal", quantity: 5 });
+    assert.equal(givenScrap.skippedNotAccepted, undefined);
+    const storedScrap = await giveItemToStorage(db, CHEST, { templateId: "ScrapMetal", quantity: 5 });
+    assert.equal(storedScrap.skippedNotAccepted, undefined);
+    assert.ok((await itemsIn(pool, CHEST_INVENTORY)).length > before2, "both gives wrote a row");
+  });
+});
+
+// The Components container still permits uncatalogued items. A catalogued ID
+// written in another case must follow its existing rule.
+test("real PostgreSQL: case variants of refused IDs write nothing to a Components container", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await pool.query("update dune.placeables set building_type = 'C4ComponentsContainer_Placeable' where id = $1", [CHEST]);
+    await pool.query("alter table dune.items add column if not exists volume_override real");
+    await pool.query("alter table dune.inventories add column if not exists max_item_volume real");
+    const before = await itemsIn(pool, CHEST_INVENTORY);
+    const added = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "spicesand", quantity: 5 });
+    assert.deepEqual(added.skippedNotAccepted.map((entry) => entry.templateId), ["spicesand"]);
+    const given = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "SPICESAND", quantity: 5 });
+    assert.deepEqual(given.skippedNotAccepted.map((entry) => entry.templateId), ["SPICESAND"]);
+    assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before, "a refused item must write nothing");
   });
 });
 

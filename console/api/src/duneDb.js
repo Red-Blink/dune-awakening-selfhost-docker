@@ -11895,10 +11895,20 @@ function maxStackSizeForTemplate(templateId) {
 // (every other container, and anything the Console cannot prove the game
 // refuses -- see typedContainerRules.js, which fails open). Whether the game keeps or
 // removes an item the database wrote into a restricted container is unverified.
+// The catalog lookup ignores case, like the engine and the database do: a case variant of a catalogued id is that
+// item, not an unknown one, so a tagged rule cannot let it through by failing open.
+let catalogLowerIds = null;
+function catalogKnowsItemId(id) {
+  const metadata = adminItemMetadata();
+  if (metadata.has(id)) return true;
+  if (!catalogLowerIds) catalogLowerIds = new Set([...metadata.keys()].map((key) => key.toLowerCase()));
+  return catalogLowerIds.has(id.toLowerCase());
+}
+
 function notAcceptedEntry(buildingType, templateId, typeName = "") {
   const id = String(templateId || "");
   const metadata = adminItemMetadata();
-  if (containerAcceptsItem(buildingType, id, undefined, { unknownItem: !metadata.has(id) }).accepted) return null;
+  if (containerAcceptsItem(buildingType, id, undefined, { unknownItem: !catalogKnowsItemId(id) }).accepted) return null;
   const name = metadata.get(id)?.name || id;
   const container = typeName || "this container";
   return { templateId: id, name, reason: `${name} is not on the allowed-item list of ${container}.` };

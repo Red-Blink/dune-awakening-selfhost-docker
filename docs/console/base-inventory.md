@@ -782,12 +782,14 @@ container). Give, Give Multiple, Fill, and **Add Item to Container** check the i
 standalone Storage tab's Give and Fill run the same check, looking the container's building type up by its
 actor id; a vehicle has no building type and is never restricted.
 
+- **Mineral Vault (Ore):** accepts 15 listed ids and the 14 items with the game tag `Items.RawResources.Metal`. It requires a verified match and refuses uncatalogued ids.
 - **Rules file:** per container, a list of item `ids` and gameplay `tags`; `tagMembers` lists the catalog
   items (`runtime/data/admin-items.json`) that carry each tag or a child of it. Ids compare
   case-insensitively. The file is read once and cached for the life of the Console process.
 - **Fails open** where the Console cannot prove the game refuses the item: an unreadable rules file (logged
   as a warning; every container accepts everything), a tag with no `tagMembers` entry, or an item id outside
-  the catalog on a container that lists a tag.
+  the catalog on a tagged container that permits uncatalogued items. Item ids are compared ignoring case, so a
+  case variant of a catalogued id follows that item's rule.
 - **Response:** a refused item is reported in `skippedNotAccepted: [{ templateId, name, reason }]`, with
   `ok: true` and nothing changed. A single-item Give/Fill/Add returns `given: 0` (Give/Fill) and a
   "was not given/filled/added ... Nothing was changed." `message`; Give Multiple skips the refused rows

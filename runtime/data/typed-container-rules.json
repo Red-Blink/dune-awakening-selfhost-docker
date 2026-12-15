@@ -1,5 +1,5 @@
 {
-  "description": "Which items the six type-restricted storage containers of game 1.6.0 accept. Ids and tag names only, derived from the game's DT_ItemTableContainerItems table (issue 1418) and the gameplay tags (StaticData.ItemTags) on the rows of the 1.6.0 base item tables; no game dump. A container accepts an item whose id is in ids, or whose id is a member of one of its tags. tagMembers lists, per tag, every catalog item (runtime/data/admin-items.json) that carries the tag or a child of it (Items.Ammo.Light counts as Items.Ammo). Game items the Console catalog does not know are not listed; the Console fails open for an item id outside the catalog on a container that lists a tag. A tag without an entry in tagMembers is unresolved and also fails open; none is unresolved at present.",
+  "description": "Which items the six type-restricted storage containers of game 1.6.0 accept (the container table is the same in both 1.6.0 patches). Ids and tag names only, derived from the game's DT_ItemTableContainerItems table (issue 1418) and the gameplay tags (StaticData.ItemTags) on the rows of the 1.6.0 base item tables; no game dump. A container accepts an item whose id is in ids, or whose id is a member of one of its tags. tagMembers lists, per tag, every catalog item (runtime/data/admin-items.json) that carries the tag or a child of it (Items.Ammo.Light counts as Items.Ammo). Tagged containers allow uncatalogued item IDs by default. The Mineral Vault requires a listed item ID or a verified metal tag match. A tag without an entry in tagMembers is unresolved and also fails open; none is unresolved at present.",
   "containers": {
     "SchematicContainer_Placeable": {
       "ids": [],
@@ -23,7 +23,8 @@
         "Deuterium",
         "ChromiumIngot"
       ],
-      "tags": []
+      "tags": ["Items.RawResources.Metal"],
+      "allowUnknownItems": false
     },
     "SandContainer_Placeable": {
       "ids": ["SpiceSand", "SpiceResidue", "FlourSand", "MelangeSpice"],
@@ -830,6 +831,22 @@
       "Napalm",
       "RocketAmmo",
       "WeldingMaterial"
+    ],
+    "Items.RawResources.Metal": [
+      "AzuriteOre",
+      "BauxiteOre",
+      "ChromiumMass",
+      "ChromiumScraps",
+      "DolomiteRock",
+      "JasmiumCrystal",
+      "MagnetiteOre",
+      "ScrapAluminum",
+      "ScrapDuraluminum",
+      "ScrapIron",
+      "ScrapMetal",
+      "ScrapPlastanium",
+      "ScrapSteel",
+      "T6ResourceA"
     ]
   }
 }
