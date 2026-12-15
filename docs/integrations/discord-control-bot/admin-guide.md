@@ -54,8 +54,7 @@ their role from `DISCORD_CONSOLE_ADMIN_ROLE_IDS`, they keep whatever access
 this table's mapping still grants them until you *also* update it here — and
 the reverse holds too. If an operator's role assignments change (someone is
 demoted, someone leaves), update **both** mappings, not just the one you
-happen to be looking at. (Tracked as
-[dune-awakening-selfhost-docker#620](https://github.com/Project-Arrakis/dune-awakening-selfhost-docker/issues/620).)
+happen to be looking at. (Known limitation.)
 
 For local smoke tests, placeholder values are acceptable as long as both processes use the same values.
 
