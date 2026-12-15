@@ -131,7 +131,7 @@ test("a failed re-read of the player's state after the plan refuses the set, gra
   await assert.doesNotReject(() => run(rigged));
   assert.equal(rigged.calls.grants.length, 0);
   assert.equal(rigged.calls.json.length, 1);
-  assert.equal(rigged.calls.json[0].status, 400);
+  assert.equal(rigged.calls.json[0].status, 503);
   assert.equal(rigged.calls.json[0].payload.ok, false);
   assert.deepEqual(rigged.calls.json[0].payload.results, []);
   assert.match(rigged.calls.json[0].payload.error, /online state could not be read.*Nothing was granted/);
@@ -157,7 +157,8 @@ test("a failed re-read keeps the error's own status, and answers 503 when it has
 // A character recreated between the two reads has a new actor id: the set is planned again against it, so no item is
 // written to the old actor.
 test("a changed actor id after the plan re-plans the set and grants to the new actor", async () => {
-  const rigged = rig({ body: { items: [good(0), good(1)] }, actorIds: [7001, 7002] });
+  const plain = (n) => ({ itemId: HANNIVAR[n], quantity: 1, quality: 5 });
+  const rigged = rig({ body: { items: [plain(0), plain(1)] }, actorIds: [7001, 7002] });
   await run(rigged);
   assert.equal(rigged.calls.json[0].status, 200);
   assert.deepEqual(rigged.calls.grants.map((grant) => grant.target.actorId), [7002, 7002]);
