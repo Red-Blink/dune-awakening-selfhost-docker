@@ -212,12 +212,14 @@ The picker (`augmentEligibility.ts`) reads the same three sources in the same or
 
 A Give Multiple Items request is checked as a whole before any item is granted. Every refusal that can be known
 before a write refuses the whole set (HTTP 400 `{ ok: false, error, failedIndex, results: [] }`, naming the item,
-nothing granted): an item name that is unknown or ambiguous, an event cosmetic, a Grade 0 physical schematic for an
+nothing granted): an item name that is unknown or ambiguous (an unknown item id is not checked up front: it is written as it is, and a failure there is a write-time refusal), an event cosmetic, a Grade 0 physical schematic for an
 offline player, a graded or augmented item with no database actor ID, a bad item grade or augment grade, an augment
 that does not fit the item, and an augmented item for an online player. A refusal that only the write itself finds
 (a full inventory, a database error) can still happen after the items before it were granted: the answer is then
 HTTP 207 with one result per item. The set is not one database transaction. The player's online state is read when the
-request starts, again after the check and again before each augmented database grant. A player who comes online before
+request starts, again after the check and again before each augmented database grant (items without augments are not
+re-read). If the read after the check fails, the set is refused whole with the error's own status (404 when the player
+is gone, otherwise 503) and no `failedIndex`. A player who comes online before
 the first grant makes the whole set refuse; one who comes online during the set stops the augmented items after that
 point (each is reported as not granted, answer 207). A set that used to grant its valid items and fail one item with 207
 is now refused whole with 400.

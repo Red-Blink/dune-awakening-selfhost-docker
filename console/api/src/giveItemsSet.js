@@ -60,13 +60,16 @@ export function planPlayerItemGrant(ctx, playerId, item, target) {
 // grant(playerId, item, target, plan) does one write. redact cleans an error message for the response.
 // refreshTarget() (optional) reads the player's grant target again: once after the plan, and again before each
 // database grant of an augmented item, because a player who logs in during a long set must not receive augmented
-// items while online. A change seen after the plan re-plans the whole set, so it is still all-or-nothing.
+// items while online. Items without augments are not re-read: a player who logs in during the set still receives them
+// through the database grant, as before this change. A change of online state or actor id seen after the plan re-plans the whole set, so it is still
+// all-or-nothing.
 export async function runGiveItemsSet({ ctx, playerId, items, target, grant, redact = (message) => message, refreshTarget = null }) {
   const planAll = (current) => {
     const plans = [];
     for (const [index, item] of items.entries()) {
       try {
         const plan = planPlayerItemGrant(ctx, playerId, item, current);
+        // preflightItemAugments also checks the augments against the item; its online check repeats the one in the plan.
         if (plan.payload.augments.length > 0 || plan.hasExplicitGrade) {
           preflightItemAugments([{ index, templateId: plan.resolved.itemId || "", augments: item.augments, quality: item.quality ?? item.grade, augmentQuality: item.augmentQuality }], { targetOnline: !ctx.mockMode && Boolean(current.online) });
         }
@@ -89,10 +92,12 @@ export async function runGiveItemsSet({ ctx, playerId, items, target, grant, red
       fresh = await refreshTarget();
     } catch (error) {
       // Nothing has been granted yet, so the set is refused whole and the caller audits it like any other refusal.
+      // A read that failed because the player is gone keeps its own status; any other failure is a server fault.
       const message = redact(`The player's online state could not be read (${error?.message || "database error"}), so the set was refused. Nothing was granted.`);
-      return { status: 400, refused: true, error: message, body: { ok: false, error: message, results: [] }, results: [] };
+      const status = Number.isInteger(error?.statusCode) ? error.statusCode : 503;
+      return { status, refused: true, error: message, body: { ok: false, error: message, results: [] }, results: [] };
     }
-    if (Boolean(fresh?.online) !== Boolean(current.online)) {
+    if (Boolean(fresh?.online) !== Boolean(current.online) || String(fresh?.actorId ?? "") !== String(current.actorId ?? "")) {
       current = fresh;
       planned = planAll(current);
       if (planned.refusal) return planned.refusal;
