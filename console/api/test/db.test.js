@@ -1,5 +1,6 @@
 import test, { beforeEach } from "node:test";
 import { supportsStoredVehicleDelete } from "../src/duneDb.js";
+import * as duneDbNamespace from "../src/duneDb.js";
 import { journeyCards } from "../src/duneDb/journeyProgress.js";
 import { researchDisplayName } from "../src/duneDb/presentation.js";
 import { researchTabKeys } from "../src/duneDb/researchWaterDisciplineTab.js";
@@ -7855,6 +7856,104 @@ test("alias-only clothing still rejects an incompatible augment, a third augment
     () => giveItemToPlayer(db(), 123, { templateId: "ExplorationSuit_Choam_06_Unique_Nonexistent", quantity: 1, quality: 5, augments: [FUR_FILLED_LAYER] }),
     /Cannot apply T6_Augment_Ch5_Armor1 to ExplorationSuit_Choam_06_Unique_Nonexistent/
   );
+});
+
+// Atomicity: a rejected augment must never leave a partial result -- no item without the augments the
+// operator asked for, and no half of a set.
+const writeCalls = (calls) => calls.filter((call) => /^\s*(insert|update|delete)\b/i.test(call.text));
+
+test("a rejected augment on a single give writes nothing", async () => {
+  const mask = ALIAS_ONLY_CLOTHING[0];
+  const calls = [];
+  await assert.rejects(
+    () => giveItemToPlayer(aliasOnlyGrantDb(calls, mask), 123, { templateId: mask, quantity: 1, quality: 5, augments: ["T6_Augment_Melee1"], augmentQuality: 5 }),
+    /Cannot apply T6_Augment_Melee1 to ExplorationSuit_Choam_06_Unique_Mask/
+  );
+  assert.deepEqual(writeCalls(calls), []);
+});
+
+test("a base container batch with one rejected augment gives none of the four pieces", async () => {
+  const calls = [];
+  const db = fakeMutationDb(calls, {
+    storageRows: [{ id: 7, actor_id: 222, max_item_count: 30, max_item_volume: 0 }],
+    countRows: [{ count: 1 }],
+    insertedRowsSequence: ALIAS_ONLY_CLOTHING.map((template_id, index) => ({ id: 601 + index, template_id, stack_size: 1, quality_level: 5, position_index: 2 + index, inventory_id: 7 }))
+  });
+  const items = ALIAS_ONLY_CLOTHING.map((templateId, index) => ({
+    templateId,
+    quantity: 1,
+    quality: 5,
+    augments: index === 2 ? ["T6_Augment_Melee1"] : [FUR_FILLED_LAYER, THERMAL_LAYER],
+    augmentQuality: 5
+  }));
+  await assert.rejects(() => giveMultipleItemsToBaseContainer(db, 16836, 42, { items }), /Cannot apply T6_Augment_Melee1 to ExplorationSuit_Choam_06_Unique_Boots/);
+  assert.deepEqual(writeCalls(calls), []);
+  assert.equal(calls.filter((call) => call.text === "begin").length, 0, "no transaction is even opened");
+});
+
+// The give-items route grants one item at a time, so it needs its own up-front check over the whole request.
+test("preflightItemAugments accepts a set whose every augment is valid", () => {
+  assert.equal(typeof duneDbNamespace.preflightItemAugments, "function", "duneDb must export preflightItemAugments");
+  assert.doesNotThrow(() => duneDbNamespace.preflightItemAugments(
+    ALIAS_ONLY_CLOTHING.map((templateId, index) => ({ index, templateId, augments: [FUR_FILLED_LAYER, THERMAL_LAYER] }))
+  ));
+});
+
+test("preflightItemAugments refuses the whole set and names the item that fails", () => {
+  assert.equal(typeof duneDbNamespace.preflightItemAugments, "function", "duneDb must export preflightItemAugments");
+  const entries = ALIAS_ONLY_CLOTHING.map((templateId, index) => ({ index, templateId, augments: index === 2 ? ["T6_Augment_Melee1"] : [FUR_FILLED_LAYER] }));
+  assert.throws(
+    () => duneDbNamespace.preflightItemAugments(entries),
+    (error) => /Item 3 \(ExplorationSuit_Choam_06_Unique_Boots\)/.test(error.message)
+      && /Cannot apply T6_Augment_Melee1/.test(error.message)
+      && error.itemIndex === 2
+  );
+});
+
+test("preflightItemAugments refuses augmented items for an online player and ignores items without augments", () => {
+  assert.equal(typeof duneDbNamespace.preflightItemAugments, "function", "duneDb must export preflightItemAugments");
+  assert.throws(
+    () => duneDbNamespace.preflightItemAugments([{ index: 0, templateId: ALIAS_ONLY_CLOTHING[0], augments: [FUR_FILLED_LAYER] }], { targetOnline: true }),
+    /offline/i
+  );
+  assert.doesNotThrow(() => duneDbNamespace.preflightItemAugments(
+    [{ index: 0, templateId: "AnythingAtAll", augments: [] }, { index: 1, templateId: "AnythingElse" }],
+    { targetOnline: true }
+  ));
+});
+
+// A malformed augment id, an out-of-range item grade or an out-of-range augment grade on a
+// later item must also refuse the whole set and name the item, not leave the earlier items granted.
+test("preflightItemAugments names the item when an augment id is malformed", () => {
+  assert.equal(typeof duneDbNamespace.preflightItemAugments, "function");
+  assert.throws(
+    () => duneDbNamespace.preflightItemAugments([
+      { index: 0, templateId: ALIAS_ONLY_CLOTHING[0], augments: [FUR_FILLED_LAYER] },
+      { index: 1, templateId: ALIAS_ONLY_CLOTHING[1], augments: ["invalid augment id"] }
+    ]),
+    (error) => /Item 2 \(ExplorationSuit_Choam_06_Unique_Gloves\)/.test(error.message) && error.itemIndex === 1
+  );
+});
+
+test("preflightItemAugments refuses an out-of-range augment grade or item grade before any item is granted", () => {
+  assert.equal(typeof duneDbNamespace.preflightItemAugments, "function");
+  const valid = { index: 0, templateId: ALIAS_ONLY_CLOTHING[0], augments: [FUR_FILLED_LAYER], augmentQuality: 5, quality: 5 };
+  assert.doesNotThrow(() => duneDbNamespace.preflightItemAugments([valid, { ...valid, index: 1 }]));
+  for (const [patch, message] of [
+    [{ augmentQuality: 0 }, /Expected augment grade 1-5/],
+    [{ augmentQuality: 6 }, /Expected augment grade 1-5/],
+    [{ augmentQuality: 2.5 }, /Expected augment grade 1-5/],
+    [{ quality: 6 }, /Expected item grade 0-5/],
+    [{ quality: -1 }, /Expected item grade 0-5/]
+  ]) {
+    assert.throws(
+      () => duneDbNamespace.preflightItemAugments([valid, { ...valid, index: 1, ...patch }]),
+      (error) => /Item 2 /.test(error.message) && message.test(error.message) && error.itemIndex === 1,
+      JSON.stringify(patch)
+    );
+  }
+  // An item without augments is still checked for its grades, because the per-item grant would reject it later.
+  assert.throws(() => duneDbNamespace.preflightItemAugments([valid, { index: 1, templateId: "SpiceSand", quality: 9 }]), /Item 2 .*Expected item grade 0-5/);
 });
 
 test("player give-item with grade zero augments requires offline", async () => {

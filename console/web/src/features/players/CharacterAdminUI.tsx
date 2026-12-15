@@ -70,6 +70,7 @@ export const PLAYER_ADMIN_SKILL_TREES: Record<string, { tree: string; cards: Ski
 };
 
 type StarterSkillPreset = { label: string; modules: { id: string; level: number }[] };
+type QueuedGiveItem = { itemName?: string; itemId?: string; image?: string; category?: string; source?: string; stackSize?: number; quantity: number; durability?: number; quality?: number; grade?: number; augments?: string[]; augmentQuality?: number };
 type JourneyRow = { id: string; name: string; rawName: string; category: string; depth: number; parentId: string; dependency?: string; status: string; complete: boolean; readOnly?: boolean; revealed?: boolean; pendingReward?: boolean; tags?: number; state?: number | null };
 type CurrencyOption = { id: number; label: string };
 
@@ -154,8 +155,8 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   const [playerAdmin_itemName, playerAdmin_setItemName] = useState("");
   const [playerAdmin_itemId, playerAdmin_setItemId] = useState("");
   const [playerAdmin_augmentGradeValue, playerAdmin_setAugmentGradeValue] = useState("1");
-  const [playerAdmin_multiList, playerAdmin_setMultiList] = useState<{ itemName?: string; itemId?: string; image?: string; category?: string; source?: string; stackSize?: number; quantity: number; durability?: number; quality?: number; grade?: number; augments?: string[]; augmentQuality?: number }[]>([]);
-  const [playerAdmin_itemEditIndex, playerAdmin_setItemEditIndex] = useState<number | null>(null);
+  const [playerAdmin_multiList, playerAdmin_setMultiList] = useState<QueuedGiveItem[]>([]);
+  const [playerAdmin_editedItem, playerAdmin_setEditedItem] = useState<QueuedGiveItem | null>(null);
   const [playerAdmin_itemEditDraft, playerAdmin_setItemEditDraft] = useState({ quantity: "1", grade: "0", augmentGrade: "1" });
   const [playerAdmin_selectedAugments, playerAdmin_setSelectedAugments] = useState<string[]>([]);
   const [playerAdmin_augmentCatalog, playerAdmin_setAugmentCatalog] = useState<{ id: string; name: string }[]>([]);
@@ -393,7 +394,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   function playerAdmin_resetGiveDrafts() {
     playerAdmin_chooseItem(null);
     playerAdmin_setMultiList([]);
-    playerAdmin_setItemEditIndex(null);
+    playerAdmin_setEditedItem(null);
     playerAdmin_setItemEditDraft({ quantity: "1", grade: "0", augmentGrade: "1" });
   }
   useEffect(() => {
@@ -441,25 +442,22 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
   function playerAdmin_editQueuedItem(index: number) {
     const item = playerAdmin_multiList[index];
     if (!item) return;
-    playerAdmin_setItemEditIndex(index);
+    playerAdmin_setEditedItem(item);
     playerAdmin_setItemEditDraft({ quantity: String(item.quantity ?? 1), grade: String(itemGrade(item)), augmentGrade: String(item.augmentQuality ?? 1) });
   }
-  function playerAdmin_saveQueuedItem(index: number) {
+  function playerAdmin_saveQueuedItem() {
     // An invalid quantity is not saved (the Save button is disabled and the error is shown).
     if (!playerAdmin_editQuantity.ok) return;
     const editedQuantity = playerAdmin_editQuantity.value;
-    playerAdmin_setMultiList((current) => current.map((item, itemIndex) => {
-      if (itemIndex !== index) return item;
+    playerAdmin_setMultiList((current) => current.map((item) => {
+      if (item !== playerAdmin_editedItem) return item;
       const augmentQuality = item.augments?.length ? playerAdmin_augmentGrade(playerAdmin_itemEditDraft.augmentGrade) : undefined;
       return { ...item, quantity: editedQuantity, quality: playerAdmin_effectiveGrade(playerAdmin_itemEditDraft.grade, item), augmentQuality, durability: undefined };
     }));
-    playerAdmin_setItemEditIndex(null);
+    playerAdmin_setEditedItem(null);
     playerAdmin_giveForm.touch();
   }
-  // One give at a time. The form (item, quantity, grade, queued list) goes back to its defaults only
-  // when the grant succeeded; after a failure everything stays so it can be fixed or retried.
-  // Items queued or chosen while the request is running belong to the next give: they stay, and only the
-  // items that were sent leave the queue.
+  // Keep later edits and remove confirmed deliveries from the submitted queue.
   async function playerAdmin_giveMultipleItems() {
     const sent = playerAdmin_selectedGrantItems;
     let draftUnchanged = true;
@@ -498,12 +496,33 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
     const actionLabel = isSingleSelectedItemGrant ? "Give Item" : "Give Multiple Items";
     const hasAugmentedGrant = items.some((item) => item.augments?.length);
     const successText = `${items.length} item entr${items.length === 1 ? "y was" : "ies were"} granted to ${playerName}.${hasAugmentedGrant && playerAdmin_isOnline ? " Augments were saved; relog may be required before the slots appear in-game." : ""}`;
+    let deliveredSummary = "";
     return playerAdmin_runAction(
       "giveMultiple",
       `Granting ${items.length} item entr${items.length === 1 ? "y" : "ies"} to ${playerName}`,
       async () => {
         const result = await playersApi.giveItems(grantTargetId, items.map((item) => ({ itemName: item.itemName, itemId: item.itemId, quantity: item.quantity, quality: itemGrade(item), durability: grantItemDurability(), augments: item.augments || [], augmentQuality: item.augments?.length ? playerAdmin_augmentGrade(item.augmentQuality) : undefined })));
-        if (!result.ok) throw new Error(playerAdmin_bulkItemFailure(result.results));
+        if (!result.ok) {
+          const delivered = new Map<QueuedGiveItem, number>();
+          for (const row of result.results) {
+            const item = typeof row.index === "number" && Number.isInteger(row.index) ? items[row.index] : undefined;
+            if (!item || row.ok !== true) continue;
+            const given = (row.result as { given?: unknown } | undefined)?.given;
+            const quantity = typeof given === "number" && Number.isInteger(given) ? Math.min(given, item.quantity) : item.quantity;
+            if (quantity > 0) delivered.set(item, quantity);
+          }
+          if (delivered.size) {
+            playerAdmin_setMultiList((current) => current.flatMap((item) => {
+              const given = delivered.get(item);
+              if (given === undefined) return [item];
+              return given < item.quantity ? [{ ...item, quantity: item.quantity - given }] : [];
+            }));
+            const deliveredItems = [...delivered].map(([item, quantity]) => `${quantity.toLocaleString()} × ${catalogItemName(item)}`).join(", ");
+            deliveredSummary = `Granted ${deliveredItems}.`;
+            await playerAdmin_loadInventoryRows();
+          }
+          throw new Error(playerAdmin_bulkItemFailure(result.results));
+        }
         await playerAdmin_loadInventoryRows();
         // Preserve the route's top-level partial-delivery message. Without
         // returning the response, playerAdmin_runAction receives undefined
@@ -514,7 +533,7 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
       successText,
       { actionType: actionLabel, target: playerName, amount: String(items.length) },
       "success",
-      (error) => playerAdmin_friendlyFailure(error, "Give Items", playerName)
+      (error) => [deliveredSummary, playerAdmin_friendlyFailure(error, "Give Items", playerName)].filter(Boolean).join(" ")
     );
   }
   function normalizeSkillSchool(value: string) {
@@ -1443,8 +1462,8 @@ export function CharacterAdminUI({ detail, fallback, dbPlayerId, actionPlayerId,
         </div>)}
          <div className={`playerAdmin_toggle ${playerAdmin_openToggles.give_items ? "open" : ""}`}><button className="playerAdmin_toggleHeader" onClick={() => playerAdmin_toggle("give_items")}>{playerAdmin_openToggles.give_items ? <ChevronUp size={18} /> : <ChevronDown size={18} />}<span>Give Items</span></button>{playerAdmin_openToggles.give_items && <div className="playerAdmin_toggleBody"><div className="playerAdmin_section"><ItemCatalogSelector selected={playerAdmin_selectedItem} onSelect={playerAdmin_chooseItem} /><div className="playerAdmin_itemActionStack"><div className="playerAdmin_itemInputLine"><span className="playerAdmin_actionLabel playerAdmin_itemSelectedLabel">Selected Item</span><label className="playerAdmin_itemNumberField">Quantity<input className="package-item-quantity-input" type="number" min="1" step="1" aria-invalid={Boolean(playerAdmin_selectedItem && playerAdmin_giveForm.quantityError)} value={playerAdmin_quantity} onChange={(event) => playerAdmin_setQuantity(event.target.value)} /></label><label className="playerAdmin_itemNumberField">Grade<ItemGradeSelect value={playerAdmin_grade} minGrade={catalogItemMinimumGrade(playerAdmin_selectedItem)} onChange={playerAdmin_setGrade} /></label>{playerAdmin_filteredAugments.length > 0 && <><div className="playerAdmin_itemNumberField"><span>Augments</span><AugmentDropdown options={playerAdmin_displayAugments} value={playerAdmin_selectedAugments} maxSelected={playerAdmin_augmentLimit(playerAdmin_itemName, playerAdmin_itemId, playerAdmin_selectedItem?.category, playerAdmin_selectedItem?.source)} onChange={(selected) => playerAdmin_setSelectedAugments(selected.slice(0, playerAdmin_augmentLimit(playerAdmin_itemName, playerAdmin_itemId, playerAdmin_selectedItem?.category, playerAdmin_selectedItem?.source)))} /></div><label className="playerAdmin_itemNumberField">Aug. Grade<ItemGradeSelect value={playerAdmin_augmentGradeValue} minGrade={1} disabled={playerAdmin_selectedAugments.length === 0} emptyWhenDisabled onChange={playerAdmin_setAugmentGradeValue} /></label></>}<div className="playerAdmin_actionRow playerAdmin_itemActionRow"><button disabled={!playerAdmin_canGiveSelectedItems || playerAdmin_actionResult?.pending || playerAdmin_giveForm.submitting} onClick={() => void playerAdmin_giveMultipleItems()}>{playerAdmin_multiList.length ? "Give Package" : "Give Item"}</button><button disabled={!playerAdmin_selectedItem || Boolean(playerAdmin_giveForm.quantityError)} onClick={playerAdmin_addSelectedItem}>Add Item</button><InlineActionResult result={playerAdmin_actionResult} resultKey="giveMultiple" /></div></div>{playerAdmin_augmentUnavailable && playerAdmin_filteredAugments.length === 0 && <p className="action-help-note" role="status">{playerAdmin_augmentUnavailable}</p>}{playerAdmin_selectedItem && playerAdmin_giveForm.quantityError && <p className="danger-note" role="alert">{playerAdmin_giveForm.quantityError}</p>}<p className="action-help-note">Grade 0 items and Grade 0 physical schematics use the live grant path and require the player to be online. Item Grades 1-5, ranked schematics, standalone augments, and pre-augmented items use database grants; relog after granting to an online player.</p></div>
           {playerAdmin_multiList.length ? <div className="table-wrap package-items-table playerAdmin_itemsTable"><table><thead><tr><th>Preview</th><th>Item Name</th><th>Item ID</th><th>Quantity</th><th>Grade</th><th>Augments</th><th>Aug. Grade</th><th>Actions</th></tr></thead><tbody>{playerAdmin_multiList.map((item, index) => {
-            const editing = playerAdmin_itemEditIndex === index;
-            return <tr key={`${item.itemName || item.itemId}-${index}`}><td><PackageItemPreview item={item} /></td><td>{catalogItemName(item)}</td><td>{catalogItemId(item)}</td><td>{editing ? <input className="package-item-quantity-input" type="number" min="1" value={playerAdmin_itemEditDraft.quantity} onChange={(event) => playerAdmin_setItemEditDraft({ ...playerAdmin_itemEditDraft, quantity: event.target.value })} /> : item.quantity}</td><td>{editing ? <ItemGradeSelect value={playerAdmin_itemEditDraft.grade} minGrade={catalogItemMinimumGrade(item)} onChange={(grade) => playerAdmin_setItemEditDraft({ ...playerAdmin_itemEditDraft, grade })} /> : itemGrade(item)}</td><td style={{ fontSize: "11px" }}><span className="package-augment-summary">{(item.augments && item.augments.length > 0) ? item.augments.map((augId) => { const found = playerAdmin_augmentCatalog.find((a) => a.id === augId); return found ? found.name : augId; }).join(", ") : "—"}</span></td><td>{item.augments?.length ? (editing ? <ItemGradeSelect value={playerAdmin_itemEditDraft.augmentGrade} minGrade={1} onChange={(augmentGrade) => playerAdmin_setItemEditDraft({ ...playerAdmin_itemEditDraft, augmentGrade })} /> : (item.augmentQuality ?? 1)) : "—"}</td><td className="package-actions-cell"><div className="service-actions">{editing ? <><button disabled={!playerAdmin_editQuantity.ok} onClick={() => playerAdmin_saveQueuedItem(index)}>Save</button><button onClick={() => playerAdmin_setItemEditIndex(null)}>Cancel</button></> : <button onClick={() => playerAdmin_editQueuedItem(index)}>Edit</button>}<button className="danger" onClick={() => { playerAdmin_giveForm.touch(); playerAdmin_setMultiList(playerAdmin_multiList.filter((_, itemIndex) => itemIndex !== index)); }}>Remove</button></div></td></tr>;
+            const editing = playerAdmin_editedItem === item;
+            return <tr key={`${item.itemName || item.itemId}-${index}`}><td><PackageItemPreview item={item} /></td><td>{catalogItemName(item)}</td><td>{catalogItemId(item)}</td><td>{editing ? <input className="package-item-quantity-input" type="number" min="1" value={playerAdmin_itemEditDraft.quantity} onChange={(event) => playerAdmin_setItemEditDraft({ ...playerAdmin_itemEditDraft, quantity: event.target.value })} /> : item.quantity}</td><td>{editing ? <ItemGradeSelect value={playerAdmin_itemEditDraft.grade} minGrade={catalogItemMinimumGrade(item)} onChange={(grade) => playerAdmin_setItemEditDraft({ ...playerAdmin_itemEditDraft, grade })} /> : itemGrade(item)}</td><td style={{ fontSize: "11px" }}><span className="package-augment-summary">{(item.augments && item.augments.length > 0) ? item.augments.map((augId) => { const found = playerAdmin_augmentCatalog.find((a) => a.id === augId); return found ? found.name : augId; }).join(", ") : "—"}</span></td><td>{item.augments?.length ? (editing ? <ItemGradeSelect value={playerAdmin_itemEditDraft.augmentGrade} minGrade={1} onChange={(augmentGrade) => playerAdmin_setItemEditDraft({ ...playerAdmin_itemEditDraft, augmentGrade })} /> : (item.augmentQuality ?? 1)) : "—"}</td><td className="package-actions-cell"><div className="service-actions">{editing ? <><button disabled={!playerAdmin_editQuantity.ok} onClick={() => playerAdmin_saveQueuedItem()}>Save</button><button onClick={() => playerAdmin_setEditedItem(null)}>Cancel</button></> : <button onClick={() => playerAdmin_editQueuedItem(index)}>Edit</button>}<button className="danger" onClick={() => { playerAdmin_giveForm.touch(); playerAdmin_setMultiList(playerAdmin_multiList.filter((_, itemIndex) => itemIndex !== index)); }}>Remove</button></div></td></tr>;
           })}</tbody></table></div> : null}
         </div></div>}</div>
         {playerAdmin_toggleBox("character_inventory", `Inventory (${playerAdmin_inventoryAllRows.length})`, <><div className="playerAdmin_invGroupTabs" role="group" aria-label="Inventory type"><button type="button" className={`playerAdmin_invGroupTab ${playerAdmin_inventoryGroup === "backpack" ? "active" : ""}`} aria-pressed={playerAdmin_inventoryGroup === "backpack"} onClick={() => playerAdmin_setInventoryGroup("backpack")}>Backpack <span className="playerAdmin_invGroupCount">{playerAdmin_backpackRows.length}</span></button><button type="button" className={`playerAdmin_invGroupTab ${playerAdmin_inventoryGroup === "character" ? "active" : ""}`} aria-pressed={playerAdmin_inventoryGroup === "character"} onClick={() => playerAdmin_setInventoryGroup("character")}>Character <span className="playerAdmin_invGroupCount">{playerAdmin_characterGearRows.length}</span></button><button type="button" className={`playerAdmin_invGroupTab ${playerAdmin_inventoryGroup === "loadout" ? "active" : ""}`} aria-pressed={playerAdmin_inventoryGroup === "loadout"} onClick={() => playerAdmin_setInventoryGroup("loadout")}>Loadout <span className="playerAdmin_invGroupCount">{playerAdmin_loadoutRows.length}</span></button><button type="button" className={`playerAdmin_invGroupTab ${playerAdmin_inventoryGroup === "schematics" ? "active" : ""}`} aria-pressed={playerAdmin_inventoryGroup === "schematics"} onClick={() => playerAdmin_setInventoryGroup("schematics")}>Unique schematics <span className="playerAdmin_invGroupCount">{playerAdmin_schematicRows.length}</span></button></div><div className="playerAdmin_boxHeaderLine playerAdmin_filterHeaderLine"><p>A relog is required to see the change.</p><div className="playerAdmin_filterToolsRow">{playerAdmin_inventoryFilterTerms.length ? <span className="playerAdmin_note">{playerAdmin_filteredInventoryRows.length} of {playerAdmin_inventoryGroupRows.length}</span> : null}<input className="playerAdmin_filterTextInput" value={playerAdmin_inventoryFilter} onChange={(event) => playerAdmin_setInventoryFilter(event.target.value)} placeholder="Filter by name, item ID, or template" aria-label="Filter Inventory" />{playerAdmin_inventoryFilter && <button type="button" onClick={() => playerAdmin_setInventoryFilter("")}>Clear</button>}</div></div><PlayerDetailTab playerId={dbPlayerId} data={playerAdmin_inventoryData} rows={playerAdmin_filteredInventoryRows} variant={playerAdmin_inventoryGroup === "schematics" ? "schematics" : "standard"} emptyMessage={playerAdmin_inventoryFilterTerms.length ? "No inventory items match this filter." : "No inventory items were found."} onReload={playerAdmin_loadInventoryRows} onError={onError} confirmAction={confirmAction} formatMutationResult={formatMutationResult} playerIsOnline={playerAdmin_isOnline} onActionLog={(actionType, target, amount, notes) => playerAdmin_addLog(actionType, target, amount, notes)} /></>)}

@@ -82,6 +82,7 @@ Pick an item from the catalog, set Quantity and Grade, and for gear that takes a
 - Grade 0 items and Grade 0 physical schematics use the live path: player online.
 - Item Grades 1-5, ranked schematics and standalone augments use a database grant and work offline; relog after granting to an online player.
 - Pre-augmented items require the player to be offline. See [PRE-AUGMENTED-GEAR.md](PRE-AUGMENTED-GEAR.md).
+- Give Multiple Items checks the whole set first: if any item is refused (for example an augment that does not fit), nothing is granted and the answer names the item. See [PRE-AUGMENTED-GEAR.md](PRE-AUGMENTED-GEAR.md).
 
 ### Inventory
 

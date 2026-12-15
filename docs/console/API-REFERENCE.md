@@ -320,7 +320,7 @@ Player rows include `total_playtime_seconds`. The console samples `player_state.
 | Method | Route | Description | Parameters |
 |--------|-------|-------------|------------|
 | POST | `/api/players/{playerId}/give-item` | Give item by name | `itemName`, `quantity?` (integer 1-1000000, default 1), `quality?` or `grade?` (integer 0-5), `augments?` (array, max 20; player must be offline), `augmentQuality?` (integer 1-5, default 1) |
-| POST | `/api/players/{playerId}/give-items` | Give multiple items | `items[]` (1-25 entries, each as give-item or give-item-id), `historyScope?` (`admin-tools` records Admin Tools history), `historyFriendly?` (history label). Without `items` the legacy bundle grant runs, taking `template?` (only `scout-ornithopter-mk6`) |
+| POST | `/api/players/{playerId}/give-items` | Give multiple items | `items[]` (1-25 entries, each as give-item or give-item-id), `historyScope?` (`admin-tools` records Admin Tools history), `historyFriendly?` (history label). Without `items` the legacy bundle grant runs, taking `template?` (only `scout-ornithopter-mk6`). A set with a refusal known before any write answers 400 `{ ok, error, failedIndex, results: [] }` and grants nothing; a write-time failure answers 207 with one result per item |
 | POST | `/api/players/{playerId}/give-item-id` | Give item by template ID | `itemId`, `quantity?` (integer 1-1000000, default 1), `quality?` or `grade?` (integer 0-5), `augments?` (array, max 20; player must be offline), `augmentQuality?` (integer 1-5, default 1) |
 | POST | `/api/players/{playerId}/add-xp` | Add XP | `amount` (integer 1-100000000) |
 | POST | `/api/players/{playerId}/set-skill-points` | Set skill points | `points` (integer 0-100000; player must be online, else 409) |

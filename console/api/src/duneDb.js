@@ -11271,7 +11271,7 @@ function equipmentAugmentProfile(templateId) {
   return Object.hasOwn(equipment, templateId) ? equipment[templateId] : undefined;
 }
 
-function augmentItemKindForTemplate(templateId) {
+export function augmentItemKindForTemplate(templateId) {
   const metadata = augmentTemplateMetadata(templateId);
   const category = String(metadata.category || "").toLowerCase();
   const source = String(metadata.source || "").toLowerCase();
@@ -11328,6 +11328,35 @@ function validateAugmentsForTemplate(templateId, augmentIds) {
   if (invalid.length > 0) {
     const guidance = equipment ? "Select compatible augment(s) for this item." : `Select augment(s) that match this ${kind}.`;
     throw new Error(`Cannot apply ${invalid.join(", ")} to ${templateId}. ${guidance}`);
+  }
+}
+
+// Checks the augments of every item in a multi-item grant before the first item is written, with the same rules a
+// single grant applies (validateAugmentsForTemplate), so one refused item refuses the whole set instead of leaving
+// the items before it granted. entries: [{ index, templateId, augments }]. The error names the item (1-based) and
+// carries itemIndex (0-based). The item grade (quality) and augment grade the per-item grant would reject are checked
+// here too, for every item, so none of them can fail after the items before it were granted. An entry with augments
+// but no templateId (the catalog could not resolve it) is left to the per-item path.
+export function preflightItemAugments(entries, { targetOnline = false } = {}) {
+  const wholeGrade = (value, low, high, message) => {
+    const n = Number(value);
+    if (!Number.isFinite(n) || Math.trunc(n) !== n || n < low || n > high) throw new Error(message);
+  };
+  for (const [position, entry] of (entries || []).entries()) {
+    const index = Number.isInteger(entry?.index) ? entry.index : position;
+    const templateId = String(entry?.templateId || "");
+    try {
+      if (entry?.quality !== undefined && entry.quality !== null) wholeGrade(entry.quality, 0, 5, "Expected item grade 0-5");
+      if (entry?.augmentQuality !== undefined) wholeGrade(entry.augmentQuality, 1, 5, "Expected augment grade 1-5");
+      const augmentIds = validateAugmentIds(entry?.augments);
+      if (augmentIds.length === 0 || !templateId) continue;
+      validateAugmentsForTemplate(templateId, augmentIds);
+      if (targetOnline) throw new Error("Pre-augmented item grants require the player to be offline.");
+    } catch (error) {
+      const refused = new Error(`Item ${index + 1} (${templateId || "unresolved item"}): ${error?.message || "the item was refused."} Nothing was granted.`);
+      refused.itemIndex = index;
+      throw refused;
+    }
   }
 }
 
