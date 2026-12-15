@@ -12,7 +12,7 @@ import {
 import { AugmentDropdown } from "../../components/common/AugmentDropdown";
 import { GamePicture } from "../../components/common/GamePicture";
 import { placeablePicture } from "../../lib/gamePictures";
-import { augmentLimitForItem, filterAugmentsForItem, formatAugmentOptions, itemCanUseAugments } from "../../lib/augmentEligibility";
+import { augmentLimitForItem, augmentUnavailableReason, filterAugmentsForItem, formatAugmentOptions, itemCanUseAugments } from "../../lib/augmentEligibility";
 import { adminApi } from "../../api/admin";
 import { GRID_CELL_CAP, layoutSlots } from "../inventory/slotLayout";
 import {
@@ -491,6 +491,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   const addAugmentOptions = addItemMeta && itemCanUseAugments(addItemMeta)
     ? formatAugmentOptions(filterAugmentsForItem(addItemMeta, augmentCatalog), addAugmentGrade)
     : [];
+  const addAugmentUnavailable = addItemMeta ? augmentUnavailableReason(addItemMeta) : "";
   // The same quantity rule every give form uses: a whole number from 1 to 1,000,000, never changed silently.
   const addQuantityNumber = addForm.quantityValue ?? 0;
   const addQuantityValid = addForm.quantityValue !== null;
@@ -1567,6 +1568,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
               </>}
             </div>
 
+            {addAugmentUnavailable && <p className="muted bases-inventory-add-note" role="status">{addAugmentUnavailable}</p>}
             {addItem && !addQuantityValid && <p className="bases-inventory-amount-error" role="alert">
               Enter a quantity between 1 and 1,000,000.
             </p>}
