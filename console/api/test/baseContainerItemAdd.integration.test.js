@@ -41,7 +41,7 @@ function withDatabase(t, run) {
 
 const SCRAP = { itemId: "ScrapMetal", quantity: 25 };
 
-test("real PostgreSQL: an add lands in the next free slot and leaves every existing row untouched", async (t) => {
+test("real PostgreSQL: an add lands in the highest free slot and leaves every existing row untouched", async (t) => {
   await withDatabase(t, async (pool) => {
     const db = pgTransactionalDb(pool);
     const before = await itemsIn(pool, CHEST_INVENTORY);
@@ -49,7 +49,7 @@ test("real PostgreSQL: an add lands in the next free slot and leaves every exist
 
     const result = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, SCRAP);
     assert.equal(result.ok, true);
-    assert.equal(result.added.positionIndex, 3);
+    assert.equal(result.added.positionIndex, 44);
     assert.equal(result.group, "storage");
 
     const after = await itemsIn(pool, CHEST_INVENTORY);
@@ -57,22 +57,20 @@ test("real PostgreSQL: an add lands in the next free slot and leaves every exist
     // The three pre-existing rows are byte-identical -- an add must not
     // renumber, reorder or restack anything already in the box.
     assert.deepEqual(after.slice(0, 3), before);
-    assert.equal(Number(after[3].position_index), 3);
+    assert.equal(Number(after[3].position_index), 44);
     assert.equal(Number(after[3].stack_size), 25);
   });
 });
 
-test("real PostgreSQL: an add to an empty container starts at slot zero", async (t) => {
+test("real PostgreSQL: an add to an empty container starts at the top of its grid", async (t) => {
   await withDatabase(t, async (pool) => {
     const db = pgTransactionalDb(pool);
-    // The orphan chest has an inventory but no items -- coalesce(max(...), -1)+1
-    // is the branch that has to produce 0 rather than NULL or 1.
     await pool.query("delete from dune.items where inventory_id = $1", [CHEST_INVENTORY]);
     const result = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, SCRAP);
-    assert.equal(result.added.positionIndex, 0);
+    assert.equal(result.added.positionIndex, 44);
     const rows = await itemsIn(pool, CHEST_INVENTORY);
     assert.equal(rows.length, 1);
-    assert.equal(Number(rows[0].position_index), 0);
+    assert.equal(Number(rows[0].position_index), 44);
   });
 });
 
@@ -157,7 +155,7 @@ test("real PostgreSQL: an add never merges into an existing stack of the same te
     // Slot 0 already holds 500 ScrapMetal. Adding more must be a new row, not a
     // top-up -- the add panel states this contract to the operator out loud.
     const result = await addBaseContainerItem(db, BUILDING_ACTOR, CHEST, { itemId: "ScrapMetal", quantity: 300 });
-    assert.equal(result.added.positionIndex, 3);
+    assert.equal(result.added.positionIndex, 44);
 
     const rows = await itemsIn(pool, CHEST_INVENTORY);
     const scrap = rows.filter((row) => row.template_id === "ScrapMetal");
@@ -213,7 +211,7 @@ test("real PostgreSQL: two concurrent adds serialize onto distinct slots", async
   await retryOnTransientDisconnect(() => withDatabase(t, async (pool) => {
     return withSecondConnection(await currentDatabase(pool), async (client) => {
       // A holds the inventory row. B's ownership query must block on it rather
-      // than racing ahead to read the same max(position_index).
+      // than racing ahead to claim the same slot.
       await client.query("begin");
       await client.query("select id from dune.inventories where id = $1 for update", [CHEST_INVENTORY]);
 
@@ -221,19 +219,19 @@ test("real PostgreSQL: two concurrent adds serialize onto distinct slots", async
       const pending = addBaseContainerItem(db, BUILDING_ACTOR, CHEST, SCRAP);
       assert.equal(await waitUntilBlockedOnLock(pool), true, "the add must block on the held row lock");
 
-      // A inserts at slot 3 and commits. B then re-evaluates under READ
-      // COMMITTED, sees the committed row, and must compute 4 -- not 3.
+      // A inserts at slot 44 and commits. B then re-evaluates under READ
+      // COMMITTED, sees the committed row, and must compute 43 -- not 44.
       await client.query(`
         insert into dune.items (inventory_id, template_id, stack_size, position_index, stats)
-        values ($1, 'Water', 10, 3, '{}'::jsonb)`, [CHEST_INVENTORY]);
+        values ($1, 'Water', 10, 44, '{}'::jsonb)`, [CHEST_INVENTORY]);
       await client.query("commit");
 
       const result = await pending;
-      assert.equal(result.added.positionIndex, 4, "the waiter must not reuse the slot taken while it blocked");
+      assert.equal(result.added.positionIndex, 43, "the waiter must not reuse the slot taken while it blocked");
 
       const rows = await itemsIn(pool, CHEST_INVENTORY);
       const indices = rows.map((row) => Number(row.position_index));
-      assert.deepEqual(indices, [0, 1, 2, 3, 4]);
+      assert.deepEqual(indices, [0, 1, 2, 43, 44]);
       assert.equal(new Set(indices).size, indices.length, "no two rows share a slot");
     });
   }));
@@ -244,7 +242,7 @@ test("real PostgreSQL: an add blocks while a delete holds its item and inventory
     return withSecondConnection(await currentDatabase(pool), async (client) => {
       // What this proves, precisely: WHEN a transaction holds the lock
       // deleteBaseContainerItem takes, an add blocks on it and then reads
-      // max(position_index) fresh. That is a statement about the ADD's
+      // the occupied positions afresh. That is a statement about the ADD's
       // locking, and it was verified by mutation -- removing the add's
       // `for update of inv` makes this test fail.
       //
@@ -254,7 +252,8 @@ test("real PostgreSQL: an add blocks while a delete holds its item and inventory
       // The guard for that is the unit assertion in db.test.js, "container
       // item delete locks the item and its inventory rather than the CTE".
       // Both are needed; neither covers the other.
-      const target = (await itemsIn(pool, CHEST_INVENTORY)).find((row) => Number(row.position_index) === 2);
+      await pool.query("update dune.items set position_index=44 where inventory_id=$1 and position_index=2", [CHEST_INVENTORY]);
+      const target = (await itemsIn(pool, CHEST_INVENTORY)).find((row) => Number(row.position_index) === 44);
       await client.query("begin");
       await client.query(
         "select i.id from dune.items i join dune.inventories inv on inv.id = i.inventory_id where i.id = $1 for update of i, inv",
@@ -269,12 +268,10 @@ test("real PostgreSQL: an add blocks while a delete holds its item and inventory
       await client.query("commit");
 
       const result = await pending;
-      // Slot 2 is free again, so the next free index is 2, not 3 -- the add
-      // read max(position_index) AFTER the delete committed, which is the
-      // whole point of having waited.
-      assert.equal(result.added.positionIndex, 2);
+      // The waiter sees the committed delete and reuses the newly freed high slot.
+      assert.equal(result.added.positionIndex, 44);
       const indices = (await itemsIn(pool, CHEST_INVENTORY)).map((row) => Number(row.position_index));
-      assert.deepEqual(indices, [0, 1, 2]);
+      assert.deepEqual(indices, [0, 1, 44]);
       assert.equal(new Set(indices).size, indices.length);
     });
   }));
@@ -306,8 +303,9 @@ test("real PostgreSQL: a Mineral Vault refuses an item off its list and takes on
     assert.equal(added.added, undefined);
     const given = await giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, { templateId: "SpiceSand", quantity: 5 });
     assert.deepEqual(given.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
-    const batch = await giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, { items: [{ templateId: "SpiceSand", quantity: 5 }] });
-    assert.deepEqual(batch.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
+    await assert.rejects(giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, {
+      items: [{ templateId: "SpiceSand", quantity: 5 }]
+    }), /Nothing was given.*SpiceSand/);
     const direct = await giveItemToStorage(db, CHEST, { templateId: "SpiceSand", quantity: 5 });
     assert.deepEqual(direct.skippedNotAccepted.map((entry) => entry.templateId), ["SpiceSand"]);
     const unknown = await giveItemToStorage(db, CHEST, { templateId: "FixtureCustomOre", quantity: 5 });
@@ -509,5 +507,16 @@ test("real PostgreSQL (439): a stack-limit clamp and a volume clamp report the v
     assert.equal(result.added.quantity, 20);
     assert.equal(result.requested, 1200);
     assert.equal(result.clampReason, "volume");
+  });
+});
+
+test("Add skips occupied high slots and keeps low holes free", async t => {
+  await withDatabase(t, async pool => {
+    await pool.query("update dune.items set position_index=44 where inventory_id=$1 and position_index=1", [CHEST_INVENTORY]);
+    const result = await addBaseContainerItem(pgTransactionalDb(pool), BUILDING_ACTOR, CHEST, { ...SCRAP, quality: 4 });
+    assert.equal(result.added.positionIndex, 43);
+    assert.equal(result.added.qualityLevel, 0);
+    assert.equal(result.gradeIgnored, 4);
+    assert.deepEqual((await itemsIn(pool, CHEST_INVENTORY)).map(row => Number(row.position_index)), [0, 2, 43, 44]);
   });
 });

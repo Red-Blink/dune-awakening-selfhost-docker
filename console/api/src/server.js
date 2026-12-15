@@ -1925,7 +1925,8 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/vehicles\/[^/]+\/queued-delete$/) && req.method === "DELETE") return vehicleCancelQueuedDeleteRoute(req, res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+\/stored$/) && req.method === "DELETE") return vehicleStoredDeleteRoute(req, res, path);
   if (path.match(/^\/api\/vehicles\/[^/]+$/) && req.method === "DELETE") return vehicleDeleteRoute(req, res, path);
-  if (path === "/api/admin/items/catalog") return json(res, 200, { rows: listCatalogItems(config.repoRoot, { q: url.searchParams.get("q") || "", limit: url.searchParams.get("limit") || 500 }) });
+  if (path === "/api/admin/items/catalog") return json(res, 200, { rows: listCatalogItems(config.repoRoot, { q: url.searchParams.get("q") || "", limit: url.searchParams.get("limit") || 500 })
+    .map(row => ({ ...row, takesGrade: duneDb.itemTakesGrade(row.id || row.itemId) })) });
   if (path === "/api/admin/items/refining") return refiningRecipesRoute(res);
   if (path === "/api/admin/items/search") return commandJson(res, "adminItemSearch", { q: url.searchParams.get("q") || "" });
   if (path === "/api/admin/items") return commandJson(res, url.searchParams.get("category") ? "adminItemListCategory" : "adminItemList", { category: url.searchParams.get("category") || "" });
@@ -2039,6 +2040,27 @@ async function handleApi(req, res) {
   if (path.match(/^\/api\/players\/[^/]+\/journey\/reset$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.journey.reset", "RESET JOURNEY NODE", (playerId, body) => editPlayerJourney(playerId, body, duneDb.resetJourneyNode));
   if (path.match(/^\/api\/players\/[^/]+\/tutorials\/complete$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.tutorials.complete", "COMPLETE TUTORIAL", (playerId, body) => duneDb.completeTutorial(db, playerId, body));
   if (path.match(/^\/api\/players\/[^/]+\/tutorials\/reset$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.tutorials.reset", "RESET TUTORIAL", (playerId, body) => duneDb.resetTutorial(db, playerId, body));
+  if (path.match(/^\/api\/players\/[^/]+\/repair-items$/)) {
+    if (bearer || config.mockMode || !evaluate(session, "players:repair")) return json(res, 403, { error: "Item repair requires a Console session with player repair permission." });
+    if (req.method === "GET") {
+      res.setHeader("Cache-Control", "no-store");
+      return dbJson(res, () => duneDb.previewInventoryRepair(db, decodeURIComponent(path.split("/")[3])));
+    }
+    if (req.method === "POST") {
+      return playerDbMutation(req, res, path, "players.repair-items", "REPAIR ITEMS", async (playerId, body) => {
+        if (inventoryRepairRunning) throw new Error("Another inventory repair is in progress.");
+        inventoryRepairRunning = true;
+        try {
+          return await duneDb.repairPlayerInventory(db, playerId, body.previewId, async () => {
+            await runDune(config, buildDuneArgs("backupCreate"), { env: { DB_BACKUP_ORIGIN: "restore-safety" } });
+          });
+        } finally {
+          inventoryRepairRunning = false;
+        }
+      });
+    }
+    return json(res, 405, { error: "Method not allowed." });
+  }
   if (path.match(/^\/api\/players\/[^/]+\/repair-gear$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.repair-gear", "REPAIR GEAR", (playerId) => duneDb.repairGear(db, playerId));
   if (path.match(/^\/api\/players\/[^/]+\/repair-vehicle-decay$/) && req.method === "POST") return playerVehicleDecayRepairRoute(req, res, path);
   if (path.match(/^\/api\/players\/[^/]+\/refuel-vehicle$/) && req.method === "POST") return playerDbMutation(req, res, path, "players.refuel-vehicle", "REFUEL VEHICLE", (playerId, body) => {
@@ -5700,6 +5722,8 @@ function queryParams(url, names) {
   return out;
 }
 
+let inventoryRepairRunning = false;
+
 async function playerDbMutation(req, res, path, action, phrase, fn) {
   const playerId = decodeURIComponent(path.split("/")[3]);
   return directDbMutation(req, res, action, phrase, (body) => fn(playerId, body), { playerId });
@@ -7753,6 +7777,13 @@ async function giveSingleItemRoute(req, res, path, operation) {
       ? resolveCatalogItem(config.repoRoot, { itemId: body.itemId })
       : resolveCatalogItem(config.repoRoot, { itemName: body.itemName });
     if (!itemRequiresDatabaseGrant(resolved) && !(body.augments && body.augments.length > 0)) {
+      if (!config.mockMode) {
+        try {
+          await duneDb.checkPlayerGrantCapacity(db, target.actorId, [{ templateId: resolved.itemId || body.itemName, quantity: body.quantity ?? 1 }]);
+        } catch (error) {
+          return json(res, 400, { ok: false, error: redact(error.message) });
+        }
+      }
       return task(req, res, "admin", operation, { ...body, playerId });
     }
   }
@@ -7760,7 +7791,11 @@ async function giveSingleItemRoute(req, res, path, operation) {
     ? { itemId: body.itemId, quantity: body.quantity, quality: body.quality, grade: body.grade, durability: body.durability, augments: body.augments, augmentQuality: body.augmentQuality }
     : { itemName: body.itemName, quantity: body.quantity, quality: body.quality, grade: body.grade, durability: body.durability, augments: body.augments, augmentQuality: body.augmentQuality };
   try {
-    const result = await grantPlayerItem(playerId, item, target);
+    const plan = planPlayerItemGrant(grantContext(), playerId, item, target);
+    if (!config.mockMode && !plan.usesDatabaseGrant) {
+      await duneDb.checkPlayerGrantCapacity(db, target.actorId, [{ templateId: plan.resolved.itemId || item.itemName, quantity: plan.payload.quantity }]);
+    }
+    const result = await grantPlayerItem(playerId, item, target, plan);
     audit(config, req, operation === "adminGiveItemId" ? "players.give-item-id" : "players.give-item", { playerId, ok: result.ok, result });
     return json(res, result.ok ? 200 : 207, result);
   } catch (error) {
@@ -7956,11 +7991,12 @@ async function customizationGrantRoute(req, res, path) {
 }
 
 function grantContext() {
-  return { repoRoot: config.repoRoot, mockMode: config.mockMode };
+  return { db, repoRoot: config.repoRoot, mockMode: config.mockMode };
 }
 
 async function grantPlayerItem(playerId, item, target, plan = planPlayerItemGrant(grantContext(), playerId, item, target)) {
   const { resolved, operation, rankedSchematic, usesDatabaseGrant, databaseGrade, payload } = plan;
+  const gradeNotice = plan.gradeIgnored ? { gradeIgnored: plan.gradeIgnored, gradeNote: "This item takes no grade. Grade " + plan.gradeIgnored + " was ignored." } : {};
   const liveAugmentRefreshWarning = "Augments were written to the database. If the player was online, the weapon may need a relog before the augment slots appear in-game.";
   if (usesDatabaseGrant) {
     const result = config.mockMode
@@ -7972,9 +8008,10 @@ async function grantPlayerItem(playerId, item, target, plan = planPlayerItemGran
           quality: databaseGrade,
           augments: payload.augments,
           augmentQuality: payload.augmentQuality
-        });
+        }, plan.transaction);
     return {
       ok: true,
+      ...gradeNotice,
       operation: "dbGiveItemToPlayer",
       item: { ...payload, quality: databaseGrade },
       result,
@@ -7986,11 +8023,12 @@ async function grantPlayerItem(playerId, item, target, plan = planPlayerItemGran
     };
   }
   const command = buildDuneArgs(operation, payload);
-  if (config.mockMode) return { ok: true, operation, command };
+  if (config.mockMode) return { ok: true, operation, command, ...gradeNotice };
   const result = await runDune(config, command);
   const warning = liveItemGrantWarning(result);
   return {
     ok: liveItemGrantOk(result),
+    ...gradeNotice,
     published: liveItemGrantPublished(result),
     operation,
     item: payload,

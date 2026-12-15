@@ -113,3 +113,25 @@ describe("BaseWaterTab", () => {
     expect(screen.queryByText("1.25 / 5 L")).toBeNull();
   });
 });
+
+// Issue 1608: a water holder the table does not know is listed with what it holds and no invented capacity or fill bar.
+describe("BaseWaterTab capacity unknown", () => {
+  it("shows the stored water and 'capacity unknown' for a holder without a known capacity, and a normal card for the rest", async () => {
+    vi.mocked(basesApi.water).mockResolvedValue({
+      supported: true,
+      baseId: 1006,
+      containers: [
+        { type: "waterCistern", name: "Water Cistern", count: 1, stored: 1250, capacity: 5000, percent: 25 },
+        { type: "unknown:smallinsulatedcistern_placeable", name: "Small Insulated Cistern", count: 2, stored: 300, capacity: 0, percent: 0, capacityKnown: false }
+      ]
+    });
+    render(<BaseWaterTab baseId="1006" autoRefill={AUTO_REFILL} />);
+
+    expect(await screen.findByText("Small Insulated Cistern")).toBeInTheDocument();
+    expect(screen.getByText("0.3 L (capacity unknown)")).toBeInTheDocument();
+    expect(screen.queryByText("300 / 0")).toBeNull();
+    // Only the known card draws a fill bar and a percent.
+    expect(screen.getAllByText("Water Fill")).toHaveLength(1);
+    expect(screen.getByText("1.25 / 5 L")).toBeInTheDocument();
+  });
+});

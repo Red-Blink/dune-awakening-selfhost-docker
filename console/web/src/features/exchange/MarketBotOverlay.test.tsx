@@ -612,6 +612,23 @@ describe("MarketBotOverlay", () => {
     vi.unstubAllGlobals();
   });
 
+  it("shows what an imported CSV left out because the Exchange never carries it", async () => {
+    vi.mocked(marketBotApi.uploadPlanCsv).mockResolvedValue({
+      id: "old-export",
+      name: "Old Export",
+      rows: 1,
+      active: true,
+      warnings: ["Left out 2 item(s) the Exchange never carries: Minotaur_Sword, ProcessedIce."]
+    });
+    renderOverlay();
+    fireEvent.change(await screen.findByLabelText("Seed Plan Name"), { target: { value: "Old Export" } });
+    const file = new File(["template_id,price\nWaterBottle,10\nMinotaur_Sword,5\n"], "old.csv", { type: "text/csv" });
+    fireEvent.change(await screen.findByLabelText("Upload CSV"), { target: { files: [file] } });
+    await waitFor(() => expect(marketBotApi.uploadPlanCsv).toHaveBeenCalled());
+    expect(await screen.findByText(/Imported 1 row\(s\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/Left out 2 item\(s\) the Exchange never carries: Minotaur_Sword, ProcessedIce\./)).toBeInTheDocument();
+  });
+
   it("rejects SQL or non-CSV uploads before calling the import API", async () => {
     const props = renderOverlay();
     fireEvent.change(await screen.findByLabelText("Seed Plan Name"), { target: { value: "Cheap Water" } });

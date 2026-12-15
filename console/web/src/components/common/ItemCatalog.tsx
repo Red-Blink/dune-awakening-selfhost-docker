@@ -19,6 +19,7 @@ export type CatalogItem = {
   // From the item table, when it has them (see resolveItemStackSize in the API).
   // The give forms ask before sending a quantity above the stack size.
   stackSize?: number;
+  takesGrade?: boolean;
   volume?: number;
 };
 
@@ -311,7 +312,8 @@ export function grantItemDurability() {
   return 1;
 }
 
-export function catalogItemMinimumGrade(item?: { itemId?: string; id?: string; source?: string; category?: string } | null) {
+export function catalogItemMinimumGrade(item?: { itemId?: string; id?: string; source?: string; category?: string; takesGrade?: boolean } | null) {
+  if (item?.takesGrade === false || catalogItemIsSchematic(item)) return 0;
   const id = String(item?.itemId || item?.id || "");
   const source = String(item?.source || "").toLowerCase();
   const category = String(item?.category || "").toLowerCase();

@@ -144,7 +144,8 @@ test("reseed and buyback leave out a content pack until it is switched on", with
   assert.match(await seededSql(), /'PolarThing'/);
   assert.deepEqual(buybackIds().sort(), ["PolarThing", "WaterBottle"]);
   assert.equal(marketContentPackStatus(config)[0].enabled, true);
-  assert.deepEqual(readUnsafeTemplateIds(config.repoRoot), [], "a content pack is not an unsafe item");
+  // Only the Console's always-excluded currencies (#1649) are unsafe here; a content pack is not.
+  assert.deepEqual(readUnsafeTemplateIds(config.repoRoot).sort(), ["ProcessedIce", "SolarisCoin"], "a content pack is not an unsafe item");
 }));
 
 test("a custom plan without a content column follows the switch", withRepo((config) => {
@@ -160,7 +161,7 @@ test("older builds keep the pre-expansion categories and exclusions despite a sa
   const planPath = join(config.repoRoot, "runtime/data/market-seed-plan.json");
   writeFileSync(planPath, JSON.stringify({ ...SAMPLE_PLAN, unsafe_before_1_6: ["LegacyUnsafe"] }));
   writeFileSync(join(config.repoRoot, "runtime/generated/image-tags.env"), "DUNE_WORLD_IMAGE_TAG=2181988-0-shipping\n");
-  assert.deepEqual(readExcludedTemplateIds(config).sort(), ["LegacyUnsafe", "PolarThing"]);
+  assert.deepEqual(readExcludedTemplateIds(config).sort(), ["LegacyUnsafe", "PolarThing", "ProcessedIce", "SolarisCoin"]);
   assert.deepEqual(marketContentPackStatus(config), []);
   assert.equal(marketCategoryMaskForBuild("T6_Augment_Example_Schematic", "schematic", 0x04060000, false), 0x04040000);
   assert.equal(marketCategoryMaskForBuild("T6_Augment_Example", "equippable", 0x04050000, false), 0x04030000);

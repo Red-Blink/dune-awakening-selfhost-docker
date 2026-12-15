@@ -69,7 +69,7 @@ const CATALOG_ITEMS = [
   // Used by the Add-panel-specific tests below (ItemCatalogSelector, not the
   // Give/Fill combobox) -- kept in the shared catalog so mockCatalog()'s
   // default covers both this fork's Give/Fill tests and upstream's Add tests.
-  { id: "ScrapMetal", itemId: "ScrapMetal", name: "Scrap Metal", category: "resource", source: "Resources", group: "raw_resource", image: IMAGE },
+  { id: "ScrapMetal", itemId: "ScrapMetal", name: "Scrap Metal", takesGrade: false, category: "resource", source: "Resources", group: "raw_resource", image: IMAGE },
   { id: "UniqueSword_05", itemId: "UniqueSword_05", name: "Karpov 38", category: "weapon", source: "Weapons", group: "weapon", image: IMAGE }
 ];
 
@@ -1228,7 +1228,7 @@ describe("BaseInventoryTab", () => {
     await openVaultContents();
     await openAddPanel();
     // Regression guard on both contracts the backend keeps.
-    expect(addPanel()!.textContent).toMatch(/next free slot/i);
+    expect(addPanel()!.textContent).toMatch(/highest free slot/i);
     expect(addPanel()!.textContent).toMatch(/never topped up/i);
   });
 
@@ -1399,6 +1399,9 @@ describe("BaseInventoryTab", () => {
     // than present and empty.
     await pickCatalogItem("ScrapMetal");
     expect(addPanel()!.textContent).not.toMatch(/Aug\. Grade/);
+    const grade = addPanel()!.querySelector("select.package-item-durability-input") as HTMLSelectElement;
+    expect(grade).toBeDisabled();
+    expect(grade.value).toBe("0");
   });
 
   // This repo has repeatedly shipped CSS-cascade regressions in exactly this
@@ -2662,6 +2665,35 @@ describe("BaseInventoryTab", () => {
       expect(screen.queryByRole("button", { name: /Give 2 Items/ })).toBeNull();
     });
 
+    it("Give: a refused batch keeps the queue and draft for a corrected retry", async () => {
+      const error = "Nothing was given. Plant Fiber exceeds the container volume limit.";
+      vi.mocked(basesApi.giveContainerItems).mockRejectedValueOnce(new Error(error)).mockResolvedValueOnce({
+        supported: true, result: { ok: true, results: [
+          { templateId: "AzuriteOre", requested: 20, given: 20, attempted: true, clamped: false },
+          { templateId: "PlantFiber", requested: 2, given: 2, attempted: true, clamped: false }
+        ] }
+      } as never);
+      await openGive();
+      await pickItem("Item to give", "AzuriteOre");
+      fireEvent.change(giveQuantity(), { target: { value: "20" } });
+      fireEvent.click(batchButton());
+      await pickItem("Item to give", "PlantFiber");
+      fireEvent.change(giveQuantity(), { target: { value: "5" } });
+      const give = () => screen.getByRole("button", { name: /Give 2 Items/ });
+      fireEvent.click(give());
+      await waitFor(() => expect(onError).toHaveBeenCalledWith(error));
+      expect(give()).toBeEnabled();
+      expect(giveItemBox().value).toBe("PlantFiber");
+      expect(giveQuantity().value).toBe("5");
+      fireEvent.change(giveQuantity(), { target: { value: "2" } });
+      fireEvent.click(give());
+      await waitFor(() => expect(basesApi.giveContainerItems).toHaveBeenCalledTimes(2));
+      const sent = vi.mocked(basesApi.giveContainerItems).mock.calls[1][2];
+      expect(sent.map(row => [row.itemId, row.quantity])).toEqual([["AzuriteOre", 20], ["PlantFiber", 2]]);
+      await waitFor(() => expect(giveItemBox().value).toBe(""));
+      expect(screen.queryByRole("button", { name: /Give 2 Items/ })).toBeNull();
+    });
+
     it("Give: a queued batch stays when the batch gave nothing", async () => {
       vi.mocked(basesApi.giveContainerItems).mockResolvedValue({ supported: true, result: { ok: true, results: [
         { templateId: "AzuriteOre", requested: 60, given: 0, attempted: true, clamped: true },
@@ -2825,12 +2857,14 @@ describe("BaseInventoryTab", () => {
       await loaded();
       await openVaultContents();
       await openAddPanel();
-      await pickCatalogItem("ScrapMetal");
+      await pickCatalogItem("UniqueSword_05");
+      expect(addGrade()).toBeEnabled();
       fireEvent.change(addQuantity(), { target: { value: "90" } });
       fireEvent.change(addGrade(), { target: { value: "2" } });
       expect(addQuantity().value).toBe("90");
       expect(addGrade().value).toBe("2");
-      await pickCatalogItem("UniqueSword_05");
+      await pickCatalogItem("ScrapMetal");
+      expect(addGrade()).toBeDisabled();
       expect(addQuantity().value).toBe("1");
       expect(addGrade().value).toBe("0");
     });
@@ -2843,7 +2877,8 @@ describe("BaseInventoryTab", () => {
       await loaded();
       await openVaultContents();
       await openAddPanel();
-      await pickCatalogItem("ScrapMetal");
+      await pickCatalogItem("UniqueSword_05");
+      expect(addGrade()).toBeEnabled();
       fireEvent.change(addQuantity(), { target: { value: "25" } });
       fireEvent.change(addGrade(), { target: { value: "3" } });
       fireEvent.click(addSubmit());
@@ -2852,10 +2887,11 @@ describe("BaseInventoryTab", () => {
       await waitFor(() => expect(addSubmit().disabled).toBe(false));
       expect(addQuantity().value).toBe("25");
       expect(addGrade().value).toBe("3");
+      expect(vi.mocked(basesApi.addContainerItem).mock.calls[0][2]).toMatchObject({ itemId: "UniqueSword_05", quantity: 25, quality: 3 });
 
       vi.mocked(basesApi.addContainerItem).mockResolvedValue({
         supported: true,
-        result: { ok: true, message: "ScrapMetal x25 was added.", capacity: { usedSlots: 4, maxSlots: 45 } }
+        result: { ok: true, message: "UniqueSword_05 was added.", capacity: { usedSlots: 4, maxSlots: 45 } }
       } as never);
       fireEvent.click(addSubmit());
       await waitFor(() => expect(basesApi.addContainerItem).toHaveBeenCalledTimes(2));

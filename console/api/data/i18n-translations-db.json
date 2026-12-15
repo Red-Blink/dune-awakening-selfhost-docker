@@ -4542,7 +4542,25 @@
     "Grade for New Augments",
     "Save Augments",
     "Saving Augments…",
-    "The owner must be offline. Saving creates a backup and restarts the vehicle’s map if it is running, disconnecting everyone on that map."
+    "The owner must be offline. Saving creates a backup and restarts the vehicle’s map if it is running, disconnecting everyone on that map.",
+    "Uses the highest free slot in a fixed grid. Existing stacks are never topped up.",
+    "Give Item keeps your selection for another grant. Add Item queues it and clears the form. A Grade 0 physical schematic requires an online player. Give pre-augmented items while the player is offline.",
+    "(capacity unknown)",
+    "Back Up and Repair",
+    "Durability Records to Clear",
+    "Grades to Clear",
+    "Item Stacks",
+    "Repair Items",
+    "Item Grades and Durability",
+    "Checks for grades and durability on items that cannot have them. Keeps normal gear wear.",
+    "Clear unsupported grades and durability from these items?",
+    "The Console will create a backup first. Keep the player offline until the repair finishes.",
+    "Checking items...",
+    "No items need repair.",
+    "Backing up and repairing items...",
+    "Backup created. Items repaired.",
+    "Repair could not be verified. Check the items again.",
+    "Item repair failed."
   ],
   "translations": {
     "FR": {

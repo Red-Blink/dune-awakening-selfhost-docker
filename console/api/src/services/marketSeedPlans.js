@@ -15,7 +15,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { writeJsonAtomic } from "../jsonStore.js";
 import { applyExchangeCategoryToSeedRow } from "./exchangeCategoryMask.js";
-import { getOverrideRow, readMarketItemOverrides, readUnsafeTemplateIds } from "./marketItemOverrides.js";
+import { exchangeIdSet, getOverrideRow, readMarketItemOverrides, readUnsafeTemplateIds, readPlanUnsafeTemplateIds, readExchangeExclusionIds, CONSOLE_EXCHANGE_ADDITION_IDS } from "./marketItemOverrides.js";
 
 export const BUNDLED_SEED_PLAN_ID = "bundled";
 export const MAX_CUSTOM_SEED_PLANS = 25;
@@ -303,7 +303,7 @@ export function saveMarketSeedPlanAs(config, { planId, name } = {}) {
 // server must carry what the bot actually lists.
 function effectiveSeedPlanRows(config, planRows) {
   const { overrides, newItems } = readMarketItemOverrides(config.repoRoot);
-  const unsafe = new Set(readUnsafeTemplateIds(config.repoRoot));
+  const unsafe = exchangeIdSet(readUnsafeTemplateIds(config.repoRoot));
   const out = [];
   const seen = new Set();
   for (const row of planRows) {
@@ -385,9 +385,16 @@ export function importMarketSeedPlanFromCsv(config, { csvText, name, planId, fil
 
   const shippedPath = resolveShippedMarketSeedPlanPath(config);
   const shipped = shippedPath ? readPlanJsonCached(shippedPath) : { rows: [] };
-  const unsafeIds = readUnsafeTemplateIds(config.repoRoot);
-  const rows = csvToPlanRows(text, shipped, unsafeIds);
+  // Rows for an item the Exchange never carries (the game's list, Processed Ice, Solari) are left out with a warning,
+  // so a CSV exported on an earlier release still imports. Only the plan's own unsafe list refuses the whole file.
+  const dropped = [];
+  const rows = csvToPlanRows(text, shipped, readPlanUnsafeTemplateIds(config.repoRoot), { excludedIds: readExchangeExclusionIds(config.repoRoot), dropped });
+  if (!rows.length && dropped.length) throw new Error("The uploaded CSV contains only excluded items: " + [...new Set(dropped)].slice(0, 10).join(", "));
   if (!rows.length) throw new Error("The uploaded CSV has no seed rows.");
+  const droppedIds = [...new Set(dropped)];
+  const warnings = droppedIds.length
+    ? [`Left out ${droppedIds.length} item(s) the Exchange never carries: ${droppedIds.slice(0, 10).join(", ")}${droppedIds.length > 10 ? `, and ${droppedIds.length - 10} more` : ""}.`]
+    : [];
 
   const index = readPlanIndex(config);
   const requestedId = String(planId || "").trim();
@@ -443,7 +450,8 @@ export function importMarketSeedPlanFromCsv(config, { csvText, name, planId, fil
     name: planName,
     rows: rows.length,
     active: activate || index.activePlanId === targetId,
-    plans: listMarketSeedPlans(config)
+    plans: listMarketSeedPlans(config),
+    ...(warnings.length ? { warnings } : {})
   };
 }
 
@@ -520,7 +528,9 @@ export function parseCsv(text) {
   return rows;
 }
 
-export function csvToPlanRows(csvText, shippedPlan = { rows: [] }, unsafeIds = []) {
+// unsafeIds refuse the whole file. options.excludedIds (and the built-in Console additions) are left out instead, and
+// each left-out id is pushed to options.dropped.
+export function csvToPlanRows(csvText, shippedPlan = { rows: [] }, unsafeIds = [], { excludedIds = [], dropped = [] } = {}) {
   assertSeedPlanCsvText(csvText);
   const table = parseCsv(csvText);
   if (table.length < 2) throw new Error("CSV must include a header row and at least one seed row.");
@@ -536,7 +546,8 @@ export function csvToPlanRows(csvText, shippedPlan = { rows: [] }, unsafeIds = [
     if (!bundledByTemplate.has(templateId)) bundledByTemplate.set(templateId, []);
     bundledByTemplate.get(templateId).push(row);
   }
-  const unsafeSet = new Set((unsafeIds || []).map(String));
+  const excludedSet = exchangeIdSet([...(excludedIds || []), ...CONSOLE_EXCHANGE_ADDITION_IDS]);
+  const unsafeSet = exchangeIdSet(unsafeIds || []);
   const out = [];
   const seen = new Set();
   const unsafeHits = [];
@@ -554,6 +565,10 @@ export function csvToPlanRows(csvText, shippedPlan = { rows: [] }, unsafeIds = [
       continue;
     }
     assertValidTemplateId(templateId, index + 1);
+    if (excludedSet.has(templateId)) {
+      dropped.push(templateId);
+      continue;
+    }
     if (unsafeSet.has(templateId)) {
       unsafeHits.push(templateId);
       continue;

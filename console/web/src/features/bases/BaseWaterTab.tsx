@@ -157,14 +157,18 @@ export function BaseWaterTab({ baseId, autoRefill, refreshToken, onCargoChange }
                 <dt>Containers</dt>
                 <dd>{container.count.toLocaleString()}</dd>
                 <dt>Water Volume</dt>
-                <dd>{waterVolume(container.stored, container.capacity)}</dd>
-                <dt>Water Fill</dt>
-                <dd>
-                  <div className="progress-row">
-                    <div className="progress-track"><div className="progress-fill progress-fill-water" style={{ width: `${container.percent}%` }} /></div>
-                    <span>{container.percent}%</span>
-                  </div>
-                </dd>
+                {container.capacityKnown === false
+                  ? <dd>{`${waterVolumeFormat.format(container.stored / 1000)} L`} (capacity unknown)</dd>
+                  : <>
+                    <dd>{waterVolume(container.stored, container.capacity)}</dd>
+                    <dt>Water Fill</dt>
+                    <dd>
+                      <div className="progress-row">
+                        <div className="progress-track"><div className="progress-fill progress-fill-water" style={{ width: `${container.percent}%` }} /></div>
+                        <span>{container.percent}%</span>
+                      </div>
+                    </dd>
+                  </>}
                 {container.bloodCapacity !== undefined && <>
                   <dt>Blood Volume</dt>
                   <dd>{(container.bloodStored ?? 0).toLocaleString()} / {container.bloodCapacity.toLocaleString()}</dd>
