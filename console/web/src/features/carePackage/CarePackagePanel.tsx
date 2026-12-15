@@ -362,7 +362,7 @@ export function CarePackagePanel({ onError, confirmAction }: { onError: (text: s
   // A typed ID is looked up in the player list, so the confirmation can name the character who will get the package.
   const typedId = manualPlayerId.trim();
   const typedPlayer = typedId
-    ? players.find((player) => [player.action_player_id, player.funcom_id, player.fls_id].some((id) => String(id || "").toLowerCase() === typedId.toLowerCase())) || null
+    ? players.find((player) => [player.action_player_id, player.funcom_id, player.fls_id, player.account_id, player.actor_id, player.player_pawn_id].some((id) => String(id || "").toLowerCase() === typedId.toLowerCase())) || null
     : null;
   const manualGrantTargetName = typedId
     ? (typedPlayer ? `${String(typedPlayer.character_name || "Unknown")} (typed Admin action ID ${typedId})` : `${typedId} (typed Admin action ID, not in the player list)`)
