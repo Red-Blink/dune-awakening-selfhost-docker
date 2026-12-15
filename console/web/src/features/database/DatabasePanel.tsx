@@ -394,6 +394,8 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     setQueryBusy("query");
     setQueryRan(true);
     setQueryError("");
+    // Clearing the old result also cancels its 5-second hide timer, so it cannot hide this run's own result.
+    setQueryResult(null);
     try {
       setQueryResult(await databaseApi.query(sql));
     } catch (error) {
@@ -410,6 +412,7 @@ export function DatabasePanel({ embeddedWidgetId }: { embeddedWidgetId?: string 
     setQueryBusy("export");
     setQueryRan(true);
     setQueryError("");
+    setQueryResult(null);
     try {
       const result = await databaseApi.export(sql);
       setQueryResult(result);
