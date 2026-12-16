@@ -1,6 +1,8 @@
 # Customization unlocks
 
-**Status:** Current | **Last Updated:** December 2026. The mapping file and the library path come from the game (version 1.6.0.0; the build id was not recorded, so this is not marked Observed) and are what a game update can change. Re-verify both after every game update (see "Regenerating the mapping").
+**Last checked December 16, 2026.** All 422 records in the bundled mapping matched `DT_ItemTableCustomizations` on Steam client build `27266222`. Recheck the mapping and the character library path after each game update.
+
+The December 2026 collection shows seven cosmetics for inspection only. Search by collection, platform, item ID or name. Grant All Sets excludes this collection. The Console reports Unknown when the character library or mapping is unavailable. Not Unlocked means the character lacks at least one entry for the cosmetic. Neither status establishes store availability or account ownership.
 
 `GET /api/players/{playerId}/customizations` marks a cosmetic `Unlocked` when the character's customization library holds
 every customization id the cosmetic unlocks. The library is the JSON list
