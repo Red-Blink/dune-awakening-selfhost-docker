@@ -282,37 +282,42 @@ test("real HTTP: give-item lands the new row at the highest unused slot, not the
   });
 });
 
-// CORRECTED 2026-08-19 (issue #347 follow-up): give-item used to accept any
-// catalog item at all -- a real catalog item, "Robe of the Sisterhood"
-// (clothing, no group), showed up in the Give combobox despite this
-// feature being intended for raw/refined resources and components only.
-// give-item and give-items now resolve through resolveFillableCatalogItem(),
-// the same function fill-item already used, and must reject a non-fillable
-// item exactly the way fill-item's own rejection test below proves.
-test("real HTTP: give-item rejects a non-fillable (clothing/weapon) item", async (t) => {
+// Give-item takes any catalog item (the old restriction to raw/refined resources and
+// components is gone; a typed container's own list is the only product restriction). An id no catalog row
+// carries is still refused before anything is written.
+test("real HTTP: ordinary give-item rejects clothing and unknown IDs", async (t) => {
   await withServer(t, async ({ pool, call }) => {
-    const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
+    const clothing = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "Combat_Light_Unique_BeneGeserit_Top",
       quantity: 1
     });
+    assert.equal(clothing.status, 400);
+    assert.match(clothing.body.error, /Item type not allowed/);
+    assert.equal((await itemsIn(pool, CHEST * 10)).some((row) => row.template_id === "Combat_Light_Unique_BeneGeserit_Top"), false);
+    const before = (await itemsIn(pool, CHEST * 10)).length;
+    const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
+      confirmation: "GIVE ITEM TO STORAGE",
+      itemId: "NotInTheCatalog_Invented",
+      quantity: 1
+    });
     assert.equal(status, 400);
-    assert.match(body?.error || "", /not allowed for fill operation/);
-    assert.equal((await itemsIn(pool, CHEST * 10)).length, 2, "nothing must be inserted for a rejected item");
+    assert.match(body?.error || "", /No item found for: NotInTheCatalog_Invented/);
+    assert.equal((await itemsIn(pool, CHEST * 10)).length, before, "nothing must be inserted for a rejected id");
   });
 });
 
-test("real HTTP: give-items rejects a batch containing a non-fillable item, inserting nothing", async (t) => {
+test("real HTTP: give-items rejects a batch containing an id the catalog does not carry, inserting nothing", async (t) => {
   await withServer(t, async ({ pool, call }) => {
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-items`, {
       confirmation: "GIVE ITEMS TO STORAGE",
       items: [
         { itemId: "AzuriteOre", quantity: 10 },
-        { itemId: "Combat_Light_Unique_BeneGeserit_Top", quantity: 1 }
+        { itemId: "NotInTheCatalog_Invented", quantity: 1 }
       ]
     });
     assert.equal(status, 400);
-    assert.match(body?.error || "", /not allowed for fill operation/);
+    assert.match(body?.error || "", /No item found for: NotInTheCatalog_Invented/);
     assert.equal((await itemsIn(pool, CHEST * 10)).length, 2,
       "the whole batch must insert nothing when any item in it is rejected -- items are resolved before any insert runs");
   });
@@ -406,7 +411,7 @@ test("real HTTP: give-items rejects a batch above the real 50-item cap without i
   });
 });
 
-test("real HTTP: fill-item accepts a fillable resource and rejects a non-fillable one", async (t) => {
+test("real HTTP: ordinary fill-item accepts a resource and rejects clothing and unknown IDs", async (t) => {
   await withServer(t, async ({ pool, call }) => {
     const fillable = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
       confirmation: "FILL ITEM TO STORAGE",
@@ -416,19 +421,25 @@ test("real HTTP: fill-item accepts a fillable resource and rejects a non-fillabl
     assert.equal(fillable.status, 200, JSON.stringify(fillable.body));
     assert.equal(fillable.body?.result?.ok, true);
 
-    // A weapon (non-fillable group) must be refused by the real
-    // resolveFillableCatalogItem() call, not silently accepted.
-    const nonFillable = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
+    const clothing = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
       confirmation: "FILL ITEM TO STORAGE",
-      itemId: "SilverSword_Ranger",
+      itemId: "Combat_Light_Unique_BeneGeserit_Top",
       quantity: 1
     });
-    assert.equal(nonFillable.status, 400);
-    assert.match(nonFillable.body?.error || "", /not allowed for fill operation/);
+    assert.equal(clothing.status, 400);
+    assert.match(clothing.body.error, /Item type not allowed/);
+    const unknown = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
+      confirmation: "FILL ITEM TO STORAGE",
+      itemId: "NotInTheCatalog_Invented",
+      quantity: 1
+    });
+    assert.equal(unknown.status, 400);
+    assert.match(unknown.body?.error || "", /No item found for: NotInTheCatalog_Invented/);
 
     const rows = await itemsIn(pool, CHEST * 10);
     assert.ok(rows.some((row) => row.template_id === "AzuriteOre"));
-    assert.equal(rows.some((row) => row.template_id === "SilverSword_Ranger"), false);
+    assert.equal(rows.some((row) => row.template_id === "Combat_Light_Unique_BeneGeserit_Top"), false);
+    assert.equal(rows.some((row) => row.template_id === "NotInTheCatalog_Invented"), false);
   });
 });
 
