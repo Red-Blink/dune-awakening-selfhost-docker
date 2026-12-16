@@ -9,9 +9,18 @@ export const notAcceptedNothingMessage = "Nothing was added to the container.";
 
 // One sentence naming every skipped item; the item names are the only
 // variable part, so the fixed phrases above stay translatable.
-export function notAcceptedNotice(skipped: NotAcceptedItem[] | undefined, addedAnything: boolean): string {
+export const notAcceptedAcceptsLead = "This container accepts only:";
+
+// What a type-restricted container takes: a few example names and the total, so the
+// operator sees why the item was refused and what to give instead.
+export type ContainerAccepts = { names: string[]; total: number };
+
+export function notAcceptedNotice(skipped: NotAcceptedItem[] | undefined, addedAnything: boolean, accepts?: ContainerAccepts): string {
   if (!skipped || skipped.length === 0) return "";
   const lead = skipped.length === 1 ? notAcceptedOneMessage : notAcceptedManyMessage;
   const names = skipped.map((entry) => entry.name || entry.templateId).join(", ");
-  return addedAnything ? `${lead} ${names}.` : `${lead} ${names}. ${notAcceptedNothingMessage}`;
+  const base = addedAnything ? `${lead} ${names}.` : `${lead} ${names}. ${notAcceptedNothingMessage}`;
+  if (!accepts || accepts.names.length === 0) return base;
+  const more = accepts.total > accepts.names.length ? `, +${accepts.total - accepts.names.length}` : "";
+  return `${base} ${notAcceptedAcceptsLead} ${accepts.names.join(", ")}${more}.`;
 }

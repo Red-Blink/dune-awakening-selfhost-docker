@@ -13,7 +13,7 @@ import { withLiveMapSector } from "./liveMapSector.js";
 import { HAGGA_BASIN_REGIONS } from "./haggaBasinRegions.js";
 import { POLAR_SINK_REGIONS } from "./polarSinkRegions.js";
 import { renderPlayerMessageTemplate } from "./services/messageTemplate.js";
-import { containerAcceptsItem } from "./duneDb/typedContainerRules.js";
+import { containerAcceptsItem, isTypedContainerType, listedTemplateId, typedContainerAcceptedIds } from "./duneDb/typedContainerRules.js";
 import { CARE_PACKAGE_SERVER_PERSONA, FUNCOM_GM_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 import {
   craftingRecipeCatalogRows,
@@ -8383,6 +8383,7 @@ export function adminItemMetadata() {
       const id = String(item.id || "").trim();
       if (!id) continue;
       metadata.set(id, {
+        group: String(item.group || ""),
         name: String(item.name || ""),
         category: String(item.category || ""),
         source: String(item.source || ""),
@@ -12140,21 +12141,64 @@ function maxStackSizeForTemplate(templateId) {
   return stackSizeByLowerTemplateId.get(key.toLowerCase()) || 0;
 }
 
+// A volume-capped container cannot take an item whose volume the catalog does not know: the row would be written with
+// no volume, and every later volume-tracked write into the container would then be refused ("Storage volume cannot
+// be calculated safely"). Add Item refuses the same case. An item whose catalogued volume is 0 is a known volume.
+export function requireKnownVolumeForCappedContainer(templateId, maxItemVolume) {
+  if (!(Number(maxItemVolume) > 0)) return;
+  if (adminItemMetadata().get(String(templateId || ""))?.volume != null) return;
+  throw new Error(`Item ${templateId} is missing catalogued volume data and cannot be given or filled into a volume-tracked container.`);
+}
+
+const ordinaryGrantGroups = new Set(["raw_resource", "refined_resource", "component"]);
+
+// Called only after the target has been resolved and locked and its own
+// allowed-item list checked. Never use a group or container type from the client.
+function requireBaseGrant(buildingType, id, quantity) {
+  if (isTypedContainerType(buildingType)) {
+    requireSafeListedQuantity(buildingType, id, quantity);
+    return;
+  }
+  const item = adminItemMetadata().get(id);
+  if (!ordinaryGrantGroups.has(item?.group)) throw new Error("Item type not allowed for fill operation");
+  if (!(item.volume > 0)) throw new Error("Item " + id + " is missing catalogued volume data");
+}
+
+// Older Add and Storage actions also accept custom IDs. Limit this exception
+// to an uncatalogued ID in the game rules and preserve other custom IDs.
+function requireSafeListedQuantity(buildingType, id, quantity, maxVolume = 0) {
+  if (adminItemMetadata().has(id) || !listedTemplateId(id)) return;
+  if (!isTypedContainerType(buildingType)) throw new Error("Item requires a matching specialized container");
+  requireKnownVolumeForCappedContainer(id, maxVolume);
+  if (quantity > 1) {
+    throw new Error("Unknown stack limit for " + id + ". Enter a quantity of 1.");
+  }
+}
+
+// A missing stack size never authorizes an arbitrarily large stack.
+function containerStackSize(templateId) {
+  return maxStackSizeForTemplate(templateId) || 1;
+}
+
+// A capacity fill needs a known per-slot limit or a measurable volume.
+export function requireFillToCapacityBasis(templateId, itemVolumeNum) {
+  if (maxStackSizeForTemplate(templateId) > 0 || Number(itemVolumeNum) > 0) return;
+  throw new Error(`${templateId} has no stack size or volume in the item catalog, so it cannot be filled to capacity. Enter a quantity instead.`);
+}
+
+function containerTemplateId(value) {
+  const id = canonicalCatalogItemId(adminItemMetadata(), validateTemplateId(value));
+  return adminItemMetadata().has(id) ? id : listedTemplateId(id) || id;
+}
+
 // The 1.6.0 type-restricted containers (Schematic, Ore, Sand, Components,
 // Medical, Ammo) refuse items by hand that Give/Fill/Add would otherwise write
 // straight into the database. Returns the skipped-item entry the responses
-// carry as `skippedNotAccepted`, or null when the container takes the item
-// (every other container, and anything the Console cannot prove the game
-// refuses -- see typedContainerRules.js, which fails open). Whether the game keeps or
-// removes an item the database wrote into a restricted container is unverified.
-function containerTemplateId(value) {
-  return canonicalCatalogItemId(adminItemMetadata(), validateTemplateId(value));
-}
-
+// carry as `skippedNotAccepted`, or null when the container takes the item.
 function notAcceptedEntry(buildingType, templateId, typeName = "") {
   const id = String(templateId || "");
   const metadata = adminItemMetadata();
-  if (containerAcceptsItem(buildingType, id, undefined, { unknownItem: !metadata.has(id) }).accepted) return null;
+  if (containerAcceptsItem(buildingType, id).accepted) return null;
   const name = metadata.get(id)?.name || id;
   const container = typeName || "this container";
   const label = name === id ? name : `${name} (${id})`;
@@ -12429,8 +12473,10 @@ export async function giveItemToStorage(db, storageId, { itemName = "", itemId =
       for update`, [target]);
     if (!storage.rows[0]) throw new Error("Storage inventory was not found for the selected storage actor");
     const inventory = storage.rows[0];
-    const notAccepted = notAcceptedEntry(await storageBuildingType(tx, inventory.actor_id), resolvedTemplate);
+    const buildingType = await storageBuildingType(tx, inventory.actor_id);
+    const notAccepted = notAcceptedEntry(buildingType, resolvedTemplate);
     if (notAccepted) return { ok: true, storage: inventory, ...notAcceptedOutcome(notAccepted, requestedQuantity, "given") };
+    requireSafeListedQuantity(buildingType, resolvedTemplate, requestedQuantity, inventory.max_item_volume);
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
     // A container's slot count is the one capacity axis a single give
@@ -12572,6 +12618,8 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
     if (inventory.max_item_count > 0 && currentCount >= inventory.max_item_count) throw new Error("Storage is full by item slot count");
     let stackSize = requestedQuantity;
     let clamped = false;
+    requireBaseGrant(resolved.building_type, resolvedTemplate, requestedQuantity);
+    requireKnownVolumeForCappedContainer(resolvedTemplate, inventory.max_item_volume);
     if (inventory.max_item_volume > 0 && itemVolumeNum > 0) {
       const volume = await inventoryVolumeState(tx, inventory.id);
       requireCompleteInventoryVolume(volume);
@@ -12587,7 +12635,7 @@ export async function giveItemToBaseContainer(db, baseId, placeableId, { itemNam
     }
     // Per-item stack-limit split (issue #430) -- see planStackRows' comment.
     const slotsAvailable = inventory.max_item_count > 0 ? inventory.max_item_count - currentCount : Infinity;
-    const plan = planStackRows(stackSize, maxStackSizeForTemplate(resolvedTemplate), slotsAvailable);
+    const plan = planStackRows(stackSize, containerStackSize(resolvedTemplate), slotsAvailable);
     let clampReason = clamped ? "volume" : null;
     if (plan.clamped) {
       clamped = true;
@@ -12665,8 +12713,10 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
       for update`, [target]);
     if (!storage.rows[0]) throw new Error("Storage inventory was not found for the selected storage actor -- if this is a vehicle, it may not have a storage module attached");
     const inventory = storage.rows[0];
-    const notAccepted = notAcceptedEntry(await storageBuildingType(tx, inventory.actor_id), resolvedTemplate);
+    const buildingType = await storageBuildingType(tx, inventory.actor_id);
+    const notAccepted = notAcceptedEntry(buildingType, resolvedTemplate);
     if (notAccepted) return { ok: true, storage: inventory, ...notAcceptedOutcome(notAccepted, toCapacity ? null : requestedQuantity, "filled") };
+    requireSafeListedQuantity(buildingType, resolvedTemplate, requestedQuantity, inventory.max_item_volume);
     const count = await tx.query("select count(*)::int as count from dune.items where inventory_id = $1", [inventory.id]);
     const currentCount = Number(count.rows[0]?.count || 0);
     // One fill-item call always inserts exactly one dune.items row (one
@@ -12687,6 +12737,7 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
     // inventory is volume_override * stack_size, summed across rows. See
     // the correction comment on the insert below for why.
     if (toCapacity) {
+      requireFillToCapacityBasis(resolvedTemplate, itemVolumeNum);
       let volumeRemaining = 1000000;
       if (inventory.max_item_volume > 0 && itemVolumeNum > 0) {
         const volume = await inventoryVolumeState(tx, inventory.id);
@@ -12808,7 +12859,10 @@ export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId,
     const currentCount = Number(count.rows[0]?.count || 0);
     if (inventory.max_item_count > 0 && currentCount >= inventory.max_item_count) throw new Error("Storage is full by item slot count");
     let clamped = false;
+    requireBaseGrant(resolved.building_type, resolvedTemplate, requestedQuantity);
+    requireKnownVolumeForCappedContainer(resolvedTemplate, inventory.max_item_volume);
     if (toCapacity) {
+      requireFillToCapacityBasis(resolvedTemplate, itemVolumeNum);
       let volumeRemaining = 1000000;
       if (inventory.max_item_volume > 0 && itemVolumeNum > 0) {
         const volume = await inventoryVolumeState(tx, inventory.id);
@@ -12833,7 +12887,7 @@ export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId,
     // Per-item stack-limit split (issue #430) -- see planStackRows' comment
     // and fillItemToStorage's matching clamp/position notes.
     const slotsAvailable = inventory.max_item_count > 0 ? inventory.max_item_count - currentCount : Infinity;
-    const plan = planStackRows(stackSize, maxStackSizeForTemplate(resolvedTemplate), slotsAvailable);
+    const plan = planStackRows(stackSize, containerStackSize(resolvedTemplate), slotsAvailable);
     let clampReason = clamped ? "volume" : null;
     if (plan.clamped && (!toCapacity || plan.clampReason === "stack-rows")) {
       clamped = true;
@@ -12886,12 +12940,17 @@ function planContainerBatch(entries, container, inventory, occupiedCount, curren
     const refused = notAcceptedEntry(container.building_type, id, container.type_name);
     const prefix = `Nothing was given. Item ${index + 1}`;
     if (refused) throw new Error(`${prefix} is not allowed. ${refused.reason}`);
+    try {
+      requireBaseGrant(container.building_type, id, quantity);
+      requireKnownVolumeForCappedContainer(id, inventory.max_item_volume);
+    } catch (error) {
+      throw new Error(`${prefix}: ${error.message}`.replace(/^Nothing was given\. /, "Nothing was given. "));
+    }
 
     const volumeFit = inventory.max_item_volume > 0 && volume > 0
       ? quantityThatFitsByVolume(inventory.max_item_volume, currentVolume, volume)
       : quantity;
-    // Uncatalogued items consume one slot even when their stack size is unknown.
-    const maxStack = maxStackSizeForTemplate(id) || quantity;
+    const maxStack = containerStackSize(id);
     const plan = planStackRows(Math.min(quantity, volumeFit), maxStack, slots, rowBudget);
     if (plan.total < quantity) {
       const name = adminItemMetadata().get(id)?.name || id;
@@ -14870,6 +14929,8 @@ export async function baseInventory(db, baseId, { repoRoot = "" } = {}) {
         // The lowercase building_type (e.g. "spicesilo_placeable"), the key the web picks the
         // container's game picture by. Empty when a caller's rows carry none.
         buildingType: String(row.building_type || ""),
+        // The ids a type-restricted container takes (null for any other), so the picker offers only those.
+        acceptedItemIds: typedContainerAcceptedIds(row.building_type),
         group: row.group_key,
         usedSlots: 0,
         maxSlots: 0,
@@ -15514,6 +15575,8 @@ export async function addBaseContainerItem(db, baseId, placeableId, {
         message: `${notAccepted.name} was not added: ${notAccepted.reason} Nothing was changed.`
       };
     }
+
+    requireSafeListedQuantity(containerRow.building_type, resolvedTemplate, requestedQuantity, containerRow.max_item_volume);
 
     // One inventory, resolved deterministically rather than chosen by the
     // caller. A placeable can back more than one surviving inventory, but the

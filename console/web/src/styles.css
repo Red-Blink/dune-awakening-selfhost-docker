@@ -5117,6 +5117,7 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
    this app's form buttons -- these sit inline with the inputs, not in their
    own action bar. */
 .bases-inventory-givefill-panel {
+  container: inventory-grants / inline-size;
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--border-strong);
@@ -5150,19 +5151,49 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
    Spacing between the hint and the toggle is now owned by
    .bases-inventory-mode-group's own `gap`, not a margin on either child. */
 .bases-inventory-add-row {
-  display: flex;
-  align-items: center;
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 8px;
 }
-.bases-inventory-add-row input[type="text"],
-.bases-inventory-add-row input:not([type]) { flex: 1 1 auto; min-width: 0; }
-.bases-inventory-add-row button { width: auto; flex: 0 0 auto; }
-.bases-inventory-add-row .item-combobox { flex: 1 1 auto; min-width: 0; }
-/* Compact type-to-search dropdown (ItemCatalogCombobox) -- positioned
-   relative to its own wrapper so the results list can float over
-   whatever sits below it in the contents modal (the quantity input, the
-   action buttons, the batch list) without shifting layout while open. */
+.bases-inventory-add-row .item-combobox { grid-column: 1 / -1; min-width: 0; }
+.bases-inventory-add-row input,
+.bases-inventory-add-row button {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+}
+.bases-inventory-add-row button {
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container inventory-grants (max-width: 420px) {
+  .bases-inventory-add-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .bases-inventory-add-row input[type="number"] { grid-column: 1 / -1; }
+}
+@container inventory-grants (max-width: 285px) {
+  .bases-inventory-add-row { grid-template-columns: minmax(0, 1fr); }
+}
+/* The panel is at the foot of a scrolling dialog. Open toward its contents. */
+.bases-inventory-add-row .item-combobox-list {
+  top: auto;
+  bottom: calc(100% + 4px);
+  max-height: min(260px, 32dvh);
+}
+.bases-inventory-add-row .item-combobox-list [role="option"] {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  text-align: start;
+  justify-items: start;
+  gap: 10px;
+}
+.bases-inventory-add-row .item-combobox-list .catalog-item-preview.small { margin: 0; }
+.bases-inventory-add-row .item-combobox-list li strong {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .item-combobox { position: relative; }
 .item-combobox-input:disabled { opacity: .6; cursor: not-allowed; }
 .item-combobox-list {

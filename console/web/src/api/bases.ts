@@ -197,6 +197,9 @@ export type BaseInventoryContainer = {
   // Lowercase dune.placeables.building_type (e.g. "spicesilo_placeable"); picks the game
   // picture. Absent from an older API.
   buildingType?: string;
+  // The item ids a type-restricted container takes (Schematic Archive, Mineral Vault, Sand Silo,
+  // Salvage Locker, Medical Storage Bin, Ammunition Chest); null or absent for any other container.
+  acceptedItemIds?: string[] | null;
   group: BaseInventoryGroupKey;
   usedSlots: number;
   maxSlots: number;
@@ -753,9 +756,9 @@ export const basesApi = {
       reason?: string;
     }>(`/api/bases/${encodeURIComponent(baseId)}/containers/${encodeURIComponent(placeableId)}/give-items`,
       { method: "POST", body: JSON.stringify({ items, confirmation }) }),
-  // Fills a Storage-group container with a raw resource, refined resource,
-  // or component -- the same server-side allowlist the standalone Storage
-  // tab's Fill action already enforces (FILLABLE_GROUPS in adminCatalog.js).
+  // Fills a Storage-group container with any catalog item (a type-restricted
+  // container takes only the items on its own list; fill to capacity needs the
+  // item to have a stack size or a volume).
   // Same clamp-and-inform contract as giveContainerItem. `requested` is
   // null for a "Fill to Capacity" call (quantity: 0, no specific amount was
   // ever asked for to compare against) and a real number for "Fill

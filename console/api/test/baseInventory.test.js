@@ -121,6 +121,7 @@ test("baseInventory keeps an empty container instead of dropping it", async () =
     name: "",
     typeName: "Repair Station",
     buildingType: "repairstation_placeable",
+    acceptedItemIds: null,
     group: "other",
     usedSlots: 0,
     maxSlots: 5,

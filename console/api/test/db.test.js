@@ -6773,7 +6773,7 @@ test("give-item throws rather than silently exceeding capacity when nextHighPosi
     existingPositionIndexRows: [0, 1]
   });
   await assert.rejects(
-    () => giveItemToBaseContainer(db, 16836, 42, { templateId: "WaterBottle_1", quantity: 1 }),
+    () => giveItemToBaseContainer(db, 16836, 42, { templateId: "ScrapMetal", quantity: 1 }),
     /item slot indexes appear inconsistent/
   );
   assert.equal(calls.some((call) => call.text.includes("insert into dune.items")), false);
@@ -6959,14 +6959,14 @@ test("storage give-multiple-items inserts every item in one transaction", async 
 test("storage give-multiple-items stores volume_override as NULL, not 0, for an uncatalogued item", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
-    storageRows: [{ id: 7, actor_id: 222, max_item_count: 30, max_item_volume: 0 }],
+    containerRows: [MEDICAL_ROW],
     countRows: [{ count: 0 }],
     insertedRowsSequence: [
-      { id: 601, template_id: "SomeUncatalogedWeapon", stack_size: 1, quality_level: 0, position_index: 2, inventory_id: 7, volume_override: null }
+      { id: 601, template_id: "B1C4_Unique_Consumable", stack_size: 1, quality_level: 0, position_index: 2, inventory_id: 7, volume_override: null }
     ]
   });
   await giveMultipleItemsToBaseContainer(db, 16836, 42, {
-    items: [{ templateId: "SomeUncatalogedWeapon", quantity: 1 }]
+    items: [{ templateId: "B1C4_Unique_Consumable", quantity: 1 }]
   });
   const insert = calls.find((call) => call.text.includes("insert into dune.items"));
   assert.ok(insert);
@@ -7545,7 +7545,7 @@ test("give-multiple-items completes realistic split entries in one batch and sha
   assert.ok(result.results.every((entry) => entry.attempted && !entry.clamped));
 });
 
-test("give-multiple-items shares the 1,000-row budget including uncatalogued items", async () => {
+test("give-multiple-items shares the 1,000-row budget across different resources", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, {
     storageRows: [{ id: 7, actor_id: 222, max_item_count: 0, max_item_volume: 0 }],
@@ -7555,7 +7555,7 @@ test("give-multiple-items shares the 1,000-row budget including uncatalogued ite
     await assert.rejects(giveMultipleItemsToBaseContainer(db, 16836, 42, { items: [
       { templateId: "MelangeSpice", quantity: 400000 },
       { templateId: "MelangeSpice", quantity: second },
-      { templateId: "UncataloguedResource", quantity: 1 }
+      { templateId: "ScrapMetal", quantity: 1 }
     ] }), second === 200000 ? /Item 2.*1,000-row/ : /Item 3.*1,000-row/);
   }
   assert.equal(calls.some(call => /max\(position_index\)|insert into dune.items/.test(call.text)), false);
@@ -12142,12 +12142,12 @@ test("the Medical bin takes a Health-tagged item and refuses a catalog item that
   assert.equal(writesTo(calls).length, 1, "the refused item wrote nothing");
 });
 
-test("an id the catalog does not carry fails open on a tagged container", async () => {
+test("an id the catalog does not carry is refused on a tagged container, writing nothing", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, { containerRows: [MEDICAL_ROW], countRows: [{ count: 1 }], insertedRows: [insertedFor("SomeUncatalogedItem")] });
   const result = await giveItemToBaseContainer(db, 16836, 42, { templateId: "SomeUncatalogedItem", quantity: 5 });
-  assert.equal(result.skippedNotAccepted, undefined);
-  assert.equal(writesTo(calls).length, 1);
+  assert.deepEqual(result.skippedNotAccepted.map((entry) => entry.templateId), ["SomeUncatalogedItem"]);
+  assert.equal(writesTo(calls).length, 0);
 });
 
 test("fill of a base container skips a refused item, for an amount and for fill-to-capacity", async () => {
