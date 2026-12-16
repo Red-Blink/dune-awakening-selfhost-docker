@@ -1780,7 +1780,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
                 <PermissionGate action="bases:fill-item"><button
                   disabled={!selectedItem || missingVolume || giveForm.quantityValue === null || fillRunning || giveForm.submitting}
                   onClick={() => void submitFill(containerLabel(openContainer))}
-                >{fillRunning ? "Filling…" : "Fill Amount"}</button></PermissionGate>
+                >{fillRunning ? "Fillingâ€¦" : "Fill Amount"}</button></PermissionGate>
                 <PermissionGate action="bases:fill-item"><button
                   disabled={!selectedItem || missingVolume || capacityUnknown || fillRunning || giveForm.submitting}
                   onClick={() => void submitFill(containerLabel(openContainer), true)}

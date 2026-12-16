@@ -28976,7 +28976,6 @@
         "line": 1783,
         "nearby": [
           "Give Item",
-          "Filling�",
           "Filling…",
           "Fill to Capacity"
         ]
@@ -29020,24 +29019,20 @@
     "Filling…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1787,
-        "nearby": [
-          "Filling�",
-          "Fill Amount",
-          "Fill to Capacity",
-          "This container has a volume limit. Choose an item with a known volume."
-        ]
-      }
-    ],
-    "Filling�": [
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
         "line": 1783,
         "nearby": [
           "Giving…",
           "Give Item",
+          "Fill Amount"
+        ]
+      },
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1787,
+        "nearby": [
           "Fill Amount",
-          "Filling…"
+          "Fill to Capacity",
+          "This container has a volume limit. Choose an item with a known volume."
         ]
       }
     ],
@@ -31391,7 +31386,7 @@
         "nearby": [
           "Add to Batch",
           "Giving…",
-          "Filling�",
+          "Filling…",
           "Fill Amount"
         ]
       }
@@ -31575,7 +31570,7 @@
           "Quantity to fill",
           "Add to Batch",
           "Give Item",
-          "Filling�"
+          "Filling…"
         ]
       }
     ],
