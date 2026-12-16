@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildCustomizationsAnswer, buildingUnlockStatus, buildingUnlockStatusOf, checkCatalogItemName, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, customizationsListAnswer, foldItemName, grantSkipOptions, hasPlaceholderName, hasRemovedAbility, isEndedEventItem, isFillableItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, listItemRenames, loadCustomizationUnlocks, planCustomizationGrant, resolveCatalogItem, resolveFillableCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
+import { buildCustomizationsAnswer, buildingUnlockStatus, buildingUnlockStatusOf, checkCatalogItemName, customizationGrantGroups, customizationGrantSkipStatus, customizationGrantStatus, customizationLibrarySet, customizationsListAnswer, foldItemName, grantSkipOptions, hasPlaceholderName, hasRemovedAbility, isEndedEventItem, itemImagePath, itemIsRankedSchematic, itemIsSchematic, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, listItemRenames, loadCustomizationUnlocks, planCustomizationGrant, resolveCatalogItem, resolveContainerCatalogItem, resolveItemStackSize, resolveItemVolume } from "../src/adminCatalog.js";
 
 const REAL_REPO_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 
@@ -250,7 +250,7 @@ test("a grantId never takes over another row's own id", () => {
   // Volume, stack size and the fill check follow the id the item is given by.
   assert.equal(resolveItemVolume(root, "Bolt_Real"), 2.5);
   assert.equal(resolveItemStackSize(root, "Bolt_Real"), 50);
-  assert.equal(resolveFillableCatalogItem(root, { itemName: "Bolt" }).itemId, "Bolt_Real");
+  assert.equal(resolveContainerCatalogItem(root, { itemName: "Bolt" }).itemId, "Bolt_Real");
   // The row whose own id is "Widget_Real" wins the lookup, and "Widget" is still given by its grantId.
   assert.equal(resolveCatalogItem(root, { itemId: "Widget_Real" }).name, "Other Widget");
   assert.equal(resolveCatalogItem(root, { itemId: "Widget_Real" }).catalogId, undefined);
@@ -672,96 +672,73 @@ test("ranked physical schematics are distinguished from Grade 0 live grants", ()
   assert.equal(itemIsRankedSchematic(normalItem, 5), false);
 });
 
-test("resolveFillableCatalogItem accepts refined resources", () => {
+test("resolveContainerCatalogItem accepts refined resources", () => {
   const root = fixtureRepo();
-  const item = resolveFillableCatalogItem(root, { itemId: "SteelBar" });
+  const item = resolveContainerCatalogItem(root, { itemId: "SteelBar" });
   assert.equal(item.group, "refined_resource");
   assert.equal(item.volume, 1.0);
 });
 
-test("resolveFillableCatalogItem accepts components", () => {
+test("resolveContainerCatalogItem accepts components", () => {
   const root = fixtureRepo();
-  const item = resolveFillableCatalogItem(root, { itemId: "FremenComponent1" });
+  const item = resolveContainerCatalogItem(root, { itemId: "FremenComponent1" });
   assert.equal(item.group, "component");
 });
 
-test("resolveFillableCatalogItem accepts raw resources", () => {
+test("resolveContainerCatalogItem accepts raw resources", () => {
   const root = fixtureRepo();
-  const item = resolveFillableCatalogItem(root, { itemId: "AzuriteOre" });
+  const item = resolveContainerCatalogItem(root, { itemId: "AzuriteOre" });
   assert.equal(item.group, "raw_resource");
   assert.equal(item.volume, 0.2);
 });
 
-// Regression guard for the finding in resolveFillableCatalogItem's own
-// comment (found during post-merge review of upstream PR #182, 2026-08-20:
-// the comment previously claimed "today's 19 fillable items" -- stale, the
-// real count is 99 once raw_resource was added to FILLABLE_GROUPS). The
-// runtime safety check (throws on missing/zero volume) already covers this
-// at request time, but this test catches a bad catalog edit at CI time
-// instead of waiting for an operator to trip the runtime error -- and keeps
-// the comment's "not currently triggerable" claim honest as the catalog
-// grows.
-test("every real, currently-fillable catalog item has a non-zero catalogued volume", () => {
-  const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
-  const missing = items
-    .filter((item) => isFillableItem(item))
-    .filter((item) => !(Number(item.volume) > 0))
-    .map((item) => item.id);
-  assert.deepEqual(missing, [],
-    `${missing.length} fillable-group item(s) have no catalogued volume and would fail resolveFillableCatalogItem() at request time: ${missing.join(", ")}`);
+test("resolveContainerCatalogItem accepts an item outside the old three groups", () => {
+  const root = fixtureRepo();
+  // CupOfWater carries no `group` in the fixture: the old fill restriction refused it, a container give takes any catalog item.
+  assert.equal(resolveContainerCatalogItem(root, { itemId: "CupOfWater" }).itemId, "CupOfWater");
 });
 
-test("resolveFillableCatalogItem rejects untagged/unfillable items", () => {
+test("resolveContainerCatalogItem continues with the catalog's own spelling for a case variant of a catalogued id", () => {
   const root = fixtureRepo();
-  // CupOfWater deliberately carries no `group` in the fixture -- PlantFiber
-  // is intentionally NOT used here since it is a real raw_resource in the
-  // production catalog (see runtime/data/admin-items.json) and reusing it
-  // as the "should be rejected" case would misleadingly suggest raw
-  // resources are unfillable, which is no longer true.
+  const item = resolveContainerCatalogItem(root, { itemId: "steelbar" });
+  assert.equal(item.itemId, "SteelBar");
+  assert.equal(item.volume, 1.0, "volume and stack size follow the catalogued item, not a manual id");
+});
+
+test("resolveContainerCatalogItem refuses the items the picker hides (customization ids, ended events)", () => {
+  const root = fixtureRepo();
+  const file = join(root, "runtime/data/admin-items.json");
+  const rows = JSON.parse(readFileSync(file, "utf8"));
+  rows.push({ id: "Swatch_Halloween2026", name: "Halloween Swatch", category: "customization", source: "Items" });
+  writeFileSync(file, JSON.stringify(rows));
+  assert.throws(() => resolveContainerCatalogItem(root, { itemId: "Swatch_Halloween2026" }), /is not an item that can be given to a container/);
+});
+
+test("resolveContainerCatalogItem rejects an id the catalog does not carry", () => {
+  const root = fixtureRepo();
   assert.throws(
-    () => resolveFillableCatalogItem(root, { itemId: "CupOfWater" }),
-    /Item type not allowed for fill/
+    () => resolveContainerCatalogItem(root, { itemId: "NonExistentItem" }),
+    /No item found for: NonExistentItem/
   );
 });
 
-test("resolveFillableCatalogItem rejects unknown item ids", () => {
+test("resolveContainerCatalogItem accepts an id no catalog row carries only when a typed container's own list names it", () => {
   const root = fixtureRepo();
-  assert.throws(
-    () => resolveFillableCatalogItem(root, { itemId: "NonExistentItem" }),
-    /Item type not allowed for fill/
-  );
+  // B1C4_Unique_Consumable is on the Medical Storage Bin's list but not in the item catalog.
+  assert.equal(resolveContainerCatalogItem(root, { itemId: "B1C4_Unique_Consumable" }).itemId, "B1C4_Unique_Consumable");
 });
 
-// Found during code review (2026-08-19): every downstream volume-cap check
-// (giveItemToBaseContainer/fillItemToBaseContainer/
-// giveMultipleItemsToBaseContainer) treats itemVolume <= 0 as "not
-// volume-tracked, skip the cap" -- correct for the standalone Storage tab's
-// much broader catalog, but wrong for this narrower, fillable-only surface,
-// where every real item is expected to carry real volume data. A catalog
-// entry missing `volume` (or explicitly set to 0) must be rejected HERE,
-// not silently allowed through to bypass a container's volume cap.
-test("resolveFillableCatalogItem rejects a fillable-group item with no catalogued volume", () => {
+// An item with no volume (or volume 0) is limited by slots and stack size only: the old volume-presence
+// requirement is gone, so the resolver returns it instead of refusing.
+test("resolveContainerCatalogItem accepts an item with no catalogued volume and one with volume 0", () => {
   const root = fixtureRepo();
   const file = join(root, "runtime/data/admin-items.json");
   const rows = JSON.parse(readFileSync(file, "utf8"));
   rows.push({ id: "NoVolumeComponent", name: "No Volume Component", category: "resources", source: "Resources", group: "component" });
-  writeFileSync(file, JSON.stringify(rows));
-  assert.throws(
-    () => resolveFillableCatalogItem(root, { itemId: "NoVolumeComponent" }),
-    /missing catalogued volume data/
-  );
-});
-
-test("resolveFillableCatalogItem rejects a fillable-group item with volume explicitly 0", () => {
-  const root = fixtureRepo();
-  const file = join(root, "runtime/data/admin-items.json");
-  const rows = JSON.parse(readFileSync(file, "utf8"));
   rows.push({ id: "ZeroVolumeComponent", name: "Zero Volume Component", category: "resources", source: "Resources", group: "component", volume: 0 });
   writeFileSync(file, JSON.stringify(rows));
-  assert.throws(
-    () => resolveFillableCatalogItem(root, { itemId: "ZeroVolumeComponent" }),
-    /missing catalogued volume data/
-  );
+  assert.equal(resolveContainerCatalogItem(root, { itemId: "NoVolumeComponent" }).itemId, "NoVolumeComponent");
+  assert.equal(resolveContainerCatalogItem(root, { itemId: "ZeroVolumeComponent" }).volume, 0);
 });
 
 test("resolveItemVolume returns volume for catalogued items", () => {
@@ -955,7 +932,7 @@ test("the three components that kept the 1.0 placeholder carry the game's 0.1 vo
   for (const id of ["T2MuaddibComponent", "T4ShieldWallComponent", "ExperimentalWindTurbineComponent"]) {
     assert.equal(resolveItemVolume(REAL_REPO_ROOT, id), 0.1, id);
     assert.equal(resolveCatalogItem(REAL_REPO_ROOT, { itemId: id }).volume, 0.1, id);
-    assert.equal(resolveFillableCatalogItem(REAL_REPO_ROOT, { itemId: id }).volume, 0.1, id);
+    assert.equal(resolveContainerCatalogItem(REAL_REPO_ROOT, { itemId: id }).volume, 0.1, id);
   }
 });
 

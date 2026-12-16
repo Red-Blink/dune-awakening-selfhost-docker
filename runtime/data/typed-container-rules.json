@@ -1,5 +1,5 @@
 {
-  "description": "Which items the six type-restricted storage containers of game 1.6.0 accept (the container table is the same in both 1.6.0 patches). Ids and tag names only, derived from the game's DT_ItemTableContainerItems table (issue 1418) and the gameplay tags (StaticData.ItemTags) on the rows of the 1.6.0 base item tables; no game dump. A container accepts an item whose id is in ids, or whose id is a member of one of its tags. tagMembers lists, per tag, every catalog item (runtime/data/admin-items.json) that carries the tag or a child of it (Items.Ammo.Light counts as Items.Ammo). Tagged containers allow uncatalogued item IDs by default. The Mineral Vault requires a listed item ID or a verified metal tag match. A tag without an entry in tagMembers is unresolved and also fails open; none is unresolved at present.",
+  "description": "Which items the six type-restricted storage containers of game 1.6.0 accept (the container table is the same in both 1.6.0 patches). Ids and tag names only, derived from the game's DT_ItemTableContainerItems table (issue 1418) and the gameplay tags (StaticData.ItemTags) on the rows of the 1.6.0 base item tables; no game dump. A container accepts an item whose id is in ids, or whose id is a member of one of its tags. tagMembers lists, per tag, every catalog item (runtime/data/admin-items.json) that carries the tag or a child of it (Items.Ammo.Light counts as Items.Ammo). Every container takes only an item its own list names, by listed ID or tag member; an item ID the catalog does not carry is refused unless the list names it. A tag without an entry in tagMembers is unresolved and fails open; none is unresolved at present.",
   "containers": {
     "SchematicContainer_Placeable": {
       "ids": [],
@@ -23,8 +23,7 @@
         "Deuterium",
         "ChromiumIngot"
       ],
-      "tags": ["Items.RawResources.Metal"],
-      "allowUnknownItems": false
+      "tags": ["Items.RawResources.Metal"]
     },
     "SandContainer_Placeable": {
       "ids": ["SpiceSand", "SpiceResidue", "FlourSand", "MelangeSpice"],
