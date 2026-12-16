@@ -670,8 +670,7 @@ export const REGEX_ACTIONS_BY_METHOD_PATTERN = [
   // agreed to cover item creation either. Kept separate from each other
   // (give-item vs fill-item) rather than one combined "bases:add-item" so a
   // policy author can grant/revoke them independently, even though
-  // Give and Fill both accept any catalog item;
-  // only a type-restricted container's own list refuses an item.
+  // Give and Fill share the same destination-specific item rules.
   { method: "POST", pattern: /^\/api\/bases\/[^/]+\/containers\/[^/]+\/give-item$/, action: "bases:give-item" },
   { method: "POST", pattern: /^\/api\/bases\/[^/]+\/containers\/[^/]+\/give-items$/, action: "bases:give-item" },
   { method: "POST", pattern: /^\/api\/bases\/[^/]+\/containers\/[^/]+\/fill-item$/, action: "bases:fill-item" },

@@ -7,11 +7,11 @@ import { resolve } from "node:path";
 // this so the Console does not write an item into a container that the game
 // would refuse by hand.
 //
-// Fail open only where the Console cannot prove the game refuses an item: a
-// tag with no tagMembers entry is unresolved, and an unreadable data file leaves
-// every container open (the behaviour before this check). An item id the item
-// catalog does not carry is NOT such a case: a typed container takes it only
-// when its own list names it, so a mistyped or invented id is refused.
+// Missing data must not turn a specialized container into ordinary storage.
+// Keep these identities available even when the data file cannot be read.
+const specialized = new Set(["schematic", "ore", "sand", "components", "medical", "ammo"]
+  .map((type) => type + "container_placeable"));
+
 let rulesCache = null;
 
 function rulesPath() {
@@ -41,10 +41,9 @@ export function buildTypedContainerRules(data) {
       if (tagMembers.has(tag)) for (const id of tagMembers.get(tag)) listed.set(id.toLowerCase(), id);
     }
     rules.set(normalizeContainerType(type), {
-      ids: new Set(listed.keys()),
+      ids: listed,
       // The ids as the data file spells them, for the picker that offers only what the container takes.
-      idList: [...listed.values()].sort((a, b) => a.localeCompare(b)),
-      unresolvedTags: tags.filter((tag) => !tagMembers.has(tag))
+      idList: [...listed.values()].sort((a, b) => a.localeCompare(b))
     });
   }
   return rules;
@@ -55,43 +54,37 @@ function typedContainerRules() {
   try {
     rulesCache = buildTypedContainerRules(JSON.parse(readFileSync(rulesPath(), "utf8")));
   } catch (error) {
-    console.warn(`typed-container-rules.json could not be loaded -- typed storage containers accept every item: ${error?.message || "unknown error"}`);
+    console.warn(`typed-container-rules.json could not be loaded -- specialized storage writes are disabled: ${error?.message || "unknown error"}`);
     rulesCache = new Map();
   }
   return rulesCache;
 }
 
-// { accepted: true } when the item may go in; { accepted: false } only when
-// the container has a rule, every tag of it is resolved, and the id is not
-// allowed. Ids compare case-insensitively like the engine's template ids. An id
-// outside the item catalog is no exception: the container takes it only if its
-// own list names it.
+// Only positively identified members can be written. An unresolved tag
+// contributes no IDs, while explicit IDs and resolved tags remain usable.
 export function containerAcceptsItem(buildingType, templateId, rules = typedContainerRules()) {
-  const rule = rules.get(normalizeContainerType(buildingType));
-  if (!rule) return { accepted: true };
-  if (rule.ids.has(String(templateId || "").toLowerCase())) return { accepted: true };
-  if (rule.unresolvedTags.length > 0) return { accepted: true, failOpen: true };
-  return { accepted: false };
+  const ids = rules.get(normalizeContainerType(buildingType))?.ids;
+  return { accepted: ids ? ids.has(String(templateId || "").toLowerCase()) : !isTypedContainerType(buildingType, rules) };
 }
 
-// True when the container type has a rule (one of the type-restricted 1.6.0 containers).
 export function isTypedContainerType(buildingType, rules = typedContainerRules()) {
-  return rules.has(normalizeContainerType(buildingType));
+  const type = normalizeContainerType(buildingType);
+  return specialized.has(type) || rules.has(type);
 }
 
-// The ids a typed container takes, or null for a container without a rule (and for a
-// rule with an unresolved tag, whose list is incomplete). The web picker offers only these.
+// null means ordinary storage. An empty list disables the picker.
 export function typedContainerAcceptedIds(buildingType, rules = typedContainerRules()) {
-  const rule = rules.get(normalizeContainerType(buildingType));
-  if (!rule || rule.unresolvedTags.length > 0) return null;
-  return rule.idList;
+  return rules.get(normalizeContainerType(buildingType))?.idList ?? (isTypedContainerType(buildingType, rules) ? [] : null);
 }
 
-// True when any typed container's own list names the id.
-export function typedContainerListsItem(templateId, rules = typedContainerRules()) {
+// Spelling only. Authorization always uses the locked destination's own rule.
+export function listedTemplateId(templateId, rules = typedContainerRules()) {
   const key = String(templateId || "").toLowerCase();
-  for (const rule of rules.values()) if (rule.ids.has(key)) return true;
-  return false;
+  for (const rule of rules.values()) {
+    const id = rule.ids.get(key);
+    if (id) return id;
+  }
+  return null;
 }
 
 export function _resetTypedContainerRulesForTests() {

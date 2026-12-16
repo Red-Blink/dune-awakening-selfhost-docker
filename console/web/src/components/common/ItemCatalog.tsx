@@ -42,9 +42,9 @@ export async function loadFullCatalog(): Promise<CatalogItem[]> {
   return cachedCatalogPromise;
 }
 
-export function ItemCatalogSelector({ label = "Select Item", selected, onSelect, placeholder = "Filter loaded item catalog" }: { label?: string; selected: CatalogItem | null; onSelect: (item: CatalogItem | null) => void; placeholder?: string }) {
+export function ItemCatalogSelector({ label = "Select Item", selected, onSelect, allowedIds, placeholder = "Filter loaded item catalog" }: { label?: string; allowedIds?: ReadonlySet<string>; selected: CatalogItem | null; onSelect: (item: CatalogItem | null) => void; placeholder?: string }) {
   const [query, setQuery] = useState("");
-  const [items, setItems] = useState<CatalogItem[]>([]);
+  const [catalog, setItems] = useState<CatalogItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [category, setCategory] = useState("all");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -63,6 +63,7 @@ export function ItemCatalogSelector({ label = "Select Item", selected, onSelect,
     void load();
   }, []);
 
+  const items = useMemo(() => allowedIds ? catalog.filter(item => allowedIds.has(item.id.toLowerCase())) : catalog, [allowedIds, catalog]);
   const categoryCounts = items.reduce<Record<string, number>>((counts, item) => {
     const key = item.category || "uncategorized";
     counts[key] = (counts[key] || 0) + 1;

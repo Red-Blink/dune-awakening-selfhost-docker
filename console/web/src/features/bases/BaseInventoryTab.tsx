@@ -203,8 +203,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // CORRECTED 2026-08-19 (real operator report): switching modes used to
   // also clear selectedItem, on the theory that a selected item might not
   // be relevant in the other mode. That theory no longer holds -- Give and
-  // Fill offer the exact same items (the container's own list, or any
-  // catalog item), so any item valid in one mode is valid in the other. Clearing it just forced an
+  // Fill offer the same items for a given destination, so any item valid in one mode is valid in the other. Clearing it just forced an
   // operator to re-search the same item after glancing at Fill and coming
   // back, which is exactly the "re-typing the item name" friction the
   // Give-more-from-a-slot work elsewhere in this file is trying to reduce.
@@ -301,9 +300,10 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // requiring the same acknowledgment before the panel becomes visible.
   async function selectSlotForGiveFill(slot: { templateId: string }) {
     if (!giveFillAllowed) return;
-    const match = catalog.find((item) => (item.itemId || item.id) === slot.templateId);
+    const key = slot.templateId.toLowerCase();
+    if (!grantIds.has(key)) return;
+    const match = catalog.find((item) => (item.itemId || item.id).toLowerCase() === key);
     if (!match) return;
-    if (acceptedIds && !acceptedIds.has((match.itemId || match.id).toLowerCase())) return;
     // requestDestructiveControlsVisible() shows the same confirm-and-warn
     // dialog the toggle button uses when the panel is currently hidden --
     // if the operator cancels, the item must not be pre-filled into a
@@ -387,12 +387,19 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
     ? data?.containers.find((container) => container.placeableId === contentsFor) || null
     : null;
 
-  // A type-restricted container takes only the items on its own list: the picker offers only those and a
-  // refusal names a few of them. Any other container has no list (null) and takes any catalog item.
+  // Add uses the destination list. Give and Fill additionally keep the
+  // resource-only policy for ordinary containers, including older API responses.
   const acceptedIds = useMemo(() => {
     const ids = openContainer?.acceptedItemIds;
-    return ids ? new Set(ids.map((id) => id.toLowerCase())) : undefined;
+    if (ids) return new Set(ids.map((id) => id.toLowerCase()));
+    if (/^(?:c4)?(?:schematic|ore|sand|components|medical|ammo)container_placeable$/i.test(openContainer?.buildingType || "")) {
+      return new Set<string>();
+    }
+    return undefined;
   }, [openContainer]);
+  const grantIds = useMemo(() => acceptedIds ?? new Set(catalog
+    .filter(item => ["raw_resource", "refined_resource", "component"].includes(item.group || ""))
+    .map(item => (item.itemId || item.id).toLowerCase())), [acceptedIds, catalog]);
   const containerAccepts = useMemo((): ContainerAccepts | undefined => {
     if (!acceptedIds) return undefined;
     const names: string[] = [];
@@ -1528,7 +1535,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
               Uses the highest free slot in a fixed grid. Existing stacks are never topped up.
             </p>
 
-            <ItemCatalogSelector label="Select item to add" selected={addItem} onSelect={(picked) => { addForm.setItem(picked); setAddAugments([]); setAddAugmentGrade("1"); }} />
+            <ItemCatalogSelector allowedIds={acceptedIds} placeholder="Filter items…" label="Select item to add" selected={addItem} onSelect={(picked) => { addForm.setItem(picked); setAddAugments([]); setAddAugmentGrade("1"); }} />
 
             <div className="bases-inventory-add-controls">
               <label className="bases-inventory-add-field">
@@ -1788,13 +1795,14 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
               </span>
             </p>
 
+            {acceptedIds?.size === 0 && <p role="status">No item rules are available for this container. Check the Console version and reload.</p>}
             <div className="bases-inventory-add-row">
               <ItemCatalogCombobox
                 value={selectedItem}
                 onChange={giveForm.setItem}
-                allowedIds={acceptedIds}
+                allowedIds={grantIds}
                 ariaLabel={addFillMode === "give" ? "Item to give" : "Item to fill"}
-                placeholder={acceptedIds ? "Type to search this container's items…" : "Type to search items…"}
+                placeholder={acceptedIds ? "Filter items…" : "Type to search items…"}
                 disabled={addRunning || fillRunning || giveForm.submitting}
               />
               <input

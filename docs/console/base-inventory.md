@@ -547,20 +547,18 @@ a Fill action. Any operator or future contributor reading the previous
 wording would reasonably believe the Storage tab supports Fill; it
 does not.
 
-**Give, Give Multiple and Fill accept any catalog item** (the earlier restriction to raw resources, refined
-resources and components is gone; Red-Blink issues 497 and 498).
-`baseContainerGiveItemRoute`/`baseContainerGiveItemsRoute`/`baseContainerFillItemRoute` resolve items through
-`resolveContainerCatalogItem()`, which refuses an id the catalog does not carry (unless a type-restricted
-container's own list names it, see below) and the items the picker hides (building unlock tokens, actor
-customization ids, ended-event items). The only product restriction is what a type-restricted container itself
-takes; every other limit is a safety check (slots, volume, stack size, quantity, container proof). An item with
-volume 0 or none is limited by slots and stack size only, and Fill to Capacity of an item with neither a stack
-size nor a volume is refused with a request to enter a quantity. The picker offers every catalog item for a plain
-container and, for a type-restricted one, only the items on that container's list (the container list carries
-`acceptedItemIds`).
+**Give, Give Multiple and Fill use the rules of the destination.** Ordinary storage still takes raw
+resources, refined resources and components with a known positive unit volume through these actions.
+An existing script cannot grant clothing or schematics to ordinary storage through them. A specialized
+container instead takes members of its own list, including schematics in a Schematic Archive and
+ammunition in an Ammunition Chest. The server checks the destination inside the write transaction.
+An invalid batch entry cancels the entire batch.
 
-The older, separate, standalone Storage tab's own "Give Item" action (`storageGiveItemRoute`) is unchanged: it
-already accepted any catalog item.
+A capped container refuses an item with missing volume. Fill to Capacity requires a known stack size
+or a positive volume. The rules list one medical ID absent from the catalog. Only its matching container
+without a volume cap can take it, one unit per request entry. Its spelling comes from the rules file.
+
+The standalone Storage tab keeps its wider catalog. Its specialized containers enforce the same allowed IDs.
 
 **Give Multiple** accepts up to 50 entries. The Console locks the inventory and checks the whole list against its item restrictions, free slots, available volume and the 1,000-row limit. A split stack uses one slot per row.
 
@@ -765,7 +763,7 @@ catalog, and did not filter anything as the operator typed — typing was just r
 server on submit. Search and the results list are name-only: the catalog id (e.g. `"Oil"` for the in-game
 "Fuel Cell") is a backend concept the operator never needs to see or type, and Give/Fill both submit the
 selected item's real `itemId` under the hood regardless. Give and Fill share one combobox instance (see
-"Give and Fill share one item picker..." above), showing every catalog item for a plain container and only the container's own list for a type-restricted one
+"Give and Fill share one item picker..." above), showing resources and components for ordinary storage and only the container's own list for a type-restricted one
 (`allowedIds`), so the picker never offers an item a type-restricted container would refuse.
 
 ## Type-restricted containers (game 1.6.0)
@@ -781,13 +779,12 @@ actor id; a vehicle has no building type and is never restricted.
 - **Rules file:** per container, a list of item `ids` and gameplay `tags`; `tagMembers` lists the catalog
   items (`runtime/data/admin-items.json`) that carry each tag or a child of it. Ids compare
   case-insensitively. The file is read once and cached for the life of the Console process.
-- **Fails open** only where the Console cannot prove the game refuses the item: an unreadable rules file (logged
-  as a warning; every container accepts everything) or a tag with no `tagMembers` entry. An item id the catalog
-  does not carry is **refused** by every typed container unless its own list names the id (the Medical Storage
-  Bin lists one the catalog lacks). Item ids are compared ignoring case, so a case variant of a catalogued id
-  follows that item's rule.
-- **Picker:** the container list carries `acceptedItemIds` (null for any other container) and the Give/Fill picker
-  offers only those items.
+- **Missing data.** An unreadable rules file disables writes to the six specialized types. An
+  unresolved tag adds no items. Listed IDs and verified members of other tags continue to work.
+- **Picker.** Add Item, Give and Fill use the same `acceptedItemIds` for specialized containers.
+  Only catalogued members can be selected. A missing list for a recognized specialized type
+  leaves the picker empty. On ordinary storage, Add Item retains the wider catalog and its
+  stopped-map requirement. The Give and Fill search occupies a full row above the quantity and actions.
 - **Response.** For a single Give, Fill or Add, the server lists a disallowed item in `skippedNotAccepted`. For a batch, it refuses the entire request and names the item. No item is skipped silently.
 - Whether the game keeps or removes an item the database already holds in a restricted container is
   unverified.

@@ -6,7 +6,7 @@ import {
   containerAcceptsItem,
   normalizeContainerType,
   typedContainerAcceptedIds,
-  typedContainerListsItem
+  listedTemplateId
 } from "../src/duneDb/typedContainerRules.js";
 
 const readJson = (relative) => JSON.parse(readFileSync(new URL(relative, import.meta.url), "utf8"));
@@ -160,21 +160,23 @@ test("typedContainerAcceptedIds lists what a container takes, with the data file
   assert.ok(typedContainerAcceptedIds("MedicalContainer_Placeable").includes("B1C4_Unique_Consumable"));
   for (const type of ["StorageContainer_Placeable", "", null, undefined]) assert.equal(typedContainerAcceptedIds(type), null, String(type));
   const unresolved = buildTypedContainerRules({ containers: { AmmoContainer_Placeable: { ids: [], tags: ["Items.Ammo"] } }, tagMembers: {} });
-  assert.equal(typedContainerAcceptedIds("AmmoContainer_Placeable", unresolved), null, "an unresolved tag has no complete list");
+  assert.deepEqual(typedContainerAcceptedIds("AmmoContainer_Placeable", unresolved), []);
 });
 
-test("typedContainerListsItem says whether any container's own list names the id", () => {
-  assert.equal(typedContainerListsItem("B1C4_Unique_Consumable"), true);
-  assert.equal(typedContainerListsItem("spicesand"), true, "case-insensitive");
-  assert.equal(typedContainerListsItem("NotInTheCatalog"), false);
-  assert.equal(typedContainerListsItem("SteelBar"), true, "SteelBar is on the Mineral Vault's list");
+test("listedTemplateId normalizes spelling without granting access", () => {
+  assert.equal(listedTemplateId("b1c4_unique_consumable"), "B1C4_Unique_Consumable");
+  assert.equal(listedTemplateId("spicesand"), "SpiceSand");
+  assert.equal(listedTemplateId("NotInTheCatalog"), null);
 });
 
-test("a tag without members is unresolved and fails open", () => {
-  const rules = buildTypedContainerRules({ containers: { AmmoContainer_Placeable: { ids: [], tags: ["Items.Ammo"] } }, tagMembers: {} });
-  const verdict = containerAcceptsItem("AmmoContainer_Placeable", "Stone", rules);
-  assert.equal(verdict.accepted, true);
-  assert.equal(verdict.failOpen, true);
+test("a missing file or unresolved tag cannot turn specialized storage into ordinary storage", () => {
+  const partial = buildTypedContainerRules({ containers: { AmmoContainer_Placeable: { ids: ["HeavyAmmo"], tags: ["Items.Ammo"] } } });
+  for (const rules of [partial, new Map()]) {
+    assert.equal(containerAcceptsItem("C4AmmoContainer_Placeable", "Stone", rules).accepted, false);
+    assert.deepEqual(typedContainerAcceptedIds("C4MedicalContainer_Placeable", rules), []);
+    assert.equal(containerAcceptsItem("StorageContainer_Placeable", "Stone", rules).accepted, true);
+  }
+  assert.deepEqual(typedContainerAcceptedIds("AmmoContainer_Placeable", partial), ["HeavyAmmo"]);
 });
 
 test("containers without a rule accept everything", () => {
@@ -193,6 +195,6 @@ test("a tag with its members listed is resolved and then refuses a non-member", 
   assert.equal(containerAcceptsItem("AmmoContainer_Placeable", "Stone", rules).accepted, false);
 });
 
-test("an unreadable rules file leaves every container open", () => {
-  assert.equal(containerAcceptsItem("OreContainer_Placeable", "SpiceSand", buildTypedContainerRules(null)).accepted, true);
+test("an unreadable rules file blocks specialized writes", () => {
+  assert.equal(containerAcceptsItem("OreContainer_Placeable", "SpiceSand", buildTypedContainerRules(null)).accepted, false);
 });

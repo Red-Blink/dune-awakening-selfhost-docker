@@ -723,7 +723,7 @@ describe("BaseInventoryTab", () => {
     await waitFor(() => expect((screen.getByRole("combobox", { name: "Item to fill" }) as HTMLInputElement).value).toBe("Granite Stone"));
   });
 
-  it("populates Give/Fill for an item outside the old three groups (e.g. a weapon) on a container without a list", async () => {
+  it("keeps ordinary Give and Fill closed when a weapon slot is clicked", async () => {
     mockInventory();
     mockSlots({
       ...SLOTS,
@@ -737,7 +737,7 @@ describe("BaseInventoryTab", () => {
     await openVaultContents();
 
     fireEvent.click(screen.getAllByRole("button", { name: "SilverSword_Ranger" })[0]);
-    await waitFor(() => expect((screen.getByRole("combobox", { name: "Item to give" }) as HTMLInputElement).value).toBe("SilverSword_Ranger"));
+    expect(screen.queryByRole("combobox", { name: "Item to give" })).toBeNull();
   });
 
   // A type-restricted container sends the ids it takes (acceptedItemIds): the picker offers only those and a
@@ -765,13 +765,42 @@ describe("BaseInventoryTab", () => {
 
     await showGiveFill();
     const giveInput = screen.getByRole("combobox", { name: "Item to give" });
-    expect(giveInput.getAttribute("placeholder")).toBe("Type to search this container's items…");
+    expect(giveInput.getAttribute("placeholder")).toBe("Filter items…");
     fireEvent.change(giveInput, { target: { value: "" } });
     fireEvent.focus(giveInput);
     await waitFor(() => expect(screen.getByRole("option", { name: /SteelBar/ })).toBeTruthy());
     expect(screen.getByRole("option", { name: /Granite Stone/ })).toBeTruthy();
     expect(screen.queryByRole("option", { name: /AzuriteOre/ })).toBeNull();
     expect(screen.queryByRole("option", { name: /SilverSword_Ranger/ })).toBeNull();
+  });
+
+  it("filters Add Item by the same container list, including the category counts", async () => {
+    mockInventory({
+      ...PAYLOAD,
+      containers: PAYLOAD.containers.map(c => ({ ...c, acceptedItemIds: ["stone"] }))
+    });
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    fireEvent.click(screen.getByRole("button", { name: /Add Item/ }));
+    const picker = await screen.findByLabelText("Select item to add");
+    await waitFor(() => expect(within(picker).getByText("Granite Stone")).toBeTruthy());
+    expect(within(picker).queryAllByRole("button")).toHaveLength(1);
+    expect(screen.getByText("All Categories (1)")).toBeTruthy();
+  });
+
+  it("keeps specialized grants unavailable when an older API omits the rules", async () => {
+    mockInventory({
+      ...PAYLOAD,
+      containers: PAYLOAD.containers.map(c => ({ ...c, buildingType: "C4MedicalContainer_Placeable" }))
+    });
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await showGiveFill();
+    fireEvent.focus(screen.getByRole("combobox", { name: "Item to give" }));
+    expect(screen.getByText(/No item rules are available/)).toBeTruthy();
+    expect(screen.queryAllByRole("option")).toHaveLength(0);
   });
 
   it("a refusal on a type-restricted container names what the container accepts", async () => {
@@ -2046,8 +2075,7 @@ describe("BaseInventoryTab", () => {
     expect(notice).toMatch(/Fill again|repeat/i);
   });
 
-  // The old three-group filter is gone: on a container without a list the Fill combobox offers any catalog item.
-  it("offers every catalog item, a weapon included, in the Fill combobox of a container without a list", async () => {
+  it("excludes weapons in the Fill combobox of a container without a list", async () => {
     mockInventory();
     renderTab();
     await loaded();
@@ -2059,10 +2087,10 @@ describe("BaseInventoryTab", () => {
     fireEvent.change(fillInput, { target: { value: "" } });
     fireEvent.focus(fillInput);
     await waitFor(() => expect(screen.getByRole("option", { name: /SteelBar/ })).toBeTruthy());
-    expect(screen.getByRole("option", { name: /SilverSword_Ranger/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /SilverSword_Ranger/ })).toBeNull();
   });
 
-  it("offers every catalog item, a weapon included, in the Give combobox of a container without a list", async () => {
+  it("excludes weapons in the Give combobox of a container without a list", async () => {
     mockInventory();
     renderTab();
     await loaded();
@@ -2073,7 +2101,7 @@ describe("BaseInventoryTab", () => {
     fireEvent.change(giveInput, { target: { value: "" } });
     fireEvent.focus(giveInput);
     await waitFor(() => expect(screen.getByRole("option", { name: /SteelBar/ })).toBeTruthy());
-    expect(screen.getByRole("option", { name: /SilverSword_Ranger/ })).toBeTruthy();
+    expect(screen.queryByRole("option", { name: /SilverSword_Ranger/ })).toBeNull();
   });
 
   it("does not offer Give/Fill for crafting or refining containers", async () => {

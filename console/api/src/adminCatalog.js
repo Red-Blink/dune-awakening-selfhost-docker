@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { supportsBloodAndIce } from "./services/installedGameBuild.js";
-import { typedContainerListsItem } from "./duneDb/typedContainerRules.js";
+import { listedTemplateId } from "./duneDb/typedContainerRules.js";
 
 const adminItemsCache = new Map();
 const catalogSpellings = new WeakMap();
@@ -208,20 +208,14 @@ export function checkCatalogItemName(repoRoot, itemName) {
   return { ok: false, error: failure };
 }
 
-// The item a base-container Give, Fill or Give Multiple Items names. Any catalog
-// item is allowed (the old restriction to raw resources, refined resources and
-// components is gone: a typed container's own list is the only product
-// restriction, and the write layer applies it before anything is written). An
-// id the catalog does not carry is refused unless a typed container's own list
-// names it (the Medical Storage Bin lists one the catalog lacks), so a mistyped
-// id never reaches the database. Volume is not required: an item with volume 0
-// or none is limited by slots and stack size only.
+// Resolve the candidate before opening a transaction. Only the locked
+// destination can determine whether a non-resource item is eligible.
 export function resolveContainerCatalogItem(repoRoot, query = {}) {
   const resolved = resolveCatalogItem(repoRoot, query, { container: true });
   const { byId } = loadAdminItemsCatalog(repoRoot);
   // The catalog lookup by id ignores case (an engine template id's case is not stable), so a case variant of a
   // catalogued id is that item and carries the catalog's spelling, volume and stack size.
-  if (resolved.source === "manual" && !typedContainerListsItem(resolved.itemId)) throw new Error(`No item found for: ${resolved.itemId}`);
+  if (resolved.source === "manual" && !listedTemplateId(resolved.itemId)) throw new Error(`No item found for: ${resolved.itemId}`);
   // The picker hides these (listCatalogItems), and the server refuses them too: patent tokens that are progression
   // unlocks, actor customization ids that are not inventory templates, and ended-event items.
   const row = byId.get(resolved.catalogId || resolved.itemId);
