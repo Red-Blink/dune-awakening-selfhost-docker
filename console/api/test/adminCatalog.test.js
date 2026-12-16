@@ -50,11 +50,28 @@ test("December cosmetics expose character unlocks without expanding any grant se
   const { groups, rows } = buildCustomizationsAnswer(state, REAL_REPO_ROOT);
   const previews = rows.filter((item) => item.readOnly);
   const grants = new Set(listCustomizationGrantItems(REAL_REPO_ROOT).map((item) => item.itemId));
-  assert.deepEqual(previews.map((item) => item.itemId).sort(), [
+  assert.equal(grants.size, 70);
+  assert.equal(previews.length, 38);
+  assert.equal(new Set(previews.map(row => row.itemId)).size, previews.length);
+  const ids = new Set(previews.map(row => row.itemId));
+  for (const id of [
     "DLC_B1C2_Renegade_Light_Set", "DLC_B1C2_ScrapGlassKnife_Variant", "DLC_B1C2_WaterCrisis_Social_outfit_Set",
     "MTX_B1C4_WaterS_Light_Orni_Variant", "MTX_Manta_Light_Orni_Variant", "MTX_Manta_Swatch",
-    "MTX_PS_Swatch", "MTX_Scytale_Dirk_Variant", "MTX_Xbox_Swatch", "WaterShipperLight"
-  ]);
+    "MTX_PS_Swatch", "MTX_Scytale_Dirk_Variant", "MTX_Xbox_Swatch", "WaterShipperLight",
+    "MTX_EF_Lasgun", "MTX_EF_Sword", "MTX_Fremen_Drillshot", "MTX_Hoyts_Sword", "MTX_Metal_Freemen_Dual_Daggers",
+    "DLC_B1C2_EF_Swatch", "DLC_B1C2_MovieProps_Swatch", "MTX_Community16_Swatch", "DLC_B1C2_Harkonnen_Pilot_Helmet"
+  ]) assert.ok(ids.has(id), id);
+  assert.equal(previews.filter(row => row.collection === "Atreides Officer").length, 4);
+  assert.equal(previews.filter(row => row.collection === "Desert Mechanic").length, 5);
+  assert.ok(previews.every(row => row.image !== "/images/items/image-unavailable.png"));
+  const variants = buildCustomizationsAnswer({ library: ["MTX_Fremen_Drillshot"] }, REAL_REPO_ROOT).rows
+    .filter(row => row.name === "Dervish Karpov");
+  assert.deepEqual(Object.fromEntries(variants.map(row => [row.itemId, row.status])), {
+    MTX_Fremen_Drillshot: "Unlocked", MTX_Fremen_Rifle_Variant: "Not Unlocked"
+  });
+  for (const itemId of ["MTX_EF_Lasgun", "MTX_Fremen_Drillshot", "MTX_Manta_Swatch", "DLC_B1C2_EF_Light_Armor_Set"]) {
+    assert.throws(() => resolveContainerCatalogItem(REAL_REPO_ROOT, { itemId }), /No item found/);
+  }
   assert.equal(previews.find((item) => item.name === "Manta Scout Ornithopter").status, "Unlocked");
   assert.equal(previews.find((item) => item.name === "Manta Universal Swatch").status, "Not Unlocked");
   assert.equal(previews.find((item) => item.name === "Final Courtesy").status, "Not Unlocked");
@@ -1232,6 +1249,7 @@ test("the command line resolver (admin-tools.sh) and the console agree on every 
 // left of the commit, release name below). Pinned so that a catalog rebase or
 // regeneration cannot quietly bring the old names back.
 const RELEASE_NAMES = new Map([
+  ["Emote_Crouch", "Stilgar Crouch"],
   ["T6_Augment_Lmg1", "Vulcan GAU-92 Expander"],
   ["T6_Augment_Lmg4", "Vulcan GAU-92 Focuser"],
   ["T6_Augment_Lmg5", "Vulcan GAU-92 Disruptive Coating"],
@@ -1286,7 +1304,7 @@ const RELEASE_NAMES = new Map([
 
 test("the catalog carries the release names for the renamed items", () => {
   const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
-  assert.equal(RELEASE_NAMES.size, 50);
+  assert.equal(RELEASE_NAMES.size, 51);
   for (const [id, name] of RELEASE_NAMES) {
     const rows = items.filter((item) => item.id === id);
     assert.ok(rows.length >= 1, `${id} is missing from the catalog`);
@@ -1317,6 +1335,7 @@ test("bundled augment and market data show the release names of the renamed item
 // Public-test names that no catalog row carries any more. Typing one of these in a
 // name lookup finds nothing: old names are not aliased.
 const OLD_NAMES_GONE = [
+  "Fremen Crouch",
   "JABAL Spitdart Ranger", "Jail Building Set", "Observer Stairs Corner Inverted",
   "Observer Hatch Door", "Observer Railing 1", "Observer Round Wall Window",
   "Observer Railing Round Corner", "Observer inverted Roof Corner", "Observer Round Roof Corner",
@@ -1334,7 +1353,7 @@ const OLD_NAMES_GONE = [
 test("the old public-test names are no longer the name of any catalog row", () => {
   const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
   const names = new Set(items.map((item) => item.name.toLowerCase()));
-  assert.equal(OLD_NAMES_GONE.length, 36);
+  assert.equal(OLD_NAMES_GONE.length, 37);
   for (const oldName of OLD_NAMES_GONE) assert.equal(names.has(oldName.toLowerCase()), false, oldName);
   for (const oldName of OLD_NAMES_GONE) assert.throws(() => resolveCatalogItem(REAL_REPO_ROOT, { itemName: oldName }), /No item found/, oldName);
 });
@@ -1384,12 +1403,12 @@ test("name lookup ignores which apostrophe is typed", () => {
 test("item-renames.json lists every renamed name that stopped resolving, and matches the catalog", () => {
   const items = JSON.parse(readFileSync(join(REAL_REPO_ROOT, "runtime/data/admin-items.json"), "utf8"));
   const renames = listItemRenames(REAL_REPO_ROOT);
-  assert.equal(renames.length, 40);
+  assert.equal(renames.length, 41);
   const names = new Map();
   for (const item of items) if (!names.has(item.id)) names.set(item.id, item.name);
   for (const row of renames) {
     assert.equal(names.get(row.id), row.newName, `${row.id}: the list must carry the name the catalog has now`);
-    assert.equal(RELEASE_NAMES.get(row.id), row.newName, `${row.id} is one of the 50 pinned renames`);
+    assert.equal(RELEASE_NAMES.get(row.id), row.newName, `${row.id} is one of the pinned renames`);
     assert.notEqual(row.oldName.toLowerCase(), row.newName.toLowerCase());
   }
   // Every pinned rename is listed unless only its letter case changed (those names still resolve).
@@ -1468,6 +1487,29 @@ test("Heartbeat of War stays grantable and reports the missing ability on Blood 
 
   const rows = listCatalogItems(root, { limit: 10000 });
   assert.deepEqual(rows.filter((row) => row.abilityRemoved).map((row) => row.id), ["Emote_Chestpump"]);
+  assert.equal(listBuildingUnlockItems(root).some(row => row.readOnly), false);
+
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2205802-0-shipping\n");
+  assert.equal(resolveCatalogItem(root, selection).abilityRemoved, undefined);
+  assert.equal(listCatalogItems(root, { q: "Heartbeat of War" })[0].abilityRemoved, undefined);
+  const previews = listBuildingUnlockItems(root).filter(row => row.readOnly);
+  assert.deepEqual(previews.map(row => row.itemId).sort(), ["MTX_Movie_Props_Patent", "MTX_Painting_Pack_1_Patent"]);
+  for (const row of previews) {
+    assert.ok(row.experimental && row.placeholderName);
+    assert.equal(buildingUnlockStatusOf(row, { supported: true }), "Unknown");
+    assert.equal(resolveCatalogItem(root, { itemId: row.itemId }).source, "manual");
+    assert.throws(() => resolveContainerCatalogItem(root, { itemId: row.itemId }), /No item found/);
+  }
+});
+
+test("Stilgar’s Gift has a native emote icon, a known zero volume and one unit per slot", () => {
+  const gift = resolveContainerCatalogItem(REAL_REPO_ROOT, { itemId: "Emote_GiftOfWater" });
+  assert.equal(gift.name, "Stilgar’s Gift");
+  assert.equal(gift.image, "/images/items/Emote_GiftOfWater.png");
+  assert.equal(gift.volume, 0);
+  assert.equal(gift.stackSize, 1);
+  assert.equal(gift.entitlementControlled, true);
+  assert.match(checkCatalogItemName(REAL_REPO_ROOT, "Fremen Crouch").error, /Stilgar Crouch/);
 });
 
 test("a group grant skips a pending or Unlocked cosmetic, a single grant still delivers an Unlocked one", () => {

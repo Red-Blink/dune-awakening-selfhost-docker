@@ -1,6 +1,11 @@
 {
-  "_comment": "Names the game changed in the 1.6.0 release build (Steam build 26983797), taken from the catalog before and after the change. A name typed in a saved Care Package is checked against this list so the grant can say which item the old name belonged to and what it is called now. Changes of letter case only are left out: they still resolve. Names are not aliased: this list explains a lookup that failed or changed meaning, it never makes an old name resolve.",
+  "_comment": "Names the game changed in 1.6.0 and 1.6.05.0 (Steam builds 26983797 and 27415414), taken from the catalog before and after the change. A name typed in a saved Care Package is checked against this list so the grant can say which item the old name belonged to and what it is called now. Changes of letter case only are left out: they still resolve. Names are not aliased: this list explains a lookup that failed or changed meaning, it never makes an old name resolve.",
   "renames": [
+    {
+      "id": "Emote_Crouch",
+      "oldName": "Fremen Crouch",
+      "newName": "Stilgar Crouch"
+    },
     {
       "id": "T6_Augment_Ch5_Spitdart1",
       "oldName": "JABAL Spitdart Ranger",

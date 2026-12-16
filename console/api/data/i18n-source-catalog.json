@@ -603,6 +603,7 @@
     "Cannot promote the leader further",
     "Cannot remove the leader",
     "Cap",
+    "Capacity is unknown for this item. Enter a quantity and use Fill Amount.",
     "Captured",
     "Card",
     "Care Package",
@@ -3317,6 +3318,7 @@
     "Search base, owner or map",
     "Search bases",
     "Search by current translation or English phrase",
+    "Search by item name or ID…",
     "Search by player name",
     "Search character name",
     "Search chat",
@@ -3666,6 +3668,7 @@
     "Stopping services, then starting them again.",
     "Storage",
     "Storage Needs Attention",
+    "Storage has no measurable capacity for this item. Enter a quantity instead.",
     "Stored",
     "Stored Items",
     "Stored as",
@@ -3927,6 +3930,7 @@
     "This console's two-factor state could not be read, so password changes and recovery-code regeneration are unavailable right now. Do not delete",
     "This container does not accept these items, so they were skipped:",
     "This container does not accept this item, so it was skipped:",
+    "This container has a volume limit. Choose an item with a known volume.",
     "This count is from the last load; use Reload to refresh it.",
     "This database schema does not support CHOAM terminal placement.",
     "This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.",
@@ -4330,6 +4334,8 @@
     "across",
     "across all maps",
     "actions selected",
+    "adds an item or a batch.",
+    "adds one item up to the amount you choose or the remaining capacity.",
     "after saving to load the changes.",
     "all customization sets",
     "allowed augment(s).",
@@ -7436,9 +7442,9 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1872,
+        "line": 1829,
         "nearby": [
-          "Fill to Capacity",
+          "Capacity is unknown for this item. Enter a quantity and use Fill Amount.",
           "Enter a quantity between 1 and 1,000,000.",
           "Adding items is unavailable for this container.",
           "Add Item"
@@ -7531,7 +7537,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1875,
+        "line": 1832,
         "nearby": [
           "Add an item to this container",
           "Adding items is unavailable for this container.",
@@ -7636,7 +7642,7 @@
     "Add to Batch": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1823,
+        "line": 1771,
         "nearby": [
           "Quantity to give",
           "Quantity to fill",
@@ -7715,7 +7721,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1873,
+        "line": 1830,
         "nearby": [
           "Enter a quantity between 1 and 1,000,000.",
           "Add an item to this container",
@@ -7991,6 +7997,18 @@
         ]
       }
     ],
+    "adds an item or a batch.": [
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1687,
+        "nearby": [
+          "OFF",
+          "Give",
+          "Fill",
+          "adds one item up to the amount you choose or the remaining capacity."
+        ]
+      }
+    ],
     "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
@@ -8012,6 +8030,18 @@
           "About Give Intel",
           "Give Faction Reputation",
           "About Faction Reputation"
+        ]
+      }
+    ],
+    "adds one item up to the amount you choose or the remaining capacity.": [
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1688,
+        "nearby": [
+          "adds an item or a batch.",
+          "Fill",
+          "Give or Fill",
+          "Give"
         ]
       }
     ],
@@ -8600,7 +8630,7 @@
     "All Groups": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 156,
+        "line": 159,
         "nearby": [
           "Unlocks",
           "Building Set Group",
@@ -8912,7 +8942,7 @@
     "Already owned. No duplicate token was granted.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 107,
+        "line": 110,
         "nearby": [
           "Requires",
           "Recorded in the character database. The Console cannot verify whether the account entitlement makes this content usable.",
@@ -8924,7 +8954,7 @@
     "Already pending in the player's inventory. No duplicate token was granted.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 109,
+        "line": 112,
         "nearby": [
           "Recorded in the character database. The Console cannot verify whether the account entitlement makes this content usable.",
           "Already owned. No duplicate token was granted.",
@@ -13168,7 +13198,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 88,
+        "line": 91,
         "nearby": [
           "Grant Building Set",
           "Grant",
@@ -13180,7 +13210,7 @@
     "Building Set Group": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 155,
+        "line": 158,
         "nearby": [
           "of",
           "Unlocks",
@@ -13212,7 +13242,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 143,
+        "line": 146,
         "nearby": [
           "Token delivery verified. Reload after Dune processes it to confirm the building unlock.",
           "Queued in the player's inventory. Dune will process it on the next login.",
@@ -13909,6 +13939,18 @@
           "Stack",
           "Order",
           "Info"
+        ]
+      }
+    ],
+    "Capacity is unknown for this item. Enter a quantity and use Fill Amount.": [
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1793,
+        "nearby": [
+          "Fill to Capacity",
+          "This container has a volume limit. Choose an item with a known volume.",
+          "Enter a quantity between 1 and 1,000,000.",
+          "Add an item to this container"
         ]
       }
     ],
@@ -21209,7 +21251,7 @@
     "Delivered": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
           "Owned",
           "Pending",
@@ -21251,7 +21293,7 @@
     "Delivers the patent token for Dune to process. Token delivery cannot grant or verify DLC and other account entitlements. Research entries remain in the Research tab.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 145,
+        "line": 148,
         "nearby": [
           "Queued in the player's inventory. Dune will process it on the next login.",
           "Building Sets",
@@ -24646,10 +24688,10 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1840,
+        "line": 1797,
         "nearby": [
-          "Filling…",
-          "Fill to Capacity",
+          "This container has a volume limit. Choose an item with a known volume.",
+          "Capacity is unknown for this item. Enter a quantity and use Fill Amount.",
           "Add an item to this container",
           "Adding items is unavailable for this container."
         ]
@@ -26219,17 +26261,17 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1740,
+        "line": 1688,
         "nearby": [
           "Give",
-          "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
-          "tops up one item toward capacity, including filling it in one click.",
+          "adds an item or a batch.",
+          "adds one item up to the amount you choose or the remaining capacity.",
           "Give or Fill"
         ]
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1755,
+        "line": 1703,
         "nearby": [
           "Give or Fill",
           "Give",
@@ -26241,7 +26283,7 @@
     "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 252,
+        "line": 248,
         "nearby": [
           "Show Give / Fill / Delete Controls",
           "Show Controls",
@@ -26253,7 +26295,7 @@
     "Fill Amount": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1832,
+        "line": 1780,
         "nearby": [
           "Give Item",
           "Filling…",
@@ -26287,19 +26329,19 @@
     "Fill to Capacity": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1836,
+        "line": 1784,
         "nearby": [
           "Fill Amount",
           "Filling…",
-          "Enter a quantity between 1 and 1,000,000.",
-          "Add an item to this container"
+          "This container has a volume limit. Choose an item with a known volume.",
+          "Capacity is unknown for this item. Enter a quantity and use Fill Amount."
         ]
       }
     ],
     "Filling…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1832,
+        "line": 1780,
         "nearby": [
           "Giving…",
           "Give Item",
@@ -26308,11 +26350,11 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1836,
+        "line": 1784,
         "nearby": [
           "Fill Amount",
           "Fill to Capacity",
-          "Enter a quantity between 1 and 1,000,000."
+          "This container has a volume limit. Choose an item with a known volume."
         ]
       }
     ],
@@ -26353,7 +26395,7 @@
     "Filter Building Sets": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 150,
+        "line": 153,
         "nearby": [
           "This game database cannot report building-set ownership. Grants are disabled to prevent duplicate or misleading entries.",
           "Filter by name, item ID, group, or status",
@@ -26421,7 +26463,7 @@
     "Filter by name, item ID, group, or status": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 150,
+        "line": 153,
         "nearby": [
           "Delivers the patent token for Dune to process. Token delivery cannot grant or verify DLC and other account entitlements. Research entries remain in the Research tab.",
           "This game database cannot report building-set ownership. Grants are disabled to prevent duplicate or misleading entries.",
@@ -26573,11 +26615,11 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1805,
+        "line": 1753,
         "nearby": [
           "Item to give",
           "Item to fill",
-          "Type to search items…",
+          "Search by item name or ID…",
           "Quantity to give"
         ]
       }
@@ -28490,19 +28532,19 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1739,
+        "line": 1687,
         "nearby": [
           "ON",
           "OFF",
-          "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
+          "adds an item or a batch.",
           "Fill"
         ]
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1749,
+        "line": 1697,
         "nearby": [
-          "tops up one item toward capacity, including filling it in one click.",
+          "adds one item up to the amount you choose or the remaining capacity.",
           "Give or Fill",
           "Fill",
           "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes."
@@ -28602,7 +28644,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1827,
+        "line": 1775,
         "nearby": [
           "Add to Batch",
           "Giving…",
@@ -28660,10 +28702,10 @@
     "Give or Fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1743,
+        "line": 1691,
         "nearby": [
           "Fill",
-          "tops up one item toward capacity, including filling it in one click.",
+          "adds one item up to the amount you choose or the remaining capacity.",
           "Give"
         ]
       }
@@ -28719,7 +28761,7 @@
     "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1793,
+        "line": 1741,
         "nearby": [
           "Give",
           "Fill",
@@ -28731,7 +28773,7 @@
     "Giving…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1827,
+        "line": 1775,
         "nearby": [
           "Quantity to fill",
           "Add to Batch",
@@ -28972,7 +29014,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 86,
+        "line": 89,
         "nearby": [
           "Grant Experimental Building Set",
           "Grant Building Set",
@@ -28982,7 +29024,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
           "Delivered",
           "Unavailable"
@@ -29065,7 +29107,7 @@
     "Grant Building Set": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 85,
+        "line": 88,
         "nearby": [
           "Grant Experimental Building Set",
           "Grant",
@@ -29121,7 +29163,7 @@
     "Grant Experimental Building Set": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 85,
+        "line": 88,
         "nearby": [
           "Grant Building Set",
           "Grant"
@@ -29268,10 +29310,10 @@
     "Granting...": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
-          "Pending Login",
           "Recorded",
+          "View Only",
           "Owned"
         ]
       },
@@ -30982,18 +31024,6 @@
         ]
       }
     ],
-    "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.": [
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1739,
-        "nearby": [
-          "OFF",
-          "Give",
-          "Fill",
-          "tops up one item toward capacity, including filling it in one click."
-        ]
-      }
-    ],
     "Install": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
@@ -31849,7 +31879,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 89,
+        "line": 92,
         "nearby": [
           "Grant",
           "Building Set",
@@ -31996,19 +32026,19 @@
     "Item to fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1804,
+        "line": 1752,
         "nearby": [
           "No item rules are available for this container. Check the Console version and reload.",
           "Item to give",
           "Filter items…",
-          "Type to search items…"
+          "Search by item name or ID…"
         ]
       }
     ],
     "Item to give": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1804,
+        "line": 1752,
         "nearby": [
           "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.",
           "No item rules are available for this container. Check the Console version and reload.",
@@ -33973,7 +34003,7 @@
     "Loading building sets...": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 167,
+        "line": 170,
         "nearby": [
           "Loading...",
           "Reload",
@@ -35005,7 +35035,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 160,
+        "line": 163,
         "nearby": [
           "All Groups",
           "Show Experimental",
@@ -38417,7 +38447,7 @@
     "No building sets match this filter.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 167,
+        "line": 170,
         "nearby": [
           "Reload",
           "Loading building sets...",
@@ -38852,7 +38882,7 @@
     "No item rules are available for this container. Check the Console version and reload.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1798,
+        "line": 1746,
         "nearby": [
           "Fill",
           "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.",
@@ -39023,7 +39053,7 @@
       },
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 283,
+        "line": 291,
         "nearby": [
           "The game has not given this item a final name. It is listed after the named items and can still be selected.",
           "Unfinished Name",
@@ -42281,7 +42311,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
           "Granting...",
           "Recorded",
@@ -43449,7 +43479,7 @@
     "Pending": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
           "Recorded",
           "Owned",
@@ -43491,12 +43521,12 @@
     "Pending Login": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 179,
+        "line": 182,
         "nearby": [
           "Loading building sets...",
           "No building sets match this filter.",
           "Recorded",
-          "Granting..."
+          "View Only"
         ]
       },
       {
@@ -46176,9 +46206,9 @@
     "Quantity to fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1815,
+        "line": 1763,
         "nearby": [
-          "Type to search items…",
+          "Search by item name or ID…",
           "Quantity to give",
           "Add to Batch",
           "Giving…"
@@ -46188,10 +46218,10 @@
     "Quantity to give": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1815,
+        "line": 1763,
         "nearby": [
           "Filter items…",
-          "Type to search items…",
+          "Search by item name or ID…",
           "Quantity to fill",
           "Add to Batch"
         ]
@@ -46365,7 +46395,7 @@
     "Queued in the player's inventory. Dune will process it on the next login.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 114,
+        "line": 117,
         "nearby": [
           "Token delivery verified. Persistent ownership still requires the player's account entitlement and cannot be verified by the Console.",
           "Token delivery verified. Reload after Dune processes it to confirm the building unlock.",
@@ -47162,17 +47192,19 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 179,
+        "line": 182,
         "nearby": [
           "No building sets match this filter.",
           "Pending Login",
+          "View Only",
           "Granting..."
         ]
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
+          "View Only",
           "Granting...",
           "Owned",
           "Pending"
@@ -47194,7 +47226,7 @@
     "Recorded in the character database. The Console cannot verify whether the account entitlement makes this content usable.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 106,
+        "line": 109,
         "nearby": [
           "Item ID",
           "Requires",
@@ -48508,7 +48540,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 160,
+        "line": 163,
         "nearby": [
           "Show Experimental",
           "Loading...",
@@ -49515,7 +49547,7 @@
     "Requires": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 90,
+        "line": 93,
         "nearby": [
           "Building Set",
           "Item ID",
@@ -49959,7 +49991,7 @@
     "Resolved on grant": [
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 367,
+        "line": 375,
         "nearby": [
           "Start typing to search…",
           "Unknown"
@@ -54583,6 +54615,18 @@
         ]
       }
     ],
+    "Search by item name or ID…": [
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1753,
+        "nearby": [
+          "Item to fill",
+          "Filter items…",
+          "Quantity to give",
+          "Quantity to fill"
+        ]
+      }
+    ],
     "Search by player name": [
       {
         "file": "console/web/src/features/adminTools/LoginMessageRecipients.tsx",
@@ -57308,7 +57352,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 251,
+        "line": 247,
         "nearby": [
           "Show Give / Fill / Delete Controls",
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.",
@@ -57319,7 +57363,7 @@
     "Show Experimental": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 159,
+        "line": 162,
         "nearby": [
           "Building Set Group",
           "All Groups",
@@ -57365,7 +57409,7 @@
     "Show Give / Fill / Delete Controls": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 250,
+        "line": 246,
         "nearby": [
           "Show Controls",
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details."
@@ -59083,7 +59127,7 @@
     "Start typing to search…": [
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 283,
+        "line": 291,
         "nearby": [
           "Unfinished Name",
           "No matching items.",
@@ -62984,6 +63028,18 @@
         ]
       }
     ],
+    "This container has a volume limit. Choose an item with a known volume.": [
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1789,
+        "nearby": [
+          "Filling…",
+          "Fill to Capacity",
+          "Capacity is unknown for this item. Enter a quantity and use Fill Amount.",
+          "Enter a quantity between 1 and 1,000,000."
+        ]
+      }
+    ],
     "This count is from the last load; use Reload to refresh it.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
@@ -63046,7 +63102,7 @@
     "This game database cannot report building-set ownership. Grants are disabled to prevent duplicate or misleading entries.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 147,
+        "line": 150,
         "nearby": [
           "Building Sets",
           "Delivers the patent token for Dune to process. Token delivery cannot grant or verify DLC and other account entitlements. Research entries remain in the Research tab.",
@@ -63663,7 +63719,7 @@
     "Token delivery verified. Persistent ownership still requires the player's account entitlement and cannot be verified by the Console.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 112,
+        "line": 115,
         "nearby": [
           "Already owned. No duplicate token was granted.",
           "Already pending in the player's inventory. No duplicate token was granted.",
@@ -63675,7 +63731,7 @@
     "Token delivery verified. Reload after Dune processes it to confirm the building unlock.": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 113,
+        "line": 116,
         "nearby": [
           "Already pending in the player's inventory. No duplicate token was granted.",
           "Token delivery verified. Persistent ownership still requires the player's account entitlement and cannot be verified by the Console.",
@@ -63798,18 +63854,6 @@
           "Tilt",
           "Drag to Pan. Mouse Wheel Zooms. Double-click to pick a location.",
           "Right-drag to tilt and rotate."
-        ]
-      }
-    ],
-    "tops up one item toward capacity, including filling it in one click.": [
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1740,
-        "nearby": [
-          "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
-          "Fill",
-          "Give or Fill",
-          "Give"
         ]
       }
     ],
@@ -64541,18 +64585,6 @@
         ]
       }
     ],
-    "Type to search items…": [
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1805,
-        "nearby": [
-          "Item to fill",
-          "Filter items…",
-          "Quantity to give",
-          "Quantity to fill"
-        ]
-      }
-    ],
     "Type:": [
       {
         "file": "console/web/src/features/players/CharacterAdminUI.tsx",
@@ -64699,7 +64731,7 @@
       },
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 188,
+        "line": 192,
         "nearby": [
           "Pending",
           "Delivered",
@@ -65237,7 +65269,7 @@
     "Unlocks": [
       {
         "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
-        "line": 152,
+        "line": 155,
         "nearby": [
           "Clear",
           "of",
@@ -67131,6 +67163,15 @@
       }
     ],
     "View Only": [
+      {
+        "file": "console/web/src/features/players/BuildingUnlocksTab.tsx",
+        "line": 190,
+        "nearby": [
+          "Pending Login",
+          "Recorded",
+          "Granting..."
+        ]
+      },
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
         "line": 221,

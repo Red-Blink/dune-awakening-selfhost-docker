@@ -3,7 +3,7 @@ import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../api/admin";
 import { basesApi, type BaseContainerSlots, type BaseInventory } from "../../api/bases";
-import { loadFullCatalog } from "../../components/common/ItemCatalog";
+import { loadFullCatalog, type CatalogItem } from "../../components/common/ItemCatalog";
 import { BaseInventoryTab } from "./BaseInventoryTab";
 import stylesheet from "../../styles.css?raw";
 
@@ -50,27 +50,19 @@ vi.mock("../../api/admin", () => ({
 
 const IMAGE = "/images/items/image-unavailable.png";
 
-// Small, realistic catalog fixture -- real fillable groups on AzuriteOre/
-// PlantFiber/SteelBar/Stone (the groups the old fill filter used),
-// and a non-fillable weapon so the Fill combobox's group filtering has
-// something real to exclude. Stone/MagnetiteOre are the templates SLOTS'
-// own default fixture uses -- Stone is included here so
-// "click a slot to populate Give/Fill" tests have a real, resolvable
-// catalog match; MagnetiteOre is deliberately left OUT of the catalog so
-// a slot-click test can also prove the "not in the loaded catalog" no-op
-// path (distinct from the "not in a fillable group" no-op path
-// SilverSword_Ranger already covers).
-const CATALOG_ITEMS = [
-  { id: "AzuriteOre", itemId: "AzuriteOre", name: "AzuriteOre", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
-  { id: "PlantFiber", itemId: "PlantFiber", name: "PlantFiber", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
-  { id: "SteelBar", itemId: "SteelBar", name: "SteelBar", category: "resources", source: "Resources", group: "refined_resource", image: IMAGE },
-  { id: "Stone", itemId: "Stone", name: "Granite Stone", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
-  { id: "SilverSword_Ranger", itemId: "SilverSword_Ranger", name: "SilverSword_Ranger", category: "weapons", source: "Weapons", group: "weapon", image: IMAGE },
+// Stone is in the picker. MagnetiteOre is absent to test an unresolved slot.
+const CATALOG_ITEMS: CatalogItem[] = [
+  { id: "AzuriteOre", itemId: "AzuriteOre", volume: 1, stackSize: 500, name: "AzuriteOre", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
+  { id: "PlantFiber", itemId: "PlantFiber", volume: 1, name: "PlantFiber", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
+  { id: "SteelBar", itemId: "SteelBar", volume: 1, stackSize: 500, name: "SteelBar", category: "resources", source: "Resources", group: "refined_resource", image: IMAGE },
+  { id: "Stone", itemId: "Stone", volume: 1, stackSize: 500, name: "Granite Stone", category: "resources", source: "Resources", group: "raw_resource", image: IMAGE },
+  { id: "SilverSword_Ranger", itemId: "SilverSword_Ranger", volume: 1, stackSize: 1, name: "SilverSword_Ranger", category: "weapons", source: "Weapons", group: "weapon", image: IMAGE },
+  { id: "UnknownSize", itemId: "UnknownSize", name: "Test Schematic", category: "schematics", source: "Schematics", group: "schematic", image: IMAGE },
   // Used by the Add-panel-specific tests below (ItemCatalogSelector, not the
   // Give/Fill combobox) -- kept in the shared catalog so mockCatalog()'s
   // default covers both this fork's Give/Fill tests and upstream's Add tests.
-  { id: "ScrapMetal", itemId: "ScrapMetal", name: "Scrap Metal", takesGrade: false, category: "resource", source: "Resources", group: "raw_resource", image: IMAGE },
-  { id: "UniqueSword_05", itemId: "UniqueSword_05", name: "Karpov 38", category: "weapon", source: "Weapons", group: "weapon", image: IMAGE }
+  { id: "ScrapMetal", itemId: "ScrapMetal", volume: 1, name: "Scrap Metal", takesGrade: false, category: "resource", source: "Resources", group: "raw_resource", image: IMAGE },
+  { id: "UniqueSword_05", itemId: "UniqueSword_05", volume: 1, stackSize: 1, name: "Karpov 38", category: "weapon", source: "Weapons", group: "weapon", image: IMAGE }
 ];
 
 // One base holding the same template in two groups, so the group chips have
@@ -723,7 +715,7 @@ describe("BaseInventoryTab", () => {
     await waitFor(() => expect((screen.getByRole("combobox", { name: "Item to fill" }) as HTMLInputElement).value).toBe("Granite Stone"));
   });
 
-  it("keeps ordinary Give and Fill closed when a weapon slot is clicked", async () => {
+  it("selects ordinary gear from an occupied slot and starts Fill at one unit", async () => {
     mockInventory();
     mockSlots({
       ...SLOTS,
@@ -737,7 +729,11 @@ describe("BaseInventoryTab", () => {
     await openVaultContents();
 
     fireEvent.click(screen.getAllByRole("button", { name: "SilverSword_Ranger" })[0]);
-    expect(screen.queryByRole("combobox", { name: "Item to give" })).toBeNull();
+    const input = await screen.findByRole("combobox", { name: "Item to give" });
+    await waitFor(() => expect((input as HTMLInputElement).value).toBe("SilverSword_Ranger"));
+    switchToFillMode();
+    expect((screen.getByLabelText("Quantity to fill") as HTMLInputElement).value).toBe("1");
+    expect((screen.getByRole("button", { name: "Fill to Capacity" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   // A type-restricted container sends the ids it takes (acceptedItemIds): the picker offers only those and a
@@ -2075,33 +2071,63 @@ describe("BaseInventoryTab", () => {
     expect(notice).toMatch(/Fill again|repeat/i);
   });
 
-  it("excludes weapons in the Fill combobox of a container without a list", async () => {
+  it("finds ordinary gear by ID, queues it with materials and submits catalog IDs", async () => {
     mockInventory();
+    vi.mocked(basesApi.giveContainerItems).mockResolvedValue({ supported: true, result: { ok: true } } as never);
+    renderTab();
+    await loaded();
+    await openVaultContents();
+    await showGiveFill();
+    const input = screen.getByRole("combobox", { name: "Item to give" });
+    fireEvent.change(input, { target: { value: "uniquesword_05" } });
+    await screen.findByRole("option", { name: /Karpov 38/ });
+    fireEvent.keyDown(input, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "Add to Batch" }));
+    await pickItem("Item to give", "SteelBar");
+    fireEvent.click(screen.getByRole("button", { name: "Give 2 Items" }));
+    await waitFor(() => expect(basesApi.giveContainerItems).toHaveBeenCalledWith("1006", "40001", [
+      { itemName: "Karpov 38", itemId: "UniqueSword_05", quantity: 1 },
+      { itemName: "SteelBar", itemId: "SteelBar", quantity: 1 }
+    ], "GIVE ITEMS TO STORAGE"));
+  });
+
+  it("allows a gear fill without the old materials-only warning", async () => {
+    mockInventory();
+    vi.mocked(basesApi.fillContainerItem).mockResolvedValue({ supported: true, result: { ok: true, given: 1 } } as never);
     renderTab();
     await loaded();
     await openVaultContents();
     await showGiveFill();
     switchToFillMode();
-
-    const fillInput = screen.getByRole("combobox", { name: "Item to fill" });
-    fireEvent.change(fillInput, { target: { value: "" } });
-    fireEvent.focus(fillInput);
-    await waitFor(() => expect(screen.getByRole("option", { name: /SteelBar/ })).toBeTruthy());
-    expect(screen.queryByRole("option", { name: /SilverSword_Ranger/ })).toBeNull();
+    await pickItem("Item to fill", "SilverSword_Ranger");
+    fireEvent.click(screen.getByRole("button", { name: "Fill Amount" }));
+    await waitFor(() => expect(basesApi.fillContainerItem).toHaveBeenCalledWith("1006", "40001",
+      { itemId: "SilverSword_Ranger", quantity: 1, confirmation: "FILL ITEM TO STORAGE" }));
+    expect(confirmAction.mock.calls.at(-1)?.[0]).toBe("Fill container with 1 x SilverSword_Ranger?");
   });
 
-  it("excludes weapons in the Give combobox of a container without a list", async () => {
-    mockInventory();
+  it.each([0, 500])("explains missing volume and limits capacity fills when maxVolume is %i", async (maxVolume) => {
+    mockInventory({ ...PAYLOAD, containers: PAYLOAD.containers.map(c => ({ ...c, maxVolume })) });
     renderTab();
     await loaded();
     await openVaultContents();
     await showGiveFill();
-
-    const giveInput = screen.getByRole("combobox", { name: "Item to give" });
-    fireEvent.change(giveInput, { target: { value: "" } });
-    fireEvent.focus(giveInput);
-    await waitFor(() => expect(screen.getByRole("option", { name: /SteelBar/ })).toBeTruthy());
-    expect(screen.queryByRole("option", { name: /SilverSword_Ranger/ })).toBeNull();
+    await pickItem("Item to give", "Test Schematic");
+    const disabled = (name: string) => (screen.getByRole("button", { name }) as HTMLButtonElement).disabled;
+    expect(disabled("Give Item")).toBe(maxVolume > 0);
+    expect(disabled("Add to Batch")).toBe(maxVolume > 0);
+    switchToFillMode();
+    expect(disabled("Fill Amount")).toBe(maxVolume > 0);
+    expect(disabled("Fill to Capacity")).toBe(true);
+    expect(screen.getByText(maxVolume ? /Choose an item with a known volume/ : /Enter a quantity and use Fill Amount/)).toBeTruthy();
+    const input = screen.getByRole("combobox", { name: "Item to fill" });
+    fireEvent.change(input, { target: { value: "Steel" } });
+    expect((input as HTMLInputElement).value).toBe("Steel");
+    const option = screen.getByRole("option", { name: /SteelBar/ });
+    expect(input.getAttribute("aria-activedescendant")).toBe(option.id);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(disabled("Fill to Capacity")).toBe(false);
+    expect(screen.queryByText(/Choose an item with a known volume|Capacity is unknown/)).toBeNull();
   });
 
   it("does not offer Give/Fill for crafting or refining containers", async () => {
@@ -2565,8 +2591,8 @@ describe("BaseInventoryTab", () => {
   // ---- Give/Add form reset and large-amount confirmation (issue #435) ----
 
   describe("give and add forms (issue #435)", () => {
-    // Stack sizes the way the item table carries them: AzuriteOre stacks to 50, a sword (which only the Add
-    // panel can pick) does not stack, and PlantFiber has no stack data at all (so the 1000 fallback applies).
+    // Stack sizes the way the item table carries them: AzuriteOre stacks to 50, a sword does not
+    // stack, and PlantFiber has no stack data at all (so the 1000 fallback applies).
     const STACKED_CATALOG = CATALOG_ITEMS.map((item) => {
       if (item.id === "AzuriteOre") return { ...item, stackSize: 50 };
       if (item.id === "ScrapMetal") return { ...item, stackSize: 100 };

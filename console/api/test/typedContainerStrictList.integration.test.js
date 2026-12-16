@@ -6,7 +6,7 @@ import { pgTransactionalDb } from "../test-support/pgIntegrationDb.js";
 import { BUILDING_ACTOR, CHEST, itemsIn, withBaseContainerDatabase } from "../test-support/baseContainerFixture.js";
 
 // Issues 497 and 498: a type-restricted 1.6.0 container takes only the items on its own list, every other item of the
-// catalog is refused, and so is an id the catalog does not carry. Ordinary base grants still require resources or components. Real
+// catalog is refused, and so is an id the catalog does not carry. Real
 // PostgreSQL: every refusal must leave the inventory byte-identical.
 const CHEST_INVENTORY = CHEST * 10;
 const TYPES = [
@@ -73,7 +73,7 @@ test("real PostgreSQL: a container's own item is accepted by Give and Add (Schem
   });
 });
 
-test("ordinary storage refuses typed-only grants and rolls back a mixed batch", async (t) => {
+test("ordinary storage refuses uncatalogued grants and rolls back a mixed batch", async (t) => {
   await withDatabase(t, async (pool) => {
     const db = pgTransactionalDb(pool);
     await prepare(pool, "StorageContainer_Placeable");
@@ -81,15 +81,55 @@ test("ordinary storage refuses typed-only grants and rolls back a mixed batch", 
     await assert.rejects(addBaseContainerItem(db, BUILDING_ACTOR, CHEST, {
       itemId: "B1C4_Unique_Consumable", quantity: 1
     }), /matching specialized container/);
-    for (const templateId of [typedContainerAcceptedIds(TYPES[0])[0], "B1C4_Unique_Consumable"]) {
+    for (const templateId of [UNKNOWN_ID, "B1C4_Unique_Consumable"]) {
       const item = { templateId, quantity: 1000000 };
-      await assert.rejects(giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, item), /Item type not allowed/);
-      await assert.rejects(fillItemToBaseContainer(db, process.cwd(), BUILDING_ACTOR, CHEST, item), /Item type not allowed/);
+      await assert.rejects(giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, item), /No item found for/);
+      await assert.rejects(fillItemToBaseContainer(db, process.cwd(), BUILDING_ACTOR, CHEST, item), /No item found for/);
       await assert.rejects(giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, {
         items: [{ templateId: "ScrapMetal", quantity: 1 }, item]
-      }), { message: "Nothing was given. Item 2: Item type not allowed for fill operation" });
+      }), { message: `Nothing was given. Item 2: No item found for: ${templateId}` });
       assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before);
     }
+  });
+});
+
+test("ordinary storage requires explicit amounts for schematics with no stack or volume data", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await prepare(pool, "StorageContainer_Placeable");
+    const templateId = "NPE_ScrapMetalKnife_Schematic";
+    const item = { templateId, quantity: 2 };
+    const give = () => giveItemToBaseContainer(db, BUILDING_ACTOR, CHEST, item);
+    const fill = quantity => fillItemToBaseContainer(db, process.cwd(), BUILDING_ACTOR, CHEST, { templateId, quantity });
+    const batch = () => giveMultipleItemsToBaseContainer(db, BUILDING_ACTOR, CHEST, {
+      items: [{ templateId: "ScrapMetal", quantity: 1, itemVolume: 0.15 }, item]
+    });
+    const before = await itemsIn(pool, CHEST_INVENTORY);
+    await pool.query("update dune.inventories set max_item_volume=500 where id=$1", [CHEST_INVENTORY]);
+    await assert.rejects(give(), /missing catalogued volume/);
+    await assert.rejects(fill(2), /missing catalogued volume/);
+    await assert.rejects(batch(), /Nothing was given. Item 2: .*missing catalogued volume/);
+    await pool.query("update dune.inventories set max_item_volume=0 where id=$1", [CHEST_INVENTORY]);
+    await assert.rejects(fill(0), /cannot be filled to capacity/);
+    assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before);
+    await give();
+    await fill(2);
+    await batch();
+    const rows = await itemsIn(pool, CHEST_INVENTORY);
+    assert.deepEqual(rows.filter(row => row.template_id === templateId).map(row => Number(row.stack_size)), [1, 1, 1, 1, 1, 1]);
+  });
+});
+
+test("ordinary Fill to Capacity requires a measurable limit on the destination", async (t) => {
+  await withDatabase(t, async (pool) => {
+    const db = pgTransactionalDb(pool);
+    await prepare(pool, "StorageContainer_Placeable");
+    await pool.query("update dune.inventories set max_item_count=0, max_item_volume=0 where id=$1", [CHEST_INVENTORY]);
+    const before = await itemsIn(pool, CHEST_INVENTORY);
+    await assert.rejects(fillItemToBaseContainer(db, process.cwd(), BUILDING_ACTOR, CHEST, {
+      templateId: "SteelBar", quantity: 0, itemVolume: 0.25
+    }), /no measurable capacity/);
+    assert.deepEqual(await itemsIn(pool, CHEST_INVENTORY), before);
   });
 });
 
