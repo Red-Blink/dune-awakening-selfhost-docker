@@ -593,6 +593,7 @@
     "Cannot promote the leader further",
     "Cannot remove the leader",
     "Cap",
+    "Capacity is unknown for this item. Enter a quantity and use Fill Amount.",
     "Captured",
     "Card",
     "Care Package",
@@ -3280,6 +3281,7 @@
     "Search base, owner or map",
     "Search bases",
     "Search by current translation or English phrase",
+    "Search by item name or ID…",
     "Search by player name",
     "Search character name",
     "Search chat",
@@ -3623,6 +3625,7 @@
     "Stopping services, then starting them again.",
     "Storage",
     "Storage Needs Attention",
+    "Storage has no measurable capacity for this item. Enter a quantity instead.",
     "Stored",
     "Stored Items",
     "Stored as",
@@ -3881,6 +3884,7 @@
     "This claim contains",
     "This container does not accept these items, so they were skipped:",
     "This container does not accept this item, so it was skipped:",
+    "This container has a volume limit. Choose an item with a known volume.",
     "This count is from the last load; use Reload to refresh it.",
     "This database schema does not support CHOAM terminal placement.",
     "This dynamic partition is offline. Terrain, resources, bases, and vehicles remain visible from saved data. Teleport becomes available after normal in-game travel starts the partition.",
@@ -4274,6 +4278,8 @@
     "across",
     "across all maps",
     "actions selected",
+    "adds an item or a batch.",
+    "adds one item up to the amount you choose or the remaining capacity.",
     "after saving to load the changes.",
     "all customization sets",
     "allowed augment(s).",
@@ -7333,9 +7339,9 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1872,
+        "line": 1829,
         "nearby": [
-          "Fill to Capacity",
+          "Capacity is unknown for this item. Enter a quantity and use Fill Amount.",
           "Enter a quantity between 1 and 1,000,000.",
           "Adding items is unavailable for this container.",
           "Add Item"
@@ -7428,7 +7434,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1875,
+        "line": 1832,
         "nearby": [
           "Add an item to this container",
           "Adding items is unavailable for this container.",
@@ -7533,7 +7539,7 @@
     "Add to Batch": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1823,
+        "line": 1771,
         "nearby": [
           "Quantity to give",
           "Quantity to fill",
@@ -7612,7 +7618,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1873,
+        "line": 1830,
         "nearby": [
           "Enter a quantity between 1 and 1,000,000.",
           "Add an item to this container",
@@ -7888,6 +7894,18 @@
         ]
       }
     ],
+    "adds an item or a batch.": [
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1687,
+        "nearby": [
+          "OFF",
+          "Give",
+          "Fill",
+          "adds one item up to the amount you choose or the remaining capacity."
+        ]
+      }
+    ],
     "Adds an X-DuneDocker-Signature header so the receiver can verify each message.": [
       {
         "file": "console/web/src/features/settings/WebhooksSection.tsx",
@@ -7909,6 +7927,18 @@
           "About Give Intel",
           "Give Faction Reputation",
           "About Faction Reputation"
+        ]
+      }
+    ],
+    "adds one item up to the amount you choose or the remaining capacity.": [
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1688,
+        "nearby": [
+          "adds an item or a batch.",
+          "Fill",
+          "Give or Fill",
+          "Give"
         ]
       }
     ],
@@ -13683,6 +13713,18 @@
           "Stack",
           "Order",
           "Info"
+        ]
+      }
+    ],
+    "Capacity is unknown for this item. Enter a quantity and use Fill Amount.": [
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1793,
+        "nearby": [
+          "Fill to Capacity",
+          "This container has a volume limit. Choose an item with a known volume.",
+          "Enter a quantity between 1 and 1,000,000.",
+          "Add an item to this container"
         ]
       }
     ],
@@ -24199,10 +24241,10 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1840,
+        "line": 1797,
         "nearby": [
-          "Filling…",
-          "Fill to Capacity",
+          "This container has a volume limit. Choose an item with a known volume.",
+          "Capacity is unknown for this item. Enter a quantity and use Fill Amount.",
           "Add an item to this container",
           "Adding items is unavailable for this container."
         ]
@@ -25702,17 +25744,17 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1740,
+        "line": 1688,
         "nearby": [
           "Give",
-          "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
-          "tops up one item toward capacity, including filling it in one click.",
+          "adds an item or a batch.",
+          "adds one item up to the amount you choose or the remaining capacity.",
           "Give or Fill"
         ]
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1755,
+        "line": 1703,
         "nearby": [
           "Give or Fill",
           "Give",
@@ -25724,7 +25766,7 @@
     "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 252,
+        "line": 248,
         "nearby": [
           "Show Give / Fill / Delete Controls",
           "Show Controls",
@@ -25736,7 +25778,7 @@
     "Fill Amount": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1832,
+        "line": 1780,
         "nearby": [
           "Give Item",
           "Filling…",
@@ -25770,19 +25812,19 @@
     "Fill to Capacity": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1836,
+        "line": 1784,
         "nearby": [
           "Fill Amount",
           "Filling…",
-          "Enter a quantity between 1 and 1,000,000.",
-          "Add an item to this container"
+          "This container has a volume limit. Choose an item with a known volume.",
+          "Capacity is unknown for this item. Enter a quantity and use Fill Amount."
         ]
       }
     ],
     "Filling…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1832,
+        "line": 1780,
         "nearby": [
           "Giving…",
           "Give Item",
@@ -25791,11 +25833,11 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1836,
+        "line": 1784,
         "nearby": [
           "Fill Amount",
           "Fill to Capacity",
-          "Enter a quantity between 1 and 1,000,000."
+          "This container has a volume limit. Choose an item with a known volume."
         ]
       }
     ],
@@ -26056,11 +26098,11 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1805,
+        "line": 1753,
         "nearby": [
           "Item to give",
           "Item to fill",
-          "Type to search items…",
+          "Search by item name or ID…",
           "Quantity to give"
         ]
       }
@@ -27938,19 +27980,19 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1739,
+        "line": 1687,
         "nearby": [
           "ON",
           "OFF",
-          "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
+          "adds an item or a batch.",
           "Fill"
         ]
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1749,
+        "line": 1697,
         "nearby": [
-          "tops up one item toward capacity, including filling it in one click.",
+          "adds one item up to the amount you choose or the remaining capacity.",
           "Give or Fill",
           "Fill",
           "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes."
@@ -28050,7 +28092,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1827,
+        "line": 1775,
         "nearby": [
           "Add to Batch",
           "Giving…",
@@ -28108,10 +28150,10 @@
     "Give or Fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1743,
+        "line": 1691,
         "nearby": [
           "Fill",
-          "tops up one item toward capacity, including filling it in one click.",
+          "adds one item up to the amount you choose or the remaining capacity.",
           "Give"
         ]
       }
@@ -28167,7 +28209,7 @@
     "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1793,
+        "line": 1741,
         "nearby": [
           "Give",
           "Fill",
@@ -28179,7 +28221,7 @@
     "Giving…": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1827,
+        "line": 1775,
         "nearby": [
           "Quantity to fill",
           "Add to Batch",
@@ -30420,18 +30462,6 @@
         ]
       }
     ],
-    "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.": [
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1739,
-        "nearby": [
-          "OFF",
-          "Give",
-          "Fill",
-          "tops up one item toward capacity, including filling it in one click."
-        ]
-      }
-    ],
     "Install": [
       {
         "file": "console/web/src/features/addons/AddonsPanel.tsx",
@@ -31434,19 +31464,19 @@
     "Item to fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1804,
+        "line": 1752,
         "nearby": [
           "No item rules are available for this container. Check the Console version and reload.",
           "Item to give",
           "Filter items…",
-          "Type to search items…"
+          "Search by item name or ID…"
         ]
       }
     ],
     "Item to give": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1804,
+        "line": 1752,
         "nearby": [
           "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.",
           "No item rules are available for this container. Check the Console version and reload.",
@@ -38267,7 +38297,7 @@
     "No item rules are available for this container. Check the Console version and reload.": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1798,
+        "line": 1746,
         "nearby": [
           "Fill",
           "Given and filled items are not visible in-game until the Survival server restarts. Restart it from Server Control or Bases when convenient — all connected players will be disconnected for a few minutes.",
@@ -38438,7 +38468,7 @@
       },
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 283,
+        "line": 291,
         "nearby": [
           "The game has not given this item a final name. It is listed after the named items and can still be selected.",
           "Unfinished Name",
@@ -45549,9 +45579,9 @@
     "Quantity to fill": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1815,
+        "line": 1763,
         "nearby": [
-          "Type to search items…",
+          "Search by item name or ID…",
           "Quantity to give",
           "Add to Batch",
           "Giving…"
@@ -45561,10 +45591,10 @@
     "Quantity to give": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1815,
+        "line": 1763,
         "nearby": [
           "Filter items…",
-          "Type to search items…",
+          "Search by item name or ID…",
           "Quantity to fill",
           "Add to Batch"
         ]
@@ -49259,7 +49289,7 @@
     "Resolved on grant": [
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 367,
+        "line": 375,
         "nearby": [
           "Start typing to search…",
           "Unknown"
@@ -53871,6 +53901,18 @@
         ]
       }
     ],
+    "Search by item name or ID…": [
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1753,
+        "nearby": [
+          "Item to fill",
+          "Filter items…",
+          "Quantity to give",
+          "Quantity to fill"
+        ]
+      }
+    ],
     "Search by player name": [
       {
         "file": "console/web/src/features/adminTools/LoginMessageRecipients.tsx",
@@ -56572,7 +56614,7 @@
       },
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 251,
+        "line": 247,
         "nearby": [
           "Show Give / Fill / Delete Controls",
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details.",
@@ -56629,7 +56671,7 @@
     "Show Give / Fill / Delete Controls": [
       {
         "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 250,
+        "line": 246,
         "nearby": [
           "Show Controls",
           "Fill also carries a separate, documented risk: while the owning map stays running, a filled item can land on the same slot a live in-game move/pickup claims at the same time, and the row that loses that race is permanently orphaned on the next restart. See the Base Inventory documentation for details."
@@ -58316,7 +58358,7 @@
     "Start typing to search…": [
       {
         "file": "console/web/src/components/common/ItemCatalog.tsx",
-        "line": 283,
+        "line": 291,
         "nearby": [
           "Unfinished Name",
           "No matching items.",
@@ -62172,6 +62214,18 @@
         ]
       }
     ],
+    "This container has a volume limit. Choose an item with a known volume.": [
+      {
+        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
+        "line": 1789,
+        "nearby": [
+          "Filling…",
+          "Fill to Capacity",
+          "Capacity is unknown for this item. Enter a quantity and use Fill Amount.",
+          "Enter a quantity between 1 and 1,000,000."
+        ]
+      }
+    ],
     "This count is from the last load; use Reload to refresh it.": [
       {
         "file": "console/web/src/features/players/CustomizationsTab.tsx",
@@ -62989,18 +63043,6 @@
         ]
       }
     ],
-    "tops up one item toward capacity, including filling it in one click.": [
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1740,
-        "nearby": [
-          "inserts one or more new stacks (quantities above an item's stack limit are split), and can queue several items at once.",
-          "Fill",
-          "Give or Fill",
-          "Give"
-        ]
-      }
-    ],
     "Total": [
       {
         "file": "console/web/src/features/bases/BasesPanel.tsx",
@@ -63669,18 +63711,6 @@
           "Vehicle",
           "Access",
           "Owner"
-        ]
-      }
-    ],
-    "Type to search items…": [
-      {
-        "file": "console/web/src/features/bases/BaseInventoryTab.tsx",
-        "line": 1805,
-        "nearby": [
-          "Item to fill",
-          "Filter items…",
-          "Quantity to give",
-          "Quantity to fill"
         ]
       }
     ],
