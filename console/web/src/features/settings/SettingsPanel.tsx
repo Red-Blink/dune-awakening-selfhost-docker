@@ -96,6 +96,9 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
   // not the console password -- drives contextual copy on the TOTP
   // enable/disable forms, since that session may not know the password at all.
   const [discordSessionActing, setDiscordSessionActing] = useState(false);
+  // True when the status read itself failed (network, rate limit). That is not
+  // the server reporting a damaged store, so it gets neutral wording and a retry.
+  const [credentialReadFailed, setCredentialReadFailed] = useState(false);
   const [passwordTotpCode, setPasswordTotpCode] = useState("");
   const [twoFactorOpen, setTwoFactorOpen] = useState(false);
   const { active: activeTab, select: selectTab, layoutEditMode, shows } = usePageTabs("arrakis.settingsTab", SETTINGS_TABS);
@@ -202,6 +205,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
       // password/TOTP session's empty userId (server.js /api/auth/me route) --
       // anything else means this session is Discord-authenticated.
       setDiscordSessionActing(Boolean(me.user?.id) && me.user?.id !== "local-owner");
+      setCredentialReadFailed(false);
     } catch {
       // Unknown, not "no". Mirror the server's canonical unknown shape --
       // {enrolled:false, unavailable:true}, BOTH flags. Setting only
@@ -211,6 +215,7 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
       // banner AND the interactive regenerate form it just declared unavailable.
       setSecondFactorEnrolled(false);
       setSecondFactorUnavailable(true);
+      setCredentialReadFailed(true);
     }
   }
   const [apiKeysOpen, setApiKeysOpen] = useState(true);
@@ -863,7 +868,12 @@ export function SettingsPanel({ onPasswordChanged, onOpenAccessControl, publicLi
           </div>
         </div>
       </div>}
-      {secondFactorUnavailable && <p className="attention-text">
+      {secondFactorUnavailable && credentialReadFailed && <p className="attention-text">
+        Could not check your two-factor status, so password changes and recovery-code
+        regeneration are unavailable right now. Check your connection and try again.{" "}
+        <button type="button" onClick={() => { void refreshCredentialState(); }}>Try again</button>
+      </p>}
+      {secondFactorUnavailable && !credentialReadFailed && <p className="attention-text">
         This console&apos;s two-factor state could not be read, so password changes and
         recovery-code regeneration are unavailable right now. Do not delete
         <code> runtime/generated/console-second-factor.json</code>. Follow the recovery
