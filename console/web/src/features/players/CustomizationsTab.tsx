@@ -238,7 +238,7 @@ export function CustomizationsTab({ dbPlayerId, playerName, confirmAction, onAct
               {requirement && <span>{requirement}</span>}
             </button>
             {group.readOnly ? <span className="playerAdmin_note">View Only</span> :
-              <PermissionGate action="players:grant"><button disabled={!dbPlayerId || Boolean(busyKey) || !canGrantSet(groupRows)} onClick={() => void grant({ groupId: group.id, label: group.name })}>{busyKey === `group:${group.id}` ? "Granting..." : "Grant Set"}</button>}</PermissionGate>
+              <PermissionGate action="players:grant"><button disabled={!dbPlayerId || Boolean(busyKey) || !canGrantSet(groupRows)} onClick={() => void grant({ groupId: group.id, label: group.name })}>{busyKey === `group:${group.id}` ? "Granting..." : "Grant Set"}</button></PermissionGate>}
           </article>;
         })}
       </div>
