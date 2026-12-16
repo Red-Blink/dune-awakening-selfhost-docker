@@ -791,6 +791,9 @@ actor id; a vehicle has no building type and is never restricted.
 - **Response.** For a single Give, Fill or Add, the server lists a disallowed item in `skippedNotAccepted`. For a batch, it refuses the entire request and names the item. No item is skipped silently.
 - Whether the game keeps or removes an item the database already holds in a restricted container is
   unverified.
+- **After a game patch**, regenerate `runtime/data/admin-items.json` and `runtime/data/typed-container-rules.json`
+  together. A typed container refuses an item that the patch added to the game's list but that the rules file does
+  not name yet, because the Console cannot tell it from a mistyped id.
 
 Code: `console/api/src/duneDb/typedContainerRules.js` (`containerAcceptsItem`), `notAcceptedEntry()` in
 `console/api/src/duneDb.js`.
