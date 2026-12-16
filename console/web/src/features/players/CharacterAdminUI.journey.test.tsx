@@ -18,6 +18,8 @@ vi.mock("../../api/players", () => ({
     repairThirdAbilitySlot: vi.fn(),
     inventory: vi.fn(),
     journey: vi.fn(),
+    completeJourneyNode: vi.fn(),
+    resetJourneyNode: vi.fn(),
     specs: vi.fn()
   }
 }));
@@ -48,6 +50,7 @@ const categories = [
 
 beforeEach(() => {
   vi.resetAllMocks();
+  baseProps.confirmAction.mockResolvedValue(true);
   vi.mocked(adminApi.itemCatalog).mockResolvedValue({ rows: [] });
   vi.mocked(adminApi.structuredVehicles).mockResolvedValue({ vehicles: [] });
   vi.mocked(adminApi.skillModules).mockResolvedValue({ stdout: "" });
@@ -101,6 +104,31 @@ describe("Third ability slot repair", () => {
     fireEvent.click(button);
     expect(await screen.findByText("No repair was needed.")).toBeVisible();
     expect(playersApi.repairThirdAbilitySlot).toHaveBeenCalledWith("101", "REPAIR THIRD ABILITY SLOT");
+  });
+});
+
+describe("Journey results", () => {
+  it.each([[9, 1], [0, 10]])("reports %i granted and %i locked recipes after refreshing the row", async (granted, locked) => {
+    vi.mocked(playersApi.completeJourneyNode).mockResolvedValue({
+      supported: true, result: { updatedRows: 1, recipesGranted: granted, recipesSkippedLocked: locked }
+    });
+    await openJourney();
+    fireEvent.click(screen.getByRole("button", { name: "Story (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Complete" }));
+    await waitFor(() => expect(playersApi.journey).toHaveBeenCalledTimes(2));
+    const result = await screen.findByText(new RegExp(`${granted} granted, ${locked} locked`));
+    expect(result).toHaveClass("neutral");
+  });
+
+  it("reports an unchanged contract without claiming that it was reset", async () => {
+    vi.mocked(playersApi.resetJourneyNode).mockResolvedValue({
+      supported: true, result: { contract: true, tagsRemoved: 0, skillsRemoved: 0 }
+    });
+    await openJourney();
+    fireEvent.click(screen.getByRole("button", { name: "Contracts (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset" }));
+    expect(await screen.findByText(/No contract progress to reset/)).toBeVisible();
+    expect(baseProps.confirmAction).toHaveBeenCalledWith(expect.stringContaining("Learned skills"), expect.anything());
   });
 });
 
