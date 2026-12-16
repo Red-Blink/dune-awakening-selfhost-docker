@@ -24,20 +24,11 @@ import {
   type BaseInventoryItem,
   type BaseInventorySlot
 } from "../../api/bases";
-import { notAcceptedNotice } from "./notAccepted";
+import { notAcceptedNotice, type ContainerAccepts } from "./notAccepted";
 import { confirmLargeQuantities } from "../../components/common/itemGiveRules";
 import { useItemGiveForm } from "../../components/common/useItemGiveForm";
 import { createPortal } from "react-dom";
 import { modalFocus } from "../../components/common/accessibility";
-// Mirrors FILLABLE_GROUPS in adminCatalog.js exactly -- both the Give and
-// Fill comboboxes must never offer an item the server would reject anyway.
-// Give was widened to this same restriction (issue #347 follow-up, per
-// explicit operator direction) after a real catalog item -- "Robe of the
-// Sisterhood" -- showed up in the Give combobox despite being clothing,
-// not a raw/refined resource or component. This tab's Give action is
-// deliberately scoped tighter than the older, standalone Storage tab's own
-// Give Item action, which still accepts any catalog item unchanged.
-const FILLABLE_GROUPS = new Set(["refined_resource", "component", "raw_resource"]);
 type BaseInventoryTabProps = {
   baseId: string;
   baseName: string;
@@ -199,7 +190,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // full catalog independently, via loadFullCatalog()'s own module-level
   // cache -- this second call is a cache hit, not a second network
   // request) so a slot click can resolve that slot's templateId to a real
-  // CatalogItem (for FILLABLE_GROUPS filtering and the combobox's own
+  // CatalogItem (for a container's accepted-item check and the combobox's own
   // name/image/group fields) without waiting on the combobox's own effect
   // to have already run.
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
@@ -212,9 +203,8 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // CORRECTED 2026-08-19 (real operator report): switching modes used to
   // also clear selectedItem, on the theory that a selected item might not
   // be relevant in the other mode. That theory no longer holds -- Give and
-  // Fill both filter to the exact same FILLABLE_GROUPS (Give was widened
-  // to match Fill's restriction earlier this same session), so any item
-  // valid in one mode is valid in the other. Clearing it just forced an
+  // Fill offer the exact same items (the container's own list, or any
+  // catalog item), so any item valid in one mode is valid in the other. Clearing it just forced an
   // operator to re-search the same item after glancing at Fill and coming
   // back, which is exactly the "re-typing the item name" friction the
   // Give-more-from-a-slot work elsewhere in this file is trying to reduce.
@@ -287,8 +277,8 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   // Resolved against the real catalog (not fabricated from the slot's own
   // name/templateId alone) so the populated selection carries the same
   // real group/image fields the combobox itself relies on. Silently a
-  // no-op if the item is not in FILLABLE_GROUPS (e.g. a weapon or
-  // schematic) or is not present in the loaded catalog at all -- the
+  // no-op if a type-restricted container does not accept the item
+  // (e.g. a schematic in a Mineral Vault) or is not present in the loaded catalog at all -- the
   // combobox could never have accepted that item either, and the existing
   // delete-strip selection this click also performs is unaffected either
   // way.
@@ -312,7 +302,8 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   async function selectSlotForGiveFill(slot: { templateId: string }) {
     if (!giveFillAllowed) return;
     const match = catalog.find((item) => (item.itemId || item.id) === slot.templateId);
-    if (!match || !match.group || !FILLABLE_GROUPS.has(match.group)) return;
+    if (!match) return;
+    if (acceptedIds && !acceptedIds.has((match.itemId || match.id).toLowerCase())) return;
     // requestDestructiveControlsVisible() shows the same confirm-and-warn
     // dialog the toggle button uses when the panel is currently hidden --
     // if the operator cancels, the item must not be pre-filled into a
@@ -395,6 +386,22 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
   const openContainer = contentsFor
     ? data?.containers.find((container) => container.placeableId === contentsFor) || null
     : null;
+
+  // A type-restricted container takes only the items on its own list: the picker offers only those and a
+  // refusal names a few of them. Any other container has no list (null) and takes any catalog item.
+  const acceptedIds = useMemo(() => {
+    const ids = openContainer?.acceptedItemIds;
+    return ids ? new Set(ids.map((id) => id.toLowerCase())) : undefined;
+  }, [openContainer]);
+  const containerAccepts = useMemo((): ContainerAccepts | undefined => {
+    if (!acceptedIds) return undefined;
+    const names: string[] = [];
+    for (const item of catalog) {
+      if (names.length >= 4) break;
+      if (acceptedIds.has((item.itemId || item.id).toLowerCase())) names.push(item.name);
+    }
+    return { names, total: acceptedIds.size };
+  }, [acceptedIds, catalog]);
 
   // Item icons live on the rollup, keyed by template, so the overlay reuses
   // them rather than the response carrying the same URL twice per container.
@@ -737,7 +744,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
       if (result.skippedNotAccepted?.length) {
         // Refused by a type-restricted container: nothing was written, so the
         // form stays open for another item.
-        setAddError(notAcceptedNotice(result.skippedNotAccepted, false));
+        setAddError(notAcceptedNotice(result.skippedNotAccepted, false, containerAccepts));
         return false;
       }
       setAddNotice(result.message);
@@ -915,7 +922,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
         // container has room) -- saying it "fit" would be false. See the
         // fill handler's matching note.
         setDeleteNotice(skippedNotAccepted?.length
-          ? notAcceptedNotice(skippedNotAccepted, false)
+          ? notAcceptedNotice(skippedNotAccepted, false, containerAccepts)
           : clamped
           ? (clampReason === "stack-rows"
             ? `${given.toLocaleString()} of the requested ${requested.toLocaleString()} x ${pending[0].itemName} was given -- stopped at the per-operation stack cap, not because the container is full; run Give again to add more.`
@@ -936,7 +943,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
         const outcome = stoppedAt
           ? `${givenCount} of ${results.length} items were given before the batch stopped at ${stoppedAt.templateId}${stoppedAt.given > 0 ? ` (partially, ${stoppedAt.given.toLocaleString()} of ${stoppedAt.requested.toLocaleString()})` : ""}.`
           : `${pending.length} items were given to the container.`;
-        const skippedLine = notAcceptedNotice(response.result.skippedNotAccepted, givenCount > 0);
+        const skippedLine = notAcceptedNotice(response.result.skippedNotAccepted, givenCount > 0, containerAccepts);
         setDeleteNotice(skippedLine ? (givenCount > 0 ? `${outcome} ${skippedLine}` : skippedLine) : outcome);
         // Nothing was written: the queued list and the form keep their values for a retry.
         if (givenCount === 0) return false;
@@ -1016,7 +1023,7 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
       // (issue #430 L2 audit, UI hat).
       const stackRowCapped = clamped && clampReason === "stack-rows";
       setDeleteNotice(skippedNotAccepted?.length
-        ? notAcceptedNotice(skippedNotAccepted, false)
+        ? notAcceptedNotice(skippedNotAccepted, false, containerAccepts)
         : toCapacity
         ? (stackRowCapped
           ? `${given.toLocaleString()} x ${filledName} was filled into the container -- stopped at the per-operation stack cap, not because the container is full; run Fill again to add more.`
@@ -1785,9 +1792,9 @@ export function BaseInventoryTab({ baseId, baseName, onError, confirmAction }: B
               <ItemCatalogCombobox
                 value={selectedItem}
                 onChange={giveForm.setItem}
-                filterGroups={FILLABLE_GROUPS}
+                allowedIds={acceptedIds}
                 ariaLabel={addFillMode === "give" ? "Item to give" : "Item to fill"}
-                placeholder={addFillMode === "give" ? "Type to search items…" : "Type to search fillable items…"}
+                placeholder={acceptedIds ? "Type to search this container's items…" : "Type to search items…"}
                 disabled={addRunning || fillRunning || giveForm.submitting}
               />
               <input

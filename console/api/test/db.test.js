@@ -12142,12 +12142,12 @@ test("the Medical bin takes a Health-tagged item and refuses a catalog item that
   assert.equal(writesTo(calls).length, 1, "the refused item wrote nothing");
 });
 
-test("an id the catalog does not carry fails open on a tagged container", async () => {
+test("an id the catalog does not carry is refused on a tagged container, writing nothing", async () => {
   const calls = [];
   const db = fakeMutationDb(calls, { containerRows: [MEDICAL_ROW], countRows: [{ count: 1 }], insertedRows: [insertedFor("SomeUncatalogedItem")] });
   const result = await giveItemToBaseContainer(db, 16836, 42, { templateId: "SomeUncatalogedItem", quantity: 5 });
-  assert.equal(result.skippedNotAccepted, undefined);
-  assert.equal(writesTo(calls).length, 1);
+  assert.deepEqual(result.skippedNotAccepted.map((entry) => entry.templateId), ["SomeUncatalogedItem"]);
+  assert.equal(writesTo(calls).length, 0);
 });
 
 test("fill of a base container skips a refused item, for an amount and for fill-to-capacity", async () => {

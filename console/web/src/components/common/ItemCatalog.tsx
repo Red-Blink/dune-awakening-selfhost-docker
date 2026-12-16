@@ -152,24 +152,23 @@ function UnfinishedNameFlag() {
 // catalog id of whichever item was chosen), just never as something the
 // player types or reads.
 //
-// `filterGroups`, when set, restricts results to catalog items whose
-// `group` field is in the set -- used by the Fill panel to show only
-// raw/refined resources and components, mirroring FILLABLE_GROUPS
-// (adminCatalog.js) so a player never sees an option the server would
-// reject anyway.
+// `allowedIds`, when set, restricts results to the catalog items whose id is in
+// the set (lower-case ids) -- used for a type-restricted storage container, which
+// takes only the items on its own list, so the operator is never offered an item
+// the server would refuse. Unset, every catalog item is offered.
 const MAX_COMBOBOX_RESULTS = 40;
 
 export function ItemCatalogCombobox({
   value,
   onChange,
-  filterGroups,
+  allowedIds,
   ariaLabel,
   placeholder = "Type to search items…",
   disabled = false
 }: {
   value: CatalogItem | null;
   onChange: (item: CatalogItem | null) => void;
-  filterGroups?: Set<string>;
+  allowedIds?: ReadonlySet<string>;
   ariaLabel: string;
   placeholder?: string;
   disabled?: boolean;
@@ -203,7 +202,7 @@ export function ItemCatalogCombobox({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  const pool = filterGroups ? items.filter((item) => item.group && filterGroups.has(item.group)) : items;
+  const pool = allowedIds ? items.filter((item) => allowedIds.has((item.itemId || item.id).toLowerCase())) : items;
   const term = query.trim().toLowerCase();
   const results = (term
     ? pool.filter((item) => item.name.toLowerCase().includes(term))

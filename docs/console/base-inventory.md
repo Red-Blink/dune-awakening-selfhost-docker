@@ -466,8 +466,7 @@ action-specific affordance renders beneath it:
 - **Fill mode** shows "Fill Amount" and "Fill to Capacity" — Fill's capacity sentinel (below) is unchanged.
 
 **Switching modes resets the quantity field to that mode's own default (`1` for Give, `100` for Fill), but
-persists the selected item.** Any item valid in one mode is valid in the other (both filter to the same
-`FILLABLE_GROUPS`), so there is nothing to gain by clearing the selection on a mode switch — it previously
+persists the selected item.** Any item valid in one mode is valid in the other (both offer the same items), so there is nothing to gain by clearing the selection on a mode switch — it previously
 forced an operator who glanced at Fill and switched back to Give to re-search the same item. The quantity
 field still resets on every switch (a half-typed Give quantity must never be silently submitted as a Fill
 quantity, or vice versa), and a queued Give batch is **not** cleared by switching to Fill and back — an
@@ -500,8 +499,8 @@ field is left exactly as the operator last set it. Resolved against the real, al
 same `loadFullCatalog()` cache `ItemCatalogCombobox` itself uses, exported specifically for this) rather
 than fabricated from the slot's own name/`templateId` alone, so the populated selection carries the item's
 real `group`/`image` fields. Silently a no-op — the click still performs its existing delete-selection
-behavior regardless — for an item that is not in `FILLABLE_GROUPS` (e.g. a weapon or schematic sitting in
-a container some other way) or is not present in the loaded catalog at all; the combobox could never have
+behavior regardless — for an item that a type-restricted container does not take (e.g. a schematic in a
+Mineral Vault) or is not present in the loaded catalog at all; the combobox could never have
 accepted that item either. **Corrected 2026-08-19** to also account for the visibility toggle above: if
 Give/Fill is currently hidden, a click on an otherwise-eligible item reveals it through the same
 confirm-and-warn dialog the toggle itself uses, with that item already pre-filled once the operator
@@ -548,19 +547,20 @@ a Fill action. Any operator or future contributor reading the previous
 wording would reasonably believe the Storage tab supports Fill; it
 does not.
 
-**Both Give and Fill are restricted to raw resources, refined resources, and components only.**
-`baseContainerGiveItemRoute`/`baseContainerGiveItemsRoute`/`baseContainerFillItemRoute` all resolve items
-through `resolveFillableCatalogItem()`, requiring the item's `group` to be `raw_resource`,
-`refined_resource`, or `component` (`FILLABLE_GROUPS` in `adminCatalog.js`). The Give and Fill comboboxes'
-client-side filter (`ItemCatalogCombobox`'s `filterGroups` prop) matches this exactly, so the picker never
-even offers an item the server would reject; the server independently re-enforces it rather than trusting
-the client to have filtered correctly. An earlier version let Give accept any catalog item at all via the
-unrestricted `resolveCatalogItem()` — found via a real catalog item, "Robe of the Sisterhood" (clothing),
-appearing in the Give combobox — and was narrowed to match Fill's existing restriction, since container
-Give/Give Multiple was never meant to hand out weapons, clothing, or schematics. **This restriction applies
-only to this Base Inventory tab's Give/Give Multiple actions** — the older, separate, standalone Storage
-tab's own "Give Item" action (`storageGiveItemRoute`) is unaffected and still accepts any catalog item,
-unchanged.
+**Give, Give Multiple and Fill accept any catalog item** (the earlier restriction to raw resources, refined
+resources and components is gone; Red-Blink issues 497 and 498).
+`baseContainerGiveItemRoute`/`baseContainerGiveItemsRoute`/`baseContainerFillItemRoute` resolve items through
+`resolveContainerCatalogItem()`, which refuses an id the catalog does not carry (unless a type-restricted
+container's own list names it, see below) and the items the picker hides (building unlock tokens, actor
+customization ids, ended-event items). The only product restriction is what a type-restricted container itself
+takes; every other limit is a safety check (slots, volume, stack size, quantity, container proof). An item with
+volume 0 or none is limited by slots and stack size only, and Fill to Capacity of an item with neither a stack
+size nor a volume is refused with a request to enter a quantity. The picker offers every catalog item for a plain
+container and, for a type-restricted one, only the items on that container's list (the container list carries
+`acceptedItemIds`).
+
+The older, separate, standalone Storage tab's own "Give Item" action (`storageGiveItemRoute`) is unchanged: it
+already accepted any catalog item.
 
 **Give Multiple** accepts up to 50 entries. The Console locks the inventory and checks the whole list against its item restrictions, free slots, available volume and the 1,000-row limit. A split stack uses one slot per row.
 
@@ -765,9 +765,8 @@ catalog, and did not filter anything as the operator typed — typing was just r
 server on submit. Search and the results list are name-only: the catalog id (e.g. `"Oil"` for the in-game
 "Fuel Cell") is a backend concept the operator never needs to see or type, and Give/Fill both submit the
 selected item's real `itemId` under the hood regardless. Give and Fill share one combobox instance (see
-"Give and Fill share one item picker..." above), filtered to `FILLABLE_GROUPS` client-side in both modes,
-matching the server's own `resolveFillableCatalogItem()` check, so the picker never even offers an item the
-server would reject.
+"Give and Fill share one item picker..." above), showing every catalog item for a plain container and only the container's own list for a type-restricted one
+(`allowedIds`), so the picker never offers an item a type-restricted container would refuse.
 
 ## Type-restricted containers (game 1.6.0)
 
@@ -782,10 +781,13 @@ actor id; a vehicle has no building type and is never restricted.
 - **Rules file:** per container, a list of item `ids` and gameplay `tags`; `tagMembers` lists the catalog
   items (`runtime/data/admin-items.json`) that carry each tag or a child of it. Ids compare
   case-insensitively. The file is read once and cached for the life of the Console process.
-- **Fails open** where the Console cannot prove the game refuses the item: an unreadable rules file (logged
-  as a warning; every container accepts everything), a tag with no `tagMembers` entry, or an item id outside
-  the catalog on a tagged container that permits uncatalogued items. Item ids are compared ignoring case, so a
-  case variant of a catalogued id follows that item's rule.
+- **Fails open** only where the Console cannot prove the game refuses the item: an unreadable rules file (logged
+  as a warning; every container accepts everything) or a tag with no `tagMembers` entry. An item id the catalog
+  does not carry is **refused** by every typed container unless its own list names the id (the Medical Storage
+  Bin lists one the catalog lacks). Item ids are compared ignoring case, so a case variant of a catalogued id
+  follows that item's rule.
+- **Picker:** the container list carries `acceptedItemIds` (null for any other container) and the Give/Fill picker
+  offers only those items.
 - **Response.** For a single Give, Fill or Add, the server lists a disallowed item in `skippedNotAccepted`. For a batch, it refuses the entire request and names the item. No item is skipped silently.
 - Whether the game keeps or removes an item the database already holds in a restricted container is
   unverified.

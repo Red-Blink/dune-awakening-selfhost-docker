@@ -13,7 +13,7 @@ import { withLiveMapSector } from "./liveMapSector.js";
 import { HAGGA_BASIN_REGIONS } from "./haggaBasinRegions.js";
 import { POLAR_SINK_REGIONS } from "./polarSinkRegions.js";
 import { renderPlayerMessageTemplate } from "./services/messageTemplate.js";
-import { containerAcceptsItem } from "./duneDb/typedContainerRules.js";
+import { containerAcceptsItem, typedContainerAcceptedIds } from "./duneDb/typedContainerRules.js";
 import { CARE_PACKAGE_SERVER_PERSONA, FUNCOM_GM_PERSONA, MESSAGE_OF_THE_DAY_PERSONA } from "./systemPersonas.js";
 import {
   craftingRecipeCatalogRows,
@@ -12147,6 +12147,14 @@ function maxStackSizeForTemplate(templateId) {
 // (every other container, and anything the Console cannot prove the game
 // refuses -- see typedContainerRules.js, which fails open). Whether the game keeps or
 // removes an item the database wrote into a restricted container is unverified.
+// Fill to capacity needs something to fill against: a stack size (slots x stack) or a volume (the volume
+// left). Any catalog item can now be filled, and an item with neither -- unique gear, contracts, journey
+// items -- would otherwise become one row of a million units, so it is refused and a quantity is asked for.
+export function requireFillToCapacityBasis(templateId, itemVolumeNum) {
+  if (maxStackSizeForTemplate(templateId) > 0 || Number(itemVolumeNum) > 0) return;
+  throw new Error(`${templateId} has no stack size or volume in the item catalog, so it cannot be filled to capacity. Enter a quantity instead.`);
+}
+
 function containerTemplateId(value) {
   return canonicalCatalogItemId(adminItemMetadata(), validateTemplateId(value));
 }
@@ -12154,7 +12162,7 @@ function containerTemplateId(value) {
 function notAcceptedEntry(buildingType, templateId, typeName = "") {
   const id = String(templateId || "");
   const metadata = adminItemMetadata();
-  if (containerAcceptsItem(buildingType, id, undefined, { unknownItem: !metadata.has(id) }).accepted) return null;
+  if (containerAcceptsItem(buildingType, id).accepted) return null;
   const name = metadata.get(id)?.name || id;
   const container = typeName || "this container";
   const label = name === id ? name : `${name} (${id})`;
@@ -12687,6 +12695,7 @@ export async function fillItemToStorage(db, repoRoot, storageId, { itemName = ""
     // inventory is volume_override * stack_size, summed across rows. See
     // the correction comment on the insert below for why.
     if (toCapacity) {
+      requireFillToCapacityBasis(resolvedTemplate, itemVolumeNum);
       let volumeRemaining = 1000000;
       if (inventory.max_item_volume > 0 && itemVolumeNum > 0) {
         const volume = await inventoryVolumeState(tx, inventory.id);
@@ -12809,6 +12818,7 @@ export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId,
     if (inventory.max_item_count > 0 && currentCount >= inventory.max_item_count) throw new Error("Storage is full by item slot count");
     let clamped = false;
     if (toCapacity) {
+      requireFillToCapacityBasis(resolvedTemplate, itemVolumeNum);
       let volumeRemaining = 1000000;
       if (inventory.max_item_volume > 0 && itemVolumeNum > 0) {
         const volume = await inventoryVolumeState(tx, inventory.id);
@@ -14870,6 +14880,8 @@ export async function baseInventory(db, baseId, { repoRoot = "" } = {}) {
         // The lowercase building_type (e.g. "spicesilo_placeable"), the key the web picks the
         // container's game picture by. Empty when a caller's rows carry none.
         buildingType: String(row.building_type || ""),
+        // The ids a type-restricted container takes (null for any other), so the picker offers only those.
+        acceptedItemIds: typedContainerAcceptedIds(row.building_type),
         group: row.group_key,
         usedSlots: 0,
         maxSlots: 0,

@@ -4,7 +4,9 @@ import { readFileSync } from "node:fs";
 import {
   buildTypedContainerRules,
   containerAcceptsItem,
-  normalizeContainerType
+  normalizeContainerType,
+  typedContainerAcceptedIds,
+  typedContainerListsItem
 } from "../src/duneDb/typedContainerRules.js";
 
 const readJson = (relative) => JSON.parse(readFileSync(new URL(relative, import.meta.url), "utf8"));
@@ -76,13 +78,12 @@ test("a few known members sit under the right tags", () => {
   assert.ok(!data.tagMembers["Items.Ammo"].includes("Stone"));
 });
 
-test("the data file holds ids, tags and the Mineral Vault's explicit matching policy", () => {
+test("the data file holds ids and tags only", () => {
   assert.deepEqual(Object.keys(data).sort(), ["containers", "description", "tagMembers"]);
   for (const ids of Object.values(data.tagMembers)) for (const id of ids) assert.match(id, /^[A-Za-z0-9_]+$/);
   for (const [type, entry] of Object.entries(data.containers)) {
-    assert.deepEqual(Object.keys(entry).sort(), type === "OreContainer_Placeable" ? ["allowUnknownItems", "ids", "tags"] : ["ids", "tags"]);
+    assert.deepEqual(Object.keys(entry).sort(), ["ids", "tags"], type);
   }
-  assert.equal(data.containers.OreContainer_Placeable.allowUnknownItems, false);
 });
 
 test("every listed item id is a catalog item, except the one the catalog does not carry yet", () => {
@@ -121,7 +122,7 @@ test("matching ignores case and the C4 spelling of the building type", () => {
 
 test("the four tagged containers refuse a catalog item outside their ids and tag members", () => {
   for (const type of ["SchematicContainer_Placeable", "ComponentsContainer_Placeable", "MedicalContainer_Placeable", "AmmoContainer_Placeable"]) {
-    assert.equal(containerAcceptsItem(type, "Stone", undefined, { unknownItem: false }).accepted, false, type);
+    assert.equal(containerAcceptsItem(type, "Stone").accepted, false, type);
   }
 });
 
@@ -142,15 +143,31 @@ test("the tagged containers accept their tag members and listed ids as real matc
   }
 });
 
-test("an id outside the catalog is refused by the Mineral Vault and Sand Silo", () => {
-  for (const type of ["SchematicContainer_Placeable", "ComponentsContainer_Placeable", "MedicalContainer_Placeable", "AmmoContainer_Placeable"]) {
-    const verdict = containerAcceptsItem(type, "NotInTheCatalog", undefined, { unknownItem: true });
-    assert.equal(verdict.accepted, true, type);
-    assert.equal(verdict.failOpen, true, type);
+test("an id outside the catalog is refused by all six containers unless the container's own list names it", () => {
+  for (const type of Object.keys(data.containers)) {
+    assert.deepEqual(containerAcceptsItem(type, "NotInTheCatalog"), { accepted: false }, type);
   }
-  for (const type of ["OreContainer_Placeable", "SandContainer_Placeable"]) {
-    assert.equal(containerAcceptsItem(type, "NotInTheCatalog", undefined, { unknownItem: true }).accepted, false, type);
-  }
+  // The one id a list names that the catalog does not carry is still accepted by its container.
+  assert.deepEqual(containerAcceptsItem("MedicalContainer_Placeable", "B1C4_Unique_Consumable"), { accepted: true });
+  assert.equal(containerAcceptsItem("OreContainer_Placeable", "B1C4_Unique_Consumable").accepted, false);
+});
+
+test("typedContainerAcceptedIds lists what a container takes, with the data file's spelling, and null for any other", () => {
+  const sand = typedContainerAcceptedIds("C4SandContainer_Placeable");
+  assert.deepEqual([...sand].sort(), [...GAME_TABLE.SandContainer_Placeable.ids].sort());
+  assert.equal(typedContainerAcceptedIds("OreContainer_Placeable").length, 29);
+  assert.equal(typedContainerAcceptedIds("SchematicContainer_Placeable").length, 629);
+  assert.ok(typedContainerAcceptedIds("MedicalContainer_Placeable").includes("B1C4_Unique_Consumable"));
+  for (const type of ["StorageContainer_Placeable", "", null, undefined]) assert.equal(typedContainerAcceptedIds(type), null, String(type));
+  const unresolved = buildTypedContainerRules({ containers: { AmmoContainer_Placeable: { ids: [], tags: ["Items.Ammo"] } }, tagMembers: {} });
+  assert.equal(typedContainerAcceptedIds("AmmoContainer_Placeable", unresolved), null, "an unresolved tag has no complete list");
+});
+
+test("typedContainerListsItem says whether any container's own list names the id", () => {
+  assert.equal(typedContainerListsItem("B1C4_Unique_Consumable"), true);
+  assert.equal(typedContainerListsItem("spicesand"), true, "case-insensitive");
+  assert.equal(typedContainerListsItem("NotInTheCatalog"), false);
+  assert.equal(typedContainerListsItem("SteelBar"), true, "SteelBar is on the Mineral Vault's list");
 });
 
 test("a tag without members is unresolved and fails open", () => {
