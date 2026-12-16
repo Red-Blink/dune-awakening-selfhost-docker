@@ -46,6 +46,40 @@ it("unlocks Halloween cosmetics directly with an offline confirmation and owners
 });
 
 describe("CustomizationsTab", () => {
+  it("grants by exact December ID and counts only available tokens in set and all confirmations", async () => {
+    const group = { id: "december-2026", name: "December 2026", count: 38 };
+    const items = Array.from({ length: 38 }, (_, i) => ({
+      itemId: ["MTX_Fremen_Rifle_Variant", "MTX_Fremen_Drillshot"][i] || `December_${i}`,
+      name: i < 2 ? "Dervish Karpov" : `Cosmetic ${i}`, groupId: group.id, group: group.name,
+      collection: "Dervish", entitlementControlled: true, status: i === 0 ? "Unlocked" : i === 2 ? "Pending" : "Available"
+    }));
+    vi.mocked(playersApi.customizations).mockResolvedValue({ groups: [group], rows: items, capabilities: {} });
+    const confirmAction = vi.fn().mockResolvedValue(false);
+    render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={confirmAction} />);
+    fireEvent.click(await screen.findByRole("button", { name: /December 2026/ }));
+    fireEvent.change(screen.getByLabelText("Filter Customizations"), { target: { value: "Karpov" } });
+    expect(screen.getByRole("button", { name: "Unlocked" })).toBeDisabled();
+    for (const name of ["Grant Set", "Grant All Sets"]) {
+      fireEvent.click(screen.getByRole("button", { name }));
+      await waitFor(() => expect(confirmAction).toHaveBeenLastCalledWith(
+        expect.stringMatching(/36 tokens will be delivered.*1 already pending.*1 already unlocked.*entitlement/i), expect.anything()
+      ));
+    }
+    confirmAction.mockResolvedValue(true);
+    vi.mocked(playersApi.grantCustomizations).mockResolvedValue({
+      granted: 1, ok: true, failed: 0, requested: 0, skipped: 0,
+      results: [{ itemId: "MTX_Fremen_Drillshot", status: "Pending", ok: true }]
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Grant" }));
+    await waitFor(() => expect(playersApi.grantCustomizations).toHaveBeenCalledWith("123", {
+      itemId: "MTX_Fremen_Drillshot", groupId: undefined, confirmation: "GRANT CUSTOMIZATIONS"
+    }));
+    expect(confirmAction).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
+      details: expect.arrayContaining([{ label: "Item ID", value: "MTX_Fremen_Drillshot" }])
+    }));
+    expect(await screen.findByRole("button", { name: "Pending" })).toBeDisabled();
+  });
+
   it("finds view-only collections and excludes them from all grant counts", async () => {
     const view = { id: "december-2026", name: "December 2026", count: 1, readOnly: true };
     vi.mocked(playersApi.customizations).mockResolvedValue({
@@ -95,6 +129,7 @@ describe("CustomizationsTab", () => {
     const badge = screen.getAllByText("Unlocked").find((element) => element.classList.contains("badge"))!;
     expect(badge).not.toHaveClass("ok");  // neutral, not the green of Available
     expect(badge).not.toHaveClass("warn");
+    fireEvent.click(screen.getByText("How it works"));
     expect(screen.getByText(/Pending: a token is already waiting/)).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Grant Set" }));
     await waitFor(() => expect(confirmAction).toHaveBeenCalledWith(expect.stringMatching(/1 already unlocked will be skipped/), expect.anything()));
@@ -155,6 +190,8 @@ describe("CustomizationsTab", () => {
   });
   it("explains the Pending Login and Delivered badges in the note", async () => {
     render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={vi.fn()} />);
+    expect(screen.getByText(/Delivered: a token was sent/)).not.toBeVisible();
+    fireEvent.click(screen.getByText("How it works"));
     expect(await screen.findByText(/Pending: a token is already waiting.*\(shown as Pending Login\)/)).toBeVisible();
     expect(screen.getByText(/Delivered: a token was sent to a character who is online/)).toBeVisible();
   });
@@ -172,16 +209,16 @@ describe("CustomizationsTab", () => {
     await screen.findByText("Atreides Pistol");
     expect(screen.getByRole("button", { name: "Grant All Sets" })).toBeEnabled();
   });
-  it("words the confirmation without a doubled space when only an unlocked cosmetic is skipped", async () => {
+  it("counts an unlocked cosmetic as skipped alongside an available token", async () => {
     vi.mocked(playersApi.customizations).mockResolvedValue({
-      groups: [{ id: "atreides", name: "Atreides", count: 1 }],
-      rows: [{ itemId: "B1C3_Atre_Maula_Pistol", name: "Atreides Pistol", groupId: "atreides", group: "Atreides", status: "Unlocked" }],
+      groups: [{ id: "atreides", name: "Atreides", count: 2 }],
+      rows: [rows[0], { itemId: "B1C3_Atre_Sword", name: "Atreides Sword", groupId: "atreides", group: "Atreides", status: "Unlocked" }],
       capabilities: {}, libraryAvailable: true, libraryCount: 1
     });
     const confirmAction = vi.fn().mockResolvedValue(false);
     render(<CustomizationsTab dbPlayerId="123" playerName="Chani" confirmAction={confirmAction} />);
     fireEvent.click(await screen.findByRole("button", { name: "Grant Set" }));
-    expect(confirmAction).toHaveBeenCalledWith("Grant Atreides to Chani?\n\n0 tokens will be delivered. 1 already unlocked will be skipped.", expect.anything());
+    expect(confirmAction).toHaveBeenCalledWith("Grant Atreides to Chani?\n\n1 token will be delivered. 1 already unlocked will be skipped.", expect.anything());
   });
   it("says so when the character has no customization library, instead of reading as nothing unlocked", async () => {
     vi.mocked(playersApi.customizations).mockResolvedValue({ groups, rows, capabilities: { customizationOwnership: false, customizationPending: true }, libraryAvailable: false, libraryCount: 0 });
