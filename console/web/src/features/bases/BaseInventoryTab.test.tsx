@@ -2241,7 +2241,7 @@ describe("BaseInventoryTab", () => {
   // CORRECTED 2026-08-19 (real operator report): the selected item used to
   // clear on every mode switch, forcing an operator who glanced at Fill
   // and switched back to Give to re-search the same item. Give and Fill
-  // both filter to the exact same FILLABLE_GROUPS, so there is no reason
+  // both offer the same items, so there is no reason
   // an item valid in one mode would ever be invalid in the other -- the
   // selection now persists across a mode switch. Only the quantity field
   // resets to that mode's own default, since a half-typed Give quantity

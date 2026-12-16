@@ -12140,13 +12140,6 @@ function maxStackSizeForTemplate(templateId) {
   return stackSizeByLowerTemplateId.get(key.toLowerCase()) || 0;
 }
 
-// The 1.6.0 type-restricted containers (Schematic, Ore, Sand, Components,
-// Medical, Ammo) refuse items by hand that Give/Fill/Add would otherwise write
-// straight into the database. Returns the skipped-item entry the responses
-// carry as `skippedNotAccepted`, or null when the container takes the item
-// (every other container, and anything the Console cannot prove the game
-// refuses -- see typedContainerRules.js, which fails open). Whether the game keeps or
-// removes an item the database wrote into a restricted container is unverified.
 // A volume-capped container cannot take an item whose volume the catalog does not know: the row would be written with
 // no volume, and every later volume-tracked write into the container would then be refused ("Storage volume cannot
 // be calculated safely"). Add Item refuses the same case. An item whose catalogued volume is 0 is a known volume.
@@ -12179,6 +12172,13 @@ function containerTemplateId(value) {
   return canonicalCatalogItemId(adminItemMetadata(), validateTemplateId(value));
 }
 
+// The 1.6.0 type-restricted containers (Schematic, Ore, Sand, Components,
+// Medical, Ammo) refuse items by hand that Give/Fill/Add would otherwise write
+// straight into the database. Returns the skipped-item entry the responses
+// carry as `skippedNotAccepted`, or null when the container takes the item
+// (every other container, and anything the Console cannot prove the game
+// refuses -- see typedContainerRules.js, which fails open only for an unresolved tag). Whether the game keeps or
+// removes an item the database wrote into a restricted container is unverified.
 function notAcceptedEntry(buildingType, templateId, typeName = "") {
   const id = String(templateId || "");
   const metadata = adminItemMetadata();
