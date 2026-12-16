@@ -5183,6 +5183,7 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
    Spacing between the hint and the toggle is now owned by
    .bases-inventory-mode-group's own `gap`, not a margin on either child. */
 .bases-inventory-add-row {
+  margin-top: 12px;
   display: grid;
   grid-template-columns: minmax(0, .8fr) repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -5222,7 +5223,8 @@ label.exchange-category-select, label.exchange-owner-select { display: flex; fle
   gap: 10px;
 }
 .bases-inventory-add-row .item-combobox-list .catalog-item-preview.small { margin: 0; }
-.bases-inventory-add-row .item-combobox-list li strong {
+.bases-inventory-add-row .item-combobox-list li strong,
+.bases-inventory-add-row .item-combobox-list li small {
   white-space: normal;
   overflow-wrap: anywhere;
 }

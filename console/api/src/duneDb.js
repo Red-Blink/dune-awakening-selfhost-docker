@@ -12249,18 +12249,14 @@ export function requireKnownVolumeForCappedContainer(templateId, maxItemVolume) 
   throw new Error(`Item ${templateId} is missing catalogued volume data and cannot be given or filled into a volume-tracked container.`);
 }
 
-const ordinaryGrantGroups = new Set(["raw_resource", "refined_resource", "component"]);
-
-// Called only after the target has been resolved and locked and its own
-// allowed-item list checked. Never use a group or container type from the client.
+// The route resolves grantable catalog items before the transaction. Only a
+// matching specialized list can admit an ID missing from that catalog.
 function requireBaseGrant(buildingType, id, quantity) {
   if (isTypedContainerType(buildingType)) {
     requireSafeListedQuantity(buildingType, id, quantity);
     return;
   }
-  const item = adminItemMetadata().get(id);
-  if (!ordinaryGrantGroups.has(item?.group)) throw new Error("Item type not allowed for fill operation");
-  if (!(item.volume > 0)) throw new Error("Item " + id + " is missing catalogued volume data");
+  if (!adminItemMetadata().has(id)) throw new Error("No item found for: " + id);
 }
 
 // Older Add and Storage actions also accept custom IDs. Limit this exception
@@ -12962,6 +12958,10 @@ export async function fillItemToBaseContainer(db, repoRoot, baseId, placeableId,
     requireKnownVolumeForCappedContainer(resolvedTemplate, inventory.max_item_volume);
     if (toCapacity) {
       requireFillToCapacityBasis(resolvedTemplate, itemVolumeNum);
+      // The transaction row limit is a safeguard, never a measure of capacity.
+      if (!(inventory.max_item_count > 0 || (inventory.max_item_volume > 0 && itemVolumeNum > 0))) {
+        throw new Error("Storage has no measurable capacity for this item. Enter a quantity instead.");
+      }
       let volumeRemaining = 1000000;
       if (inventory.max_item_volume > 0 && itemVolumeNum > 0) {
         const volume = await inventoryVolumeState(tx, inventory.id);

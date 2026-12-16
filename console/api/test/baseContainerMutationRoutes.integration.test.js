@@ -285,16 +285,16 @@ test("real HTTP: give-item lands the new row at the highest unused slot, not the
 // Give-item takes any catalog item (the old restriction to raw/refined resources and
 // components is gone; a typed container's own list is the only product restriction). An id no catalog row
 // carries is still refused before anything is written.
-test("real HTTP: ordinary give-item rejects clothing and unknown IDs", async (t) => {
+test("real HTTP: ordinary give-item accepts clothing and rejects unknown IDs", async (t) => {
   await withServer(t, async ({ pool, call }) => {
     const clothing = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
       itemId: "Combat_Light_Unique_BeneGeserit_Top",
       quantity: 1
     });
-    assert.equal(clothing.status, 400);
-    assert.match(clothing.body.error, /Item type not allowed/);
-    assert.equal((await itemsIn(pool, CHEST * 10)).some((row) => row.template_id === "Combat_Light_Unique_BeneGeserit_Top"), false);
+    assert.equal(clothing.status, 200, JSON.stringify(clothing.body));
+    assert.equal(clothing.body.result.given, 1);
+    assert.equal((await itemsIn(pool, CHEST * 10)).some((row) => row.template_id === "Combat_Light_Unique_BeneGeserit_Top"), true);
     const before = (await itemsIn(pool, CHEST * 10)).length;
     const { status, body } = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/give-item`, {
       confirmation: "GIVE ITEM TO STORAGE",
@@ -304,6 +304,28 @@ test("real HTTP: ordinary give-item rejects clothing and unknown IDs", async (t)
     assert.equal(status, 400);
     assert.match(body?.error || "", /No item found for: NotInTheCatalog_Invented/);
     assert.equal((await itemsIn(pool, CHEST * 10)).length, before, "nothing must be inserted for a rejected id");
+  });
+});
+
+test("real HTTP: ordinary storage grants gear alongside materials and respects the remaining slots on capacity fill", async (t) => {
+  await withServer(t, async ({ pool, call }) => {
+    const path = `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}`;
+    const id = "Combat_Light_Unique_BeneGeserit_Top";
+    await pool.query("update dune.inventories set max_item_count=6 where id=$1", [CHEST * 10]);
+    const batch = await call("POST", path + "/give-items", {
+      confirmation: "GIVE ITEMS TO STORAGE",
+      items: [{ itemId: "SteelBar", quantity: 3 }, { itemId: id.toLowerCase(), quantity: 2 }]
+    });
+    assert.equal(batch.status, 200, JSON.stringify(batch.body));
+    const fill = await call("POST", path + "/fill-item", {
+      confirmation: "FILL ITEM TO STORAGE", itemId: id, quantity: 0
+    });
+    assert.equal(fill.status, 200, JSON.stringify(fill.body));
+    assert.equal(fill.body.result.given, 1);
+    const rows = await itemsIn(pool, CHEST * 10);
+    assert.equal(rows.length, 6);
+    assert.ok(rows.some(row => row.template_id === "SteelBar" && Number(row.stack_size) === 3));
+    assert.deepEqual(rows.filter(row => row.template_id === id).map(row => Number(row.stack_size)), [1, 1, 1]);
   });
 });
 
@@ -413,7 +435,7 @@ test("real HTTP: give-items rejects a batch above the real 50-item cap without i
   });
 });
 
-test("real HTTP: ordinary fill-item accepts a resource and rejects clothing and unknown IDs", async (t) => {
+test("real HTTP: ordinary fill-item accepts resources and clothing and rejects unknown IDs", async (t) => {
   await withServer(t, async ({ pool, call }) => {
     const fillable = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
       confirmation: "FILL ITEM TO STORAGE",
@@ -428,8 +450,8 @@ test("real HTTP: ordinary fill-item accepts a resource and rejects clothing and 
       itemId: "Combat_Light_Unique_BeneGeserit_Top",
       quantity: 1
     });
-    assert.equal(clothing.status, 400);
-    assert.match(clothing.body.error, /Item type not allowed/);
+    assert.equal(clothing.status, 200, JSON.stringify(clothing.body));
+    assert.equal(clothing.body.result.given, 1);
     const unknown = await call("POST", `/api/bases/${BUILDING_ACTOR}/containers/${CHEST}/fill-item`, {
       confirmation: "FILL ITEM TO STORAGE",
       itemId: "NotInTheCatalog_Invented",
@@ -440,7 +462,7 @@ test("real HTTP: ordinary fill-item accepts a resource and rejects clothing and 
 
     const rows = await itemsIn(pool, CHEST * 10);
     assert.ok(rows.some((row) => row.template_id === "AzuriteOre"));
-    assert.equal(rows.some((row) => row.template_id === "Combat_Light_Unique_BeneGeserit_Top"), false);
+    assert.equal(rows.some((row) => row.template_id === "Combat_Light_Unique_BeneGeserit_Top"), true);
     assert.equal(rows.some((row) => row.template_id === "NotInTheCatalog_Invented"), false);
   });
 });

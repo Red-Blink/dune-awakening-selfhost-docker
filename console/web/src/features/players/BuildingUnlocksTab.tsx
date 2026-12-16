@@ -12,6 +12,7 @@ type BuildingUnlockRow = {
   group: string;
   status: "Available" | "Pending" | "Delivered" | "Processing" | "Owned" | "Unknown";
   experimental: boolean;
+  readOnly: boolean;
   image?: string;
   requiredDlc?: string;
   entitlementControlled?: boolean;
@@ -57,6 +58,7 @@ export function BuildingUnlocksTab({ dbPlayerId, playerName, confirmAction, onAc
         group: String(row.group || "Structures & Building Sets"),
         status: String(row.status || "Unknown") as BuildingUnlockRow["status"],
         experimental: Boolean(row.experimental),
+        readOnly: Boolean(row.readOnly),
         image: String(row.image || ""),
         requiredDlc: String(row.requiredDlc || ""),
         entitlementControlled: Boolean(row.entitlementControlled)
@@ -74,6 +76,7 @@ export function BuildingUnlocksTab({ dbPlayerId, playerName, confirmAction, onAc
   }, [dbPlayerId]);
 
   async function grant(row: BuildingUnlockRow) {
+    if (row.readOnly) return;
     const warning = row.experimental
       ? "This building set is marked experimental because its game metadata is incomplete or developer-only. It may remain as an ordinary inventory item."
       : "Dune will consume the patent token and add the building set to this character. Offline players receive it on their next login.";
@@ -185,6 +188,7 @@ export function BuildingUnlocksTab({ dbPlayerId, playerName, confirmAction, onAc
         actionClassName="playerAdmin_schematicActionCell"
         action={(item) => {
           const row = item as unknown as BuildingUnlockRow;
+          if (row.readOnly) return <span className="playerAdmin_note">View Only</span>;
           const disabled = !ownershipSupported || row.status !== "Available" || Boolean(busyItemId);
           const label = busyItemId === row.itemId ? "Granting..." : row.status === "Owned" ? row.entitlementControlled ? "Recorded" : "Owned" : row.status === "Pending" ? "Pending" : row.status === "Delivered" || row.status === "Processing" ? "Delivered" : row.status === "Unknown" ? "Unavailable" : "Grant";
           return <PermissionGate action="players:grant"><button className="playerAdmin_stateActionButton" disabled={disabled} onClick={() => void grant(row)}>{label}</button></PermissionGate>;

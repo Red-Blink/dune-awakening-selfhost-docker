@@ -2,7 +2,18 @@
 
 **Last checked December 16, 2026.** All 425 records in the bundled mapping matched `DT_ItemTableCustomizations` on Steam client build `27415414`. Recheck the mapping and the character library path after each game update.
 
-The December 2026 collection shows ten cosmetics for inspection only. Manta Scout Ornithopter, Manta Universal Swatch and Final Courtesy appear with the 1.6.05.0 mapping. Search by collection, platform, item ID or name. Grant All Sets excludes this collection. The Console reports Unknown when the character library or mapping is unavailable. Not Unlocked means the character lacks at least one entry for the cosmetic. Neither status establishes store availability or account ownership.
+Under **Players → Admin → Cosmetics**, the **December 2026** collection has 38 view-only entries
+with the 1.6.05.0 mapping. These include Defiant, Dervish, Manta, Atreides Officer, Desert Mechanic,
+additional stillsuits and swatches. Search by item ID, collection or name. The two Dervish Karpov
+entries have different IDs and can have different unlock states.
+
+**Grant All Sets** still covers the 70 supported cosmetics. A preview never adds a grant option.
+**Unknown** means that the character library or mapping is unavailable. **Not Unlocked** means the
+character lacks at least one required entry. Neither status establishes store access or account ownership.
+
+Under **Building Sets**, **Show Experimental** includes two unfinished patents on server build
+2205802 and later. Movie Props and Painting Pack 1 retain their placeholder names and are view only.
+They have item records but no verified building-set unlocks.
 
 `GET /api/players/{playerId}/customizations` marks a cosmetic `Unlocked` when the character's customization library holds
 every customization id the cosmetic unlocks. The library is the JSON list
