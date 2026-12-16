@@ -5,6 +5,8 @@ import { fetchConsoleAuthState } from "../../api/client";
 import { updatesApi } from "../../api/updates";
 import type { Task } from "../../api/setup";
 import { persistUpdateTask, STACK_UPDATE_TASK_KEY } from "./updateUtils";
+import { copyText } from "../../lib/clipboard";
+vi.mock("../../lib/clipboard", () => ({ copyText: vi.fn() }));
 vi.mock("../../api/client", () => ({ fetchConsoleAuthState: vi.fn() }));
 vi.mock("../../api/updates", () => ({ updatesApi: {
   status: vi.fn(), checkStack: vi.fn(), applyStack: vi.fn(), autoGameStatus: vi.fn(), autoStackStatus: vi.fn(), qaStatus: vi.fn(), stackProgress: vi.fn()
@@ -71,6 +73,39 @@ test("the reinstall confirmation explains leaving an installed QA build after QA
   await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringContaining("switch the Console from QA Preview to the public release")));
   expect(confirm).toHaveBeenCalledWith(expect.stringContaining("IP restrictions await confirmation"));
   expect(updatesApi.applyStack).not.toHaveBeenCalled();
+});
+
+test("failed updates keep the installation stage and safe details across reloads", async () => {
+  const id = "123e4567-e89b-42d3-a456-426614174000";
+  const startedAt = "2026-12-16T17:41:00Z";
+  persistUpdateTask(STACK_UPDATE_TASK_KEY, {
+    id, type: "updates", operation: "selfUpdateApply", status: "running",
+    startedAt, finishedAt: null, errorMessage: null, warnings: [],
+    currentStep: "Update helper running", progressMessage: "Installing console release.",
+    logLines: [{ timestamp: startedAt, stream: "stdout", line: "Update helper started: private-helper-id" }]
+  });
+  vi.mocked(updatesApi.stackProgress).mockResolvedValue({
+    runId: id, state: "failed", stage: "installing", percent: 62,
+    message: "Check file ownership.", events: ["Started backing up the current files."]
+  });
+  const confirm = vi.fn().mockResolvedValue(false);
+  const view = mount(confirm);
+  expect(await screen.findByText("Installing Console Release · 62%")).toBeVisible();
+  view.unmount();
+  mount(confirm);
+  expect(await screen.findByText("Installing Console Release · 62%")).toBeVisible();
+  expect(screen.queryByText(/private-helper-id/)).toBeNull();
+  fireEvent.click(screen.getByText("Update Details"));
+  expect(screen.getByText("Started backing up the current files.")).toBeVisible();
+  fireEvent.click(screen.getByRole("button", { name: "Copy Details" }));
+  expect(await screen.findByRole("button", { name: "Copied" })).toBeVisible();
+  const report = vi.mocked(copyText).mock.calls[0][0];
+  expect(report).toContain("Installing Console Release · 62%");
+  expect(report).toContain("Check file ownership.");
+  expect(report).not.toContain("private-helper-id");
+  fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+  expect(screen.queryByText("Update Details")).toBeNull();
+  expect(window.localStorage.getItem(STACK_UPDATE_TASK_KEY)).toBeNull();
 });
 
 test("an interrupted detached update unlocks reinstall and retains the result on return", async () => {

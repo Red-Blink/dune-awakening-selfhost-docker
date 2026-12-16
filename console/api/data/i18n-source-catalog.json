@@ -678,6 +678,7 @@
     "Check every",
     "Check for updates every",
     "Check interval must be between 1 and 1440 minutes.",
+    "Check the server log in Update Details before retrying.",
     "Checking",
     "Checking Funcom Token",
     "Checking Public IP",
@@ -895,6 +896,7 @@
     "Copied",
     "Copy",
     "Copy API address",
+    "Copy Details",
     "Copy Failed",
     "Copy key fingerprint",
     "Copy the token and paste it here.",
@@ -3463,6 +3465,7 @@
     "Server Identity",
     "Server Instances Running",
     "Server Listing:",
+    "Server Log",
     "Server Operations",
     "Server Overview",
     "Server Security",
@@ -3654,6 +3657,11 @@
     "Start it from Home once the console is back.",
     "Start maps, manage players and admin work in one place.",
     "Start typing to search…",
+    "Started backing up the current files.",
+    "Started downloading the release archive.",
+    "Started fetching the release tag.",
+    "Started replacing the previous release files.",
+    "Started switching the Git checkout to the release tag.",
     "Starting",
     "Starting Dune services.",
     "Starting SteamCMD",
@@ -3795,6 +3803,7 @@
     "The Battlegroup did not start:",
     "The Battlegroup will start automatically after the Linux host boots.",
     "The Console always starts with Docker. When this is disabled, the Battlegroup remains stopped after the Linux host boots until you start it manually.",
+    "The Console build timed out. Check the server load and network connection before retrying.",
     "The Console could not connect to the database.",
     "The Console includes a pre-populated translation database. You can optionally add your own DeepL API key to synchronize reviewed interface phrases. Peer synchronization requires explicit opt-in and trust enrollment.",
     "The Console is still running the configuration from before the restore. Restarting it loads the restored one. If the archive carried a different admin password you will be asked to sign in again.",
@@ -3837,6 +3846,7 @@
     "The encrypted archive this console produced on the old server, downloaded from its Backups page.",
     "The entry itself is marked purchased",
     "The existing terminals are removed and reinstalled at the new position in a single step.",
+    "The filesystem is read-only. Check the affected drive and its mount before retrying.",
     "The first start can take a minute.",
     "The first two instances keep the standard PvE/PvP pair. Triple layouts let you choose the third instance role. A safety backup is created before removing instances.",
     "The game chat service did not confirm the send.",
@@ -3858,6 +3868,7 @@
     "The game's base backup data may have changed between these versions. Importing anyway can leave a backup that fails to redeploy or loses parts of the base.",
     "The game's vendor sells this only for Processed Ice or House Scrip. It starts off; switch it on to list it for Solari. Buyback skips it unless Market Bot settings allow it.",
     "The group entry is marked purchased.",
+    "The installed version does not match the release tag. Check for a corrected release before retrying.",
     "The installer takes care of the Docker check before you get here. If anything was missing on a supported Linux server, it was installed and started for you so you can continue in the browser.",
     "The key did not have this permission when the request arrived.",
     "The live admin command failed. Make sure the selected player is online and try again.",
@@ -3898,8 +3909,10 @@
     "The saved position could not be loaded.",
     "The selected players and bases are written into this server's game database. A database safety backup is created first.",
     "The server checks the player's FLS ID against its own allow-list when they unlock the interface and again on every GM command. Removing a player takes effect with their next command, with no restart. The client package is the same for every player; the allow-list decides who can use it.",
+    "The server could not resolve a download address. Check its DNS and network connection before retrying.",
     "The server gate is not installed, so there is no GM activity to show.",
     "The server must run the optional elevation gate, and the player installs a small client mod (download below). BattlEye must be off, so this is for self-hosted servers only.",
+    "The server ran out of storage space or reached a disk quota. Check free space on the installation and Docker drives before retrying.",
     "The server was installed successfully. The full console is ready to open.",
     "The servers run different game database patch levels (source",
     "The slider covers common values. You can type a value beyond it.",
@@ -3916,6 +3929,10 @@
     "The two passphrases do not match.",
     "The update helper finished successfully. Waiting for the updated web console to answer.",
     "The update helper finished. Refresh manually if this page does not detect it shortly.",
+    "The updater cannot write to the installation folder. Check file ownership and write access for the installation user before retrying.",
+    "The updater could not access Docker. Check that Docker is running and the installation user has access.",
+    "The updater did not report a specific cause. Check the server log in Update Details before retrying.",
+    "The updater was denied access. Check the server log for the affected resource and verify its permissions.",
     "The uploaded CSV is empty.",
     "The web console container was rebuilt successfully.",
     "The whole base, including everything stored in it. Import it in Base Backups for any player, who redeploys it with the in-game base backup tool.",
@@ -4135,6 +4152,7 @@
     "Update Blocked",
     "Update Cancelled",
     "Update Complete",
+    "Update Details",
     "Update Failed",
     "Update Goals",
     "Update Landsraad Goals",
@@ -4211,6 +4229,7 @@
     "Vehicles shown",
     "Vendor-Only",
     "Verified Dune-Docker-Only Pack Exchange",
+    "Verified the installed version.",
     "Verify Generated Code",
     "Verifying Console Release",
     "Verifying Console Version",
@@ -7188,7 +7207,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 97,
+        "line": 99,
         "nearby": [
           "Disabled",
           "Checking",
@@ -8402,7 +8421,7 @@
     "After the game files are updated, check RedBlink for a newer Dune Docker release and install it. Without this, the Console is never updated automatically.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 585,
+        "line": 588,
         "nearby": [
           "Disabled",
           "Update the Console after a game update",
@@ -9675,7 +9694,7 @@
     "Apply Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 542,
+        "line": 545,
         "nearby": [
           "View Commit",
           "Refresh Console Check",
@@ -9687,7 +9706,7 @@
     "Apply Game Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 518,
+        "line": 521,
         "nearby": [
           "The game files are not installed on this host, so nothing that needs the database or the game images can run. Install them to continue.",
           "Refresh Game Check",
@@ -9733,7 +9752,7 @@
     "Apply Pre-Release": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 544,
+        "line": 547,
         "nearby": [
           "Apply Console Update",
           "Reinstall Console Files",
@@ -9769,7 +9788,7 @@
     "Apply the latest console update now?": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 174,
+        "line": 176,
         "nearby": [
           "Inactive",
           "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved.",
@@ -9815,7 +9834,7 @@
     "Apply update when found": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 569,
+        "line": 572,
         "nearby": [
           "min",
           "Update Action",
@@ -10572,7 +10591,7 @@
     "Auto Updates": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 551,
+        "line": 554,
         "nearby": [
           "Automatic Game Updates",
           "Service Configuration",
@@ -10584,7 +10603,7 @@
     "Auto Updates Save Failed": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 273,
+        "line": 275,
         "nearby": [
           "Apply the latest console update now?",
           "Public Release",
@@ -10594,7 +10613,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 305,
+        "line": 307,
         "nearby": [
           "Auto Updates Saved Successfully",
           "Timer Install Failed",
@@ -10603,7 +10622,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 308,
+        "line": 310,
         "nearby": [
           "Timer Install Failed",
           "Console update failed.",
@@ -10614,7 +10633,7 @@
     "Auto Updates Saved Successfully": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 304,
+        "line": 306,
         "nearby": [
           "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes.",
           "Saving Auto Updates",
@@ -10914,7 +10933,7 @@
     "Automatic Game Updates": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 549,
+        "line": 552,
         "nearby": [
           "Collapse Automatic Game Updates",
           "Expand Automatic Game Updates",
@@ -11174,7 +11193,7 @@
     "Backing Up Console Files": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 906,
+        "line": 947,
         "nearby": [
           "Preparing Console Update",
           "Downloading Console Release",
@@ -11184,7 +11203,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 994,
+        "line": 1035,
         "nearby": [
           "Installing Console Release",
           "Installing the downloaded console release files.",
@@ -11196,7 +11215,7 @@
     "Backing up the current console files before replacing them.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 956,
+        "line": 997,
         "nearby": [
           "Updating Console",
           "Downloading the selected console release.",
@@ -11206,7 +11225,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 994,
+        "line": 1035,
         "nearby": [
           "Installing the downloaded console release files.",
           "Backing Up Console Files",
@@ -13291,7 +13310,7 @@
     "Building Web Console": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 909,
+        "line": 950,
         "nearby": [
           "Installing Console Release",
           "Verifying Console Release",
@@ -15128,7 +15147,7 @@
     "Check for updates every": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 565,
+        "line": 568,
         "nearby": [
           "OFF",
           "Schedule",
@@ -15181,6 +15200,18 @@
           "Augment Rolls",
           "Showing the first 50 augmented items.",
           "Character"
+        ]
+      }
+    ],
+    "Check the server log in Update Details before retrying.": [
+      {
+        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
+        "line": 842,
+        "nearby": [
+          "Preparing Steam update metadata.",
+          "Working on the game update.",
+          "Retry Console Update",
+          "Dismiss"
         ]
       }
     ],
@@ -15308,7 +15339,7 @@
     "Checking available disk space before downloading files.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 805,
+        "line": 808,
         "nearby": [
           "Downloading updated game server files.",
           "Stopping game servers before replacing server files.",
@@ -15363,7 +15394,7 @@
     "Checking Steam for the latest available server build.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 806,
+        "line": 809,
         "nearby": [
           "Stopping game servers before replacing server files.",
           "Checking available disk space before downloading files.",
@@ -15386,7 +15417,7 @@
     "Checking Tank Compatibility": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 699,
+        "line": 702,
         "nearby": [
           "Update Cancelled",
           "The game update was cancelled. Review the update log before retrying.",
@@ -15434,7 +15465,7 @@
     "Checking...": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 537,
+        "line": 540,
         "nearby": [
           "Patch Notes",
           "Latest GitHub Pre-Release",
@@ -16801,7 +16832,7 @@
     "Collapse Automatic Game Updates": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 549,
+        "line": 552,
         "nearby": [
           "Reinstall Console Files",
           "Apply Pre-Release",
@@ -17759,7 +17790,7 @@
     "Connecting To Steam": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 766,
+        "line": 769,
         "nearby": [
           "Validating Server Files",
           "Downloading Server Files",
@@ -17847,7 +17878,7 @@
     "Console files were updated. Refresh this page to load the new Web UI. You may need to sign in again.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 883,
+        "line": 924,
         "nearby": [
           "Waiting for the update helper to start.",
           "Console Update Complete",
@@ -17937,7 +17968,7 @@
     "Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 530,
+        "line": 533,
         "nearby": [
           "Install Game Files",
           "Reinstall Game Files",
@@ -17949,7 +17980,7 @@
     "Console Update Already Running": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 911,
+        "line": 952,
         "nearby": [
           "Building Web Console",
           "Restarting Web Console",
@@ -17973,7 +18004,7 @@
     "Console Update Cancelled": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 866,
+        "line": 907,
         "nearby": [
           "Console Update Interrupted",
           "Console Update Failed",
@@ -17985,7 +18016,7 @@
     "Console Update Complete": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 870,
+        "line": 911,
         "nearby": [
           "Console Update Cancelled",
           "The Console update was cancelled. Review the update log before retrying.",
@@ -17995,7 +18026,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 883,
+        "line": 924,
         "nearby": [
           "The update helper finished successfully. Waiting for the updated web console to answer.",
           "Waiting for the update helper to start.",
@@ -18007,7 +18038,7 @@
     "Console update completed successfully.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 463,
+        "line": 466,
         "nearby": [
           "Auto Updates Save Failed",
           "Console update failed.",
@@ -18019,7 +18050,7 @@
     "Console Update Failed": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 863,
+        "line": 904,
         "nearby": [
           "Update Log",
           "Console Update Interrupted",
@@ -18031,7 +18062,7 @@
     "Console update failed.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 409,
+        "line": 412,
         "nearby": [
           "Auto Updates Save Failed",
           "Console update completed successfully.",
@@ -18042,7 +18073,7 @@
     "Console Update Interrupted": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 863,
+        "line": 904,
         "nearby": [
           "Dismiss",
           "Update Log",
@@ -18602,6 +18633,17 @@
           "HTTPS API Address",
           "Copied",
           "Copy"
+        ]
+      }
+    ],
+    "Copy Details": [
+      {
+        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
+        "line": 868,
+        "nearby": [
+          "Update Details",
+          "Server Log",
+          "Refresh Now"
         ]
       }
     ],
@@ -20150,7 +20192,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 97,
+        "line": 99,
         "nearby": [
           "Checking",
           "Activating",
@@ -21689,7 +21731,7 @@
     "Detected a common Steam download error. Applying the automatic SteamCMD fix, then retrying the update.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 706,
+        "line": 709,
         "nearby": [
           "Preparing the new game files and verifying the Tank patch before shutdown.",
           "Fixing SteamCMD",
@@ -21724,7 +21766,7 @@
     "Detecting updated image versions.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 801,
+        "line": 804,
         "nearby": [
           "Refreshing generated map catalogs.",
           "Running database migrations for the updated build.",
@@ -22413,7 +22455,7 @@
     "Discord User": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 507,
+        "line": 510,
         "nearby": [
           "Console update completed successfully.",
           "Updates",
@@ -22482,7 +22524,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 669,
+        "line": 672,
         "nearby": [
           "Fix SteamCMD",
           "Retry Game Update",
@@ -22491,7 +22533,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 671,
+        "line": 674,
         "nearby": [
           "Retry Game Update",
           "Update Log",
@@ -22500,7 +22542,17 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 849,
+        "line": 854,
+        "nearby": [
+          "Check the server log in Update Details before retrying.",
+          "Retry Console Update",
+          "Update Details",
+          "Server Log"
+        ]
+      },
+      {
+        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
+        "line": 890,
         "nearby": [
           "Refresh Console",
           "Retry Console Update",
@@ -22509,7 +22561,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 850,
+        "line": 891,
         "nearby": [
           "Retry Console Update",
           "Update Log",
@@ -22984,7 +23036,7 @@
     "Downloading Console Release": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 905,
+        "line": 946,
         "nearby": [
           "Launching Console Update",
           "Preparing Console Update",
@@ -22994,7 +23046,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 998,
+        "line": 1039,
         "nearby": [
           "Backing Up Console Files",
           "Backing up the current console files before replacing them.",
@@ -23042,7 +23094,7 @@
     "Downloading Server Files": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 757,
+        "line": 760,
         "nearby": [
           "Updating",
           "Verifying Server Files",
@@ -23051,7 +23103,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 765,
+        "line": 768,
         "nearby": [
           "Server Files Installed",
           "Validating Server Files",
@@ -23063,7 +23115,7 @@
     "Downloading the selected console release.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 955,
+        "line": 996,
         "nearby": [
           "Console Update Already Running",
           "Updating Console",
@@ -23073,7 +23125,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 998,
+        "line": 1039,
         "nearby": [
           "Backing up the current console files before replacing them.",
           "Downloading Console Release",
@@ -23085,7 +23137,7 @@
     "Downloading updated game server files.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 803,
+        "line": 806,
         "nearby": [
           "Detecting updated image versions.",
           "Loading updated game container images.",
@@ -23275,7 +23327,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 583,
+        "line": 586,
         "nearby": [
           "Maximum wait",
           "min",
@@ -24087,7 +24139,7 @@
     "Empty Server Policy": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 578,
+        "line": 581,
         "nearby": [
           "Warning Times (Min)",
           "Enter unique times from largest to smallest, separated by commas. Example: 15, 10, 5, 1.",
@@ -24420,7 +24472,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 96,
+        "line": 98,
         "nearby": [
           "Not Installed",
           "Checking",
@@ -24716,7 +24768,7 @@
     "Enter unique times from largest to smallest, separated by commas. Example: 15, 10, 5, 1.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 575,
+        "line": 578,
         "nearby": [
           "Disabled",
           "Warning Times (Min)",
@@ -25395,7 +25447,7 @@
     "Expand Automatic Game Updates": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 549,
+        "line": 552,
         "nearby": [
           "Apply Pre-Release",
           "Collapse Automatic Game Updates",
@@ -26713,7 +26765,7 @@
     "Finishing Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 982,
+        "line": 1023,
         "nearby": [
           "Finishing the console update and recording the backup location.",
           "Preparing the console update.",
@@ -26725,7 +26777,7 @@
     "Finishing the console update and recording the backup location.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 961,
+        "line": 1002,
         "nearby": [
           "Rebuilding and restarting the web console container.",
           "The web console container was rebuilt successfully.",
@@ -26995,7 +27047,7 @@
     "Fix SteamCMD": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 667,
+        "line": 670,
         "nearby": [
           "Disabled",
           "Game Update Paused",
@@ -27031,7 +27083,7 @@
     "Fixing SteamCMD": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 706,
+        "line": 709,
         "nearby": [
           "Checking Tank Compatibility",
           "Preparing the new game files and verifying the Tank patch before shutdown.",
@@ -27884,7 +27936,7 @@
     "Game files and images are installed. The database was not touched.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 686,
+        "line": 689,
         "nearby": [
           "Update Log",
           "Game Files Installed",
@@ -27896,7 +27948,7 @@
     "Game Files Installed": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 686,
+        "line": 689,
         "nearby": [
           "Dismiss",
           "Update Log",
@@ -28008,7 +28060,7 @@
     "Game Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 511,
+        "line": 514,
         "nearby": [
           "Waiting for Discord...",
           "QA Tester Login",
@@ -28032,7 +28084,7 @@
     "Game Update Paused": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 644,
+        "line": 647,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -30854,7 +30906,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 97,
+        "line": 99,
         "nearby": [
           "Activating",
           "Deactivating",
@@ -31155,7 +31207,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 523,
+        "line": 526,
         "nearby": [
           "Refresh Game Check",
           "Apply Game Update",
@@ -31249,7 +31301,7 @@
     "Installing Console Release": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 907,
+        "line": 948,
         "nearby": [
           "Downloading Console Release",
           "Backing Up Console Files",
@@ -31259,7 +31311,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 990,
+        "line": 1031,
         "nearby": [
           "Verifying Console Version",
           "Verifying the installed console version.",
@@ -31295,7 +31347,7 @@
     "Installing Server Files": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 759,
+        "line": 762,
         "nearby": [
           "Downloading Server Files",
           "Verifying Server Files",
@@ -31307,7 +31359,7 @@
     "Installing the downloaded console release files.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 957,
+        "line": 998,
         "nearby": [
           "Downloading the selected console release.",
           "Backing up the current console files before replacing them.",
@@ -31317,7 +31369,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 990,
+        "line": 1031,
         "nearby": [
           "Verifying the installed console version.",
           "Installing Console Release",
@@ -33270,7 +33322,7 @@
     "Latest GitHub Pre-Release": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 537,
+        "line": 540,
         "nearby": [
           "Console Update",
           "Patch Notes",
@@ -33294,7 +33346,7 @@
     "Launching Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 903,
+        "line": 944,
         "nearby": [
           "Console files were updated. Refresh this page to load the new Web UI. You may need to sign in again.",
           "Updating Console",
@@ -34884,7 +34936,7 @@
     "Loading Steam Metadata": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 767,
+        "line": 770,
         "nearby": [
           "Downloading Server Files",
           "Connecting To Steam",
@@ -34953,7 +35005,7 @@
     "Loading updated game container images.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 802,
+        "line": 805,
         "nearby": [
           "Running database migrations for the updated build.",
           "Detecting updated image versions.",
@@ -35315,7 +35367,7 @@
     "Local tracked changes were detected; the updater will back up the current console files first.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 1001,
+        "line": 1042,
         "nearby": [
           "Downloading the selected console release.",
           "Preparing Console Backup",
@@ -35414,7 +35466,7 @@
     "Logging In To Steam": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 768,
+        "line": 771,
         "nearby": [
           "Connecting To Steam",
           "Loading Steam Metadata",
@@ -35450,7 +35502,7 @@
     "Logout": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 507,
+        "line": 510,
         "nearby": [
           "Discord User",
           "QA Tester",
@@ -36568,7 +36620,7 @@
     "Maximum wait": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 580,
+        "line": 583,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -37172,7 +37224,7 @@
     "min": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 565,
+        "line": 568,
         "nearby": [
           "Schedule",
           "Check for updates every",
@@ -37182,7 +37234,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 580,
+        "line": 583,
         "nearby": [
           "Disabled",
           "Maximum wait",
@@ -40573,7 +40625,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 91,
+        "line": 93,
         "nearby": [
           "Checking",
           "Enabled"
@@ -41233,7 +41285,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 551,
+        "line": 554,
         "nearby": [
           "Auto Updates",
           "ON",
@@ -41499,7 +41551,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 551,
+        "line": 554,
         "nearby": [
           "Service Configuration",
           "Auto Updates",
@@ -43650,7 +43702,7 @@
     "Patch Notes": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 532,
+        "line": 535,
         "nearby": [
           "Reinstall Game Files",
           "Console Update",
@@ -44621,7 +44673,7 @@
     "Player Notice": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 572,
+        "line": 575,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -45237,7 +45289,7 @@
     "Preparing Console Backup": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 1001,
+        "line": 1042,
         "nearby": [
           "Downloading Console Release",
           "Downloading the selected console release.",
@@ -45249,7 +45301,7 @@
     "Preparing Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 904,
+        "line": 945,
         "nearby": [
           "Updating Console",
           "Launching Console Update",
@@ -45318,18 +45370,18 @@
     "Preparing Steam update metadata.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 813,
+        "line": 816,
         "nearby": [
           "Preparing the game update.",
           "Working on the game update.",
-          "Refresh Now"
+          "Check the server log in Update Details before retrying."
         ]
       }
     ],
     "Preparing the console update.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 962,
+        "line": 1003,
         "nearby": [
           "The web console container was rebuilt successfully.",
           "Finishing the console update and recording the backup location.",
@@ -45339,7 +45391,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 1012,
+        "line": 1053,
         "nearby": [
           "Preparing Console Backup",
           "Local tracked changes were detected; the updater will back up the current console files first.",
@@ -45348,7 +45400,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 1013,
+        "line": 1054,
         "nearby": [
           "Local tracked changes were detected; the updater will back up the current console files first.",
           "Working on the console update."
@@ -45370,7 +45422,7 @@
     "Preparing the game update.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 807,
+        "line": 810,
         "nearby": [
           "Checking available disk space before downloading files.",
           "Checking Steam for the latest available server build."
@@ -45378,7 +45430,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 811,
+        "line": 814,
         "nearby": [
           "Checking Steam for the latest available server build.",
           "Preparing Steam update metadata."
@@ -45386,7 +45438,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 812,
+        "line": 815,
         "nearby": [
           "Preparing Steam update metadata.",
           "Working on the game update."
@@ -45396,7 +45448,7 @@
     "Preparing the new game files and verifying the Tank patch before shutdown.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 699,
+        "line": 702,
         "nearby": [
           "The game update was cancelled. Review the update log before retrying.",
           "Checking Tank Compatibility",
@@ -46123,7 +46175,7 @@
     "Public Release": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 207,
+        "line": 209,
         "nearby": [
           "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved.",
           "Apply the latest console update now?",
@@ -46307,7 +46359,7 @@
     "QA Tester": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 507,
+        "line": 510,
         "nearby": [
           "Updates",
           "Discord User",
@@ -46319,7 +46371,7 @@
     "QA Tester Login": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 507,
+        "line": 510,
         "nearby": [
           "Logout",
           "Waiting for Discord...",
@@ -47273,7 +47325,7 @@
     "Rebuilding and restarting the web console container.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 959,
+        "line": 1000,
         "nearby": [
           "Installing the downloaded console release files.",
           "Verifying the installed console version.",
@@ -47626,7 +47678,7 @@
     "Recording the previous console backup location.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 982,
+        "line": 1023,
         "nearby": [
           "Preparing the console update.",
           "Finishing Console Update",
@@ -48324,7 +48376,7 @@
     "Refresh Console": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 848,
+        "line": 889,
         "nearby": [
           "Refresh Now",
           "The update helper finished. Refresh manually if this page does not detect it shortly.",
@@ -48336,7 +48388,7 @@
     "Refresh Console Check": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 541,
+        "line": 544,
         "nearby": [
           "Checking...",
           "View Commit",
@@ -48348,7 +48400,7 @@
     "Refresh Game Check": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 517,
+        "line": 520,
         "nearby": [
           "Game Update",
           "The game files are not installed on this host, so nothing that needs the database or the game images can run. Install them to continue.",
@@ -48396,18 +48448,18 @@
     "Refresh Now": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 846,
+        "line": 887,
         "nearby": [
-          "Preparing Steam update metadata.",
-          "Working on the game update.",
+          "Server Log",
+          "Copy Details",
           "The update helper finished. Refresh manually if this page does not detect it shortly."
         ]
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 847,
+        "line": 888,
         "nearby": [
-          "Working on the game update.",
+          "Copy Details",
           "The update helper finished. Refresh manually if this page does not detect it shortly.",
           "Refresh Console"
         ]
@@ -48504,7 +48556,7 @@
     "Refreshing generated map catalogs.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 799,
+        "line": 802,
         "nearby": [
           "Starting SteamCMD",
           "Restarting the Dune server with the updated build.",
@@ -48645,7 +48697,7 @@
     "Regis Tanks": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 588,
+        "line": 591,
         "nearby": [
           "Update the Console after a game update",
           "After the game files are updated, check RedBlink for a newer Dune Docker release and install it. Without this, the Console is never updated automatically.",
@@ -48724,7 +48776,7 @@
     "Regis Tanks restore:": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 590,
+        "line": 593,
         "nearby": [
           "Regis Tanks",
           "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.",
@@ -48748,7 +48800,7 @@
     "Reinstall Console Files": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 543,
+        "line": 546,
         "nearby": [
           "Refresh Console Check",
           "Apply Console Update",
@@ -48760,7 +48812,7 @@
     "Reinstall Game Files": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 523,
+        "line": 526,
         "nearby": [
           "Apply Game Update",
           "Install Game Files",
@@ -48772,7 +48824,7 @@
     "Reinstall the latest public Console release? The Console will briefly restart. Your server configuration and data will be preserved.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 173,
+        "line": 175,
         "nearby": [
           "Deactivating",
           "Inactive",
@@ -51057,7 +51109,7 @@
     "Restarting the Dune server with the updated build.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 798,
+        "line": 801,
         "nearby": [
           "Logging In To Steam",
           "Starting SteamCMD",
@@ -51069,7 +51121,7 @@
     "Restarting Web Console": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 910,
+        "line": 951,
         "nearby": [
           "Verifying Console Release",
           "Building Web Console",
@@ -51876,7 +51928,17 @@
     "Retry Console Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 849,
+        "line": 853,
+        "nearby": [
+          "Working on the game update.",
+          "Check the server log in Update Details before retrying.",
+          "Dismiss",
+          "Update Details"
+        ]
+      },
+      {
+        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
+        "line": 890,
         "nearby": [
           "The update helper finished. Refresh manually if this page does not detect it shortly.",
           "Refresh Console",
@@ -51887,7 +51949,7 @@
     "Retry Game Update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 668,
+        "line": 671,
         "nearby": [
           "Game Update Paused",
           "Fix SteamCMD",
@@ -52719,7 +52781,7 @@
     "Running database migrations for the updated build.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 800,
+        "line": 803,
         "nearby": [
           "Restarting the Dune server with the updated build.",
           "Refreshing generated map catalogs.",
@@ -53261,7 +53323,7 @@
     "Save Auto Updates": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 595,
+        "line": 598,
         "nearby": [
           "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.",
           "Regis Tanks restore:",
@@ -53969,7 +54031,7 @@
     "Saving Auto Updates": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 279,
+        "line": 281,
         "nearby": [
           "Auto Updates Save Failed",
           "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes.",
@@ -54454,7 +54516,7 @@
     "Schedule": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 564,
+        "line": 567,
         "nearby": [
           "ON",
           "OFF",
@@ -56425,7 +56487,7 @@
     "Server Files Installed": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 763,
+        "line": 766,
         "nearby": [
           "Installing Server Files",
           "Updating Server Files",
@@ -56585,6 +56647,18 @@
           "Enabled",
           "Disabled",
           "Saving"
+        ]
+      }
+    ],
+    "Server Log": [
+      {
+        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
+        "line": 862,
+        "nearby": [
+          "Dismiss",
+          "Update Details",
+          "Copy Details",
+          "Refresh Now"
         ]
       }
     ],
@@ -56847,7 +56921,7 @@
     "Service Configuration": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 551,
+        "line": 554,
         "nearby": [
           "Expand Automatic Game Updates",
           "Automatic Game Updates",
@@ -59553,7 +59627,7 @@
     "Starting SteamCMD": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 769,
+        "line": 772,
         "nearby": [
           "Loading Steam Metadata",
           "Logging In To Steam",
@@ -60015,7 +60089,7 @@
     "Stopping game servers before replacing server files.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 804,
+        "line": 807,
         "nearby": [
           "Loading updated game container images.",
           "Downloading updated game server files.",
@@ -61831,7 +61905,7 @@
     "The Console update was cancelled. Review the update log before retrying.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 866,
+        "line": 907,
         "nearby": [
           "Console Update Failed",
           "Console Update Cancelled",
@@ -62042,7 +62116,7 @@
     "The game files are not installed on this host, so nothing that needs the database or the game images can run. Install them to continue.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 515,
+        "line": 518,
         "nearby": [
           "QA Tester Login",
           "Game Update",
@@ -62148,7 +62222,7 @@
     "The game server update is complete. The server is coming back up now.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 688,
+        "line": 691,
         "nearby": [
           "Game files and images are installed. The database was not touched.",
           "Update Complete",
@@ -62195,7 +62269,7 @@
     "The game update was cancelled. Review the update log before retrying.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 694,
+        "line": 697,
         "nearby": [
           "Update Failed",
           "Update Cancelled",
@@ -62966,7 +63040,7 @@
     "The update helper finished successfully. Waiting for the updated web console to answer.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 877,
+        "line": 918,
         "nearby": [
           "Console Update Complete",
           "Waiting for Updated Console",
@@ -62977,7 +63051,7 @@
     "The update helper finished. Refresh manually if this page does not detect it shortly.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 847,
+        "line": 888,
         "nearby": [
           "Refresh Now",
           "Refresh Console",
@@ -63024,7 +63098,7 @@
     "The web console container was rebuilt successfully.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 960,
+        "line": 1001,
         "nearby": [
           "Verifying the installed console version.",
           "Rebuilding and restarting the web console container.",
@@ -63996,7 +64070,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 305,
+        "line": 307,
         "nearby": [
           "Saving Auto Updates",
           "Auto Updates Saved Successfully",
@@ -66069,7 +66143,7 @@
     "Update Action": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 568,
+        "line": 571,
         "nearby": [
           "Check for updates every",
           "min",
@@ -66137,7 +66211,7 @@
     "Update Cancelled": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 694,
+        "line": 697,
         "nearby": [
           "The game server update is complete. The server is coming back up now.",
           "Update Failed",
@@ -66161,12 +66235,24 @@
     "Update Complete": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 688,
+        "line": 691,
         "nearby": [
           "Game Files Installed",
           "Game files and images are installed. The database was not touched.",
           "The game server update is complete. The server is coming back up now.",
           "Update Failed"
+        ]
+      }
+    ],
+    "Update Details": [
+      {
+        "file": "console/web/src/features/updates/UpdatesPanel.tsx",
+        "line": 857,
+        "nearby": [
+          "Retry Console Update",
+          "Dismiss",
+          "Server Log",
+          "Copy Details"
         ]
       }
     ],
@@ -66183,7 +66269,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 691,
+        "line": 694,
         "nearby": [
           "Update Complete",
           "The game server update is complete. The server is coming back up now.",
@@ -66219,7 +66305,7 @@
     "Update Log": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 673,
+        "line": 676,
         "nearby": [
           "Dismiss",
           "Game Files Installed",
@@ -66228,7 +66314,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 852,
+        "line": 893,
         "nearby": [
           "Dismiss",
           "Console Update Interrupted",
@@ -66251,7 +66337,7 @@
     "Update the Console after a game update": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 584,
+        "line": 587,
         "nearby": [
           "min",
           "Dune Docker Console",
@@ -66360,7 +66446,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 507,
+        "line": 510,
         "nearby": [
           "Console update failed.",
           "Console update completed successfully.",
@@ -66382,7 +66468,7 @@
     "Updating": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 709,
+        "line": 712,
         "nearby": [
           "Fixing SteamCMD",
           "Detected a common Steam download error. Applying the automatic SteamCMD fix, then retrying the update."
@@ -66390,21 +66476,21 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 715,
+        "line": 718,
         "nearby": [
           "Detected a common Steam download error. Applying the automatic SteamCMD fix, then retrying the update."
         ]
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 723,
+        "line": 726,
         "nearby": [
           "Downloading Server Files"
         ]
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 725,
+        "line": 728,
         "nearby": [
           "Downloading Server Files",
           "Verifying Server Files"
@@ -66414,7 +66500,7 @@
     "Updating Console": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 887,
+        "line": 928,
         "nearby": [
           "Console Update Complete",
           "Console files were updated. Refresh this page to load the new Web UI. You may need to sign in again.",
@@ -66424,7 +66510,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 913,
+        "line": 954,
         "nearby": [
           "Restarting Web Console",
           "Console Update Already Running",
@@ -66436,7 +66522,7 @@
     "Updating Server Files": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 760,
+        "line": 763,
         "nearby": [
           "Verifying Server Files",
           "Installing Server Files",
@@ -66871,7 +66957,7 @@
     "Validating Server Files": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 764,
+        "line": 767,
         "nearby": [
           "Updating Server Files",
           "Server Files Installed",
@@ -67284,7 +67370,7 @@
     "Verifying Console Release": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 908,
+        "line": 949,
         "nearby": [
           "Backing Up Console Files",
           "Installing Console Release",
@@ -67296,7 +67382,7 @@
     "Verifying Console Version": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 986,
+        "line": 1027,
         "nearby": [
           "Finishing Console Update",
           "Recording the previous console backup location.",
@@ -67320,7 +67406,7 @@
     "Verifying Server Files": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 758,
+        "line": 761,
         "nearby": [
           "Updating",
           "Downloading Server Files",
@@ -67344,7 +67430,7 @@
     "Verifying the installed console version.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 958,
+        "line": 999,
         "nearby": [
           "Backing up the current console files before replacing them.",
           "Installing the downloaded console release files.",
@@ -67354,7 +67440,7 @@
       },
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 986,
+        "line": 1027,
         "nearby": [
           "Recording the previous console backup location.",
           "Verifying Console Version",
@@ -67467,7 +67553,7 @@
     "View Commit": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 537,
+        "line": 540,
         "nearby": [
           "Latest GitHub Pre-Release",
           "Checking...",
@@ -67685,7 +67771,7 @@
     "Wait until server is empty": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 579,
+        "line": 582,
         "nearby": [
           "Enter unique times from largest to smallest, separated by commas. Example: 15, 10, 5, 1.",
           "Empty Server Policy",
@@ -67752,7 +67838,7 @@
     "Waiting for Discord...": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 507,
+        "line": 510,
         "nearby": [
           "QA Tester",
           "Logout",
@@ -67837,7 +67923,7 @@
     "Waiting for the update helper to start.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 878,
+        "line": 919,
         "nearby": [
           "Waiting for Updated Console",
           "The update helper finished successfully. Waiting for the updated web console to answer.",
@@ -67849,7 +67935,7 @@
     "Waiting for Updated Console": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 874,
+        "line": 915,
         "nearby": [
           "The Console update was cancelled. Review the update log before retrying.",
           "Console Update Complete",
@@ -67967,7 +68053,7 @@
     "Warn players before restart": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 573,
+        "line": 576,
         "nearby": [
           "Disabled",
           "Player Notice",
@@ -67978,7 +68064,7 @@
     "Warning Times (Min)": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 574,
+        "line": 577,
         "nearby": [
           "Enabled",
           "Disabled",
@@ -67990,7 +68076,7 @@
     "Warning times must contain 1 to 12 unique values from largest to smallest, for example 15, 10, 5, 1. Each value must be between 1 and 1440 minutes.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 273,
+        "line": 275,
         "nearby": [
           "Public Release",
           "Auto Updates Save Failed",
@@ -68467,7 +68553,7 @@
     "When Regis Tanks are enabled, compatible updates keep them enabled. Other updates pause before the Battlegroup stops.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 589,
+        "line": 592,
         "nearby": [
           "After the game files are updated, check RedBlink for a newer Dune Docker release and install it. Without this, the Console is never updated automatically.",
           "Regis Tanks",
@@ -68667,7 +68753,7 @@
     "Working on the console update.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 1015,
+        "line": 1056,
         "nearby": [
           "Preparing the console update."
         ]
@@ -68676,11 +68762,12 @@
     "Working on the game update.": [
       {
         "file": "console/web/src/features/updates/UpdatesPanel.tsx",
-        "line": 814,
+        "line": 817,
         "nearby": [
           "Preparing the game update.",
           "Preparing Steam update metadata.",
-          "Refresh Now"
+          "Check the server log in Update Details before retrying.",
+          "Retry Console Update"
         ]
       }
     ],
