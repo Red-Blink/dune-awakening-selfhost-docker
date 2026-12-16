@@ -96,6 +96,46 @@ describe("TotpSetupScreen", () => {
     });
   });
 
+  it("keeps the server's own message for a rate limit after earlier wrong codes, not the clock-skew text", async () => {
+    await renderReadyScreen();
+    vi.mocked(post).mockRejectedValueOnce(Object.assign(new Error("wrong"), { status: 401 }));
+    await submitCode("111111");
+    await waitFor(() => expect(screen.getByText("wrong")).toBeInTheDocument());
+    vi.mocked(post).mockRejectedValueOnce(Object.assign(new Error("wrong again"), { status: 401 }));
+    await submitCode("222222");
+    await waitFor(() => expect(screen.getByText("wrong again")).toBeInTheDocument());
+
+    vi.mocked(post).mockRejectedValueOnce(Object.assign(new Error("Too many attempts. Try again in 15 minutes."), { status: 429 }));
+    await submitCode("333333");
+    await waitFor(() => expect(screen.getByText("Too many attempts. Try again in 15 minutes.")).toBeInTheDocument());
+    expect(screen.queryByText(/clock/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the Sign In Again button for a session error after earlier wrong codes", async () => {
+    vi.mocked(post).mockResolvedValueOnce(SETUP_RESPONSE);
+    render(<TotpSetupScreen mode="enroll" presentation="dialog" onComplete={vi.fn()} onCancel={vi.fn()} />);
+    await screen.findByAltText(/authenticator qr code/i);
+    for (const code of ["111111", "222222"]) {
+      vi.mocked(post).mockRejectedValueOnce(Object.assign(new Error("That code was not accepted."), { status: 401 }));
+      await submitCode(code);
+      await waitFor(() => expect(screen.getByText(/that code was not accepted/i)).toBeInTheDocument());
+    }
+    vi.mocked(post).mockRejectedValueOnce(Object.assign(new Error("Two-factor is already set up. Sign in again."), { status: 409 }));
+    await submitCode("333333");
+    await waitFor(() => expect(screen.getByText(/already set up/i)).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Sign In Again" })).toBeInTheDocument();
+  });
+
+  it("does not count a network failure as a wrong code", async () => {
+    await renderReadyScreen();
+    for (const code of ["111111", "222222", "333333"]) {
+      vi.mocked(post).mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      await submitCode(code);
+      await waitFor(() => expect(screen.getByText("Failed to fetch")).toBeInTheDocument());
+    }
+    expect(screen.queryByText(/clock/i)).not.toBeInTheDocument();
+  });
+
   it("resets the failure count after a successful confirm (no lingering clock-skew state)", async () => {
     await renderReadyScreen();
     vi.mocked(post).mockRejectedValueOnce(new Error("wrong"));
