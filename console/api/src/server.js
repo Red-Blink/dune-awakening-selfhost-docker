@@ -35,7 +35,7 @@ import { createSecondFactorStore } from "./auth/secondFactorStore.js";
 import { secondFactorFailureMessage, secondFactorFailureReason } from "./auth/secondFactorFailure.js";
 import { generateTotpSecret, provisioningUri, provisioningQrDataUri, verifyTotpMatch } from "./auth/totp.js";
 import { redact } from "./redact.js";
-import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantGroups, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveContainerCatalogItem, resolveItemVolume } from "./adminCatalog.js";
+import { buildingUnlockStatus, buildingUnlockStatusOf, customizationGrantStatus, customizationsListAnswer, isBuildingUnlockItem, isCustomizationGrantItem, itemRequiresDatabaseGrant, listBuildingUnlockItems, listCatalogItems, listCustomizationGrantItems, planCustomizationGrant, resolveCatalogItem, resolveContainerCatalogItem, resolveItemVolume } from "./adminCatalog.js";
 import { buildBroadcastCommand, buildShutdownBroadcastCommand, publishCarePackageWhisper, publishServerCommand } from "./rmq.js";
 import { clearCarePackageHistory, enableCarePackage, ensureCarePackageServerPersona, grantEligibleCarePackages, grantCarePackage, retryCarePackageGrant, runCarePackageAutoScan, maintainCarePackageHistory, saveCarePackageConfig, carePackageCapabilities, carePackageConfig, carePackageEligiblePlayers, carePackageHistory } from "./carePackage.js";
 import { readJsonBody, readMultipartForm, readRawBody, streamRequestToFile } from "./httpSafety.js";
@@ -7910,18 +7910,18 @@ async function customizationGrantRoute(req, res, path) {
 
   try {
     const catalog = listCustomizationGrantItems(config.repoRoot);
-    const groups = new Set(customizationGrantGroups(config.repoRoot).map((group) => group.id));
     let selected;
     if (body.itemId) {
-      const resolved = resolveCatalogItem(config.repoRoot, { itemId: body.itemId });
-      if (!isCustomizationGrantItem(resolved) || !catalog.some((item) => item.itemId === resolved.itemId)) {
-        throw new Error("Select a verified entry from the Customizations catalog.");
-      }
-      selected = catalog.filter((item) => item.itemId === resolved.itemId);
+      // Resolve only against this build's grantable cosmetics, including
+      // tokens that intentionally have no general Give Item entry.
+      const item = catalog.find((entry) => entry.itemId === body.itemId);
+      if (!item || !isCustomizationGrantItem(item)) throw new Error("Select a verified entry from the Customizations catalog.");
+      selected = [item];
     } else if (body.groupId === "all") {
       selected = catalog;
-    } else if (groups.has(String(body.groupId || ""))) {
+    } else if (body.groupId) {
       selected = catalog.filter((item) => item.groupId === body.groupId);
+      if (!selected.length) throw new Error("Select a verified customization group.");
     } else {
       throw new Error("Select a verified customization group.");
     }

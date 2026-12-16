@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -45,15 +45,32 @@ test("catalog item list returns real item rows only", () => {
   assert.notEqual(rows[0].name, "source");
 });
 
-test("December cosmetics expose character unlocks without expanding any grant selection", () => {
+test("December grants match the installed world and stay scoped to verified cosmetic tokens", (t) => {
+  const root = fixtureRepo();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, "console/web"), { recursive: true });
+  symlinkSync(join(REAL_REPO_ROOT, "console/web/public"), join(root, "console/web/public"), "junction");
+  for (const name of ["admin-items.json", "customization-unlocks.json", "item-generic-pictures.json"]) {
+    writeFileSync(join(root, "runtime/data", name), readFileSync(join(REAL_REPO_ROOT, "runtime/data", name)));
+  }
+  mkdirSync(join(root, "runtime/generated"));
+  const tags = join(root, "runtime/generated/image-tags.env");
+  for (const tag of ["unknown", "2201293-0-shipping"]) {
+    writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=" + tag);
+    assert.equal(listCustomizationGrantItems(root).length, 70);
+    assert.equal(buildCustomizationsAnswer({}, root).rows.filter(row => row.readOnly).length, 38);
+    assert.ok(!customizationGrantGroups(root).some(group => group.id === "december-2026"));
+  }
+  writeFileSync(tags, "DUNE_WORLD_IMAGE_TAG=2205802-0-shipping");
+
   const state = { library: ["MTX_PS_Swatch", "Renegade_Light_Top", "MTX_Manta_Light_Orni"] };
-  const { groups, rows } = buildCustomizationsAnswer(state, REAL_REPO_ROOT);
-  const previews = rows.filter((item) => item.readOnly);
-  const grants = new Set(listCustomizationGrantItems(REAL_REPO_ROOT).map((item) => item.itemId));
-  assert.equal(grants.size, 70);
-  assert.equal(previews.length, 38);
-  assert.equal(new Set(previews.map(row => row.itemId)).size, previews.length);
-  const ids = new Set(previews.map(row => row.itemId));
+  const { groups, rows } = buildCustomizationsAnswer(state, root);
+  const december = rows.filter((item) => item.groupId === "december-2026");
+  const grants = new Set(listCustomizationGrantItems(root).map((item) => item.itemId));
+  assert.equal(grants.size, 108);
+  assert.equal(december.length, 38);
+  assert.equal(new Set(december.map(row => row.itemId)).size, december.length);
+  const ids = new Set(december.map(row => row.itemId));
   for (const id of [
     "DLC_B1C2_Renegade_Light_Set", "DLC_B1C2_ScrapGlassKnife_Variant", "DLC_B1C2_WaterCrisis_Social_outfit_Set",
     "MTX_B1C4_WaterS_Light_Orni_Variant", "MTX_Manta_Light_Orni_Variant", "MTX_Manta_Swatch",
@@ -61,28 +78,37 @@ test("December cosmetics expose character unlocks without expanding any grant se
     "MTX_EF_Lasgun", "MTX_EF_Sword", "MTX_Fremen_Drillshot", "MTX_Hoyts_Sword", "MTX_Metal_Freemen_Dual_Daggers",
     "DLC_B1C2_EF_Swatch", "DLC_B1C2_MovieProps_Swatch", "MTX_Community16_Swatch", "DLC_B1C2_Harkonnen_Pilot_Helmet"
   ]) assert.ok(ids.has(id), id);
-  assert.equal(previews.filter(row => row.collection === "Atreides Officer").length, 4);
-  assert.equal(previews.filter(row => row.collection === "Desert Mechanic").length, 5);
-  assert.ok(previews.every(row => row.image !== "/images/items/image-unavailable.png"));
-  const variants = buildCustomizationsAnswer({ library: ["MTX_Fremen_Drillshot"] }, REAL_REPO_ROOT).rows
+  assert.equal(december.filter(row => row.collection === "Atreides Officer").length, 4);
+  assert.equal(december.filter(row => row.collection === "Desert Mechanic").length, 5);
+  assert.ok(december.every(row => row.image !== "/images/items/image-unavailable.png"));
+  const variants = buildCustomizationsAnswer({ library: ["MTX_Fremen_Drillshot"] }, root).rows
     .filter(row => row.name === "Dervish Karpov");
   assert.deepEqual(Object.fromEntries(variants.map(row => [row.itemId, row.status])), {
-    MTX_Fremen_Drillshot: "Unlocked", MTX_Fremen_Rifle_Variant: "Not Unlocked"
+    MTX_Fremen_Drillshot: "Unlocked", MTX_Fremen_Rifle_Variant: "Available"
   });
   for (const itemId of ["MTX_EF_Lasgun", "MTX_Fremen_Drillshot", "MTX_Manta_Swatch", "DLC_B1C2_EF_Light_Armor_Set"]) {
-    assert.throws(() => resolveContainerCatalogItem(REAL_REPO_ROOT, { itemId }), /No item found/);
+    assert.throws(() => resolveContainerCatalogItem(root, { itemId }), /No item found/);
   }
-  assert.equal(previews.find((item) => item.name === "Manta Scout Ornithopter").status, "Unlocked");
-  assert.equal(previews.find((item) => item.name === "Manta Universal Swatch").status, "Not Unlocked");
-  assert.equal(previews.find((item) => item.name === "Final Courtesy").status, "Not Unlocked");
-  assert.equal(loadCustomizationUnlocks(REAL_REPO_ROOT).size, 425);
-  assert.equal(groups.find((group) => group.readOnly).count, previews.length);
-  assert.ok(previews.every((item) => !grants.has(item.itemId) && item.groupId === "december-2026"));
-  assert.ok(!customizationGrantGroups(REAL_REPO_ROOT).some((group) => group.id === "december-2026"));
-  assert.equal(previews.find((item) => item.itemId === "MTX_PS_Swatch").status, "Unlocked");
-  assert.equal(previews.find((item) => item.itemId === "DLC_B1C2_Renegade_Light_Set").status, "Not Unlocked");
-  const missing = buildCustomizationsAnswer({ library: null }, REAL_REPO_ROOT);
-  assert.ok(missing.rows.filter((row) => row.readOnly).every((row) => row.status === "Unknown"));
+  assert.equal(december.find((item) => item.name === "Manta Scout Ornithopter").status, "Unlocked");
+  assert.equal(december.find((item) => item.name === "Manta Universal Swatch").status, "Available");
+  assert.equal(december.find((item) => item.name === "Final Courtesy").status, "Available");
+  assert.equal(loadCustomizationUnlocks(root).size, 425);
+  assert.equal(groups.find(group => group.id === "december-2026").count, 38);
+  assert.ok(december.every(item => grants.has(item.itemId) && !item.readOnly && !item.directUnlock));
+  assert.deepEqual(customizationGrantGroups(root), groups);
+  assert.equal(december.find(item => item.itemId === "MTX_PS_Swatch").status, "Unlocked");
+  assert.equal(december.find(item => item.itemId === "DLC_B1C2_Renegade_Light_Set").status, "Available");
+  const ordinary = new Set(listCatalogItems(root, { limit: 10000 }).map(row => row.itemId));
+  assert.equal(december.filter(item => ordinary.has(item.itemId)).length, 22);
+  const plan = planCustomizationGrant(december, { library: [] }, { groupId: "december-2026" }, root);
+  assert.equal(plan.steps.filter(step => step.action === "deliver").length, 38);
+  const library = december.flatMap(item => plan.state.unlocks.get(item.itemId.toLowerCase()));
+  assert.equal(new Set(library).size, 81);
+  const owned = planCustomizationGrant(december, { library }, { groupId: "all" }, root);
+  assert.ok(owned.steps.every(step => step.action === "skip" && step.result.status === "Unlocked"));
+
+  writeFileSync(join(root, "runtime/data/customization-unlocks.json"), "{}");
+  assert.equal(listCustomizationGrantItems(root).length, 70);
 });
 
 test("customization grants use the four curated sets and report pending tokens", () => {

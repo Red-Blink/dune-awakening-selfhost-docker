@@ -330,7 +330,7 @@ export function isCustomizationGrantItem(item = {}) {
     String(item.source || "").toLowerCase() === "customizations";
 }
 
-export function listCustomizationGrantItems(repoRoot) {
+function standardCustomizationItems(repoRoot) {
   const { items } = loadAdminItemsCatalog(repoRoot);
   return CUSTOMIZATION_GROUPS.flatMap((group) => items
     .filter(isCustomizationGrantItem)
@@ -339,13 +339,12 @@ export function listCustomizationGrantItems(repoRoot) {
     .sort((a, b) => a.group.localeCompare(b.group) || a.name.localeCompare(b.name, undefined, { sensitivity: "base" }) || a.itemId.localeCompare(b.itemId));
 }
 
+export function listCustomizationGrantItems(repoRoot) {
+  return customizationCatalog(repoRoot).rows.filter((item) => !item.readOnly);
+}
+
 export function customizationGrantGroups(repoRoot) {
-  const items = listCustomizationGrantItems(repoRoot);
-  return CUSTOMIZATION_GROUPS.map(({ id, name }) => ({
-    id,
-    name,
-    count: items.filter((item) => item.groupId === id).length
-  }));
+  return customizationCatalog(repoRoot).groups.filter((group) => !group.readOnly);
 }
 
 // runtime/data/customization-unlocks.json maps each cosmetic item (a token that unlocks cosmetics) to the customization ids it unlocks,
@@ -451,7 +450,8 @@ export function grantSkipOptions(body) {
   return { single: Boolean(body?.itemId) };
 }
 
-// Keep discovery out of the grant allowlist, including the "all" mutation.
+// Exact token IDs verified against DT_ItemTableCustomizations in world build
+// 2205802. Some have no general inventory entry. Keep those scoped to this set.
 const DECEMBER_CUSTOMIZATIONS = [
   ["DLC_B1C2_Renegade_Light_Set", "Renegade"],
   ["DLC_B1C2_WaterCrisis_Social_outfit_Set", "Water Crisis"],
@@ -460,8 +460,7 @@ const DECEMBER_CUSTOMIZATIONS = [
   ["MTX_B1C4_WaterS_Light_Orni_Variant", "Water Shipper"],
   ["MTX_PS_Swatch", "PlayStation"],
   ["MTX_Xbox_Swatch", "Xbox"],
-  // Inventory tokens already present in admin-items.json. Use their
-  // existing names without extending the approved customization groups.
+  // Reuse the general catalog names where available.
   ["DLC_B1C2_Atreides_Stillsuit_Set", "Atreides"],
   ["DLC_B1C2_Harkonnen_Stillsuit_Set", "Harkonnen"],
   ["DLC_B1C2_DunePart3_Stillsuit1_Set", "Dune: Part Three"],
@@ -498,39 +497,45 @@ const DECEMBER_CUSTOMIZATIONS = [
   ["MTX_Scytale_Dirk_Variant", "December 2026", "Final Courtesy"]
 ];
 
-// The answer of GET /api/players/{playerId}/customizations. state is playerCustomizationGrantState(); library is null when the
-// character has no customization library (libraryAvailable false), and libraryCount counts distinct lower-cased ids.
+// GET and POST use the same server-selected list. An older or unverified
+// installation can still browse December without queuing unsupported tokens.
+function customizationCatalog(repoRoot, unlocks = loadCustomizationUnlocks(repoRoot)) {
+  const rows = standardCustomizationItems(repoRoot);
+  const groups = CUSTOMIZATION_GROUPS.map(({ id, name }) => ({
+    id, name, count: rows.filter((item) => item.groupId === id).length
+  }));
+  const { byId } = loadAdminItemsCatalog(repoRoot);
+  const readOnly = !(installedWorldBuild(repoRoot) >= BUILD_16050 &&
+    DECEMBER_CUSTOMIZATIONS.every(([id]) => unlocks.has(id.toLowerCase())));
+  const group = { id: "december-2026", name: "December 2026", readOnly };
+  const december = DECEMBER_CUSTOMIZATIONS.flatMap(([id, collection, name]) => {
+    const item = byId.get(id);
+    if (item && (!isCustomizationGrantItem(item) || item.id !== id || item.grantId)) return [];
+    if (!item && !(name && unlocks.has(id.toLowerCase()))) return [];
+    const token = item || { id, name, category: "customizations", source: "Customizations", volume: 0, stackSize: 1 };
+    const row = normalizeItem(token, repoRoot);
+    if (!item && row.image === "/images/items/image-unavailable.png") {
+      row.image = id.endsWith("_Swatch")
+        ? "/images/items/generic/T_UI_IconTmogItemSwatches_D.png"
+        : "/images/items/generic/T_UI_IconTmogItemVariant_D.png";
+    }
+    if (id.startsWith("DLC_")) row.entitlementControlled = true;
+    return [{ ...row, groupId: group.id, group: group.name, readOnly, collection }];
+  }).sort((a, b) => a.name.localeCompare(b.name) || a.itemId.localeCompare(b.itemId));
+  if (december.length) groups.push({ ...group, count: december.length });
+  return { groups, rows: rows.concat(december) };
+}
+
 export function buildCustomizationsAnswer(state, repoRoot) {
   const library = customizationLibrarySet(state?.library);
   const unlocks = loadCustomizationUnlocks(repoRoot);
-  const grants = listCustomizationGrantItems(repoRoot);
-  const grantIds = new Set(grants.map((row) => row.itemId));
-  const group = { id: "december-2026", name: "December 2026", readOnly: true };
-  const catalog = new Map(loadAdminItemsCatalog(repoRoot).items.filter(isCustomizationGrantItem).map((item) => [item.id, item]));
-  const previews = DECEMBER_CUSTOMIZATIONS
-    .flatMap(([id, collection, name]) => {
-      if (grantIds.has(id)) return [];
-      const item = catalog.get(id);
-      if (!item && !(name && unlocks.has(id.toLowerCase()))) return [];
-      const preview = item || { id, name, category: "customizations", source: "Customizations" };
-      const row = normalizeItem(preview, repoRoot);
-      // These client rows use the same two shared textures as existing tokens.
-      if (!item && row.image === "/images/items/image-unavailable.png") {
-        row.image = id.endsWith("_Swatch")
-          ? "/images/items/generic/T_UI_IconTmogItemSwatches_D.png"
-          : "/images/items/generic/T_UI_IconTmogItemVariant_D.png";
-      }
-      return [{ ...row, groupId: group.id, group: group.name, readOnly: true, collection }];
-    })
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const groups = customizationGrantGroups(repoRoot);
-  if (previews.length) groups.push({ ...group, count: previews.length });
+  const { rows, groups } = customizationCatalog(repoRoot, unlocks);
   return {
     capabilities: state?.capabilities,
     libraryAvailable: library !== null,
     libraryCount: library ? library.size : 0,
     groups,
-    rows: [...grants, ...previews].map((item) => {
+    rows: rows.map((item) => {
       const status = customizationGrantStatus(item.itemId, { ...state, library, unlocks });
       if (!item.readOnly || status !== "Available") return { ...item, status };
       const known = library && unlocks.get(item.itemId.toLowerCase())?.length;
