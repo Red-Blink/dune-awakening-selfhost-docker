@@ -54755,6 +54755,15 @@
     "steam_build": 27097626,
     "world_image_build": 2196818,
     "assumed_compatible_world_image_builds": [2201293],
+    "verified_builds": {
+      "2205802": {
+        "steam_build": 27415414,
+        "additional_solari_prices": [
+          ["MTX_Atre_Troopship_Relief_Placeable_Patent", 0, 10000],
+          ["MTX_Neut_MuralPainting_01_Patent", 0, 10000]
+        ]
+      }
+    },
     "polar_cap_scrip_or_ice_templates": [
       "B1C4_Unique_RepairTool1_Schematic",
       "B1C6_Unique_HarkAr1_Schematic",
